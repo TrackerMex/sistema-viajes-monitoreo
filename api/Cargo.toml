@@ -1,0 +1,23 @@
+[package]
+name = "tracker-api"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+description = "API de Tracker: bitácora y planificador de flotas unificados"
+
+# Versiones exactas de docs/stack.md §5 (Cargo.lock las fija también en las
+# dependencias transitivas). Subir una minor es una feature propia.
+[dependencies]
+sqlx = { version = "=0.9.1", default-features = false, features = [
+  "runtime-tokio",
+  "postgres",
+  "macros",
+  "migrate",
+] }
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
+
+[dev-dependencies]
+# El driver mysql solo lo usan las pruebas de paridad contra la MariaDB legacy
+# (el importador lo pasará a [dependencies] en migracion-importador).
+sqlx = { version = "=0.9.1", default-features = false, features = ["mysql"] }

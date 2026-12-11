@@ -158,6 +158,10 @@ Sin valores reales: van en Dokploy y, en local, en el archivo de entorno
 ignorado por git (que el agente no lee). Toda variable nueva se agrega aquí y
 a `.env.example` en el mismo cierre que la introduce.
 
+En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
+`compose.dev.yml`); una variable del entorno real manda sobre ellos.
+
 | Variable | Para qué | Introducida en |
 |---|---|---|
-| — | (todavía ninguna; `migracion-preparacion` agrega las primeras) | — |
+| `DATABASE_URL` | Conexión a PostgreSQL de la API. Obligatoria: sin ella la API no arranca. Las pruebas `#[sqlx::test]` crean sus bases de prueba en ese mismo servidor | `migracion-preparacion` |
+| `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy: pruebas de paridad del esquema (y el importador en `migracion-importador`) | `migracion-preparacion` |

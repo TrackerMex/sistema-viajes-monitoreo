@@ -1,0 +1,4 @@
+# rustfmt usa la misma edición que api/Cargo.toml. Sin este archivo,
+# `bash scripts/format` (que llama a rustfmt desde la raíz) formatearía con
+# la edición 2021 y `cargo fmt` con la 2024, y cada uno desharía al otro.
+edition = "2024"

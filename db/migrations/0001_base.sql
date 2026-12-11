@@ -1,0 +1,10 @@
+-- ============================================================================
+-- 0001_base — esquema legacy de Bitácora traducido a PostgreSQL 18 + PostGIS
+--
+-- Origen: legacy/bitacora/docker/db/01_schema.sql (rama
+-- feat/paginacion-notificaciones, ya trae plegadas las migraciones de
+-- legacy/bitacora/src/migracion/), más lo que el PHP del Planificador usa y
+-- ese archivo no tiene. Diferencias y decisiones: db/migrations/README.md.
+--
+-- Una migración aplicada no se edita: los cambios van en 0002_…, 0003_…
+-- ============================================================================
