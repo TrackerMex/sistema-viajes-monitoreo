@@ -2,7 +2,7 @@
   {
     "id": 1,
     "name": "migracion-preparacion",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P1",
     "description": "Fase 0. Monorepo api/ (Rust: Axum + SQLx con Postgres) y web/ (React + Vite + TanStack), esquema legacy traducido a PostgreSQL, entorno de desarrollo con Postgres y MariaDB legacy, endpoint de salud, CI y línea base de métricas.",
     "acceptance_criteria": [
