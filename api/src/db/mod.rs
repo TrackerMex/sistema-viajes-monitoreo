@@ -1,5 +1,7 @@
 //! INFRASTRUCTURE: acceso a PostgreSQL con SQLx.
 
+pub mod salud;
+
 use sqlx::migrate::Migrator;
 
 /// Migraciones de `db/migrations/`, incrustadas al compilar. Las usan las

@@ -98,6 +98,7 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | Rol sin permiso (p. ej. un cliente escribiendo reales) | `AppError::SinPermiso` | 403 |
 | Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
+| PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
 | Error interno | `AppError::Interno` (se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
 Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.

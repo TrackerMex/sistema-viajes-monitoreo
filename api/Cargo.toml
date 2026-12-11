@@ -10,13 +10,14 @@ description = "API de Tracker: bitácora y planificador de flotas unificados"
 # dependencias transitivas). Subir una minor es una feature propia.
 [dependencies]
 axum = "=0.8.9"
+serde = { version = "=1.0.230", features = ["derive"] }
 sqlx = { version = "=0.9.1", default-features = false, features = [
   "runtime-tokio",
   "postgres",
   "macros",
   "migrate",
 ] }
-tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
 tracing = "=0.1.44"
 # Salida de las trazas de `tracing` (nivel con RUST_LOG); del mismo proyecto tokio-rs.
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
@@ -25,6 +26,9 @@ tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 # El driver mysql solo lo usan las pruebas de paridad contra la MariaDB legacy
 # (el importador lo pasará a [dependencies] en migracion-importador).
 sqlx = { version = "=0.9.1", default-features = false, features = ["mysql"] }
+# Para llamar al Router en las pruebas sin abrir un puerto (oneshot). Ya es
+# dependencia de axum: no agrega crates al Cargo.lock.
+tower = { version = "=0.5.3", features = ["util"] }
 
 [lints.rust]
 unsafe_code = "forbid"

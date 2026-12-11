@@ -1506,8 +1506,10 @@ name = "tracker-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "serde",
  "sqlx",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]

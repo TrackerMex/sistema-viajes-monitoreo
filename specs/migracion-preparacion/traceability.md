@@ -18,7 +18,7 @@ tags: [harness, spec]
 | R8 | `api/tests/entorno_dev.rs::r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations`, `api/tests/entorno_dev.rs::r8_mariadb_es_11_8_6_con_el_esquema_y_el_seed_de_bitacora`, `api/tests/entorno_dev.rs::r8_compose_reporta_sanas_db_y_legacy_db` | `f3c7c61` feat(migracion-preparacion): compose.dev.yml con Postgres 18 + PostGIS 3.7 y MariaDB 11.8.6 (R8) |
 | R9 | pendiente | pendiente |
 | R10 | pendiente | pendiente |
-| R11 | pendiente | pendiente |
+| R11 | `api/tests/config.rs::r11_sin_database_url_el_binario_termina_con_error_que_nombra_la_variable`, `api/tests/config.rs::r11_database_url_vacia_cuenta_como_faltante`, `api/tests/config.rs::r11_database_url_que_no_es_de_postgres_falla_y_nombra_la_variable`, `api/tests/config.rs::r11_config_sin_database_url_devuelve_el_error_con_el_nombre`, `api/tests/config.rs::r11_config_api_addr_invalida_nombra_la_variable`, `api/tests/config.rs::r11_config_completa_usa_127_0_0_1_8080_si_no_hay_api_addr` | `1c1e2d5` feat(migracion-preparacion): configuración por entorno que nombra la variable faltante (R11) |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
 | R14 | pendiente | pendiente |

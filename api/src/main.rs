@@ -1,11 +1,13 @@
-//! Arranque de la API: configuración, trazas y servidor HTTP.
+//! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor HTTP.
 
 use std::process::ExitCode;
+use std::time::Duration;
 
-use axum::Router;
+use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use tracker_api::config::Config;
+use tracker_api::routes::{AppState, router};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -33,7 +35,13 @@ async fn main() -> ExitCode {
     };
     tracing::info!(direccion = %config.direccion, "tracker-api escuchando");
 
-    let app = Router::new();
+    // Conexión perezosa: la API arranca aunque PostgreSQL esté caído, y la
+    // salud lo reporta con 503 (R10) en vez de no arrancar.
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_lazy_with(config.base);
+    let app = router(AppState { pool });
     if let Err(error) = axum::serve(listener, app)
         .with_graceful_shutdown(senal_de_apagado())
         .await

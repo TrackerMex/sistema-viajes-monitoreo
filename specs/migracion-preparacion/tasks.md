@@ -75,9 +75,9 @@ tags: [harness, spec]
 
 ## R11 — Falla al arrancar sin variable obligatoria
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Fechas en America/Mexico_City
 
