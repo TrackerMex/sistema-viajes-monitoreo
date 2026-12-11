@@ -1,0 +1,411 @@
+//! Paridad del esquema de PostgreSQL (db/migrations) con la MariaDB de
+//! desarrollo (legacy/bitacora/docker/db/01_schema.sql, cargada en
+//! `legacy-db` de compose.dev.yml).
+//!
+//! R1: mismas tablas, columnas, claves primarias, únicas y foráneas.
+//! R2: tipos traducidos según specs/migracion-preparacion/design.md y que
+//!     aceptan todas las filas del seed legacy.
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod comun;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use comun::{
+    ColumnaMaria, ColumnaPg, columnas_maria, columnas_pg, foraneas_maria, foraneas_pg,
+    indices_maria, indices_pg, legacy, primarias_maria, primarias_pg, tablas_maria, tablas_pg,
+};
+use sqlx::{AssertSqlSafe, MySqlConnection, PgPool, Row};
+
+// ── Diferencias esperadas ───────────────────────────────────────────────
+// Lo que PostgreSQL tiene y 01_schema.sql no. Cada entrada está explicada en
+// db/migrations/README.md, con el archivo y la línea del PHP de donde sale.
+
+/// Tablas que el PHP usa y 01_schema.sql no crea (R4, R5).
+const TABLAS_EXTRA: &[&str] = &["operadores"];
+
+/// Columnas que el PHP usa y 01_schema.sql no crea (R4).
+const COLUMNAS_EXTRA: &[(&str, &str)] = &[
+    ("clientes", "permite_viajes_simultaneos"),
+    ("despachos", "eliminado_motivo"),
+    ("despachos", "eliminado_por_usuario_id"),
+    ("despachos", "planificador_campos_editados"),
+    ("despachos", "planificador_creado_at"),
+    ("despachos", "planificador_editado_at"),
+    ("despachos", "planificador_editado_por_usuario_id"),
+    ("directorio_monitoreo", "legacy_key"),
+    ("tramos_catalogo", "origen_tipo"),
+    ("tramos_catalogo", "ultima_vez_usada"),
+    ("unidades", "operador_id"),
+];
+
+/// Claves foráneas de lo anterior (R5).
+const FORANEAS_EXTRA: &[&str] = &["fk_operadores_cliente", "fk_unidades_operador"];
+
+/// Índices de lo anterior: el listado de operadores por cliente y la FK de
+/// unidades (PostgreSQL no indexa las FK solo).
+const INDICES_EXTRA: &[&str] = &["idx_operadores_cliente_activo", "idx_unidades_operador"];
+
+/// Tipos que se ensanchan respecto a 01_schema.sql: el DDL original del
+/// Planificador (legacy/planificador/migracion_viajes.sql) es más ancho.
+const TIPOS_DISTINTOS: &[(&str, &str, &str)] =
+    &[("viaje_tramos", "ruta", "character varying(500)")];
+
+fn es_columna_extra(tabla: &str, columna: &str) -> bool {
+    TABLAS_EXTRA.contains(&tabla) || COLUMNAS_EXTRA.contains(&(tabla, columna))
+}
+
+// ── R1 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_las_migraciones_crean_las_mismas_tablas_que_01_schema(pool: PgPool) {
+    let maria = tablas_maria(&mut legacy().await).await;
+    let pg: BTreeSet<String> = tablas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|tabla| !TABLAS_EXTRA.contains(&tabla.as_str()))
+        .collect();
+
+    assert_eq!(maria.len(), 28, "01_schema.sql crea 28 tablas");
+    assert_eq!(pg, maria);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_cada_tabla_tiene_las_mismas_columnas(pool: PgPool) {
+    let maria: BTreeSet<(String, String)> = columnas_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .map(|c| (c.tabla, c.columna))
+        .collect();
+    let pg: BTreeSet<(String, String)> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|c| !es_columna_extra(&c.tabla, &c.columna))
+        .map(|c| (c.tabla, c.columna))
+        .collect();
+
+    assert_eq!(
+        pg.difference(&maria).collect::<Vec<_>>(),
+        Vec::<&(String, String)>::new(),
+        "columnas en PostgreSQL que no están en 01_schema.sql ni en la lista de R4"
+    );
+    assert_eq!(
+        maria.difference(&pg).collect::<Vec<_>>(),
+        Vec::<&(String, String)>::new(),
+        "columnas de 01_schema.sql que faltan en PostgreSQL"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_las_mismas_claves_primarias(pool: PgPool) {
+    let maria = primarias_maria(&mut legacy().await).await;
+    let pg: BTreeSet<(String, String)> = primarias_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|(tabla, _)| !TABLAS_EXTRA.contains(&tabla.as_str()))
+        .collect();
+
+    assert_eq!(pg, maria);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
+    let maria = indices_maria(&mut legacy().await).await;
+    let pg: BTreeSet<_> = indices_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|i| !INDICES_EXTRA.contains(&i.nombre.as_str()))
+        .collect();
+
+    assert_eq!(
+        pg.difference(&maria).collect::<Vec<_>>(),
+        Vec::<&comun::Indice>::new(),
+        "índices en PostgreSQL que no están en MariaDB"
+    );
+    assert_eq!(
+        maria.difference(&pg).collect::<Vec<_>>(),
+        Vec::<&comun::Indice>::new(),
+        "índices de MariaDB que faltan en PostgreSQL"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_las_mismas_claves_foraneas_con_su_on_delete(pool: PgPool) {
+    let maria = foraneas_maria(&mut legacy().await).await;
+    let pg: BTreeSet<_> = foraneas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|f| !FORANEAS_EXTRA.contains(&f.nombre.as_str()))
+        .collect();
+
+    assert_eq!(
+        pg.difference(&maria).collect::<Vec<_>>(),
+        Vec::<&comun::LlaveForanea>::new(),
+        "claves foráneas en PostgreSQL que no están en MariaDB"
+    );
+    assert_eq!(
+        maria.difference(&pg).collect::<Vec<_>>(),
+        Vec::<&comun::LlaveForanea>::new(),
+        "claves foráneas de MariaDB que faltan en PostgreSQL"
+    );
+}
+
+// ── R2 ──────────────────────────────────────────────────────────────────
+
+/// Tipo de PostgreSQL que le toca a una columna de MariaDB (tabla de
+/// traducción de design.md).
+fn tipo_esperado(c: &ColumnaMaria) -> String {
+    if let Some((_, _, tipo)) = TIPOS_DISTINTOS
+        .iter()
+        .find(|(tabla, columna, _)| *tabla == c.tabla && *columna == c.columna)
+    {
+        return (*tipo).to_owned();
+    }
+    let t = c.tipo.as_str();
+    if c.es_json {
+        "jsonb".to_owned()
+    } else if t == "tinyint(1)" {
+        "boolean".to_owned()
+    } else if t.starts_with("tinyint") || t.starts_with("smallint") {
+        "smallint".to_owned()
+    } else if t.starts_with("int") && t.ends_with("unsigned") {
+        "bigint".to_owned()
+    } else if t.starts_with("int") {
+        "integer".to_owned()
+    } else if t.starts_with("bigint") && !t.ends_with("unsigned") {
+        "bigint".to_owned()
+    } else if let Some(largo) = t.strip_prefix("varchar(") {
+        format!("character varying({}", largo)
+    } else if t == "text" || t == "longtext" {
+        "text".to_owned()
+    } else if t == "datetime" || t == "timestamp" {
+        "timestamp with time zone".to_owned()
+    } else if t == "date" {
+        "date".to_owned()
+    } else if let Some(precision) = t.strip_prefix("decimal(") {
+        format!("numeric({}", precision)
+    } else if t.starts_with("enum(") {
+        format!("{}_{}", c.tabla, c.columna)
+    } else {
+        panic!(
+            "{}.{}: tipo de MariaDB sin traducción: {t}",
+            c.tabla, c.columna
+        )
+    }
+}
+
+/// DEFAULT que le toca en PostgreSQL, ya normalizado (ver `normalizar`).
+fn defecto_esperado(c: &ColumnaMaria) -> Option<String> {
+    match c.defecto.as_deref() {
+        None | Some("NULL") => None,
+        Some("current_timestamp()") => Some("now()".to_owned()),
+        Some("1") if c.tipo == "tinyint(1)" => Some("true".to_owned()),
+        Some("0") if c.tipo == "tinyint(1)" => Some("false".to_owned()),
+        Some(valor) => Some(valor.to_owned()),
+    }
+}
+
+/// Quita la conversión de tipo que PostgreSQL agrega al DEFAULT:
+/// `'lector'::usuarios_role` → `'lector'`. `DEFAULT NULL` equivale a no
+/// tener DEFAULT (PostgreSQL lo guarda como `NULL::character varying`).
+fn normalizar(defecto: &str) -> Option<String> {
+    let valor = match defecto.strip_prefix('\'') {
+        Some(resto) => match resto.find('\'') {
+            Some(fin) => format!("'{}'", &resto[..fin]),
+            None => defecto.to_owned(),
+        },
+        None => defecto.split("::").next().unwrap_or(defecto).to_owned(),
+    };
+    (valor != "NULL").then_some(valor)
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default(pool: PgPool) {
+    let pg: BTreeMap<(String, String), ColumnaPg> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .map(|c| ((c.tabla.clone(), c.columna.clone()), c))
+        .collect();
+
+    let mut errores = Vec::new();
+    for c in columnas_maria(&mut legacy().await).await {
+        let Some(p) = pg.get(&(c.tabla.clone(), c.columna.clone())) else {
+            errores.push(format!("{}.{}: falta en PostgreSQL", c.tabla, c.columna));
+            continue;
+        };
+        let nombre = format!("{}.{} ({})", c.tabla, c.columna, c.tipo);
+        if p.tipo != tipo_esperado(&c) {
+            errores.push(format!(
+                "{nombre}: tipo {} en vez de {}",
+                p.tipo,
+                tipo_esperado(&c)
+            ));
+        }
+        if p.nula != c.nula {
+            errores.push(format!("{nombre}: nula = {} en vez de {}", p.nula, c.nula));
+        }
+        let identidad = c.extra.contains("auto_increment");
+        if (p.identidad == "d") != identidad {
+            errores.push(format!(
+                "{nombre}: identity BY DEFAULT = {} en vez de {identidad}",
+                p.identidad == "d"
+            ));
+        }
+        let defecto = p.defecto.as_deref().and_then(normalizar);
+        if defecto != defecto_esperado(&c) {
+            errores.push(format!(
+                "{nombre}: DEFAULT {defecto:?} en vez de {:?}",
+                defecto_esperado(&c)
+            ));
+        }
+    }
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_los_enum_tienen_los_mismos_valores_en_el_mismo_orden(pool: PgPool) {
+    let enums: Vec<ColumnaMaria> = columnas_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .filter(|c| c.tipo.starts_with("enum("))
+        .collect();
+    assert_eq!(enums.len(), 5, "01_schema.sql tiene 5 columnas ENUM");
+
+    for c in enums {
+        let esperados: Vec<String> = c.tipo["enum(".len()..c.tipo.len() - 1]
+            .split(',')
+            .map(|valor| valor.trim_matches('\'').to_owned())
+            .collect();
+        let tipo = format!("{}_{}", c.tabla, c.columna);
+        let valores: Vec<String> = sqlx::query_scalar(
+            "SELECT enumlabel::text FROM pg_enum \
+              WHERE enumtypid = $1::text::regtype ORDER BY enumsortorder",
+        )
+        .bind(&tipo)
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_else(|error| panic!("no existe el tipo {tipo}: {error}"));
+        assert_eq!(valores, esperados, "valores del tipo {tipo}");
+    }
+}
+
+/// Tablas en un orden que respeta las claves foráneas (padres primero).
+async fn orden_por_foraneas(pool: &PgPool, tablas: &BTreeSet<String>) -> Vec<String> {
+    let mut padres: BTreeMap<String, BTreeSet<String>> = tablas
+        .iter()
+        .map(|t| (t.clone(), BTreeSet::new()))
+        .collect();
+    for f in foraneas_pg(pool).await {
+        if f.tabla != f.referida
+            && tablas.contains(&f.referida)
+            && let Some(de_la_tabla) = padres.get_mut(&f.tabla)
+        {
+            de_la_tabla.insert(f.referida);
+        }
+    }
+    let mut orden = Vec::new();
+    while !padres.is_empty() {
+        let listas: Vec<String> = padres
+            .iter()
+            .filter(|(_, suyos)| suyos.iter().all(|p| orden.contains(p)))
+            .map(|(tabla, _)| tabla.clone())
+            .collect();
+        assert!(!listas.is_empty(), "ciclo de claves foráneas: {padres:?}");
+        for tabla in listas {
+            padres.remove(&tabla);
+            orden.push(tabla);
+        }
+    }
+    orden
+}
+
+/// Copia todas las filas de `tabla` de MariaDB a PostgreSQL. Los nombres de
+/// tablas y columnas salen de los catálogos de las bases (`AssertSqlSafe`). La conversión
+/// es la mínima para probar los tipos (el importador es otra feature): todo
+/// viaja como texto, `DATETIME` con el desfase fijo `-06:00` de legacy y
+/// `TIMESTAMP` en UTC (la sesión de SQLx con MariaDB usa `+00:00`).
+async fn copiar_tabla(
+    maria: &mut MySqlConnection,
+    pool: &PgPool,
+    tabla: &str,
+    columnas: &[&ColumnaMaria],
+    tipos_pg: &BTreeMap<(String, String), ColumnaPg>,
+) -> usize {
+    let select = format!(
+        "SELECT {} FROM `{tabla}`",
+        columnas
+            .iter()
+            .map(|c| format!("CAST(`{}` AS CHAR)", c.columna))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let insert = format!(
+        "INSERT INTO {tabla} ({}) VALUES ({})",
+        columnas
+            .iter()
+            .map(|c| c.columna.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
+        columnas
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let tipo = &tipos_pg[&(tabla.to_owned(), c.columna.clone())].tipo;
+                format!("${}::text::{tipo}", i + 1)
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+
+    let filas = sqlx::query(AssertSqlSafe(select.as_str()))
+        .fetch_all(&mut *maria)
+        .await
+        .unwrap();
+    for fila in &filas {
+        let mut consulta = sqlx::query(AssertSqlSafe(insert.as_str()));
+        for (i, c) in columnas.iter().enumerate() {
+            let valor: Option<String> = fila.try_get(i).unwrap();
+            let valor = valor.map(|v| match c.tipo.as_str() {
+                "datetime" => format!("{v}-06:00"),
+                "timestamp" => format!("{v}+00:00"),
+                _ => v,
+            });
+            consulta = consulta.bind(valor);
+        }
+        consulta.execute(pool).await.unwrap_or_else(|error| {
+            panic!("{tabla}: PostgreSQL rechazó una fila del seed: {error}")
+        });
+    }
+    filas.len()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy(pool: PgPool) {
+    let mut maria = legacy().await;
+    let columnas = columnas_maria(&mut maria).await;
+    let tipos_pg: BTreeMap<(String, String), ColumnaPg> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .map(|c| ((c.tabla.clone(), c.columna.clone()), c))
+        .collect();
+    let tablas = tablas_maria(&mut maria).await;
+
+    let mut copiadas = 0;
+    for tabla in orden_por_foraneas(&pool, &tablas).await {
+        let de_la_tabla: Vec<&ColumnaMaria> =
+            columnas.iter().filter(|c| c.tabla == tabla).collect();
+        let filas = copiar_tabla(&mut maria, &pool, &tabla, &de_la_tabla, &tipos_pg).await;
+
+        let en_pg: i64 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM {tabla}")))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(en_pg as usize, filas, "{tabla}: filas copiadas");
+        copiadas += filas;
+    }
+    assert!(
+        copiadas > 40,
+        "el seed legacy tiene más de 40 filas; se copiaron {copiadas}"
+    );
+}
