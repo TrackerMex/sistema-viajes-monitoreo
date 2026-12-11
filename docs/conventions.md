@@ -1,0 +1,163 @@
+# Conventions — tracker
+
+> Reglas de estilo, nombres y patrones que todo el código de este proyecto
+> debe seguir. Cuando tengas duda sobre cómo hacer algo, busca aquí primero.
+>
+> Llenado el 2026-12-11 a partir de las convenciones del kit (`CLAUDE.md`
+> original). Lo que depende de código que aún no existe se confirma en
+> `migracion-preparacion`.
+
+---
+
+## Gestor de paquetes y dependencias
+
+- **JS/TS: pnpm, siempre.** `pnpm install`, `pnpm add <paquete>`,
+  `pnpm add -D <paquete>`, `pnpm dlx <herramienta>` (en vez de `npx`),
+  `pnpm create <plantilla>`. En CI: `pnpm install --frozen-lockfile`.
+- Versión de pnpm fijada en `package.json` (`"packageManager": "pnpm@X.Y.Z"`) y
+  de Node en `.nvmrc` + `engines.node`.
+- Un solo lockfile (`pnpm-lock.yaml`), versionado; monorepo con `pnpm-workspace.yaml`.
+- Rust: cargo con `Cargo.lock` versionado (es un binario) y toolchain fijado en
+  `api/rust-toolchain.toml`. Después de cambiar consultas: `cargo sqlx prepare`
+  y commitear `api/.sqlx/`, para que CI compile sin base.
+- Criterios para aceptar una dependencia: `.claude/skills/harness-stack-advisor/criteria.md`.
+- `bash scripts/stack-check` revisa todo lo anterior.
+
+---
+
+## Formato del código
+
+- Lo pone `bash scripts/format`: oxfmt para JS/TS, JSON, CSS, HTML, YAML,
+  TOML y Markdown; el formateador oficial para los demás lenguajes. El hook
+  `.claude/hooks/format` lo aplica tras cada edición del agente.
+- Opciones en `.oxfmtrc.json` y `.editorconfig` (o en la configuración del
+  formateador de cada lenguaje), nunca como parámetros.
+- Formateadores de este proyecto: rustfmt (componente de rustup) para `api/`;
+  oxfmt (`pnpm add -D --save-exact oxfmt`) para `web/`, JSON, YAML y Markdown;
+  shfmt para scripts. SQL a mano según `harness-code-format` §4.
+  `legacy/` nunca se formatea (`FORMAT_EXCLUDE` en `init.config.sh`).
+
+---
+
+## Idioma y nombres
+
+- Código e identificadores **en español cuando son del dominio** (`viaje`,
+  `tramo`, `cita_carga`, `registrar_real`); infraestructura en inglés está bien
+  (`config`, `error`, `router`, `pool`).
+- Textos de la interfaz en español de México, con la voz de `docs/product.md` §7.
+- Tablas y columnas conservan los nombres legacy (`viaje_tramos`,
+  `salida_carga_real`) para que la paridad y el importador sean directos.
+
+## Nombres de archivos
+
+| Tipo | Patrón | Ejemplo |
+|---|---|---|
+| Regla de dominio (Rust) | `api/src/domain/<concepto>.rs` | `domain/horarios.rs` |
+| Caso de uso (Rust) | `api/src/casos/<recurso>/<verbo>_<objeto>.rs` | `casos/viajes/registrar_real.rs` |
+| Consultas (Rust) | `api/src/db/<recurso>.rs` | `db/tramos.rs` |
+| Rutas HTTP (Rust) | `api/src/routes/<recurso>.rs` | `routes/incidencias.rs` |
+| Prueba de integración | `api/tests/<recurso>_<aspecto>.rs` | `tests/viajes_aislamiento.rs` |
+| Migración | `db/migrations/<NNNN>_<descripcion>.sql` | `0002_roles.sql` |
+| Ruta web | `web/src/routes/<layout>/<ruta>.tsx` | `_monitoreo/despacho.tsx` |
+| Componente | `web/src/lib/ui/<NombreEnPascal>.tsx` | `ui/LineaAvance.tsx` |
+| Prueba web | junto al archivo, `<archivo>.test.tsx` | `ui/LineaAvance.test.tsx` |
+| E2E | `web/e2e/<flujo>.spec.ts` | `e2e/planificar-viaje.spec.ts` |
+
+---
+
+## Resolución de dependencias
+
+Sin contenedor de inyección. El estado compartido (`PgPool`, configuración,
+canal de eventos SSE) va en un `AppState` que Axum entrega con `State<AppState>`.
+El usuario de la sesión llega con el extractor `Usuario { id, rol, clientes }`.
+
+---
+
+## DTOs / validación de entrada
+
+- Rust: structs `serde::Deserialize` + `validator` en `routes/`; un DTO para
+  crear y otro para actualizar (los de actualizar con campos `Option`). Nunca se
+  arma SQL con texto: siempre parámetros de SQLx.
+- Las columnas que un rol puede escribir las decide `domain/roles.rs`. Un campo
+  real enviado por un rol cliente responde **403**; no se ignora en silencio.
+- Web: Zod en formularios; los tipos de la API salen de
+  `web/src/lib/api/tipos.ts` (generado, no se edita a mano).
+
+---
+
+## Manejo de errores
+
+Nada de `unwrap()` ni `expect()` en rutas. Todo error es un `AppError` que se
+serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para el usuario>" } }`.
+
+| Situación | Error | Código |
+|---|---|---|
+| Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` | 404 |
+| Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
+| Sin sesión o sesión vencida | `AppError::SinSesion` | 401 |
+| Rol sin permiso (p. ej. un cliente escribiendo reales) | `AppError::SinPermiso` | 403 |
+| Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
+| Demasiados intentos | `AppError::Limite` | 429 |
+| Error interno | `AppError::Interno` (se reporta a Sentry; el mensaje no trae detalles) | 500 |
+
+Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.
+
+---
+
+## Fechas
+
+- En base: `timestamptz`. Hacia el usuario: `America/Mexico_City`.
+- El importador convierte los `DATETIME` legacy (guardados con
+  `SET time_zone = '-06:00'`) con el desfase fijo `-06:00`.
+- Fechas sin hora (`fecha_inicio`, `fecha_fin`) siguen como `date`.
+
+---
+
+## Tests
+
+- Rust: `cargo test`; integración en `api/tests/` contra la base de prueba de
+  `compose.dev.yml`. Web: Vitest + Testing Library; E2E con Playwright.
+- El nombre del test incluye el R-id del requisito que cubre:
+
+```rust
+#[sqlx::test]
+async fn r3_cliente_no_ve_viajes_de_otro_cliente(pool: PgPool) { /* … */ }
+```
+
+```ts
+describe("R1: la línea de avance marca el retraso en rojo y con texto", () => { /* … */ });
+```
+
+- Toda ruta que un rol cliente puede llamar lleva su prueba de aislamiento.
+- Antes de portar un endpoint se lee su versión PHP en `legacy/` y se escribe
+  primero la prueba de paridad.
+
+---
+
+## Commits
+
+Conventional Commits, con la descripción en español (como en los repos legacy):
+
+```
+feat(<scope>): <descripción> (R1,R2)
+fix(<scope>): <descripción> (R3)
+refactor(<scope>): <descripción>
+```
+
+Ejemplo: `feat(migracion-importador): convertir DATETIME legacy a timestamptz (R4)`.
+
+El `<scope>` es el nombre de la feature o módulo. Los R-ids referencian los
+requisitos de `specs/<feature>/requirements.md` que ese commit satisface.
+Una feature por rama (`feat/<feature>`).
+
+---
+
+## Variables de entorno
+
+Sin valores reales: van en Dokploy y, en local, en el archivo de entorno
+ignorado por git (que el agente no lee). Toda variable nueva se agrega aquí y
+a `.env.example` en el mismo cierre que la introduce.
+
+| Variable | Para qué | Introducida en |
+|---|---|---|
+| — | (todavía ninguna; `migracion-preparacion` agrega las primeras) | — |

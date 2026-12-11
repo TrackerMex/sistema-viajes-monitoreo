@@ -1,0 +1,70 @@
+# tracker — Status
+
+**Última actualización**: 2026-12-11
+**Features completadas**: 0/21 (`feature_list.json`)
+**Pendientes**: aprobación humana de producto, stack, dirección visual y la spec de `migracion-preparacion`
+**En producción**: no
+
+---
+
+## Qué es este proyecto
+
+Una sola app para el centro de monitoreo y los clientes de TRACKER MEXICO GPS
+que reemplaza a la Bitácora y al Planificador de Flotas (PHP). El cliente
+captura lo programado y monitoreo registra lo real, sobre el mismo viaje, con
+seguimiento en vivo y acciones propuestas por reglas.
+
+---
+
+## Cómo arrancar
+
+```bash
+git submodule update --init      # legacy/bitacora y legacy/planificador (solo lectura)
+./init.sh --harness-only         # estado del harness
+```
+
+Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
+`cargo run`, `pnpm dev`) existen a partir de `migracion-preparacion`
+(ver `AGENTS.md` §9.4).
+
+---
+
+## Estado actual
+
+- Monorepo creado (solo local, sin remoto) con los dos repos viejos como
+  submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
+- `docs/product.md`, `docs/stack.md` y `docs/visual-direction.md` en
+  `proposed`, armados a partir del kit del equipo. **Esperan aprobación humana.**
+- 21 features en `feature_list.json`, todas `pending`. La spec de
+  `migracion-preparacion` está escrita y espera aprobación.
+- Decisiones del 2026-12-11: web en React + Vite + TanStack (en vez de
+  SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
+  convivencia de solo lectura y un corte único de escrituras.
+- Sin código de la app todavía.
+
+Pendientes fuera de este repo:
+- PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
+- Cerrar el CORS `*` de la Bitácora.
+- Confirmar que `api/test.php` del Planificador ya no está expuesto en producción (el arreglo está en `dev`, no en `main`).
+- Pedir al proveedor GPS acceso a las posiciones.
+- Conseguir un volcado solo de estructura de la base de producción y su tamaño.
+
+---
+
+## Última sesión
+
+**2026-12-11** — Arranque. Se analizaron los dos repos y el kit, se creó el
+monorepo, se aplicó el harness, se instaló Rust 1.100.1 (rustup de Debian), se
+llenaron los documentos del harness con el kit (ajustados a React y
+PostgreSQL), se armó `feature_list.json` y la spec de `migracion-preparacion`.
+Resultado: `./init.sh --harness-only` en verde con los avisos esperados.
+Siguiente: que un humano revise y marque las aprobaciones; después,
+`harness-stack-skills` y la implementación de `migracion-preparacion`.
+
+---
+
+## Stack
+
+Migración de PHP 8.2 + MariaDB 11.8 a Rust (Axum 0.8, SQLx 0.9) + React 19
+(Vite 8, TanStack Router y Query) + PostgreSQL 18 con PostGIS 3.7, desplegado
+en Dokploy. Detalle y versiones en `docs/stack.md` (estado: `proposed`).

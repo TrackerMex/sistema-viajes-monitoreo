@@ -1,0 +1,10 @@
+# nombre	origen	revisión	ruta	sha256
+docs-readme-sync	local	-	-	-
+harness-stack-skills	local	-	-	-
+security-vuln-patch	local	-	-	-
+find-skills	https://github.com/vercel-labs/skills	57217cf86ba38148a57af9e90d14a4c049558330	skills/find-skills	6e661ea865f6e92557b319e0210272718a8501df924a61ffa7ef72be78055628
+systematic-debugging	https://github.com/obra/superpowers	22f0b463e7a5e579904dd6211a520321035526f7	skills/systematic-debugging	6821edf630c3c0f53a96d88c5dddd46312f75bb9713e51277ab9f81ea9121e01
+docs-project-maps	local	-	-	-
+harness-stack-advisor	local	-	-	-
+harness-code-format	local	-	-	-
+harness-product-design	local	-	-	-

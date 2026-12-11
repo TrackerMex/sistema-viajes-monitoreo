@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# skills-lock — Instala skills fijadas a la revisión exacta que se revisó y
+# verifica que nadie las cambie ni instale otras sin pasar por el gate.
+#
+# Uso:
+#   skills-lock install <nombre> <url-git> <commit-sha-40> <ruta-en-repo>
+#       Clona el repositorio, hace checkout de ESE commit (no de una rama ni un
+#       tag, que pueden moverse) y copia <ruta-en-repo> a .claude/skills/<nombre>/.
+#       Si la skill ya está registrada, la reemplaza (actualización revisada).
+#   skills-lock add-local <nombre>   Registra una skill propia del proyecto.
+#   skills-lock adopt <nombre> <origen> <versión>
+#       Registra (con hash) una skill de terceros que instaló su propia
+#       herramienta, p. ej. "graphify install --project" → origen pypi:graphifyy.
+#   skills-lock relock <nombre>      Acepta cambios locales aprobados por un humano
+#                                    en una skill de terceros (nuevo hash).
+#   skills-lock remove <nombre>      Desinstala y quita del registro.
+#   skills-lock verify               Falla si hay skills sin registrar, registradas
+#                                    que faltan, o de terceros modificadas.
+#   skills-lock list
+#
+# Registro: .claude/skills/skills.lock (TSV)
+#   nombre  origen  revisión  ruta  sha256
+# Las skills propias tienen origen "local" y hash "-" (no se verifican).
+#
+# No usar "npx skills add/update" para instalar: no fija la revisión revisada.
+set -euo pipefail
+
+ROOT="${HARNESS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+SKILLS_DIR="$ROOT/.claude/skills"
+LOCK="$SKILLS_DIR/skills.lock"
+TAB="$(printf '\t')"
+
+die() { printf 'skills-lock: %s\n' "$1" >&2; exit 1; }
+
+usage() {
+  sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+sha256_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 | cut -d' ' -f1
+  else
+    die "se necesita sha256sum o shasum"
+  fi
+}
+
+# Hash de un directorio: rutas relativas + contenido, en orden estable.
+dir_hash() {
+  (
+    cd "$1"
+    find . -type f ! -name .DS_Store | LC_ALL=C sort | while IFS= read -r f; do
+      printf '%s\n' "$f"
+      sha256_stdin <"$f"
+    done
+  ) | sha256_stdin
+}
+
+valid_name() {
+  case "$1" in
+    ''|*/*|.*|*[!a-z0-9-]*) die "nombre inválido '$1' (usa minúsculas, números y guiones)" ;;
+  esac
+}
+
+ensure_lock() {
+  [ -f "$LOCK" ] || printf '# nombre\torigen\trevisión\truta\tsha256\n' >"$LOCK"
+}
+
+lock_entry() {
+  [ -f "$LOCK" ] || return 0
+  awk -F '\t' -v n="$1" '$1 == n' "$LOCK"
+}
+
+# Reemplaza (o añade) la entrada de <nombre>.
+write_entry() {
+  local name="$1" line="$2" tmp
+  ensure_lock
+  tmp="$(mktemp "${TMPDIR:-/tmp}/skills-lock.XXXXXX")"
+  awk -F '\t' -v n="$name" '$1 != n' "$LOCK" >"$tmp"
+  printf '%s\n' "$line" >>"$tmp"
+  mv "$tmp" "$LOCK"
+}
+
+drop_entry() {
+  local tmp
+  [ -f "$LOCK" ] || return 0
+  tmp="$(mktemp "${TMPDIR:-/tmp}/skills-lock.XXXXXX")"
+  awk -F '\t' -v n="$1" '$1 != n' "$LOCK" >"$tmp"
+  mv "$tmp" "$LOCK"
+}
+
+cmd_install() {
+  [ $# -eq 4 ] || usage
+  local name="$1" url="$2" rev="$3" path="$4" work dest hash
+  valid_name "$name"
+  case "$rev" in
+    *[!0-9a-f]*) die "la revisión debe ser un commit SHA completo (40 hex), no una rama ni un tag" ;;
+  esac
+  [ "${#rev}" -eq 40 ] || die "la revisión debe ser un commit SHA completo (40 hex), no abreviado"
+  case "$path" in /*|*..*) die "ruta-en-repo inválida: $path" ;; esac
+
+  dest="$SKILLS_DIR/$name"
+  if [ -d "$dest" ] && [ -z "$(lock_entry "$name")" ]; then
+    die "$dest existe pero no está registrada. Revísala y usa 'relock' o 'remove' antes"
+  fi
+  command -v git >/dev/null 2>&1 || die "se necesita git"
+
+  work="$(mktemp -d "${TMPDIR:-/tmp}/skills-lock-src.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  git clone --quiet --no-checkout "$url" "$work/repo" || die "no se pudo clonar $url"
+  git -C "$work/repo" -c advice.detachedHead=false checkout --quiet "$rev" ||
+    die "el commit $rev no existe en $url"
+  [ -f "$work/repo/$path/SKILL.md" ] || die "no hay SKILL.md en $path@$rev"
+
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  (cd "$work/repo/$path" && tar cf - --exclude .git .) | (cd "$dest" && tar xf -)
+  hash="$(dir_hash "$dest")"
+  write_entry "$name" "$name${TAB}$url${TAB}$rev${TAB}$path${TAB}$hash"
+
+  printf 'Instalada %s desde %s@%s\n' "$name" "$url" "$rev"
+  printf 'sha256: %s\n' "$hash"
+  printf 'Archivos (revisa especialmente los ejecutables):\n'
+  (cd "$dest" && find . -type f | LC_ALL=C sort | sed 's/^\.\//  /')
+  if ! grep -Eq "^name:[[:space:]]*${name}[[:space:]]*$" "$dest/SKILL.md"; then
+    printf 'Aviso: el frontmatter "name" de SKILL.md no coincide con "%s"\n' "$name"
+  fi
+}
+
+cmd_add_local() {
+  [ $# -eq 1 ] || usage
+  valid_name "$1"
+  [ -f "$SKILLS_DIR/$1/SKILL.md" ] || die "no existe $SKILLS_DIR/$1/SKILL.md"
+  write_entry "$1" "$1${TAB}local${TAB}-${TAB}-${TAB}-"
+  printf 'Registrada como skill propia: %s\n' "$1"
+}
+
+cmd_adopt() {
+  [ $# -eq 3 ] || usage
+  local hash
+  valid_name "$1"
+  [ -f "$SKILLS_DIR/$1/SKILL.md" ] || die "no existe $SKILLS_DIR/$1/SKILL.md"
+  case "$2$3" in *"$TAB"*|*" "*) die "origen y versión no pueden tener espacios" ;; esac
+  hash="$(dir_hash "$SKILLS_DIR/$1")"
+  write_entry "$1" "$1${TAB}$2${TAB}$3${TAB}-${TAB}$hash"
+  printf 'Registrada %s (%s %s), sha256: %s\n' "$1" "$2" "$3" "$hash"
+  printf 'Si la herramienta la actualiza, revisa el cambio y vuelve a ejecutar adopt.\n'
+}
+
+cmd_relock() {
+  [ $# -eq 1 ] || usage
+  local entry src rev path hash
+  entry="$(lock_entry "$1")"
+  [ -n "$entry" ] || die "$1 no está registrada"
+  IFS="$TAB" read -r _ src rev path _ <<EOF
+$entry
+EOF
+  [ "$src" != "local" ] || die "$1 es propia: no lleva hash"
+  hash="$(dir_hash "$SKILLS_DIR/$1")"
+  write_entry "$1" "$1${TAB}$src${TAB}$rev${TAB}$path${TAB}$hash"
+  printf 'Nuevo hash para %s: %s\n' "$1" "$hash"
+  printf 'Documenta el motivo del cambio en .claude/skills/README.md\n'
+}
+
+cmd_remove() {
+  [ $# -eq 1 ] || usage
+  valid_name "$1"
+  rm -rf "${SKILLS_DIR:?}/$1"
+  drop_entry "$1"
+  printf 'Eliminada: %s\n' "$1"
+}
+
+cmd_verify() {
+  local errors=0 dir name entry src hash actual
+  [ -d "$SKILLS_DIR" ] || { printf 'Sin .claude/skills/: nada que verificar\n'; return 0; }
+
+  for dir in "$SKILLS_DIR"/*/; do
+    [ -f "${dir}SKILL.md" ] || continue
+    name="$(basename "$dir")"
+    entry="$(lock_entry "$name")"
+    if [ -z "$entry" ]; then
+      printf '✗ %s: instalada sin registrar. Si es de terceros, revísala e instálala con "skills-lock install"; si es propia, "skills-lock add-local %s"\n' "$name" "$name"
+      errors=$((errors + 1))
+      continue
+    fi
+    src="$(printf '%s\n' "$entry" | cut -f2)"
+    hash="$(printf '%s\n' "$entry" | cut -f5)"
+    [ "$src" = "local" ] && continue
+    actual="$(dir_hash "$dir")"
+    if [ "$actual" != "$hash" ]; then
+      printf '✗ %s: su contenido cambió desde que se revisó (esperado %s, actual %s)\n' "$name" "$hash" "$actual"
+      errors=$((errors + 1))
+    fi
+  done
+
+  if [ -f "$LOCK" ]; then
+    while IFS="$TAB" read -r name _; do
+      case "$name" in ''|'#'*) continue ;; esac
+      if [ ! -f "$SKILLS_DIR/$name/SKILL.md" ]; then
+        printf '✗ %s: registrada pero no instalada\n' "$name"
+        errors=$((errors + 1))
+      fi
+    done <"$LOCK"
+  fi
+
+  [ "$errors" -eq 0 ] || return 1
+  printf 'Skills verificadas contra %s\n' "${LOCK#"$ROOT"/}"
+}
+
+cmd_list() {
+  [ -f "$LOCK" ] || { printf 'Sin registro\n'; return 0; }
+  grep -v '^#' "$LOCK" | cut -f1-3
+}
+
+[ $# -ge 1 ] || usage
+command="$1"
+shift
+case "$command" in
+  install) cmd_install "$@" ;;
+  add-local) cmd_add_local "$@" ;;
+  adopt) cmd_adopt "$@" ;;
+  relock) cmd_relock "$@" ;;
+  remove) cmd_remove "$@" ;;
+  verify) cmd_verify "$@" ;;
+  list) cmd_list "$@" ;;
+  -h|--help) usage ;;
+  *) usage ;;
+esac

@@ -1,0 +1,239 @@
+[
+  {
+    "id": 1,
+    "name": "migracion-preparacion",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Fase 0. Monorepo api/ (Rust: Axum + SQLx con Postgres) y web/ (React + Vite + TanStack), esquema legacy traducido a PostgreSQL, entorno de desarrollo con Postgres y MariaDB legacy, endpoint de salud, CI y línea base de métricas.",
+    "acceptance_criteria": [
+      "db/migrations/0001_base.sql crea en PostgreSQL todas las tablas de legacy/bitacora/docker/db/01_schema.sql más operadores, y cada migración de legacy/bitacora/src/migracion ya está reflejada",
+      "docker compose -f compose.dev.yml up levanta Postgres con PostGIS (migraciones aplicadas) y MariaDB 11.8.6 con el seed legacy",
+      "GET /api/v2/salud responde 200 cuando Postgres responde y 503 cuando no",
+      "./init.sh corre build, tests, lint, typecheck y formato de api/ y web/ en verde; el CI ejecuta lo mismo",
+      "La línea base de docs/stack.md §6.3 queda medida"
+    ],
+    "files_affected": ["api/", "web/", "db/migrations/", "compose.dev.yml", "init.config.sh", ".github/workflows/harness.yml", "docs/stack.md"]
+  },
+  {
+    "id": 2,
+    "name": "migracion-importador",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Importador MariaDB → PostgreSQL repetible y validado: modo completo (desarrollo, pruebas, corte) e incremental (convivencia de lectura).",
+    "acceptance_criteria": [
+      "Conserva los IDs y ajusta las secuencias",
+      "Convierte DATETIME legacy con desfase fijo -06:00 a timestamptz",
+      "Modo incremental por updated_at; recarga completa de las tablas con borrado físico",
+      "Falla si los conteos o las sumas de verificación por tabla no cuadran",
+      "Correrlo dos veces deja el mismo resultado"
+    ],
+    "files_affected": ["api/src/importador/", "api/tests/"]
+  },
+  {
+    "id": 3,
+    "name": "migracion-inventario-legacy",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Contrato de cada endpoint PHP de los dos repos en docs/api-legacy.md y fotografías de respuestas sobre el seed para las pruebas de paridad.",
+    "acceptance_criteria": [
+      "Cada endpoint o action tiene ruta, método, entrada, salida de ejemplo, roles, filtro por cliente y tablas",
+      "Las acciones duplicadas y las que no filtran por cliente están marcadas",
+      "Las respuestas de lectura sobre el seed están grabadas en api/tests/fixtures/"
+    ],
+    "files_affected": ["docs/api-legacy.md", "api/tests/fixtures/", "scripts/grabar_fixtures.sh"]
+  },
+  {
+    "id": 4,
+    "name": "migracion-auth-roles",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Fase 1. Login, sesión en cookie httpOnly con CSRF, límite de intentos, roles admin/monitorista/cliente_editor/cliente_lector, extractor Usuario y RLS por cliente.",
+    "acceptance_criteria": [
+      "Login con hash bcrypt legacy funciona y guarda argon2id en una columna aparte",
+      "Cookie httpOnly, Secure y SameSite=Strict; CSRF en métodos que escriben",
+      "Bloqueo por intentos por IP y por correo",
+      "Un cliente_lector recibe 403 en rutas de monitoreo",
+      "RLS impide leer filas de otro cliente aunque la consulta no filtre",
+      "Los usuarios 'editor' no se convierten solos: hay una lista para revisión humana"
+    ],
+    "files_affected": ["api/src/routes/auth.rs", "api/src/domain/roles.rs", "db/migrations/"]
+  },
+  {
+    "id": 5,
+    "name": "migracion-lectura-viajes",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Fase 2. GET de viajes (paginado y con filtros), detalle por folio, tramos, incidencias, unidades, KPIs del día y catálogo de tramos, con paridad contra PHP y OpenAPI.",
+    "acceptance_criteria": [
+      "Mismos datos que PHP sobre el mismo seed (mapeo documentado en docs/api-v2.md)",
+      "Un cliente nunca ve viajes de otro cliente",
+      "OpenAPI expuesto y web/src/lib/api/tipos.ts generado"
+    ],
+    "files_affected": ["api/src/routes/viajes.rs", "api/src/db/", "docs/api-v2.md", "web/src/lib/api/"]
+  },
+  {
+    "id": 6,
+    "name": "sistema-de-diseno",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Tokens de docs/visual-direction.md en web/src/styles/tokens.css (sin la paleta por defecto de Tailwind) y componentes base en web/src/lib/ui/.",
+    "acceptance_criteria": [
+      "Ningún color, fuente o radio fuera de los tokens",
+      "Botón, campo de formulario y chip de estado con sus variantes y estados accesibles",
+      "Inter servida desde el propio binario"
+    ],
+    "files_affected": ["web/src/styles/tokens.css", "web/src/lib/ui/"]
+  },
+  {
+    "id": 7,
+    "name": "pantalla-inicio",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Inicio del centro de monitoreo según 01-inicio.jpg y Main.dc.html, con datos reales.",
+    "acceptance_criteria": ["Se ve bien a 1440 px y se apila a 390 px", "Estados con texto y contraste AA", "Capturas comparadas con la referencia"],
+    "files_affected": ["web/src/routes/_monitoreo/inicio.tsx", "web/src/lib/ui/"]
+  },
+  {
+    "id": 8,
+    "name": "pantalla-despacho",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Despacho en solo lectura según 02-despacho.jpg, 03-modal-aprobar.jpg y Despacho.dc.html.",
+    "acceptance_criteria": ["Listado paginado con filtros en la URL", "Estados con texto y contraste AA", "Capturas comparadas con la referencia"],
+    "files_affected": ["web/src/routes/_monitoreo/despacho.tsx"]
+  },
+  {
+    "id": 9,
+    "name": "pantalla-detalle-viaje",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Detalle de viaje (la bitácora) según 04-detalle-envio.jpg y Viaje.dc.html: programado contra real por tramo.",
+    "acceptance_criteria": ["Programado y real se distinguen sin depender del color", "Capturas comparadas con la referencia"],
+    "files_affected": ["web/src/routes/_monitoreo/viajes.$folio.tsx"]
+  },
+  {
+    "id": 10,
+    "name": "pantalla-mis-viajes",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Mis viajes del portal del cliente según Cliente-Viajes.dc.html.",
+    "acceptance_criteria": ["Solo viajes de los clientes del usuario", "Capturas comparadas con la referencia"],
+    "files_affected": ["web/src/routes/_cliente/mis-viajes.tsx"]
+  },
+  {
+    "id": 11,
+    "name": "migracion-convivencia-lectura",
+    "status": "pending",
+    "priority": "P2",
+    "description": "La app nueva en producción (Dokploy) en solo lectura, con sincronización incremental periódica desde MariaDB y proxy de /api/v2 a Rust.",
+    "acceptance_criteria": [
+      "Las rutas que escriben responden 503 con mensaje claro",
+      "La interfaz muestra la hora del último refresco",
+      "Quitar la ruta del proxy deja todo como antes"
+    ],
+    "files_affected": ["Dockerfile", "api/src/importador/"]
+  },
+  {
+    "id": 12,
+    "name": "migracion-notificaciones",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Notificaciones de «planificación registrada» de la rama feat/paginacion-notificaciones (lotes por cliente, usuario y día; leídas por usuario).",
+    "acceptance_criteria": ["Paridad con src/notificaciones/planificaciones.php", "Un viaje nunca se cuenta dos veces"],
+    "files_affected": ["api/src/routes/", "web/src/lib/ui/"]
+  },
+  {
+    "id": 13,
+    "name": "migracion-escritura-monitoreo",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Fase 3. Seguimiento (reales), cambio de estado, reapertura, incidencias, GPS, papelera y solicitudes de edición de tramo, con bitacora_eventos.",
+    "acceptance_criteria": [
+      "Las diferencias entre las versiones duplicadas en PHP se deciden antes de implementar",
+      "Toda escritura registra evento con usuario, acción, antes y después",
+      "Un rol cliente recibe 403 al escribir reales, GPS o incidencias"
+    ],
+    "files_affected": ["api/src/casos/", "api/src/routes/", "db/migrations/"]
+  },
+  {
+    "id": 14,
+    "name": "migracion-administracion",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Administración de usuarios, clientes y asignación de clientes a usuarios (src/admin de Bitácora).",
+    "acceptance_criteria": ["Solo admin", "Paridad con src/admin/*.php"],
+    "files_affected": ["api/src/routes/", "web/src/routes/_monitoreo/admin/"]
+  },
+  {
+    "id": 15,
+    "name": "migracion-portal-cliente",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Fase 4. Crear, actualizar y duplicar viaje con tramos, conflictos de unidad, rutas frecuentes, operadores, unidades y contactos; pantalla Planificar viaje.",
+    "acceptance_criteria": [
+      "El servidor valida el orden de horarios de cada tramo",
+      "El servidor rechaza viajes que empalman la misma unidad",
+      "Pantalla según Cliente-Planificar.dc.html con validaciones en vivo"
+    ],
+    "files_affected": ["api/src/casos/", "api/src/routes/", "web/src/routes/_cliente/"]
+  },
+  {
+    "id": 16,
+    "name": "migracion-importar-informes",
+    "status": "pending",
+    "priority": "P2",
+    "description": "Importar programación desde Excel, informes (guardar, consultar, PDF) y KPIs.",
+    "acceptance_criteria": ["Errores de importación por fila", "Paridad con src/importaciones y src/informe"],
+    "files_affected": ["api/src/routes/", "web/src/routes/_monitoreo/"]
+  },
+  {
+    "id": 17,
+    "name": "migracion-corte",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Corte de escrituras: ensayo en staging, ventana, importación final, se activan las escrituras en la app nueva y PHP queda en solo lectura.",
+    "acceptance_criteria": [
+      "Cada endpoint de docs/api-legacy.md tiene equivalente o una decisión de retiro aprobada",
+      "Ensayo completo en staging con conteos verificados",
+      "Script de reversa probado",
+      "Decisión tomada sobre Google Sheets y Make"
+    ],
+    "files_affected": ["docs/stack.md", "api/src/importador/"]
+  },
+  {
+    "id": 18,
+    "name": "motor-reglas",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Fase 5. Reglas con umbral editable, alertas y acciones propuestas que una persona aprueba, edita o descarta; job cada minuto y SSE.",
+    "acceptance_criteria": ["El mismo disparo no crea dos alertas", "Cada decisión queda en bitacora_eventos", "Pruebas en el límite de cada umbral"],
+    "files_affected": ["api/src/domain/reglas/", "api/src/routes/reglas.rs", "db/migrations/"]
+  },
+  {
+    "id": 19,
+    "name": "enlace-publico-seguimiento",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación.",
+    "acceptance_criteria": ["Token de 32 bytes", "No expone IDs internos ni datos del operador por defecto", "Límite de peticiones"],
+    "files_affected": ["api/src/routes/seguimiento_publico.rs", "web/src/routes/s.$token.tsx"]
+  },
+  {
+    "id": 20,
+    "name": "mapa-en-vivo",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Ubicaciones y posiciones GPS con PostGIS, ingesta del proveedor GPS, ETA y pantalla de Seguimiento en vivo con MapLibre. Depende de que el proveedor dé acceso a las posiciones.",
+    "acceptance_criteria": ["Leyenda siempre visible y lista equivalente accesible", "Marcadores por estado con texto", "ETA visible por viaje"],
+    "files_affected": ["db/migrations/", "api/src/routes/", "web/src/routes/_monitoreo/seguimiento.tsx"]
+  },
+  {
+    "id": 21,
+    "name": "migracion-limpieza",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Apagar PHP, retirar la sincronización y el importador, archivar MariaDB y quitar legacy/.",
+    "acceptance_criteria": ["Criterios de terminado de docs/stack.md §6.6 cumplidos"],
+    "files_affected": ["legacy/", "api/src/importador/", "docs/stack.md"]
+  }
+]

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cliente · Planificar viaje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#E9EAEE}
+a{color:#5B41F2;text-decoration:none}a:hover{color:#4330D0}
+.ni:hover{background:#F2F2F5}
+.fld{display:block;width:100%;box-sizing:border-box;height:40px;margin-top:6px;border:1px solid #E1E2E6;border-radius:12px;background:#FFFFFF;padding:0 12px;font:inherit;font-size:13px;color:#141417}
+.fld:focus{outline:2px solid #5B41F2;outline-offset:1px;border-color:#5B41F2}
+a:focus-visible,button:focus-visible{outline:2px solid #5B41F2;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; font-family: Inter, system-ui, sans-serif; color: #141417; padding: 16px; box-sizing: border-box; min-height: 100vh">
+<div style="max-width: 1440px; margin: 0 auto; background: #FFFFFF; border-radius: 28px; display: flex; flex-wrap: wrap; box-shadow: 0 1px 2px rgba(20,20,23,.06)">
+<nav aria-label="Principal" style="flex: 1 1 72px; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 6px; padding: 20px 14px; box-sizing: border-box">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #141417; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; margin-bottom: 14px">T</div>
+<a href="Cliente-Viajes.dc.html" aria-label="Mis viajes" class="ni" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #55585F"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
+<a href="Cliente-Planificar.dc.html" aria-label="Planificar viaje" aria-current="page" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #5B41F2; background: #EEEAFE"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></a>
+<button type="button" aria-label="Contactos y operadores" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></button>
+<button type="button" aria-label="Informes" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></button>
+<div style="width: 44px; height: 44px; border-radius: 22px; background: #DCFAE6; color: #05603A; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; margin-top: 18px">RG</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 32px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div>
+<p style="margin: 0 0 6px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Transportes del Norte / Planificar</p>
+<h1 style="margin: 0; font-size: 40px; font-weight: 400; letter-spacing: -0.02em">Planificar viaje</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #686B73">Captura la programación. Los horarios reales los registra el centro de monitoreo.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<div style="display: flex; background: #F2F2F5; border-radius: 999px; padding: 4px">
+<a href="Main.dc.html" style="padding: 8px 14px; border-radius: 999px; color: #55585F; font-size: 13px; font-weight: 500">Monitoreo</a>
+<a href="Cliente-Viajes.dc.html" aria-current="page" style="padding: 8px 14px; border-radius: 999px; background: #FFFFFF; color: #141417; font-size: 13px; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.08)">Vista cliente</a>
+</div>
+<button type="button" onClick="{{ borrador }}" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #E4E4E8; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Guardar borrador</button>
+<button type="button" onClick="{{ enviar }}" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #5B41F2; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Enviar a monitoreo</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<section aria-labelledby="dg" style="background: #F5F5F7; border-radius: 24px; padding: 22px 24px">
+<h2 id="dg" style="margin: 0 0 14px; font-size: 16px; font-weight: 600">Datos generales</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<label style="font-size: 12px; font-weight: 500">Folio<input class="fld" value="{{ folio }}" onChange="{{ setFolio }}"></label>
+<label style="font-size: 12px; font-weight: 500">Fecha de inicio<input class="fld" type="date" value="{{ fecha }}" onChange="{{ setFecha }}"></label>
+<label style="font-size: 12px; font-weight: 500">Unidad<select class="fld" value="{{ unidad }}" onChange="{{ setUnidad }}"><option value="TN-118">TN-118 · placas QRT1180</option><option value="TN-101">TN-101 · placas QRT1012</option><option value="TN-102">TN-102 · placas QRT1023</option><option value="TN-205">TN-205 · placas QRT2050</option></select></label>
+<label style="font-size: 12px; font-weight: 500">Operador<select class="fld" value="{{ operador }}" onChange="{{ setOperador }}"><option>Rosa Delgado</option><option>Juan Pérez Martínez</option><option>Luis Hernández Soto</option><option>Ana Torres</option></select></label>
+</div>
+<sc-if value="{{ conflicto }}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 14px 0 0; display: flex; gap: 10px; background: #FEF0C7; color: #7A2E0E; border-radius: 12px; padding: 10px 12px; font-size: 13px"><b style="font-weight: 600">Conflicto de unidad.</b>TN-101 tiene el viaje TN-48291 en curso hasta las 18:45 de hoy. Elige otra unidad o cambia la fecha.</p>
+</sc-if>
+</section>
+
+<sc-for list="{{ tramos }}" as="t" hint-placeholder-count="1">
+<section aria-label="{{ t.titulo }}" style="background: #F5F5F7; border-radius: 24px; padding: 22px 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600">{{ t.titulo }} <span style="{{ t.chipStyle }}">{{ t.chip }}</span></h2>
+<button type="button" onClick="{{ t.quitar }}" style="{{ t.quitarStyle }}">Quitar tramo</button>
+</div>
+<p style="margin: 0 0 8px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Rutas frecuentes</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px">
+<sc-for list="{{ t.rutas }}" as="r" hint-placeholder-count="3">
+<button type="button" onClick="{{ r.usar }}" style="border: 1px solid #E1E2E6; background: #FFFFFF; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer">{{ r.label }}</button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{ t.lugares }}" as="c" hint-placeholder-count="4">
+<label style="font-size: 12px; font-weight: 500">{{ c.label }}<input class="fld" value="{{ c.valor }}" placeholder="{{ c.ph }}" onChange="{{ c.cambiar }}"></label>
+</sc-for>
+</div>
+<p style="margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Horarios programados <span style="text-transform: none; letter-spacing: 0; background: #EEEAFE; color: #4330D0; border-radius: 999px; padding: 2px 8px; font-weight: 600">Solo programación</span></p>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<sc-for list="{{ t.horas }}" as="c" hint-placeholder-count="4">
+<label style="flex: 1 1 130px; font-size: 12px; font-weight: 500">{{ c.label }}<input class="fld" type="time" value="{{ c.valor }}" onChange="{{ c.cambiar }}"></label>
+</sc-for>
+</div>
+<label style="display: block; margin-top: 14px; font-size: 12px; font-weight: 500">Instrucciones para el operador<input class="fld" value="{{ t.instr }}" placeholder="Sellos, documentos, contacto en sitio…" onChange="{{ t.setInstr }}"></label>
+</section>
+</sc-for>
+
+<button type="button" onClick="{{ agregar }}" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; border: 1px dashed #B9BCC3; background: #FFFFFF; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Agregar tramo</button>
+</div>
+
+<aside aria-label="Resumen" style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #F1EEFE; border-radius: 24px; padding: 22px">
+<p style="margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5B41F2">Resumen</p>
+<p style="margin: 8px 0 0; font-size: 22px; letter-spacing: -0.01em">{{ folio }} · {{ unidad }}</p>
+<p style="margin: 4px 0 0; font-size: 13px; color: #55585F">{{ operador }} · {{ fechaTxt }} · {{ nTramosTxt }}</p>
+<ol style="list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ tramos }}" as="t" hint-placeholder-count="1">
+<li style="display: flex; gap: 10px; background: #FFFFFF; border-radius: 14px; padding: 10px 12px; font-size: 13px"><span style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: #141417; color: #FFFFFF; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ t.num }}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{ t.resumen }}</span><span style="font-size: 12px; color: #686B73">{{ t.resumenHoras }}</span></span></li>
+</sc-for>
+</ol>
+</div>
+<div style="background: #F5F5F7; border-radius: 24px; padding: 20px 22px">
+<h2 style="margin: 0 0 10px; font-size: 14px; font-weight: 600">Validaciones</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+<sc-for list="{{ checks }}" as="k" hint-placeholder-count="3">
+<li style="display: flex; gap: 8px"><span style="{{ k.iconoStyle }}">{{ k.icono }}</span>{{ k.texto }}</li>
+</sc-for>
+</ul>
+</div>
+<div style="background: #F5F5F7; border-radius: 24px; padding: 20px 22px; font-size: 13px; line-height: 1.5; color: #3C3F45">
+<h2 style="margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #141417">Al enviar</h2>
+El viaje entra a la cola de despacho del centro de monitoreo. Verás su avance en <a href="Cliente-Viajes.dc.html">Mis viajes</a> y podrás compartir el enlace de seguimiento con tu equipo.
+</div>
+</aside>
+</div>
+<p style="margin: 0; font-size: 12px; color: #686B73">Prototipo con datos de ejemplo</p>
+</main>
+</div>
+
+<sc-if value="{{ hayToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: #141417; color: #FFFFFF; border-radius: 14px; padding: 12px 16px; font-size: 13px; box-shadow: 0 12px 30px rgba(20,20,23,.25)">{{ toast }}<sc-if value="{{ enviado }}" hint-placeholder-val="{{ false }}"><a href="Cliente-Viajes.dc.html" style="color: #C9BFFF; font-weight: 600">Ver en Mis viajes</a></sc-if></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {
+folio: 'TN-48340', fecha: '2026-12-11', unidad: 'TN-118', operador: 'Rosa Delgado', toast: '', enviado: false,
+tramos: [{ origen: 'Patio Cuautitlán', carga: 'Planta Tepotzotlán', destino: 'CEDIS Querétaro', ruta: '57D México–Querétaro', patio: '05:30', cita: '07:00', salida: '08:30', descarga: '11:45', instr: 'Colocar sellos al cargar y reportar número de caja.' }]
+};
+}
+avisar(msg, enviado) {
+this.setState({ toast: msg, enviado: !!enviado });
+clearTimeout(this.t);
+this.t = setTimeout(() => this.setState({ toast: '' }), 5000);
+}
+cambiarTramo(i, campo, valor) {
+const tramos = this.state.tramos.map((t, j) => (j === i ? Object.assign({}, t, { [campo]: valor }) : t));
+this.setState({ tramos });
+}
+renderVals() {
+const s = this.state;
+const val = (e) => (e && e.target ? e.target.value : e);
+const RUTAS = [
+{ label: 'Cuautitlán → Querétaro', origen: 'Patio Cuautitlán', carga: 'Planta Tepotzotlán', destino: 'CEDIS Querétaro', ruta: '57D México–Querétaro' },
+{ label: 'Querétaro → León', origen: 'CEDIS Querétaro', carga: 'CEDIS Querétaro', destino: 'Centro de distribución León', ruta: '45D Querétaro–León' },
+{ label: 'CDMX → Toluca', origen: 'Patio Cuautitlán', carga: 'Almacén Vallejo', destino: 'Planta Toluca', ruta: 'México–Toluca' }
+];
+const min = (h) => { if (!h) return null; const p = h.split(':'); return +p[0] * 60 + +p[1]; };
+const tramos = s.tramos.map((t, i) => {
+const hs = [t.patio, t.cita, t.salida, t.descarga].map(min);
+const completo = hs.every((x) => x !== null);
+const orden = completo && hs[0] < hs[1] && hs[1] < hs[2] && hs[2] < hs[3];
+const chip = !completo ? 'Faltan horarios' : orden ? 'Horarios en orden' : 'Revisa el orden';
+const chipC = !completo ? ['#F2F2F5', '#55585F'] : orden ? ['#DCFAE6', '#067647'] : ['#FDECEA', '#B42318'];
+const set = (campo) => (e) => this.cambiarTramo(i, campo, val(e));
+return {
+num: i + 1, titulo: 'Tramo ' + (i + 1), instr: t.instr, setInstr: set('instr'), ok: orden,
+chip, chipStyle: 'font-size: 11px; font-weight: 600; border-radius: 999px; padding: 3px 9px; background: ' + chipC[0] + '; color: ' + chipC[1],
+quitar: () => { if (s.tramos.length > 1) this.setState({ tramos: s.tramos.filter((_, j) => j !== i) }); },
+quitarStyle: 'border: 0; background: transparent; font: inherit; font-size: 12px; cursor: pointer; color: ' + (s.tramos.length > 1 ? '#B42318' : '#B9BCC3'),
+rutas: RUTAS.map((r) => ({ label: r.label, usar: () => { const tramos2 = s.tramos.map((x, j) => (j === i ? Object.assign({}, x, { origen: r.origen, carga: r.carga, destino: r.destino, ruta: r.ruta }) : x)); this.setState({ tramos: tramos2 }); } })),
+lugares: [['origen', 'Origen', 'Patio o base'], ['carga', 'Lugar de carga', 'Planta, almacén…'], ['destino', 'Destino', 'CEDIS, cliente final…'], ['ruta', 'Ruta', 'Autopista o identificador']].map(([k, label, ph]) => ({ label, ph, valor: t[k], cambiar: set(k) })),
+horas: [['patio', 'Salida de patio'], ['cita', 'Cita de carga'], ['salida', 'Salida de carga'], ['descarga', 'Descarga programada']].map(([k, label]) => ({ label, valor: t[k], cambiar: set(k) })),
+resumen: (t.origen || 'Origen') + ' → ' + (t.destino || 'Destino'),
+resumenHoras: completo ? 'Sale ' + t.patio + ' · carga ' + t.cita + ' · descarga ' + t.descarga : 'Faltan horarios por capturar'
+};
+});
+const conflicto = s.unidad === 'TN-101';
+const todosOk = tramos.every((t) => t.ok);
+const listo = todosOk && !conflicto && !!s.folio;
+const checks = [
+[!!s.folio, s.folio ? 'Folio ' + s.folio + ' sin duplicados' : 'Falta el folio'],
+[!conflicto, conflicto ? 'La unidad TN-101 ya tiene un viaje en curso' : 'Unidad ' + s.unidad + ' disponible en esa fecha'],
+[todosOk, todosOk ? 'Horarios en orden en todos los tramos' : 'Hay tramos con horarios incompletos o fuera de orden']
+].map(([ok, texto]) => ({ texto, icono: ok ? '✓' : '!', iconoStyle: 'width: 18px; height: 18px; flex: none; border-radius: 9px; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; background: ' + (ok ? '#DCFAE6; color: #067647' : '#FDECEA; color: #B42318') }));
+const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const f = (s.fecha || '').split('-');
+return {
+folio: s.folio, fecha: s.fecha, unidad: s.unidad, operador: s.operador, tramos, conflicto, checks,
+fechaTxt: f.length === 3 ? +f[2] + ' ' + meses[+f[1] - 1] : 'sin fecha',
+nTramosTxt: tramos.length + (tramos.length === 1 ? ' tramo' : ' tramos'),
+setFolio: (e) => this.setState({ folio: val(e) }), setFecha: (e) => this.setState({ fecha: val(e) }),
+setUnidad: (e) => this.setState({ unidad: val(e) }), setOperador: (e) => this.setState({ operador: val(e) }),
+agregar: () => { const prev = s.tramos[s.tramos.length - 1]; this.setState({ tramos: s.tramos.concat([{ origen: prev.destino, carga: '', destino: '', ruta: '', patio: '', cita: '', salida: '', descarga: '', instr: '' }]) }); },
+borrador: () => this.avisar('Borrador guardado'),
+enviar: () => { if (!listo) { this.avisar('Revisa las validaciones antes de enviar'); return; } this.avisar('Viaje ' + s.folio + ' enviado al centro de monitoreo', true); },
+hayToast: !!s.toast, toast: s.toast, enviado: s.enviado
+};
+}
+}
+</script>
+</body>
+</html>

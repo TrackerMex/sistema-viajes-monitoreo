@@ -1,0 +1,220 @@
+---
+status: proposed     # pending | proposed | approved | kept | migrating
+mode: migration      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
+fingerprint: none    # bash scripts/detect-stack --fingerprint, al aprobar
+updated: 2026-12-11
+tags: [harness, stack]
+---
+
+# Decisión de stack — tracker
+
+> Lo mantiene la skill `harness-stack-advisor` (Modo C, migración dirigida). El
+> destino lo eligió el equipo; este documento no reabre la decisión, la valida y
+> prepara el camino. Ninguna feature pasa a `in_progress` mientras el estado sea
+> `proposed`.
+>
+> Harness aplicado desde `AlexisSM377/harness-ssd-template` @ `fc0e258`.
+
+## 1. Contexto
+
+- **Idea:** una sola app para el centro de monitoreo y los clientes de TRACKER MEXICO GPS, que reemplaza a Bitácora y Planificador (ver `docs/product.md`).
+- **Exposición:** `internal` (paneles con sesión) más un enlace público por viaje, que no se indexa.
+- **Escala esperada:** decenas de usuarios internos simultáneos y cientos de usuarios cliente. Los volúmenes de viajes y tramos se miden en `migracion-preparacion` **(supuesto: miles de viajes al mes)**. Las posiciones GPS son el dato que más crece: una por unidad cada pocos minutos.
+- **Equipo:** pocas personas con experiencia en PHP y JavaScript sin framework **(supuesto)**. El trabajo se apoya en agentes de IA con este harness.
+- **Restricciones:**
+  - Producción sigue funcionando durante toda la migración.
+  - La base de producción es MariaDB 11.8.6 en Hostinger compartido, sin binlog.
+  - El mapa depende del proveedor GPS.
+  - Despliegue en Dokploy.
+- **Migración:**
+  - **De:** PHP 8.2 (Apache, mysqli) + JavaScript sin framework en un solo `index.html` (Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF) + MariaDB 11.8.
+  - **A:** Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL 18 con PostGIS.
+  - **Motivo:** una sola API con la regla de oro aplicada en un lugar; quitar la lógica duplicada; seguridad (sesión httpOnly, CORS con lista blanca, RLS); mapa y ETA (PostGIS); tiempo real (SSE).
+  - **Queda fuera:** reescribir la lógica de negocio con otras reglas. Primero paridad, después lo nuevo.
+  - **Tiempo sin servicio tolerado:** cero para lectura; una ventana corta y anunciada para el corte de escrituras.
+  - **¿Pueden convivir?** Sí, en lectura: la app nueva lee una copia importada mientras PHP escribe.
+- **Supuestos:** los marcados en el texto. El tamaño de la base de producción define cada cuánto se refresca la copia.
+
+## 2. Stack actual
+
+`bash scripts/detect-stack --report` en este monorepo ve solo lo que hay en `legacy/` (submódulos de solo lectura):
+
+| Pieza | Bitácora (`legacy/bitacora` @ `e642ebd`) | Planificador (`legacy/planificador` @ `9589aa6`) |
+|---|---|---|
+| Runtime | PHP 8.2.35 + Apache (`php:8.2.35-apache`) | PHP 8.2.35 + Apache |
+| Datos | mysqli contra MariaDB 11.8.6 | mysqli contra la misma base |
+| Frontend | `src/index.html` (unas 25,600 líneas), Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF | `src/index.html` (unas 7,700 líneas) |
+| Integraciones | Google Sheets (respaldo), webhooks de Make, Sentry | Google Sheets |
+| Despliegue | Docker en Dokploy | guías para Hostinger |
+
+## 3. Diagnóstico
+
+| Área | Estado actual | Problema o riesgo | Recomendación | Impacto | Esfuerzo | Tipo |
+|---|---|---|---|---|---|---|
+| Runtime PHP | 8.2.35 | **PHP 8.2 deja de recibir parches de seguridad el 31-12-2026** (php.net/supported-versions). Ya salió 8.2.36 (de seguridad) y los legacy no la tienen | En los repos legacy: subir a 8.2.36 ya y planear 8.3 o 8.4 mientras dure la convivencia | alto | bajo | conservar y endurecer (fuera de este repo) |
+| Lógica duplicada | `actualizar_tramo`, `completar_tramo`, incidencias, GPS y solicitudes de edición en las dos APIs | cada regla se cambia dos veces | una sola API | alto | alto | migrar |
+| Roles | `editor` es monitoreo en uno y cliente en otro | permisos ambiguos | `admin`, `monitorista`, `cliente_editor`, `cliente_lector` | alto | medio | migrar |
+| CORS | `Access-Control-Allow-Origin: *` en 24 archivos PHP | superficie innecesaria | lista blanca ya en PHP y en la API nueva | medio | bajo | conservar y endurecer + migrar |
+| Sesión | token en `localStorage` y en una cookie escrita por JS | lo lee un XSS | cookie httpOnly + Secure + SameSite=Strict + CSRF | alto | medio | migrar |
+| Esquema | `operadores` no está en el esquema de desarrollo | desarrollo distinto de producción | esquema único en `db/migrations/` | medio | bajo | migrar |
+| Coordenadas | origen, carga y destino son texto; `gps_estado` es TEXT | sin mapa ni ETA | `ubicaciones` y `posiciones_gps` con PostGIS | alto | alto | migrar |
+| Base | MariaDB en hosting compartido | sin binlog ni réplica; respaldos del proveedor | PostgreSQL en Dokploy con respaldos propios | medio | alto | migrar |
+| Frontend | archivos únicos enormes con CDN | difícil de mantener y de probar | SPA con componentes y pruebas | alto | alto | migrar |
+
+**Señales de alerta del destino** (`criteria.md`), con evidencia:
+
+- **Crates 0.x como base:**
+  - Las versiones verificadas el 2026-12-11: `axum` 0.8.9, `sqlx` 0.9.1, `tower-http` 0.7.1, `tracing` 0.1.44.
+  - En Rust, 0.x es la convención de crates estables y muy usados: el cambio de minor equivale a un mayor. Axum, tower-http y tracing los mantiene la organización tokio-rs.
+  - Mitigación: versiones fijadas en `Cargo.lock`, actualizaciones de minor como feature propia y el SQL encapsulado en `api/src/db/`.
+  - **Alternativa en la misma dirección**, si no se acepta: `tokio-postgres` + `deadpool-postgres` en lugar de SQLx. Se pierde la verificación de consultas al compilar.
+- **SQLx lo mantiene un equipo pequeño.** Mitigación: la misma de arriba; el acceso a datos queda detrás de `api/src/db/`.
+- **Rust exige toolchain nativo.** Instalado con `rustup` de Debian (1.27.1, toolchain 1.100.1). En CI y Docker se usa la imagen oficial con la versión fijada en `api/rust-toolchain.toml`.
+
+## 4. Opciones evaluadas
+
+Notas de 0 a 5; criterios y pesos en `.claude/skills/harness-stack-advisor/criteria.md`. «Actual» = PHP + JS sin framework + MariaDB. «Destino» = la decisión del equipo.
+
+| Criterio (peso) | Actual | Destino |
+|---|---|---|
+| Estabilidad (20) | 3 (PHP 8.2 sale de soporte en 20 días) | 4 (crates 0.x justificados arriba) |
+| Mantenimiento y ecosistema (15) | 2 | 4 |
+| Instalación sin fricción (15) | 4 | 3 (compilación de Rust, `sqlx prepare`) |
+| Escalabilidad (15) | 2 | 5 |
+| Rendimiento y optimización (15) | 3 | 5 |
+| Adecuación (10) | 2 (sin mapa ni tiempo real) | 5 (PostGIS, SSE, una sola API) |
+| Seguridad (10) | 2 | 5 |
+| **Total (sobre 100)** | **53** | **87** |
+
+El destino no tiene notas por debajo de 2 en Estabilidad ni en Instalación: se sigue sin proponer alternativas que no se pidieron.
+
+## 5. Decisión propuesta
+
+Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se fijan exactas al crear cada manifiesto.
+
+| Capa | Elección | Versión | Por qué |
+|---|---|---|---|
+| Lenguaje y runtime (API) | Rust estable | 1.100.1, fijado en `api/rust-toolchain.toml` | un binario, poca memoria, sin intérprete |
+| Framework HTTP | Axum + Tokio + tower-http | 0.8.9 · 1.54.1 · 0.7.1 | sin `unsafe` propio, ecosistema Tower (CORS, límites, compresión, trazas) |
+| Acceso a datos | SQLx (driver postgres; `sqlx migrate`) | 0.9.1 | consultas verificadas contra la base al compilar |
+| Lectura de MariaDB (importador) | SQLx con el driver mysql, con consultas en tiempo de ejecución (sin macros: no hay base que verificar en CI) | 0.9.1 | un solo cliente SQL para las dos bases |
+| Contraseñas | `argon2` (nuevas) + `bcrypt` (verificar `$2y$` de PHP) | 0.6.0 · 0.19.3 | rehash al entrar, sin pedir cambio de contraseña |
+| Contrato | `utoipa` (OpenAPI) → `openapi-typescript` + `openapi-fetch` | 6.0.0 → 7.13.0 + 0.17.0 | tipos de la web generados desde la API |
+| Validación | `serde` + `validator` | 1.0.230 · 0.21.0 | entradas tipadas, sin SQL armado con texto |
+| Errores y trazas | `tracing` + `sentry` / `@sentry/react` | 0.1.44 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora |
+| Excel (Fase de importar) | `calamine` | 0.40.0 | leer la programación en Excel en el servidor |
+| Base de datos | PostgreSQL + PostGIS | 18 + 3.7 (`postgis/postgis:18-3.7`) | `timestamptz`, RLS, índices parciales, geografía. Se elige 18 sobre 19 (ya publicada) por un año más de parches; soporte hasta nov-2030 |
+| Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`, igual a producción) | seed legacy para paridad e importador |
+| Gestor de paquetes | pnpm | 12.26.0 (`packageManager` en `web/package.json`) | regla del harness |
+| Web | React + Vite | 19.3.1 · 8.4.2 | ecosistema de mapa, tablas y formularios; skills revisadas en el harness |
+| Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan |
+| Tablas y formularios | TanStack Table · TanStack Form + Zod | 9.3.1 · 1.33.6 + 4.6.7 | Despacho, papelera, listados paginados; Planificar viaje |
+| Estilos | Tailwind CSS (`@tailwindcss/vite`) | 4.3.5 | tokens de `docs/visual-direction.md` en `@theme` |
+| Mapa | MapLibre GL JS + OpenFreeMap | 6.22.0 | sin API key; marcadores fuera del estado de React |
+| Lenguaje (web) | TypeScript estricto | 7.0.2 | — |
+| Tests (unitarios / e2e) | `cargo test` + pruebas de integración contra Postgres; Vitest + Testing Library; Playwright | — · 5.1.2 + 16.3.3 · 1.66.0 | paridad, aislamiento por cliente y pantallas |
+| Lint y formato | `clippy -D warnings` + `rustfmt`; oxlint + oxfmt | toolchain · 1.97.0 + 0.82.0 | oxfmt es el formateador del harness |
+| Tiempo real | Server-Sent Events desde Axum | — | un tablero que solo recibe cambios |
+| Despliegue | una imagen Docker (binario Rust + `web/dist`) en Dokploy; Postgres de Dokploy con respaldos | — | — |
+| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit` |
+
+## 6. Plan
+
+Las features ya están en `feature_list.json` como `pending`, en este orden. Cada una pasa por spec y gate.
+
+| Orden | Feature | Qué incluye | Esfuerzo | Riesgo |
+|---|---|---|---|---|
+| 1 | `migracion-preparacion` | monorepo `api/` + `web/`; `db/migrations/0001_base.sql` (esquema de la rama traducido a Postgres + `operadores`); `compose.dev.yml` con Postgres y MariaDB; `GET /api/v2/salud`; CI; comandos en `init.config.sh`; línea base de métricas | M | bajo |
+| 2 | `migracion-importador` | MariaDB → Postgres repetible y validado (completo e incremental) | M | medio |
+| 3 | `migracion-inventario-legacy` | `docs/api-legacy.md` y fixtures de paridad | M | bajo |
+| 4 | `migracion-auth-roles` | login, sesión, CSRF, roles, extractor `Usuario`, RLS | M | medio |
+| 5 | `migracion-lectura-viajes` | GET de viajes (paginado), tramos, incidencias, unidades, KPIs; paridad | M | medio |
+| 6 | `sistema-de-diseno` | tokens en código, componentes base | S | bajo |
+| 7–10 | `pantalla-inicio`, `pantalla-despacho`, `pantalla-detalle-viaje`, `pantalla-mis-viajes` | pantallas de lectura | M c/u | bajo |
+| 11 | `migracion-convivencia-lectura` | despliegue en Dokploy en solo lectura, sincronización periódica, proxy `/api/v2` | M | medio |
+| 12 | `migracion-notificaciones` | planificaciones registradas (lo nuevo de la rama) | S | bajo |
+| 13 | `migracion-escritura-monitoreo` | reales, estados, reaperturas, incidencias, papelera, solicitudes de edición; bitácora de eventos | L | alto |
+| 14 | `migracion-administracion` | usuarios, clientes, asignación de clientes | M | medio |
+| 15 | `migracion-portal-cliente` | crear y duplicar viaje con tramos, conflictos de unidad, rutas frecuentes, operadores, unidades, contactos | L | alto |
+| 16 | `migracion-importar-informes` | importar Excel, informes PDF, KPIs | M | medio |
+| 17 | `migracion-corte` | ventana: importación final, se activan las escrituras, PHP a solo lectura; Sheets y Make | M | alto |
+| 18 | `motor-reglas` | reglas, alertas, acciones propuestas, SSE | L | medio |
+| 19 | `enlace-publico-seguimiento` | token, vencimiento, revocación, límite de peticiones | M | medio |
+| 20 | `mapa-en-vivo` | `ubicaciones`, `posiciones_gps`, MapLibre, ETA | L | alto (proveedor GPS) |
+| 21 | `migracion-limpieza` | apagar PHP, retirar la sincronización, archivar MariaDB, quitar `legacy/` | S | bajo |
+
+### 6.1 Equivalencias
+
+| Pieza actual | Pieza destino | Equivalencia | Módulos afectados | Guía oficial |
+|---|---|---|---|---|
+| Endpoints PHP sueltos y `?action=` | rutas Axum en `api/src/routes/` | reescribir | todos | — (no hay guía PHP → Rust; la red de seguridad son los tests de paridad) |
+| mysqli + SQL armado | SQLx con consultas verificadas en `api/src/db/` | reescribir | todos | — |
+| Esquema MariaDB (26 tablas, 5 ENUM, 3 JSON, 14 `ON UPDATE CURRENT_TIMESTAMP`, 11 TINYINT) | `db/migrations/*.sql` en PostgreSQL | adaptar: ENUM → tipo enum o CHECK, `AUTO_INCREMENT` → `identity`, `ON UPDATE` → trigger, TINYINT → boolean, `DATETIME` con `-06:00` → `timestamptz`, JSON → `jsonb` | base | [pgloader: MySQL a PostgreSQL](https://pgloader.readthedocs.io/en/latest/ref/mysql.html) como referencia de conversión de tipos; la conversión se escribe a mano y se revisa |
+| Datos de MariaDB | importador propio (`api/src/importador/`) | reescribir | base | — |
+| `login.php` + JWT/sesión PHP | `auth` con cookie httpOnly, CSRF, argon2 y verificación bcrypt | adaptar | auth | — |
+| `index.html` con JS sin framework y Tailwind CDN | React + Vite + TanStack + Tailwind 4 | reescribir | web | [Tailwind con Vite](https://tailwindcss.com/docs/installation/using-vite) |
+| Chart.js, dayjs, SheetJS, jsPDF en el navegador | gráficas en la web; Excel y PDF en el servidor (`calamine`; PDF por definir en `migracion-importar-informes`) | sin equivalente decidido para PDF | informes | decisión humana en esa feature |
+| Google Sheets y webhooks de Make | por decidir: exportación o retiro | sin equivalente | integraciones | decisión humana en `migracion-corte` |
+| Apache + `.htaccess` | binario Axum que sirve API y `web/dist` | reescribir | despliegue | — |
+
+### 6.2 Estrategia
+
+- **Estrategia:** estrangulamiento solo de lectura, más datos en una dirección (MariaDB → Postgres) y un corte único de escrituras.
+- **Por qué no el estrangulamiento pantalla por pantalla del kit original:** con dos motores distintos, escribir en los dos haría divergir las bases, y Hostinger compartido no da binlog para replicar en vivo. «Expandir y contraer» con escritura doble tampoco aplica: PHP no se modifica.
+- **Cómo:**
+  1. El importador trae los datos con los mismos IDs. En desarrollo, sobre el seed legacy; en producción, con refresco periódico: incremental por `updated_at` más recarga completa de las 7 tablas con borrado físico (`viaje_incidencias`, `unidades`, `despachos`, `usuario_tabs`, `informes_guardados`, `seguimiento_incidencias`, `migration_map`).
+  2. La app nueva sale a producción en solo lectura (`migracion-convivencia-lectura`): los monitoristas la prueban con datos reales y siguen escribiendo en PHP.
+  3. Todo lo que hoy escribe PHP se porta y se prueba en staging contra la copia.
+  4. Corte: ventana anunciada, PHP en solo lectura, importación final, se activan las escrituras en la app nueva.
+  5. Las tablas nuevas (`bitacora_eventos`, reglas, enlaces, `posiciones_gps`) viven solo en Postgres desde que se crean.
+- **Este monorepo solo contiene el stack destino:** a diferencia de una migración en el mismo código, `docs/architecture.md`, `docs/conventions.md`, `init.config.sh` y el CI describen el destino desde `migracion-preparacion`, porque lo viejo vive en sus propios repos (`legacy/`).
+- **Riesgos de la estrategia:**
+  - Durante la convivencia, la app nueva muestra datos con unos minutos de atraso: se muestra la hora del último refresco.
+  - El rehash a argon2 al entrar no se puede escribir en MariaDB: va en una columna aparte que la sincronización no toca.
+  - El corte es un paso grande: se ensaya completo en staging antes.
+
+### 6.3 Red de seguridad y línea base
+
+| Flujo crítico | Test de paridad (interfaz que no cambia) |
+|---|---|
+| Listado de viajes con filtros y paginación | JSON de `obtener_viajes.php` (seed en MariaDB) contra `GET /api/v2/viajes` (mismo seed importado), con mapeo de campos documentado |
+| Detalle de viaje y tramos | `api/viajes.php` contra `GET /api/v2/viajes/{folio}` y sus tramos |
+| Seguimiento (reales) | `obtener_seguimiento.php` y `guardar_seguimiento.php` contra la ruta nueva: mismo estado final en la base |
+| Crear viaje con tramos (Planificador) | `api/viajes.php` (crear) contra la ruta nueva: mismas filas, mismas validaciones |
+| Aislamiento por cliente | por cada ruta, un usuario cliente nunca ve ni escribe datos de otro cliente |
+| Importador | conteos y sumas de verificación por tabla iguales entre MariaDB y Postgres |
+
+| Métrica | Línea base (se mide en `migracion-preparacion`) | Al terminar |
+|---|---|---|
+| Latencia p95 del listado de viajes del día | por medir (PHP) | |
+| Latencia p95 del detalle de viaje | por medir (PHP) | |
+| Peso del frontend al cargar (KB comprimidos) | por medir (`index.html` + CDN) | |
+| Memoria en reposo del servidor | por medir (Apache + PHP) | |
+
+### 6.4 Fases
+
+Las de la tabla de §6. Toda fase de la 2 a la 17 lleva el requisito: **WHEN** se ejecutan los tests de paridad **THE SYSTEM SHALL** producir los mismos resultados que el sistema PHP sobre el mismo seed.
+
+### 6.5 Rollback
+
+| Fase | Cómo se vuelve atrás |
+|---|---|
+| 1–10 (preparación, lectura, pantallas) | revertir el commit de la feature; nada está en producción |
+| 11 (convivencia de lectura) | quitar la ruta del proxy y apagar la app nueva; PHP nunca dejó de ser el sistema principal |
+| 12–16 (escrituras, en staging) | revertir el commit; en producción la app nueva sigue en solo lectura |
+| 17 (corte) | MariaDB queda congelada; dentro de la ventana de vuelta acordada se regresa el tráfico a PHP. Lo escrito en la app nueva después del corte se exporta con un script de reversa preparado y ensayado en esta misma feature |
+| 18–20 (lo nuevo) | apagar la funcionalidad por configuración; sus tablas no afectan lo demás |
+| 21 (limpieza) | antes de borrar, respaldo de MariaDB archivado y etiqueta del último commit con `legacy/` |
+
+### 6.6 Criterios de terminado
+
+- [ ] Sin piezas del stack viejo: PHP apagado, `legacy/` retirado, MariaDB archivada, sin sincronización.
+- [ ] `bash scripts/stack-check` sin avisos.
+- [ ] Tests de paridad en verde (se quedan como regresión).
+- [ ] Métricas iguales o mejores que la línea base (o diferencia aceptada).
+- [ ] Skills temporales y del stack viejo desinstaladas; mapas regenerados.
+
+## 7. Aprobación
+
+- Opción elegida: migración según §6 (Rust + React + PostgreSQL; convivencia de lectura y corte de escrituras)
+- [ ] Aprobado por humano (fecha: ____-__-__) ← AAAA-MM-DD; gate obligatorio antes de implementar

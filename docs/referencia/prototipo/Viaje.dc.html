@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Monitoreo · Detalle de viaje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#E9EAEE}
+a{color:#5B41F2;text-decoration:none}a:hover{color:#4330D0}
+.ni:hover{background:#F2F2F5}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+input:focus-visible,a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #5B41F2;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; font-family: Inter, system-ui, sans-serif; color: #141417; padding: 16px; box-sizing: border-box; min-height: 100vh">
+<div style="max-width: 1440px; margin: 0 auto; background: #FFFFFF; border-radius: 28px; display: flex; flex-wrap: wrap; box-shadow: 0 1px 2px rgba(20,20,23,.06)">
+<nav aria-label="Principal" style="flex: 1 1 72px; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 6px; padding: 20px 14px; box-sizing: border-box">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #141417; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; margin-bottom: 14px">T</div>
+<a href="Main.dc.html" aria-label="Inicio" class="ni" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #55585F"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></a>
+<a href="Despacho.dc.html" aria-label="Despacho" class="ni" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #55585F"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/></svg></a>
+<a href="Seguimiento.dc.html" aria-label="Seguimiento en vivo" class="ni" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #55585F"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></a>
+<a href="Viaje.dc.html" aria-label="Viajes" aria-current="page" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #5B41F2; background: #EEEAFE"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
+<button type="button" aria-label="Incidencias, 9 abiertas" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg><span style="position: absolute; top: 4px; right: 3px; background: #C4271B; color: #FFFFFF; font-size: 10px; font-weight: 600; border-radius: 9px; padding: 1px 5px">9</span></button>
+<button type="button" aria-label="Validaciones GPS" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+<button type="button" aria-label="KPIs" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-8M11 20V5M17 20v-5M3 20h18"/></svg></button>
+<button type="button" aria-label="Informes" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></button>
+<button type="button" aria-label="Importar programación" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+<button type="button" aria-label="Papelera" class="ni" style="position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #55585F; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+<div style="width: 44px; height: 44px; border-radius: 22px; background: #E7E2FD; color: #3F2BB8; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; margin-top: 18px">AM</div>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 32px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; align-items: flex-end; gap: 14px">
+<a href="Despacho.dc.html" aria-label="Volver a despacho" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #E4E4E8; display: flex; align-items: center; justify-content: center; color: #141417"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></a>
+<div><p style="margin: 0 0 6px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Viajes / Transportes del Norte / TN-48291</p>
+<h1 style="margin: 0; font-size: 40px; font-weight: 400; letter-spacing: -0.02em">Viaje TN-48291</h1></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button type="button" onClick="{{ abrirShare }}" style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #E4E4E8; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Compartir seguimiento</button>
+<button type="button" onClick="{{ llamar }}" style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #E4E4E8; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Llamar al operador</button>
+<button type="button" onClick="{{ incidencia }}" style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #141417; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Registrar incidencia</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<article style="flex: 3 1 560px; min-width: 0; background: #F5F5F7; border-radius: 24px; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px">
+<div style="flex: 1 1 260px; min-width: 0">
+<p style="margin: 0 0 10px; display: inline-flex; gap: 6px; background: #FFFFFF; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #B54708">En riesgo · regla activa desde 10:15</p>
+<h2 style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 24px; font-weight: 400">Tepotzotlán → CEDIS Querétaro <span style="font-size: 12px; font-weight: 600; background: #EEEAFE; color: #4330D0; border-radius: 999px; padding: 3px 9px">En curso</span></h2>
+<p style="margin: 6px 0 0; font-size: 13px; color: #686B73">Transportes del Norte · Tramo 1 de 2 · caja seca 53'</p>
+</div>
+<div style="display: flex; gap: 28px; text-align: right">
+<div><p style="margin: 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Cita</p><p style="margin: 4px 0 2px; font-size: 26px">12:30</p><p style="margin: 0; font-size: 12px; color: #686B73">12:00–13:00</p></div>
+<div><p style="margin: 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">ETA</p><p style="margin: 4px 0 2px; font-size: 26px; color: #C4271B">13:25</p><p style="margin: 0; font-size: 12px; color: #C4271B">+55 min</p></div>
+<div><p style="margin: 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Restante</p><p style="margin: 4px 0 2px; font-size: 26px; color: #5B41F2">96 km</p><p style="margin: 0; font-size: 12px; color: #5B41F2">de 182 km</p></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 16px; background: #E7E2FD; color: #3F2BB8; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">JP</span><span><span style="display: block; font-size: 13px; font-weight: 500">Juan Pérez Martínez</span><span style="font-size: 12px; color: #686B73">5 h 46 min en ruta hoy</span></span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px"><span style="display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Unidad</span><span style="font-size: 13px; font-weight: 500">TN-101 · placas QRT1012</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px"><span style="display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Velocidad</span><span style="font-size: 13px; font-weight: 500; color: #5B41F2">58 km/h · −22% en la 57D</span></div>
+</div>
+<img src="/_blob/9b701c09f8198f15f8dbb690a206c7de" alt="Tractocamión TN-101 con caja seca" style="flex: 2 1 300px; min-width: 0; max-width: 420px; height: auto">
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px"><span style="display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Equipos</span><span style="font-size: 13px; font-weight: 500">GPS-88910 · candado</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px"><span style="display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Último GPS</span><span style="font-size: 13px; font-weight: 500">11:51 · km 142, 57D</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 10px 12px"><span style="display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Monitorista</span><span style="font-size: 13px; font-weight: 500">GEO-03 · Andrea M.</span></div>
+</div>
+</div>
+</article>
+
+<aside style="flex: 2 1 340px; min-width: 0; background: #F1EEFE; border-radius: 24px; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5B41F2"><span>Motor de reglas</span><span style="color: #686B73">6 reglas evaluadas</span></p>
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Por qué está en riesgo</h2>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5">
+<div><dt style="font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Qué pasó</dt><dd style="margin: 2px 0 0">Salió de la carga a las 09:52, 52 min después de lo programado.</dd></div>
+<div><dt style="font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Por qué importa</dt><dd style="margin: 2px 0 0">Con 96 km por recorrer a 58 km/h llega a las 13:25, fuera de la ventana de 12:00–13:00.</dd></div>
+<div><dt style="font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73">Sugerencia</dt><dd style="margin: 2px 0 0">Avisar la nueva ETA a recepción del CEDIS y pedir reprogramar la cita.</dd></div>
+</dl>
+<div style="display: flex; gap: 8px">
+<div style="flex: 1; background: #FFFFFF; border-radius: 12px; padding: 10px"><b style="font-size: 18px; font-weight: 500; color: #C4271B">+52</b><span style="display: block; font-size: 11px; color: #686B73">min en carga</span></div>
+<div style="flex: 1; background: #FFFFFF; border-radius: 12px; padding: 10px"><b style="font-size: 18px; font-weight: 500">58</b><span style="display: block; font-size: 11px; color: #686B73">km/h promedio</span></div>
+<div style="flex: 1; background: #FFFFFF; border-radius: 12px; padding: 10px"><b style="font-size: 18px; font-weight: 500">1</b><span style="display: block; font-size: 11px; color: #686B73">incidencia abierta</span></div>
+</div>
+<sc-if value="{{ avisado }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #067647; font-weight: 600"><span>✓</span>Seguimiento compartido con {{ enviadosTxt }} · registrado en la bitácora</p>
+</sc-if>
+<sc-if value="{{ noAvisado }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ abrirShare }}" style="align-self: flex-start; border: 0; border-radius: 999px; background: #5B41F2; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; padding: 10px 16px; cursor: pointer">Avisar al cliente con enlace en vivo</button>
+</sc-if>
+</aside>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section aria-label="Tramos" style="flex: 3 1 560px; min-width: 0; background: #F5F5F7; border-radius: 24px; padding: 20px 24px; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Programado vs. real</h2>
+<div role="group" aria-label="Tramo" style="display: flex; background: #E9EAEE; border-radius: 999px; padding: 3px">
+<sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="2">
+<button type="button" onClick="{{ tb.pick }}" aria-pressed="{{ tb.activo }}" style="{{ tb.estilo }}">{{ tb.label }}</button>
+</sc-for>
+</div>
+</div>
+<p style="margin: 6px 0 12px; font-size: 12px; color: #686B73">{{ tramoDesc }}</p>
+<div style="overflow-x: auto">
+<div role="table" aria-label="Hitos del tramo" style="min-width: 520px; font-size: 13px">
+<div role="row" style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 1.3fr; gap: 8px; padding: 8px 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #686B73"><span role="columnheader">Hito</span><span role="columnheader">Programado</span><span role="columnheader">Real</span><span role="columnheader">Diferencia</span><span role="columnheader">Fuente</span></div>
+<sc-for list="{{ hitos }}" as="h" hint-placeholder-count="5">
+<div role="row" style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.4fr 1.3fr; gap: 8px; padding: 11px 0; border-top: 1px solid #E4E4E8"><span role="cell" style="font-weight: 500">{{ h.hito }}</span><span role="cell">{{ h.prog }}</span><span role="cell">{{ h.real }}</span><span role="cell" style="{{ h.difStyle }}">{{ h.dif }}</span><span role="cell" style="color: #686B73">{{ h.fuente }}</span></div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 14px 0 0; background: #FFFFFF; border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #55585F">Programación capturada por <b style="font-weight: 600; color: #141417">Rosa García (Transportes del Norte)</b> en el portal del cliente el 9 dic a las 18:40. Los horarios reales los registra monitoreo.</p>
+</section>
+
+<section aria-label="Bitácora del viaje" style="flex: 2 1 340px; min-width: 0; background: #F5F5F7; border-radius: 24px; padding: 20px 24px; box-sizing: border-box">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Bitácora</h2><span style="font-size: 12px; color: #686B73">todo queda registrado</span></div>
+<ol style="list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{ eventos }}" as="e" hint-placeholder-count="6">
+<li style="display: flex; gap: 12px"><span style="{{ e.punto }}"></span><span style="flex: 1; min-width: 0"><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500"><span>{{ e.titulo }}</span><span style="font-weight: 400; color: #686B73">{{ e.hora }}</span></span><span style="display: block; font-size: 12px; color: #686B73; margin-top: 2px">{{ e.detalle }}</span></span></li>
+</sc-for>
+</ol>
+</section>
+</div>
+<p style="margin: 0; font-size: 12px; color: #686B73">Prototipo con datos de ejemplo</p>
+</main>
+</div>
+
+<sc-if value="{{ share }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(20,20,23,.32); backdrop-filter: blur(3px); display: flex; justify-content: center; align-items: flex-start; padding: 90px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="sh-t" style="width: 500px; max-width: 100%; background: #FFFFFF; border-radius: 24px; padding: 24px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(20,20,23,.25)">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><h2 id="sh-t" style="margin: 0; font-size: 22px; font-weight: 500">Compartir seguimiento</h2><button type="button" aria-label="Cerrar" onClick="{{ cerrarShare }}" style="width: 32px; height: 32px; flex: none; border-radius: 16px; border: 0; background: #F2F2F5; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#141417" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p style="margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #55585F">Envía a Transportes del Norte un enlace al viaje TN-48291. Verán el mapa y la ETA en vivo, nunca tus notas internas ni otros viajes.</p>
+<p style="margin: 16px 0 6px; font-size: 12px; font-weight: 500">Enlace de seguimiento</p>
+<div style="display: flex; align-items: center; gap: 8px; background: #F5F5F7; border-radius: 12px; padding: 6px 6px 6px 12px"><span style="flex: 1; min-width: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #3C3F45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">seguimiento.tu-dominio.mx/s/48291-k7q</span><button type="button" onClick="{{ copiar }}" style="{{ copiarEstilo }}">{{ copiarTxt }}</button></div>
+<p style="margin: 16px 0 6px; font-size: 12px; font-weight: 500">Enviar a</p>
+<div style="border: 1px solid #E4E4E8; border-radius: 14px">
+<sc-for list="{{ contactos }}" as="c" hint-placeholder-count="2">
+<label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #F0F0F3; cursor: pointer"><input type="checkbox" checked="{{ c.on }}" onChange="{{ c.toggle }}" style="width: 16px; height: 16px; accent-color: #5B41F2"><span style="width: 30px; height: 30px; border-radius: 15px; background: #F2F2F5; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ c.ini }}</span><span><span style="display: block; font-size: 13px; font-weight: 500">{{ c.nombre }}</span><span style="font-size: 12px; color: #686B73">{{ c.detalle }}</span></span></label>
+</sc-for>
+<button type="button" style="border: 0; background: transparent; color: #5B41F2; font: inherit; font-size: 12px; font-weight: 500; padding: 10px 12px; cursor: pointer">+ Agregar correo o teléfono</button>
+</div>
+<p style="margin: 16px 0 6px; font-size: 12px; font-weight: 500">Qué pueden ver</p>
+<div style="background: #F5F5F7; border-radius: 14px; padding: 4px 12px">
+<sc-for list="{{ permisos }}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 0"><span style="flex: 1"><span style="display: block; font-size: 13px; font-weight: 500">{{ p.nombre }}</span><span style="font-size: 12px; color: #686B73">{{ p.detalle }}</span></span><button type="button" role="switch" aria-checked="{{ p.aria }}" aria-label="{{ p.nombre }}" onClick="{{ p.toggle }}" style="{{ p.pista }}"><span style="{{ p.perilla }}"></span></button></div>
+</sc-for>
+</div>
+<label style="display: block; margin-top: 14px; font-size: 12px; font-weight: 500">El enlace vence
+<select style="display: block; width: 100%; margin-top: 6px; height: 40px; border-radius: 12px; border: 1px solid #E4E4E8; padding: 0 10px; font: inherit; font-size: 13px; background: #FFFFFF"><option>24 horas después de la descarga</option><option>Al completar el viaje</option><option>En 7 días</option></select></label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px">
+<span style="flex: 1 1 160px; font-size: 12px; color: #686B73">Puedes desactivar el enlace cuando quieras.</span>
+<button type="button" onClick="{{ cerrarShare }}" style="border: 1px solid #E4E4E8; border-radius: 999px; background: #FFFFFF; font: inherit; font-size: 13px; padding: 9px 14px; cursor: pointer">Cancelar</button>
+<button type="button" onClick="{{ enviar }}" style="border: 0; border-radius: 999px; background: #5B41F2; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; padding: 10px 16px; cursor: pointer">{{ enviarTxt }}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hayToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #141417; color: #FFFFFF; border-radius: 14px; padding: 12px 16px; font-size: 13px; box-shadow: 0 12px 30px rgba(20,20,23,.25)"><span style="width: 20px; height: 20px; border-radius: 10px; background: #12B76A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{ toast }}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { tramo: 1, share: false, copiado: false, enviados: 0, contactos: { rosa: true, cedis: false }, permisos: { mapa: true, horarios: true, operador: false }, toast: '' };
+}
+avisar(msg) {
+this.setState({ toast: msg });
+clearTimeout(this.t);
+this.t = setTimeout(() => this.setState({ toast: '' }), 3800);
+}
+renderVals() {
+const s = this.state;
+const tabs = [[1, 'Tramo 1'], [2, 'Tramo 2']].map(([n, label]) => ({
+label, activo: s.tramo === n ? 'true' : 'false', pick: () => this.setState({ tramo: n }),
+estilo: 'border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; ' + (s.tramo === n ? 'background: #FFFFFF; color: #141417; box-shadow: 0 1px 2px rgba(0,0,0,.08)' : 'background: transparent; color: #55585F')
+}));
+const tarde = 'color: #C4271B; font-weight: 600', ok = 'color: #067647; font-weight: 600', gris = 'color: #686B73';
+const hitos = s.tramo === 1 ? [
+{ hito: 'Salida de patio', prog: '06:00', real: '06:12', dif: '+12 min', difStyle: tarde, fuente: 'GPS' },
+{ hito: 'Cita de carga', prog: '07:30', real: '07:41', dif: '+11 min', difStyle: tarde, fuente: 'Monitorista GEO-03' },
+{ hito: 'Salida de carga', prog: '09:00', real: '09:52', dif: '+52 min', difStyle: tarde, fuente: 'GPS' },
+{ hito: 'Descarga', prog: '12:30', real: 'ETA 13:25', dif: '+55 min proyectado', difStyle: tarde, fuente: 'Motor de reglas' },
+{ hito: 'Vacío', prog: '13:30', real: '—', dif: 'Pendiente', difStyle: gris, fuente: '—' }
+] : [
+{ hito: 'Salida de patio', prog: '14:30', real: '—', dif: 'Pendiente', difStyle: gris, fuente: '—' },
+{ hito: 'Cita de carga', prog: '15:00', real: '—', dif: 'En riesgo por tramo 1', difStyle: 'color: #B54708; font-weight: 600', fuente: 'Motor de reglas' },
+{ hito: 'Salida de carga', prog: '16:00', real: '—', dif: 'Pendiente', difStyle: gris, fuente: '—' },
+{ hito: 'Descarga', prog: '18:45', real: '—', dif: 'Pendiente', difStyle: gris, fuente: '—' },
+{ hito: 'Regreso a origen', prog: 'No requiere', real: '—', dif: '—', difStyle: gris, fuente: '—' }
+];
+const dot = (c, hueco) => 'flex: none; width: 12px; height: 12px; margin-top: 3px; border-radius: 6px; box-sizing: border-box; ' + (hueco ? 'border: 2px solid ' + c + '; background: #FFFFFF' : 'background: ' + c);
+const eventos = [
+{ titulo: 'Salida de patio Cuautitlán', hora: '06:12', detalle: 'Detectada por GPS-88910', punto: dot('#17181C') },
+{ titulo: 'Llegada a carga · Tepotzotlán', hora: '07:41', detalle: 'Registrado por GEO-03', punto: dot('#17181C') },
+{ titulo: 'Salida de carga', hora: '09:52', detalle: '52 min tarde vs. lo programado', punto: dot('#D92D20') },
+{ titulo: 'Incidencia abierta · media', hora: '10:15', detalle: 'Regla «salida de carga tarde» · caseta Palmillas', punto: dot('#F79009') },
+{ titulo: 'Llamada al operador', hora: '11:20', detalle: 'Tráfico lento en la 57D · GEO-03', punto: dot('#5B41F2') },
+{ titulo: 'Descarga · CEDIS Querétaro', hora: 'ETA 13:25', detalle: 'Cita 12:30', punto: dot('#141417', true) }
+];
+if (s.enviados) eventos.splice(5, 0, { titulo: 'Seguimiento compartido', hora: '11:59', detalle: 'Enlace enviado a ' + s.enviados + (s.enviados === 1 ? ' contacto' : ' contactos'), punto: dot('#12B76A') });
+const contactos = [
+{ id: 'rosa', ini: 'RG', nombre: 'Rosa García', detalle: 'Tráfico · Transportes del Norte' },
+{ id: 'cedis', ini: 'CQ', nombre: 'Recepción CEDIS Querétaro', detalle: 'Del directorio de contactos' }
+].map((c) => Object.assign(c, { on: !!s.contactos[c.id], toggle: () => this.setState({ contactos: Object.assign({}, s.contactos, { [c.id]: !s.contactos[c.id] }) }) }));
+const permisos = [
+{ id: 'mapa', nombre: 'Mapa y ETA en vivo', detalle: 'Se actualiza cada 2 minutos' },
+{ id: 'horarios', nombre: 'Programado vs. real', detalle: 'Horarios de cada hito del tramo' },
+{ id: 'operador', nombre: 'Nombre y teléfono del operador', detalle: 'Apagado por privacidad' }
+].map((p) => {
+const on = !!s.permisos[p.id];
+return Object.assign(p, { aria: on ? 'true' : 'false', toggle: () => this.setState({ permisos: Object.assign({}, s.permisos, { [p.id]: !on }) }),
+pista: 'flex: none; width: 40px; height: 24px; border-radius: 12px; border: 0; padding: 3px; cursor: pointer; display: flex; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#5B41F2' : '#C9CBD1'),
+perilla: 'width: 18px; height: 18px; border-radius: 9px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.2)' });
+});
+const n = contactos.filter((c) => c.on).length;
+return {
+tabs, hitos, eventos, contactos, permisos,
+tramoDesc: s.tramo === 1 ? 'Tepotzotlán → CEDIS Querétaro · 182 km' : 'Querétaro → León · 195 km · empieza al terminar el tramo 1',
+share: s.share, abrirShare: () => this.setState({ share: true, copiado: false }), cerrarShare: () => this.setState({ share: false }),
+copiar: () => this.setState({ copiado: true }),
+copiarTxt: s.copiado ? 'Copiado' : 'Copiar enlace',
+copiarEstilo: 'border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; ' + (s.copiado ? 'background: #DCFAE6; color: #067647' : 'background: #FFFFFF; color: #141417'),
+enviarTxt: n === 0 ? 'Elige un contacto' : 'Enviar a ' + n + (n === 1 ? ' contacto' : ' contactos'),
+enviar: () => { if (!n) return; this.setState({ share: false, enviados: n }); this.avisar('Enlace enviado · quedó registrado en la bitácora'); },
+avisado: s.enviados > 0, noAvisado: !s.enviados,
+enviadosTxt: s.enviados + (s.enviados === 1 ? ' contacto' : ' contactos'),
+llamar: () => this.avisar('Llamada a Juan Pérez registrada en la bitácora'),
+incidencia: () => this.avisar('Aquí se abre el formulario de incidencia: tipo, severidad y notas'),
+hayToast: !!s.toast, toast: s.toast
+};
+}
+}
+</script>
+</body>
+</html>

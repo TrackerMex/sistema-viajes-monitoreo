@@ -1,0 +1,110 @@
+# Architecture — tracker
+
+> Este documento define qué significa "buen código" en este proyecto.
+> Es la referencia obligatoria antes de implementar cualquier feature.
+
+---
+
+## Patrón base: Clean Architecture
+
+Cada módulo/feature está dividido en 3 capas con dependencias unidireccionales:
+
+```
+domain (núcleo) ← application (casos de uso) ← infrastructure (ORM, HTTP, IO)
+```
+
+**Regla de dependencia**: siempre hacia adentro. La capa interna NO conoce a
+las capas externas.
+
+| Capa | Contiene | Reglas |
+|---|---|---|
+| `domain` | Entidades puras del negocio | Sin imports de ningún framework, ORM ni librería de infraestructura |
+| `application` | Casos de uso / DTOs | Depende solo de interfaces definidas en `domain`, nunca de una implementación concreta |
+| `infrastructure` | ORM, HTTP, colas, filesystem, integraciones externas | Implementa las interfaces de `domain`; es el único lugar que conoce el framework/ORM |
+
+- El `domain` no sabe que existe una base de datos concreta.
+- La `application` no sabe que existe un framework HTTP concreto.
+- La `infrastructure` HTTP es reemplazable sin tocar `domain` ni `application`.
+  Excepción consciente en este proyecto: los casos de uso (`api/src/casos/`)
+  llaman a `api/src/db/` sobre PostgreSQL directamente (ver «Decisiones de
+  arquitectura»); `domain` sí queda libre de base de datos.
+
+---
+
+## Estructura de módulo en Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL
+
+### API (`api/`, crate binario)
+
+```
+api/src/
+├── main.rs              ← arranque: config, pool, router, job de reglas, sync
+├── config.rs            ← variables de entorno tipadas (falla al arrancar si falta una)
+├── error.rs             ← AppError → JSON { error: { code, message } }
+├── domain/              ← DOMAIN: reglas puras, sin sqlx ni axum
+│   ├── roles.rs         ←   Rol, qué columnas puede escribir cada rol (regla de oro)
+│   ├── estados.rs       ←   estados de viaje y tramo, transiciones válidas
+│   ├── horarios.rs      ←   orden de horarios programados, empalme de unidad
+│   └── reglas/          ←   motor de reglas: evaluar(entrada) → Vec<Disparo>
+├── casos/               ← APPLICATION: un archivo por caso de uso
+│   └── viajes/registrar_real.rs   (valida con domain, escribe con db, registra evento)
+├── db/                  ← INFRASTRUCTURE: consultas SQLx por recurso
+│   └── viajes.rs, tramos.rs, eventos.rs, …
+├── routes/              ← INFRASTRUCTURE: handlers Axum, extractor Usuario, DTO serde + utoipa
+│   └── auth.rs, viajes.rs, tramos.rs, incidencias.rs, unidades.rs, operadores.rs,
+│       contactos.rs, kpis.rs, reglas.rs, seguimiento_publico.rs, salud.rs
+└── importador/          ← INFRASTRUCTURE: MariaDB → Postgres (solo hasta migracion-limpieza)
+api/tests/               ← integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
+db/migrations/           ← SQL numerado para `sqlx migrate` (0001_base.sql = esquema legacy traducido)
+```
+
+Regla de dependencia: `routes` → `casos` → `domain`, y `casos` → `db`.
+`domain` no importa `sqlx`, `axum` ni `tokio`. `routes` no escribe SQL.
+
+### Web (`web/`, SPA estática)
+
+```
+web/src/
+├── routes/                       ← TanStack Router por archivo (rutas delgadas: datos + composición)
+│   ├── __root.tsx
+│   ├── login.tsx
+│   ├── _monitoreo.tsx            ← layout y guarda de rol (admin, monitorista)
+│   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.$folio.tsx,
+│   │   incidencias.tsx, kpis.tsx, informes.tsx, importar.tsx, papelera.tsx, admin/…
+│   ├── _cliente.tsx              ← layout y guarda de rol (cliente_editor, cliente_lector)
+│   ├── _cliente/mis-viajes.tsx, planificar.tsx, unidades.tsx, contactos.tsx, informes.tsx
+│   └── s.$token.tsx              ← enlace público de seguimiento (sin sesión)
+├── lib/
+│   ├── ui/                       ← componentes del sistema visual; solo tokens
+│   ├── api/                      ← tipos generados (openapi-typescript), cliente y queries de TanStack Query
+│   ├── dominio/                  ← formato de fechas (America/Mexico_City), estado → etiqueta + tono
+│   └── tiempo-real/              ← suscripción SSE que invalida queries
+└── styles/tokens.css             ← @theme de Tailwind 4 (docs/visual-direction.md §3)
+```
+
+La web no decide permisos: oculta lo que el rol no puede hacer, pero la regla
+la aplica la API.
+
+---
+
+## Decisiones de arquitectura
+
+**Por qué `domain` sin sqlx ni axum:** la regla de oro, los estados, el orden
+de horarios y las reglas del motor se prueban con tests unitarios rápidos, sin
+base de datos. Si cambia el motor de persistencia, `domain` no cambia.
+
+**Por qué `casos` usa `db` directamente y no traits de repositorio:** la base
+es parte del contrato (transacciones, RLS por cliente, restricciones). Un trait
+por repositorio duplicaría cada consulta sin dar pruebas más confiables. Los
+casos se prueban con integración contra Postgres real. Hay traits solo donde
+existe un proveedor intercambiable: posiciones GPS, envío de avisos y el reloj
+(para probar reglas en el límite del umbral).
+
+**Por qué un caso de uso por archivo:** cada uno hace una sola cosa, registra su
+evento en `bitacora_eventos` y es fácil de encontrar desde la ruta.
+
+**Por qué un solo binario sirve la API y la web:** un despliegue, misma
+política de seguridad (CSP, cookies SameSite=Strict) y sin CORS entre la web y
+la API.
+
+**Por qué el importador vive en la API:** comparte tipos y conversiones con
+`db/`. Se elimina en `migracion-limpieza`.
