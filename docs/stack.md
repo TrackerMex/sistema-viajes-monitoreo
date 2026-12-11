@@ -184,7 +184,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | Aislamiento por cliente | por cada ruta, un usuario cliente nunca ve ni escribe datos de otro cliente |
 | Importador | conteos y sumas de verificación por tabla iguales entre MariaDB y Postgres |
 
-| Métrica | Línea base (se mide en `migracion-preparacion`) | Al terminar |
+| Métrica | Línea base (peso en `migracion-preparacion`; latencia y memoria en `migracion-importador`) | Al terminar |
 |---|---|---|
 | Latencia p95 del listado de viajes del día | sin medir: ver nota 2 | |
 | Latencia p95 del detalle de viaje | sin medir: ver nota 2 | |
@@ -203,8 +203,8 @@ Notas de la línea base (medida el 2026-12-11 en `migracion-preparacion`):
 2. **Latencia p95 y memoria.** No se midieron: hace falta levantar la app PHP
    (su `compose.dev.yml` usa el puerto 8080 de la API y su propio archivo de
    entorno) y, sobre todo, datos con el volumen de producción: con los 4 viajes
-   del seed, el p95 no dice nada de la app real. Se propone medirlos en
-   `migracion-importador`, con el volcado importado en las dos bases: 200
+   del seed, el p95 no dice nada de la app real. **Decidido por el humano
+   (2026-12-11): se miden en `migracion-importador`**, con el volcado importado en las dos bases: 200
    peticiones autenticadas a `obtener_viajes.php` (el día con más viajes) y a
    `api/viajes.php` (detalle), p95 de `curl -w %{time_total}`, y la memoria con
    `docker compose stats` tras 5 minutos sin tráfico.
