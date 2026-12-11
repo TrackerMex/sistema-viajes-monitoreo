@@ -116,6 +116,31 @@ async fn r10_salud_responde_503_sin_detalles_si_postgres_rechaza_la_conexion() {
     );
 }
 
+#[tokio::test]
+async fn r9_salud_solo_acepta_get() {
+    // Entrada externa pública (docs/security.md): cualquier otro método se
+    // rechaza en el borde sin tocar la base.
+    for metodo in ["POST", "PUT", "DELETE"] {
+        let respuesta = router(AppState {
+            pool: pool_hacia_puerto_cerrado().await,
+        })
+        .oneshot(
+            Request::builder()
+                .method(metodo)
+                .uri("/api/v2/salud")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            respuesta.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{metodo}"
+        );
+    }
+}
+
 /// Mata el proceso del binario aunque la prueba falle.
 struct Proceso(Child);
 
