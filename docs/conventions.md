@@ -168,3 +168,5 @@ En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
 | `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy: pruebas de paridad del esquema (y el importador en `migracion-importador`) | `migracion-preparacion` |
 | `API_ADDR` | Dirección IP:puerto donde escucha la API. Opcional: por defecto `127.0.0.1:8080`; en un contenedor, `0.0.0.0:8080` | `migracion-preparacion` |
 | `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
+| `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |
+| `CARGO_AUDIT_VERSION` | Solo en el CI (`.github/workflows/harness.yml`): versión de `cargo-audit` que instala | `migracion-preparacion` |
