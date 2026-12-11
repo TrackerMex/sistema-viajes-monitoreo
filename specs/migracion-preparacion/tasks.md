@@ -87,9 +87,9 @@ tags: [harness, spec]
 
 ## R13 — ./init.sh en verde con api/ y web/
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R14 — CI en GitHub Actions
 

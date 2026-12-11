@@ -21,25 +21,20 @@ REQUIRED_ENV_VARS=()
 #   TYPECHECK_CMD="pnpm exec tsc --noEmit"
 #   FORMAT_CMD="bash scripts/format --check"
 #   AUDIT_CMD="bash scripts/audit-deps"   # usa red; ver scripts/audit-deps --help
-# tracker: api/ (Rust) y web/ (React) todavía no existen. La feature
-# migracion-preparacion activa estos comandos cuando los cree:
-#   INSTALL_CMD="pnpm --dir web install --frozen-lockfile"
-#   BUILD_CMD="cargo build --manifest-path api/Cargo.toml && pnpm --dir web build"
-#   TEST_CMD="cargo test --manifest-path api/Cargo.toml && pnpm --dir web test"
-#   LINT_CMD="cargo clippy --manifest-path api/Cargo.toml -- -D warnings && pnpm --dir web lint"
-#   TYPECHECK_CMD="pnpm --dir web typecheck"
-#   FORMAT_CMD="bash scripts/format --check"
-INSTALL_CMD=""
-BUILD_CMD=""
-TEST_CMD=""
-LINT_CMD=""
-TYPECHECK_CMD=""
+# tracker: api/ (Rust, sin workspace de Cargo: --manifest-path) y web/ (React,
+# workspace de pnpm en la raíz). TEST_CMD necesita las bases de desarrollo:
+#   docker compose -f compose.dev.yml up -d --wait db legacy-db
+# Los tipos de api/ los revisa el compilador en BUILD_CMD.
+INSTALL_CMD="pnpm install --frozen-lockfile"
+BUILD_CMD="cargo build --locked --manifest-path api/Cargo.toml && pnpm --dir web build"
+TEST_CMD="cargo test --locked --manifest-path api/Cargo.toml && pnpm --dir web test"
+LINT_CMD="cargo clippy --locked --manifest-path api/Cargo.toml --all-targets -- -D warnings && pnpm --dir web lint"
+TYPECHECK_CMD="pnpm --dir web typecheck"
 
 # Formato del código (skill harness-code-format). El hook .claude/hooks/format
 # ya formatea cada archivo que edita el agente; esto comprueba el proyecto
-# entero en init.sh y en CI. Actívalo después de formatearlo una vez:
-#   FORMAT_CMD="bash scripts/format --check"
-FORMAT_CMD=""
+# entero en init.sh y en CI: rustfmt para api/ y oxfmt para web/.
+FORMAT_CMD="bash scripts/format --check"
 # Rutas propias que no se formatean (patrones separados por espacios):
 # legacy/ son los repos viejos (submódulos de solo lectura): nunca se formatean.
 # web/src/routeTree.gen.ts lo regenera el plugin de TanStack Router con su estilo.
@@ -60,4 +55,6 @@ FORMAT_EXCLUDE="legacy/* web/src/routeTree.gen.ts"
 # Auditoría de vulnerabilidades en dependencias. Vacío = saltar con aviso.
 # Si se rellena, una vulnerabilidad sobre AUDIT_LEVEL bloquea ./init.sh
 # (y por tanto la entrega y la revisión). AUDIT_LEVEL por defecto: high.
-AUDIT_CMD=""
+# Corre cargo audit (api/Cargo.lock) y pnpm audit (pnpm-lock.yaml); también
+# composer audit de legacy/ si composer está instalado.
+AUDIT_CMD="bash scripts/audit-deps"
