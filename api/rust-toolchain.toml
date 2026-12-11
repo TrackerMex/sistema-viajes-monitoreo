@@ -1,0 +1,6 @@
+# Versión de Rust de la API (docs/stack.md §5). rustup la usa al trabajar
+# dentro de api/; el CI (.github/workflows/harness.yml) la lee de aquí.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

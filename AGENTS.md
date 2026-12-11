@@ -279,7 +279,8 @@ docs/
 Existen a partir de `migracion-preparacion`:
 
 ```bash
-docker compose -f compose.dev.yml up -d db legacy-db   # Postgres + MariaDB con el seed de legacy/bitacora/docker/db/02_seed.sql
+docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres (con las migraciones aplicadas) + MariaDB con el seed de legacy/bitacora/docker/db/02_seed.sql
+docker compose -f compose.dev.yml down -v                    # borra las bases; hazlo si cambiaste una migración en tu rama
 cd api && cargo run                                     # API en :8080
 cd api && cargo test                                    # pruebas (necesita las bases de dev arriba)
 cd api && cargo clippy -- -D warnings && cargo fmt --check

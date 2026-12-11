@@ -101,3 +101,77 @@ fn r13_init_config_audita_las_dependencias() {
     // scripts/audit-deps corre cargo audit (api/Cargo.lock) y pnpm audit.
     exige("AUDIT_CMD", &["bash scripts/audit-deps"]);
 }
+
+// ── R14 ─────────────────────────────────────────────────────────────────
+
+fn workflow() -> String {
+    std::fs::read_to_string(raiz().join(".github/workflows/harness.yml"))
+        .expect("falta .github/workflows/harness.yml")
+}
+
+/// Líneas del job `nombre:` del workflow, hasta la siguiente clave con la
+/// misma sangría (otro job) o menos.
+fn job(nombre: &str) -> String {
+    let texto = workflow();
+    let mut lineas = texto.lines().skip_while(|l| *l != format!("  {nombre}:"));
+    let cabecera = lineas
+        .next()
+        .unwrap_or_else(|| panic!("el workflow no tiene el job {nombre}"));
+    let cuerpo = lineas.take_while(|l| l.is_empty() || l.starts_with("   "));
+    std::iter::once(cabecera)
+        .chain(cuerpo)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn r14_el_ci_corre_en_cada_pr_y_en_cada_push_a_main() {
+    let texto = workflow();
+    assert!(
+        texto.contains("\n  pull_request:"),
+        "falta el disparador pull_request"
+    );
+    assert!(
+        texto.contains("\n  push:\n    branches:\n      - main\n"),
+        "falta el disparador push a main"
+    );
+}
+
+#[test]
+fn r14_el_job_de_init_sh_levanta_las_dos_bases_y_corre_init_sh() {
+    let harness = job("harness");
+    let pasos = [
+        // legacy/ trae el seed de MariaDB y el PHP que cita la paridad (R4).
+        "submodules: true",
+        "api/rust-toolchain.toml",
+        "pnpm/action-setup",
+        "node-version-file: .nvmrc",
+        "cargo install cargo-audit",
+        "docker compose -f compose.dev.yml up -d --wait db legacy-db",
+        "bash ./init.sh",
+    ];
+    let mut anterior = 0;
+    for paso in pasos {
+        let posicion = harness
+            .find(paso)
+            .unwrap_or_else(|| panic!("el job harness no tiene {paso:?}"));
+        assert!(posicion >= anterior, "{paso:?} está fuera de orden");
+        anterior = posicion;
+    }
+}
+
+#[test]
+fn r14_la_auditoria_semanal_instala_cargo_audit_y_es_estricta() {
+    let auditoria = job("audit");
+    assert!(auditoria.contains("cargo install cargo-audit"));
+    assert!(auditoria.contains("pnpm/action-setup"));
+    assert!(auditoria.contains("bash scripts/audit-deps --strict"));
+}
+
+#[test]
+fn r14_rust_toolchain_fija_la_version_de_stack_md_con_clippy_y_rustfmt() {
+    let toolchain = std::fs::read_to_string(raiz().join("api/rust-toolchain.toml"))
+        .expect("falta api/rust-toolchain.toml");
+    assert!(toolchain.contains("channel = \"1.100.1\""), "{toolchain}");
+    assert!(toolchain.contains("\"clippy\"") && toolchain.contains("\"rustfmt\""));
+}

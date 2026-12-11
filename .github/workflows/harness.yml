@@ -1,13 +1,16 @@
 # Harness SDD — CI del proyecto tracker
 #
 # - En cada PR y push a main: ./init.sh completo (gates de spec y trazabilidad,
-#   skills verificadas, secretos, build, tests, lint, typecheck y AUDIT_CMD si
-#   está configurado). Así los gates se cumplen también fuera del agente.
+#   skills verificadas, secretos, build, tests, lint, formato, typecheck y
+#   auditoría con cargo audit y pnpm audit). Así los gates se cumplen también
+#   fuera del agente.
 # - Cada lunes: auditoría de dependencias, porque se publican vulnerabilidades
 #   nuevas aunque el código no cambie. Si falla, GitHub te avisa por correo.
 #
-# Lo único que hay que adaptar: la instalación del runtime de tu stack
-# (bloques comentados). harness-stack-skills puede proponerlo.
+# Las dos bases (Postgres 18 + PostGIS 3.7 con las migraciones, y MariaDB
+# 11.8.6 con el esquema y el seed de legacy/bitacora) se levantan con el mismo
+# compose.dev.yml que en desarrollo, no con `services:` de GitHub: los
+# servicios arrancan antes del checkout y no pueden montar el seed del repo.
 name: Harness
 
 on:
@@ -26,37 +29,70 @@ concurrency:
   group: harness-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  # Las consultas verificadas en compilación (query!) compilan contra api/.sqlx
+  # (cargo sqlx prepare), sin base. Hoy no hay ninguna.
+  SQLX_OFFLINE: "true"
+  CARGO_AUDIT_VERSION: "0.23.0"
+
 jobs:
   harness:
     name: init.sh
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
         with:
           fetch-depth: 0 # C4 y C5 revisan el historial de commits
+          # legacy/ trae el seed de MariaDB y el PHP que cita la prueba de
+          # paridad. checkout reescribe las URL SSH de .gitmodules a HTTPS.
+          submodules: true
 
-      # ── Runtime del stack: descomenta y adapta ─────────────────────
-      # - uses: actions/setup-node@v4
-      #   with:
-      #     node-version: 22
-      # - run: corepack enable # pnpm / yarn
-      # - uses: actions/setup-python@v5
-      #   with:
-      #     python-version: "3.12"
-      # - uses: actions/setup-go@v5
-      #   with:
-      #     go-version: stable
+      # ── Runtime del stack ──────────────────────────────────────────
+      - name: Rust (versión de api/rust-toolchain.toml)
+        run: |
+          canal="$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' api/rust-toolchain.toml)"
+          rustup toolchain install "$canal" --profile minimal --component clippy --component rustfmt
+          rustup default "$canal"
 
-      # ── Formateadores que no instala el proyecto (FORMAT_CMD en
-      # init.config.sh). oxfmt llega con pnpm install; gofmt, con Go.
-      # - run: pipx install ruff
-      # - run: sudo apt-get install --yes shfmt clang-format
+      - name: Caché de Cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-audit
+            api/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('api/rust-toolchain.toml', 'api/Cargo.lock') }}-audit-${{ env.CARGO_AUDIT_VERSION }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: pnpm (versión de packageManager en package.json)
+        uses: pnpm/action-setup@v6
+
+      - name: Node (versión de .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: cargo-audit (para AUDIT_CMD)
+        run: |
+          cargo audit --version 2>/dev/null ||
+            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
+
+      # ── Bases de datos ─────────────────────────────────────────────
+      - name: Postgres 18 + PostGIS 3.7 y MariaDB 11.8.6 (compose.dev.yml)
+        run: docker compose -f compose.dev.yml up -d --wait db legacy-db
 
       - name: Verify harness, build and tests
         run: bash ./init.sh
+
+      - name: Registros de las bases si algo falló
+        if: failure()
+        run: docker compose -f compose.dev.yml logs db legacy-db
 
   audit:
     name: Dependency audit
@@ -66,12 +102,27 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          submodules: true # composer audit de legacy/
 
-      # ── Auditores de tu ecosistema: descomenta los que apliquen ─────
-      # npm ya viene en el runner. Para el resto, por ejemplo:
-      # - run: pipx install pip-audit
-      # - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      # - run: cargo install cargo-audit --locked
+      - name: pnpm (versión de packageManager en package.json)
+        uses: pnpm/action-setup@v6
+
+      - name: Node (versión de .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Caché de cargo-audit
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-${{ runner.os }}-${{ env.CARGO_AUDIT_VERSION }}
+
+      - name: cargo-audit
+        run: |
+          cargo audit --version 2>/dev/null ||
+            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
 
       # --strict: si falta el auditor de algún ecosistema, el job falla en vez
       # de pasar en verde sin haber auditado nada.
