@@ -186,10 +186,28 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 
 | Métrica | Línea base (se mide en `migracion-preparacion`) | Al terminar |
 |---|---|---|
-| Latencia p95 del listado de viajes del día | por medir (PHP) | |
-| Latencia p95 del detalle de viaje | por medir (PHP) | |
-| Peso del frontend al cargar (KB comprimidos) | por medir (`index.html` + CDN) | |
-| Memoria en reposo del servidor | por medir (Apache + PHP) | |
+| Latencia p95 del listado de viajes del día | sin medir: ver nota 2 | |
+| Latencia p95 del detalle de viaje | sin medir: ver nota 2 | |
+| Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | |
+| Memoria en reposo del servidor | sin medir: ver nota 2 | |
+
+Notas de la línea base (medida el 2026-12-11 en `migracion-preparacion`):
+
+1. **Peso del frontend.** `gzip -9` de `legacy/bitacora/src/index.html`
+   (1 205 KB sin comprimir → 178 KB) y de cada script de CDN que carga
+   (descargado y comprimido igual): xlsx 308 KB, cdn.tailwindcss.com 120 KB,
+   lucide 119 KB, jspdf 112 KB, @tailwindcss/browser 71 KB, chart.js 68 KB,
+   html2canvas 45 KB, y chartjs-plugin-datalabels más dayjs y sus plugins 11 KB.
+   No incluye la fuente de Google Fonts ni el logo. Del Planificador solo se
+   midió su `index.html` (327 KB → 45 KB).
+2. **Latencia p95 y memoria.** No se midieron: hace falta levantar la app PHP
+   (su `compose.dev.yml` usa el puerto 8080 de la API y su propio archivo de
+   entorno) y, sobre todo, datos con el volumen de producción: con los 4 viajes
+   del seed, el p95 no dice nada de la app real. Se propone medirlos en
+   `migracion-importador`, con el volcado importado en las dos bases: 200
+   peticiones autenticadas a `obtener_viajes.php` (el día con más viajes) y a
+   `api/viajes.php` (detalle), p95 de `curl -w %{time_total}`, y la memoria con
+   `docker compose stats` tras 5 minutos sin tráfico.
 
 ### 6.4 Fases
 
