@@ -45,7 +45,7 @@ Thumbs.db
 
 # tracker: artefactos de Rust y de la web
 target/
-web/node_modules/
+node_modules/
 web/dist/
 web/playwright-report/
 web/test-results/
