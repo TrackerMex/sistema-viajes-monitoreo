@@ -55,6 +55,11 @@ FORMAT_EXCLUDE="legacy/* web/src/routeTree.gen.ts"
 # Auditoría de vulnerabilidades en dependencias. Vacío = saltar con aviso.
 # Si se rellena, una vulnerabilidad sobre AUDIT_LEVEL bloquea ./init.sh
 # (y por tanto la entrega y la revisión). AUDIT_LEVEL por defecto: high.
-# Corre cargo audit (api/Cargo.lock) y pnpm audit (pnpm-lock.yaml); también
-# composer audit de legacy/ si composer está instalado.
-AUDIT_CMD="bash scripts/audit-deps"
+# tracker audita solo lo propio, y los dos auditores bloquean: cargo audit
+# (api/Cargo.lock) y pnpm audit (pnpm-lock.yaml de la raíz, que cubre web/).
+# No usa scripts/audit-deps porque este audita todo composer.lock que
+# encuentra, también los de legacy/. legacy/ se audita aparte cada semana y
+# solo avisa (docs/security.md, «Dependencias de legacy/»). Un riesgo aceptado
+# de api/ o web/ se ignora en su auditor: [advisories] ignore de
+# .cargo/audit.toml o auditConfig.ignoreGhsas de pnpm-workspace.yaml.
+AUDIT_CMD='cargo audit --file api/Cargo.lock && pnpm audit --audit-level "${AUDIT_LEVEL:-high}"'

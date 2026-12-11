@@ -2,10 +2,11 @@
 #
 # - En cada PR y push a main: ./init.sh completo (gates de spec y trazabilidad,
 #   skills verificadas, secretos, build, tests, lint, formato, typecheck y
-#   auditoría con cargo audit y pnpm audit). Así los gates se cumplen también
-#   fuera del agente.
+#   auditoría de api/ y web/ con cargo audit y pnpm audit). Así los gates se
+#   cumplen también fuera del agente. legacy/ no se audita en los PR.
 # - Cada lunes: auditoría de dependencias, porque se publican vulnerabilidades
-#   nuevas aunque el código no cambie. Si falla, GitHub te avisa por correo.
+#   nuevas aunque el código no cambie. api/ y web/ hacen fallar el job (GitHub
+#   te avisa por correo); legacy/ solo deja un aviso en el resumen.
 #
 # Las dos bases (Postgres 18 + PostGIS 3.7 con las migraciones, y MariaDB
 # 11.8.6 con el esquema y el seed de legacy/bitacora) se levantan con el mismo
@@ -103,7 +104,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
         with:
-          submodules: true # composer audit de legacy/
+          submodules: true # composer audit de legacy/ (Composer viene en el runner)
 
       - name: pnpm (versión de packageManager en package.json)
         uses: pnpm/action-setup@v6
@@ -124,9 +125,19 @@ jobs:
           cargo audit --version 2>/dev/null ||
             cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
 
-      # --strict: si falta el auditor de algún ecosistema, el job falla en vez
-      # de pasar en verde sin haber auditado nada.
-      - name: Audit dependencies
+      # legacy/ solo avisa (docs/security.md, «Dependencias de legacy/»): son
+      # los repos PHP en producción y se corrigen allí, no aquí. --strict hace
+      # que la falta de composer también deje aviso en vez de pasar callada.
+      - name: Audit legacy/ (solo avisa)
+        run: |
+          for repo in legacy/bitacora legacy/planificador; do
+            bash scripts/audit-deps --strict "$repo" ||
+              echo "::warning title=Auditoría de $repo::avisos de seguridad o falta composer; se corrigen en el repo original (docs/security.md)"
+          done
+
+      # api/ y web/ bloquean: la misma auditoría que init.sh en cada PR.
+      - name: Audit api/ y web/ (bloquea)
         env:
           AUDIT_LEVEL: high
-        run: bash scripts/audit-deps --strict
+        run: |
+          source ./init.config.sh && (eval "$AUDIT_CMD")

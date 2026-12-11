@@ -5,8 +5,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Output};
 
 fn raiz() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -96,10 +97,122 @@ fn r13_init_config_revisa_el_formato_de_rust_y_de_web() {
     exige("FORMAT_CMD", &["bash scripts/format --check"]);
 }
 
+// ── Auditoría con auditores falsos ──────────────────────────────────────
+// La auditoría real necesita red. Estas pruebas ponen delante del PATH un
+// `cargo`, un `pnpm` y un `composer` falsos que anotan cómo los llamaron y
+// salen con el código que se les pida, y ejecutan el comando de verdad.
+
+/// Directorio temporal con los auditores falsos y su registro de llamadas.
+struct AuditoresFalsos {
+    dir: PathBuf,
+}
+
+impl AuditoresFalsos {
+    fn nuevos(nombre: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("tracker-auditores-{}-{nombre}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (programa, variable) in [
+            ("cargo", "FALLA_CARGO"),
+            ("pnpm", "FALLA_PNPM"),
+            ("composer", "FALLA_COMPOSER"),
+        ] {
+            // Si falla, imprime un ID de aviso, como los auditores reales,
+            // para que scripts/audit-deps lo trate como vulnerabilidad.
+            let guion = format!(
+                "#!/usr/bin/env bash\n\
+                 echo \"{programa} $*\" >> \"$REGISTRO\"\n\
+                 if [ \"${{{variable}:-0}}\" != 0 ]; then echo GHSA-aaaa-bbbb-cccc; fi\n\
+                 exit \"${{{variable}:-0}}\"\n"
+            );
+            let ruta = dir.join(programa);
+            std::fs::write(&ruta, guion).unwrap();
+            std::fs::set_permissions(&ruta, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        Self { dir }
+    }
+
+    /// Ejecuta `guion` con bash desde la raíz, con los falsos en el PATH.
+    fn ejecutar(&self, guion: &str, variables: &[(&str, &str)]) -> Output {
+        let path = format!(
+            "{}:{}",
+            self.dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let mut comando = Command::new("bash");
+        comando
+            .arg("-c")
+            .arg(guion)
+            .current_dir(raiz())
+            .env_remove("AUDIT_LEVEL")
+            .envs([("PATH", path), ("REGISTRO", self.registro())])
+            .envs(variables.iter().copied());
+        comando.output().expect("no se pudo ejecutar bash")
+    }
+
+    fn registro(&self) -> String {
+        self.dir.join("registro").display().to_string()
+    }
+
+    fn llamadas(&self) -> String {
+        std::fs::read_to_string(self.registro()).unwrap_or_default()
+    }
+}
+
+impl Drop for AuditoresFalsos {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Lo que hace init.sh con AUDIT_CMD (init.sh, «Auditoría de dependencias»).
+const AUDITORIA_DE_INIT_SH: &str = "source ./init.config.sh && (eval \"$AUDIT_CMD\")";
+
 #[test]
-fn r13_init_config_audita_las_dependencias() {
-    // scripts/audit-deps corre cargo audit (api/Cargo.lock) y pnpm audit.
-    exige("AUDIT_CMD", &["bash scripts/audit-deps"]);
+fn r13_la_auditoria_de_init_sh_corre_cargo_audit_y_pnpm_audit_y_no_legacy() {
+    let falsos = AuditoresFalsos::nuevos("r13-ok");
+    let salida = falsos.ejecutar(AUDITORIA_DE_INIT_SH, &[]);
+
+    assert!(salida.status.success(), "{salida:?}");
+    let llamadas = falsos.llamadas();
+    assert!(
+        llamadas.contains("cargo audit --file api/Cargo.lock"),
+        "{llamadas}"
+    );
+    assert!(
+        llamadas.contains("pnpm audit --audit-level high"),
+        "{llamadas}"
+    );
+    // legacy/ no bloquea los PR: se audita solo en el job semanal (R14).
+    assert!(!llamadas.contains("composer"), "{llamadas}");
+}
+
+#[test]
+fn r13_la_auditoria_de_init_sh_respeta_audit_level() {
+    let falsos = AuditoresFalsos::nuevos("r13-nivel");
+    let salida = falsos.ejecutar(AUDITORIA_DE_INIT_SH, &[("AUDIT_LEVEL", "critical")]);
+
+    assert!(salida.status.success(), "{salida:?}");
+    assert!(
+        falsos
+            .llamadas()
+            .contains("pnpm audit --audit-level critical")
+    );
+}
+
+#[test]
+fn r13_la_auditoria_de_init_sh_falla_si_cargo_audit_encuentra_algo() {
+    let falsos = AuditoresFalsos::nuevos("r13-cargo");
+    let salida = falsos.ejecutar(AUDITORIA_DE_INIT_SH, &[("FALLA_CARGO", "1")]);
+    assert!(!salida.status.success(), "un aviso de api/ debe bloquear");
+}
+
+#[test]
+fn r13_la_auditoria_de_init_sh_falla_si_pnpm_audit_encuentra_algo() {
+    let falsos = AuditoresFalsos::nuevos("r13-pnpm");
+    let salida = falsos.ejecutar(AUDITORIA_DE_INIT_SH, &[("FALLA_PNPM", "1")]);
+    assert!(!salida.status.success(), "un aviso de web/ debe bloquear");
 }
 
 // ── R14 ─────────────────────────────────────────────────────────────────
@@ -158,14 +271,63 @@ fn r14_el_job_de_init_sh_levanta_las_dos_bases_y_corre_init_sh() {
         assert!(posicion >= anterior, "{paso:?} está fuera de orden");
         anterior = posicion;
     }
+    // En cada PR la auditoría es la de AUDIT_CMD (api/ y web/), no la de legacy/.
+    assert!(
+        !harness.contains("audit-deps"),
+        "el job de PR no audita legacy/"
+    );
+}
+
+/// Guion del `run: |` del paso `nombre` dentro del texto de un job.
+fn run_del_paso(job: &str, nombre: &str) -> String {
+    let mut lineas = job
+        .lines()
+        .skip_while(|l| l.trim() != format!("- name: {nombre}"))
+        .skip(1)
+        .skip_while(|l| l.trim() != "run: |");
+    let cabecera = lineas
+        .next()
+        .unwrap_or_else(|| panic!("el paso {nombre:?} no tiene un run: |"));
+    let sangria = cabecera.len() - cabecera.trim_start().len() + 2;
+    lineas
+        .take_while(|l| l.trim().is_empty() || l.len() - l.trim_start().len() >= sangria)
+        .map(|l| l.get(sangria..).unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[test]
-fn r14_la_auditoria_semanal_instala_cargo_audit_y_es_estricta() {
+fn r14_la_auditoria_semanal_bloquea_por_api_y_web_con_la_auditoria_de_init_sh() {
     let auditoria = job("audit");
     assert!(auditoria.contains("cargo install cargo-audit"));
     assert!(auditoria.contains("pnpm/action-setup"));
-    assert!(auditoria.contains("bash scripts/audit-deps --strict"));
+    let api_y_web = run_del_paso(&auditoria, "Audit api/ y web/ (bloquea)");
+    assert_eq!(api_y_web.trim(), AUDITORIA_DE_INIT_SH);
+}
+
+#[test]
+fn r14_la_auditoria_semanal_revisa_legacy_y_solo_avisa() {
+    let auditoria = job("audit");
+    let legacy = run_del_paso(&auditoria, "Audit legacy/ (solo avisa)");
+
+    // Con composer encontrando un aviso en los dos repos, el paso no falla
+    // pero deja un ::warning por repo en el resumen de GitHub.
+    let falsos = AuditoresFalsos::nuevos("r14-legacy");
+    let salida = falsos.ejecutar(&legacy, &[("FALLA_COMPOSER", "1")]);
+    assert!(salida.status.success(), "{salida:?}");
+    let stdout = String::from_utf8_lossy(&salida.stdout);
+    for repo in ["legacy/bitacora", "legacy/planificador"] {
+        assert!(
+            stdout.contains(&format!("::warning title=Auditoría de {repo}")),
+            "{stdout}"
+        );
+    }
+    let llamadas = falsos.llamadas();
+    assert_eq!(llamadas.matches("composer audit").count(), 2, "{llamadas}");
+    assert!(
+        !llamadas.contains("cargo"),
+        "solo audita legacy/: {llamadas}"
+    );
 }
 
 #[test]
