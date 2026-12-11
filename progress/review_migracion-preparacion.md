@@ -288,3 +288,186 @@ Otras comprobaciones independientes:
 - `_sqlx_migrations` de la base de desarrollo: versión 1, con éxito.
 - Prueba manual de R10 y R11 con el binario: descrita arriba.
 - OSV de los `composer.lock` de `legacy/`: bloqueante 1.
+
+---
+
+# Revisión 2
+
+Fecha: 2026-12-11 16:55 (America/Mexico_City)
+Veredicto: **APROBADO**
+
+Revisé `3b537f7..058f95d` (sobre `6d3cc41` del leader), es decir, `HEAD` = `058f95d`.
+
+Archivos que cambian desde la revisión 1:
+- `harness.yml`, `init.config.sh` y `compose.dev.yml`;
+- los tests `calidad.rs`, `entorno_dev.rs` y `salud.rs`;
+- `docs/security.md`, `docs/stack.md` y `traceability.md`;
+- el informe del implementer.
+
+No hay cambios en `api/src`, `web/`, `db/` ni `legacy/`, y no se commiteó ningún archivo fantasma. El único archivo sin commitear es `progress/current.md`, del leader.
+
+## Bloqueante 1 (R14): corregida
+
+**Job de PR.** Sigue siendo `bash ./init.sh`, y su auditoría ahora es:
+`AUDIT_CMD='cargo audit --file api/Cargo.lock && pnpm audit --audit-level "${AUDIT_LEVEL:-high}"'` (`init.config.sh:65`).
+- Los dos auditores bloquean, y `legacy/` no se toca. En mi `./init.sh` ya no aparecen líneas de composer: solo `Scanning api/Cargo.lock…` y `No known vulnerabilities found`.
+- El job `harness` no menciona `audit-deps`. El runner trae Composer, pero ya no se le llama en los PR.
+
+**Job semanal.** Tiene dos pasos:
+- «Audit legacy/ (solo avisa)»: corre `audit-deps --strict` por cada repo con `|| echo "::warning …"`, así que nunca falla. Lo probé en local con `bash scripts/audit-deps --strict legacy/bitacora`: sale con 3 (falta composer), y en el workflow eso deja el aviso.
+- «Audit api/ y web/ (bloquea)»: es la misma línea que ejecuta `init.sh` (`source ./init.config.sh && (eval "$AUDIT_CMD")`), comparada con `init.sh:506-512`.
+
+**Tests que lo prueban de verdad, no solo el texto.**
+- `calidad.rs` pone en el PATH un `cargo`, un `pnpm` y un `composer` falsos que registran cómo los llaman y salen con el código pedido. Así ejecuta:
+  - la línea exacta de `init.sh`, con cuatro tests `r13_…`. Comprueban que llama a `cargo audit --file api/Cargo.lock` y a `pnpm audit --audit-level high`, y nunca a composer; que respeta `AUDIT_LEVEL`; que falla si falla cargo; y que falla si falla pnpm;
+  - el guion real del paso semanal, extraído del YAML (`r14_la_auditoria_semanal_revisa_legacy_y_solo_avisa`). Con composer fallando, el paso sale en 0, deja dos `::warning` y llama dos veces a `composer audit`, ninguna a cargo.
+- `r14_la_auditoria_semanal_bloquea_por_api_y_web_…` exige que el paso bloqueante sea idéntico a la línea de `init.sh`.
+- `r14_el_job_de_init_sh_…` exige que el job de PR no contenga `audit-deps`.
+
+**Mecanismo nuevo y riesgos aceptados (coherencia con `docs/security.md` y C8).** Es aceptable.
+- El motivo es real. `audit-deps` desde la raíz llega hasta `legacy/*/composer.lock` (`--list` lo muestra), y el `pnpm-lock.yaml` vive en la raíz. No se modificó `scripts/audit-deps`.
+- Quedan dos controles:
+  - `init.sh` sigue haciendo fallar la entrega si una fila de «Riesgos aceptados» tiene la fecha `revisar:` vencida (`init.sh:203-217`). Eso no depende de `AUDIT_CMD`;
+  - el reviewer sigue corriendo `bash scripts/audit-deps` en C8, y ese comando sí cruza cada ID con `docs/security.md`.
+- La regla de registrar el riesgo en dos sitios (la fila en `docs/security.md` más el ID en `[advisories] ignore` de `.cargo/audit.toml` o en `auditConfig.ignoreGhsas` de `pnpm-workspace.yaml`) está escrita en `docs/security.md` y en `init.config.sh`.
+- Hoy no hay ninguna lista de ignorados: no existe `.cargo/audit.toml` y `pnpm-workspace.yaml` no tiene `auditConfig`. No hay ningún aviso silenciado.
+- Queda una debilidad, que anoto como observación: ninguna comprobación automática verifica que cada ID ignorado tenga su fila con fecha. Lo cubre la revisión de C8 cuando se agregue el primero.
+
+## Bloqueante 2 (C8): corregida
+
+`docs/security.md`:
+- La tabla «Entradas externas» registra `GET /api/v2/salud`: pública, sin parámetros ni cuerpo, solo GET (405), respuesta fija sin detalles internos (R9, R10).
+- También registra las variables de arranque validadas en `config.rs` (R11).
+- La frase de las rutas `/api/v2/…` ya es exacta: todas piden sesión salvo login y salud.
+- Nueva sección «Dependencias de legacy/» con la decisión del humano y los 3 avisos HIGH conocidos.
+- Lo respalda el test nuevo `r9_salud_solo_acepta_get` (POST, PUT y DELETE → 405).
+
+## No bloqueantes aplicados
+
+- **Puertos.** `compose.dev.yml` publica `127.0.0.1:5433` y `127.0.0.1:3307`. `docker compose ps` lo confirma, con las dos bases en `healthy`. Lo verifica el test `r8_las_bases_solo_se_publican_en_127_0_0_1`, con `docker compose port`.
+- **`docs/stack.md` §5.**
+  - `packageManager` en el `package.json` de la raíz, con Node 26.14.0;
+  - router-plugin 1.170.1, con el motivo;
+  - `tracing-subscriber` 0.3.23;
+  - filas de acompañantes y de herramientas (`sqlx-cli` 0.9.1, `cargo-audit` 0.23.0), que coinciden con los manifiestos;
+  - fila de CI con la decisión sobre `legacy/`.
+- **Decisión de la línea base** (§6.3 y `feature_list.json`): commiteada en `6d3cc41`.
+- **Casilla de la spec.** `progress/current.md` anota que el humano reconfirmó sus aprobaciones.
+
+## Sin regresiones (R1–R13) y checklists
+
+- `./init.sh` completo en verde. Rust: 15 calidad + 6 config + 4 entorno_dev + 23 esquema_paridad + 5 salud = 53. Vitest: 5. Los 47 tests de la revisión 1 siguen pasando.
+- C4 y C5:
+  - las 53 referencias `archivo::nombre` de `traceability.md` existen;
+  - no hay filas «pendiente»;
+  - los commits nuevos llevan sus R-ids: `fix(…) (R13,R14)`, `fix(…) (R8)` y `docs(…) (C8)`.
+- C9: `bash scripts/stack-check` sin avisos. No hay dependencias nuevas.
+- C10: `bash scripts/format --check` sobre los archivos cambiados → «OK formato al día».
+- C1, C2, C3, C6, C7 y C11 quedan como en la revisión 1. Todas las casillas de C1–C11 están marcadas.
+
+## Observaciones (no bloquean)
+
+1. **Ejecución real en GitHub.** R14 se validó por el texto del YAML y con auditores falsos. El primer PR debe correr el workflow en verde antes de fusionar. Conviene confirmar en esa corrida que el aviso de pnpm 12 «Packages awaiting approval … skills» no rompe `pnpm install --frozen-lockfile` con `CI=true`.
+2. **Riesgos aceptados de `api/` y `web/`.** Al aceptar el primero, el reviewer de esa feature debe comprobar que cada ID ignorado en `.cargo/audit.toml` o en `pnpm-workspace.yaml` tiene su fila con `revisar:` vigente en `docs/security.md`.
+3. **Avisos HIGH de `legacy/planificador`.** Los 3 avisos (guzzle y phpseclib) quedan registrados en `docs/security.md` para corregirlos en el repo original. No los bloquea este CI, por decisión del humano.
+
+## Output de ./init.sh (revisión 2)
+
+Ejecutado por mí, fuera del sandbox, sobre `058f95d`, con `db` y `legacy-db`
+en `healthy` en 127.0.0.1. Salida resumida: sin colores, con los nombres de
+los tests de R13 y R14 y solo los totales del resto.
+
+```
+══════════════════════════════════════════
+  INIT — tracker (Harness SDD)
+══════════════════════════════════════════
+→ Verificando entorno...
+✅ git disponible (/usr/bin/git)
+✅ cargo disponible (/usr/bin/cargo)
+✅ pnpm disponible (/home/pakotako/.local/share/pnpm/bin/pnpm)
+✅ docker disponible (/usr/bin/docker)
+→ Verificando variables de entorno...
+⚠️  Sin variables de entorno requeridas configuradas en init.config.sh
+→ Instalando dependencias...
+✓ Lockfile passes supply-chain policies
+· Lockfile is up to date, resolution step is skipped
+Packages awaiting approval:
+  @tanstack/react-router  skills
+  @tanstack/router-plugin  skills
+Done in 48ms using pnpm v12.26.0
+✅ Dependencias instaladas (0 s)
+→ Verificando coherencia del harness...
+✅ Archivos del harness presentes
+✅ Sin secretos versionados
+✅ feature_list.json válido
+⚠️  Feature en progreso: migracion-preparacion
+✅ Feature 'migracion-preparacion' supera los gates para in_progress
+✅ STATUS.md sincronizado con feature_list.json
+✅ Sin riesgos aceptados vencidos
+Skills verificadas contra .claude/skills/skills.lock
+✅ Sandbox de Claude Code: bubblewrap y socat disponibles
+✅ Herramientas: no falta ninguna
+✅ Producto definido (docs/product.md)
+⚠️  Propuesta de skills para la migración esperando aprobación humana en .claude/stack-profile.md
+✅ Migración de stack en curso (docs/stack.md §6). ...
+✅ Dirección visual definida (docs/visual-direction.md: centro-de-control-claro)
+✅ Stack: pnpm fijado (pnpm@12.26.0)
+✅ Stack: versión de Node fijada
+✅ Stack: imágenes base de Docker con versión fija
+✅ Stack: higiene del stack sin avisos
+⚠️  Mapas: grafo: graphify está instalado pero no hay grafo. ...
+→ Build...
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+$ vite build
+✓ 159 modules transformed.
+dist/assets/index-Bow86K-v.js   321.55 kB │ gzip: 102.87 kB
+✓ built in 167ms
+✅ Build exitoso (1 s)
+→ Ejecutando tests...
+tests/calidad.rs
+test r14_el_ci_corre_en_cada_pr_y_en_cada_push_a_main ... ok
+test r13_init_config_revisa_el_formato_de_rust_y_de_web ... ok
+test r13_init_config_revisa_el_lint_de_api_y_web_sin_avisos ... ok
+test r13_init_config_prueba_api_y_web ... ok
+test r13_init_config_instala_con_el_lockfile_congelado ... ok
+test r13_init_config_revisa_los_tipos_de_web ... ok
+test r13_init_config_compila_api_y_web ... ok
+test r14_el_job_de_init_sh_levanta_las_dos_bases_y_corre_init_sh ... ok
+test r14_rust_toolchain_fija_la_version_de_stack_md_con_clippy_y_rustfmt ... ok
+test r14_la_auditoria_semanal_bloquea_por_api_y_web_con_la_auditoria_de_init_sh ... ok
+test r13_la_auditoria_de_init_sh_falla_si_cargo_audit_encuentra_algo ... ok
+test r13_la_auditoria_de_init_sh_corre_cargo_audit_y_pnpm_audit_y_no_legacy ... ok
+test r13_la_auditoria_de_init_sh_respeta_audit_level ... ok
+test r13_la_auditoria_de_init_sh_falla_si_pnpm_audit_encuentra_algo ... ok
+test r14_la_auditoria_semanal_revisa_legacy_y_solo_avisa ... ok
+test result: ok. 15 passed; 0 failed
+tests/config.rs          test result: ok.  6 passed; 0 failed
+tests/entorno_dev.rs     test result: ok.  4 passed; 0 failed (incluye r8_las_bases_solo_se_publican_en_127_0_0_1)
+tests/esquema_paridad.rs test result: ok. 23 passed; 0 failed (2.39s)
+tests/salud.rs           test result: ok.  5 passed; 0 failed (2.00s; incluye r9_salud_solo_acepta_get)
+$ vitest run
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+✅ Tests pasados (6 s)
+→ Lint...
+$ oxlint --deny-warnings
+✅ Lint sin errores
+→ Formato...
+→ oxfmt (JS/TS y web): 20 archivo(s)
+→ rustfmt (Rust): 19 archivo(s)
+→ shfmt (Shell): 2 archivo(s)
+AVISO sin formateador automático: Dockerfile (1), SQL (1). ...
+OK formato al día
+✅ Código con formato
+→ Typecheck...
+$ tsc --noEmit
+✅ Typecheck sin errores
+→ Auditoría de dependencias...
+    Scanning api/Cargo.lock for vulnerabilities (180 crate dependencies)
+No known vulnerabilities found
+✅ Sin vulnerabilidades sobre el umbral (o solo riesgos aceptados y vigentes)
+══════════════════════════════════════════
+✅ Todo verde. Listo para trabajar.
+  Features: 0/21 completadas | 20 pendientes
+[exited with code 0]
+```
