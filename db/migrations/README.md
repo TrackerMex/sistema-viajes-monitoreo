@@ -57,6 +57,17 @@ a mano **al mismo valor que ya tenía**, MariaDB lo respeta y PostgreSQL lo
 cambia a `now()` (el trigger no distingue «no lo mencionó» de «lo dejó igual»).
 Ningún PHP lo hace; el importador inserta, no actualiza.
 
+### PostGIS (R6)
+
+`0001_base.sql` empieza con `CREATE EXTENSION IF NOT EXISTS postgis`, así que
+toda base migrada la tiene, también las de `#[sqlx::test]`. La imagen de
+desarrollo (`db/dev/Dockerfile`) quita el script de `postgis/postgis` que la
+creaba al iniciar, para que la migración sea el único camino, igual que en
+producción. PostGIS no es una extensión «de confianza»: el rol que aplica las
+migraciones en producción necesita ser superusuario o que un administrador la
+cree antes (`CREATE EXTENSION postgis` en la base de la app). Crea la tabla
+`spatial_ref_sys` en `public`; la prueba de paridad la ignora.
+
 ### Diferencias con 01_schema.sql que salen del PHP (R4)
 
 El PHP usa estas tablas y columnas, y `01_schema.sql` no las tiene. Ningún repo

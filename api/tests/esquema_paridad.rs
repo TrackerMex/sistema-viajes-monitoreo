@@ -842,3 +842,24 @@ async fn r5_un_operador_nuevo_queda_activo_y_su_updated_at_se_toca_solo(pool: Pg
         "operadores.updated_at se toca solo (R3)"
     );
 }
+
+// ── R6 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r6_postgis_queda_habilitada_al_migrar_una_base_vacia(pool: PgPool) {
+    let version: Option<String> =
+        sqlx::query_scalar("SELECT extversion::text FROM pg_extension WHERE extname = 'postgis'")
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    let version = version.expect("la extensión postgis no está habilitada");
+    assert!(version.starts_with("3.7"), "PostGIS {version}");
+
+    // El Zócalo de la Ciudad de México, en WGS 84.
+    let punto: String =
+        sqlx::query_scalar("SELECT ST_AsText(ST_SetSRID(ST_MakePoint(-99.1332, 19.4326), 4326))")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(punto, "POINT(-99.1332 19.4326)");
+}

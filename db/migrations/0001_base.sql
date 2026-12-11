@@ -21,6 +21,12 @@
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
+-- PostGIS (R6): para el mapa y las geocercas. Necesita un rol con permiso
+-- para crear extensiones (ver README.md).
+-- ----------------------------------------------------------------------------
+CREATE EXTENSION IF NOT EXISTS postgis;
+
+-- ----------------------------------------------------------------------------
 -- Tipos enumerados (uno por columna ENUM de MariaDB)
 -- ----------------------------------------------------------------------------
 CREATE TYPE usuarios_role AS ENUM ('admin', 'editor', 'lector');
