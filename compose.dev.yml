@@ -9,8 +9,10 @@
 #              (bitacora / bitacora), con legacy/bitacora/docker/db/01_schema.sql
 #              y 02_seed.sql, igual que el compose.dev.yml de Bitácora.
 #
-# Son credenciales de desarrollo, no secretos. Para empezar de cero (también
-# si se editó una migración ya aplicada):
+# Son credenciales de desarrollo, no secretos, pero tracker es superusuario y
+# MariaDB usa root/root: los puertos se publican solo en 127.0.0.1, nunca en la
+# red local. Para empezar de cero (también si se editó una migración ya
+# aplicada):
 #   docker compose -f compose.dev.yml down -v
 name: tracker
 
@@ -23,7 +25,7 @@ services:
       POSTGRES_PASSWORD: tracker
       POSTGRES_DB: tracker
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - db_data:/var/lib/postgresql
       - ./db/migrations:/migraciones:ro
@@ -46,7 +48,7 @@ services:
       MARIADB_PASSWORD: bitacora
       TZ: America/Mexico_City
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
       - legacy_db_data:/var/lib/mysql
       - ./legacy/bitacora/docker/db:/docker-entrypoint-initdb.d:ro

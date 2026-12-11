@@ -118,3 +118,29 @@ fn r8_compose_reporta_sanas_db_y_legacy_db() {
         );
     }
 }
+
+#[test]
+fn r8_las_bases_solo_se_publican_en_127_0_0_1() {
+    // Las credenciales son de desarrollo, pero tracker es superusuario y
+    // MariaDB usa root/root: no se exponen a la red local.
+    let compose = concat!(env!("CARGO_MANIFEST_DIR"), "/../compose.dev.yml");
+    for (servicio, interno, publicado) in [
+        ("db", "5432", "127.0.0.1:5433"),
+        ("legacy-db", "3306", "127.0.0.1:3307"),
+    ] {
+        let salida = Command::new("docker")
+            .args(["compose", "-f", compose, "port", servicio, interno])
+            .output()
+            .expect("no se pudo ejecutar docker compose");
+        let puertos = String::from_utf8_lossy(&salida.stdout);
+        assert!(
+            salida.status.success(),
+            "docker compose port {servicio} falló"
+        );
+        assert_eq!(
+            puertos.lines().collect::<Vec<_>>(),
+            [publicado],
+            "{servicio} debe publicarse solo en {publicado}"
+        );
+    }
+}
