@@ -409,3 +409,120 @@ async fn r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy(pool: PgPool) {
         "el seed legacy tiene más de 40 filas; se copiaron {copiadas}"
     );
 }
+
+// ── R3 ──────────────────────────────────────────────────────────────────
+
+/// Tablas con un trigger `BEFORE UPDATE … FOR EACH ROW` que llama a
+/// `tocar_updated_at()`. Bits de `pg_trigger.tgtype`: 1 = ROW,
+/// 2 = BEFORE, 16 = UPDATE.
+async fn tablas_con_tocar_updated_at(pool: &PgPool) -> BTreeSet<String> {
+    sqlx::query_scalar::<_, String>(
+        "SELECT c.relname::text \
+           FROM pg_trigger t \
+           JOIN pg_class c ON c.oid = t.tgrelid \
+           JOIN pg_proc p ON p.oid = t.tgfoid \
+          WHERE NOT t.tgisinternal AND p.proname = 'tocar_updated_at' \
+            AND t.tgtype & 1 = 1 AND t.tgtype & 2 = 2 AND t.tgtype & 16 = 16",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_cada_updated_at_con_on_update_en_mariadb_tiene_su_trigger(pool: PgPool) {
+    let con_on_update: Vec<ColumnaMaria> = columnas_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .filter(|c| c.extra.contains("on update current_timestamp"))
+        .collect();
+    assert!(
+        con_on_update.iter().all(|c| c.columna == "updated_at"),
+        "solo updated_at tiene ON UPDATE en 01_schema.sql: {con_on_update:?}"
+    );
+    let maria: BTreeSet<String> = con_on_update.into_iter().map(|c| c.tabla).collect();
+    assert_eq!(maria.len(), 14, "01_schema.sql tiene 14 columnas ON UPDATE");
+
+    let pg: BTreeSet<String> = tablas_con_tocar_updated_at(&pool)
+        .await
+        .into_iter()
+        .filter(|tabla| !TABLAS_EXTRA.contains(&tabla.as_str()))
+        .collect();
+    assert_eq!(pg, maria);
+}
+
+/// Inserta un cliente con `updated_at` en 2020 y devuelve su id.
+async fn cliente_de_2020(pool: &PgPool) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO clientes (nombre, slug, updated_at) \
+         VALUES ('Fletes Ana', 'fletes-ana', '2020-01-01T00:00:00Z') RETURNING id",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_actualizar_una_fila_pone_updated_at_a_la_hora_de_la_actualizacion(pool: PgPool) {
+    let id = cliente_de_2020(&pool).await;
+
+    let es_la_hora_del_update: bool = sqlx::query_scalar(
+        "UPDATE clientes SET activo = false WHERE id = $1 RETURNING updated_at = now()",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(es_la_hora_del_update);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_cambiar_solo_mayusculas_tambien_cuenta_como_cambio(pool: PgPool) {
+    // MariaDB compara la fila byte a byte para decidir si cambió, aunque la
+    // columna sea utf8mb4_unicode_ci (y aquí ci_ai, R7).
+    let id = cliente_de_2020(&pool).await;
+
+    let es_la_hora_del_update: bool = sqlx::query_scalar(
+        "UPDATE clientes SET nombre = 'FLETES ANA' WHERE id = $1 RETURNING updated_at = now()",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(es_la_hora_del_update);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_un_update_que_no_cambia_nada_no_toca_updated_at(pool: PgPool) {
+    let id = cliente_de_2020(&pool).await;
+
+    let sigue_en_2020: bool = sqlx::query_scalar(
+        "UPDATE clientes SET activo = true WHERE id = $1 \
+         RETURNING updated_at = '2020-01-01T00:00:00Z'",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        sigue_en_2020,
+        "MariaDB no toca updated_at si la fila no cambia"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_un_updated_at_explicito_y_distinto_se_respeta(pool: PgPool) {
+    let id = cliente_de_2020(&pool).await;
+
+    let se_respeta: bool = sqlx::query_scalar(
+        "UPDATE clientes SET activo = false, updated_at = '2021-05-05T16:00:00Z' \
+          WHERE id = $1 RETURNING updated_at = '2021-05-05T16:00:00Z'",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(se_respeta);
+}

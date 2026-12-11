@@ -718,3 +718,79 @@ CREATE TABLE notificaciones_estado (
     updated_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (clave)
 );
+
+-- ----------------------------------------------------------------------------
+-- updated_at automático (ON UPDATE CURRENT_TIMESTAMP de MariaDB)
+--
+-- Igual que MariaDB: solo se toca si la fila cambió (comparada como texto,
+-- byte a byte, sin la collation ci_ai) y si el UPDATE no puso a mano otro
+-- updated_at (el importador conserva el valor de origen).
+-- ----------------------------------------------------------------------------
+CREATE FUNCTION tocar_updated_at() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW::text IS DISTINCT FROM OLD::text
+        AND NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at
+    THEN
+        NEW.updated_at := now();
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_clientes_updated_at
+    BEFORE UPDATE ON clientes
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_usuarios_updated_at
+    BEFORE UPDATE ON usuarios
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_unidades_updated_at
+    BEFORE UPDATE ON unidades
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_viajes_updated_at
+    BEFORE UPDATE ON viajes
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_viaje_tramos_updated_at
+    BEFORE UPDATE ON viaje_tramos
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_despachos_updated_at
+    BEFORE UPDATE ON despachos
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_seguimiento_despacho_updated_at
+    BEFORE UPDATE ON seguimiento_despacho
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_despacho_origen_destino_updated_at
+    BEFORE UPDATE ON despacho_origen_destino
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_tramos_catalogo_updated_at
+    BEFORE UPDATE ON tramos_catalogo
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_import_plantillas_excel_updated_at
+    BEFORE UPDATE ON import_plantillas_excel
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_directorio_monitoreo_updated_at
+    BEFORE UPDATE ON directorio_monitoreo
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_migration_map_updated_at
+    BEFORE UPDATE ON migration_map
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_notificaciones_updated_at
+    BEFORE UPDATE ON notificaciones
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();
+
+CREATE TRIGGER trg_notificaciones_estado_updated_at
+    BEFORE UPDATE ON notificaciones_estado
+    FOR EACH ROW EXECUTE FUNCTION tocar_updated_at();

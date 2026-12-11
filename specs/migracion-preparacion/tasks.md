@@ -27,9 +27,9 @@ tags: [harness, spec]
 
 ## R3 — `updated_at` se actualiza solo
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — Tablas y columnas que usa el PHP y faltan en 01_schema.sql
 

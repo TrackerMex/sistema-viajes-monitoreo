@@ -8,8 +8,8 @@ tags: [harness, spec]
 
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
-| R1 | pendiente | pendiente |
-| R2 | pendiente | pendiente |
+| R1 | `api/tests/esquema_paridad.rs::r1_las_migraciones_crean_las_mismas_tablas_que_01_schema`, `api/tests/esquema_paridad.rs::r1_cada_tabla_tiene_las_mismas_columnas`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_primarias`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_unicas_e_indices_con_su_nombre`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_foraneas_con_su_on_delete` | `23728d2` feat(migracion-preparacion): esquema legacy traducido a PostgreSQL con paridad contra MariaDB (R1,R2) |
+| R2 | `api/tests/esquema_paridad.rs::r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default`, `api/tests/esquema_paridad.rs::r2_los_enum_tienen_los_mismos_valores_en_el_mismo_orden`, `api/tests/esquema_paridad.rs::r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy` | `23728d2` feat(migracion-preparacion): esquema legacy traducido a PostgreSQL con paridad contra MariaDB (R1,R2) |
 | R3 | pendiente | pendiente |
 | R4 | pendiente | pendiente |
 | R5 | pendiente | pendiente |
