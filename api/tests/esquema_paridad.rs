@@ -863,3 +863,139 @@ async fn r6_postgis_queda_habilitada_al_migrar_una_base_vacia(pool: PgPool) {
             .unwrap();
     assert_eq!(punto, "POINT(-99.1332 19.4326)");
 }
+
+// ── R7 ──────────────────────────────────────────────────────────────────
+
+/// Columnas que el PHP compara con `= ?` o `LIKE ?` contra lo que escribe el
+/// usuario y no están en ninguna clave única (esas ya llevan ci_ai por la
+/// regla general). MariaDB las compara con utf8mb4_unicode_ci.
+const COLUMNAS_BUSCADAS: &[(&str, &str)] = &[
+    // legacy/bitacora/src/admin/admin_common.php:117 (= ?) y
+    // legacy/bitacora/src/despachos/obtener_viajes.php:321 (LIKE)
+    ("clientes", "nombre"),
+    // legacy/planificador/src/api/viajes.php:4057 (= ?)
+    ("operadores", "nombre"),
+    // legacy/bitacora/src/despachos/obtener_viajes.php:319-320 (LIKE)
+    ("unidades", "operador"),
+    ("unidades", "placas"),
+    // legacy/bitacora/src/despachos/obtener_viajes.php:325-326 (LIKE)
+    ("viaje_tramos", "destino"),
+    ("viaje_tramos", "instrucciones"),
+    ("viaje_tramos", "lugar_carga"),
+    ("viaje_tramos", "origen"),
+    ("viaje_tramos", "ruta"),
+    // legacy/bitacora/src/despachos/obtener_viajes.php:317 (LIKE) y búsquedas por folio
+    ("viajes", "folio"),
+];
+
+/// Columnas de texto que forman parte de una clave primaria o única.
+async fn columnas_de_texto_en_claves_unicas(pool: &PgPool) -> BTreeSet<(String, String)> {
+    let texto: BTreeSet<(String, String)> = columnas_pg(pool)
+        .await
+        .into_iter()
+        .filter(|c| c.tipo.starts_with("character varying") || c.tipo == "text")
+        .map(|c| (c.tabla, c.columna))
+        .collect();
+    let primarias = primarias_pg(pool).await.into_iter();
+    let unicas = indices_pg(pool)
+        .await
+        .into_iter()
+        .filter(|i| i.unico)
+        .map(|i| (i.tabla, i.columnas));
+    primarias
+        .chain(unicas)
+        .flat_map(|(tabla, columnas)| {
+            columnas
+                .split(',')
+                .map(|columna| (tabla.clone(), columna.to_owned()))
+                .collect::<Vec<_>>()
+        })
+        .filter(|columna| texto.contains(columna))
+        .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_la_collation_ci_ai_ignora_mayusculas_y_acentos(pool: PgPool) {
+    let (proveedor, determinista, locale): (String, bool, String) = sqlx::query_as(
+        "SELECT collprovider::text, collisdeterministic, colllocale \
+           FROM pg_collation WHERE collname = 'ci_ai'",
+    )
+    .fetch_optional(&pool)
+    .await
+    .unwrap()
+    .expect("falta la collation ci_ai");
+    assert_eq!(
+        (proveedor.as_str(), determinista, locale.as_str()),
+        ("i", false, "und-u-ks-level1")
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_las_columnas_unicas_o_buscadas_por_texto_usan_ci_ai(pool: PgPool) {
+    let mut esperadas = columnas_de_texto_en_claves_unicas(&pool).await;
+    esperadas.extend(
+        COLUMNAS_BUSCADAS
+            .iter()
+            .map(|(tabla, columna)| ((*tabla).to_owned(), (*columna).to_owned())),
+    );
+    assert!(esperadas.contains(&("usuarios".to_owned(), "email".to_owned())));
+
+    let con_ci_ai: BTreeSet<(String, String)> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|c| c.collation == "ci_ai")
+        .map(|c| (c.tabla, c.columna))
+        .collect();
+    assert_eq!(con_ci_ai, esperadas);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_dos_correos_que_solo_difieren_en_mayusculas_chocan_en_la_clave_unica(pool: PgPool) {
+    let alta = "INSERT INTO usuarios (email, password_hash) VALUES ($1, 'x')";
+    sqlx::query(alta)
+        .bind("ana.lopez@tracker.mx")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let error = sqlx::query(alta)
+        .bind("Ana.Lopez@TRACKER.mx")
+        .execute(&pool)
+        .await
+        .expect_err("el segundo correo debió chocar con uq_usuarios_email");
+    let error = error.as_database_error().expect("error de la base");
+    assert_eq!(error.code().as_deref(), Some("23505"));
+    assert_eq!(error.constraint(), Some("uq_usuarios_email"));
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_buscar_con_igual_o_like_ignora_mayusculas_y_acentos(pool: PgPool) {
+    sqlx::query(
+        "INSERT INTO clientes (nombre, slug) VALUES ('Logística Ñandú', 'logistica-nandu')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let cuenta = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(sql)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(
+        cuenta("SELECT count(*) FROM clientes WHERE nombre = 'LOGISTICA NANDU'").await,
+        1
+    );
+    assert_eq!(
+        cuenta("SELECT count(*) FROM clientes WHERE nombre LIKE '%gistica ña%'").await,
+        1
+    );
+    assert_eq!(
+        cuenta("SELECT count(*) FROM clientes WHERE slug = 'LOGÍSTICA-ÑANDÚ'").await,
+        1
+    );
+}

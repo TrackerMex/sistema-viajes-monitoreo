@@ -57,6 +57,40 @@ a mano **al mismo valor que ya tenía**, MariaDB lo respeta y PostgreSQL lo
 cambia a `now()` (el trigger no distingue «no lo mencionó» de «lo dejó igual»).
 Ningún PHP lo hace; el importador inserta, no actualiza.
 
+### Comparación sin mayúsculas ni acentos (R7)
+
+MariaDB usa `utf8mb4_unicode_ci`: `'José' = 'JOSE'` y `'ana@x.mx'` choca con
+`'ANA@X.MX'` en una clave única. En PostgreSQL eso es la collation ICU no
+determinista `ci_ai` (`und-u-ks-level1`), que se aplica a:
+
+- **Toda columna de texto que forma parte de una clave primaria o única**:
+  `usuarios.email`, `clientes.slug`, `unidades.economico`, los `folio` y `unidad`
+  de `despachos`, `seguimiento_despacho` y `despacho_origen_destino`,
+  `tramos_catalogo.etiqueta` y `firma_ruta`, `import_plantillas_excel.nombre`,
+  `migration_map.source_*`, `notificaciones.tipo` y `notificaciones_estado.clave`.
+- **Las columnas que el PHP busca con `= ?` o `LIKE ?`** contra lo que escribe
+  el usuario: `clientes.nombre`, `operadores.nombre`, `unidades.placas` y
+  `operador`, `viajes.folio`, y `ruta`, `origen`, `lugar_carga`, `destino` e
+  `instrucciones` de `viaje_tramos` (búsqueda de
+  `legacy/bitacora/src/despachos/obtener_viajes.php`).
+
+La prueba `r7_las_columnas_unicas_o_buscadas_por_texto_usan_ci_ai` exige
+exactamente ese conjunto. Las demás columnas de texto usan la collation de la
+base: comparar sin distinguir cuesta más y no deja usar el índice para `LIKE`
+por prefijo.
+
+Diferencias con MariaDB que quedan:
+
+- **Espacios al final**: `utf8mb4_unicode_ci` es `PAD SPACE` (`'abc' = 'abc '`);
+  `ci_ai` no. El importador debe recortar los espacios finales de las columnas
+  únicas, o una fila que en MariaDB chocaba aquí entra duplicada.
+- **`ñ` = `n`** en las dos (nivel primario de Unicode), así que `'Ñandú'` encuentra
+  `'nandu'`, como hoy.
+- PostgreSQL 18 admite `LIKE` con collations no deterministas; `ILIKE` y las
+  expresiones regulares no, y no hacen falta.
+- Un índice B-tree guarda hasta ~2 700 bytes por valor: `firma_ruta`
+  (`varchar(700)`) solo llegaría con 700 caracteres de 4 bytes.
+
 ### PostGIS (R6)
 
 `0001_base.sql` empieza con `CREATE EXTENSION IF NOT EXISTS postgis`, así que

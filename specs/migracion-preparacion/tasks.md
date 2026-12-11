@@ -51,9 +51,9 @@ tags: [harness, spec]
 
 ## R7 — Comparación sin mayúsculas ni acentos
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — compose.dev.yml con las dos bases sanas
 
