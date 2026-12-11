@@ -3,4 +3,5 @@
 //! Capas (docs/architecture.md): `domain` (reglas puras), `casos` (casos de
 //! uso), `db` (consultas SQLx) y `routes` (HTTP con Axum).
 
+pub mod config;
 pub mod db;

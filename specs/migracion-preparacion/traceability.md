@@ -15,7 +15,7 @@ tags: [harness, spec]
 | R5 | pendiente | pendiente |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
+| R8 | `api/tests/entorno_dev.rs::r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations`, `api/tests/entorno_dev.rs::r8_mariadb_es_11_8_6_con_el_esquema_y_el_seed_de_bitacora`, `api/tests/entorno_dev.rs::r8_compose_reporta_sanas_db_y_legacy_db` | `f3c7c61` feat(migracion-preparacion): compose.dev.yml con Postgres 18 + PostGIS 3.7 y MariaDB 11.8.6 (R8) |
 | R9 | pendiente | pendiente |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |

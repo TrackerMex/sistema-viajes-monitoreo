@@ -9,15 +9,28 @@ description = "API de Tracker: bitácora y planificador de flotas unificados"
 # Versiones exactas de docs/stack.md §5 (Cargo.lock las fija también en las
 # dependencias transitivas). Subir una minor es una feature propia.
 [dependencies]
+axum = "=0.8.9"
 sqlx = { version = "=0.9.1", default-features = false, features = [
   "runtime-tokio",
   "postgres",
   "macros",
   "migrate",
 ] }
-tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tracing = "=0.1.44"
+# Salida de las trazas de `tracing` (nivel con RUST_LOG); del mismo proyecto tokio-rs.
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 
 [dev-dependencies]
 # El driver mysql solo lo usan las pruebas de paridad contra la MariaDB legacy
 # (el importador lo pasará a [dependencies] en migracion-importador).
 sqlx = { version = "=0.9.1", default-features = false, features = ["mysql"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# docs/conventions.md: nada de unwrap() ni expect() en el código de la API.
+# Las pruebas (api/tests/) los permiten al inicio de cada archivo.
+unwrap_used = "deny"
+expect_used = "deny"

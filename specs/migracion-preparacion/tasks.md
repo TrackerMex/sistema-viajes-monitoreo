@@ -57,9 +57,9 @@ tags: [harness, spec]
 
 ## R8 — compose.dev.yml con las dos bases sanas
 
-- [ ] (1) Escribir test que falla para R8
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R8
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R9 — Salud 200 con la base arriba
 

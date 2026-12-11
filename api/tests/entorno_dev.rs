@@ -4,6 +4,8 @@
 //!
 //! Necesita las bases de compose.dev.yml arriba (ver AGENTS.md §9.4).
 
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::process::Command;
 
 use sqlx::{Connection, MySqlConnection, PgConnection};
