@@ -33,15 +33,15 @@ tags: [harness, spec]
 
 ## R4 — Tablas y columnas que usa el PHP y faltan en 01_schema.sql
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — Tabla operadores
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — PostGIS habilitado
 

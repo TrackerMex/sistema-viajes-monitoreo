@@ -10,7 +10,7 @@ tags: [harness, spec]
 |---|---|---|
 | R1 | `api/tests/esquema_paridad.rs::r1_las_migraciones_crean_las_mismas_tablas_que_01_schema`, `api/tests/esquema_paridad.rs::r1_cada_tabla_tiene_las_mismas_columnas`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_primarias`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_unicas_e_indices_con_su_nombre`, `api/tests/esquema_paridad.rs::r1_las_mismas_claves_foraneas_con_su_on_delete` | `23728d2` feat(migracion-preparacion): esquema legacy traducido a PostgreSQL con paridad contra MariaDB (R1,R2) |
 | R2 | `api/tests/esquema_paridad.rs::r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default`, `api/tests/esquema_paridad.rs::r2_los_enum_tienen_los_mismos_valores_en_el_mismo_orden`, `api/tests/esquema_paridad.rs::r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy` | `23728d2` feat(migracion-preparacion): esquema legacy traducido a PostgreSQL con paridad contra MariaDB (R1,R2) |
-| R3 | pendiente | pendiente |
+| R3 | `api/tests/esquema_paridad.rs::r3_cada_updated_at_con_on_update_en_mariadb_tiene_su_trigger`, `api/tests/esquema_paridad.rs::r3_actualizar_una_fila_pone_updated_at_a_la_hora_de_la_actualizacion`, `api/tests/esquema_paridad.rs::r3_cambiar_solo_mayusculas_tambien_cuenta_como_cambio`, `api/tests/esquema_paridad.rs::r3_un_update_que_no_cambia_nada_no_toca_updated_at`, `api/tests/esquema_paridad.rs::r3_un_updated_at_explicito_y_distinto_se_respeta` | `61be079` feat(migracion-preparacion): updated_at automático con tocar_updated_at() (R3) |
 | R4 | pendiente | pendiente |
 | R5 | pendiente | pendiente |
 | R6 | pendiente | pendiente |

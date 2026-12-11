@@ -25,19 +25,80 @@ use sqlx::{AssertSqlSafe, MySqlConnection, PgPool, Row};
 /// Tablas que el PHP usa y 01_schema.sql no crea (R4, R5).
 const TABLAS_EXTRA: &[&str] = &["operadores"];
 
-/// Columnas que el PHP usa y 01_schema.sql no crea (R4).
-const COLUMNAS_EXTRA: &[(&str, &str)] = &[
-    ("clientes", "permite_viajes_simultaneos"),
-    ("despachos", "eliminado_motivo"),
-    ("despachos", "eliminado_por_usuario_id"),
-    ("despachos", "planificador_campos_editados"),
-    ("despachos", "planificador_creado_at"),
-    ("despachos", "planificador_editado_at"),
-    ("despachos", "planificador_editado_por_usuario_id"),
-    ("directorio_monitoreo", "legacy_key"),
-    ("tramos_catalogo", "origen_tipo"),
-    ("tramos_catalogo", "ultima_vez_usada"),
-    ("unidades", "operador_id"),
+/// Columnas que el PHP usa y 01_schema.sql no crea (R4), con el tipo de
+/// PostgreSQL, si admite NULL y su DEFAULT (normalizado como en R2).
+const COLUMNAS_EXTRA: &[(&str, &str, &str, bool, Option<&str>)] = &[
+    (
+        "clientes",
+        "permite_viajes_simultaneos",
+        "boolean",
+        false,
+        Some("false"),
+    ),
+    (
+        "despachos",
+        "eliminado_motivo",
+        "character varying(255)",
+        true,
+        None,
+    ),
+    (
+        "despachos",
+        "eliminado_por_usuario_id",
+        "bigint",
+        true,
+        None,
+    ),
+    (
+        "despachos",
+        "planificador_campos_editados",
+        "text",
+        true,
+        None,
+    ),
+    (
+        "despachos",
+        "planificador_creado_at",
+        "timestamp with time zone",
+        true,
+        None,
+    ),
+    (
+        "despachos",
+        "planificador_editado_at",
+        "timestamp with time zone",
+        true,
+        None,
+    ),
+    (
+        "despachos",
+        "planificador_editado_por_usuario_id",
+        "bigint",
+        true,
+        None,
+    ),
+    (
+        "directorio_monitoreo",
+        "legacy_key",
+        "character varying(190)",
+        true,
+        None,
+    ),
+    (
+        "tramos_catalogo",
+        "origen_tipo",
+        "character varying(20)",
+        false,
+        Some("'manual'"),
+    ),
+    (
+        "tramos_catalogo",
+        "ultima_vez_usada",
+        "timestamp with time zone",
+        true,
+        None,
+    ),
+    ("unidades", "operador_id", "bigint", true, None),
 ];
 
 /// Claves foráneas de lo anterior (R5).
@@ -53,7 +114,10 @@ const TIPOS_DISTINTOS: &[(&str, &str, &str)] =
     &[("viaje_tramos", "ruta", "character varying(500)")];
 
 fn es_columna_extra(tabla: &str, columna: &str) -> bool {
-    TABLAS_EXTRA.contains(&tabla) || COLUMNAS_EXTRA.contains(&(tabla, columna))
+    TABLAS_EXTRA.contains(&tabla)
+        || COLUMNAS_EXTRA
+            .iter()
+            .any(|extra| extra.0 == tabla && extra.1 == columna)
 }
 
 // ── R1 ──────────────────────────────────────────────────────────────────
@@ -525,4 +589,256 @@ async fn r3_un_updated_at_explicito_y_distinto_se_respeta(pool: PgPool) {
     .await
     .unwrap();
     assert!(se_respeta);
+}
+
+// ── R4 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r4_las_columnas_que_usa_el_php_existen_con_su_tipo(pool: PgPool) {
+    let pg: BTreeMap<(String, String), ColumnaPg> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .map(|c| ((c.tabla.clone(), c.columna.clone()), c))
+        .collect();
+
+    let mut errores = Vec::new();
+    for (tabla, columna, tipo, nula, defecto) in COLUMNAS_EXTRA {
+        let Some(c) = pg.get(&((*tabla).to_owned(), (*columna).to_owned())) else {
+            errores.push(format!("{tabla}.{columna}: falta en PostgreSQL"));
+            continue;
+        };
+        let real = (
+            c.tipo.as_str(),
+            c.nula,
+            c.defecto.as_deref().and_then(normalizar),
+        );
+        let esperado = (*tipo, *nula, defecto.map(str::to_owned));
+        if real != esperado {
+            errores.push(format!(
+                "{tabla}.{columna}: {real:?} en vez de {esperado:?}"
+            ));
+        }
+    }
+    for tabla in TABLAS_EXTRA {
+        if !tablas_pg(&pool).await.contains(*tabla) {
+            errores.push(format!("{tabla}: falta la tabla en PostgreSQL"));
+        }
+    }
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+    assert_eq!(
+        TABLAS_EXTRA.len() + COLUMNAS_EXTRA.len(),
+        12,
+        "las 12 diferencias de progress/explore_migracion-preparacion.md"
+    );
+}
+
+/// Referencias `legacy/<repo>/<ruta>.php:<línea>` dentro de un texto.
+fn referencias_php(texto: &str) -> Vec<(String, usize)> {
+    let mut refs = Vec::new();
+    let mut resto = texto;
+    while let Some(inicio) = resto.find("legacy/") {
+        resto = &resto[inicio..];
+        let fin = resto
+            .find(|c: char| c == '`' || c.is_whitespace() || c == '|' || c == ',')
+            .unwrap_or(resto.len());
+        if let Some((archivo, linea)) = resto[..fin].rsplit_once(".php:")
+            && let Ok(linea) = linea.parse()
+        {
+            refs.push((format!("{archivo}.php"), linea));
+        }
+        resto = &resto[fin..];
+    }
+    refs
+}
+
+#[test]
+fn r4_el_readme_lista_cada_diferencia_con_su_archivo_y_linea_php() {
+    let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let readme = std::fs::read_to_string(raiz.join("db/migrations/README.md"))
+        .expect("falta db/migrations/README.md");
+
+    let diferencias = TABLAS_EXTRA
+        .iter()
+        .map(|tabla| ((*tabla).to_owned(), (*tabla).to_owned()))
+        .chain(
+            COLUMNAS_EXTRA
+                .iter()
+                .map(|(tabla, columna, ..)| (format!("{tabla}.{columna}"), (*columna).to_owned())),
+        );
+    for (nombre, buscado) in diferencias {
+        let fila = readme
+            .lines()
+            .find(|linea| {
+                // oxfmt alinea las tablas: la celda puede traer espacios de relleno.
+                linea
+                    .strip_prefix(&format!("| `{nombre}`"))
+                    .is_some_and(|resto| resto.trim_start().starts_with('|'))
+            })
+            .unwrap_or_else(|| panic!("README.md no tiene la fila de `{nombre}`"));
+        let refs = referencias_php(fila);
+        assert!(
+            !refs.is_empty(),
+            "`{nombre}`: la fila no cita archivo y línea PHP"
+        );
+        for (archivo, linea) in refs {
+            let fuente = std::fs::read_to_string(raiz.join(&archivo))
+                .unwrap_or_else(|_| panic!("`{nombre}`: no existe {archivo}"));
+            let texto = fuente.lines().nth(linea - 1).unwrap_or_default();
+            assert!(
+                texto.contains(&buscado),
+                "`{nombre}`: {archivo}:{linea} no menciona {buscado}: {texto:?}"
+            );
+        }
+    }
+}
+
+// ── R5 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_operadores_tiene_sus_columnas_y_activo_es_verdadero_por_defecto(pool: PgPool) {
+    let columnas: Vec<(String, String, bool, String, Option<String>)> = columnas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|c| c.tabla == "operadores")
+        .map(|c| {
+            let defecto = c.defecto.as_deref().and_then(normalizar);
+            (c.columna, c.tipo, c.nula, c.identidad, defecto)
+        })
+        .collect();
+
+    let esperadas = [
+        ("id", "bigint", false, "d", None),
+        ("cliente_id", "bigint", false, "", None),
+        ("nombre", "character varying(150)", false, "", None),
+        ("telefonos", "character varying(255)", true, "", None),
+        ("activo", "boolean", false, "", Some("true")),
+        (
+            "created_at",
+            "timestamp with time zone",
+            false,
+            "",
+            Some("now()"),
+        ),
+        (
+            "updated_at",
+            "timestamp with time zone",
+            false,
+            "",
+            Some("now()"),
+        ),
+    ]
+    .map(|(columna, tipo, nula, identidad, defecto)| {
+        (
+            columna.to_owned(),
+            tipo.to_owned(),
+            nula,
+            identidad.to_owned(),
+            defecto.map(str::to_owned),
+        )
+    });
+    assert_eq!(columnas, esperadas);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_operadores_pertenece_a_clientes_y_unidades_apunta_a_operadores(pool: PgPool) {
+    let foraneas = foraneas_pg(&pool).await;
+    let fk = |nombre: &str| {
+        foraneas
+            .iter()
+            .find(|f| f.nombre == nombre)
+            .map(|f| {
+                (
+                    f.tabla.as_str(),
+                    f.columnas.as_str(),
+                    f.referida.as_str(),
+                    f.columnas_referidas.as_str(),
+                    f.al_borrar.as_str(),
+                    f.al_actualizar.as_str(),
+                )
+            })
+            .unwrap_or_else(|| panic!("falta la FK {nombre}"))
+    };
+    assert_eq!(
+        fk("fk_operadores_cliente"),
+        (
+            "operadores",
+            "cliente_id",
+            "clientes",
+            "id",
+            "CASCADE",
+            "CASCADE"
+        )
+    );
+    assert_eq!(
+        fk("fk_unidades_operador"),
+        (
+            "unidades",
+            "operador_id",
+            "operadores",
+            "id",
+            "SET NULL",
+            "CASCADE"
+        )
+    );
+
+    let primarias = primarias_pg(&pool).await;
+    assert!(primarias.contains(&("operadores".to_owned(), "id".to_owned())));
+
+    let indices: BTreeSet<(String, String, String, bool)> = indices_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|i| INDICES_EXTRA.contains(&i.nombre.as_str()))
+        .map(|i| (i.nombre, i.tabla, i.columnas, i.unico))
+        .collect();
+    let esperados = [
+        (
+            "idx_operadores_cliente_activo",
+            "operadores",
+            "cliente_id,activo",
+        ),
+        ("idx_unidades_operador", "unidades", "operador_id"),
+    ]
+    .map(|(nombre, tabla, columnas)| {
+        (
+            nombre.to_owned(),
+            tabla.to_owned(),
+            columnas.to_owned(),
+            false,
+        )
+    })
+    .into_iter()
+    .collect();
+    assert_eq!(indices, esperados);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_un_operador_nuevo_queda_activo_y_su_updated_at_se_toca_solo(pool: PgPool) {
+    let cliente = cliente_de_2020(&pool).await;
+    // El mismo INSERT que planificador/src/api/viajes.php:4071.
+    let (operador, activo): (i64, bool) = sqlx::query_as(
+        "INSERT INTO operadores (cliente_id, nombre, telefonos) \
+         VALUES ($1, 'José Pérez', '55 1234 5678') RETURNING id, activo",
+    )
+    .bind(cliente)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(activo);
+
+    sqlx::query("UPDATE operadores SET updated_at = '2020-01-01T00:00:00Z' WHERE id = $1")
+        .bind(operador)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let es_la_hora_del_update: bool = sqlx::query_scalar(
+        "UPDATE operadores SET activo = false WHERE id = $1 RETURNING updated_at = now()",
+    )
+    .bind(operador)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        es_la_hora_del_update,
+        "operadores.updated_at se toca solo (R3)"
+    );
 }
