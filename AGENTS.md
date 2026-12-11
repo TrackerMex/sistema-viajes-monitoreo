@@ -1,6 +1,6 @@
 # AGENTS.md — Mapa de navegación para agentes de IA
 
-> Proyecto: **tracker** (stack: `Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL`)
+> Proyecto: **tracker** (stack: `PHP 8.2 + MariaDB 11.8 → Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL (migración en curso)`)
 >
 > Este archivo es el **punto de entrada** para cualquier agente que trabaje en este
 > repositorio (Claude Code, Codex CLI, Cursor, Gemini, etc.). NO es una biblia de

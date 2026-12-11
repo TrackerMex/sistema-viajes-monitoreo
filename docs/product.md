@@ -1,6 +1,6 @@
 ---
 harness: product      # marca del harness: no la quites (init.sh solo lee este documento si la tiene)
-status: proposed      # pending | proposed | approved | skipped (el humano decidió no definirlo)
+status: approved      # pending | proposed | approved | skipped (el humano decidió no definirlo)
 updated: 2026-12-11
 ---
 
@@ -121,7 +121,7 @@ La dirección visual va en `docs/visual-direction.md`.
 
 ## 11. Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← AAAA-MM-DD; gate obligatorio antes de la primera spec
+- [x] Aprobado por humano (fecha: 2026-12-11) ← aprobado por Francisco en el chat de Claude Code («aprobado, sigue con las skills y la implementación»); la casilla la marcó el leader a su pedido
 
 Para no definirlo, el humano cambia `status` a `skipped`, marca la casilla
 con la fecha y anota aquí el motivo. Ningún agente marca esta casilla.

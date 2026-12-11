@@ -2,7 +2,7 @@
 
 **Última actualización**: 2026-12-11
 **Features completadas**: 0/21 (`feature_list.json`)
-**Pendientes**: aprobación humana de producto, stack, dirección visual y la spec de `migracion-preparacion`
+**Pendientes**: implementar `migracion-preparacion` (spec aprobada)
 **En producción**: no
 
 ---
@@ -33,10 +33,9 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 
 - Monorepo creado (solo local, sin remoto) con los dos repos viejos como
   submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
-- `docs/product.md`, `docs/stack.md` y `docs/visual-direction.md` en
-  `proposed`, armados a partir del kit del equipo. **Esperan aprobación humana.**
-- 21 features en `feature_list.json`, todas `pending`. La spec de
-  `migracion-preparacion` está escrita y espera aprobación.
+- `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
+  aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
+- 21 features en `feature_list.json`; `migracion-preparacion` en `spec_ready`.
 - Decisiones del 2026-12-11: web en React + Vite + TanStack (en vez de
   SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
   convivencia de solo lectura y un corte único de escrituras.
@@ -67,4 +66,4 @@ Siguiente: que un humano revise y marque las aprobaciones; después,
 
 Migración de PHP 8.2 + MariaDB 11.8 a Rust (Axum 0.8, SQLx 0.9) + React 19
 (Vite 8, TanStack Router y Query) + PostgreSQL 18 con PostGIS 3.7, desplegado
-en Dokploy. Detalle y versiones en `docs/stack.md` (estado: `proposed`).
+en Dokploy. Detalle y versiones en `docs/stack.md` (estado: `migrating`).

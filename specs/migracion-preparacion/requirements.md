@@ -1,6 +1,6 @@
 ---
 feature: "migracion-preparacion"
-status: draft        # draft | approved
+status: approved     # draft | approved
 tags: [harness, spec]
 ---
 
@@ -62,6 +62,6 @@ sin pantallas (llegan con `sistema-de-diseno`).
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-11) ← aprobado por Francisco en el chat de Claude Code («aprobado, sigue con las skills y la implementación»); la casilla la marcó el leader a su pedido
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.

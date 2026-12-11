@@ -92,7 +92,15 @@
       "bash scripts/project-maps stack",
       "bash scripts/project-maps stack *",
       "bash scripts/setup-tools --install",
-      "bash scripts/setup-tools --install *"
+      "bash scripts/setup-tools --install *",
+      "docker compose *",
+      "./init.sh",
+      "./init.sh *",
+      "cargo test",
+      "cargo test *",
+      "cargo sqlx *",
+      "cargo run",
+      "cargo run *"
     ],
     "filesystem": {
       "denyRead": [
@@ -110,7 +118,8 @@
         "~/.cache/pnpm",
         "~/Library/pnpm",
         "~/Library/Caches/pnpm",
-        "~/.cache/uv"
+        "~/.cache/uv",
+        "~/.cargo"
       ]
     },
     "network": {

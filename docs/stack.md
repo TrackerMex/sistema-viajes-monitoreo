@@ -1,7 +1,7 @@
 ---
-status: proposed     # pending | proposed | approved | kept | migrating
+status: migrating    # pending | proposed | approved | kept | migrating
 mode: migration      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
-fingerprint: none    # bash scripts/detect-stack --fingerprint, al aprobar
+fingerprint: 877337610  # bash scripts/detect-stack --fingerprint, al aprobar
 updated: 2026-12-11
 tags: [harness, stack]
 ---
@@ -217,4 +217,4 @@ Las de la tabla de §6. Toda fase de la 2 a la 17 lleva el requisito: **WHEN** s
 ## 7. Aprobación
 
 - Opción elegida: migración según §6 (Rust + React + PostgreSQL; convivencia de lectura y corte de escrituras)
-- [ ] Aprobado por humano (fecha: ____-__-__) ← AAAA-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-11) ← aprobado por Francisco en el chat de Claude Code («aprobado, sigue con las skills y la implementación»); la casilla la marcó el leader a su pedido

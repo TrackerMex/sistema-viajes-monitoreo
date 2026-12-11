@@ -2,7 +2,7 @@
   {
     "id": 1,
     "name": "migracion-preparacion",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P1",
     "description": "Fase 0. Monorepo api/ (Rust: Axum + SQLx con Postgres) y web/ (React + Vite + TanStack), esquema legacy traducido a PostgreSQL, entorno de desarrollo con Postgres y MariaDB legacy, endpoint de salud, CI y línea base de métricas.",
     "acceptance_criteria": [
@@ -12,7 +12,15 @@
       "./init.sh corre build, tests, lint, typecheck y formato de api/ y web/ en verde; el CI ejecuta lo mismo",
       "La línea base de docs/stack.md §6.3 queda medida"
     ],
-    "files_affected": ["api/", "web/", "db/migrations/", "compose.dev.yml", "init.config.sh", ".github/workflows/harness.yml", "docs/stack.md"]
+    "files_affected": [
+      "api/",
+      "web/",
+      "db/migrations/",
+      "compose.dev.yml",
+      "init.config.sh",
+      ".github/workflows/harness.yml",
+      "docs/stack.md"
+    ]
   },
   {
     "id": 2,
@@ -27,7 +35,10 @@
       "Falla si los conteos o las sumas de verificación por tabla no cuadran",
       "Correrlo dos veces deja el mismo resultado"
     ],
-    "files_affected": ["api/src/importador/", "api/tests/"]
+    "files_affected": [
+      "api/src/importador/",
+      "api/tests/"
+    ]
   },
   {
     "id": 3,
@@ -40,7 +51,11 @@
       "Las acciones duplicadas y las que no filtran por cliente están marcadas",
       "Las respuestas de lectura sobre el seed están grabadas en api/tests/fixtures/"
     ],
-    "files_affected": ["docs/api-legacy.md", "api/tests/fixtures/", "scripts/grabar_fixtures.sh"]
+    "files_affected": [
+      "docs/api-legacy.md",
+      "api/tests/fixtures/",
+      "scripts/grabar_fixtures.sh"
+    ]
   },
   {
     "id": 4,
@@ -56,7 +71,11 @@
       "RLS impide leer filas de otro cliente aunque la consulta no filtre",
       "Los usuarios 'editor' no se convierten solos: hay una lista para revisión humana"
     ],
-    "files_affected": ["api/src/routes/auth.rs", "api/src/domain/roles.rs", "db/migrations/"]
+    "files_affected": [
+      "api/src/routes/auth.rs",
+      "api/src/domain/roles.rs",
+      "db/migrations/"
+    ]
   },
   {
     "id": 5,
@@ -69,7 +88,12 @@
       "Un cliente nunca ve viajes de otro cliente",
       "OpenAPI expuesto y web/src/lib/api/tipos.ts generado"
     ],
-    "files_affected": ["api/src/routes/viajes.rs", "api/src/db/", "docs/api-v2.md", "web/src/lib/api/"]
+    "files_affected": [
+      "api/src/routes/viajes.rs",
+      "api/src/db/",
+      "docs/api-v2.md",
+      "web/src/lib/api/"
+    ]
   },
   {
     "id": 6,
@@ -82,7 +106,10 @@
       "Botón, campo de formulario y chip de estado con sus variantes y estados accesibles",
       "Inter servida desde el propio binario"
     ],
-    "files_affected": ["web/src/styles/tokens.css", "web/src/lib/ui/"]
+    "files_affected": [
+      "web/src/styles/tokens.css",
+      "web/src/lib/ui/"
+    ]
   },
   {
     "id": 7,
@@ -90,8 +117,15 @@
     "status": "pending",
     "priority": "P2",
     "description": "Inicio del centro de monitoreo según 01-inicio.jpg y Main.dc.html, con datos reales.",
-    "acceptance_criteria": ["Se ve bien a 1440 px y se apila a 390 px", "Estados con texto y contraste AA", "Capturas comparadas con la referencia"],
-    "files_affected": ["web/src/routes/_monitoreo/inicio.tsx", "web/src/lib/ui/"]
+    "acceptance_criteria": [
+      "Se ve bien a 1440 px y se apila a 390 px",
+      "Estados con texto y contraste AA",
+      "Capturas comparadas con la referencia"
+    ],
+    "files_affected": [
+      "web/src/routes/_monitoreo/inicio.tsx",
+      "web/src/lib/ui/"
+    ]
   },
   {
     "id": 8,
@@ -99,8 +133,14 @@
     "status": "pending",
     "priority": "P2",
     "description": "Despacho en solo lectura según 02-despacho.jpg, 03-modal-aprobar.jpg y Despacho.dc.html.",
-    "acceptance_criteria": ["Listado paginado con filtros en la URL", "Estados con texto y contraste AA", "Capturas comparadas con la referencia"],
-    "files_affected": ["web/src/routes/_monitoreo/despacho.tsx"]
+    "acceptance_criteria": [
+      "Listado paginado con filtros en la URL",
+      "Estados con texto y contraste AA",
+      "Capturas comparadas con la referencia"
+    ],
+    "files_affected": [
+      "web/src/routes/_monitoreo/despacho.tsx"
+    ]
   },
   {
     "id": 9,
@@ -108,8 +148,13 @@
     "status": "pending",
     "priority": "P2",
     "description": "Detalle de viaje (la bitácora) según 04-detalle-envio.jpg y Viaje.dc.html: programado contra real por tramo.",
-    "acceptance_criteria": ["Programado y real se distinguen sin depender del color", "Capturas comparadas con la referencia"],
-    "files_affected": ["web/src/routes/_monitoreo/viajes.$folio.tsx"]
+    "acceptance_criteria": [
+      "Programado y real se distinguen sin depender del color",
+      "Capturas comparadas con la referencia"
+    ],
+    "files_affected": [
+      "web/src/routes/_monitoreo/viajes.$folio.tsx"
+    ]
   },
   {
     "id": 10,
@@ -117,8 +162,13 @@
     "status": "pending",
     "priority": "P2",
     "description": "Mis viajes del portal del cliente según Cliente-Viajes.dc.html.",
-    "acceptance_criteria": ["Solo viajes de los clientes del usuario", "Capturas comparadas con la referencia"],
-    "files_affected": ["web/src/routes/_cliente/mis-viajes.tsx"]
+    "acceptance_criteria": [
+      "Solo viajes de los clientes del usuario",
+      "Capturas comparadas con la referencia"
+    ],
+    "files_affected": [
+      "web/src/routes/_cliente/mis-viajes.tsx"
+    ]
   },
   {
     "id": 11,
@@ -131,7 +181,10 @@
       "La interfaz muestra la hora del último refresco",
       "Quitar la ruta del proxy deja todo como antes"
     ],
-    "files_affected": ["Dockerfile", "api/src/importador/"]
+    "files_affected": [
+      "Dockerfile",
+      "api/src/importador/"
+    ]
   },
   {
     "id": 12,
@@ -139,8 +192,14 @@
     "status": "pending",
     "priority": "P2",
     "description": "Notificaciones de «planificación registrada» de la rama feat/paginacion-notificaciones (lotes por cliente, usuario y día; leídas por usuario).",
-    "acceptance_criteria": ["Paridad con src/notificaciones/planificaciones.php", "Un viaje nunca se cuenta dos veces"],
-    "files_affected": ["api/src/routes/", "web/src/lib/ui/"]
+    "acceptance_criteria": [
+      "Paridad con src/notificaciones/planificaciones.php",
+      "Un viaje nunca se cuenta dos veces"
+    ],
+    "files_affected": [
+      "api/src/routes/",
+      "web/src/lib/ui/"
+    ]
   },
   {
     "id": 13,
@@ -153,7 +212,11 @@
       "Toda escritura registra evento con usuario, acción, antes y después",
       "Un rol cliente recibe 403 al escribir reales, GPS o incidencias"
     ],
-    "files_affected": ["api/src/casos/", "api/src/routes/", "db/migrations/"]
+    "files_affected": [
+      "api/src/casos/",
+      "api/src/routes/",
+      "db/migrations/"
+    ]
   },
   {
     "id": 14,
@@ -161,8 +224,14 @@
     "status": "pending",
     "priority": "P2",
     "description": "Administración de usuarios, clientes y asignación de clientes a usuarios (src/admin de Bitácora).",
-    "acceptance_criteria": ["Solo admin", "Paridad con src/admin/*.php"],
-    "files_affected": ["api/src/routes/", "web/src/routes/_monitoreo/admin/"]
+    "acceptance_criteria": [
+      "Solo admin",
+      "Paridad con src/admin/*.php"
+    ],
+    "files_affected": [
+      "api/src/routes/",
+      "web/src/routes/_monitoreo/admin/"
+    ]
   },
   {
     "id": 15,
@@ -175,7 +244,11 @@
       "El servidor rechaza viajes que empalman la misma unidad",
       "Pantalla según Cliente-Planificar.dc.html con validaciones en vivo"
     ],
-    "files_affected": ["api/src/casos/", "api/src/routes/", "web/src/routes/_cliente/"]
+    "files_affected": [
+      "api/src/casos/",
+      "api/src/routes/",
+      "web/src/routes/_cliente/"
+    ]
   },
   {
     "id": 16,
@@ -183,8 +256,14 @@
     "status": "pending",
     "priority": "P2",
     "description": "Importar programación desde Excel, informes (guardar, consultar, PDF) y KPIs.",
-    "acceptance_criteria": ["Errores de importación por fila", "Paridad con src/importaciones y src/informe"],
-    "files_affected": ["api/src/routes/", "web/src/routes/_monitoreo/"]
+    "acceptance_criteria": [
+      "Errores de importación por fila",
+      "Paridad con src/importaciones y src/informe"
+    ],
+    "files_affected": [
+      "api/src/routes/",
+      "web/src/routes/_monitoreo/"
+    ]
   },
   {
     "id": 17,
@@ -198,7 +277,10 @@
       "Script de reversa probado",
       "Decisión tomada sobre Google Sheets y Make"
     ],
-    "files_affected": ["docs/stack.md", "api/src/importador/"]
+    "files_affected": [
+      "docs/stack.md",
+      "api/src/importador/"
+    ]
   },
   {
     "id": 18,
@@ -206,8 +288,16 @@
     "status": "pending",
     "priority": "P3",
     "description": "Fase 5. Reglas con umbral editable, alertas y acciones propuestas que una persona aprueba, edita o descarta; job cada minuto y SSE.",
-    "acceptance_criteria": ["El mismo disparo no crea dos alertas", "Cada decisión queda en bitacora_eventos", "Pruebas en el límite de cada umbral"],
-    "files_affected": ["api/src/domain/reglas/", "api/src/routes/reglas.rs", "db/migrations/"]
+    "acceptance_criteria": [
+      "El mismo disparo no crea dos alertas",
+      "Cada decisión queda en bitacora_eventos",
+      "Pruebas en el límite de cada umbral"
+    ],
+    "files_affected": [
+      "api/src/domain/reglas/",
+      "api/src/routes/reglas.rs",
+      "db/migrations/"
+    ]
   },
   {
     "id": 19,
@@ -215,8 +305,15 @@
     "status": "pending",
     "priority": "P3",
     "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación.",
-    "acceptance_criteria": ["Token de 32 bytes", "No expone IDs internos ni datos del operador por defecto", "Límite de peticiones"],
-    "files_affected": ["api/src/routes/seguimiento_publico.rs", "web/src/routes/s.$token.tsx"]
+    "acceptance_criteria": [
+      "Token de 32 bytes",
+      "No expone IDs internos ni datos del operador por defecto",
+      "Límite de peticiones"
+    ],
+    "files_affected": [
+      "api/src/routes/seguimiento_publico.rs",
+      "web/src/routes/s.$token.tsx"
+    ]
   },
   {
     "id": 20,
@@ -224,8 +321,16 @@
     "status": "pending",
     "priority": "P3",
     "description": "Ubicaciones y posiciones GPS con PostGIS, ingesta del proveedor GPS, ETA y pantalla de Seguimiento en vivo con MapLibre. Depende de que el proveedor dé acceso a las posiciones.",
-    "acceptance_criteria": ["Leyenda siempre visible y lista equivalente accesible", "Marcadores por estado con texto", "ETA visible por viaje"],
-    "files_affected": ["db/migrations/", "api/src/routes/", "web/src/routes/_monitoreo/seguimiento.tsx"]
+    "acceptance_criteria": [
+      "Leyenda siempre visible y lista equivalente accesible",
+      "Marcadores por estado con texto",
+      "ETA visible por viaje"
+    ],
+    "files_affected": [
+      "db/migrations/",
+      "api/src/routes/",
+      "web/src/routes/_monitoreo/seguimiento.tsx"
+    ]
   },
   {
     "id": 21,
@@ -233,7 +338,13 @@
     "status": "pending",
     "priority": "P3",
     "description": "Apagar PHP, retirar la sincronización y el importador, archivar MariaDB y quitar legacy/.",
-    "acceptance_criteria": ["Criterios de terminado de docs/stack.md §6.6 cumplidos"],
-    "files_affected": ["legacy/", "api/src/importador/", "docs/stack.md"]
+    "acceptance_criteria": [
+      "Criterios de terminado de docs/stack.md §6.6 cumplidos"
+    ],
+    "files_affected": [
+      "legacy/",
+      "api/src/importador/",
+      "docs/stack.md"
+    ]
   }
 ]

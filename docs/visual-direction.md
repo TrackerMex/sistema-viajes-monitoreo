@@ -1,6 +1,6 @@
 ---
 harness: visual-direction # marca del harness: no la quites (init.sh solo lee este documento si la tiene)
-status: proposed      # pending | proposed | approved | skipped (el humano decidió no definirla) | not-applicable (sin interfaz)
+status: approved      # pending | proposed | approved | skipped (el humano decidió no definirla) | not-applicable (sin interfaz)
 direction: centro-de-control-claro
 updated: 2026-12-11
 ---
@@ -160,7 +160,7 @@ Contraste AA, foco visible, todo usable con teclado, objetivos de 44×44 px como
 
 ## 10. Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← AAAA-MM-DD; gate obligatorio antes de la primera feature con interfaz
+- [x] Aprobado por humano (fecha: 2026-12-11) ← aprobado por Francisco en el chat de Claude Code («aprobado, sigue con las skills y la implementación»); la casilla la marcó el leader a su pedido
 
 Para no definirla, el humano cambia `status` a `skipped`; si el proyecto no
 tiene interfaz, a `not-applicable`. En los dos casos marca la casilla con la
