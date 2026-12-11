@@ -2,7 +2,7 @@
   {
     "id": 1,
     "name": "migracion-preparacion",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P1",
     "description": "Fase 0. Monorepo api/ (Rust: Axum + SQLx con Postgres) y web/ (React + Vite + TanStack), esquema legacy traducido a PostgreSQL, entorno de desarrollo con Postgres y MariaDB legacy, endpoint de salud, CI y línea base de métricas.",
     "acceptance_criteria": [
@@ -33,7 +33,8 @@
       "Convierte DATETIME legacy con desfase fijo -06:00 a timestamptz",
       "Modo incremental por updated_at; recarga completa de las tablas con borrado físico",
       "Falla si los conteos o las sumas de verificación por tabla no cuadran",
-      "Correrlo dos veces deja el mismo resultado"
+      "Correrlo dos veces deja el mismo resultado",
+      "Mide la línea base del PHP que quedó pendiente (docs/stack.md §6.3 nota 2): latencia p95 del listado y del detalle de viaje y memoria en reposo, con datos de volumen de producción importados"
     ],
     "files_affected": [
       "api/src/importador/",

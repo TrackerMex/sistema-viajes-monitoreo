@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 0/21 (`feature_list.json`)
-**Pendientes**: implementar `migracion-preparacion` (spec aprobada)
+**Features completadas**: 1/21 (`feature_list.json`)
+**Pendientes**: spec de `migracion-importador` (feature 2)
 **En producción**: no
 
 ---
@@ -35,11 +35,15 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
-- 21 features en `feature_list.json`; `migracion-preparacion` en `spec_ready`.
+- 21 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11).
+- Hay `api/` (Rust, Axum 0.8, SQLx 0.9) con `GET /api/v2/salud`, `web/` (React 19,
+  Vite 8, TanStack) mínima, `db/migrations/0001_base.sql` (esquema de la Bitácora
+  traducido a PostgreSQL + 12 diferencias del Planificador, con paridad probada
+  contra MariaDB) y `compose.dev.yml` con las dos bases. `./init.sh` completo en
+  verde (53 pruebas de Rust, 5 de Vitest). El CI no ha corrido aún: no hay remoto.
 - Decisiones del 2026-12-11: web en React + Vite + TanStack (en vez de
   SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
   convivencia de solo lectura y un corte único de escrituras.
-- Sin código de la app todavía.
 
 Pendientes fuera de este repo:
 - PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
@@ -51,6 +55,16 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-11** — `migracion-preparacion` cerrada. El humano aprobó en el chat
+producto, stack, dirección visual y la spec; el explorer inventarió 12
+tablas y columnas del Planificador que faltaban en `01_schema.sql`; el
+implementer entregó R1–R14 con TDD; el reviewer rechazó la primera entrega
+(auditoría de `legacy/` en CI, `GET /api/v2/salud` sin registrar) y aprobó la
+segunda. Decisiones: auditoría de `legacy/` avisa sin bloquear; latencia y
+memoria del PHP se miden en `migracion-importador`. Skills: 12 aprobadas.
+Siguiente: `spec_author` para `migracion-importador`; el humano pasará el
+volcado de estructura de producción.
 
 **2026-12-11** — Arranque. Se analizaron los dos repos y el kit, se creó el
 monorepo, se aplicó el harness, se instaló Rust 1.100.1 (rustup de Debian), se

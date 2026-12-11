@@ -101,13 +101,13 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Contraseñas | `argon2` (nuevas) + `bcrypt` (verificar `$2y$` de PHP) | 0.6.0 · 0.19.3 | rehash al entrar, sin pedir cambio de contraseña |
 | Contrato | `utoipa` (OpenAPI) → `openapi-typescript` + `openapi-fetch` | 6.0.0 → 7.13.0 + 0.17.0 | tipos de la web generados desde la API |
 | Validación | `serde` + `validator` | 1.0.230 · 0.21.0 | entradas tipadas, sin SQL armado con texto |
-| Errores y trazas | `tracing` + `sentry` / `@sentry/react` | 0.1.44 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora |
+| Errores y trazas | `tracing` + `tracing-subscriber` (feature `env-filter`) + `sentry` / `@sentry/react` | 0.1.44 · 0.3.23 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora; `tracing-subscriber` imprime las trazas según `RUST_LOG` |
 | Excel (Fase de importar) | `calamine` | 0.40.0 | leer la programación en Excel en el servidor |
 | Base de datos | PostgreSQL + PostGIS | 18 + 3.7 (`postgis/postgis:18-3.7`) | `timestamptz`, RLS, índices parciales, geografía. Se elige 18 sobre 19 (ya publicada) por un año más de parches; soporte hasta nov-2030 |
 | Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`, igual a producción) | seed legacy para paridad e importador |
-| Gestor de paquetes | pnpm | 12.26.0 (`packageManager` en `web/package.json`) | regla del harness |
+| Gestor de paquetes | pnpm, con Node 26.14.0 (`.nvmrc`) | 12.26.0 (`packageManager` en el `package.json` de la raíz, que es el workspace con `web`) | regla del harness |
 | Web | React + Vite | 19.3.1 · 8.4.2 | ecosistema de mapa, tablas y formularios; skills revisadas en el harness |
-| Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan |
+| Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 (plugin 1.170.1) · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan. El plugin no publicó una 1.171.0: la 1.170.1 es la última y declara `@tanstack/react-router ^1.171.0` |
 | Tablas y formularios | TanStack Table · TanStack Form + Zod | 9.3.1 · 1.33.6 + 4.6.7 | Despacho, papelera, listados paginados; Planificar viaje |
 | Estilos | Tailwind CSS (`@tailwindcss/vite`) | 4.3.5 | tokens de `docs/visual-direction.md` en `@theme` |
 | Mapa | MapLibre GL JS + OpenFreeMap | 6.22.0 | sin API key; marcadores fuera del estado de React |
@@ -116,7 +116,9 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Lint y formato | `clippy -D warnings` + `rustfmt`; oxlint + oxfmt | toolchain · 1.97.0 + 0.82.0 | oxfmt es el formateador del harness |
 | Tiempo real | Server-Sent Events desde Axum | — | un tablero que solo recibe cambios |
 | Despliegue | una imagen Docker (binario Rust + `web/dist`) en Dokploy; Postgres de Dokploy con respaldos | — | — |
-| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit` |
+| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit`, que bloquean; `legacy/` se audita cada semana y solo avisa (`docs/security.md`) |
+| Acompañantes (añadidos en `migracion-preparacion`) | `@vitejs/plugin-react` · `@types/react` · `@types/react-dom`; `tower` (feature `util`, pruebas de la API) | 6.3.1 · 19.3.3 · 19.3.0; 0.5.3 | JSX y fast refresh en Vite 8; tipos de React; `oneshot` sobre el router en las pruebas (ya es dependencia de axum). El driver mysql de SQLx es dependencia de desarrollo hasta `migracion-importador` |
+| Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` | 0.9.1 · 0.23.0 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/` |
 
 ## 6. Plan
 
@@ -184,12 +186,30 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | Aislamiento por cliente | por cada ruta, un usuario cliente nunca ve ni escribe datos de otro cliente |
 | Importador | conteos y sumas de verificación por tabla iguales entre MariaDB y Postgres |
 
-| Métrica | Línea base (se mide en `migracion-preparacion`) | Al terminar |
+| Métrica | Línea base (peso en `migracion-preparacion`; latencia y memoria en `migracion-importador`) | Al terminar |
 |---|---|---|
-| Latencia p95 del listado de viajes del día | por medir (PHP) | |
-| Latencia p95 del detalle de viaje | por medir (PHP) | |
-| Peso del frontend al cargar (KB comprimidos) | por medir (`index.html` + CDN) | |
-| Memoria en reposo del servidor | por medir (Apache + PHP) | |
+| Latencia p95 del listado de viajes del día | sin medir: ver nota 2 | |
+| Latencia p95 del detalle de viaje | sin medir: ver nota 2 | |
+| Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | |
+| Memoria en reposo del servidor | sin medir: ver nota 2 | |
+
+Notas de la línea base (medida el 2026-12-11 en `migracion-preparacion`):
+
+1. **Peso del frontend.** `gzip -9` de `legacy/bitacora/src/index.html`
+   (1 205 KB sin comprimir → 178 KB) y de cada script de CDN que carga
+   (descargado y comprimido igual): xlsx 308 KB, cdn.tailwindcss.com 120 KB,
+   lucide 119 KB, jspdf 112 KB, @tailwindcss/browser 71 KB, chart.js 68 KB,
+   html2canvas 45 KB, y chartjs-plugin-datalabels más dayjs y sus plugins 11 KB.
+   No incluye la fuente de Google Fonts ni el logo. Del Planificador solo se
+   midió su `index.html` (327 KB → 45 KB).
+2. **Latencia p95 y memoria.** No se midieron: hace falta levantar la app PHP
+   (su `compose.dev.yml` usa el puerto 8080 de la API y su propio archivo de
+   entorno) y, sobre todo, datos con el volumen de producción: con los 4 viajes
+   del seed, el p95 no dice nada de la app real. **Decidido por el humano
+   (2026-12-11): se miden en `migracion-importador`**, con el volcado importado en las dos bases: 200
+   peticiones autenticadas a `obtener_viajes.php` (el día con más viajes) y a
+   `api/viajes.php` (detalle), p95 de `curl -w %{time_total}`, y la memoria con
+   `docker compose stats` tras 5 minutos sin tráfico.
 
 ### 6.4 Fases
 

@@ -1,0 +1,65 @@
+# Entorno de desarrollo y de CI: las dos bases de la migración.
+#
+#   docker compose -f compose.dev.yml up -d --wait db legacy-db
+#
+#   db         PostgreSQL 18 + PostGIS 3.7 en localhost:5433 (tracker / tracker).
+#              Al arrancar aplica db/migrations con sqlx-cli; está sana cuando
+#              todas las migraciones están aplicadas.
+#   legacy-db  MariaDB 11.8.6, la versión de producción, en localhost:3307
+#              (bitacora / bitacora), con legacy/bitacora/docker/db/01_schema.sql
+#              y 02_seed.sql, igual que el compose.dev.yml de Bitácora.
+#
+# Son credenciales de desarrollo, no secretos, pero tracker es superusuario y
+# MariaDB usa root/root: los puertos se publican solo en 127.0.0.1, nunca en la
+# red local. Para empezar de cero (también si se editó una migración ya
+# aplicada):
+#   docker compose -f compose.dev.yml down -v
+name: tracker
+
+services:
+  db:
+    build: db/dev
+    image: tracker-db-dev:18-3.7
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker
+      POSTGRES_DB: tracker
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ./db/migrations:/migraciones:ro
+    post_start:
+      - command: aplicar-migraciones
+    healthcheck:
+      test: ["CMD", "migraciones-al-dia"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+      start_interval: 1s
+
+  legacy-db:
+    image: mariadb:11.8.6
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: bitacora
+      MARIADB_USER: bitacora
+      MARIADB_PASSWORD: bitacora
+      TZ: America/Mexico_City
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - legacy_db_data:/var/lib/mysql
+      - ./legacy/bitacora/docker/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  db_data:
+  legacy_db_data:

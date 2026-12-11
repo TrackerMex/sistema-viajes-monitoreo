@@ -1,0 +1,9 @@
+# Variables de entorno que cargo pasa a `cargo build`, `cargo run` y
+# `cargo test` en este repositorio. Apuntan a las bases de compose.dev.yml:
+# son credenciales de desarrollo, no secretos. Una variable definida en el
+# entorno real manda sobre estas (force = false), así que CI u otra máquina
+# pueden apuntar a otra base sin tocar este archivo.
+# Detalle de cada variable: docs/conventions.md («Variables de entorno»).
+[env]
+DATABASE_URL = "postgres://tracker:tracker@localhost:5433/tracker"
+LEGACY_DATABASE_URL = "mysql://bitacora:bitacora@localhost:3307/bitacora"

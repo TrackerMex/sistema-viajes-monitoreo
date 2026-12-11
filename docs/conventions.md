@@ -98,6 +98,7 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | Rol sin permiso (p. ej. un cliente escribiendo reales) | `AppError::SinPermiso` | 403 |
 | Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
+| PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
 | Error interno | `AppError::Interno` (se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
 Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.
@@ -158,6 +159,14 @@ Sin valores reales: van en Dokploy y, en local, en el archivo de entorno
 ignorado por git (que el agente no lee). Toda variable nueva se agrega aquí y
 a `.env.example` en el mismo cierre que la introduce.
 
+En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
+`compose.dev.yml`); una variable del entorno real manda sobre ellos.
+
 | Variable | Para qué | Introducida en |
 |---|---|---|
-| — | (todavía ninguna; `migracion-preparacion` agrega las primeras) | — |
+| `DATABASE_URL` | Conexión a PostgreSQL de la API. Obligatoria: sin ella la API no arranca. Las pruebas `#[sqlx::test]` crean sus bases de prueba en ese mismo servidor | `migracion-preparacion` |
+| `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy: pruebas de paridad del esquema (y el importador en `migracion-importador`) | `migracion-preparacion` |
+| `API_ADDR` | Dirección IP:puerto donde escucha la API. Opcional: por defecto `127.0.0.1:8080`; en un contenedor, `0.0.0.0:8080` | `migracion-preparacion` |
+| `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
+| `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |
+| `CARGO_AUDIT_VERSION` | Solo en el CI (`.github/workflows/harness.yml`): versión de `cargo-audit` que instala | `migracion-preparacion` |

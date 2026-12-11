@@ -14,23 +14,6 @@ agentes lanzados: —
 estado: sin sesión activa
 ```
 
-## Esperando al humano (2026-12-11)
-
-```
-feature: migracion-preparacion
-id: 1
-estado: pending (spec escrita, sin aprobar)
-bloqueos: gate humano
-  - docs/product.md          → marcar «Aprobado por humano» y status: approved
-  - docs/stack.md            → marcar «Aprobado por humano» (al aprobar pasa a status: migrating)
-  - docs/visual-direction.md → marcar «Aprobado por humano» y status: approved
-  - specs/migracion-preparacion/requirements.md → marcar la casilla y status: approved
-siguiente: harness-stack-skills (propuesta de skills en .claude/stack-profile.md), luego implementer
-spec_author: done (escrita por el leader con el contexto del kit)
-implementer: pendiente
-reviewer: pendiente
-```
-
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_

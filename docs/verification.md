@@ -68,7 +68,7 @@ las que le apliquen:
 ### Feature 1 — migracion-preparacion
 
 ```bash
-docker compose -f compose.dev.yml up -d db legacy-db
+docker compose -f compose.dev.yml up -d --wait db legacy-db
 cd api && cargo run &                                  # API en :8080
 curl -s localhost:8080/api/v2/salud                    # {"estado":"ok", …}
 ./init.sh                                              # build, tests, lint, formato en verde
