@@ -101,13 +101,13 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Contraseñas | `argon2` (nuevas) + `bcrypt` (verificar `$2y$` de PHP) | 0.6.0 · 0.19.3 | rehash al entrar, sin pedir cambio de contraseña |
 | Contrato | `utoipa` (OpenAPI) → `openapi-typescript` + `openapi-fetch` | 6.0.0 → 7.13.0 + 0.17.0 | tipos de la web generados desde la API |
 | Validación | `serde` + `validator` | 1.0.230 · 0.21.0 | entradas tipadas, sin SQL armado con texto |
-| Errores y trazas | `tracing` + `sentry` / `@sentry/react` | 0.1.44 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora |
+| Errores y trazas | `tracing` + `tracing-subscriber` (feature `env-filter`) + `sentry` / `@sentry/react` | 0.1.44 · 0.3.23 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora; `tracing-subscriber` imprime las trazas según `RUST_LOG` |
 | Excel (Fase de importar) | `calamine` | 0.40.0 | leer la programación en Excel en el servidor |
 | Base de datos | PostgreSQL + PostGIS | 18 + 3.7 (`postgis/postgis:18-3.7`) | `timestamptz`, RLS, índices parciales, geografía. Se elige 18 sobre 19 (ya publicada) por un año más de parches; soporte hasta nov-2030 |
 | Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`, igual a producción) | seed legacy para paridad e importador |
-| Gestor de paquetes | pnpm | 12.26.0 (`packageManager` en `web/package.json`) | regla del harness |
+| Gestor de paquetes | pnpm, con Node 26.14.0 (`.nvmrc`) | 12.26.0 (`packageManager` en el `package.json` de la raíz, que es el workspace con `web`) | regla del harness |
 | Web | React + Vite | 19.3.1 · 8.4.2 | ecosistema de mapa, tablas y formularios; skills revisadas en el harness |
-| Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan |
+| Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 (plugin 1.170.1) · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan. El plugin no publicó una 1.171.0: la 1.170.1 es la última y declara `@tanstack/react-router ^1.171.0` |
 | Tablas y formularios | TanStack Table · TanStack Form + Zod | 9.3.1 · 1.33.6 + 4.6.7 | Despacho, papelera, listados paginados; Planificar viaje |
 | Estilos | Tailwind CSS (`@tailwindcss/vite`) | 4.3.5 | tokens de `docs/visual-direction.md` en `@theme` |
 | Mapa | MapLibre GL JS + OpenFreeMap | 6.22.0 | sin API key; marcadores fuera del estado de React |
@@ -116,7 +116,9 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Lint y formato | `clippy -D warnings` + `rustfmt`; oxlint + oxfmt | toolchain · 1.97.0 + 0.82.0 | oxfmt es el formateador del harness |
 | Tiempo real | Server-Sent Events desde Axum | — | un tablero que solo recibe cambios |
 | Despliegue | una imagen Docker (binario Rust + `web/dist`) en Dokploy; Postgres de Dokploy con respaldos | — | — |
-| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit` |
+| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit`, que bloquean; `legacy/` se audita cada semana y solo avisa (`docs/security.md`) |
+| Acompañantes (añadidos en `migracion-preparacion`) | `@vitejs/plugin-react` · `@types/react` · `@types/react-dom`; `tower` (feature `util`, pruebas de la API) | 6.3.1 · 19.3.3 · 19.3.0; 0.5.3 | JSX y fast refresh en Vite 8; tipos de React; `oneshot` sobre el router en las pruebas (ya es dependencia de axum). El driver mysql de SQLx es dependencia de desarrollo hasta `migracion-importador` |
+| Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` | 0.9.1 · 0.23.0 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/` |
 
 ## 6. Plan
 
