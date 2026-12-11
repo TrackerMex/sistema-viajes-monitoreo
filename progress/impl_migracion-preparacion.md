@@ -190,3 +190,57 @@ Cada test se vio fallar antes de su implementación. El del README de R4 se prob
 3. **Latencia p95 y memoria de la línea base.** ¿Está bien medirlas en `migracion-importador`, con el volcado importado, según el método anotado en §6.3?
 4. **Versiones.** ¿Se acepta `@tanstack/router-plugin` 1.170.1 (pareja de router 1.171.0) y los acompañantes de la sección de dependencias? ¿Se actualiza `docs/stack.md` §5 con ellos?
 5. **Skills de `@tanstack/*` anunciadas por pnpm.** ¿Se revisan para `.claude/stack-profile.md`, o se ignoran?
+
+## Correcciones tras la revisión 1
+
+Parto de `6d3cc41`, el commit del leader con la revisión, y no toco `feature_list.json` ni `progress/current.md`.
+
+| Commit | Qué |
+|---|---|
+| `3b537f7` | **Bloqueante 1 (R13, R14).** Ver abajo. |
+| `16052b9` | **Bloqueante 2 (C8).** Ver abajo. |
+| `d77b9d5` | **No bloqueante: puertos.** `compose.dev.yml` publica 5433 y 3307 solo en `127.0.0.1`. Nueva prueba `r8_las_bases_solo_se_publican_en_127_0_0_1` con `docker compose port`: roja con `0.0.0.0`, verde tras recrear los contenedores (los volúmenes se conservan). Las URL con `localhost` siguen funcionando, también en el CI. |
+| `2d4f3be` | **No bloqueante: `docs/stack.md` §5.** Ver abajo. |
+| `b304638` | Trazabilidad de R8, R9, R13 y R14 con los tests y commits nuevos. |
+
+**Bloqueante 1: la auditoría ya no bloquea por `legacy/`.**
+
+- `AUDIT_CMD` pasa a ser `cargo audit --file api/Cargo.lock && pnpm audit --audit-level "${AUDIT_LEVEL:-high}"`. Los dos auditores bloquean y no se audita `legacy/`.
+- Ya no usa `scripts/audit-deps` (sin tocarlo): no permite excluir carpetas y con la raíz encuentra los `composer.lock` de `legacy/`. `audit-deps api` sí funcionaría, pero el `pnpm-lock.yaml` está en la raíz, y con otra raíz `audit-deps` busca los riesgos aceptados en `<raíz>/docs/security.md`.
+- Consecuencia: un riesgo aceptado de `api/` o `web/` necesita, además de su fila en «Riesgos aceptados», su ID en `.cargo/audit.toml` o en `auditConfig` de pnpm. Queda escrito en `docs/security.md` y en `init.config.sh`.
+- Job semanal `audit`:
+  - paso «Audit legacy/ (solo avisa)»: `audit-deps --strict` por cada repo de `legacy/`, que deja un `::warning`;
+  - después, paso «Audit api/ y web/ (bloquea)», con la misma línea que init.sh.
+  - El job de PR no menciona `audit-deps`.
+- Tests:
+  - `r13_la_auditoria_de_init_sh_*` (4) y `r14_la_auditoria_semanal_*` (2) ejecutan los comandos reales con un `cargo`, un `pnpm` y un `composer` falsos en el PATH, que anotan cómo los llamaron.
+  - Los 4 que dependían del cambio fallaron antes de corregir. Uno lo mostró claro: con `audit-deps`, un `cargo audit` que falla se tomaba como «herramienta ausente» y no bloqueaba.
+
+**Bloqueante 2: `docs/security.md`.**
+
+- Agregué las filas `GET /api/v2/salud` (pública, sin parámetros, solo GET, error fijo sin detalles) y las variables de arranque de `config.rs`.
+- Corregí la frase: ahora todas las rutas `/api/v2/…` piden sesión salvo login y salud.
+- Nueva sección «Dependencias de legacy/» con la decisión del humano y los avisos HIGH conocidos, que se corrigen en los repos originales.
+- Prueba de caracterización `r9_salud_solo_acepta_get` (405 con POST, PUT y DELETE). Pasó desde el principio: axum ya rechazaba esos métodos. Fija lo que afirma la tabla.
+
+**No bloqueante: `docs/stack.md` §5.**
+
+- `packageManager` está en el `package.json` de la raíz, con Node 26.14.0.
+- Registré `@tanstack/router-plugin` 1.170.1 y `tracing-subscriber` 0.3.23.
+- Nueva fila de acompañantes: `@vitejs/plugin-react` 6.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0 y `tower` 0.5.3.
+- Nueva fila de herramientas: `sqlx-cli` 0.9.1 y `cargo-audit` 0.23.0.
+- La fila del CI explica que `legacy/` solo avisa.
+
+### `./init.sh` (completo, sobre `b304638`)
+
+- Entorno, dependencias y harness: OK, con los mismos avisos ajenos a la feature que antes.
+- Build: OK.
+- Tests: OK.
+  - Rust: 15 calidad + 6 config + 4 entorno_dev + 23 esquema_paridad + 5 salud = 53.
+  - Vitest: 5.
+- Lint, formato y typecheck: OK.
+- Auditoría: `cargo audit` sobre `api/Cargo.lock` sin vulnerabilidades (180 crates); `pnpm audit`: «No known vulnerabilities found». Ya no aparece composer.
+- Resultado: **«✅ Todo verde. Listo para trabajar.»**
+- `docker compose ps`: `db healthy 127.0.0.1:5433` y `legacy-db healthy 127.0.0.1:3307`. Las dejo arriba.
+
+Queda pendiente de la revisión: el primer PR debe correr el workflow de verdad en GitHub (no bloqueante 3 del reviewer).
