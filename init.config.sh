@@ -42,7 +42,8 @@ TYPECHECK_CMD=""
 FORMAT_CMD=""
 # Rutas propias que no se formatean (patrones separados por espacios):
 # legacy/ son los repos viejos (submódulos de solo lectura): nunca se formatean.
-FORMAT_EXCLUDE="legacy/*"
+# web/src/routeTree.gen.ts lo regenera el plugin de TanStack Router con su estilo.
+FORMAT_EXCLUDE="legacy/* web/src/routeTree.gen.ts"
 
 # Mapas del proyecto (skill docs-project-maps). Opcional: si no se definen,
 # scripts/project-maps usa estos valores. Cambiar GRAPH_BUILD_CMD para incluir

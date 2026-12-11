@@ -81,9 +81,9 @@ tags: [harness, spec]
 
 ## R12 — Fechas en America/Mexico_City
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — ./init.sh en verde con api/ y web/
 
