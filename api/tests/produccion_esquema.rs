@@ -14,7 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use comun::maria::{self, BaseMaria};
 use comun::{
-    ColumnaMaria, ColumnaPg, columnas_maria, columnas_pg, foraneas_pg, indices_pg, tablas_maria,
+    ColumnaMaria, ColumnaPg, columnas_maria, columnas_pg, foraneas_pg, indices_maria, indices_pg,
+    tablas_maria,
 };
 use sqlx::PgPool;
 use tracker_api::importador::catalogo::TABLAS;
@@ -24,6 +25,7 @@ use tracker_api::importador::catalogo::TABLAS;
 struct Produccion {
     tablas: BTreeSet<String>,
     columnas: Vec<ColumnaMaria>,
+    unicas: Vec<comun::Indice>,
 }
 
 async fn produccion() -> Produccion {
@@ -39,7 +41,16 @@ async fn produccion() -> Produccion {
         .into_iter()
         .filter(|c| tablas.contains(&c.tabla))
         .collect();
-    Produccion { tablas, columnas }
+    let unicas = indices_maria(&mut conn)
+        .await
+        .into_iter()
+        .filter(|i| i.unico && tablas.contains(&i.tabla))
+        .collect();
+    Produccion {
+        tablas,
+        columnas,
+        unicas,
+    }
 }
 
 /// Las columnas de PostgreSQL por (tabla, columna).
@@ -500,5 +511,146 @@ async fn r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default(pool: 
             })
         })
         .collect();
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+}
+
+// ── R7 ──────────────────────────────────────────────────────────────────
+
+/// Únicas parciales de PostgreSQL que en producción son completas:
+/// (tabla, columnas, predicado, motivo).
+const UNICAS_PARCIALES: &[(&str, &str, &str, &str)] = &[(
+    "operadores",
+    "cliente_id,nombre",
+    "activo",
+    "pregunta 3: el nombre de operador es único solo entre los activos, como valida el PHP; \
+     así se puede reutilizar el de un operador borrado",
+)];
+
+/// Únicas que producción tiene repetidas y PostgreSQL una sola vez:
+/// (tabla, columnas, motivo).
+const UNICAS_REPETIDAS: &[(&str, &str, &str)] = &[(
+    "tramos_catalogo",
+    "cliente_id,firma_ruta",
+    "uniq_firma_cliente y unique_tramos_catalogo_firma son idénticas en producción",
+)];
+
+/// Una única de PostgreSQL: tabla, columnas en orden alfabético, predicado
+/// (si es parcial) y si es sobre expresiones.
+struct UnicaPg {
+    tabla: String,
+    nombre: String,
+    columnas: String,
+    predicado: Option<String>,
+    de_expresion: bool,
+}
+
+async fn unicas_pg(pool: &PgPool) -> Vec<UnicaPg> {
+    let filas: Vec<(String, String, Option<String>, Option<String>, bool)> = sqlx::query_as(
+        "SELECT t.relname::text, i.relname::text, \
+                (SELECT string_agg(a.attname::text, ',' ORDER BY a.attname::text) \
+                   FROM unnest(x.indkey::int2[]) AS k(attnum) \
+                   JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum), \
+                pg_get_expr(x.indpred, x.indrelid), x.indexprs IS NOT NULL \
+           FROM pg_index x \
+           JOIN pg_class i ON i.oid = x.indexrelid \
+           JOIN pg_class t ON t.oid = x.indrelid \
+           JOIN pg_namespace n ON n.oid = t.relnamespace \
+          WHERE n.nspname = 'public' AND x.indisunique AND NOT x.indisprimary",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    filas
+        .into_iter()
+        .map(
+            |(tabla, nombre, columnas, predicado, de_expresion)| UnicaPg {
+                tabla,
+                nombre,
+                columnas: columnas.unwrap_or_default(),
+                predicado,
+                de_expresion,
+            },
+        )
+        .collect()
+}
+
+/// Las columnas en orden alfabético: una única no depende del orden.
+fn ordenadas(columnas: &str) -> String {
+    let mut lista: Vec<&str> = columnas.split(',').collect();
+    lista.sort_unstable();
+    lista.join(",")
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai(pool: PgPool) {
+    let produccion = produccion().await;
+
+    let mut en_produccion: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for unica in &produccion.unicas {
+        *en_produccion
+            .entry((unica.tabla.clone(), ordenadas(&unica.columnas)))
+            .or_default() += 1;
+    }
+    for (tabla, columnas, _) in UNICAS_REPETIDAS {
+        let clave = ((*tabla).to_owned(), ordenadas(columnas));
+        assert_eq!(
+            en_produccion.insert(clave, 1),
+            Some(2),
+            "{tabla} ({columnas}) ya no está repetida en producción"
+        );
+    }
+
+    let unicas = unicas_pg(&pool).await;
+    let mut en_pg: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for unica in unicas
+        .iter()
+        .filter(|u| produccion.tablas.contains(&u.tabla))
+    {
+        let permitida = UNICAS_PARCIALES
+            .iter()
+            .any(|(tabla, columnas, predicado, _)| {
+                *tabla == unica.tabla
+                    && ordenadas(columnas) == unica.columnas
+                    && unica.predicado.as_deref() == Some(*predicado)
+            });
+        let mut columnas = unica.columnas.clone();
+        if unica.de_expresion {
+            columnas.push_str(" (sobre expresiones)");
+        }
+        if let Some(predicado) = unica.predicado.as_deref().filter(|_| !permitida) {
+            columnas.push_str(&format!(" WHERE {predicado}"));
+        }
+        *en_pg.entry((unica.tabla.clone(), columnas)).or_default() += 1;
+    }
+
+    let mut errores = Vec::new();
+    for (clave, cuantas) in &en_produccion {
+        if en_pg.get(clave) != Some(cuantas) {
+            errores.push(format!("falta en PostgreSQL: {clave:?} ×{cuantas}"));
+        }
+    }
+    for (clave, cuantas) in &en_pg {
+        if en_produccion.get(clave) != Some(cuantas) {
+            errores.push(format!("producción no la tiene: {clave:?} ×{cuantas}"));
+        }
+    }
+
+    // Toda columna de texto de esas únicas usa ci_ai.
+    let pg = columnas_por_nombre(&pool).await;
+    for unica in unicas
+        .iter()
+        .filter(|u| produccion.tablas.contains(&u.tabla))
+    {
+        for columna in unica.columnas.split(',') {
+            let c = &pg[&(unica.tabla.clone(), columna.to_owned())];
+            let es_texto = c.tipo.starts_with("character varying") || c.tipo == "text";
+            if es_texto && c.collation != "ci_ai" {
+                errores.push(format!(
+                    "{}: {}.{columna} no usa ci_ai",
+                    unica.nombre, unica.tabla
+                ));
+            }
+        }
+    }
     assert!(errores.is_empty(), "{}", errores.join("\n"));
 }

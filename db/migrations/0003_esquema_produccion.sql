@@ -16,6 +16,10 @@
 --    01_schema.sql y quedan NULL sin DEFAULT hasta migracion-limpieza, para
 --    que al importar producción no lleven la hora de la importación ni otro
 --    valor inventado. El trigger de migration_map.updated_at se queda.
+-- 4. Únicas de producción (R7), con toda columna de texto en ci_ai. La de
+--    operadores es parcial (WHERE activo): el nombre es único solo entre los
+--    activos (pregunta 3). De las dos únicas idénticas de tramos_catalogo
+--    (cliente_id, firma_ruta), PostgreSQL ya tiene una.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -114,3 +118,24 @@ ALTER TABLE migration_map
 ALTER TABLE seguimiento_incidencias
     ALTER COLUMN created_at DROP NOT NULL,
     ALTER COLUMN created_at DROP DEFAULT;
+
+-- ----------------------------------------------------------------------------
+-- 4. Únicas (R7)
+-- ----------------------------------------------------------------------------
+ALTER TABLE viaje_tramos
+    ADD CONSTRAINT uq_viaje_tramo UNIQUE (viaje_id, tramo_numero);
+
+-- Global, como en producción. La columna sigue admitiendo NULL: el origen de
+-- desarrollo no la tiene, y una única de PostgreSQL admite varios NULL.
+ALTER TABLE directorio_monitoreo
+    ALTER COLUMN legacy_key TYPE varchar(190) COLLATE ci_ai,
+    ADD CONSTRAINT uq_directorio_monitoreo_legacy_key UNIQUE (legacy_key);
+
+-- La de 0001 (3 columnas) era más estricta que la de producción.
+ALTER TABLE migration_map
+    DROP CONSTRAINT uq_migration_map_source,
+    ALTER COLUMN target_table TYPE varchar(64) COLLATE ci_ai,
+    ADD CONSTRAINT uk_migration_map_source
+        UNIQUE (source_system, source_entity, source_key, target_table);
+
+CREATE UNIQUE INDEX uk_cliente_nombre ON operadores (cliente_id, nombre) WHERE activo;

@@ -174,8 +174,20 @@ const FORANEAS_DE_PRODUCCION: &[&str] = &[
     "fk_origen_destino_despacho",
 ];
 
-/// Claves únicas que producción tiene y 01_schema.sql no (R4).
-const UNICAS_DE_PRODUCCION: &[&str] = &["uk_origen_destino_despacho_id"];
+/// Claves únicas que producción tiene y 01_schema.sql no (R4, R7).
+const UNICAS_DE_PRODUCCION: &[&str] = &[
+    "uk_origen_destino_despacho_id",
+    "uq_directorio_monitoreo_legacy_key",
+    "uk_migration_map_source",
+    // Parcial (WHERE activo): pregunta 3 de la spec.
+    "uk_cliente_nombre",
+    "uq_viaje_tramo",
+];
+
+/// Claves únicas de 01_schema.sql que la 0003 reemplaza (R7):
+/// `uq_migration_map_source` es más estricta que la de producción, que
+/// también lleva `target_table` (`uk_migration_map_source`).
+const UNICAS_REEMPLAZADAS: &[&str] = &["uq_migration_map_source"];
 
 /// Columnas de 01_schema.sql cuya nulidad y `DEFAULT` siguen a producción:
 /// (tabla, columna, admite NULL, `DEFAULT` normalizado).
@@ -254,7 +266,11 @@ async fn r1_las_mismas_claves_primarias(pool: PgPool) {
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
-    let maria = indices_maria(&mut legacy().await).await;
+    let maria: BTreeSet<_> = indices_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .filter(|i| !UNICAS_REEMPLAZADAS.contains(&i.nombre.as_str()))
+        .collect();
     let pg: BTreeSet<_> = indices_pg(&pool)
         .await
         .into_iter()
