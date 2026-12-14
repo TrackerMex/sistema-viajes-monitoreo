@@ -1,0 +1,59 @@
+{
+  "endpoint": "GET bitacora:src/contactos/obtener_numeros_emergencia.php",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/contactos/obtener_numeros_emergencia.php",
+    "consulta": {},
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Números de emergencia obtenidos correctamente",
+      "data": [
+        {
+          "estado": "GUANAJUATO",
+          "municipio": "CELAYA",
+          "tel": "911"
+        },
+        {
+          "estado": "JALISCO",
+          "municipio": "GUADALAJARA",
+          "tel": "3336681800"
+        },
+        {
+          "estado": "NUEVO LEóN",
+          "municipio": "MONTERREY",
+          "tel": "911"
+        },
+        {
+          "estado": "QUERéTARO",
+          "municipio": "QUERéTARO",
+          "tel": "911"
+        }
+      ],
+      "count": 4
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/contactos/obtener_numeros_emergencia.php": "ddda0a2969c3fd215318bf3aa7b7e87dd275388c005a359d3243359ac4133639",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

@@ -8,8 +8,10 @@
 # Lo único permitido son las credenciales de desarrollo de compose.dev.yml
 # (tracker/tracker, bitacora/bitacora y root/root de legacy-db) contra la
 # máquina local, que aparecen en .env.example, .cargo/config.toml y las
-# pruebas: no son secretos. Nada más se permite sin su fila en «Riesgos
-# aceptados» de docs/security.md.
+# pruebas: no son secretos. Además, tres falsos positivos comprobados, cada
+# uno con su regla, su ruta y su patrón exactos (los [[allowlists]] del final)
+# y su fila en «Riesgos aceptados» de docs/security.md. Nada más se permite
+# sin esa fila.
 
 title = "gitleaks de tracker"
 
@@ -41,3 +43,30 @@ description = "DSN de Sentry: va en las variables de entorno de Dokploy, no en e
 regex = '''https://([0-9a-f]{32})(?::[0-9a-f]{32})?@[a-z0-9.-]*sentry[a-z0-9.-]*/\d+'''
 secretGroup = 1
 keywords = ["sentry"]
+
+# ── Falsos positivos comprobados (docs/security.md, «Riesgos aceptados») ──
+# condition = "AND": solo se permite si coinciden la regla, la ruta y el patrón.
+
+[[allowlists]]
+description = "Huella sha256 de legacy/bitacora/src/informe/informe_auth.php en las fotografías del PHP: la clave es la ruta del archivo y contiene «auth»"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^api/tests/fixtures/paridad/.+\.json$''']
+regexTarget = "match"
+regexes = ['''^informe_auth\.php": "[0-9a-f]{64}"$''']
+
+[[allowlists]]
+description = "URL inventada de la prueba de R16 de migracion-inventario-legacy (commit b7e1d5b): host de ejemplo, usuario y clave de mentira"
+targetRules = ["credencial-en-url-de-base"]
+condition = "AND"
+paths = ['''^api/tests/legacy_grabacion\.rs$''']
+regexTarget = "match"
+regexes = ['''^mysql://ajeno:ajena@produccion\.example\.com$''']
+
+[[allowlists]]
+description = "Ejemplo en prosa de lo que detecta la regla, en el informe de herramientas-seguridad (commit ca279db)"
+targetRules = ["credencial-en-url-de-base"]
+condition = "AND"
+paths = ['''^progress/impl_herramientas-seguridad\.md$''']
+regexTarget = "match"
+regexes = ['''^mysql://usuario:contraseña@host$''']

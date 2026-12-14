@@ -1,0 +1,100 @@
+{
+  "archivos": [
+    {
+      "archivo": "bitacora/config/environment.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/config/security.php",
+      "clase": "sin-uso",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/config/sentry.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/admin/admin_common.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/auth/jwt.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/db/db.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/informe/informe_auth.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/migracion/limpiar_clientes_orfanos.php",
+      "clase": "consola",
+      "estado": 403,
+      "con_cuerpo": true
+    },
+    {
+      "archivo": "bitacora/src/migracion/limpiar_historico_google_sheets.php",
+      "clase": "consola",
+      "estado": 403,
+      "con_cuerpo": true
+    },
+    {
+      "archivo": "bitacora/src/migracion/migrar_historico.php",
+      "clase": "consola",
+      "estado": 403,
+      "con_cuerpo": true
+    },
+    {
+      "archivo": "bitacora/src/migracion/validar_paralelo.php",
+      "clase": "consola",
+      "estado": 403,
+      "con_cuerpo": true
+    },
+    {
+      "archivo": "bitacora/src/notificaciones/notificaciones_lib.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "bitacora/src/usuarios/crear_usuario_cliente.php",
+      "clase": "consola",
+      "estado": 404,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "planificador/src/RequestValidator.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "planificador/src/config.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    },
+    {
+      "archivo": "planificador/src/db.php",
+      "clase": "biblioteca",
+      "estado": 200,
+      "con_cuerpo": false
+    }
+  ]
+}

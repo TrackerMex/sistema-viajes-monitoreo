@@ -1,0 +1,262 @@
+{
+  "endpoint": "POST bitacora:src/importaciones/importar_viajes.php?action=preview",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/importaciones/importar_viajes.php",
+    "consulta": {
+      "action": "preview"
+    },
+    "cuerpo": {
+      "cliente_id": 2,
+      "plantilla_id": 0,
+      "archivo_nombre": "programacion-escenario.xlsx",
+      "hoja_nombre": "Hoja1",
+      "rows": [
+        {
+          "source_row": 2,
+          "folio": "LB-IMP-01",
+          "unidad": "LB-201",
+          "fecha_inicio": "2026-12-12",
+          "tramo_numero": 1,
+          "ruta": "LEO-QRO",
+          "origen": "Patio León",
+          "lugar_carga": "Planta Silao",
+          "destino": "Patio Querétaro",
+          "salida_patio": "06:00",
+          "cita_carga": "2026-12-12 08:00",
+          "descarga_programada": "2026-12-12 14:00"
+        },
+        {
+          "source_row": 3,
+          "folio": "",
+          "unidad": "LB-299",
+          "fecha_inicio": "2026-12-12",
+          "origen": "Patio León",
+          "destino": "Bodega Celaya",
+          "requiere_regreso_origen": "si",
+          "regreso_origen_programado": "2026-12-12 20:00"
+        },
+        {
+          "source_row": 4,
+          "unidad": "",
+          "fecha_inicio": "",
+          "origen": "",
+          "destino": ""
+        },
+        {
+          "source_row": 5,
+          "folio": "LB-IMP-01",
+          "unidad": "LB-201",
+          "fecha_inicio": "2026-12-12",
+          "tramo_numero": 1,
+          "origen": "Patio León",
+          "destino": "Patio Querétaro"
+        },
+        {
+          "source_row": 6,
+          "folio": "LB-0201",
+          "unidad": "LB-201",
+          "fecha_inicio": "2026-12-09",
+          "tramo_numero": 1,
+          "origen": "Patio León",
+          "destino": "Almacén Aguascalientes"
+        },
+        {
+          "source_row": 7,
+          "folio": "LB-0290",
+          "unidad": "LB-201",
+          "fecha_inicio": "2026-12-10",
+          "tramo_numero": 1,
+          "origen": "Patio León",
+          "destino": "Bodega Celaya"
+        }
+      ]
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Vista previa generada",
+      "data": {
+        "valid_rows": [
+          {
+            "source_row": 2,
+            "cliente_id": 2,
+            "folio": "LB-IMP-01",
+            "unidad": "LB-201",
+            "placas": "",
+            "id_equipos": "",
+            "operador": "",
+            "telefono": "",
+            "fecha_inicio": "2026-12-12",
+            "fecha_fin": "2026-12-12",
+            "tramo_numero": 1,
+            "ruta": "LEO-QRO",
+            "origen": "Patio León",
+            "lugar_carga": "Planta Silao",
+            "destino": "Patio Querétaro",
+            "salida_patio": "2026-12-12 06:00:00",
+            "cita_carga": "2026-12-12 08:00:00",
+            "salida_carga": null,
+            "descarga_programada": "2026-12-12 14:00:00",
+            "requiere_regreso_origen": 0,
+            "regreso_origen_programado": null,
+            "instrucciones": ""
+          },
+          {
+            "source_row": 3,
+            "cliente_id": 2,
+            "folio": "IMP-LB299-20261212-0fa872",
+            "unidad": "LB-299",
+            "placas": "",
+            "id_equipos": "",
+            "operador": "",
+            "telefono": "",
+            "fecha_inicio": "2026-12-12",
+            "fecha_fin": "2026-12-12",
+            "tramo_numero": 1,
+            "ruta": "",
+            "origen": "Patio León",
+            "lugar_carga": "",
+            "destino": "Bodega Celaya",
+            "salida_patio": null,
+            "cita_carga": null,
+            "salida_carga": null,
+            "descarga_programada": null,
+            "requiere_regreso_origen": 1,
+            "regreso_origen_programado": "2026-12-12 20:00:00",
+            "instrucciones": ""
+          },
+          {
+            "source_row": 6,
+            "cliente_id": 2,
+            "folio": "LB-0201",
+            "unidad": "LB-201",
+            "placas": "",
+            "id_equipos": "",
+            "operador": "",
+            "telefono": "",
+            "fecha_inicio": "2026-12-09",
+            "fecha_fin": "2026-12-09",
+            "tramo_numero": 1,
+            "ruta": "",
+            "origen": "Patio León",
+            "lugar_carga": "",
+            "destino": "Almacén Aguascalientes",
+            "salida_patio": null,
+            "cita_carga": null,
+            "salida_carga": null,
+            "descarga_programada": null,
+            "requiere_regreso_origen": 0,
+            "regreso_origen_programado": null,
+            "instrucciones": "",
+            "_existing_tramo_id": 6,
+            "_en_papelera": false
+          },
+          {
+            "source_row": 7,
+            "cliente_id": 2,
+            "folio": "LB-0290",
+            "unidad": "LB-201",
+            "placas": "",
+            "id_equipos": "",
+            "operador": "",
+            "telefono": "",
+            "fecha_inicio": "2026-12-10",
+            "fecha_fin": "2026-12-10",
+            "tramo_numero": 1,
+            "ruta": "",
+            "origen": "Patio León",
+            "lugar_carga": "",
+            "destino": "Bodega Celaya",
+            "salida_patio": null,
+            "cita_carga": null,
+            "salida_carga": null,
+            "descarga_programada": null,
+            "requiere_regreso_origen": 0,
+            "regreso_origen_programado": null,
+            "instrucciones": "",
+            "_existing_tramo_id": 17,
+            "_en_papelera": true
+          }
+        ],
+        "errors": [
+          {
+            "row": 4,
+            "campo": "unidad",
+            "message": "Unidad requerida",
+            "value": ""
+          },
+          {
+            "row": 4,
+            "campo": "fecha_inicio",
+            "message": "Fecha requerida o invalida",
+            "value": ""
+          },
+          {
+            "row": 4,
+            "campo": "origen",
+            "message": "Origen o lugar de carga requerido",
+            "value": ""
+          },
+          {
+            "row": 4,
+            "campo": "destino",
+            "message": "Destino requerido",
+            "value": ""
+          },
+          {
+            "row": 5,
+            "campo": "duplicado",
+            "message": "Fila duplicada dentro del archivo",
+            "value": ""
+          }
+        ],
+        "warnings": [
+          {
+            "row": 6,
+            "campo": "duplicado",
+            "message": "Ya importado antes (se omite)",
+            "viaje_id": 3,
+            "tramo_id": 6
+          },
+          {
+            "row": 7,
+            "campo": "duplicado",
+            "message": "Ya importado antes y esta en la papelera (no se vuelve a importar)",
+            "viaje_id": 7,
+            "tramo_id": 17
+          }
+        ],
+        "summary": {
+          "total_rows": 6,
+          "valid_rows": 4,
+          "error_rows": 2,
+          "duplicate_rows": 2
+        },
+        "lote_id": 2
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["import_lote_errores", "import_lotes"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/importaciones/importar_viajes.php": "ca3e6cc40ced897901d2480c051b202817520f60e15a72dbef9900f9317dea6e",
+      "bitacora/src/admin/admin_common.php": "2d71daa86fbe921f8fc4c59adacc5295204dbbd141f8c7bb3faf463a1c0b34cf"
+    }
+  }
+}

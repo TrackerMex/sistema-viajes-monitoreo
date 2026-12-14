@@ -1,0 +1,41 @@
+{
+  "endpoint": "GET bitacora:src/despachos/obtener_despachos.php",
+  "caso": "lector-un-cliente-cliente-ajeno",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/despachos/obtener_despachos.php",
+    "consulta": {
+      "cliente_ids": "1"
+    },
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Despachos obtenidos correctamente",
+      "data": [],
+      "count": 0
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/despachos/obtener_despachos.php": "0f3b2a25db23795537efad06b3c8d91795d6bae11bb84c05648eb732af054446",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

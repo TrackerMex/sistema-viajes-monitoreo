@@ -1,0 +1,38 @@
+{
+  "endpoint": "GET bitacora:src/notificaciones/planificaciones.php",
+  "caso": "editor-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/notificaciones/planificaciones.php",
+    "consulta": {},
+    "cuerpo": null,
+    "usuario": "editor-un-cliente"
+  },
+  "respuesta": {
+    "estado": 403,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": false,
+      "message": "Error: Solo administradores."
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/notificaciones/planificaciones.php": "c51128f9e66d18b76ec3af08fee6c2092ceae99d8b3b948882886141024585db",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4",
+      "bitacora/src/notificaciones/notificaciones_lib.php": "7c97c53ba0c5459bf4ffe19e295392479197682bc087300588b28db6dfbd781e"
+    }
+  }
+}

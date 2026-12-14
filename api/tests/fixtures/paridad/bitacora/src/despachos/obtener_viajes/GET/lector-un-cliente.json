@@ -1,0 +1,236 @@
+{
+  "endpoint": "GET bitacora:src/despachos/obtener_viajes.php",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/despachos/obtener_viajes.php",
+    "consulta": {
+      "fecha_desde": "2026-12-11",
+      "fecha_hasta": "2026-12-11",
+      "con_tramos": "1",
+      "incluir_resumen": "1",
+      "limit": "50",
+      "offset": "0"
+    },
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Viajes obtenidos correctamente",
+      "data": [
+        {
+          "viaje_id": 6,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "unidad_id": 4,
+          "unidad": "LB-202",
+          "placas": "GTO2026",
+          "operador": "Alberto Nava Ruiz",
+          "telefono": "",
+          "id_equipos": "GPS-77121",
+          "folio": "LB-0203",
+          "fecha_inicio": "2026-12-11",
+          "fecha_fin": "2026-12-12",
+          "es_multi_dia": true,
+          "estado": "planificado",
+          "notas": null,
+          "total_tramos": 1,
+          "tramos_completados": 0,
+          "primera_salida": "2026-12-11 20:00:00",
+          "ultima_descarga": "2026-12-12 02:00:00",
+          "created_at": "2026-12-11 10:00:00",
+          "updated_at": "2026-12-11 10:00:00",
+          "tramos": [
+            {
+              "id": 14,
+              "viaje_id": 6,
+              "tramo_numero": 1,
+              "despacho_id": 14,
+              "origen": "Patio León",
+              "lugar_carga": "Planta Silao",
+              "destino": "Almacén Aguascalientes",
+              "ruta": "LEO-AGS",
+              "instrucciones": "Cita confirmada con almacén.",
+              "operador_monitoreo": null,
+              "gps_estado": null,
+              "gps_timestamp": null,
+              "salida_patio": "2026-12-11 20:00:00",
+              "salida_patio_real": null,
+              "cita_carga": "2026-12-11 21:00:00",
+              "cita_carga_real": null,
+              "salida_carga": "2026-12-11 22:00:00",
+              "salida_carga_real": null,
+              "descarga_programada": "2026-12-12 02:00:00",
+              "descarga_real": null,
+              "vacio_real": null,
+              "requiere_regreso_origen": 1,
+              "regreso_origen_programado": "2026-12-12 06:00:00",
+              "regreso_origen_real": null,
+              "estado": "pendiente",
+              "veces_usada": 0,
+              "es_ruta_frecuente": false,
+              "es_favorito": false,
+              "incidencias": []
+            }
+          ]
+        },
+        {
+          "viaje_id": 5,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "unidad_id": 3,
+          "unidad": "LB-201",
+          "placas": "GTO2015",
+          "operador": "Carlos Ramírez Vega",
+          "telefono": "4775550101",
+          "id_equipos": "GPS-77120",
+          "folio": "LB-0202",
+          "fecha_inicio": "2026-12-11",
+          "fecha_fin": "2026-12-11",
+          "es_multi_dia": false,
+          "estado": "en_curso",
+          "notas": "Traslado León - Querétaro",
+          "total_tramos": 2,
+          "tramos_completados": 0,
+          "primera_salida": "2026-12-11 08:00:00",
+          "ultima_descarga": "2026-12-11 23:30:00",
+          "created_at": "2026-12-11 09:00:00",
+          "updated_at": "2026-12-11 09:00:00",
+          "tramos": [
+            {
+              "id": 12,
+              "viaje_id": 5,
+              "tramo_numero": 1,
+              "despacho_id": 12,
+              "origen": "Patio León",
+              "lugar_carga": "Planta Silao",
+              "destino": "Patio Querétaro",
+              "ruta": "LEO-QRO",
+              "instrucciones": "Entregar en andén 2.",
+              "operador_monitoreo": "GEO-02",
+              "gps_estado": "Carr. 45D km 120, Gto.",
+              "gps_timestamp": "2026-12-11 11:45:00",
+              "salida_patio": "2026-12-11 08:00:00",
+              "salida_patio_real": "2026-12-11 08:05:00",
+              "cita_carga": "2026-12-11 09:00:00",
+              "cita_carga_real": "2026-12-11 09:10:00",
+              "salida_carga": "2026-12-11 10:00:00",
+              "salida_carga_real": "2026-12-11 10:20:00",
+              "descarga_programada": "2026-12-11 18:00:00",
+              "descarga_real": null,
+              "vacio_real": null,
+              "requiere_regreso_origen": 0,
+              "regreso_origen_programado": null,
+              "regreso_origen_real": null,
+              "estado": "en_curso",
+              "veces_usada": 5,
+              "es_ruta_frecuente": true,
+              "es_favorito": true,
+              "incidencias": [
+                {
+                  "id": 3,
+                  "tramo_id": 12,
+                  "tramo_numero": 1,
+                  "tramo_origen": "Patio León",
+                  "tramo_destino": "Patio Querétaro",
+                  "ruta_tramo": "LEO-QRO",
+                  "tipo": "Falla mecánica",
+                  "severidad": "alta",
+                  "fecha": "2026-12-11 09:30:00",
+                  "direccion": "Carr. 45D km 110, Gto.",
+                  "notas": "Cambio de llanta",
+                  "created_at": "2026-12-11 12:00:00"
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "viaje_id": 5,
+              "tramo_numero": 2,
+              "despacho_id": null,
+              "origen": "Patio Querétaro",
+              "lugar_carga": "Patio Querétaro",
+              "destino": "Patio León",
+              "ruta": "QRO-LEO",
+              "instrucciones": "",
+              "operador_monitoreo": null,
+              "gps_estado": null,
+              "gps_timestamp": null,
+              "salida_patio": "2026-12-11 19:00:00",
+              "salida_patio_real": null,
+              "cita_carga": "2026-12-11 19:30:00",
+              "cita_carga_real": null,
+              "salida_carga": "2026-12-11 20:00:00",
+              "salida_carga_real": null,
+              "descarga_programada": "2026-12-11 23:30:00",
+              "descarga_real": null,
+              "vacio_real": null,
+              "requiere_regreso_origen": 0,
+              "regreso_origen_programado": null,
+              "regreso_origen_real": null,
+              "estado": "pendiente",
+              "veces_usada": 2,
+              "es_ruta_frecuente": false,
+              "es_favorito": false,
+              "incidencias": []
+            }
+          ]
+        }
+      ],
+      "count": 2,
+      "total": 2,
+      "resumen": {
+        "total": 2,
+        "planificados": 1,
+        "en_curso": 1,
+        "completados": 0,
+        "cancelados": 0,
+        "activos": 2,
+        "en_curso_con_retraso": 1,
+        "completados_con_retraso": 0,
+        "activos_con_incidencias": 1
+      },
+      "facetas": {
+        "unidades": [
+          {
+            "unidad_id": 3,
+            "unidad": "LB-201",
+            "cliente": "Logística Bajío",
+            "viajes": 1
+          },
+          {
+            "unidad_id": 4,
+            "unidad": "LB-202",
+            "cliente": "Logística Bajío",
+            "viajes": 1
+          }
+        ]
+      },
+      "limit": 50,
+      "offset": 0,
+      "orden": "reciente"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/despachos/obtener_viajes.php": "8a6d1e33753466be864139eb5905c8e5baacf23d41aba0297fa01e6b25a16103",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

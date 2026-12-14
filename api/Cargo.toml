@@ -32,6 +32,12 @@ tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 # Para llamar al Router en las pruebas sin abrir un puerto (oneshot). Ya es
 # dependencia de axum: no agrega crates al Cargo.lock.
 tower = { version = "=0.5.3", features = ["util"] }
+# Inventario legacy (migracion-inventario-legacy): huellas sha256 de los
+# archivos PHP y expresiones regulares sobre su texto (API meta::Regex). Ya
+# estaban en Cargo.lock (por sqlx-postgres y tracing-subscriber): no agregan crates.
+# Sin la función `oid` (por defecto), que agregaría const-oid.
+sha2 = { version = "=0.11.3", default-features = false }
+regex-automata = "=0.4.19"
 
 [lints.rust]
 unsafe_code = "forbid"

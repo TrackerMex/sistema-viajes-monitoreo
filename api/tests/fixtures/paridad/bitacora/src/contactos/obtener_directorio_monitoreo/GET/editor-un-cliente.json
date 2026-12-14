@@ -1,0 +1,67 @@
+{
+  "endpoint": "GET bitacora:src/contactos/obtener_directorio_monitoreo.php",
+  "caso": "editor-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/contactos/obtener_directorio_monitoreo.php",
+    "consulta": {
+      "cliente_id": "2"
+    },
+    "cuerpo": null,
+    "usuario": "editor-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Directorio de monitoreo obtenido correctamente",
+      "data": [
+        {
+          "id": 3,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "nombre": "Mariana Torres",
+          "cargo": "Coordinadora de embarques",
+          "departamento": "Logística",
+          "prioridad": "Alta",
+          "telefonos": ["4775000010", "4775000011", "4775000012", "4775000013"],
+          "correos": ["embarques@example.com"],
+          "acciones": "Avisar cambios de cita",
+          "observaciones": ""
+        },
+        {
+          "id": 2,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "nombre": "Roberto García",
+          "cargo": "Jefe de almacén",
+          "departamento": "Almacén",
+          "prioridad": "Normal",
+          "telefonos": ["4775000003"],
+          "correos": ["almacen@example.com"],
+          "acciones": "Confirmar arribos",
+          "observaciones": ""
+        }
+      ]
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/contactos/obtener_directorio_monitoreo.php": "3db6cdbbebb2146bcee3e380d6b9b888dd5125e0162688ad257366544d3dd156",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

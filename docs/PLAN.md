@@ -102,7 +102,7 @@ Una sola base de código, un solo login y una sola API. El rol decide qué espac
 
 Cada fase es una feature de `feature_list.json` con su spec aprobada (detalle, esfuerzo, riesgo y rollback en `docs/stack.md` §6).
 
-### Fase 0 · Preparación
+### Fase 0 · Preparación ✅ (terminada el 2026-12-14)
 - `migracion-preparacion`: monorepo `api/` + `web/` + `db/migrations/` (esquema de Bitácora traducido a Postgres + `operadores`), `compose.dev.yml` con Postgres y MariaDB legacy, `GET /api/v2/salud`, CI y línea base de métricas.
 - `migracion-importador`: MariaDB → Postgres repetible, validado con conteos y sumas por tabla.
 - `migracion-inventario-legacy`: el contrato de cada endpoint PHP en `docs/api-legacy.md` y las fotografías de respuestas sobre el seed para las pruebas de paridad (como hicieron con `validar_paralelo.php`).

@@ -1,0 +1,64 @@
+{
+  "endpoint": "GET bitacora:src/despachos/obtener_viajes.php",
+  "caso": "lector-sin-clientes",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/despachos/obtener_viajes.php",
+    "consulta": {
+      "fecha_desde": "2026-12-11",
+      "fecha_hasta": "2026-12-11",
+      "con_tramos": "1",
+      "incluir_resumen": "1",
+      "limit": "50",
+      "offset": "0"
+    },
+    "cuerpo": null,
+    "usuario": "lector-sin-clientes"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Viajes obtenidos correctamente",
+      "data": [],
+      "count": 0,
+      "total": 0,
+      "resumen": {
+        "total": 0,
+        "planificados": 0,
+        "en_curso": 0,
+        "completados": 0,
+        "cancelados": 0,
+        "activos": 0,
+        "en_curso_con_retraso": 0,
+        "completados_con_retraso": 0,
+        "activos_con_incidencias": 0
+      },
+      "facetas": {
+        "unidades": []
+      },
+      "limit": 50,
+      "offset": 0,
+      "orden": "reciente"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/despachos/obtener_viajes.php": "8a6d1e33753466be864139eb5905c8e5baacf23d41aba0297fa01e6b25a16103",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

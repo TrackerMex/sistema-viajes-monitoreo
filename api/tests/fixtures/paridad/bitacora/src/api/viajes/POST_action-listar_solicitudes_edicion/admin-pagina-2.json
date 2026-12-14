@@ -1,0 +1,85 @@
+{
+  "endpoint": "POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion",
+  "caso": "admin-pagina-2",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/api/viajes.php",
+    "consulta": {
+      "action": "listar_solicitudes_edicion"
+    },
+    "cuerpo": {
+      "grupo": "pendientes",
+      "estado": "",
+      "cliente_id": 0,
+      "pagina": 2,
+      "por_pagina": 5
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "ok": true,
+      "solicitudes": [
+        {
+          "id": 5,
+          "despacho_id": 4,
+          "cliente_id": 1,
+          "estado": "en_revision",
+          "motivo": "Ajustar la salida de carga",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 07:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Editor Monitoreo",
+          "revisado_por": null,
+          "folio": "TN-0102",
+          "tramo_numero": 2,
+          "unidad": "TN-102",
+          "cliente": "Transportes del Norte",
+          "campos": [
+            {
+              "campo": "salida_carga_programada",
+              "label": "Salida de carga",
+              "valor_al_solicitar": "2026-12-11 14:00:00",
+              "valor_actual": "2026-12-11 14:00:00",
+              "valor_solicitado": "2026-12-11 14:30:00",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        }
+      ],
+      "paginacion": {
+        "pagina": 2,
+        "por_pagina": 5,
+        "total": 6,
+        "total_paginas": 2
+      },
+      "resumen": {
+        "por_atender": 6,
+        "atendidas": 3
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/api/viajes.php": "592d6e9a0e6b7f205897bc1e3470fc3f333289fd72009a6cf181861fe1127aaf",
+      "bitacora/src/auth/jwt.php": "29dfd794c944a5a3e86bd10ca0dc75e2f14f853b594e15c66c4caca6d04cf7ee",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68"
+    }
+  }
+}

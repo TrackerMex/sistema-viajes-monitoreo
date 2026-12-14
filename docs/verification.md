@@ -56,12 +56,54 @@ las que le apliquen:
 
 | Verificación | Cuándo | Cómo |
 |---|---|---|
-| **Paridad con PHP** | toda feature `migracion-*` que porte un endpoint | misma consulta sobre el mismo seed: PHP contra MariaDB (`legacy-db`) y Rust contra Postgres importado; mismos datos (el mapeo de campos se documenta en `docs/api-v2.md`) |
+| **Paridad con PHP** | toda feature `migracion-*` que porte un endpoint | la respuesta de Rust sobre el escenario importado es igual a la fotografía del PHP, con el mapeo de campos de `docs/api-v2.md` (ver «Paridad con PHP», abajo) |
 | **Aislamiento por cliente** | toda ruta que un rol cliente puede llamar | un `cliente_*` con el cliente A no ve, no cuenta y no escribe nada del cliente B (404), con filtro en la consulta **y** con RLS (la prueba desactiva el filtro y comprueba que RLS lo detiene) |
 | **Regla de oro** | toda ruta que escribe tramos | un rol cliente que manda una columna real, GPS, `operador_monitoreo` o una incidencia recibe 403 y la base no cambia |
 | **Bitácora de eventos** | toda escritura | el evento existe con usuario, acción, antes y después |
 | **Importador** | `migracion-importador` y cada sincronización | conteos y sumas de verificación por tabla iguales en MariaDB y Postgres; las fechas convertidas con `-06:00` |
 | **Pantallas** | toda feature con interfaz | capturas con Playwright a 1440 y 390 px comparadas con `docs/referencia/`; estados de `docs/visual-direction.md` §6; contraste AA y teclado |
+
+### Paridad con PHP
+
+Las respuestas del PHP a sus lecturas están grabadas como fotografías en
+`api/tests/fixtures/paridad/`, una por caso de `casos.json`
+(`migracion-inventario-legacy`; el inventario de endpoints es
+[[api-legacy]]). Una feature que porta una lectura:
+
+1. Carga el escenario con la fecha ancla en una `BaseMaria`
+   (`BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO)`, de
+   `api/tests/comun/maria.rs`) y lo importa con `importar completo`, como hace
+   `api/tests/legacy_fotografias.rs::r24_el_escenario_con_la_fecha_ancla_se_importa_completo`.
+2. Llama a su ruta de Rust con el mismo usuario y los mismos parámetros que el
+   caso.
+3. Aplica a la respuesta de Rust el mapeo de `docs/api-v2.md` y las mismas
+   normalizaciones: `<token>`, `<hora-php>` y lo que el caso declara.
+4. Compara con la fotografía. Cuentan los valores JSON y no el orden de las
+   claves. El orden de las listas cuenta, salvo en las de `orden_libre`, que se
+   comparan como multiconjuntos.
+
+- Lo que en Rust dependa de «ahora» se prueba con el reloj fijo en la fecha
+  ancla: 2026-12-11 12:00 en `-06:00` (`maria::FECHA_ANCLA`).
+- Las fotografías copian el PHP con sus fallas. Lo que el inventario marca
+  (`sin-filtro-cliente`, `regla-de-oro`, `sin-sesion`, `escala-privilegios`) no
+  se porta tal cual: la prueba de ese caso espera la respuesta corregida, y la
+  feature lo anota en su spec.
+- Las escrituras no tienen fotografías. Cada feature que porta una escritura
+  suma sus casos a `casos.json` y las graba con el mismo script y escenario.
+
+**Regrabar.** Necesita Docker y no corre en el CI:
+
+```bash
+bash scripts/grabar-fixtures                  # regraba todo contra compose.fixtures.yml
+bash scripts/grabar-fixtures --solo '<ID>'    # solo un endpoint del inventario
+bash scripts/grabar-fixtures --verificar      # regraba aparte y compara: 0 si todo es igual
+cd api && cargo test --test legacy_grabacion -- --ignored   # R15, R20, R23 y R25
+```
+
+Si cambia un PHP de `legacy/` o el escenario,
+`cargo test --test legacy_fotografias` nombra las fotografías con huellas viejas
+(R18). Entonces se regraba, se revisa el diff y, si la respuesta cambió, se
+corrige el inventario.
 
 ## Verificación por feature
 
