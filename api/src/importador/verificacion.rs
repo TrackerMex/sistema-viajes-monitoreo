@@ -252,6 +252,42 @@ pub enum Falla {
     Ambas(sqlx::Error),
 }
 
+/// Conteo y huella de una tabla.
+pub type Huella = (i64, String);
+
+/// Abre un snapshot en MariaDB y arma el plan de las dos bases tal como están.
+async fn plan_actual(
+    maria: &mut MySqlConnection,
+    pg: &mut PgConnection,
+) -> Result<Plan, sqlx::Error> {
+    origen::abrir_snapshot(maria).await?;
+    let esquema_origen = origen::leer_esquema(maria).await?;
+    let esquema_pg = destino::leer_esquema(pg, &super::catalogo::TABLAS).await?;
+    let mut reporte = Reporte::nuevo(Modo::Completo);
+    Ok(super::plan::armar(
+        &esquema_origen,
+        &esquema_pg,
+        Modo::Completo,
+        &mut reporte,
+    ))
+}
+
+/// Conteo y huella de cada tabla del catálogo en las dos bases:
+/// (MariaDB, PostgreSQL). Para diagnósticos y pruebas; no escribe nada.
+pub async fn huellas(
+    maria: &mut MySqlConnection,
+    pg: &mut PgConnection,
+) -> Result<BTreeMap<String, (Huella, Huella)>, sqlx::Error> {
+    let plan = plan_actual(maria, pg).await?;
+    let mut todas = BTreeMap::new();
+    for tabla in &plan.tablas {
+        let de_maria = huella_maria(maria, tabla).await?;
+        let de_pg = huella_pg(pg, tabla).await?;
+        todas.insert(tabla.nombre.clone(), (de_maria, de_pg));
+    }
+    Ok(todas)
+}
+
 /// El texto canónico de cada fila de cada tabla del catálogo en las dos
 /// bases, por clave primaria: (MariaDB, PostgreSQL). Si una huella no cuadra,
 /// esto señala la fila y la columna. Abre su propio snapshot en MariaDB.
@@ -259,11 +295,7 @@ pub async fn filas_canonicas(
     maria: &mut MySqlConnection,
     pg: &mut PgConnection,
 ) -> Result<BTreeMap<String, (BTreeMap<String, String>, BTreeMap<String, String>)>, sqlx::Error> {
-    origen::abrir_snapshot(maria).await?;
-    let esquema_origen = origen::leer_esquema(maria).await?;
-    let esquema_pg = destino::leer_esquema(pg, &super::catalogo::TABLAS).await?;
-    let mut reporte = Reporte::nuevo(Modo::Completo);
-    let plan = super::plan::armar(&esquema_origen, &esquema_pg, Modo::Completo, &mut reporte);
+    let plan = plan_actual(maria, pg).await?;
 
     let mut todas = BTreeMap::new();
     for tabla in &plan.tablas {

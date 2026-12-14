@@ -85,15 +85,15 @@ tags: [harness, spec]
 
 ## R10 — Mismas claves primarias e identidades ajustadas
 
-- [ ] (1) Escribir test que falla para R10
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R10
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R11 — `created_at` y `updated_at` del origen se conservan
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Valores que no caben: código 2 con todos los casos
 
@@ -139,9 +139,9 @@ tags: [harness, spec]
 
 ## R19 — Modo completo: exactamente el snapshot, en una transacción
 
-- [ ] (1) Escribir test que falla para R19
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R19
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R20 — Modo incremental: ventana por `updated_at` y recarga de las 17 tablas
 

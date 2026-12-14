@@ -17,8 +17,8 @@ tags: [harness, spec]
 | R7 | `api/tests/importador_esquema.rs::r7_tablas_fuera_del_catalogo_no_se_tocan`, `::r7_una_fk_ajena_hacia_el_catalogo_impide_vaciarlo`, `::r7_una_fk_ajena_sin_arrastre_solo_impide_el_modo_completo` | `b1689dd` feat(migracion-importador): origen de solo lectura y comparación de esquemas (R4,R5,R6,R7) |
 | R8 | `api/tests/importador_conversion.rs::r8_datetime_se_lee_con_el_desfase_fijo_menos_6`, `::r8_datetime_timestamp_y_date_llegan_como_el_mismo_instante` | `9937987` test(migracion-importador): conversión de fechas con -06:00 fijo, ENUM, booleanos, JSON, números y texto (R8,R9) |
 | R9 | `api/tests/importador_conversion.rs::r9_enum_booleanos_numeros_y_texto_se_convierten_sin_perdida`, `::r9_json_conserva_el_valor`, `::r9_tipos_de_postgres_que_entiende_el_importador`, `::r9_valores_que_no_caben_no_se_convierten_en_silencio`, `::r9_enum_boolean_json_numeros_y_texto_llegan_iguales` | `9937987` test(migracion-importador): conversión de fechas con -06:00 fijo, ENUM, booleanos, JSON, números y texto (R8,R9) |
-| R10 | pendiente | pendiente |
-| R11 | pendiente | pendiente |
+| R10 | `api/tests/importador_datos.rs::r10_mismas_claves_e_identidades_que_siguen_al_origen`, `::r10_sin_auto_increment_en_el_origen_usa_max_mas_uno` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
+| R11 | `api/tests/importador_datos.rs::r11_created_at_y_updated_at_llegan_tal_cual`, `::r11_fuera_de_una_corrida_tocar_updated_at_sigue_funcionando` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
 | R14 | pendiente | pendiente |
@@ -26,7 +26,7 @@ tags: [harness, spec]
 | R16 | pendiente | pendiente |
 | R17 | pendiente | pendiente |
 | R18 | pendiente | pendiente |
-| R19 | pendiente | pendiente |
+| R19 | `api/tests/importador_modos.rs::r19_completo_deja_exactamente_las_filas_del_snapshot`, `::r19_completo_sobre_un_origen_vacio_vacia_el_catalogo` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
 | R20 | pendiente | pendiente |
 | R21 | pendiente | pendiente |
 | R22 | pendiente | pendiente |
