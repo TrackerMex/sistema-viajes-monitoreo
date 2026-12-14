@@ -1,6 +1,6 @@
 ---
 feature: "migracion-esquema-produccion"
-status: draft     # draft | approved
+status: approved  # draft | approved
 tags: [harness, spec]
 ---
 
@@ -194,8 +194,15 @@ Cambian dos casos del código 2: una huérfana de una FK `CASCADE` ya no lo da
    - Quitarlas deja la forma exacta de producción, pero esos orígenes sí las tienen, así que el importador terminaría con código 2 (R5). Habría que añadir encima de `01_schema.sql`, en `legacy-db`, en las pruebas y en el volumen, una capa que imite producción en esas 4 tablas. R6 y R14 cambiarían en ese sentido.
    - `despacho_origen_destino.lugar_carga` se queda en los dos casos: viene de una migración del repo que producción todavía no aplicó, y ya es NULL sin `DEFAULT`.
 
+**Respuestas del humano (2026-12-14):**
+
+1. `import_lote_errores`: **se excluye** (queda vacía en PostgreSQL).
+2. Huérfanas de una FK `CASCADE`: **se omiten con sus dependientes y se reportan**, como lo habría hecho MariaDB; la corrida termina con código 0. Las de una FK `RESTRICT` siguen dando código 2.
+3. Nombre de operador: **único solo entre los activos** (`WHERE activo`).
+4. Las 9 columnas que solo tiene `01_schema.sql` **quedan en PostgreSQL, NULL y sin `DEFAULT`**, hasta `migracion-limpieza` (aprobado junto con la spec).
+
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-14) ← aprobado por el humano en el chat de Claude Code; la casilla la marcó el leader a su pedido
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.
