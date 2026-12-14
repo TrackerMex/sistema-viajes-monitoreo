@@ -3,6 +3,7 @@
 //! que hay en legacy»): archivos PHP y sus huellas, selectores, inclusiones,
 //! escrituras SQL e integraciones.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use regex_automata::meta::Regex;
@@ -352,4 +353,61 @@ pub fn cita_valida(archivo: &str, linea: usize) -> bool {
         Some(texto) => linea >= 1 && texto.lines().count() >= linea,
         None => false,
     }
+}
+
+/// Archivos del esquema legacy, en el orden en que se cargan (R6).
+pub const ESQUEMA: &[&str] = &[
+    "legacy/bitacora/docker/db/01_schema.sql",
+    "api/tests/fixtures/importador/planificador.sql",
+];
+
+/// Tablas del esquema legacy y sus columnas, leídas de los `CREATE TABLE` y
+/// de los `ALTER TABLE … ADD COLUMN` de [`ESQUEMA`]. Las columnas van en
+/// minúsculas; las llaves e índices (en mayúsculas) no cuentan.
+pub fn esquema() -> BTreeMap<String, BTreeSet<String>> {
+    let crea = re(r"^\s*CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+`?(\w+)");
+    let altera = re(r"^\s*ALTER\s+TABLE\s+`?(\w+)");
+    let agrega = re(r"ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(\w+)");
+    let columna = re(r"^\s*`?([a-z_][a-z0-9_]*)`?\s+[A-Za-z]");
+    let mut tablas: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for archivo in ESQUEMA {
+        let texto = std::fs::read_to_string(raiz().join(archivo))
+            .unwrap_or_else(|e| panic!("no se pudo leer {archivo}: {e}"));
+        let mut creando: Option<String> = None;
+        let mut alterando: Option<String> = None;
+        for linea in texto.lines() {
+            if linea.trim_start().starts_with("--") {
+                continue;
+            }
+            if let Some((_, g)) = capturas(&crea, linea).into_iter().next() {
+                let tabla = g[1].clone().unwrap();
+                tablas.entry(tabla.clone()).or_default();
+                creando = Some(tabla);
+                continue;
+            }
+            if let Some(tabla) = &creando {
+                if linea.trim_start().starts_with(')') {
+                    creando = None;
+                } else if let Some((_, g)) = capturas(&columna, linea).into_iter().next() {
+                    tablas.get_mut(tabla).unwrap().insert(g[1].clone().unwrap());
+                }
+                continue;
+            }
+            if let Some((_, g)) = capturas(&altera, linea).into_iter().next() {
+                alterando = Some(g[1].clone().unwrap());
+            }
+            if let Some(tabla) = &alterando {
+                for (_, g) in capturas(&agrega, linea) {
+                    tablas
+                        .entry(tabla.clone())
+                        .or_default()
+                        .insert(g[1].clone().unwrap());
+                }
+                if linea.contains(';') {
+                    alterando = None;
+                }
+            }
+        }
+    }
+    tablas
 }

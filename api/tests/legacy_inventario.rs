@@ -458,7 +458,7 @@ fn r5_un_id_malo_un_valor_fuera_de_vocabulario_y_un_detalle_huerfano_se_nombran(
 
 | ID | Métodos | Tipo | Sesión | Roles | Filtro por cliente | Marcas | Feature | Fotografías |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `GET bitacora:health.php` | GET | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion | migracion-limpieza | 2 |
+| `GET bitacora:health.php` | GET | lectura | ninguna | admin | no-aplica | ⚠️ sin-sesion | x | 2 |
 | `GET bitacora:health.php` | GET | lectura | ninguna | admin | no-aplica | — | x | 1 |
 | `PATCH bitacora:x.php` | PATCH | escritura | siempre | admin, cliente | todos | ⚠️ rara |  | 3 |
 
@@ -488,4 +488,223 @@ fn r5_un_id_malo_un_valor_fuera_de_vocabulario_y_un_detalle_huerfano_se_nombran(
         );
     }
     assert_eq!(problemas.len(), esperados.len(), "{problemas:#?}");
+}
+
+// ── R6: campos de detalle, esquema, citas y fotografía del ejemplo ──────
+
+type Esquema = std::collections::BTreeMap<String, BTreeSet<String>>;
+
+fn problemas_columnas(
+    id: &str,
+    campo: &str,
+    tabla: &str,
+    columnas: &[String],
+    esquema: &Esquema,
+) -> Vec<String> {
+    let Some(existentes) = esquema.get(tabla) else {
+        return vec![format!(
+            "{id}: «{campo}» nombra la tabla «{tabla}», que no existe"
+        )];
+    };
+    columnas
+        .iter()
+        .filter(|c| !existentes.contains(c.as_str()))
+        .map(|c| format!("{id}: «{campo}» nombra la columna «{tabla}.{c}», que no existe"))
+        .collect()
+}
+
+fn problemas_r6(inventario: &Inventario, esquema: &Esquema) -> Vec<String> {
+    let mut problemas = Vec::new();
+    for detalle in &inventario.endpoints {
+        let id = detalle.id.as_str();
+        for campo in inventario::CAMPOS {
+            if detalle.campo(campo).trim().is_empty() {
+                problemas.push(format!("{id}: «{campo}» vacío"));
+            }
+        }
+        match inventario::lee(detalle.campo("Lee")) {
+            Ok(lecturas) => {
+                for (tabla, columnas) in lecturas {
+                    problemas.extend(problemas_columnas(id, "Lee", &tabla, &columnas, esquema));
+                }
+            }
+            Err(parte) => {
+                problemas.push(format!("{id}: «Lee» fuera de la notación en «{parte}»"));
+            }
+        }
+        match inventario::escribe(detalle.campo("Escribe")) {
+            Ok(escrituras) => {
+                for escritura in escrituras {
+                    let columnas = inventario::columnas_de(&escritura);
+                    problemas.extend(problemas_columnas(
+                        id,
+                        "Escribe",
+                        &escritura.tabla,
+                        &columnas,
+                        esquema,
+                    ));
+                }
+            }
+            Err(parte) => {
+                problemas.push(format!("{id}: «Escribe» fuera de la notación en «{parte}»"));
+            }
+        }
+        for (campo, texto) in &detalle.campos {
+            for (archivo, linea) in legacy::citas(texto) {
+                if !legacy::cita_valida(&archivo, linea) {
+                    problemas.push(format!(
+                        "{id}: «{campo}» cita {archivo}:{linea}, que no existe"
+                    ));
+                }
+            }
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r6_cada_detalle_tiene_sus_campos_su_esquema_y_citas_que_existen() {
+    let inventario = inventario::leer();
+    sin_problemas("R6", &problemas_r6(&inventario, &legacy::esquema()));
+}
+
+#[test]
+fn r6_un_campo_vacio_una_columna_inexistente_y_una_cita_mala_se_nombran() {
+    let texto = "\
+## Endpoints
+
+### `GET bitacora:health.php`
+
+- **Entrada:** ninguna
+- **Lee:** viajes(folio, no_existe), tabla_fantasma
+- **Escribe:** viaje_tramos.salida_patio_real[admin], +usuarios(email, rol), x(y
+- **Respuesta:**
+- **Ejemplo:** algo
+- **Efectos laterales:** ninguno
+- **Lo llama:** `bitacora/src/index.html:999999999`, `bitacora/health.php:1`
+";
+    let esquema = legacy::esquema();
+    assert!(esquema["viaje_tramos"].contains("salida_patio_real"));
+    assert!(esquema["despachos"].contains("planificador_campos_editados"));
+    assert!(!esquema["viajes"].contains("uq_despachos_cliente_unidad_folio_fecha_tramo"));
+    let problemas = problemas_r6(&inventario::desde_texto(texto), &esquema);
+    let esperados = [
+        "GET bitacora:health.php: «Respuesta» vacío",
+        "GET bitacora:health.php: «Lee» nombra la columna «viajes.no_existe»",
+        "GET bitacora:health.php: «Lee» nombra la tabla «tabla_fantasma»",
+        "GET bitacora:health.php: «Escribe» fuera de la notación en «x(y»",
+        "GET bitacora:health.php: «Lo llama» cita bitacora/src/index.html:999999999",
+    ];
+    for esperado in esperados {
+        assert!(
+            problemas.iter().any(|p| p.starts_with(esperado)),
+            "falta «{esperado}» en {problemas:#?}"
+        );
+    }
+    assert_eq!(problemas.len(), esperados.len(), "{problemas:#?}");
+}
+
+// ── R7: toda escritura SQL de legacy está en algún Escribe o DDL ────────
+
+fn problemas_r7(inventario: &Inventario, php: &[ArchivoPhp], esquema: &Esquema) -> Vec<String> {
+    let clases: std::collections::BTreeMap<&str, &str> = inventario
+        .archivos
+        .iter()
+        .map(|f| (f.archivo.as_str(), f.clase.as_str()))
+        .collect();
+    let mut escritas = BTreeSet::new();
+    let mut con_ddl = String::new();
+    for detalle in &inventario.endpoints {
+        if let Ok(escrituras) = inventario::escribe(detalle.campo("Escribe")) {
+            escritas.extend(escrituras.into_iter().map(|e| e.tabla));
+        }
+        con_ddl.push_str(detalle.campo("Efectos laterales"));
+        con_ddl.push('\n');
+    }
+    let ddl =
+        legacy::re(r"DDL:\s*(?:ALTER\s+TABLE|CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+`?(\w+)");
+    let tablas_ddl: BTreeSet<String> = legacy::capturas(&ddl, &con_ddl)
+        .into_iter()
+        .filter_map(|(_, g)| g[1].clone())
+        .collect();
+    let mut problemas = Vec::new();
+    for archivo in php {
+        let clase = clases.get(archivo.ruta.as_str()).copied().unwrap_or("");
+        if clase != "endpoint" && clase != "biblioteca" {
+            continue;
+        }
+        for sentencia in legacy::sentencias_sql(&archivo.texto) {
+            let tabla = sentencia.tabla.to_lowercase();
+            if !esquema.contains_key(&tabla) {
+                continue;
+            }
+            let es_ddl = sentencia.verbo == "ALTER" || sentencia.verbo == "CREATE";
+            let falta = if es_ddl {
+                !tablas_ddl.contains(&tabla)
+            } else {
+                !escritas.contains(&tabla)
+            };
+            if falta {
+                let donde = if es_ddl {
+                    "los Efectos laterales (DDL)"
+                } else {
+                    "ningún Escribe"
+                };
+                problemas.push(format!(
+                    "{}:{}: {} sobre «{tabla}» y la tabla no está en {donde}",
+                    archivo.ruta, sentencia.linea, sentencia.verbo
+                ));
+            }
+        }
+    }
+    problemas.sort();
+    problemas.dedup();
+    problemas
+}
+
+#[test]
+fn r7_cada_escritura_sql_de_legacy_esta_en_el_inventario() {
+    let inventario = inventario::leer();
+    let problemas = problemas_r7(&inventario, &legacy::archivos_php(), &legacy::esquema());
+    sin_problemas("R7", &problemas);
+}
+
+#[test]
+fn r7_una_escritura_o_un_ddl_sin_inventario_se_nombran() {
+    let texto = "\
+## Archivos
+
+| Archivo | sha256 | Clase | Endpoints o motivo |
+| --- | --- | --- | --- |
+| `bitacora/x.php` | `0` | `endpoint` | 1 |
+
+## Endpoints
+
+### `GET bitacora:x.php`
+
+- **Escribe:** viajes.estado
+- **Efectos laterales:** DDL: ALTER TABLE despachos
+";
+    let php = vec![ArchivoPhp {
+        ruta: "bitacora/x.php".to_owned(),
+        app: "bitacora".to_owned(),
+        sha256: String::new(),
+        texto: "<?php\n$db->query(\"UPDATE viajes SET estado = 1\");\n\
+                $db->query(\"DELETE FROM viaje_tramos WHERE id = 1\");\n\
+                $db->query(\"ALTER TABLE despachos ADD COLUMN x INT\");\n\
+                $db->query(\"CREATE TABLE IF NOT EXISTS import_lotes (id INT)\");\n\
+                $db->query(\"INSERT INTO tabla_temporal VALUES (1)\");\n"
+            .to_owned(),
+    }];
+    let problemas = problemas_r7(&inventario::desde_texto(texto), &php, &legacy::esquema());
+    assert_eq!(
+        problemas,
+        vec![
+            "bitacora/x.php:3: DELETE sobre «viaje_tramos» y la tabla no está en ningún Escribe"
+                .to_owned(),
+            "bitacora/x.php:5: CREATE sobre «import_lotes» y la tabla no está en los Efectos \
+             laterales (DDL)"
+                .to_owned(),
+        ]
+    );
 }
