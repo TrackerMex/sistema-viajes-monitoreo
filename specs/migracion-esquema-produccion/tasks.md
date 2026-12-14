@@ -37,9 +37,9 @@ tags: [harness, spec]
 
 ## R2 — `db/dev/produccion/estructura.sql`: solo `CREATE TABLE` y `ALTER TABLE`, carga en 12.3.4 sin filas
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — Ningún archivo versionado trae datos de un volcado
 
