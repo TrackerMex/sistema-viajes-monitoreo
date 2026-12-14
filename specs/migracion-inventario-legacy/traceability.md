@@ -21,7 +21,7 @@ tags: [harness, spec]
 | R11 | `api/tests/legacy_inventario.rs::r11_sin_filtro_cliente_si_y_solo_si_un_rol_de_cliente_lee_sin_filtro`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
 | R12 | `api/tests/legacy_inventario.rs::r12_regla_de_oro_si_y_solo_si_un_rol_de_cliente_escribe_lo_de_monitoreo`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
 | R13 | `api/tests/legacy_inventario.rs::r13_marcas_de_sesion_cors_diagnostico_y_privilegios`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
-| R14 | pendiente | pendiente |
+| R14 | `api/tests/legacy_inventario.rs::r14_ni_el_inventario_ni_casos_ni_fotografias_tienen_secretos`, `::r14_cada_tipo_de_secreto_se_detecta_sin_repetir_el_valor` | `4752fd8` feat(migracion-inventario-legacy): detector de secretos en inventario, casos y fotografías (R14) |
 | R15 | pendiente | pendiente |
 | R16 | `api/tests/legacy_grabacion.rs::r16_una_opcion_desconocida_sale_con_1_y_muestra_el_uso_sin_llamar_a_docker`, `::r16_no_usa_variables_de_conexion_y_solo_nombra_compose_fixtures` | `b7e1d5b` feat(migracion-inventario-legacy): grabar-fixtures solo graba contra su propia base (R16) |
 | R17 | pendiente | pendiente |

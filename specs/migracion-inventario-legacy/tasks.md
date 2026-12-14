@@ -113,9 +113,9 @@ tags: [harness, spec]
 
 ## R14 — Ni hashes, ni JWT, ni secretos, ni webhooks, ni claves de Google en inventario, casos o fotografías
 
-- [ ] (1) Escribir test que falla para R14
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R14
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R15 — Grabación con MariaDB propio, apps sin cambios, escenario nuevo y reloj fijo en la fecha ancla
 
