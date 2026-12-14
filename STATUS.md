@@ -1,7 +1,7 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 2/21 (`feature_list.json`)
+**Features completadas**: 2/22 (`feature_list.json`)
 **Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
