@@ -27,10 +27,10 @@ tags: [harness, spec]
 | R17 | `api/tests/importador_verificacion.rs::r17_imprime_una_linea_por_tabla_y_escribe_el_reporte_json` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
 | R18 | `api/tests/importador_verificacion.rs::r18_si_una_huella_no_cuadra_revierte_todo_y_termina_con_3`, `::r18_en_incremental_tras_recargar_si_sigue_sin_cuadrar_termina_con_3`, `::r18_un_json_distinto_tambien_descuadra` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
 | R19 | `api/tests/importador_modos.rs::r19_completo_deja_exactamente_las_filas_del_snapshot`, `::r19_completo_sobre_un_origen_vacio_vacia_el_catalogo` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
-| R20 | pendiente | pendiente |
-| R21 | pendiente | pendiente |
-| R22 | pendiente | pendiente |
-| R23 | pendiente | pendiente |
+| R20 | `api/tests/importador_modos.rs::r20_sin_corrida_previa_el_incremental_trae_todo`, `::r20_por_updated_at_solo_lee_la_ventana_y_las_demas_se_recargan`, `::r20_no_reescribe_las_filas_que_no_cambiaron` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
+| R21 | `api/tests/importador_modos.rs::r21_una_tabla_por_updated_at_que_no_cuadra_se_recarga_y_se_anota` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
+| R22 | `api/tests/importador_modos.rs::r22_cada_corrida_queda_registrada_y_solo_las_correctas_llevan_marca` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
+| R23 | `api/tests/importador_modos.rs::r23_dos_corridas_seguidas_sin_cambios_dejan_lo_mismo` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
 | R24 | `api/tests/importador_cli.rs::r24_con_otra_corrida_en_curso_termina_con_4_sin_tocar_nada` | `c90c300` feat(migracion-importador): subcomando importar con configuración, errores sin secretos y bloqueo (R1,R2,R3,R24) |
 | R25 | pendiente | pendiente |
 

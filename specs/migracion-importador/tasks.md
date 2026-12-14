@@ -145,27 +145,27 @@ tags: [harness, spec]
 
 ## R20 — Modo incremental: ventana por `updated_at` y recarga de las 17 tablas
 
-- [ ] (1) Escribir test que falla para R20
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R20
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R21 — Auto-recarga de una tabla que no cuadra en el incremental
 
-- [ ] (1) Escribir test que falla para R21
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R21
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R22 — Registro en `importador_corridas` y marca
 
-- [ ] (1) Escribir test que falla para R22
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R22
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R23 — Dos corridas seguidas dejan lo mismo
 
-- [ ] (1) Escribir test que falla para R23
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R23
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R24 — Otra corrida en curso: código 4 sin cambios
 

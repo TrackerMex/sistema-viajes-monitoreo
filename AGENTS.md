@@ -286,6 +286,7 @@ cd api && cargo test                                    # pruebas (necesita las 
 cd api && cargo clippy -- -D warnings && cargo fmt --check
 cd api && cargo sqlx prepare                            # después de cambiar consultas; commitea .sqlx/
 cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
+bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
 cd web && pnpm dev                                      # web en :5173 con proxy a :8080
 cd web && pnpm typecheck && pnpm lint && pnpm test      # tsc + oxlint + vitest
 cd web && pnpm test:e2e                                 # Playwright contra dev
