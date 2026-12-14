@@ -63,6 +63,26 @@ Controles propios de este proyecto (de `docs/PLAN.md` §7), todos obligatorios:
 - [ ] Secretos solo en variables de entorno de Dokploy; `cargo audit` y `pnpm audit` en CI.
 - [ ] Cabeceras: CSP estricta, HSTS, X-Content-Type-Options, Referrer-Policy.
 
+### Controles en el CI
+
+Aprobados en `.claude/stack-profile.md` («Herramientas propuestas»). Corren en
+el job de PR de `.github/workflows/harness.yml`, antes de `./init.sh`, y
+cualquier hallazgo bloquea. Versiones fijadas en el `env:` del workflow
+(`docs/conventions.md`, «Variables de entorno»); `api/tests/calidad.rs`
+ejecuta cada paso con programas falsos.
+
+| Control | Qué revisa | Configuración |
+|---|---|---|
+| `cargo-deny` 0.22.3 | Avisos de RustSec (vulnerabilidades, sin mantenimiento, unsound) y versiones retiradas de crates.io: bloquean. Licencias: solo Apache-2.0, BSD-3-Clause, MIT, Unicode-3.0 y Zlib, las que usan hoy las dependencias. Crates duplicados: solo avisan. Orígenes: solo crates.io, ningún git | `api/deny.toml`. En local: `cargo deny --manifest-path api/Cargo.toml --locked check` |
+| `gitleaks` 8.30.1 | Secretos en todo el historial de git (`gitleaks git`, con `--redact` para que no queden en el registro del CI): las reglas por defecto más dos propias, la contraseña dentro de una URL de MariaDB/MySQL o PostgreSQL y el DSN de Sentry, que las de defecto no ven | `.gitleaks.toml`. Solo permite las credenciales de desarrollo de `compose.dev.yml` contra la máquina local (`postgres://tracker:tracker@localhost` o `@127.0.0.1` y `mysql://bitacora:bitacora@localhost`), que están en `.env.example`, `.cargo/config.toml` y las pruebas. Binario de la release de GitHub, ejecutado solo si su sha256 es `GITLEAKS_SHA256`. No se usa la acción de gitleaks: pide licencia de pago en organizaciones |
+| `zizmor` 1.33.1 | Los workflows y `dependabot.yml` (`.github/`), sin red: acciones sin fijar por SHA, permisos de más, expresiones inyectadas en `run:`, credenciales que quedan en disco, Dependabot sin espera | `pipx run zizmor==… --offline .github/`. Por eso el workflow fija cada acción por SHA con su versión en un comentario, usa `permissions: contents: read`, `persist-credentials: false` en el checkout y ninguna expresión en `run:` (las versiones llegan por `env:`); Dependabot espera 7 días antes de proponer una versión nueva (no las de seguridad) |
+
+Si `gitleaks` encuentra algo: se trata como fuga (se rota la credencial; borrar
+el commit no basta). Solo un falso positivo comprobado se permite en un
+`.gitleaks.toml` con la ruta y el patrón exactos, con su fila en «Riesgos
+aceptados». Una licencia nueva se decide antes de añadirla a `allow` de
+`api/deny.toml`.
+
 Fuera de este repo (sistemas legacy, mientras convivan): cerrar el CORS `*` de
 la Bitácora, confirmar que `api/test.php` del Planificador ya no está
 expuesto en producción y subir PHP 8.2.35 → 8.2.36 (y a 8.3 o 8.4 antes del
@@ -102,7 +122,9 @@ revisión vigente; si falta alguno, lo lista.
 «Dependencias de legacy/»), así que un riesgo aceptado de `api/` o `web/`
 necesita, además de su fila aquí, el ID en la lista de ignorados de su
 auditor: `[advisories] ignore` de `.cargo/audit.toml` o
-`auditConfig.ignoreGhsas` de `pnpm-workspace.yaml`.
+`auditConfig.ignoreGhsas` de `pnpm-workspace.yaml`. Un aviso de RustSec se
+ignora en los dos auditores de `api/`: en `.cargo/audit.toml` (cargo audit) y
+en `[advisories] ignore` de `api/deny.toml` (cargo-deny), con el motivo.
 
 | Aviso (CVE/GHSA) o área | Paquete o módulo | Motivo | Mitigación aplicada | Aprobado por | Revisión |
 |---|---|---|---|---|---|

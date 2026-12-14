@@ -21,6 +21,8 @@
   `api/rust-toolchain.toml`. Después de cambiar consultas: `cargo sqlx prepare`
   y commitear `api/.sqlx/`, para que CI compile sin base.
 - Criterios para aceptar una dependencia: `.claude/skills/harness-stack-advisor/criteria.md`.
+  En `api/`, además, cargo-deny (`api/deny.toml`) rechaza en el CI una
+  licencia que no esté permitida y cualquier crate que no venga de crates.io.
 - `bash scripts/stack-check` revisa todo lo anterior.
 
 ---
@@ -170,3 +172,6 @@ En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
 | `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
 | `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |
 | `CARGO_AUDIT_VERSION` | Solo en el CI (`.github/workflows/harness.yml`): versión de `cargo-audit` que instala | `migracion-preparacion` |
+| `CARGO_DENY_VERSION` | Solo en el CI: versión de `cargo-deny` que instala (`docs/security.md`, «Controles en el CI») | herramientas de seguridad (sin feature) |
+| `ZIZMOR_VERSION` | Solo en el CI: versión de `zizmor` que corre `pipx run` | herramientas de seguridad (sin feature) |
+| `GITLEAKS_VERSION`, `GITLEAKS_SHA256` | Solo en el CI: release de `gitleaks` que se baja y el sha256 de su `linux_x64.tar.gz` (de `gitleaks_<versión>_checksums.txt`). Al subir la versión se cambian las dos | herramientas de seguridad (sin feature) |
