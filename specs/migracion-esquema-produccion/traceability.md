@@ -18,7 +18,7 @@ tags: [harness, spec]
 | R8 | `api/tests/produccion_esquema.rs::r8_las_mismas_foraneas_que_produccion_con_su_on_delete` | `4692a8b` feat(migracion-esquema-produccion): las FK de producción con su ON DELETE (R8) |
 | R9 | `api/tests/importador_produccion.rs::r9_las_tablas_excluidas_no_se_leen_se_avisan_con_su_motivo_y_quedan_vacias`; además `importador_esquema.rs::r5_las_tablas_migracion_backup_se_ignoran` | `0bb2c68` feat(migracion-esquema-produccion): lista de exclusiones con su motivo; import_lote_errores queda vacía (R9) |
 | R10 | `api/tests/importador_produccion.rs::r10_una_huerfana_cascade_se_omite_con_sus_dependientes_y_se_reporta`, `importador_produccion.rs::r10_una_fila_que_apunta_por_restrict_a_una_omitida_termina_con_2`; además `importador_datos.rs::r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2` | `0a63da0` feat(migracion-esquema-produccion): las huérfanas de una FK CASCADE se omiten con sus dependientes (R10) |
-| R11 | pendiente | pendiente |
+| R11 | `api/tests/importador_produccion.rs::r11_un_choque_en_una_unica_parcial_termina_con_2_y_solo_cuentan_las_que_cumplen`, `importador_produccion.rs::r11_una_unica_de_expresion_bloquea_antes_de_leer_filas` | `5f85a21` feat(migracion-esquema-produccion): los choques en una única parcial dan código 2 y una de expresión bloquea (R11) |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
 | R14 | `api/tests/importador_produccion.rs::r14_el_origen_de_desarrollo_importa_con_0_y_lista_las_columnas_que_no_tiene`; además `importador_esquema.rs::r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista` | `d2fbb07` test(migracion-esquema-produccion): el origen de desarrollo sigue importando con código 0 (R14) |

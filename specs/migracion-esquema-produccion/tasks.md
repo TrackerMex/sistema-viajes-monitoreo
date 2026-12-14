@@ -91,9 +91,9 @@ tags: [harness, spec]
 
 ## R11 — Choque en una única parcial: código 2; única de expresión: aviso que bloquea
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Fecha implausible: se copia tal cual y se observa
 
