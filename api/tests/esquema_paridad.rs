@@ -182,6 +182,13 @@ const UNICAS_DE_PRODUCCION: &[&str] = &["uk_origen_destino_despacho_id"];
 const NULIDAD_DE_PRODUCCION: &[(&str, &str, bool, Option<&str>)] = &[
     // R4: NOT NULL en producción.
     ("contactos", "nombre", false, None),
+    // R6: producción no tiene estas columnas; quedan NULL sin DEFAULT.
+    ("contactos", "activo", true, None),
+    ("contactos", "created_at", true, None),
+    ("despacho_origen_destino", "created_at", true, None),
+    ("migration_map", "created_at", true, None),
+    ("migration_map", "updated_at", true, None),
+    ("seguimiento_incidencias", "created_at", true, None),
 ];
 
 fn es_columna_extra(tabla: &str, columna: &str) -> bool {

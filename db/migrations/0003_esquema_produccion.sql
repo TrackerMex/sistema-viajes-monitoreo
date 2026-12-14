@@ -12,6 +12,10 @@
 -- 2. Ensanches (R5): ninguna columna más estrecha que en producción. Donde la
 --    columna tenía ci_ai, el COLLATE va explícito: cambiar el tipo sin él
 --    deja la collation por omisión.
+-- 3. Columnas que PostgreSQL tiene y producción no (R6): vienen de
+--    01_schema.sql y quedan NULL sin DEFAULT hasta migracion-limpieza, para
+--    que al importar producción no lleven la hora de la importación ni otro
+--    valor inventado. El trigger de migration_map.updated_at se queda.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -83,3 +87,30 @@ ALTER TABLE numeros_emergencia_estado
 
 ALTER TABLE usuario_tabs
     ALTER COLUMN tab_index TYPE integer;
+
+-- ----------------------------------------------------------------------------
+-- 3. Columnas sin dato en producción (R6)
+-- ----------------------------------------------------------------------------
+ALTER TABLE contactos
+    ALTER COLUMN telefono DROP DEFAULT,
+    ALTER COLUMN correo DROP DEFAULT,
+    ALTER COLUMN notas DROP DEFAULT,
+    ALTER COLUMN activo DROP NOT NULL,
+    ALTER COLUMN activo DROP DEFAULT,
+    ALTER COLUMN created_at DROP NOT NULL,
+    ALTER COLUMN created_at DROP DEFAULT;
+
+ALTER TABLE despacho_origen_destino
+    ALTER COLUMN lugar_carga DROP DEFAULT,
+    ALTER COLUMN created_at DROP NOT NULL,
+    ALTER COLUMN created_at DROP DEFAULT;
+
+ALTER TABLE migration_map
+    ALTER COLUMN created_at DROP NOT NULL,
+    ALTER COLUMN created_at DROP DEFAULT,
+    ALTER COLUMN updated_at DROP NOT NULL,
+    ALTER COLUMN updated_at DROP DEFAULT;
+
+ALTER TABLE seguimiento_incidencias
+    ALTER COLUMN created_at DROP NOT NULL,
+    ALTER COLUMN created_at DROP DEFAULT;

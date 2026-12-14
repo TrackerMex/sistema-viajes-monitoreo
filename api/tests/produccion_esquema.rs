@@ -444,3 +444,61 @@ async fn r5_ninguna_columna_es_mas_estrecha_que_en_produccion(pool: PgPool) {
     }
     assert!(errores.is_empty(), "{}", errores.join("\n"));
 }
+
+// ── R6 ──────────────────────────────────────────────────────────────────
+
+/// Columnas que PostgreSQL tiene y producción no, en tablas que producción
+/// sí tiene (pregunta 4 de la spec): vienen de 01_schema.sql y quedan NULL
+/// sin `DEFAULT` hasta migracion-limpieza, para que al importar producción
+/// no lleven un valor inventado.
+const SOLO_EN_POSTGRES: &[(&str, &str)] = &[
+    ("contactos", "activo"),
+    ("contactos", "correo"),
+    ("contactos", "created_at"),
+    ("contactos", "notas"),
+    ("contactos", "telefono"),
+    // De una migración del repo que producción todavía no aplicó.
+    ("despacho_origen_destino", "lugar_carga"),
+    ("despacho_origen_destino", "created_at"),
+    ("migration_map", "created_at"),
+    ("migration_map", "updated_at"),
+    ("seguimiento_incidencias", "created_at"),
+];
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default(pool: PgPool) {
+    let produccion = produccion().await;
+    let de_produccion: BTreeSet<(&str, &str)> = produccion
+        .columnas
+        .iter()
+        .map(|c| (c.tabla.as_str(), c.columna.as_str()))
+        .collect();
+    let pg = columnas_por_nombre(&pool).await;
+
+    let solo_en_pg: BTreeSet<(&str, &str)> = pg
+        .keys()
+        .map(|(tabla, columna)| (tabla.as_str(), columna.as_str()))
+        .filter(|(tabla, _)| produccion.tablas.contains(*tabla))
+        .filter(|columna| !de_produccion.contains(columna))
+        .collect();
+    assert_eq!(
+        solo_en_pg,
+        SOLO_EN_POSTGRES.iter().copied().collect(),
+        "columnas de PostgreSQL que producción no tiene"
+    );
+
+    let errores: Vec<String> = solo_en_pg
+        .iter()
+        .filter_map(|(tabla, columna)| {
+            let c = &pg[&((*tabla).to_owned(), (*columna).to_owned())];
+            (!c.nula || defecto(c).is_some()).then(|| {
+                format!(
+                    "{tabla}.{columna}: admite NULL = {}, DEFAULT {:?}",
+                    c.nula,
+                    defecto(c)
+                )
+            })
+        })
+        .collect();
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+}
