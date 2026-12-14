@@ -114,7 +114,7 @@ La dirección visual va en `docs/visual-direction.md`.
 ## 10. Restricciones
 
 - Convivencia: Bitácora y Planificador siguen en producción hasta el corte. Mientras tanto, la app nueva solo lee una copia de MariaDB.
-- La base de producción hoy es MariaDB 11.8.6 en Hostinger compartido (sin acceso al binlog).
+- La base de producción hoy es MariaDB 12.3.4 en Hostinger compartido, `u558294948_bitacora_dev` (el nombre dice dev, pero es la que usan las apps: confirmado por el humano el 2026-12-14), (sin acceso al binlog).
 - El mapa en vivo depende de que el proveedor GPS dé acceso por API o webhook a las posiciones **(supuesto: pendiente de confirmar con el proveedor)**.
 - Datos personales de operadores y contactos (nombres, teléfonos): no salen en el enlace público por defecto.
 - Hora: todo se muestra en `America/Mexico_City`.

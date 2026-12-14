@@ -99,6 +99,6 @@ Siguiente: que un humano revise y marque las aprobaciones; después,
 
 ## Stack
 
-Migración de PHP 8.2 + MariaDB 11.8 a Rust (Axum 0.8, SQLx 0.9) + React 19
+Migración de PHP 8.2 + MariaDB 12.3 a Rust (Axum 0.8, SQLx 0.9) + React 19
 (Vite 8, TanStack Router y Query) + PostgreSQL 18 con PostGIS 3.7, desplegado
 en Dokploy. Detalle y versiones en `docs/stack.md` (estado: `migrating`).

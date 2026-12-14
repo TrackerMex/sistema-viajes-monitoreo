@@ -1,6 +1,6 @@
 # AGENTS.md — Mapa de navegación para agentes de IA
 
-> Proyecto: **tracker** (stack: `PHP 8.2 + MariaDB 11.8 → Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL (migración en curso)`)
+> Proyecto: **tracker** (stack: `PHP 8.2 + MariaDB 12.3 → Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL (migración en curso)`)
 >
 > Este archivo es el **punto de entrada** para cualquier agente que trabaje en este
 > repositorio (Claude Code, Codex CLI, Cursor, Gemini, etc.). NO es una biblia de
@@ -215,7 +215,7 @@ Antes de terminar:
 ## 9. Proyecto: Tracker — Bitácora + Planificador unificados
 
 Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Une dos apps PHP que
-hoy comparten una MariaDB 11.8 en Hostinger:
+hoy comparten una MariaDB 12.3 en Hostinger (base `u558294948_bitacora_dev`, que es la de producción pese al nombre):
 
 - **Bitácora** (`legacy/bitacora`, repo TrackerMex/Bitacora, rama `feat/paginacion-notificaciones`): la usa el centro de monitoreo (admin y monitoristas GEO-01…GEO-06) y los clientes en modo lectura.
 - **Planificador de Flotas** (`legacy/planificador`, repo AlexisSM377/planificador-flotas, rama `main`): con él el cliente captura viajes, tramos y horarios programados.
@@ -240,7 +240,7 @@ Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · prod
 | Capa | Tecnología |
 |---|---|
 | API | Rust estable (fijado en `api/rust-toolchain.toml`), Axum 0.8, Tokio, SQLx 0.9 con PostgreSQL (consultas verificadas en compilación, `sqlx migrate`) |
-| Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 11.8 legacy solo como origen del importador hasta `migracion-limpieza` |
+| Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 12.3 legacy solo como origen del importador hasta `migracion-limpieza` |
 | Autenticación | Clerk (decisión del 2026-12-14): `@clerk/clerk-react` en la web; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
 | Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas), RLS por cliente |
 | Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, TanStack Table y Form + Zod |

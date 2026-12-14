@@ -21,7 +21,7 @@ Prototipo navegable: canvas «Tracker — prototipo unificado» (claude.ai). Las
 | Quién la usa | Centro de monitoreo (admin) y clientes en lectura (`lector`) | Cliente que captura (`editor`) y admin |
 | Frontend | `src/index.html` de ~25,600 líneas (Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF) | `src/index.html` de ~7,700 líneas |
 | Backend | PHP con ~25 endpoints sueltos (`src/despachos`, `src/seguimiento`, `src/informe`, `src/api/viajes.php`…) | PHP: `api/viajes.php` (~4,300 líneas) y `api/planificador.php` con `?action=` |
-| Base | MariaDB 11.8.6 en Hostinger compartido (`u558294948_main`): `viajes`, `viaje_tramos`, `unidades`, `clientes`, `usuarios`, `despachos`, `seguimiento_despacho`, `viaje_incidencias`, `tramos_catalogo`, `notificaciones`… | **La misma base**, más la tabla `operadores` |
+| Base | MariaDB 12.3.4 en Hostinger compartido (`u558294948_bitacora_dev` (el nombre dice dev, pero es la que usan las apps: confirmado por el humano el 2026-12-14)): `viajes`, `viaje_tramos`, `unidades`, `clientes`, `usuarios`, `despachos`, `seguimiento_despacho`, `viaje_incidencias`, `tramos_catalogo`, `notificaciones`… | **La misma base**, más la tabla `operadores` |
 | Despliegue | Docker en Dokploy | Guías para Hostinger |
 | Runtime | PHP 8.2.35 + Apache | PHP 8.2.35 + Apache |
 

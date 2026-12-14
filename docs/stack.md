@@ -23,11 +23,11 @@ tags: [harness, stack]
 - **Equipo:** pocas personas con experiencia en PHP y JavaScript sin framework **(supuesto)**. El trabajo se apoya en agentes de IA con este harness.
 - **Restricciones:**
   - Producción sigue funcionando durante toda la migración.
-  - La base de producción es MariaDB 11.8.6 en Hostinger compartido, sin binlog.
+  - La base de producción es MariaDB 12.3.4 en Hostinger compartido, sin binlog: `u558294948_bitacora_dev` (el nombre dice dev, pero es la que usan las apps: confirmado por el humano el 2026-12-14). Su volcado de ese día (estructura y datos reales; no se guarda en el repo) se analizó en `progress/explore_dump-bitacora-dev.md`. Antes se creía que era `u558294948_main` con 11.8.6.
   - El mapa depende del proveedor GPS.
   - Despliegue en Dokploy.
 - **Migración:**
-  - **De:** PHP 8.2 (Apache, mysqli) + JavaScript sin framework en un solo `index.html` (Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF) + MariaDB 11.8.
+  - **De:** PHP 8.2 (Apache, mysqli) + JavaScript sin framework en un solo `index.html` (Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF) + MariaDB 12.3.
   - **A:** Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL 18 con PostGIS.
   - **Motivo:** una sola API con la regla de oro aplicada en un lugar; quitar la lógica duplicada; seguridad (sesión httpOnly, CORS con lista blanca, RLS); mapa y ETA (PostGIS); tiempo real (SSE).
   - **Queda fuera:** reescribir la lógica de negocio con otras reglas. Primero paridad, después lo nuevo.
@@ -42,7 +42,7 @@ tags: [harness, stack]
 | Pieza | Bitácora (`legacy/bitacora` @ `e642ebd`) | Planificador (`legacy/planificador` @ `9589aa6`) |
 |---|---|---|
 | Runtime | PHP 8.2.35 + Apache (`php:8.2.35-apache`) | PHP 8.2.35 + Apache |
-| Datos | mysqli contra MariaDB 11.8.6 | mysqli contra la misma base |
+| Datos | mysqli contra MariaDB 12.3.4 | mysqli contra la misma base |
 | Frontend | `src/index.html` (unas 25,600 líneas), Tailwind CDN, Chart.js, dayjs, SheetJS, jsPDF | `src/index.html` (unas 7,700 líneas) |
 | Integraciones | Google Sheets (respaldo), webhooks de Make, Sentry | Google Sheets |
 | Despliegue | Docker en Dokploy | guías para Hostinger |
@@ -104,7 +104,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Errores y trazas | `tracing` + `tracing-subscriber` (feature `env-filter`) + `sentry` / `@sentry/react` | 0.1.44 · 0.3.23 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora; `tracing-subscriber` imprime las trazas según `RUST_LOG` |
 | Excel (Fase de importar) | `calamine` | 0.40.0 | leer la programación en Excel en el servidor |
 | Base de datos | PostgreSQL + PostGIS | 18 + 3.7 (`postgis/postgis:18-3.7`) | `timestamptz`, RLS, índices parciales, geografía. Se elige 18 sobre 19 (ya publicada) por un año más de parches; soporte hasta nov-2030 |
-| Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`, igual a producción) | seed legacy para paridad e importador |
+| Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`). Producción corre 12.3.4: el análisis del volcado no encontró nada que cambie para el importador ni para cargarlo en 11.8.6; igualar la imagen va con la alineación del esquema a producción | seed legacy para paridad e importador |
 | Gestor de paquetes | pnpm, con Node 26.14.0 (`.nvmrc`) | 12.26.0 (`packageManager` en el `package.json` de la raíz, que es el workspace con `web`) | regla del harness |
 | Web | React + Vite | 19.3.1 · 8.4.2 | ecosistema de mapa, tablas y formularios; skills revisadas en el harness |
 | Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 (plugin 1.170.1) · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan. El plugin no publicó una 1.171.0: la 1.170.1 es la última y declara `@tanstack/react-router ^1.171.0` |
