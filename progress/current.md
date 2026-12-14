@@ -14,6 +14,23 @@ agentes lanzados: —
 estado: sin sesión activa
 ```
 
+## Sesión activa (2026-12-13)
+
+```
+feature: migracion-importador
+id: 2
+rama: feat/migracion-importador
+inicio: 2026-12-13
+plan:
+  - implementer: TDD en el orden de specs/migracion-importador/tasks.md (R1–R25) + entregables de línea base
+  - reviewer: ./init.sh independiente y veredicto en progress/review_migracion-importador.md
+estado: in_progress
+bloqueos: — (volcado de estructura de producción: si llega antes de terminar, solo se alinea lo que impida importar)
+spec_author: done (aprobada por el humano en el chat el 2026-12-13, con las 4 recomendaciones)
+implementer: en curso → progress/impl_migracion-importador.md
+reviewer: pendiente
+```
+
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_

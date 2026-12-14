@@ -25,7 +25,7 @@
   {
     "id": 2,
     "name": "migracion-importador",
-    "status": "pending",
+    "status": "in_progress",
     "priority": "P1",
     "description": "Importador MariaDB → PostgreSQL repetible y validado: modo completo (desarrollo, pruebas, corte) e incremental (convivencia de lectura).",
     "acceptance_criteria": [
