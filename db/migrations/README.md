@@ -108,7 +108,8 @@ El PHP usa estas tablas y columnas, y `01_schema.sql` no las tiene. Ningún repo
 tiene su DDL (salvo las 4 `planificador_*`, que el PHP crea con `ALTER TABLE`
 al vuelo), así que tipo y `DEFAULT` se deducen del código
 (`progress/explore_migracion-preparacion.md`). La estructura de producción
-manda sobre esta tabla: lo que cambió está en la `0003` (abajo).
+(`db/dev/produccion/estructura.sql`) manda sobre esta tabla: lo que cambió está
+en la `0003` (abajo).
 
 | Diferencia                                      | PostgreSQL                                                                                                   | Origen en el PHP                                                                                                                                                | Decisión                                                                             |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

@@ -474,18 +474,19 @@ fn r3_los_fixtures_de_esta_feature_solo_usan_correos_de_example_com_o_local() {
     for ruta in FIXTURES {
         let texto = std::fs::read_to_string(raiz().join(ruta))
             .unwrap_or_else(|_| panic!("falta el fixture {ruta}"));
-        vistos += correos(&texto).len();
-        ajenos.extend(
-            correos(&texto)
-                .into_iter()
-                .filter(|c| !correo_permitido(c))
-                .map(|c| format!("{ruta}: {c}")),
-        );
+        for (numero, linea) in texto.lines().enumerate() {
+            let encontrados = correos(linea);
+            vistos += encontrados.len();
+            // Solo archivo y línea: el fallo no debe mostrar el correo (R3).
+            if encontrados.iter().any(|c| !correo_permitido(c)) {
+                ajenos.push(format!("{ruta}:{}", numero + 1));
+            }
+        }
     }
     assert!(vistos >= 2, "no encontró los correos del volcado sintético");
     assert!(
         ajenos.is_empty(),
-        "correos fuera de example.com y .local:\n{}",
+        "correos fuera de example.com y .local en:\n{}",
         ajenos.join("\n")
     );
 }
