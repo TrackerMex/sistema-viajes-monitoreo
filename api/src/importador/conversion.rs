@@ -315,6 +315,43 @@ fn decimal_cabe(texto: &str, precision: Option<u32>, escala: Option<u32>) -> boo
         && decimales_utiles <= escala as usize
 }
 
+/// R12 de migracion-esquema-produccion: el límite que rebasa una fecha u
+/// hora ya convertida (`YYYY-MM-DD`, o `YYYY-MM-DD HH:MM:SS[.ffffff]` con
+/// [`DESFASE_ORIGEN`]), o `None` si es plausible. Los límites, en `-06:00`:
+/// - antes del `2000-01-01 00:00:00`: `anterior_a_2000`;
+/// - después del 31 de diciembre a las `23:59:59` del año siguiente al de la
+///   marca del origen: `posterior_a_<ese año>`.
+///
+/// Con el año de 4 cifras de [`fecha_valida`], comparar el texto es comparar
+/// el instante.
+pub fn fecha_implausible(valor: &str, anio_marca: i32) -> Option<String> {
+    let local = valor.strip_suffix(DESFASE_ORIGEN).unwrap_or(valor);
+    let anio_limite = anio_marca + 1;
+    let (minimo, maximo) = if local.len() == 10 {
+        ("2000-01-01".to_owned(), format!("{anio_limite:04}-12-31"))
+    } else {
+        (
+            "2000-01-01 00:00:00".to_owned(),
+            format!("{anio_limite:04}-12-31 23:59:59"),
+        )
+    };
+    if local < minimo.as_str() {
+        Some("anterior_a_2000".to_owned())
+    } else if local > maximo.as_str() {
+        Some(format!("posterior_a_{anio_limite}"))
+    } else {
+        None
+    }
+}
+
+/// El «nunca» del PHP en `tramos_catalogo.ultima_vez_usada`
+/// (`GREATEST(…, '1970-01-01')`), ya convertido: no se observa (R12).
+pub const CENTINELA_NUNCA: (&str, &str, &str) = (
+    "tramos_catalogo",
+    "ultima_vez_usada",
+    "1970-01-01 00:00:00-06:00",
+);
+
 /// `YYYY-MM-DD` válido en el calendario (año 1 o posterior), o `None` para
 /// las fechas cero (`0000-00-00`) o inválidas (`2026-00-15`, `2026-02-30`).
 pub fn fecha_valida(texto: &str) -> Option<&str> {

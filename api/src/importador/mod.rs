@@ -37,9 +37,9 @@ use sqlx::{AssertSqlSafe, Connection, MySqlConnection, PgConnection, Row};
 use catalogo::Estrategia;
 use conversion::{Regla, Salida, TipoDestino};
 use destino::{AlBorrar, ForaneaPg};
-use plan::{Plan, TablaPlan};
+use plan::{ColumnaPlan, Plan, TablaPlan};
 pub use reporte::Reporte;
-use reporte::{Clave, Correccion, Problema, TipoProblema};
+use reporte::{Clave, Correccion, Observacion, Problema, TipoProblema};
 
 /// Clave de `pg_try_advisory_xact_lock` que impide dos corridas a la vez
 /// contra la misma base PostgreSQL (R24): «tracker1» en ASCII.
@@ -732,6 +732,12 @@ async fn cargar_paso(
         })
         .collect();
     let omitidas = huerfanas.omitidas.get(&tabla.nombre);
+    // R12: el año de la marca fija el límite de arriba de una fecha plausible.
+    let anio_marca: Option<i32> = rep
+        .marca_origen
+        .as_deref()
+        .and_then(|m| m.get(..4))
+        .and_then(|a| a.parse().ok());
 
     let mut cursor: Option<Vec<String>> = None;
     loop {
@@ -784,7 +790,12 @@ async fn cargar_paso(
                     });
                 }
                 match conversion::convertir(valor, &columna.tipo, columna.nula) {
-                    Salida::Valor(valor) => convertida.push(valor),
+                    Salida::Valor(valor) => {
+                        if let (Some(texto), Some(anio)) = (valor.as_deref(), anio_marca) {
+                            observar_fecha(rep, tabla, columna, &valores_clave, texto, anio);
+                        }
+                        convertida.push(valor);
+                    }
                     Salida::Corregido { valor, regla } => {
                         rep.correcciones.push(Correccion {
                             tabla: tabla.nombre.clone(),
@@ -822,6 +833,32 @@ async fn cargar_paso(
         if filas.len() < TAMANO_LOTE {
             return Ok(());
         }
+    }
+}
+
+/// R12 de migracion-esquema-produccion: anota una fecha u hora implausible
+/// que se copia tal cual, salvo el «nunca» del PHP.
+fn observar_fecha(
+    rep: &mut Reporte,
+    tabla: &TablaPlan,
+    columna: &ColumnaPlan,
+    valores_clave: &[String],
+    valor: &str,
+    anio_marca: i32,
+) {
+    if !matches!(columna.tipo, TipoDestino::Fecha | TipoDestino::Instante)
+        || (tabla.nombre.as_str(), columna.nombre.as_str(), valor) == conversion::CENTINELA_NUNCA
+    {
+        return;
+    }
+    if let Some(limite) = conversion::fecha_implausible(valor, anio_marca) {
+        rep.observaciones.push(Observacion {
+            tabla: tabla.nombre.clone(),
+            columna: columna.nombre.clone(),
+            clave: clave(&tabla.primaria, valores_clave),
+            tipo: "fecha_implausible",
+            limite,
+        });
     }
 }
 
@@ -904,6 +941,7 @@ async fn recargar(
     // Las omisiones no salen de la lectura, sino de todo el snapshot: quedan.
     rep.correcciones
         .retain(|c| c.tabla != tabla.nombre || c.regla == Regla::HuerfanaOmitida);
+    rep.observaciones.retain(|o| o.tabla != tabla.nombre);
     cargar_paso(maria, tx, tabla, None, huerfanas, rep, s).await?;
     buscar_duplicados(tx, tabla, false, rep, s).await?;
     exigir_sin_problemas(rep)?;

@@ -32,6 +32,21 @@ pub struct Reporte {
     pub esquema: Vec<AvisoEsquema>,
     pub correcciones: Vec<Correccion>,
     pub problemas: Vec<Problema>,
+    /// Valores que se copian tal cual, pero conviene mirar (R12 de
+    /// migracion-esquema-produccion). No cambian el código ni la huella.
+    pub observaciones: Vec<Observacion>,
+}
+
+/// Una fecha u hora fuera de los límites plausibles, sin su valor (R15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Observacion {
+    pub tabla: String,
+    pub columna: String,
+    pub clave: Clave,
+    /// Siempre `fecha_implausible`, por ahora.
+    pub tipo: &'static str,
+    /// `anterior_a_2000` o `posterior_a_<año>`.
+    pub limite: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -152,6 +167,7 @@ impl Reporte {
             esquema: Vec::new(),
             correcciones: Vec::new(),
             problemas: Vec::new(),
+            observaciones: Vec::new(),
         }
     }
 
@@ -192,6 +208,14 @@ impl Reporte {
                 .into_iter()
                 .map(|((tabla, columna, tipo), n)| {
                     serde_json::json!({ "tabla": tabla, "columna": columna, "tipo": tipo, "filas": n })
+                })
+                .collect::<Vec<_>>(),
+            "observaciones": conteo_observaciones(&self.observaciones)
+                .into_iter()
+                .map(|((tabla, columna, tipo, limite), n)| {
+                    serde_json::json!({
+                        "tabla": tabla, "columna": columna, "tipo": tipo, "limite": limite, "filas": n
+                    })
                 })
                 .collect::<Vec<_>>(),
         })
@@ -253,6 +277,12 @@ impl Reporte {
             let columna = columna.map(|c| format!(".{c}")).unwrap_or_default();
             let _ = writeln!(salida, "problema: {tabla}{columna} {tipo}: {n} casos");
         }
+        for ((tabla, columna, tipo, limite), n) in conteo_observaciones(&self.observaciones) {
+            let _ = writeln!(
+                salida,
+                "observación: {tabla}.{columna} {tipo} {limite}: {n} filas"
+            );
+        }
         let _ = writeln!(
             salida,
             "resultado: código {} — {}",
@@ -267,6 +297,18 @@ fn conteo_correcciones(lista: &[Correccion]) -> BTreeMap<(String, String, Regla)
     for c in lista {
         *conteo
             .entry((c.tabla.clone(), c.columna.clone(), c.regla))
+            .or_insert(0) += 1;
+    }
+    conteo
+}
+
+type GrupoObservacion = (String, String, &'static str, String);
+
+fn conteo_observaciones(lista: &[Observacion]) -> BTreeMap<GrupoObservacion, usize> {
+    let mut conteo = BTreeMap::new();
+    for o in lista {
+        *conteo
+            .entry((o.tabla.clone(), o.columna.clone(), o.tipo, o.limite.clone()))
             .or_insert(0) += 1;
     }
     conteo

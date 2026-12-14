@@ -11,6 +11,7 @@ use comun::importador::{correr, correr_bien, filas};
 use comun::maria::{self, BaseMaria};
 use sqlx::PgPool;
 use tracker_api::importador::Modo;
+use tracker_api::importador::conversion::fecha_implausible;
 use tracker_api::importador::reporte::{Reporte, TipoAviso};
 
 // ── R9 ──────────────────────────────────────────────────────────────────
@@ -413,6 +414,152 @@ async fn r11_una_unica_de_expresion_bloquea_antes_de_leer_filas(pool: PgPool) {
         assert!(reporte.problemas.is_empty(), "{modo:?}: leyó filas");
         assert_eq!(filas(&pool, "clientes").await, 0, "{modo:?}");
     }
+}
+
+// ── R12 ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn r12_los_limites_de_una_fecha_plausible() {
+    // (valor ya convertido, límite que rebasa con la marca en 2026)
+    let casos = [
+        ("1999-12-31", Some("anterior_a_2000")),
+        ("2000-01-01", None),
+        ("0201-05-04", Some("anterior_a_2000")),
+        ("1999-12-31 23:59:59-06:00", Some("anterior_a_2000")),
+        ("1999-12-31 23:59:59.999999-06:00", Some("anterior_a_2000")),
+        ("2000-01-01 00:00:00-06:00", None),
+        ("1970-01-01 00:00:00-06:00", Some("anterior_a_2000")),
+        ("2026-12-14 10:00:00-06:00", None),
+        ("2027-12-31", None),
+        ("2027-12-31 23:59:59-06:00", None),
+        ("2027-12-31 23:59:59.500000-06:00", Some("posterior_a_2027")),
+        ("2028-01-01", Some("posterior_a_2027")),
+        ("2028-01-01 00:00:00-06:00", Some("posterior_a_2027")),
+        ("2207-03-01 08:00:00-06:00", Some("posterior_a_2027")),
+    ];
+    for (valor, limite) in casos {
+        assert_eq!(fecha_implausible(valor, 2026).as_deref(), limite, "{valor}");
+    }
+    // El límite de arriba sigue a la marca.
+    assert_eq!(fecha_implausible("2028-01-01", 2027).as_deref(), None);
+}
+
+/// Fechas fuera de los límites, sin tocar el resto:
+/// - el viaje 3 empieza en 1999 y tiene un `updated_at` viejo, fuera de la
+///   ventana del incremental;
+/// - el tramo 3 tiene una cita en 2099;
+/// - el tramo de catálogo 1 tiene el «nunca» del PHP (1970-01-01), que no se
+///   observa, y el 2 un día después, que sí.
+const FECHAS_IMPLAUSIBLES: &str = "\
+    INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio, updated_at) \
+         VALUES (3, 1, 1, 'F-3', '1999-12-31', '2020-01-01 00:00:00'); \
+    INSERT INTO viaje_tramos (id, viaje_id, tramo_numero, cita_carga) \
+         VALUES (3, 1, 2, '2099-01-01 10:00:00'); \
+    INSERT INTO tramos_catalogo (id, cliente_id, etiqueta, ultima_vez_usada) \
+         VALUES (1, 1, 'Nunca', '1970-01-01 00:00:00'), (2, 1, 'Casi nunca', '1970-01-02 00:00:00');";
+
+/// (tabla, columna, clave, tipo, límite) de cada observación, en orden.
+fn observaciones(reporte: &Reporte) -> Vec<(String, String, String, String, String)> {
+    let json = serde_json::to_value(reporte).unwrap();
+    let mut lista: Vec<_> = json["observaciones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| {
+            (
+                o["tabla"].as_str().unwrap().to_owned(),
+                o["columna"].as_str().unwrap().to_owned(),
+                o["clave"].to_string(),
+                o["tipo"].as_str().unwrap().to_owned(),
+                o["limite"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    lista.sort();
+    lista
+}
+
+fn observacion(
+    tabla: &str,
+    columna: &str,
+    clave: &str,
+    limite: &str,
+) -> (String, String, String, String, String) {
+    (
+        tabla.to_owned(),
+        columna.to_owned(),
+        clave.to_owned(),
+        "fecha_implausible".to_owned(),
+        limite.to_owned(),
+    )
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_una_fecha_implausible_se_copia_tal_cual_y_se_observa(pool: PgPool) {
+    let base = produccion_con(&format!("{BASE_PRODUCCION} {FECHAS_IMPLAUSIBLES}")).await;
+
+    let reporte = correr_bien(Modo::Completo, &pool, &base).await;
+    let anio: i32 = reporte.marca_origen.as_deref().unwrap()[..4]
+        .parse()
+        .unwrap();
+    let posterior = format!("posterior_a_{}", anio + 1);
+    assert_eq!(
+        observaciones(&reporte),
+        [
+            observacion(
+                "tramos_catalogo",
+                "ultima_vez_usada",
+                r#"{"id":"2"}"#,
+                "anterior_a_2000"
+            ),
+            observacion("viaje_tramos", "cita_carga", r#"{"id":"3"}"#, &posterior),
+            observacion("viajes", "fecha_inicio", r#"{"id":"3"}"#, "anterior_a_2000"),
+        ]
+    );
+    for t in &reporte.tablas {
+        assert_eq!(t.huella_cuadra, Some(true), "{}", t.tabla);
+    }
+    assert!(
+        reporte.correcciones.is_empty(),
+        "{:?}",
+        reporte.correcciones
+    );
+    let (inicio, cita): (String, String) = sqlx::query_as(
+        "SELECT (SELECT fecha_inicio::text FROM viajes WHERE id = 3), \
+                (SELECT to_char(cita_carga AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') \
+                   FROM viaje_tramos WHERE id = 3)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (inicio.as_str(), cita.as_str()),
+        ("1999-12-31", "2099-01-01 16:00")
+    );
+
+    // La salida estándar las cuenta; el resumen de importador_corridas solo
+    // lleva conteos, sin claves.
+    let texto = reporte.texto();
+    assert!(
+        texto.contains(
+            "observación: viajes.fecha_inicio fecha_implausible anterior_a_2000: 1 filas"
+        ),
+        "{texto}"
+    );
+    let resumen = reporte.resumen();
+    assert_eq!(resumen["observaciones"].as_array().unwrap().len(), 3);
+    assert!(
+        !resumen["observaciones"].to_string().contains("clave"),
+        "{}",
+        resumen["observaciones"]
+    );
+
+    // En incremental, solo las filas que copia la corrida: el viaje 3 queda
+    // fuera de la ventana.
+    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
+    let tablas: Vec<String> = observaciones(&reporte).into_iter().map(|o| o.0).collect();
+    assert!(!tablas.contains(&"viajes".to_owned()), "{tablas:?}");
+    assert!(tablas.contains(&"viaje_tramos".to_owned()), "{tablas:?}");
 }
 
 // ── R14 ─────────────────────────────────────────────────────────────────
