@@ -1,5 +1,5 @@
 ---
-status: proposed      # proposed | approved
+status: approved      # proposed | approved
 exposure: internal    # public (indexable, se propone SEO) | internal | unknown
 fingerprint: 207586731  # salida de: bash scripts/detect-stack --fingerprint
 mode: migration       # normal | migration (stack destino de docs/stack.md)
@@ -22,8 +22,9 @@ updated: 2026-12-13
 >
 > **Fase 2 (2026-12-13):** las 12 skills quedaron instaladas con `skills-lock`
 > (ver «Instaladas») y dependabot y `AUDIT_CMD` aplicados. Pendientes de
-> aplicar: cargo-deny, gitleaks, zizmor (pasos de CI) y archify (revisión del
-> commit a instalar). Huella recalculada con `api/` y `web/` ya creados.
+> aplicar: ninguno. cargo-deny 0.22.3, gitleaks 8.30.1 y zizmor 1.33.1 corren en
+> el job de PR (`progress/impl_herramientas-seguridad.md`). archify: revisado,
+> 53/100, pospuesto por el humano. Huella recalculada con `api/` y `web/` ya creados.
 
 ## Stack detectado
 
@@ -94,9 +95,9 @@ React + PostgreSQL): aplican diseño visual, frontend, backend y base de datos.
 | [x] | dependabot | PRs de seguridad y versiones para cargo, pnpm, GitHub Actions y Docker (hoy no hay ninguno) | `.github/dependabot.yml` |
 | [x] | AUDIT_CMD | Auditar dependencias en cada `./init.sh` | `AUDIT_CMD="bash scripts/audit-deps"` en `init.config.sh` |
 | [x] | cargo-deny | Avisos de RustSec, licencias permitidas, crates duplicados y orígenes no confiables (complementa a `cargo audit`, que ya va en CI por R14) | `api/deny.toml` y un paso en `harness.yml` |
-| [x] | gitleaks | Secretos en commits y CI (credenciales de MariaDB de producción, Dokploy, DSN de Sentry) | Paso en `harness.yml` con la acción fijada por SHA |
+| [x] | gitleaks | Secretos en commits y CI (credenciales de MariaDB de producción, Dokploy, DSN de Sentry) | Paso en `harness.yml`: binario 8.30.1 bajado de su release y ejecutado solo si coincide su sha256 (la acción oficial pide licencia en organizaciones); `.gitleaks.toml` añade reglas para contraseñas en URL de MariaDB/PostgreSQL y DSN de Sentry, y solo permite las credenciales de desarrollo de compose |
 | [x] | zizmor | Análisis estático de los workflows de GitHub Actions | Paso en `harness.yml` |
-| [x] | archify | Diagramas del proyecto para personas (`graphify` ya está instalado) | `skills-lock install archify …`; `docs/maps/` |
+| [ ] | archify | Diagramas del proyecto para personas (`graphify` ya está instalado) | **Pospuesta por el humano (2026-12-13)** tras la revisión: 53/100 (`progress/archify_revision.md`, commit v3.3.5 `9045d28`) |
 
 ## Para desinstalar
 
@@ -179,4 +180,5 @@ En la revisión (no las rechazó el humano):
 | `semgrep/skills@semgrep` y `@code-security` | Captura cualquier petición de revisión (choca con `reviewer`), requiere CLI o MCP externo, licencia no OSI; `code-security` con Socket `warn` | 2026-12-11 |
 | `anthropics/skills@webapp-testing` | Socket y Snyk `warn`; scripts de Playwright en Python, no la suite TS | 2026-12-11 |
 | `docker/skills@docker-compose-patterns` | Snyk `warn`; no compensa el cupo | 2026-12-11 |
+| archify (herramienta, `tt-a1i/archify@9045d28`) | Pospuesta por el humano: 53/100 (O0 A8 I20 E10 M10 Aj5), código minificado de terceros y Gen Agent Trust Hub `warn`. Revisión reutilizable en `progress/archify_revision.md` | 2026-12-13 |
 | Otras por solapamiento o menor puntuación | Ver `progress/skills_candidatas.md` §Rechazadas | 2026-12-11 |
