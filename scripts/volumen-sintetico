@@ -13,6 +13,8 @@
 #   --crear               borra y vuelve a crear la base con 01_schema.sql,
 #                         02_seed.sql y las columnas del Planificador, y le da
 #                         todos los permisos sobre ella al usuario bitacora
+#   --imprimir            no ejecuta nada: imprime el SQL que ejecutaría, para
+#                         pasarlo a mano (docker compose cp y exec … SOURCE)
 #   --dias N              días con viajes, hasta la fecha ancla [730]
 #   --viajes-dia N        viajes por día [100]
 #   --viajes-pico N       viajes del día pico, que es el día ancla [250]
@@ -38,6 +40,7 @@ plantilla="$raiz/db/dev/volumen/generar.sql"
 
 base="bitacora_volumen"
 crear=0
+imprimir=0
 dias=730
 viajes_dia=100
 viajes_pico=250
@@ -66,6 +69,7 @@ while (($# > 0)); do
   case "$1" in
     --base) base="${2:-}"; shift 2 ;;
     --crear) crear=1; shift ;;
+    --imprimir) imprimir=1; shift ;;
     --dias) dias="${2:-}"; shift 2 ;;
     --viajes-dia) viajes_dia="${2:-}"; shift 2 ;;
     --viajes-pico) viajes_pico="${2:-}"; shift 2 ;;
@@ -100,34 +104,45 @@ total_unidades=$((clientes * unidades))
 # contenedor, no de este script). El SQL llega por la entrada estándar.
 mariadb_root() {
   docker compose -f "$raiz/compose.dev.yml" exec -T legacy-db \
-    sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --default-character-set=utf8mb4 "$@"' _ "$@"
+    sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --default-character-set=utf8mb4'
 }
 
-if ((crear)); then
-  echo "→ Creando la base $base con el esquema, el seed y las columnas del Planificador"
-  mariadb_root <<SQL
+# Todo el SQL de la corrida: la base (con --crear) y el volumen.
+sql() {
+  if ((crear)); then
+    cat <<SQL
 DROP DATABASE IF EXISTS \`$base\`;
 CREATE DATABASE \`$base\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 GRANT ALL PRIVILEGES ON \`$base\`.* TO 'bitacora'@'%';
+USE \`$base\`;
 SQL
-  cat "$raiz/legacy/bitacora/docker/db/01_schema.sql" \
-    "$raiz/legacy/bitacora/docker/db/02_seed.sql" \
-    "$raiz/api/tests/fixtures/importador/planificador.sql" | mariadb_root "$base"
+    cat "$raiz/legacy/bitacora/docker/db/01_schema.sql" \
+      "$raiz/legacy/bitacora/docker/db/02_seed.sql" \
+      "$raiz/api/tests/fixtures/importador/planificador.sql"
+  else
+    echo "USE \`$base\`;"
+  fi
+  sed -e "s/{{DIAS}}/$dias/g" \
+    -e "s/{{VIAJES_DIA}}/$viajes_dia/g" \
+    -e "s/{{TRAMOS}}/$tramos/g" \
+    -e "s/{{CLIENTES}}/$clientes/g" \
+    -e "s/{{UNIDADES_CLIENTE}}/$unidades/g" \
+    -e "s/{{USUARIOS}}/$usuarios/g" \
+    -e "s/{{ANCLA}}/$ancla/g" \
+    -e "s/{{TOTAL_VIAJES}}/$total_viajes/g" \
+    -e "s/{{TOTAL_TRAMOS}}/$total_tramos/g" \
+    -e "s/{{TOTAL_UNIDADES}}/$total_unidades/g" \
+    "$plantilla"
+}
+
+if ((imprimir)); then
+  sql
+  exit 0
 fi
 
-echo "→ Generando en $base: $dias días, $viajes_dia viajes por día, $viajes_pico el $ancla," \
-  "$tramos tramos por viaje, $clientes clientes, $unidades unidades por cliente, $usuarios usuarios"
+echo "→ Generando en $base$( ((crear)) && echo " (base nueva con el esquema, el seed y las columnas del Planificador)"):" \
+  "$dias días, $viajes_dia viajes por día, $viajes_pico el $ancla, $tramos tramos por viaje," \
+  "$clientes clientes, $unidades unidades por cliente, $usuarios usuarios"
 inicio=$SECONDS
-sed -e "s/{{DIAS}}/$dias/g" \
-  -e "s/{{VIAJES_DIA}}/$viajes_dia/g" \
-  -e "s/{{TRAMOS}}/$tramos/g" \
-  -e "s/{{CLIENTES}}/$clientes/g" \
-  -e "s/{{UNIDADES_CLIENTE}}/$unidades/g" \
-  -e "s/{{USUARIOS}}/$usuarios/g" \
-  -e "s/{{ANCLA}}/$ancla/g" \
-  -e "s/{{TOTAL_VIAJES}}/$total_viajes/g" \
-  -e "s/{{TOTAL_TRAMOS}}/$total_tramos/g" \
-  -e "s/{{TOTAL_UNIDADES}}/$total_unidades/g" \
-  "$plantilla" | mariadb_root "$base"
-
+sql | mariadb_root
 echo "OK $total_viajes viajes, $total_tramos tramos y despachos en $base ($((SECONDS - inicio)) s)"

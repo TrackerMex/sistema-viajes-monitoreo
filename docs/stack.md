@@ -188,12 +188,13 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 
 | Métrica | Línea base (peso en `migracion-preparacion`; latencia y memoria en `migracion-importador`) | Al terminar |
 |---|---|---|
-| Latencia p95 del listado de viajes del día | sin medir: ver nota 2 | |
-| Latencia p95 del detalle de viaje | sin medir: ver nota 2 | |
+| Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | |
+| Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | |
 | Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | |
-| Memoria en reposo del servidor | sin medir: ver nota 2 | |
+| Memoria en reposo del servidor | Bitácora 24.5 MiB, Planificador 17.7 MiB (contenedor PHP + Apache tras 5 min sin tráfico; nota 2) | |
+| Importador con el volumen (no es del PHP: para `migracion-convivencia-lectura`) | `completo` 22.0 s y 21.6 s, pico 30 MiB; `incremental` sin cambios 10.7 s y 10.4 s, pico 27 MiB (nota 3) | |
 
-Notas de la línea base (medida el 2026-12-11 en `migracion-preparacion`):
+Notas de la línea base (peso medido el 2026-12-11 en `migracion-preparacion`; latencia, memoria e importador el 2026-12-13 en `migracion-importador`):
 
 1. **Peso del frontend.** `gzip -9` de `legacy/bitacora/src/index.html`
    (1 205 KB sin comprimir → 178 KB) y de cada script de CDN que carga
@@ -202,14 +203,48 @@ Notas de la línea base (medida el 2026-12-11 en `migracion-preparacion`):
    html2canvas 45 KB, y chartjs-plugin-datalabels más dayjs y sus plugins 11 KB.
    No incluye la fuente de Google Fonts ni el logo. Del Planificador solo se
    midió su `index.html` (327 KB → 45 KB).
-2. **Latencia p95 y memoria.** No se midieron: hace falta levantar la app PHP
-   (su `compose.dev.yml` usa el puerto 8080 de la API y su propio archivo de
-   entorno) y, sobre todo, datos con el volumen de producción: con los 4 viajes
-   del seed, el p95 no dice nada de la app real. **Decidido por el humano
-   (2026-12-11): se miden en `migracion-importador`**, con el volcado importado en las dos bases: 200
-   peticiones autenticadas a `obtener_viajes.php` (el día con más viajes) y a
-   `api/viajes.php` (detalle), p95 de `curl -w %{time_total}`, y la memoria con
-   `docker compose stats` tras 5 minutos sin tráfico.
+2. **Latencia p95 y memoria** (2026-12-13, `migracion-importador`). No se
+   pudieron medir en `migracion-preparacion` (sin app PHP levantada ni datos
+   con volumen; el humano decidió el 2026-12-11 medirlas aquí). Método:
+   - **Volumen sintético** (pregunta 1 de la spec: no sale nada de
+     producción), con `bash scripts/volumen-sintetico --crear` y sus valores
+     por defecto, que son el supuesto de §1 mientras no lleguen los números de
+     `db/dev/volumen/conteos-produccion.sql`: 730 días hasta el 2026-12-11,
+     100 viajes por día, 250 el día pico (el 2026-12-11), 3 tramos por viaje,
+     40 clientes con 25 unidades cada uno y 60 usuarios. Con el seed, la base
+     `bitacora_volumen` quedó con 73 154 viajes, 219 461 tramos y despachos,
+     73 151 seguimientos, 7 316 incidencias, 1 003 unidades, 42 clientes y
+     63 usuarios; el día pico tiene 251 viajes.
+   - **Apps**: `legacy/bitacora` y `legacy/planificador` con sus Dockerfile
+     sin cambios (`php:8.2.35-apache`), levantadas con
+     `compose.linea-base.yml` sobre `legacy-db` (MariaDB 11.8.6) en la misma
+     máquina: AMD Ryzen 5 7535U (12 hilos), 22 GiB de RAM, Debian 13.
+   - **Latencia**: `scripts/linea-base-php medir --dia 2026-12-11`, desde el
+     servicio `medidor` (red del host). Inicia sesión como el admin del seed,
+     hace una petición de calentamiento a cada endpoint y luego 200
+     peticiones secuenciales a cada uno, cada una con su `curl -w
+     %{time_total}`; p50 y p95 por rango más cercano. Todas respondieron 200
+     con `success`/`ok`. Listado: lo que pide la pantalla de viajes del admin
+     (`obtener_viajes.php?fecha_desde=2026-12-11&fecha_hasta=2026-12-11&con_tramos=1&incluir_resumen=1&limit=50&offset=0`).
+     Detalle: `api/viajes.php?action=obtener&viaje_id=…` del Planificador
+     (el `api/viajes.php` de Bitácora no tiene detalle) con 200 viajes
+     distintos del día pico, uno por petición.
+   - **Memoria**: `docker compose stats --no-stream` de cada contenedor
+     después de 5 minutos sin tráfico.
+   - Es una cota optimista frente a producción (Hostinger, red de por medio,
+     datos reales con textos más largos): sirve para comparar con la app
+     nueva medida igual, sobre el mismo volumen («Al terminar»), que se
+     regenera idéntico con los mismos parámetros.
+3. **Importador** (2026-12-13). `cargo run --release --manifest-path
+   api/Cargo.toml --example medir_importador -- <modo>` (o `bash
+   scripts/linea-base-php importador`), de `bitacora_volumen` a la base
+   `tracker_volumen` del PostgreSQL de `compose.dev.yml`, en la misma
+   máquina; dos corridas de cada modo. Duración de pared de la corrida
+   completa (snapshot, carga, verificación por huellas y confirmación) y
+   memoria máxima del proceso (`VmHWM`). El `incremental` sin cambios tarda
+   la mitad que el `completo` porque las 17 tablas sin `updated_at` utilizable
+   (entre ellas `despachos`, con 219 461 filas) se recargan siempre y todas
+   las tablas se verifican con su huella.
 
 ### 6.4 Fases
 

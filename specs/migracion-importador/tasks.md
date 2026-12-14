@@ -175,13 +175,13 @@ tags: [harness, spec]
 
 ## R25 — Volumen sintético determinista e importable
 
-- [ ] (1) Escribir test que falla para R25
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R25
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## Entregables (sin R-id, los revisa el reviewer)
 
-- [ ] `db/dev/volumen/conteos-produccion.sql` (solo agregados)
-- [ ] `compose.linea-base.yml` y `scripts/linea-base-php`
-- [ ] Línea base del PHP (p50 y p95 de listado y detalle; memoria en reposo) y duración y memoria del importador con el volumen, en `docs/stack.md` §6.3
-- [ ] `docs/conventions.md`, `.env.example`, `docs/security.md`, `db/migrations/README.md`, `docs/stack.md` §5 y `AGENTS.md` §9.4 al día
+- [x] `db/dev/volumen/conteos-produccion.sql` (solo agregados)
+- [x] `compose.linea-base.yml` y `scripts/linea-base-php`
+- [x] Línea base del PHP (p50 y p95 de listado y detalle; memoria en reposo) y duración y memoria del importador con el volumen, en `docs/stack.md` §6.3
+- [x] `docs/conventions.md`, `.env.example`, `docs/security.md`, `db/migrations/README.md`, `docs/stack.md` §5 y `AGENTS.md` §9.4 al día

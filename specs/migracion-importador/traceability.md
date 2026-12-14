@@ -32,7 +32,7 @@ tags: [harness, spec]
 | R22 | `api/tests/importador_modos.rs::r22_cada_corrida_queda_registrada_y_solo_las_correctas_llevan_marca` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
 | R23 | `api/tests/importador_modos.rs::r23_dos_corridas_seguidas_sin_cambios_dejan_lo_mismo` | `baad660` test(migracion-importador): incremental con ventana y recarga, registro de corridas e idempotencia (R20,R21,R22,R23) |
 | R24 | `api/tests/importador_cli.rs::r24_con_otra_corrida_en_curso_termina_con_4_sin_tocar_nada` | `c90c300` feat(migracion-importador): subcomando importar con configuración, errores sin secretos y bloqueo (R1,R2,R3,R24) |
-| R25 | pendiente | pendiente |
+| R25 | `api/tests/importador_volumen.rs::r25_el_volumen_tiene_las_filas_pedidas_es_determinista_e_importable` | `0338e9d` feat(migracion-importador): volumen sintético determinista para la línea base (R25) |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(migracion-importador): <desc> (R1,R2)`.

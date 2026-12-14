@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# linea-base-php — Mide la línea base del PHP (docs/stack.md §6.3, nota 2;
+# specs/migracion-importador): latencia p50 y p95 del listado de viajes de
+# Bitácora y del detalle de viaje del Planificador, y la memoria en reposo de
+# cada contenedor.
+#
+# Uso:
+#   scripts/linea-base-php [opciones]              todo, desde la máquina
+#   scripts/linea-base-php medir --dia AAAA-MM-DD  solo las latencias
+#   scripts/linea-base-php importador              duración y memoria del
+#                                                  importador con el volumen
+#
+# Antes (ver compose.linea-base.yml):
+#   bash scripts/volumen-sintetico --crear
+#   docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador
+#
+# Sin subcomando, desde la máquina (necesita curl y docker compose):
+#   1. Elige el día con más viajes de la base con una consulta a legacy-db.
+#   2. `medir` con ese día.
+#   3. Espera --espera segundos sin tráfico y toma
+#      `docker compose stats --no-stream` de bitacora y planificador.
+#   4. Imprime el bloque para docs/stack.md §6.3.
+#
+# `medir` solo necesita bash y curl, así que también corre en el servicio
+# medidor de compose.linea-base.yml (red del host), sin curl en la máquina:
+#   1. Inicia sesión en src/usuarios/login.php con el admin del seed.
+#   2. Toma hasta --peticiones viajes distintos del día del listado.
+#   3. Hace --peticiones peticiones secuenciales a cada endpoint, mide
+#      `curl -w %{time_total}` y calcula p50 y p95 (rango más cercano).
+#   Falla si alguna respuesta no es 200 o no trae success/ok: entonces no hay
+#   números que publicar.
+#
+# `importador` corre `cargo run --release --example medir_importador` con
+# `completo` y luego con `incremental` (sin cambios entre ambas) desde la base
+# --base hacia la base PostgreSQL tracker_volumen de compose.dev.yml.
+#
+# Opciones:
+#   --base NOMBRE          base de legacy-db con el volumen [bitacora_volumen]
+#   --dia AAAA-MM-DD       día del listado (sin subcomando: el de más viajes)
+#   --peticiones N         peticiones por endpoint [200]
+#   --espera SEGUNDOS      reposo antes de medir la memoria [300]
+#   --bitacora URL         [http://127.0.0.1:8081]
+#   --planificador URL     [http://127.0.0.1:8082]
+#   --usuario CORREO       [admin@bitacora.local]
+#   --clave CLAVE          [admin123, la de desarrollo del seed]
+set -euo pipefail
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+subcomando="todo"
+base="bitacora_volumen"
+dia=""
+peticiones=200
+espera=300
+bitacora="http://127.0.0.1:8081"
+planificador="http://127.0.0.1:8082"
+usuario="admin@bitacora.local"
+clave="admin123"
+
+uso() {
+  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+}
+
+falla() {
+  echo "linea-base-php: $*" >&2
+  exit 1
+}
+
+case "${1:-}" in
+  medir | importador)
+    subcomando="$1"
+    shift
+    ;;
+esac
+
+while (($# > 0)); do
+  case "$1" in
+    --base) base="${2:-}"; shift 2 ;;
+    --dia) dia="${2:-}"; shift 2 ;;
+    --peticiones) peticiones="${2:-}"; shift 2 ;;
+    --espera) espera="${2:-}"; shift 2 ;;
+    --bitacora) bitacora="${2:-}"; shift 2 ;;
+    --planificador) planificador="${2:-}"; shift 2 ;;
+    --usuario) usuario="${2:-}"; shift 2 ;;
+    --clave) clave="${2:-}"; shift 2 ;;
+    -h | --help) uso; exit 0 ;;
+    *) falla "opción desconocida: $1 (ver --help)" ;;
+  esac
+done
+
+[[ "$base" =~ ^[A-Za-z0-9_]{1,64}$ ]] || falla "--base solo admite letras, dígitos y _"
+[[ -z "$dia" || "$dia" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || falla "--dia debe ser AAAA-MM-DD"
+[[ "$peticiones" =~ ^[1-9][0-9]*$ ]] || falla "--peticiones debe ser un entero mayor que 0"
+[[ "$espera" =~ ^[0-9]+$ ]] || falla "--espera debe ser un entero"
+
+compose() {
+  docker compose -f "$raiz/compose.dev.yml" -f "$raiz/compose.linea-base.yml" "$@"
+}
+
+trabajo="$(mktemp -d)"
+trap 'rm -rf "$trabajo"' EXIT
+
+# Percentil por rango más cercano, en milisegundos, de un archivo con un
+# tiempo en segundos por línea.
+percentil() {
+  local archivo="$1" q="$2"
+  sort -n "$archivo" | awk -v q="$q" '
+    { t[NR] = $1 }
+    END {
+      r = q * NR; i = int(r); if (i < r) i++; if (i < 1) i = 1
+      printf "%.0f", t[i] * 1000
+    }'
+}
+
+# Una petición: deja el cuerpo en $trabajo/cuerpo y el tiempo en el archivo
+# indicado; falla si no es 200 o el cuerpo no trae la marca de éxito.
+peticion() {
+  local url="$1" tiempos="$2" exito="$3" salida codigo tiempo
+  salida="$(curl -sS -o "$trabajo/cuerpo" -w '%{http_code} %{time_total}' \
+    -H "Authorization: Bearer $token" -H 'Accept: application/json' "$url")" ||
+    falla "no se pudo pedir $url"
+  codigo="${salida%% *}"
+  tiempo="${salida#* }"
+  [[ "$codigo" == "200" ]] || falla "$url respondió $codigo: $(head -c 300 "$trabajo/cuerpo")"
+  grep -q "$exito" "$trabajo/cuerpo" ||
+    falla "$url respondió 200 sin $exito: $(head -c 300 "$trabajo/cuerpo")"
+  echo "$tiempo" >>"$tiempos"
+}
+
+medir() {
+  [[ -n "$dia" ]] || falla "medir necesita --dia"
+
+  local cuerpo
+  cuerpo="$(printf '{"username":"%s","password":"%s"}' "$usuario" "$clave")"
+  curl -sS -o "$trabajo/login" -X POST -H 'Content-Type: application/json' \
+    --data-binary "$cuerpo" "$bitacora/src/usuarios/login.php" ||
+    falla "no se pudo iniciar sesión en $bitacora"
+  token="$(grep -o '"token":"[^"]*"' "$trabajo/login" | cut -d'"' -f4 || true)"
+  [[ -n "$token" ]] || falla "login.php no devolvió token: $(head -c 300 "$trabajo/login")"
+
+  # Lo que pide la pantalla de viajes del admin: primera página de 50, con
+  # tramos y resumen.
+  local listado="$bitacora/src/despachos/obtener_viajes.php?fecha_desde=$dia&fecha_hasta=$dia&con_tramos=1&incluir_resumen=1&limit=50&offset=0"
+  local viajes="$bitacora/src/despachos/obtener_viajes.php?fecha_desde=$dia&fecha_hasta=$dia&con_tramos=0&limit=500&offset=0"
+
+  : >"$trabajo/ids"
+  peticion "$viajes" "$trabajo/descartados" '"success":true'
+  grep -o '"viaje_id":[0-9]*' "$trabajo/cuerpo" | cut -d: -f2 | sort -nu |
+    head -n "$peticiones" >"$trabajo/ids" || true
+  local distintos
+  distintos="$(wc -l <"$trabajo/ids")"
+  ((distintos > 0)) || falla "el listado del $dia no trae viajes"
+  mapfile -t ids <"$trabajo/ids"
+
+  # Una vuelta de calentamiento a cada endpoint, fuera de la medición.
+  peticion "$listado" "$trabajo/descartados" '"success":true'
+  peticion "$planificador/src/api/viajes.php?action=obtener&viaje_id=${ids[0]}" \
+    "$trabajo/descartados" '"ok":true'
+
+  local i
+  : >"$trabajo/listado"
+  for ((i = 0; i < peticiones; i++)); do
+    peticion "$listado" "$trabajo/listado" '"success":true'
+  done
+  : >"$trabajo/detalle"
+  for ((i = 0; i < peticiones; i++)); do
+    peticion "$planificador/src/api/viajes.php?action=obtener&viaje_id=${ids[i % distintos]}" \
+      "$trabajo/detalle" '"ok":true'
+  done
+
+  echo "listado: obtener_viajes.php del $dia (página de 50 con tramos y resumen)," \
+    "$peticiones peticiones: p50 $(percentil "$trabajo/listado" 0.5) ms," \
+    "p95 $(percentil "$trabajo/listado" 0.95) ms"
+  echo "detalle: api/viajes.php?action=obtener del Planificador, $distintos viajes distintos," \
+    "$peticiones peticiones: p50 $(percentil "$trabajo/detalle" 0.5) ms," \
+    "p95 $(percentil "$trabajo/detalle" 0.95) ms"
+}
+
+mariadb_root() {
+  docker compose -f "$raiz/compose.dev.yml" exec -T legacy-db \
+    sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -B "$@"' _ "$@"
+}
+
+case "$subcomando" in
+  medir)
+    medir
+    ;;
+  importador)
+    for modo in completo incremental; do
+      cargo run --release --quiet --manifest-path "$raiz/api/Cargo.toml" \
+        --example medir_importador -- "$modo" --base "$base"
+    done
+    ;;
+  todo)
+    command -v curl >/dev/null || falla "falta curl: usa el servicio medidor (ver --help)"
+    if [[ -z "$dia" ]]; then
+      dia="$(mariadb_root "$base" -e \
+        "SELECT fecha_inicio FROM viajes GROUP BY fecha_inicio ORDER BY COUNT(*) DESC, fecha_inicio DESC LIMIT 1")"
+    fi
+    resumen="$(mariadb_root "$base" -e \
+      "SELECT CONCAT((SELECT COUNT(*) FROM viajes), ' viajes, ', (SELECT COUNT(*) FROM viaje_tramos), ' tramos, ', (SELECT COUNT(*) FROM viajes WHERE fecha_inicio = '$dia'), ' viajes el $dia')")"
+    echo "→ Volumen de $base: $resumen"
+    medicion="$(medir)"
+    echo "→ Reposo de $espera s antes de medir la memoria"
+    sleep "$espera"
+    # stats admite un solo servicio por llamada.
+    memoria="$(
+      compose stats --no-stream --format '{{.Name}} {{.MemUsage}}' bitacora
+      compose stats --no-stream --format '{{.Name}} {{.MemUsage}}' planificador
+    )"
+    cat <<BLOQUE
+
+Línea base del PHP ($(date +%F), $base: $resumen)
+- $(sed -n 1p <<<"$medicion")
+- $(sed -n 2p <<<"$medicion")
+- memoria en reposo (docker compose stats --no-stream tras $espera s sin tráfico):
+$(sed 's/^/    /' <<<"$memoria")
+BLOQUE
+    ;;
+esac
