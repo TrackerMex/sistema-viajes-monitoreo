@@ -43,9 +43,9 @@ tags: [harness, spec]
 
 ## R3 — Ningún archivo versionado trae datos de un volcado
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — Las 7 columnas de producción, con sus FK y su única, y `contactos.nombre NOT NULL`
 
