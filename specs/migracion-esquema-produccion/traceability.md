@@ -17,7 +17,7 @@ tags: [harness, spec]
 | R7 | `api/tests/produccion_esquema.rs::r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai` | `a76fec2` feat(migracion-esquema-produccion): las únicas de producción, la de operador solo entre activos (R7) |
 | R8 | `api/tests/produccion_esquema.rs::r8_las_mismas_foraneas_que_produccion_con_su_on_delete` | `4692a8b` feat(migracion-esquema-produccion): las FK de producción con su ON DELETE (R8) |
 | R9 | `api/tests/importador_produccion.rs::r9_las_tablas_excluidas_no_se_leen_se_avisan_con_su_motivo_y_quedan_vacias`; además `importador_esquema.rs::r5_las_tablas_migracion_backup_se_ignoran` | `0bb2c68` feat(migracion-esquema-produccion): lista de exclusiones con su motivo; import_lote_errores queda vacía (R9) |
-| R10 | pendiente | pendiente |
+| R10 | `api/tests/importador_produccion.rs::r10_una_huerfana_cascade_se_omite_con_sus_dependientes_y_se_reporta`, `importador_produccion.rs::r10_una_fila_que_apunta_por_restrict_a_una_omitida_termina_con_2`; además `importador_datos.rs::r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2` | `0a63da0` feat(migracion-esquema-produccion): las huérfanas de una FK CASCADE se omiten con sus dependientes (R10) |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
