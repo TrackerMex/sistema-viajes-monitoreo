@@ -314,6 +314,107 @@ async fn r10_una_fila_que_apunta_por_restrict_a_una_omitida_termina_con_2(pool: 
     }
 }
 
+// ── R11 ─────────────────────────────────────────────────────────────────
+
+/// Operadores que chocan o no en `uk_cliente_nombre`, la única parcial de
+/// PostgreSQL (`WHERE activo`), sin la única completa de MariaDB:
+/// - el 2 choca con el 1 (ci_ai) y los dos están activos;
+/// - el 3 y el 4 no chocan: están inactivos;
+/// - el 5 tiene el nombre del 1, pero está inactivo.
+///
+/// Todos con un `updated_at` viejo: en incremental quedan fuera de la ventana.
+const OPERADORES_REPETIDOS: &str = "\
+    ALTER TABLE operadores DROP INDEX uk_cliente_nombre; \
+    INSERT INTO operadores (id, cliente_id, nombre, activo) \
+         VALUES (2, 1, 'operador uno', 1), (3, 1, 'Inactivo', 0), (4, 1, 'inactivo', 0), \
+                (5, 1, 'Operador Uno', 0); \
+    UPDATE operadores SET updated_at = '2020-01-01 00:00:00';";
+
+/// Los choques del reporte: (tabla, restricción, claves).
+fn duplicadas(reporte: &Reporte) -> Vec<(String, String, String)> {
+    let problemas = serde_json::to_value(&reporte.problemas).unwrap();
+    problemas
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["tipo"] == "duplicada")
+        .map(|p| {
+            (
+                p["tabla"].as_str().unwrap().to_owned(),
+                p["restriccion"].as_str().unwrap().to_owned(),
+                p["claves"].to_string(),
+            )
+        })
+        .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r11_un_choque_en_una_unica_parcial_termina_con_2_y_solo_cuentan_las_que_cumplen(
+    pool: PgPool,
+) {
+    let base = produccion_con(&format!("{BASE_PRODUCCION} {OPERADORES_REPETIDOS}")).await;
+    let reporte = correr(Modo::Completo, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 2, "{}", reporte.texto());
+    assert_eq!(
+        duplicadas(&reporte),
+        [(
+            "operadores".to_owned(),
+            "uk_cliente_nombre".to_owned(),
+            r#"[{"id":"1"},{"id":"2"}]"#.to_owned()
+        )]
+    );
+    assert_eq!(reporte.problemas.len(), 1, "{:?}", reporte.problemas);
+    assert_eq!(filas(&pool, "operadores").await, 0);
+
+    // Sin el 2, los inactivos repetidos no chocan.
+    base.ejecutar("DELETE FROM operadores WHERE id = 2;").await;
+    correr_bien(Modo::Completo, &pool, &base).await;
+    assert_eq!(filas(&pool, "operadores").await, 4);
+
+    // En incremental, el 6 (en la ventana) choca con el 1, que ya está en
+    // PostgreSQL y no se relee; el 5, inactivo, no cuenta.
+    base.ejecutar(
+        "INSERT INTO operadores (id, cliente_id, nombre, activo) VALUES (6, 1, 'OPERADOR UNO', 1);",
+    )
+    .await;
+    let reporte = correr(Modo::Incremental, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 2, "{}", reporte.texto());
+    assert_eq!(
+        duplicadas(&reporte),
+        [(
+            "operadores".to_owned(),
+            "uk_cliente_nombre".to_owned(),
+            r#"[{"id":"1"},{"id":"6"}]"#.to_owned()
+        )]
+    );
+    assert_eq!(filas(&pool, "operadores").await, 4);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r11_una_unica_de_expresion_bloquea_antes_de_leer_filas(pool: PgPool) {
+    sqlx::raw_sql("CREATE UNIQUE INDEX uq_prueba_expresion ON clientes (lower(slug))")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let base = produccion_con(BASE_PRODUCCION).await;
+
+    for modo in [Modo::Completo, Modo::Incremental] {
+        let reporte = correr(modo, &pool, &base).await;
+        assert_eq!(reporte.codigo_salida, 2, "{modo:?}: {}", reporte.texto());
+        let bloquean: Vec<_> = reporte.esquema.iter().filter(|a| a.bloquea).collect();
+        assert_eq!(bloquean.len(), 1, "{modo:?}: {bloquean:?}");
+        assert_eq!(bloquean[0].tipo, TipoAviso::UnicaDeExpresion);
+        assert_eq!(bloquean[0].tabla, "clientes");
+        assert!(
+            bloquean[0].detalle.contains("uq_prueba_expresion"),
+            "{:?}",
+            bloquean[0]
+        );
+        assert!(reporte.problemas.is_empty(), "{modo:?}: leyó filas");
+        assert_eq!(filas(&pool, "clientes").await, 0, "{modo:?}");
+    }
+}
+
 // ── R14 ─────────────────────────────────────────────────────────────────
 
 /// Las columnas del Planificador que 01_schema.sql no tiene (R6 de

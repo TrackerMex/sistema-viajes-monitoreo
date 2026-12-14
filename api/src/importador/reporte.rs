@@ -73,6 +73,9 @@ pub enum TipoAviso {
     /// Tabla del origen de la lista de exclusiones: no se lee, y si está en
     /// el catálogo queda vacía (migracion-esquema-produccion, R9).
     TablaExcluida,
+    /// Clave única de PostgreSQL sobre expresiones: el importador no sabe
+    /// revisar sus choques (migracion-esquema-produccion, R11).
+    UnicaDeExpresion,
 }
 
 #[derive(Debug, Clone, Serialize)]

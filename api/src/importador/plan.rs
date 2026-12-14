@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Modo;
 use super::catalogo::{self, Estrategia};
 use super::conversion::TipoDestino;
-use super::destino::{AlBorrar, EsquemaPg, ForaneaPg};
+use super::destino::{AlBorrar, EsquemaPg, ForaneaPg, Unica};
 use super::origen::EsquemaOrigen;
 use super::reporte::{AvisoEsquema, Reporte, ResumenTabla, TipoAviso};
 
@@ -38,7 +38,7 @@ pub struct TablaPlan {
     /// Columnas que existen en las dos bases, en el orden de PostgreSQL.
     pub columnas: Vec<ColumnaPlan>,
     pub primaria: Vec<String>,
-    pub unicas: Vec<(String, Vec<String>)>,
+    pub unicas: Vec<Unica>,
     pub estrategia: Estrategia,
     pub auto_increment: Option<i64>,
     /// Columna identity, si la hay (R10).
@@ -151,6 +151,20 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             );
             continue;
         };
+        // R11 de migracion-esquema-produccion: el importador no sabe revisar
+        // los choques de una única sobre expresiones.
+        for indice in &tabla_pg.de_expresion {
+            aviso(
+                TipoAviso::UnicaDeExpresion,
+                nombre,
+                None,
+                format!(
+                    "la clave única {indice} es sobre expresiones y el importador no sabe \
+                     revisar sus choques"
+                ),
+                true,
+            );
+        }
         let tabla_origen = origen.get(nombre).filter(|_| se_lee(nombre));
         if !origen.contains_key(nombre) {
             aviso(

@@ -612,7 +612,7 @@ fn problema_de_foranea(
 }
 
 /// R13: filas que chocan en la clave primaria o en una única de PostgreSQL
-/// (con su collation). Con `solo_ventana`, la tabla de paso no tiene todo el
+/// (con su collation y, si es parcial, solo las que cumplen su predicado). Con `solo_ventana`, la tabla de paso no tiene todo el
 /// origen, y los choques con filas que ya están en PostgreSQL también
 /// cuentan; no en la clave primaria, donde coincidir es actualizar.
 async fn buscar_duplicados(
@@ -630,22 +630,32 @@ async fn buscar_duplicados(
     let mut claves = vec![(
         format!("{}_pkey", tabla.nombre),
         tabla.primaria.clone(),
+        None,
         false,
     )];
-    claves.extend(
-        tabla
-            .unicas
-            .iter()
-            .map(|(restriccion, columnas)| (restriccion.clone(), columnas.clone(), solo_ventana)),
-    );
-    for (restriccion, columnas, con_destino) in claves {
+    claves.extend(tabla.unicas.iter().map(|unica| {
+        (
+            unica.nombre.clone(),
+            unica.columnas.clone(),
+            unica.predicado.as_deref(),
+            solo_ventana,
+        )
+    }));
+    for (restriccion, columnas, predicado, con_destino) in claves {
         let columnas: Vec<&str> = columnas.iter().map(String::as_str).collect();
         if !columnas.iter().all(|c| copiadas.contains(c)) {
             continue;
         }
-        let grupos = destino::duplicados(tx, &tabla.nombre, &columnas, &primaria, con_destino)
-            .await
-            .en(Base::Destino, s)?;
+        let grupos = destino::duplicados(
+            tx,
+            &tabla.nombre,
+            &columnas,
+            &primaria,
+            predicado,
+            con_destino,
+        )
+        .await
+        .en(Base::Destino, s)?;
         for grupo in grupos {
             rep.problemas.push(Problema {
                 tabla: tabla.nombre.clone(),
