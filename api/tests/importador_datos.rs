@@ -282,6 +282,41 @@ async fn r12_valores_que_postgres_no_guarda_terminan_con_2_y_se_listan_todos(poo
     }
 }
 
+/// R12, tipo `nulo_en_columna_obligatoria`: el origen admite NULL donde
+/// PostgreSQL no (aquí, `clientes.nombre` tras quitarle el NOT NULL).
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_un_nulo_en_una_columna_obligatoria_de_postgres_termina_con_2(pool: PgPool) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    correr_bien(Modo::Completo, &pool, &base).await;
+    let antes = conteos(&pool).await;
+    base.ejecutar(
+        "ALTER TABLE clientes MODIFY nombre VARCHAR(150) NULL; \
+         UPDATE clientes SET nombre = NULL WHERE id = 2;",
+    )
+    .await;
+
+    for modo in [Modo::Completo, Modo::Incremental] {
+        let reporte = correr(modo, &pool, &base).await;
+        assert_eq!(reporte.codigo_salida, 2, "{modo:?}: {}", reporte.texto());
+        let problemas = serde_json::to_value(&reporte.problemas).unwrap();
+        assert_eq!(
+            casos(&problemas, "tipo"),
+            [caso(
+                "clientes",
+                "nombre",
+                "nulo_en_columna_obligatoria",
+                r#"{"id":"2"}"#
+            )],
+            "{modo:?}"
+        );
+        assert_eq!(
+            conteos(&pool).await,
+            antes,
+            "{modo:?}: escribió con problemas"
+        );
+    }
+}
+
 /// Huérfanas en FK CASCADE y RESTRICT, y choques en claves de PostgreSQL.
 const HUERFANAS_Y_DUPLICADOS: &str = "\
     INSERT INTO viaje_tramos (id, viaje_id, tramo_numero) VALUES (500, 999, 1); \
