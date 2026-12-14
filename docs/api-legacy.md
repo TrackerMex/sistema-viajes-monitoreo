@@ -72,70 +72,70 @@ planificador: 9589aa6
 
 | ID | Métodos | Tipo | Sesión | Roles | Filtro por cliente | Marcas | Feature | Fotografías |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `GET bitacora:health.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | — | migracion-preparacion | 4 |
-| `GET bitacora:index.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | — | migracion-convivencia-lectura | — pagina-html |
-| `POST bitacora:src/admin/cliente_usuario.php` | POST | escritura | requerida | admin | no-aplica | — | migracion-administracion | — |
-| `GET bitacora:src/admin/clientes.php` | GET | lectura | requerida | admin | no-aplica | — | migracion-administracion | 4 |
-| `POST bitacora:src/admin/clientes.php` | POST | escritura | requerida | admin | no-aplica | — | migracion-administracion | — |
-| `GET bitacora:src/admin/resumen.php` | cualquiera | lectura | requerida | admin | no-aplica | — | migracion-administracion | 4 |
-| `GET bitacora:src/admin/usuarios.php` | GET | lectura | requerida | admin | no-aplica | — | migracion-administracion | 4 |
-| `POST bitacora:src/admin/usuarios.php` | POST | escritura | requerida | admin | no-aplica | — | migracion-administracion | — |
-| `POST bitacora:src/api/actualizar_fecha_sheets.php` | POST | escritura | requerida | admin, editor | ninguno | — | migracion-corte | — |
-| `POST bitacora:src/api/viajes.php?action=contar_solicitudes_edicion` | POST | lectura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | 4 |
-| `POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion` | POST | lectura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | 7 |
-| `POST bitacora:src/api/viajes.php?action=aplicar_solicitud_edicion` | POST | escritura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=cambiar_estado_solicitud_edicion` | POST | escritura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=agregar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=eliminar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=guardar_gps` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=actualizar_tramo` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/api/viajes.php?action=completar_tramo` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `GET bitacora:src/contactos/obtener_directorio_monitoreo.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-portal-cliente | 7 |
-| `GET bitacora:src/contactos/obtener_numeros_emergencia.php` | cualquiera | lectura | requerida | admin, editor, lector | no-aplica | — | migracion-portal-cliente | 4 |
-| `POST bitacora:src/despachos/cambiar_estado_viaje.php` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `GET bitacora:src/despachos/obtener_despachos.php` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 7 |
-| `GET bitacora:src/despachos/obtener_papelera.php` | GET | lectura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | 4 |
-| `GET bitacora:src/despachos/obtener_viajes.php` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 11 |
-| `POST bitacora:src/despachos/reabrir_viaje.php` | POST | escritura | requerida | admin | no-aplica | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/importaciones/importar_viajes.php?action=plantillas_listar` | GET, POST | lectura | requerida | admin | no-aplica | — | migracion-importar-informes | 4 |
-| `POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar` | GET, POST | escritura | requerida | admin | no-aplica | — | migracion-importar-informes | — |
-| `POST bitacora:src/importaciones/importar_viajes.php?action=sheet_descargar` | GET, POST | lectura | requerida | admin | no-aplica | — | migracion-importar-informes | — servicio-externo |
-| `POST bitacora:src/importaciones/importar_viajes.php?action=preview` | GET, POST | lectura-con-escritura | requerida | admin | no-aplica | — | migracion-importar-informes | 4 |
-| `POST bitacora:src/importaciones/importar_viajes.php?action=commit` | GET, POST | escritura | requerida | admin | no-aplica | — | migracion-importar-informes | — |
-| `POST bitacora:src/informe/eliminar_informe.php` | POST | escritura | requerida | admin, editor, lector | por-usuario | — | migracion-importar-informes | — |
-| `POST bitacora:src/informe/guardar_informe.php` | POST | escritura | requerida | admin, editor, lector | ninguno | — | migracion-importar-informes | — |
-| `GET bitacora:src/informe/obtener_informe_detalle.php` | cualquiera | lectura | opcional | admin, editor, lector | parcial | — | migracion-importar-informes | 6 |
-| `GET bitacora:src/informe/obtener_informes.php` | cualquiera | lectura | opcional | admin, editor, lector | parcial | — | migracion-importar-informes | 6 |
-| `GET bitacora:src/notificaciones/planificaciones.php` | GET | lectura-con-escritura | requerida | admin | no-aplica | — | migracion-notificaciones | 4 |
-| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leida` | POST | escritura | requerida | admin | no-aplica | — | migracion-notificaciones | — |
-| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leidas` | POST | escritura | requerida | admin | no-aplica | — | migracion-notificaciones | — |
-| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_todas` | POST | escritura | requerida | admin | no-aplica | — | migracion-notificaciones | — |
-| `POST bitacora:src/origen_destino/actualizar_origen_destino.php` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `GET bitacora:src/origen_destino/obtener_origen_destino.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 5 |
-| `POST bitacora:src/seguimiento/actualizar_fecha_programada.php` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST bitacora:src/seguimiento/guardar_seguimiento.php` | POST | escritura | requerida | admin, editor | parcial | — | migracion-escritura-monitoreo | — |
-| `GET bitacora:src/seguimiento/obtener_seguimiento.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 7 |
-| `POST bitacora:src/usuarios/login.php` | POST | lectura | credenciales | admin, lector | usuario_clientes | — | migracion-auth-roles | 6 |
-| `GET bitacora:src/usuarios/session.php` | GET | lectura | requerida | admin, lector | usuario_clientes | — | migracion-auth-roles | 5 |
+| `GET bitacora:health.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion | migracion-preparacion | 4 |
+| `GET bitacora:index.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion | migracion-convivencia-lectura | — pagina-html |
+| `POST bitacora:src/admin/cliente_usuario.php` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | — |
+| `GET bitacora:src/admin/clientes.php` | GET | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | 4 |
+| `POST bitacora:src/admin/clientes.php` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | — |
+| `GET bitacora:src/admin/resumen.php` | cualquiera | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | 4 |
+| `GET bitacora:src/admin/usuarios.php` | GET | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | 4 |
+| `POST bitacora:src/admin/usuarios.php` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-administracion | — |
+| `POST bitacora:src/api/actualizar_fecha_sheets.php` | POST | escritura | requerida | admin, editor | ninguno | ⚠️ sin-filtro-cliente ⚠️ cors-abierto | migracion-corte | — |
+| `POST bitacora:src/api/viajes.php?action=contar_solicitudes_edicion` | POST | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-escritura-monitoreo | 4 |
+| `POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion` | POST | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto ⚠️ duplicada(`GET planificador:src/api/viajes.php?action=listar_solicitudes_edicion`) | migracion-escritura-monitoreo | 7 |
+| `POST bitacora:src/api/viajes.php?action=aplicar_solicitud_edicion` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=cambiar_estado_solicitud_edicion` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=agregar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ cors-abierto ⚠️ duplicada(`POST planificador:src/api/viajes.php?action=agregar_incidencia`) | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=eliminar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ cors-abierto ⚠️ duplicada(`DELETE planificador:src/api/viajes.php?action=eliminar_incidencia`) | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=guardar_gps` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ cors-abierto ⚠️ duplicada(`PUT planificador:src/api/viajes.php?action=guardar_gps`) | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=actualizar_tramo` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ cors-abierto ⚠️ duplicada(`PUT planificador:src/api/viajes.php?action=actualizar_tramo`) | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/api/viajes.php?action=completar_tramo` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ cors-abierto ⚠️ duplicada(`PUT planificador:src/api/viajes.php?action=completar_tramo`) | migracion-escritura-monitoreo | — |
+| `GET bitacora:src/contactos/obtener_directorio_monitoreo.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | ⚠️ cors-abierto | migracion-portal-cliente | 7 |
+| `GET bitacora:src/contactos/obtener_numeros_emergencia.php` | cualquiera | lectura | requerida | admin, editor, lector | no-aplica | ⚠️ cors-abierto | migracion-portal-cliente | 4 |
+| `POST bitacora:src/despachos/cambiar_estado_viaje.php` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `GET bitacora:src/despachos/obtener_despachos.php` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | ⚠️ cors-abierto | migracion-lectura-viajes | 7 |
+| `GET bitacora:src/despachos/obtener_papelera.php` | GET | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-escritura-monitoreo | 4 |
+| `GET bitacora:src/despachos/obtener_viajes.php` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | ⚠️ cors-abierto | migracion-lectura-viajes | 11 |
+| `POST bitacora:src/despachos/reabrir_viaje.php` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/importaciones/importar_viajes.php?action=plantillas_listar` | GET, POST | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-importar-informes | 4 |
+| `POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar` | GET, POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-importar-informes | — |
+| `POST bitacora:src/importaciones/importar_viajes.php?action=sheet_descargar` | GET, POST | lectura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-importar-informes | — servicio-externo |
+| `POST bitacora:src/importaciones/importar_viajes.php?action=preview` | GET, POST | lectura-con-escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-importar-informes | 4 |
+| `POST bitacora:src/importaciones/importar_viajes.php?action=commit` | GET, POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-importar-informes | — |
+| `POST bitacora:src/informe/eliminar_informe.php` | POST | escritura | requerida | admin, editor, lector | por-usuario | ⚠️ cors-abierto | migracion-importar-informes | — |
+| `POST bitacora:src/informe/guardar_informe.php` | POST | escritura | requerida | admin, editor, lector | ninguno | ⚠️ sin-filtro-cliente ⚠️ cors-abierto | migracion-importar-informes | — |
+| `GET bitacora:src/informe/obtener_informe_detalle.php` | cualquiera | lectura | opcional | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente ⚠️ sin-sesion ⚠️ cors-abierto | migracion-importar-informes | 6 |
+| `GET bitacora:src/informe/obtener_informes.php` | cualquiera | lectura | opcional | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente ⚠️ sin-sesion ⚠️ cors-abierto | migracion-importar-informes | 6 |
+| `GET bitacora:src/notificaciones/planificaciones.php` | GET | lectura-con-escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-notificaciones | 4 |
+| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leida` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-notificaciones | — |
+| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leidas` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-notificaciones | — |
+| `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_todas` | POST | escritura | requerida | admin | no-aplica | ⚠️ cors-abierto | migracion-notificaciones | — |
+| `POST bitacora:src/origen_destino/actualizar_origen_destino.php` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `GET bitacora:src/origen_destino/obtener_origen_destino.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | ⚠️ cors-abierto | migracion-lectura-viajes | 5 |
+| `POST bitacora:src/seguimiento/actualizar_fecha_programada.php` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `POST bitacora:src/seguimiento/guardar_seguimiento.php` | POST | escritura | requerida | admin, editor | parcial | ⚠️ sin-filtro-cliente ⚠️ regla-de-oro ⚠️ cors-abierto | migracion-escritura-monitoreo | — |
+| `GET bitacora:src/seguimiento/obtener_seguimiento.php` | cualquiera | lectura | requerida | admin, editor, lector | usuario_clientes | ⚠️ cors-abierto | migracion-lectura-viajes | 7 |
+| `POST bitacora:src/usuarios/login.php` | POST | lectura | credenciales | admin, lector | usuario_clientes | ⚠️ cors-abierto | migracion-auth-roles | 6 |
+| `GET bitacora:src/usuarios/session.php` | GET | lectura | requerida | admin, lector | usuario_clientes | ⚠️ cors-abierto | migracion-auth-roles | 5 |
 | `POST planificador:src/api/planificador.php?action=login` | GET, POST, PUT, DELETE | lectura | credenciales | admin, editor, lector | usuario_clientes | — | migracion-auth-roles | 5 |
-| `GET planificador:src/api/planificador.php?action=read&tipo=clientes` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | — | migracion-portal-cliente | 5 |
-| `GET planificador:src/api/planificador.php?action=read&tipo=usuarios` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | — | retiro-propuesto | 5 |
+| `GET planificador:src/api/planificador.php?action=read&tipo=clientes` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente | migracion-portal-cliente | 5 |
+| `GET planificador:src/api/planificador.php?action=read&tipo=usuarios` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente | retiro-propuesto | 5 |
 | `GET planificador:src/api/planificador.php?action=read&tipo=directorio_monitoreo` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-portal-cliente | 5 |
-| `GET planificador:src/api/planificador.php?action=read&tipo=logistica` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | — | migracion-portal-cliente | 5 |
-| `POST planificador:src/api/planificador.php?action=write#tipo=usuarios` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | ninguno | — | retiro-propuesto | — |
-| `POST planificador:src/api/planificador.php?action=write#tipo=logistica` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | parcial | — | migracion-portal-cliente | — |
-| `POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | parcial | — | migracion-portal-cliente | — |
+| `GET planificador:src/api/planificador.php?action=read&tipo=logistica` | GET, POST, PUT, DELETE | lectura | requerida | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente | migracion-portal-cliente | 5 |
+| `POST planificador:src/api/planificador.php?action=write#tipo=usuarios` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | ninguno | ⚠️ sin-filtro-cliente ⚠️ escala-privilegios | retiro-propuesto | — |
+| `POST planificador:src/api/planificador.php?action=write#tipo=logistica` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente | migracion-portal-cliente | — |
+| `POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo` | GET, POST, PUT, DELETE | escritura | requerida | admin, editor, lector | parcial | ⚠️ sin-filtro-cliente | migracion-portal-cliente | — |
 | `POST planificador:src/api/planificador.php?action=delete_contact` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
-| `GET planificador:src/api/sheets.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | — | retiro-propuesto | 4 |
-| `GET planificador:src/api/test.php?action=read` | GET, POST, PUT, DELETE | lectura | ninguna | admin, editor, lector | no-aplica | — | retiro-propuesto | 4 |
-| `GET planificador:src/api/test.php?action=write` | GET, POST, PUT, DELETE | lectura | ninguna | admin, editor, lector | no-aplica | — | retiro-propuesto | 4 |
+| `GET planificador:src/api/sheets.php` | cualquiera | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion | retiro-propuesto | 4 |
+| `GET planificador:src/api/test.php?action=read` | GET, POST, PUT, DELETE | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion ⚠️ diagnostico | retiro-propuesto | 4 |
+| `GET planificador:src/api/test.php?action=write` | GET, POST, PUT, DELETE | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion ⚠️ diagnostico | retiro-propuesto | 4 |
 | `GET planificador:src/api/viajes.php?action=listar` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 8 |
 | `GET planificador:src/api/viajes.php?action=obtener` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 8 |
 | `GET planificador:src/api/viajes.php?action=unidades` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-lectura-viajes | 6 |
 | `PUT planificador:src/api/viajes.php?action=actualizar_unidad` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
 | `PUT planificador:src/api/viajes.php?action=actualizar_despacho` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
 | `POST planificador:src/api/viajes.php?action=crear_solicitud_edicion` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `GET planificador:src/api/viajes.php?action=listar_solicitudes_edicion` | GET | lectura | requerida | admin, editor, lector | por-usuario | — | migracion-escritura-monitoreo | 4 |
+| `GET planificador:src/api/viajes.php?action=listar_solicitudes_edicion` | GET | lectura | requerida | admin, editor, lector | por-usuario | ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion`) | migracion-escritura-monitoreo | 4 |
 | `DELETE planificador:src/api/viajes.php?action=eliminar_despacho` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
 | `DELETE planificador:src/api/viajes.php?action=eliminar_registro` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
 | `GET planificador:src/api/viajes.php?action=verificar_conflictos` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-portal-cliente | 7 |
@@ -143,11 +143,11 @@ planificador: 9589aa6
 | `POST planificador:src/api/viajes.php?action=duplicar` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
 | `POST planificador:src/api/viajes.php?action=agregar_tramo` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
 | `PUT planificador:src/api/viajes.php?action=actualizar` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-portal-cliente | — |
-| `PUT planificador:src/api/viajes.php?action=actualizar_tramo` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `PUT planificador:src/api/viajes.php?action=completar_tramo` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `PUT planificador:src/api/viajes.php?action=guardar_gps` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `POST planificador:src/api/viajes.php?action=agregar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
-| `DELETE planificador:src/api/viajes.php?action=eliminar_incidencia` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
+| `PUT planificador:src/api/viajes.php?action=actualizar_tramo` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=actualizar_tramo`) | migracion-escritura-monitoreo | — |
+| `PUT planificador:src/api/viajes.php?action=completar_tramo` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=completar_tramo`) | migracion-escritura-monitoreo | — |
+| `PUT planificador:src/api/viajes.php?action=guardar_gps` | PUT, o POST con ?_method=PUT | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=guardar_gps`) | migracion-escritura-monitoreo | — |
+| `POST planificador:src/api/viajes.php?action=agregar_incidencia` | POST | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=agregar_incidencia`) | migracion-escritura-monitoreo | — |
+| `DELETE planificador:src/api/viajes.php?action=eliminar_incidencia` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | ⚠️ regla-de-oro ⚠️ duplicada(`POST bitacora:src/api/viajes.php?action=eliminar_incidencia`) | migracion-escritura-monitoreo | — |
 | `DELETE planificador:src/api/viajes.php?action=eliminar_tramo` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
 | `DELETE planificador:src/api/viajes.php?action=eliminar_viaje` | DELETE, o POST con ?_method=DELETE | escritura | requerida | admin, editor | usuario_clientes | — | migracion-escritura-monitoreo | — |
 | `GET planificador:src/api/viajes.php?action=buscar_rutas` | GET | lectura | requerida | admin, editor, lector | usuario_clientes | — | migracion-portal-cliente | 7 |

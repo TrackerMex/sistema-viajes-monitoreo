@@ -902,3 +902,336 @@ fn r9_un_servicio_sin_fila_y_una_fila_incompleta_se_nombran() {
         ]
     );
 }
+
+// ── R10–R13: marcas ─────────────────────────────────────────────────────
+
+fn marcas_de(fila: &inventario::FilaIndice) -> Vec<inventario::Marca> {
+    inventario::marcas(&fila.marcas).unwrap_or_default()
+}
+
+/// Falla si la marca está y no debía, o falta y debía.
+fn revisar_marca(
+    fila: &inventario::FilaIndice,
+    marca: &str,
+    debe: bool,
+    motivo: &str,
+) -> Option<String> {
+    let tiene = inventario::tiene_marca(fila, marca);
+    match (tiene, debe) {
+        (false, true) => Some(format!("{}: falta la marca «{marca}» ({motivo})", fila.id)),
+        (true, false) => Some(format!("{}: sobra la marca «{marca}»", fila.id)),
+        _ => None,
+    }
+}
+
+/// El valor de `action` de un ID, en la URL o en el cuerpo.
+fn accion(id: &inventario::Id) -> Option<String> {
+    id.consulta
+        .iter()
+        .chain(id.cuerpo.iter())
+        .find(|(clave, _)| clave == "action")
+        .map(|(_, valor)| valor.clone())
+}
+
+fn problemas_r10(inventario: &Inventario) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let ids: Vec<(&inventario::FilaIndice, inventario::Id)> = inventario
+        .indice
+        .iter()
+        .filter_map(|fila| inventario::id(&fila.id).ok().map(|id| (fila, id)))
+        .collect();
+    let nombra = |fila: &inventario::FilaIndice, otro: &str| {
+        marcas_de(fila)
+            .iter()
+            .any(|m| m.nombre == "duplicada" && m.id.as_deref() == Some(otro))
+    };
+    for (fila, id) in &ids {
+        let Some(valor) = accion(id) else {
+            continue;
+        };
+        for (otra, otro) in &ids {
+            if otro.app != id.app
+                && accion(otro).as_deref() == Some(valor.as_str())
+                && !nombra(fila, &otra.id)
+            {
+                problemas.push(format!(
+                    "{}: falta «duplicada({})»: las dos apps tienen action={valor}",
+                    fila.id, otra.id
+                ));
+            }
+        }
+    }
+    for (fila, _) in &ids {
+        for marca in marcas_de(fila)
+            .into_iter()
+            .filter(|m| m.nombre == "duplicada")
+        {
+            let otro = marca.id.unwrap_or_default();
+            match inventario.fila(&otro) {
+                None => problemas.push(format!(
+                    "{}: «duplicada({otro})» nombra un ID que no existe",
+                    fila.id
+                )),
+                Some(otra) if !nombra(otra, &fila.id) => problemas.push(format!(
+                    "{}: «duplicada({otro})» no la lleva de vuelta",
+                    fila.id
+                )),
+                Some(_) => {}
+            }
+        }
+    }
+    problemas
+}
+
+fn problemas_r11(inventario: &Inventario) -> Vec<String> {
+    inventario
+        .indice
+        .iter()
+        .filter_map(|fila| {
+            let roles = inventario::roles(&fila.roles).unwrap_or_default();
+            let de_cliente = roles.iter().any(|r| r == "editor" || r == "lector");
+            let debe = de_cliente && (fila.filtro == "ninguno" || fila.filtro == "parcial");
+            revisar_marca(
+                fila,
+                "sin-filtro-cliente",
+                debe,
+                "roles de cliente sin filtro completo",
+            )
+        })
+        .collect()
+}
+
+/// ¿Es una escritura de una columna de monitoreo (requirements.md)?
+fn es_de_monitoreo(escritura: &inventario::Escritura) -> bool {
+    if escritura.tabla == "viaje_incidencias" || escritura.tabla == "seguimiento_incidencias" {
+        return true;
+    }
+    if escritura.tabla != "viaje_tramos" && escritura.tabla != "seguimiento_despacho" {
+        return false;
+    }
+    inventario::columnas_de(escritura).iter().any(|c| {
+        c.ends_with("_real")
+            || c.starts_with("real_")
+            || c.starts_with("gps_")
+            || c == "operador_monitoreo"
+    })
+}
+
+/// ¿Puede un `editor` o un `lector` hacer esta escritura (regla de R12)?
+fn la_escribe_un_cliente(fila: &inventario::FilaIndice, escritura: &inventario::Escritura) -> bool {
+    let roles = if escritura.solo.is_empty() {
+        inventario::roles(&fila.roles).unwrap_or_default()
+    } else {
+        escritura.solo.clone()
+    };
+    roles.iter().any(|r| r == "editor" || r == "lector")
+}
+
+fn escrituras(
+    inventario: &Inventario,
+    fila: &inventario::FilaIndice,
+) -> Vec<inventario::Escritura> {
+    inventario
+        .detalle(&fila.id)
+        .and_then(|d| inventario::escribe(d.campo("Escribe")).ok())
+        .unwrap_or_default()
+}
+
+fn problemas_r12(inventario: &Inventario) -> Vec<String> {
+    inventario
+        .indice
+        .iter()
+        .filter_map(|fila| {
+            let debe = escrituras(inventario, fila)
+                .iter()
+                .any(|e| es_de_monitoreo(e) && la_escribe_un_cliente(fila, e));
+            revisar_marca(
+                fila,
+                "regla-de-oro",
+                debe,
+                "un rol de cliente escribe lo de monitoreo",
+            )
+        })
+        .collect()
+}
+
+/// ¿El archivo del endpoint, o una biblioteca que incluye directamente,
+/// manda `Access-Control-Allow-Origin: *`?
+fn manda_cors_abierto(archivo: &str) -> bool {
+    let Some(texto) = legacy::texto(archivo) else {
+        return false;
+    };
+    legacy::cors_abierto(&texto)
+        || legacy::inclusiones_directas(archivo, &texto)
+            .iter()
+            .filter_map(|incluido| legacy::texto(incluido))
+            .any(|t| legacy::cors_abierto(&t))
+}
+
+fn escala_privilegios(escritura: &inventario::Escritura) -> bool {
+    match escritura.tabla.as_str() {
+        "usuario_clientes" | "usuario_tabs" => true,
+        "usuarios" => match &escritura.operacion {
+            inventario::Operacion::Actualiza(columna) => columna == "role",
+            _ => true,
+        },
+        _ => false,
+    }
+}
+
+fn problemas_r13(inventario: &Inventario) -> Vec<String> {
+    let mut problemas = Vec::new();
+    for fila in &inventario.indice {
+        let Ok(id) = inventario::id(&fila.id) else {
+            continue;
+        };
+        let sin_sesion = fila.sesion == "ninguna" || fila.sesion == "opcional";
+        problemas.extend(revisar_marca(
+            fila,
+            "sin-sesion",
+            sin_sesion,
+            "Sesión ninguna u opcional",
+        ));
+        problemas.extend(revisar_marca(
+            fila,
+            "cors-abierto",
+            manda_cors_abierto(&id.archivo()),
+            "manda Access-Control-Allow-Origin: *",
+        ));
+        let de_test = id.archivo() == "planificador/src/api/test.php";
+        if de_test {
+            problemas.extend(revisar_marca(fila, "diagnostico", true, "es de test.php"));
+        } else if inventario::tiene_marca(fila, "diagnostico") {
+            let notas = inventario
+                .detalle(&fila.id)
+                .map(|d| d.campo("Notas"))
+                .unwrap_or("");
+            if !notas.contains("diagnóstico") {
+                problemas.push(format!(
+                    "{}: marca «diagnostico» sin Notas que expliquen qué configuración expone",
+                    fila.id
+                ));
+            }
+        }
+        let escala = escrituras(inventario, fila)
+            .iter()
+            .any(|e| escala_privilegios(e) && la_escribe_un_cliente(fila, e));
+        problemas.extend(revisar_marca(
+            fila,
+            "escala-privilegios",
+            escala,
+            "un rol de cliente escribe usuarios, roles, clientes o pestañas",
+        ));
+    }
+    problemas
+}
+
+#[test]
+fn r10_cada_duplicada_nombra_un_id_que_la_lleva_de_vuelta() {
+    sin_problemas("R10", &problemas_r10(&inventario::leer()));
+}
+
+#[test]
+fn r11_sin_filtro_cliente_si_y_solo_si_un_rol_de_cliente_lee_sin_filtro() {
+    sin_problemas("R11", &problemas_r11(&inventario::leer()));
+}
+
+#[test]
+fn r12_regla_de_oro_si_y_solo_si_un_rol_de_cliente_escribe_lo_de_monitoreo() {
+    sin_problemas("R12", &problemas_r12(&inventario::leer()));
+}
+
+#[test]
+fn r13_marcas_de_sesion_cors_diagnostico_y_privilegios() {
+    sin_problemas("R13", &problemas_r13(&inventario::leer()));
+}
+
+const GPS_BITACORA: &str = "POST bitacora:src/api/viajes.php?action=guardar_gps";
+const GPS_PLANIFICADOR: &str = "PUT planificador:src/api/viajes.php?action=guardar_gps";
+const USUARIOS: &str = "POST planificador:src/api/planificador.php?action=write#tipo=usuarios";
+
+/// Una fila del índice con Métodos `POST`, Feature `x` y lo demás dado.
+fn fila_de_prueba(id: &str, tipo_sesion: &str, roles_filtro: &str, marcas: &str) -> String {
+    let fotos = if tipo_sesion.starts_with("lectura") {
+        "1"
+    } else {
+        "—"
+    };
+    format!("| `{id}` | POST | {tipo_sesion} | {roles_filtro} | {marcas} | x | {fotos} |\n")
+}
+
+fn marcas_de_prueba() -> Inventario {
+    let mut texto = String::from(
+        "## Índice\n\n\
+         | ID | Métodos | Tipo | Sesión | Roles | Filtro por cliente | Marcas | Feature | \
+         Fotografías |\n\
+         | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+    );
+    let r = "requerida";
+    texto += &fila_de_prueba(
+        GPS_BITACORA,
+        &format!("escritura | {r}"),
+        "admin, editor | usuario_clientes",
+        "—",
+    );
+    texto += &fila_de_prueba(
+        GPS_PLANIFICADOR,
+        &format!("escritura | {r}"),
+        "admin | usuario_clientes",
+        "⚠️ duplicada(GET bitacora:no.php)",
+    );
+    texto += &fila_de_prueba(
+        "GET bitacora:health.php",
+        "lectura | ninguna",
+        "admin, editor, lector | parcial",
+        "⚠️ diagnostico",
+    );
+    texto += &fila_de_prueba(
+        USUARIOS,
+        &format!("escritura | {r}"),
+        "admin, lector | usuario_clientes",
+        "⚠️ regla-de-oro",
+    );
+    texto += &format!(
+        "\n## Endpoints\n\n### `{GPS_BITACORA}`\n\n\
+         - **Escribe:** viaje_tramos.gps_estado, viaje_tramos.salida_patio_real[admin]\n\n\
+         ### `{USUARIOS}`\n\n\
+         - **Escribe:** +usuarios(email, role), usuario_clientes.cliente_id[admin]\n"
+    );
+    inventario::desde_texto(&texto)
+}
+
+#[test]
+fn r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran() {
+    let inventario = marcas_de_prueba();
+    let (bitacora, planificador) = (GPS_BITACORA, GPS_PLANIFICADOR);
+    let misma = "las dos apps tienen action=guardar_gps";
+    assert_eq!(
+        problemas_r10(&inventario),
+        vec![
+            format!("{bitacora}: falta «duplicada({planificador})»: {misma}"),
+            format!("{planificador}: falta «duplicada({bitacora})»: {misma}"),
+            format!("{planificador}: «duplicada(GET bitacora:no.php)» nombra un ID que no existe"),
+        ]
+    );
+    let r11 = problemas_r11(&inventario);
+    assert_eq!(r11.len(), 1, "{r11:#?}");
+    assert!(r11[0].starts_with("GET bitacora:health.php: falta la marca «sin-filtro-cliente»"));
+    let r12 = problemas_r12(&inventario);
+    assert_eq!(r12.len(), 2, "{r12:#?}");
+    assert!(r12[0].starts_with(&format!("{bitacora}: falta la marca «regla-de-oro»")));
+    assert!(r12[1].starts_with(&format!("{USUARIOS}: sobra la marca «regla-de-oro»")));
+    let r13 = problemas_r13(&inventario);
+    for esperado in [
+        format!("{bitacora}: falta la marca «cors-abierto»"),
+        "GET bitacora:health.php: falta la marca «sin-sesion»".to_owned(),
+        "GET bitacora:health.php: marca «diagnostico» sin Notas".to_owned(),
+        format!("{USUARIOS}: falta la marca «escala-privilegios»"),
+    ] {
+        assert!(
+            r13.iter().any(|p| p.starts_with(&esperado)),
+            "falta «{esperado}» en {r13:#?}"
+        );
+    }
+    assert_eq!(r13.len(), 4, "{r13:#?}");
+}
