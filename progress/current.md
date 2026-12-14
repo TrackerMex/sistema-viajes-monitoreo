@@ -30,7 +30,8 @@ spec_author: done (aprobada por el humano en el chat el 2026-12-14, con las reco
 implementer: entregado (812d39c) → progress/impl_migracion-inventario-legacy.md; 2 desviaciones de TDD declaradas; 4 fallas Altas nuevas en legacy por verificar
 reviewer: aprobado en la revisión 2 (db5f381); rechazo 1 por falsos positivos de gitleaks, corregido (97a9b6e, b684716)
 pendiente para cerrar: R23 --verificar en otro día (2026-12-15 o después); si sale diferencia, vuelve a rechazado
-aparte (exploración, no es feature): prueba real del importador con el volcado bitacora_dev → progress/explore_dump-bitacora-dev.md
+aparte (exploración, no es feature): prueba real del importador con el volcado bitacora_dev → progress/explore_dump-bitacora-dev.md (hecha, en main)
+siguiente: migracion-esquema-produccion (id 22) spec_ready en main (63ef392); al abrirla, el leader anota en las specs de migracion-importador (R5, R6, R13, R14, R16, R17, R19, R20) y migracion-preparacion (R8) que esta feature las cambia (design.md «Cambios a specs aprobadas»)
 seguridad: 3 fallas del PHP de producción en docs/security.md; el humano avisa a los dueños de los repos
 ```
 
