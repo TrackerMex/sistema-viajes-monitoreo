@@ -63,19 +63,21 @@
     "name": "migracion-auth-roles",
     "status": "pending",
     "priority": "P1",
-    "description": "Fase 1. Login, sesión en cookie httpOnly con CSRF, límite de intentos, roles admin/monitorista/cliente_editor/cliente_lector, extractor Usuario y RLS por cliente.",
+    "description": "Fase 1. Login con Clerk (decisión del humano del 2026-12-14): la web usa @clerk/clerk-react y Axum verifica el token de sesión de Clerk con JWKS. Roles admin/monitorista/cliente_editor/cliente_lector, clientes y RLS siguen en PostgreSQL; extractor Usuario.",
     "acceptance_criteria": [
-      "Login con hash bcrypt legacy funciona y guarda argon2id en una columna aparte",
-      "Cookie httpOnly, Secure y SameSite=Strict; CSRF en métodos que escriben",
-      "Bloqueo por intentos por IP y por correo",
+      "Un usuario importado de MariaDB entra con su contraseña de siempre (hash bcrypt $2y$ importado a Clerk; se prueba primero con un usuario)",
+      "Usuarios sincronizados de MariaDB a Clerk hasta el corte (alta, baja, cambio de correo), sin que el rol ni los clientes viajen a Clerk",
+      "La API rechaza con 401 un token de Clerk ausente, vencido, de otra instancia o con firma inválida; las llaves JWKS se cachean",
       "Un cliente_lector recibe 403 en rutas de monitoreo",
       "RLS impide leer filas de otro cliente aunque la consulta no filtre",
       "Los usuarios 'editor' no se convierten solos: hay una lista para revisión humana",
-      "Solo el rol del importador puede fijar tracker.importando para saltarse tocar_updated_at() (cierra el riesgo aceptado de docs/security.md, revisar: 2027-03-14)"
+      "Solo el rol del importador puede fijar tracker.importando para saltarse tocar_updated_at() (cierra el riesgo aceptado de docs/security.md, revisar: 2027-03-14)",
+      "Variables de Clerk documentadas en docs/conventions.md y .env.example; ninguna clave secreta en la web"
     ],
     "files_affected": [
       "api/src/routes/auth.rs",
       "api/src/domain/roles.rs",
+      "web/src/lib/auth/",
       "db/migrations/"
     ]
   },

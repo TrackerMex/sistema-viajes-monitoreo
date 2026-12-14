@@ -98,7 +98,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Framework HTTP | Axum + Tokio + tower-http | 0.8.9 · 1.54.1 · 0.7.1 | sin `unsafe` propio, ecosistema Tower (CORS, límites, compresión, trazas) |
 | Acceso a datos | SQLx (driver postgres; `sqlx migrate`) | 0.9.1 | consultas verificadas contra la base al compilar |
 | Lectura de MariaDB (importador) | SQLx con el driver mysql, con consultas en tiempo de ejecución (sin macros: no hay base que verificar en CI). Dependencia normal desde `migracion-importador` | 0.9.1 | un solo cliente SQL para las dos bases |
-| Contraseñas | `argon2` (nuevas) + `bcrypt` (verificar `$2y$` de PHP) | 0.6.0 · 0.19.3 | rehash al entrar, sin pedir cambio de contraseña |
+| Autenticación | **Clerk** (servicio): `@clerk/clerk-react` en la web; la API verifica el token de sesión de Clerk con sus llaves públicas (JWKS en caché, `jsonwebtoken`), sin SDK de Rust. Usuarios de MariaDB importados a Clerk con su hash bcrypt | versiones fijadas en `migracion-auth-roles` | doble factor, passkeys, recuperación de contraseña y protección de login ya hechos; gratis hasta 50 000 usuarios que regresan al mes (precio vigente desde 2026-02). Decisión del humano del 2026-12-14. **Clerk solo autentica**: roles, clientes (`usuario_clientes`), regla de oro y RLS siguen en PostgreSQL |
 | Contrato | `utoipa` (OpenAPI) → `openapi-typescript` + `openapi-fetch` | 6.0.0 → 7.13.0 + 0.17.0 | tipos de la web generados desde la API |
 | Validación | `serde` + `validator` | 1.0.230 · 0.21.0 | entradas tipadas, sin SQL armado con texto |
 | Errores y trazas | `tracing` + `tracing-subscriber` (feature `env-filter`) + `sentry` / `@sentry/react` | 0.1.44 · 0.3.23 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora; `tracing-subscriber` imprime las trazas según `RUST_LOG` |
@@ -129,7 +129,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | 1 | `migracion-preparacion` | monorepo `api/` + `web/`; `db/migrations/0001_base.sql` (esquema de la rama traducido a Postgres + `operadores`); `compose.dev.yml` con Postgres y MariaDB; `GET /api/v2/salud`; CI; comandos en `init.config.sh`; línea base de métricas | M | bajo |
 | 2 | `migracion-importador` | MariaDB → Postgres repetible y validado (completo e incremental) | M | medio |
 | 3 | `migracion-inventario-legacy` | `docs/api-legacy.md` y fixtures de paridad | M | bajo |
-| 4 | `migracion-auth-roles` | login, sesión, CSRF, roles, extractor `Usuario`, RLS | M | medio |
+| 4 | `migracion-auth-roles` | login con Clerk (importación de usuarios con su bcrypt y sincronización hasta el corte), verificación del token en Axum, roles, extractor `Usuario`, RLS | M | medio |
 | 5 | `migracion-lectura-viajes` | GET de viajes (paginado), tramos, incidencias, unidades, KPIs; paridad | M | medio |
 | 6 | `sistema-de-diseno` | tokens en código, componentes base | S | bajo |
 | 7–10 | `pantalla-inicio`, `pantalla-despacho`, `pantalla-detalle-viaje`, `pantalla-mis-viajes` | pantallas de lectura | M c/u | bajo |
@@ -153,7 +153,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | mysqli + SQL armado | SQLx con consultas verificadas en `api/src/db/` | reescribir | todos | — |
 | Esquema MariaDB (26 tablas, 5 ENUM, 3 JSON, 14 `ON UPDATE CURRENT_TIMESTAMP`, 11 TINYINT) | `db/migrations/*.sql` en PostgreSQL | adaptar: ENUM → tipo enum o CHECK, `AUTO_INCREMENT` → `identity`, `ON UPDATE` → trigger, TINYINT → boolean, `DATETIME` con `-06:00` → `timestamptz`, JSON → `jsonb` | base | [pgloader: MySQL a PostgreSQL](https://pgloader.readthedocs.io/en/latest/ref/mysql.html) como referencia de conversión de tipos; la conversión se escribe a mano y se revisa |
 | Datos de MariaDB | importador propio (`api/src/importador/`) | reescribir | base | — |
-| `login.php` + JWT/sesión PHP | `auth` con cookie httpOnly, CSRF, argon2 y verificación bcrypt | adaptar | auth | — |
+| `login.php` + JWT/sesión PHP | Clerk para autenticar + `auth` en Axum que verifica el token de Clerk y carga rol y clientes desde PostgreSQL | reemplazar (autenticación) · adaptar (roles) | auth | [Clerk: verificación manual del JWT](https://clerk.com/docs/guides/sessions/manual-jwt-verification) · [migrar usuarios](https://clerk.com/docs/guides/development/migrating/custom-source) |
 | `index.html` con JS sin framework y Tailwind CDN | React + Vite + TanStack + Tailwind 4 | reescribir | web | [Tailwind con Vite](https://tailwindcss.com/docs/installation/using-vite) |
 | Chart.js, dayjs, SheetJS, jsPDF en el navegador | gráficas en la web; Excel y PDF en el servidor (`calamine`; PDF por definir en `migracion-importar-informes`) | sin equivalente decidido para PDF | informes | decisión humana en esa feature |
 | Google Sheets y webhooks de Make | por decidir: exportación o retiro | sin equivalente | integraciones | decisión humana en `migracion-corte` |
@@ -172,7 +172,8 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 - **Este monorepo solo contiene el stack destino:** a diferencia de una migración en el mismo código, `docs/architecture.md`, `docs/conventions.md`, `init.config.sh` y el CI describen el destino desde `migracion-preparacion`, porque lo viejo vive en sus propios repos (`legacy/`).
 - **Riesgos de la estrategia:**
   - Durante la convivencia, la app nueva muestra datos con unos minutos de atraso: se muestra la hora del último refresco.
-  - El rehash a argon2 al entrar no se puede escribir en MariaDB: va en una columna aparte que la sincronización no toca.
+  - Usuarios con Clerk: hasta el corte, el PHP sigue creando y editando usuarios en MariaDB, así que se sincronizan a Clerk (alta, baja y cambio de correo) para que nadie tenga dos logins; el rol y los clientes no viajan a Clerk, se leen de PostgreSQL.
+  - Dependencia de Clerk 24/7: si cae, nadie entra a la app nueva (sus sesiones se renuevan contra Clerk). Mientras conviva el PHP, el PHP es el respaldo; antes del corte se decide el plan de contingencia.
   - El corte es un paso grande: se ensaya completo en staging antes.
 
 ### 6.3 Red de seguridad y línea base
