@@ -316,6 +316,91 @@ async fn r10_una_fila_que_apunta_por_restrict_a_una_omitida_termina_con_2(pool: 
     }
 }
 
+/// Una cadena de dos niveles de dependientes `CASCADE` bajo una huérfana,
+/// con `fk_viajes_cliente` y `fk_unidades_cliente` en `CASCADE` en la prueba:
+/// - el viaje 9 (cliente 999) es huérfano;
+/// - su tramo 90 depende de él (primer nivel);
+/// - la incidencia 70 apunta a un viaje válido (el 1) y solo se alcanza por
+///   el tramo 90 (segundo nivel).
+///
+/// Además, el viaje 9 usa la unidad 9, también huérfana: depende de ella por
+/// `fk_viajes_unidad` (`RESTRICT`), pero como el viaje también se omite, no es
+/// un problema.
+const CADENA_CASCADE: &str = "\
+    INSERT INTO unidades (id, cliente_id, economico) VALUES (9, 999, 'U-9'); \
+    INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio) \
+         VALUES (9, 999, 9, 'F-9', '2026-12-09'); \
+    INSERT INTO viaje_tramos (id, viaje_id, tramo_numero) VALUES (90, 9, 1); \
+    INSERT INTO viaje_incidencias (id, viaje_id, tramo_id, tipo, fecha) \
+         VALUES (70, 1, 90, 'robo', '2026-12-09 10:00:00');";
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_la_omision_sigue_la_cadena_cascade_a_cualquier_profundidad(pool: PgPool) {
+    sqlx::raw_sql(
+        "ALTER TABLE viajes DROP CONSTRAINT fk_viajes_cliente, \
+             ADD CONSTRAINT fk_viajes_cliente FOREIGN KEY (cliente_id) \
+                 REFERENCES clientes (id) ON DELETE CASCADE; \
+         ALTER TABLE unidades DROP CONSTRAINT fk_unidades_cliente, \
+             ADD CONSTRAINT fk_unidades_cliente FOREIGN KEY (cliente_id) \
+                 REFERENCES clientes (id) ON DELETE CASCADE;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let base = produccion_con(&format!("{BASE_PRODUCCION} {CADENA_CASCADE}")).await;
+
+    for modo in [Modo::Completo, Modo::Incremental] {
+        let reporte = correr_bien(modo, &pool, &base).await;
+        assert!(
+            reporte.problemas.is_empty(),
+            "{modo:?}: {:?}",
+            reporte.problemas
+        );
+        assert_eq!(
+            correcciones(&reporte, "huerfana_omitida"),
+            [
+                fila(
+                    "unidades",
+                    "cliente_id",
+                    r#"{"id":"9"}"#,
+                    "fk_unidades_cliente"
+                ),
+                fila(
+                    "viaje_incidencias",
+                    "tramo_id",
+                    r#"{"id":"70"}"#,
+                    "fk_viaje_incidencias_tramo"
+                ),
+                fila(
+                    "viaje_tramos",
+                    "viaje_id",
+                    r#"{"id":"90"}"#,
+                    "fk_viaje_tramos_viaje"
+                ),
+                fila("viajes", "cliente_id", r#"{"id":"9"}"#, "fk_viajes_cliente"),
+            ],
+            "{modo:?}"
+        );
+        for t in &reporte.tablas {
+            assert_eq!(t.huella_cuadra, Some(true), "{modo:?}: {}", t.tabla);
+        }
+        let presentes: i64 = sqlx::query_scalar(
+            "SELECT (SELECT count(*) FROM unidades WHERE id = 9) \
+                  + (SELECT count(*) FROM viajes WHERE id = 9) \
+                  + (SELECT count(*) FROM viaje_tramos WHERE id = 90) \
+                  + (SELECT count(*) FROM viaje_incidencias WHERE id = 70)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            presentes, 0,
+            "{modo:?}: una fila de la cadena llegó a PostgreSQL"
+        );
+        assert_eq!(filas(&pool, "viajes").await, 2, "{modo:?}");
+    }
+}
+
 // ── R11 ─────────────────────────────────────────────────────────────────
 
 /// Operadores que chocan o no en `uk_cliente_nombre`, la única parcial de
