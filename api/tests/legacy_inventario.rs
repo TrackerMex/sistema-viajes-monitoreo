@@ -83,7 +83,11 @@ fn r1_un_archivo_que_falta_y_una_fila_sin_archivo_se_nombran() {
 fn problemas_r2(inventario: &Inventario, php: &[ArchivoPhp]) -> Vec<String> {
     let mut problemas = Vec::new();
     for archivo in php {
-        let Some(fila) = inventario.archivos.iter().find(|f| f.archivo == archivo.ruta) else {
+        let Some(fila) = inventario
+            .archivos
+            .iter()
+            .find(|f| f.archivo == archivo.ruta)
+        else {
             continue;
         };
         if fila.sha256 != archivo.sha256 {
@@ -112,9 +116,249 @@ fn r2_un_archivo_que_cambio_se_nombra() {
         .iter_mut()
         .find(|a| a.ruta == "bitacora/src/api/viajes.php")
         .unwrap();
-    cambiado.texto.push_str("\nif ($action === 'nueva_accion') {}\n");
+    cambiado
+        .texto
+        .push_str("\nif ($action === 'nueva_accion') {}\n");
     cambiado.sha256 = legacy::sha256_hex(cambiado.texto.as_bytes());
     let problemas = problemas_r2(&inventario, &php);
     assert_eq!(problemas.len(), 1, "{problemas:?}");
     assert!(problemas[0].starts_with("bitacora/src/api/viajes.php"));
+}
+
+// ── R3: la clase de cada archivo ────────────────────────────────────────
+
+const CLASES: &[&str] = &["endpoint", "biblioteca", "sin-uso", "consola"];
+
+/// Archivos de legacy (`app/…php`) que nombra un texto.
+fn archivos_nombrados(texto: &str) -> Vec<String> {
+    let patron = legacy::re(r"(?:bitacora|planificador)/[A-Za-z0-9_./-]+\.php");
+    patron
+        .find_iter(texto)
+        .map(|m| texto[m.start()..m.end()].to_owned())
+        .collect()
+}
+
+/// Archivo (relativo a legacy/) de cada fila del índice con un ID válido.
+fn archivos_del_indice(inventario: &Inventario) -> Vec<(String, String)> {
+    inventario
+        .indice
+        .iter()
+        .filter_map(|fila| {
+            inventario::id(&fila.id)
+                .ok()
+                .map(|id| (id.archivo(), fila.id.clone()))
+        })
+        .collect()
+}
+
+fn problemas_r3(inventario: &Inventario, php: &[ArchivoPhp]) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let del_indice = archivos_del_indice(inventario);
+    for fila in &inventario.archivos {
+        let archivo = fila.archivo.as_str();
+        let filas: Vec<&String> = del_indice
+            .iter()
+            .filter(|(a, _)| a == archivo)
+            .map(|(_, id)| id)
+            .collect();
+        let nombre = archivo.rsplit('/').next().unwrap_or(archivo);
+        let app = archivo.split('/').next().unwrap_or("");
+        let incluidores: Vec<&ArchivoPhp> = php
+            .iter()
+            .filter(|a| a.ruta != archivo && a.app == app && legacy::incluye(&a.texto, nombre))
+            .collect();
+        match fila.clase.as_str() {
+            "endpoint" => {
+                if filas.is_empty() {
+                    problemas.push(format!(
+                        "{archivo}: es `endpoint` y no tiene filas en el índice"
+                    ));
+                } else if fila.motivo != filas.len().to_string() {
+                    problemas.push(format!(
+                        "{archivo}: la tabla dice {} endpoints y el índice tiene {}",
+                        fila.motivo,
+                        filas.len()
+                    ));
+                }
+            }
+            "biblioteca" | "sin-uso" | "consola" if !filas.is_empty() => {
+                problemas.push(format!(
+                    "{archivo}: es `{}` y tiene filas en el índice: {filas:?}",
+                    fila.clase
+                ));
+            }
+            _ => {}
+        }
+        match fila.clase.as_str() {
+            "biblioteca" => {
+                let nombrados = archivos_nombrados(&fila.motivo);
+                if !nombrados
+                    .iter()
+                    .any(|n| incluidores.iter().any(|i| &i.ruta == n))
+                {
+                    problemas.push(format!(
+                        "{archivo}: es `biblioteca` y no nombra un archivo que la incluya \
+                         (la incluyen: {:?})",
+                        incluidores.iter().map(|i| &i.ruta).collect::<Vec<_>>()
+                    ));
+                }
+            }
+            "sin-uso" if !incluidores.is_empty() => {
+                problemas.push(format!(
+                    "{archivo}: es `sin-uso` y la incluye {:?}",
+                    incluidores.iter().map(|i| &i.ruta).collect::<Vec<_>>()
+                ));
+            }
+            "consola" => {
+                let texto = php
+                    .iter()
+                    .find(|a| a.ruta == archivo)
+                    .map(|a| a.texto.as_str())
+                    .unwrap_or("");
+                let por_sapi = fila.motivo.contains("PHP_SAPI")
+                    && (texto.contains("PHP_SAPI") || texto.contains("php_sapi_name"));
+                let htaccess = legacy::re(r"(?:bitacora|planificador)/[A-Za-z0-9_./-]*\.htaccess");
+                let por_htaccess = htaccess.find_iter(&fila.motivo).any(|m| {
+                    let ruta = &fila.motivo[m.start()..m.end()];
+                    let carpeta = ruta.trim_end_matches(".htaccess");
+                    let bloquea = legacy::texto(ruta).is_some_and(|t| {
+                        t.contains("Require all denied") || t.contains("Deny from all")
+                    });
+                    bloquea && archivo.starts_with(carpeta)
+                });
+                if !por_sapi && !por_htaccess {
+                    problemas.push(format!(
+                        "{archivo}: es `consola` y no nombra su motivo (la comprobación de \
+                         `PHP_SAPI` o el `.htaccess` que lo bloquea)"
+                    ));
+                }
+            }
+            "endpoint" | "sin-uso" => {}
+            otra => problemas.push(format!(
+                "{archivo}: clase desconocida `{otra}` ({CLASES:?})"
+            )),
+        }
+    }
+    for (archivo, id) in &del_indice {
+        if !inventario.archivos.iter().any(|f| &f.archivo == archivo) {
+            problemas.push(format!("{id}: su archivo {archivo} no está en «Archivos»"));
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r3_la_clase_de_cada_archivo_es_coherente() {
+    let inventario = inventario::leer();
+    sin_problemas("R3", &problemas_r3(&inventario, &legacy::archivos_php()));
+}
+
+#[test]
+fn r3_una_clase_incoherente_se_nombra() {
+    let php = legacy::archivos_php();
+    let mut inventario = inventario::leer();
+    for fila in &mut inventario.archivos {
+        match fila.archivo.as_str() {
+            // Un endpoint sin filas, una biblioteca que nombra a quien no la
+            // incluye, un sin-uso que sí se incluye y una consola sin motivo.
+            "bitacora/health.php" => fila.archivo = "bitacora/health_sin_filas.php".to_owned(),
+            "bitacora/src/auth/jwt.php" => fila.motivo = "incluida por bitacora/health.php".into(),
+            "bitacora/src/db/db.php" => fila.clase = "sin-uso".to_owned(),
+            "bitacora/src/usuarios/crear_usuario_cliente.php" => fila.motivo = "porque sí".into(),
+            _ => {}
+        }
+    }
+    inventario.archivos.push(inventario::FilaArchivo {
+        archivo: "bitacora/health.php".to_owned(),
+        sha256: String::new(),
+        clase: "biblioteca".to_owned(),
+        motivo: String::new(),
+        linea: 0,
+    });
+    inventario.indice.push(inventario::FilaIndice {
+        id: "GET bitacora:health.php".to_owned(),
+        metodos: String::new(),
+        tipo: String::new(),
+        sesion: String::new(),
+        roles: String::new(),
+        filtro: String::new(),
+        marcas: String::new(),
+        feature: String::new(),
+        fotografias: String::new(),
+        linea: 0,
+    });
+    let problemas = problemas_r3(&inventario, &php);
+    for esperado in [
+        "bitacora/src/auth/jwt.php: es `biblioteca` y no nombra",
+        "bitacora/src/db/db.php: es `sin-uso` y la incluye",
+        "bitacora/src/usuarios/crear_usuario_cliente.php: es `consola` y no nombra",
+        "bitacora/health.php: es `biblioteca` y tiene filas",
+    ] {
+        assert!(
+            problemas.iter().any(|p| p.starts_with(esperado)),
+            "falta «{esperado}» en {problemas:#?}"
+        );
+    }
+}
+
+// ── R4: literales comparados con $action, $accion o $tipo ───────────────
+
+fn problemas_r4(inventario: &Inventario, php: &[ArchivoPhp]) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let endpoints: BTreeSet<&str> = inventario
+        .archivos
+        .iter()
+        .filter(|f| f.clase == "endpoint")
+        .map(|f| f.archivo.as_str())
+        .collect();
+    for archivo in php.iter().filter(|a| endpoints.contains(a.ruta.as_str())) {
+        let selectores: BTreeSet<String> = inventario
+            .indice
+            .iter()
+            .filter_map(|fila| inventario::id(&fila.id).ok())
+            .filter(|id| id.archivo() == archivo.ruta)
+            .flat_map(|id| id.selectores())
+            .collect();
+        for literal in legacy::literales_selector(&archivo.texto) {
+            let cita = format!("{}:{}", archivo.ruta, literal.linea);
+            let justificado = inventario.literales.iter().any(|fila| {
+                fila.cita == cita && fila.literal == literal.literal && !fila.motivo.is_empty()
+            });
+            if !selectores.contains(&literal.literal) && !justificado {
+                problemas.push(format!(
+                    "{cita}: el literal «{}» no está en ningún selector del índice ni en \
+                     «Literales que no son selectores»",
+                    literal.literal
+                ));
+            }
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r4_cada_literal_de_un_selector_esta_en_el_indice_o_justificado() {
+    let inventario = inventario::leer();
+    sin_problemas("R4", &problemas_r4(&inventario, &legacy::archivos_php()));
+}
+
+#[test]
+fn r4_los_literales_se_detectan_en_comparaciones_arreglos_y_case() {
+    let texto = "<?php\nif ($action === 'uno') {}\nif ($tipo != \"dos\") {}\n\
+                 if (in_array($accion, [\n  'tres',\n  \"cuatro\"\n])) {}\n\
+                 switch ($action) {\n  case 'cinco':\n}\n";
+    let literales: Vec<(usize, String)> = legacy::literales_selector(texto)
+        .into_iter()
+        .map(|l| (l.linea, l.literal))
+        .collect();
+    assert_eq!(
+        literales,
+        vec![
+            (2, "uno".to_owned()),
+            (3, "dos".to_owned()),
+            (5, "tres".to_owned()),
+            (6, "cuatro".to_owned()),
+            (9, "cinco".to_owned()),
+        ]
+    );
 }
