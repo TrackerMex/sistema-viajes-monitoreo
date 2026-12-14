@@ -270,3 +270,131 @@ entrega. El SQL sin formateador incluye `escenario.sql`, que formateé a mano.
   - el login de la Bitácora responde 403 a `editor-un-cliente`.
 - Para repetir la grabación: `cargo test --manifest-path api/Cargo.toml --test legacy_grabacion -- --ignored`. Tarda unos 3 minutos y deja `compose.fixtures.yml` apagado.
 - No se cambió el `status` de ninguna feature ni la spec. Las bases de `compose.dev.yml` quedan arriba.
+
+## Corrección tras la revisión 1
+
+El veredicto es `progress/review_migracion-inventario-legacy.md` (`2c22a2a`):
+rechazado por gitleaks, con dos correcciones de texto más.
+
+### 1. gitleaks
+
+**Rojo.** gitleaks 8.30.1, el binario de la release verificado contra
+`GITLEAKS_SHA256`, con el mismo comando del CI:
+`gitleaks git --no-banner --config .gitleaks.toml --redact --exit-code 1 .`
+Salió con **código 1 y 60 hallazgos** en 81 commits:
+
+| Regla | Archivo | Hallazgos | Qué es |
+|---|---|---|---|
+| `generic-api-key` | 57 fotografías de `api/tests/fixtures/paridad/` (las 9 lecturas que incluyen `informe_auth.php`) | 57 | la huella sha256 de `bitacora/src/informe/informe_auth.php` en `huellas.php`. La clave es la ruta del archivo y contiene «auth» |
+| `credencial-en-url-de-base` | `api/tests/legacy_grabacion.rs:144` y `:148` (`b7e1d5b`) | 2 | las URL inventadas de la prueba de R16 |
+| `credencial-en-url-de-base` | `progress/impl_herramientas-seguridad.md:94` (`ca279db`, en `main`) | 1 | un ejemplo en prosa |
+
+**Qué cambié** (`97a9b6e`):
+
+- **`.gitleaks.toml`.** Tres `[[allowlists]]`, cada una con `targetRules` (su regla), `condition = "AND"`, `paths` (la ruta exacta) y `regexTarget = "match"` con el patrón exacto:
+  - `generic-api-key`, solo en `^api/tests/fixtures/paridad/.+\.json$`, y solo `informe_auth.php": "` seguido de 64 hex y la comilla de cierre;
+  - `credencial-en-url-de-base`, solo en `^api/tests/legacy_grabacion\.rs$`, y solo la URL exacta de la prueba (usuario `ajeno`, host `produccion.example.com`);
+  - `credencial-en-url-de-base`, solo en `^progress/impl_herramientas-seguridad\.md$`, y solo el texto exacto del ejemplo.
+- **Que no vuelvan a aparecer.**
+  - La prueba de R16 manda ahora sus URL sin clave (`mysql://ajeno@produccion.example.com:3306/ajena`). La clave inventada sigue en `DB_PASS`, así que la prueba comprueba lo mismo: que no aparezcan `produccion.example.com`, `ajeno` ni `ajena`.
+  - Las credenciales de desarrollo permitidas (`localhost`) no servían: la prueba necesita un host ajeno.
+  - La huella no se puede mover a otra clave. La clave es la ruta del archivo, que R18 busca tal cual. Por eso la allowlist de las fotografías acepta cualquier huella de 64 hex en esa clave y esa carpeta. Si `informe_auth.php` cambia y se regraba, gitleaks sigue limpio.
+- **Que las allowlists no sean amplias.** Lo comprobé en un repo de prueba con el mismo `.gitleaks.toml`, y siguen marcándose:
+  - la misma huella bajo otra clave con «auth» dentro de `paridad/`;
+  - la misma línea fuera de `paridad/`;
+  - otra clave en la URL de `legacy_grabacion.rs`;
+  - otra clave en el ejemplo de `impl_herramientas-seguridad.md`.
+
+  Dio 4 hallazgos, uno por variante, y código 1.
+- **`docs/security.md`:**
+  - en «Riesgos aceptados», tres filas: motivo, alcance exacto, «aprobado por el humano en el chat (aprobación general del 2026-12-14); la fila la escribió el implementer a pedido del leader» y `revisar: 2027-03-14`;
+  - la fila de gitleaks de «Controles en el CI» dice que hay tres falsos positivos permitidos;
+  - no toqué «Fuera de este repo» ni «Fallas encontradas…» (`31e439f`, del leader).
+
+**Verde.** El mismo comando sobre todo el historial, sin valores:
+
+```
+código: 0
+INF 82 commits scanned.
+INF scanned ~5390093 bytes (5.39 MB) in 349ms
+INF no leaks found
+```
+
+### 2. `docs/security.md`, «Dos son Altas»
+
+Lo corrigió el leader en `31e439f`: pasó las cuatro fallas Altas a «Fallas
+encontradas en el PHP de producción». No volví a editar esa parte.
+
+### 3. `POST bitacora:src/admin/usuarios.php` con un `clienteIds` inexistente
+
+**Comprobación.** En el `legacy-db` de dev (MariaDB 11.8.6), dentro de una
+transacción que revertí:
+
+```sql
+INSERT IGNORE INTO usuario_clientes (usuario_id, cliente_id) VALUES (1, 999999)
+```
+
+- `ROW_COUNT()` dio 0.
+- Salió `Warning 1452` (falla `fk_usuario_clientes_cliente`), no un error.
+- No quedó ningún vínculo con ese cliente.
+
+Además:
+
+- `bitacora/src/db/db.php:6` usa `mysqli_report(MYSQLI_REPORT_OFF)`, así que el aviso no se vuelve excepción;
+- `execute()` devuelve verdadero (`bitacora/src/admin/admin_common.php:248`);
+- la transacción hace commit y responde 200.
+
+El reviewer tenía razón.
+
+**Corrección** (`b684716`), en `docs/api-legacy.md`:
+
+- la Respuesta ya no promete un `500` por la llave foránea: dice que responde `200` y omite ese vínculo;
+- una nota nueva explica por qué, con citas, y que también se omiten sin avisar los ids que no son enteros mayores que 0 (`bitacora/src/admin/usuarios.php:57`).
+
+Ni el «Resumen de seguridad» ni `docs/security.md` lo citaban.
+`legacy_inventario` sigue con 26 en verde: las citas nuevas existen.
+
+Rojo: no aplica. Ninguna prueba de la spec mira la semántica de una
+Respuesta. Lo comprueba el reviewer contra el PHP, y lo comprobé arriba
+contra MariaDB.
+
+### 4. Verificación
+
+`cargo test --manifest-path api/Cargo.toml --test legacy_grabacion -- --ignored`
+(con `b684716`) dio **4 passed en 143,6 s**:
+
+- R15 y R20;
+- R23, que corre `bash scripts/grabar-fixtures --verificar` sobre todo y exige
+  código 0 y las fotografías versionadas iguales byte a byte;
+- R25.
+
+Después:
+
+- `git status` no muestra cambios en `api/`, `scripts/` ni `docs/`;
+- `docker compose -f compose.fixtures.yml ps -a` sale vacío;
+- las bases de `compose.dev.yml` siguen arriba.
+
+Sigue siendo el 2026-12-14, el mismo día de la grabación: el R23 «sobre otro
+día» que pide el design queda para cuando se corra otro día.
+
+`./init.sh` completo:
+
+```
+✅ git, cargo, pnpm y docker disponibles
+✅ Sin secretos versionados · ✅ feature_list.json válido · ✅ STATUS.md sincronizado
+⚠️  Feature en progreso: migracion-inventario-legacy (supera los gates para in_progress)
+✅ Sin riesgos aceptados vencidos (las 3 filas nuevas: revisar 2027-03-14)
+⚠️  Mapas: grafo: 205 archivo(s) de código cambiaron después del grafo (es del cierre)
+✅ Build exitoso
+legacy_inventario: 26 passed · legacy_fotografias: 9 passed · legacy_grabacion: 5 passed, 4 ignored
+importador_*, calidad, config, entorno_dev, esquema_paridad, salud: ok · vitest: 5 passed
+✅ Tests pasados (27 s) · ✅ Lint sin errores · OK formato al día · ✅ Typecheck sin errores
+cargo audit: No known vulnerabilities found
+✅ Todo verde. Listo para trabajar.   Features: 2/21 completadas   (código de salida 0)
+```
+
+### Commits de esta corrección
+
+- `97a9b6e`: falsos positivos de gitleaks permitidos con regla, ruta y patrón exactos.
+- `b684716`: `clienteIds` inexistente en `admin/usuarios.php`.
+- El commit de este informe.
