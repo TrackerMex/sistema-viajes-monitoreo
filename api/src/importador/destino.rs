@@ -33,8 +33,21 @@ pub struct ColumnaPg {
 pub struct TablaPg {
     pub columnas: Vec<ColumnaPg>,
     pub primaria: Vec<String>,
-    /// Índices únicos (sin predicado ni expresiones): nombre y columnas.
-    pub unicas: Vec<(String, Vec<String>)>,
+    /// Índices únicos sobre columnas, parciales o no.
+    pub unicas: Vec<Unica>,
+    /// Nombres de los índices únicos sobre expresiones (R11 de
+    /// migracion-esquema-produccion).
+    pub de_expresion: Vec<String>,
+}
+
+/// Un índice único sobre columnas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unica {
+    pub nombre: String,
+    pub columnas: Vec<String>,
+    /// El predicado de una única parcial, tal como lo da `pg_get_expr`: sale
+    /// de `pg_catalog`, donde lo dejó una migración, no de los datos.
+    pub predicado: Option<String>,
 }
 
 /// Qué hace una FK al borrar el padre.
@@ -157,30 +170,38 @@ pub async fn leer_esquema(
             });
     }
 
-    let indices: Vec<(String, String, bool, Vec<String>)> = sqlx::query_as(
+    type FilaIndice = (String, String, bool, Vec<String>, Option<String>, bool);
+    let indices: Vec<FilaIndice> = sqlx::query_as(
         "SELECT t.relname::text, i.relname::text, x.indisprimary, \
                 ARRAY(SELECT a.attname::text \
                         FROM unnest(x.indkey::int2[]) WITH ORDINALITY AS k(attnum, orden) \
                         JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum \
-                       ORDER BY k.orden) \
+                       ORDER BY k.orden), \
+                pg_get_expr(x.indpred, x.indrelid), x.indexprs IS NOT NULL \
            FROM pg_index x \
            JOIN pg_class i ON i.oid = x.indexrelid \
            JOIN pg_class t ON t.oid = x.indrelid \
            JOIN pg_namespace n ON n.oid = t.relnamespace \
-          WHERE n.nspname = 'public' AND x.indisunique AND x.indpred IS NULL \
-            AND x.indexprs IS NULL AND t.relname = ANY($1) \
+          WHERE n.nspname = 'public' AND x.indisunique AND t.relname = ANY($1) \
           ORDER BY t.relname, i.relname",
     )
     .bind(&catalogo)
     .fetch_all(&mut *conn)
     .await?;
-    for (tabla, nombre, primaria, columnas) in indices {
-        if let Some(t) = esquema.tablas.get_mut(&tabla) {
-            if primaria {
-                t.primaria = columnas;
-            } else {
-                t.unicas.push((nombre, columnas));
-            }
+    for (tabla, nombre, primaria, columnas, predicado, de_expresion) in indices {
+        let Some(t) = esquema.tablas.get_mut(&tabla) else {
+            continue;
+        };
+        if de_expresion {
+            t.de_expresion.push(nombre);
+        } else if primaria {
+            t.primaria = columnas;
+        } else {
+            t.unicas.push(Unica {
+                nombre,
+                columnas,
+                predicado,
+            });
         }
     }
 
@@ -286,11 +307,15 @@ pub async fn insertar_lote(
 /// ventana del incremental), también entran las filas que ya están en
 /// PostgreSQL, no están en el paso y chocan con alguna del paso: el upsert
 /// chocaría con ellas.
+///
+/// Con `predicado` (una única parcial, R11 de migracion-esquema-produccion),
+/// solo chocan las filas que lo cumplen, de las dos ramas.
 pub async fn duplicados(
     conn: &mut PgConnection,
     tabla: &str,
     columnas: &[&str],
     primaria: &[&str],
+    predicado: Option<&str>,
     con_destino: bool,
 ) -> Result<Vec<Vec<Vec<String>>>, sqlx::Error> {
     let llenas = columnas
@@ -298,6 +323,7 @@ pub async fn duplicados(
         .map(|c| format!("{} IS NOT NULL", ident(c)))
         .collect::<Vec<_>>()
         .join(" AND ");
+    let cumple = predicado.map(|p| format!(" AND ({p})")).unwrap_or_default();
     let clave = primaria
         .iter()
         .map(|c| format!("{}::text", ident(c)))
@@ -313,11 +339,11 @@ pub async fn duplicados(
                 .join(" AND ")
         };
         format!(
-            "(SELECT {sel} FROM {paso} \
+            "(SELECT {sel} FROM {paso} WHERE TRUE{cumple} \
               UNION ALL \
               SELECT {sel_d} FROM public.{tabla} d \
                WHERE NOT EXISTS (SELECT 1 FROM {paso} q WHERE {misma_fila}) \
-                 AND EXISTS (SELECT 1 FROM {paso} p WHERE {mismo_valor})) AS filas",
+                 AND EXISTS (SELECT 1 FROM {paso} p WHERE {mismo_valor}){cumple}) AS filas",
             sel = lista(&todas, ""),
             sel_d = lista(&todas, "d."),
             paso = paso(tabla),
@@ -326,7 +352,10 @@ pub async fn duplicados(
             mismo_valor = igual(columnas, "p", "d"),
         )
     } else {
-        paso(tabla)
+        format!(
+            "(SELECT * FROM {} WHERE TRUE{cumple}) AS filas",
+            paso(tabla)
+        )
     };
     let sql = format!(
         "SELECT array_agg(concat_ws(chr(31), {clave}) ORDER BY {orden}) FROM {filas} \

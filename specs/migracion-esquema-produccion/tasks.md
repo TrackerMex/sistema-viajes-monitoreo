@@ -31,90 +31,90 @@ tags: [harness, spec]
 
 ## R1 — `scripts/estructura-produccion` saca solo la estructura, sin valores en ninguna salida
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R2 — `db/dev/produccion/estructura.sql`: solo `CREATE TABLE` y `ALTER TABLE`, carga en 12.3.4 sin filas
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — Ningún archivo versionado trae datos de un volcado
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — Las 7 columnas de producción, con sus FK y su única, y `contactos.nombre NOT NULL`
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — Ninguna columna de PostgreSQL más estrecha que en producción; `direccion` a `text`
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — Las columnas que producción no tiene: NULL sin `DEFAULT`
 
-- [ ] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R6
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R7 — Las únicas de producción, con la de operador solo entre activos
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — Las FK de producción, con su `ON DELETE`
 
-- [ ] (1) Escribir test que falla para R8
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R8
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R9 — Lista explícita de exclusiones con su motivo; `import_lote_errores` queda vacía
 
-- [ ] (1) Escribir test que falla para R9
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R9
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R10 — Huérfana de una FK `CASCADE`: se omite con sus dependientes y se reporta
 
-- [ ] (1) Escribir test que falla para R10
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R10
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R11 — Choque en una única parcial: código 2; única de expresión: aviso que bloquea
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Fecha implausible: se copia tal cual y se observa
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — La estructura de producción con datos sintéticos importa con código 0
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R14 — El origen de desarrollo sigue importando con código 0
 
-- [ ] (1) Escribir test que falla para R14
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R14
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R15 — `legacy-db` con `mariadb:12.3.4` en desarrollo y en el CI
 
-- [ ] (1) Escribir test que falla para R15
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R15
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes

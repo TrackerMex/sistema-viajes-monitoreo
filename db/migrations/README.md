@@ -107,8 +107,9 @@ cree antes (`CREATE EXTENSION postgis` en la base de la app). Crea la tabla
 El PHP usa estas tablas y columnas, y `01_schema.sql` no las tiene. Ningún repo
 tiene su DDL (salvo las 4 `planificador_*`, que el PHP crea con `ALTER TABLE`
 al vuelo), así que tipo y `DEFAULT` se deducen del código
-(`progress/explore_migracion-preparacion.md`). Si llega un volcado de estructura
-de producción, manda sobre esta tabla.
+(`progress/explore_migracion-preparacion.md`). La estructura de producción
+(`db/dev/produccion/estructura.sql`) manda sobre esta tabla: lo que cambió está
+en la `0003` (abajo).
 
 | Diferencia                                      | PostgreSQL                                                                                                   | Origen en el PHP                                                                                                                                                | Decisión                                                                             |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -144,38 +145,43 @@ cliente (`WHERE cliente_id = ? AND activo = 1`).
 - **`viaje_tramos.ruta` es `varchar(500)`**, no 100: es el tamaño del DDL que
   creó la tabla en producción (`legacy/planificador/migracion_viajes.sql`).
   Con 100, una ruta larga de producción no entraría al importar.
-- **No se añaden restricciones que `01_schema.sql` no tiene** aunque
-  probablemente existan en producción, porque podrían rechazar datos al
-  importar. Se deciden con el volcado:
-  - `UNIQUE uq_viaje_tramo (viaje_id, tramo_numero)` de `migracion_viajes.sql`.
-  - `UNIQUE` sobre `directorio_monitoreo.legacy_key` (o `(cliente_id, legacy_key)`).
-  - FK `fk_viajes_created_by` (`viajes.created_by_usuario_id` → `usuarios`).
-  - Nombre de operador único por cliente entre activos (índice único parcial).
+- **`0001_base.sql` no añade restricciones que `01_schema.sql` no tiene**,
+  porque podrían rechazar datos al importar. Las que sí tiene producción las
+  añade la `0003`: `uq_viaje_tramo`, la única de `directorio_monitoreo.legacy_key`
+  (global), `fk_viajes_created_by` y el nombre de operador único por cliente
+  entre los activos.
 - **Tipos de `migracion_viajes.sql` que no cambian nada:**
   `viaje_tramos.tramo_numero` queda `bigint` (allá `TINYINT UNSIGNED`) y
   `viajes.folio` sigue sin `DEFAULT ''`.
 - **FK de `import_plantillas_excel`, `import_lotes` e `import_lote_errores`**:
-  se conservan como en `01_schema.sql`, aunque el importador de Bitácora crea
-  esas tablas al vuelo sin FK. Si producción tiene filas huérfanas, el volcado
-  lo dirá.
-- **`contactos`**: se traduce tal cual, aunque el propio `01_schema.sql` dice que
-  sus columnas son una suposición (el PHP solo usa `id` y `cliente_id`).
+  se conservan como en `01_schema.sql`. Producción también las tiene, sin
+  huérfanas.
+- **`contactos`**: `0001_base.sql` la traduce tal cual, aunque el propio
+  `01_schema.sql` dice que sus columnas son una suposición. La `0003` la acerca
+  a la tabla real (abajo).
 - **`migracion_backup_corp_oj011_20260826`** queda fuera, igual que en
   `01_schema.sql`: es un respaldo de una consolidación y ningún PHP la usa.
 - **Datos**: `0001_base.sql` no inserta filas. La fila
   `notificaciones_estado ('planificacion_baseline_viaje_id', 0)` que inserta
   `01_schema.sql` llega con los datos (`migracion-importador`).
 
-### Pendiente del volcado de estructura de producción
+### Lo que dijo la estructura de producción
 
-1. DDL real de `operadores` (longitudes, `UNIQUE`, FK y `ON DELETE`) y si existe
-   la FK de `unidades.operador_id`.
-2. Tipo y `DEFAULT` de `tramos_catalogo.origen_tipo`; si existen
-   `permite_viajes_simultaneos` y `ultima_vez_usada`.
-3. Las restricciones de la lista de arriba (`uq_viaje_tramo`, `UNIQUE` de
-   `legacy_key`, `fk_viajes_created_by`, nombre único de operador).
-4. Qué versión de `viaje_tramos` y `viajes` rige (la de `01_schema.sql` o la de
-   `migracion_viajes.sql`), y si las tablas de importación tienen FK.
+Lo que quedaba pendiente del volcado, resuelto con
+`db/dev/produccion/estructura.sql` (`migracion-esquema-produccion`):
+
+1. **`operadores`:** `nombre varchar(120)` (aquí sigue en 150, más ancho),
+   `fk_operadores_cliente` `ON DELETE CASCADE` y `uk_cliente_nombre (cliente_id,
+   nombre)`, que aquí es parcial, entre los activos (pregunta 3 de la spec).
+   Producción no tiene FK en `unidades.operador_id`; aquí `fk_unidades_operador`
+   se queda.
+2. **`tramos_catalogo`:** `origen_tipo` es `ENUM('manual','historial') NOT NULL
+   DEFAULT 'manual'`; aquí sigue en `varchar(20)` sin `CHECK`. Existen
+   `ultima_vez_usada` y `clientes.permite_viajes_simultaneos`.
+3. **Las restricciones** de «Otras decisiones» existen en producción: las añade
+   la `0003`.
+4. **`viajes` y `viaje_tramos`** siguen `migracion_viajes.sql` (por ejemplo,
+   `ruta varchar(500)`), y las tablas de importación tienen sus FK.
 
 ## 0002_importador.sql
 
@@ -194,3 +200,51 @@ Lo que necesita `tracker-api importar` (`migracion-importador`; se retira en
   tocar `updated_at`, para conservar el del origen aunque la fila haya cambiado
   sin que cambiara su `updated_at` (R11, R21). Fuera de esa transacción hace lo
   mismo que en `0001_base.sql`.
+
+## 0003_esquema_produccion.sql
+
+Alinea el esquema con la estructura real de producción
+(`migracion-esquema-produccion`). La fuente es `db/dev/produccion/estructura.sql`,
+que `scripts/estructura-produccion` saca del volcado sin ninguna fila; donde no
+coincide con `01_schema.sql`, manda producción. `api/tests/produccion_esquema.rs`
+la compara con esa estructura cargada en `mariadb:12.3.4`, y las diferencias con
+`01_schema.sql` que deja están en las listas «Diferencias por producción» de
+`esquema_paridad.rs`.
+
+- **Columnas de producción que faltaban (R4):** `usuario_tabs.created_at` e
+  `informes_guardados.created_at` (`timestamptz NOT NULL DEFAULT now()`: no hay
+  NULL en producción); `despachos.created_by` con `fk_despachos_created_by`
+  (`SET NULL`); `despacho_origen_destino.cliente_id` (`fk_origen_destino_cliente`,
+  `RESTRICT`) y `despacho_id` (`fk_origen_destino_despacho`, `SET NULL`, con
+  `uk_origen_destino_despacho_id`); `contactos.departamento` y
+  `migration_map.migrated_at`. Además, `contactos.nombre` pasa a `NOT NULL`.
+- **Ensanches (R5):** ninguna columna es más estrecha que en producción. Pasan a
+  `text` `seguimiento_incidencias.direccion`, `unidades.telefonos` y `equipos`,
+  `despachos.origen`, `lugar_carga` y `destino`, y `despacho_origen_destino.origen`
+  y `destino`; crecen `seguimiento_incidencias.tipo`, `directorio_monitoreo.prioridad`,
+  `clientes.slug`, `unidades.economico` y `placas`, `despachos.ruta`,
+  `despacho_origen_destino.unidad` y los dos textos de `numeros_emergencia_estado`;
+  `usuario_tabs.tab_index` pasa a `integer`. Donde había `ci_ai`, el
+  `COLLATE ci_ai` va explícito: cambiar el tipo sin él deja la collation por
+  omisión. Excepciones, con su motivo en la prueba: los `TINYINT(1)` que son
+  `boolean`, las columnas JSON, `numeros_emergencia_estado.numero`, `usuarios.role`,
+  y `migration_map.id` y `target_id`, que son `BIGINT UNSIGNED` en producción y
+  aquí `bigint`, con valores muy lejos del límite.
+- **Columnas que producción no tiene (R6):** quedan `NULL` sin `DEFAULT`, para que
+  al importar no se llenen con la hora de la importación:
+  `seguimiento_incidencias.created_at`, `despacho_origen_destino.created_at` y
+  `lugar_carga`, `contactos.telefono`, `correo`, `notas`, `activo` y `created_at`, y
+  `migration_map.created_at` y `updated_at` (su trigger se queda: fuera del
+  importador sigue poniendo `now()` al actualizar).
+- **Únicas (R7):** `uq_viaje_tramo (viaje_id, tramo_numero)`;
+  `uq_directorio_monitoreo_legacy_key`, global, con `legacy_key` en `ci_ai` y
+  todavía `NULL`-able (el origen de desarrollo no tiene la columna);
+  `uk_migration_map_source` sobre 4 columnas en vez de 3, con `target_table` en
+  `ci_ai`; y `uk_cliente_nombre (cliente_id, nombre) WHERE activo` en `operadores`.
+  La segunda única de `tramos_catalogo` no se crea: ya hay una igual.
+- **FK (R8):** `fk_viajes_created_by` (`SET NULL`), `fk_seguimiento_cliente`,
+  `fk_informes_cliente` y `fk_contactos_cliente` (`RESTRICT`),
+  `fk_informes_created_by_usuario` (`SET NULL`), y `fk_unidades_cliente` se
+  recrea con `RESTRICT`, como en producción.
+- **No se copian** los índices no únicos de producción (por ejemplo,
+  `idx_despachos_created_by`); no cambian lo que el importador acepta.

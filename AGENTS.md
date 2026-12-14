@@ -283,12 +283,13 @@ Existen a partir de `migracion-preparacion`:
 
 ```bash
 docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres (con las migraciones aplicadas) + MariaDB con el seed de legacy/bitacora/docker/db/02_seed.sql
-docker compose -f compose.dev.yml down -v                    # borra las bases; hazlo si cambiaste una migración en tu rama
+docker compose -f compose.dev.yml down -v                    # borra las bases; hazlo si cambiaste una migración en tu rama o la imagen de legacy-db (hoy mariadb:12.3.4)
 cd api && cargo run                                     # API en :8080
 cd api && cargo test                                    # pruebas (necesita las bases de dev arriba)
 cd api && cargo clippy -- -D warnings && cargo fmt --check
 cd api && cargo sqlx prepare                            # después de cambiar consultas; commitea .sqlx/
 cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
+bash scripts/estructura-produccion <volcado.sql>        # regenera db/dev/produccion/estructura.sql (solo CREATE/ALTER TABLE); el volcado de producción nunca entra al repo
 bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
 docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador   # PHP legacy sobre el volumen (127.0.0.1:8081 y :8082)
 bash scripts/linea-base-php                             # línea base del PHP: p50/p95 y memoria en reposo (subcomandos medir e importador: --help)

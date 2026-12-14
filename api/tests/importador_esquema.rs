@@ -137,7 +137,26 @@ async fn r5_las_tablas_migracion_backup_se_ignoran(pool: PgPool) {
     )
     .await;
     let reporte = correr_bien(Modo::Completo, &pool, &base).await;
-    assert!(reporte.esquema.is_empty(), "{:?}", reporte.esquema);
+    // migracion-esquema-produccion: la tabla de respaldo y import_lote_errores
+    // se avisan como excluidas sin bloquear (R9), y el origen de desarrollo
+    // da además los avisos de las 7 columnas de producción que no tiene (R4).
+    assert_eq!(
+        avisos(&reporte, TipoAviso::TablaExcluida),
+        [
+            ("import_lote_errores".to_owned(), None, false),
+            (
+                "migracion_backup_corp_oj011_20260826".to_owned(),
+                None,
+                false
+            ),
+        ]
+    );
+    assert!(
+        reporte.esquema.iter().all(|a| !a.bloquea
+            && matches!(a.tipo, TipoAviso::ColumnaAusente | TipoAviso::TablaExcluida)),
+        "{:?}",
+        reporte.esquema
+    );
 }
 
 // ── R6 ──────────────────────────────────────────────────────────────────
@@ -145,6 +164,8 @@ async fn r5_las_tablas_migracion_backup_se_ignoran(pool: PgPool) {
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: PgPool) {
     // 01_schema.sql y el seed, sin la tabla operadores ni las 11 columnas.
+    // Tampoco tiene las 7 columnas de producción de la 0003
+    // (migracion-esquema-produccion, R4 y R14).
     let base = BaseMaria::nueva(maria::SEED_SIN_PLANIFICADOR).await;
 
     let reporte = correr_bien(Modo::Completo, &pool, &base).await;
@@ -165,6 +186,10 @@ async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: 
         columnas,
         [
             "clientes.permite_viajes_simultaneos",
+            "contactos.departamento",
+            "despacho_origen_destino.cliente_id",
+            "despacho_origen_destino.despacho_id",
+            "despachos.created_by",
             "despachos.eliminado_motivo",
             "despachos.eliminado_por_usuario_id",
             "despachos.planificador_campos_editados",
@@ -172,9 +197,12 @@ async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: 
             "despachos.planificador_editado_at",
             "despachos.planificador_editado_por_usuario_id",
             "directorio_monitoreo.legacy_key",
+            "informes_guardados.created_at",
+            "migration_map.migrated_at",
             "tramos_catalogo.origen_tipo",
             "tramos_catalogo.ultima_vez_usada",
             "unidades.operador_id",
+            "usuario_tabs.created_at",
         ]
     );
 

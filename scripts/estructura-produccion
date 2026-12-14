@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# estructura-produccion — Saca de un volcado de la base de producción (phpMyAdmin o
+# mariadb-dump) solo su estructura: las sentencias CREATE TABLE y ALTER TABLE, sin
+# filas (specs/migracion-esquema-produccion, R1).
+#
+# Uso:
+#   bash scripts/estructura-produccion <volcado> [--salida <ruta>]
+#
+#   <volcado>         el volcado de producción. Trae datos personales: queda fuera
+#                     del repo y este script nunca lo copia ni muestra nada de él
+#   --salida <ruta>   dónde escribir [db/dev/produccion/estructura.sql]
+#
+# Copia por lista blanca: el bloque de cada CREATE TABLE y cada ALTER TABLE hasta
+# el `;` que lo cierra, sin el contador AUTO_INCREMENT=<n> de cada tabla (el
+# atributo AUTO_INCREMENT de la columna se queda). Descarta todo lo demás sin
+# mostrarlo: comentarios, SET, START TRANSACTION, COMMIT, /*!…*/, INSERT y los
+# bloques DELIMITER (rutinas y disparadores, con su DEFINER). Encima va un
+# comentario con la fecha de generación y la versión del servidor de origen.
+#
+# Antes de escribir revisa su propia salida con las reglas de texto de R2: cada
+# sentencia empieza con CREATE TABLE o ALTER TABLE, ninguna lleva DEFINER ni
+# AUTO_INCREMENT=<n>, y cada línea tiene la forma de una definición (columna,
+# clave, opciones de tabla, ADD/MODIFY). Si algo no pasa, el volcado no existe o
+# no trae ningún CREATE TABLE, termina con 1 sin crear ni tocar la salida.
+#
+# La salida estándar y la de error solo llevan conteos de tablas y sentencias,
+# nunca un valor del volcado. Necesita python3.
+set -euo pipefail
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+salida="$raiz/db/dev/produccion/estructura.sql"
+volcado=""
+
+uso() {
+  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+}
+
+falla() {
+  echo "estructura-produccion: $*" >&2
+  exit 1
+}
+
+while (($# > 0)); do
+  case "$1" in
+    -h | --help)
+      uso
+      exit 0
+      ;;
+    --salida)
+      [[ -n "${2:-}" ]] || falla "--salida necesita una ruta"
+      salida="$2"
+      shift 2
+      ;;
+    -*)
+      uso >&2
+      falla "opción desconocida: $1"
+      ;;
+    *)
+      [[ -z "$volcado" ]] || falla "el volcado va una sola vez"
+      volcado="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$volcado" ]]; then
+  uso >&2
+  falla "falta la ruta del volcado"
+fi
+[[ -f "$volcado" ]] || falla "el volcado no existe: $volcado"
+command -v python3 > /dev/null || falla "falta python3"
+
+# -I: Python aislado (no lee variables PYTHON* ni módulos de la carpeta actual).
+exec python3 -I - "$volcado" "$salida" << 'PY'
+import datetime
+import os
+import re
+import sys
+import tempfile
+
+volcado, salida = sys.argv[1], sys.argv[2]
+
+
+def falla(mensaje):
+    print(f"estructura-produccion: {mensaje}", file=sys.stderr)
+    sys.exit(1)
+
+
+CONTADOR_DE_TABLA = re.compile(r" AUTO_INCREMENT=\d+")
+CONTADOR_DE_MODIFY = re.compile(r", AUTO_INCREMENT=\d+")
+VERSION = re.compile(r"^--\s*(?:Versión del servidor|Server version)\s*:?\s*(\d+\.\d+\.\d+)(\S*)")
+DELIMITADOR = re.compile(r"^DELIMITER\s+(\S+)")
+NOMBRE = re.compile(r"^CREATE TABLE (?:IF NOT EXISTS )?`([^`]+)`")
+
+sentencias = []  # (tipo, líneas)
+bloque = None
+tipo = None
+en_rutina = False
+version = None
+inserts = 0
+rutinas = 0
+
+with open(volcado, "rb") as archivo:
+    for crudo in archivo:
+        linea = crudo.decode("utf-8", "surrogateescape").rstrip("\r\n")
+        if en_rutina:
+            delimitador = DELIMITADOR.match(linea)
+            en_rutina = not (delimitador and delimitador.group(1) == ";")
+            continue
+        if bloque is None:
+            if linea.startswith("CREATE TABLE "):
+                tipo, bloque = "CREATE TABLE", []
+            elif linea.startswith("ALTER TABLE "):
+                tipo, bloque = "ALTER TABLE", []
+            else:
+                delimitador = DELIMITADOR.match(linea)
+                if delimitador and delimitador.group(1) != ";":
+                    en_rutina = True
+                    rutinas += 1
+                elif linea.upper().startswith("INSERT"):
+                    inserts += 1
+                elif version is None and linea.startswith("--"):
+                    encontrada = VERSION.match(linea)
+                    if encontrada:
+                        motor = "MariaDB " if "mariadb" in encontrada.group(2).lower() else ""
+                        version = motor + encontrada.group(1)
+                continue
+        bloque.append(linea)
+        if linea.rstrip().endswith(";"):
+            sentencias.append((tipo, bloque))
+            bloque = None
+
+if bloque is not None:
+    falla("el volcado termina a mitad de una sentencia CREATE TABLE o ALTER TABLE")
+if not any(tipo == "CREATE TABLE" for tipo, _ in sentencias):
+    falla("el volcado no trae ningún CREATE TABLE: no se escribió nada")
+
+
+def limpiar(tipo, lineas):
+    if tipo == "CREATE TABLE":
+        lineas = lineas[:-1] + [CONTADOR_DE_TABLA.sub("", lineas[-1])]
+    else:
+        lineas = [CONTADOR_DE_MODIFY.sub("", linea) for linea in lineas]
+    return "\n".join(lineas)
+
+
+cabecera = "\n".join(
+    [
+        "-- Estructura de la base de producción, sin filas",
+        "-- (specs/migracion-esquema-produccion, R1 y R2). Solo CREATE TABLE y ALTER TABLE.",
+        "-- No se edita a mano: se regenera con",
+        "--   bash scripts/estructura-produccion <volcado>",
+        f"-- Generado: {datetime.date.today().isoformat()}",
+        f"-- Servidor de origen: {version or 'desconocido'}",
+    ]
+)
+texto = cabecera + "\n\n" + "\n\n".join(limpiar(t, l) for t, l in sentencias) + "\n"
+
+# Las reglas de texto de R2, sobre la salida ya armada.
+FORMA_CREATE = re.compile(
+    r"^(CREATE TABLE (IF NOT EXISTS )?`[^`]+` \($"
+    r"|  `"
+    r"|  (PRIMARY KEY|UNIQUE KEY|UNIQUE INDEX|KEY|INDEX|FULLTEXT KEY|SPATIAL KEY|CONSTRAINT|CHECK) "
+    r"|\) ENGINE=)"
+)
+FORMA_ALTER = re.compile(r"^(ALTER TABLE `[^`]+`( |$)|  (ADD|MODIFY|DROP|CHANGE) )")
+CONTADOR = re.compile(r"AUTO_INCREMENT\s*=\s*\d", re.IGNORECASE)
+
+sin_comentarios = [l for l in texto.split("\n") if not l.startswith("--")]
+partes, actual = [], []
+for linea in sin_comentarios:
+    if not actual and not linea.strip():
+        continue
+    actual.append(linea)
+    if linea.rstrip().endswith(";"):
+        partes.append(actual)
+        actual = []
+errores = []
+if actual:
+    errores.append("la salida termina a mitad de una sentencia")
+for numero, lineas in enumerate(partes, 1):
+    junta = "\n".join(lineas)
+    if junta.startswith("CREATE TABLE "):
+        forma = FORMA_CREATE
+    elif junta.startswith("ALTER TABLE "):
+        forma = FORMA_ALTER
+    else:
+        errores.append(f"la sentencia {numero} no empieza con CREATE TABLE ni ALTER TABLE")
+        continue
+    if "DEFINER" in junta.upper():
+        errores.append(f"la sentencia {numero} lleva DEFINER")
+    if CONTADOR.search(junta):
+        errores.append(f"la sentencia {numero} lleva un contador AUTO_INCREMENT=<n>")
+    malas = sum(1 for l in lineas if not forma.match(l))
+    if malas:
+        errores.append(f"la sentencia {numero} tiene {malas} líneas que no son de definición")
+if errores:
+    falla("la salida no pasa las reglas de R2, no se escribió nada: " + "; ".join(errores))
+
+carpeta = os.path.dirname(os.path.abspath(salida))
+os.makedirs(carpeta, exist_ok=True)
+descriptor, temporal = tempfile.mkstemp(prefix=".estructura-", dir=carpeta)
+try:
+    with os.fdopen(descriptor, "wb") as archivo:
+        archivo.write(texto.encode("utf-8", "surrogateescape"))
+    os.chmod(temporal, 0o644)
+    os.replace(temporal, salida)
+except BaseException:
+    os.unlink(temporal)
+    raise
+
+creates = [l for t, l in sentencias if t == "CREATE TABLE"]
+tablas = {NOMBRE.match(l[0]).group(1) for l in creates if NOMBRE.match(l[0])}
+alters = len(sentencias) - len(creates)
+print(
+    f"estructura-produccion: {len(tablas)} tablas: {len(creates)} CREATE TABLE y "
+    f"{alters} ALTER TABLE en {salida}. Descartadas sin mostrarlas: {inserts} sentencias "
+    f"INSERT y {rutinas} bloques DELIMITER (rutinas y disparadores)."
+)
+PY

@@ -2,7 +2,7 @@
 # (specs/migracion-inventario-legacy, R15; docs/verification.md, «Paridad con PHP»).
 # Lo levanta y lo apaga scripts/grabar-fixtures: no hace falta usarlo a mano.
 #
-#   legacy-db-fixtures     MariaDB 11.8.6 propio, con los datos en tmpfs y el
+#   legacy-db-fixtures     MariaDB 12.3.4 propio, con los datos en tmpfs y el
 #                          reloj de las conexiones del PHP fijo en la fecha
 #                          ancla (2026-12-11 12:00:00 -06:00): init_connect se
 #                          ejecuta en cada conexión de una cuenta sin SUPER, como
@@ -50,7 +50,7 @@ x-php: &php
 
 services:
   legacy-db-fixtures:
-    image: mariadb:11.8.6
+    image: mariadb:12.3.4
     command: ["--init-connect=SET timestamp = 1797012000"]
     environment:
       MARIADB_ROOT_PASSWORD: root

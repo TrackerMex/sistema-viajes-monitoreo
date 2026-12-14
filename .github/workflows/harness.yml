@@ -13,7 +13,7 @@
 #   te avisa por correo); legacy/ solo deja un aviso en el resumen.
 #
 # Las dos bases (Postgres 18 + PostGIS 3.7 con las migraciones, y MariaDB
-# 11.8.6 con el esquema y el seed de legacy/bitacora) se levantan con el mismo
+# 12.3.4 con el esquema y el seed de legacy/bitacora) se levantan con el mismo
 # compose.dev.yml que en desarrollo, no con `services:` de GitHub: los
 # servicios arrancan antes del checkout y no pueden montar el seed del repo.
 name: Harness
@@ -144,7 +144,7 @@ jobs:
           cargo deny --manifest-path api/Cargo.toml --locked check
 
       # ── Bases de datos ─────────────────────────────────────────────
-      - name: Postgres 18 + PostGIS 3.7 y MariaDB 11.8.6 (compose.dev.yml)
+      - name: Postgres 18 + PostGIS 3.7 y MariaDB 12.3.4 (compose.dev.yml)
         run: docker compose -f compose.dev.yml up -d --wait db legacy-db
 
       - name: Verify harness, build and tests

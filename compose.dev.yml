@@ -5,14 +5,15 @@
 #   db         PostgreSQL 18 + PostGIS 3.7 en localhost:5433 (tracker / tracker).
 #              Al arrancar aplica db/migrations con sqlx-cli; está sana cuando
 #              todas las migraciones están aplicadas.
-#   legacy-db  MariaDB 11.8.6, la versión de producción, en localhost:3307
+#   legacy-db  MariaDB 12.3.4, la versión de producción, en localhost:3307
 #              (bitacora / bitacora), con legacy/bitacora/docker/db/01_schema.sql
 #              y 02_seed.sql, igual que el compose.dev.yml de Bitácora.
 #
 # Son credenciales de desarrollo, no secretos, pero tracker es superusuario y
 # MariaDB usa root/root: los puertos se publican solo en 127.0.0.1, nunca en la
 # red local. Para empezar de cero (también si se editó una migración ya
-# aplicada):
+# aplicada, o si cambió la imagen de legacy-db: MariaDB no reutiliza la
+# carpeta de datos de otra versión):
 #   docker compose -f compose.dev.yml down -v
 name: tracker
 
@@ -40,7 +41,7 @@ services:
       start_interval: 1s
 
   legacy-db:
-    image: mariadb:11.8.6
+    image: mariadb:12.3.4
     environment:
       MARIADB_ROOT_PASSWORD: root
       MARIADB_DATABASE: bitacora

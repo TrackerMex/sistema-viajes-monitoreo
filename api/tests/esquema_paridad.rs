@@ -109,15 +109,114 @@ const FORANEAS_EXTRA: &[&str] = &["fk_operadores_cliente", "fk_unidades_operador
 const INDICES_EXTRA: &[&str] = &["idx_operadores_cliente_activo", "idx_unidades_operador"];
 
 /// Tipos que se ensanchan respecto a 01_schema.sql: el DDL original del
-/// Planificador (legacy/planificador/migracion_viajes.sql) es más ancho.
-const TIPOS_DISTINTOS: &[(&str, &str, &str)] =
-    &[("viaje_tramos", "ruta", "character varying(500)")];
+/// Planificador (legacy/planificador/migracion_viajes.sql) es más ancho, y
+/// las demás son más anchas en producción (migracion-esquema-produccion, R5).
+const TIPOS_DISTINTOS: &[(&str, &str, &str)] = &[
+    ("viaje_tramos", "ruta", "character varying(500)"),
+    // Producción (R5).
+    ("clientes", "slug", "character varying(160)"),
+    ("despacho_origen_destino", "destino", "text"),
+    ("despacho_origen_destino", "origen", "text"),
+    (
+        "despacho_origen_destino",
+        "unidad",
+        "character varying(100)",
+    ),
+    ("despachos", "destino", "text"),
+    ("despachos", "lugar_carga", "text"),
+    ("despachos", "origen", "text"),
+    ("despachos", "ruta", "character varying(150)"),
+    (
+        "directorio_monitoreo",
+        "prioridad",
+        "character varying(190)",
+    ),
+    (
+        "numeros_emergencia_estado",
+        "estado",
+        "character varying(255)",
+    ),
+    (
+        "numeros_emergencia_estado",
+        "municipio",
+        "character varying(255)",
+    ),
+    ("seguimiento_incidencias", "direccion", "text"),
+    ("seguimiento_incidencias", "tipo", "character varying(255)"),
+    ("unidades", "economico", "character varying(100)"),
+    ("unidades", "equipos", "text"),
+    ("unidades", "placas", "character varying(100)"),
+    ("unidades", "telefonos", "text"),
+    ("usuario_tabs", "tab_index", "integer"),
+];
+
+// ── Diferencias por producción ──────────────────────────────────────────
+// La 0003 sigue la estructura de producción (db/dev/produccion/estructura.sql)
+// donde no coincide con 01_schema.sql. El motivo de todas es «producción»,
+// con el R-id de specs/migracion-esquema-produccion; el detalle está en
+// db/migrations/README.md, sección 0003.
+
+/// Columnas que producción tiene y 01_schema.sql no (R4).
+const COLUMNAS_DE_PRODUCCION: &[(&str, &str)] = &[
+    ("contactos", "departamento"),
+    ("despacho_origen_destino", "cliente_id"),
+    ("despacho_origen_destino", "despacho_id"),
+    ("despachos", "created_by"),
+    ("informes_guardados", "created_at"),
+    ("migration_map", "migrated_at"),
+    ("usuario_tabs", "created_at"),
+];
+
+/// Claves foráneas que producción tiene y 01_schema.sql no (R4, R8).
+const FORANEAS_DE_PRODUCCION: &[&str] = &[
+    "fk_despachos_created_by",
+    "fk_origen_destino_cliente",
+    "fk_origen_destino_despacho",
+    "fk_contactos_cliente",
+    "fk_informes_cliente",
+    "fk_informes_created_by_usuario",
+    "fk_seguimiento_cliente",
+    "fk_viajes_created_by",
+];
+
+/// Claves foráneas de 01_schema.sql cuyo `ON DELETE` sigue a producción (R8).
+const ON_DELETE_DE_PRODUCCION: &[(&str, &str)] = &[("fk_unidades_cliente", "RESTRICT")];
+
+/// Claves únicas que producción tiene y 01_schema.sql no (R4, R7).
+const UNICAS_DE_PRODUCCION: &[&str] = &[
+    "uk_origen_destino_despacho_id",
+    "uq_directorio_monitoreo_legacy_key",
+    "uk_migration_map_source",
+    // Parcial (WHERE activo): pregunta 3 de la spec.
+    "uk_cliente_nombre",
+    "uq_viaje_tramo",
+];
+
+/// Claves únicas de 01_schema.sql que la 0003 reemplaza (R7):
+/// `uq_migration_map_source` es más estricta que la de producción, que
+/// también lleva `target_table` (`uk_migration_map_source`).
+const UNICAS_REEMPLAZADAS: &[&str] = &["uq_migration_map_source"];
+
+/// Columnas de 01_schema.sql cuya nulidad y `DEFAULT` siguen a producción:
+/// (tabla, columna, admite NULL, `DEFAULT` normalizado).
+const NULIDAD_DE_PRODUCCION: &[(&str, &str, bool, Option<&str>)] = &[
+    // R4: NOT NULL en producción.
+    ("contactos", "nombre", false, None),
+    // R6: producción no tiene estas columnas; quedan NULL sin DEFAULT.
+    ("contactos", "activo", true, None),
+    ("contactos", "created_at", true, None),
+    ("despacho_origen_destino", "created_at", true, None),
+    ("migration_map", "created_at", true, None),
+    ("migration_map", "updated_at", true, None),
+    ("seguimiento_incidencias", "created_at", true, None),
+];
 
 fn es_columna_extra(tabla: &str, columna: &str) -> bool {
     TABLAS_EXTRA.contains(&tabla)
         || COLUMNAS_EXTRA
             .iter()
             .any(|extra| extra.0 == tabla && extra.1 == columna)
+        || COLUMNAS_DE_PRODUCCION.contains(&(tabla, columna))
 }
 
 // ── R1 ──────────────────────────────────────────────────────────────────
@@ -175,11 +274,18 @@ async fn r1_las_mismas_claves_primarias(pool: PgPool) {
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
-    let maria = indices_maria(&mut legacy().await).await;
+    let maria: BTreeSet<_> = indices_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .filter(|i| !UNICAS_REEMPLAZADAS.contains(&i.nombre.as_str()))
+        .collect();
     let pg: BTreeSet<_> = indices_pg(&pool)
         .await
         .into_iter()
-        .filter(|i| !INDICES_EXTRA.contains(&i.nombre.as_str()))
+        .filter(|i| {
+            !INDICES_EXTRA.contains(&i.nombre.as_str())
+                && !UNICAS_DE_PRODUCCION.contains(&i.nombre.as_str())
+        })
         .collect();
 
     assert_eq!(
@@ -196,11 +302,26 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r1_las_mismas_claves_foraneas_con_su_on_delete(pool: PgPool) {
-    let maria = foraneas_maria(&mut legacy().await).await;
+    let maria: BTreeSet<_> = foraneas_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .map(|mut f| {
+            if let Some((_, al_borrar)) = ON_DELETE_DE_PRODUCCION
+                .iter()
+                .find(|(nombre, _)| *nombre == f.nombre)
+            {
+                f.al_borrar = (*al_borrar).to_owned();
+            }
+            f
+        })
+        .collect();
     let pg: BTreeSet<_> = foraneas_pg(&pool)
         .await
         .into_iter()
-        .filter(|f| !FORANEAS_EXTRA.contains(&f.nombre.as_str()))
+        .filter(|f| {
+            !FORANEAS_EXTRA.contains(&f.nombre.as_str())
+                && !FORANEAS_DE_PRODUCCION.contains(&f.nombre.as_str())
+        })
         .collect();
 
     assert_eq!(
@@ -299,6 +420,13 @@ async fn r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default(pool: P
             continue;
         };
         let nombre = format!("{}.{} ({})", c.tabla, c.columna, c.tipo);
+        let de_produccion = NULIDAD_DE_PRODUCCION
+            .iter()
+            .find(|(tabla, columna, ..)| *tabla == c.tabla && *columna == c.columna);
+        let (nula, defecto_esperado) = match de_produccion {
+            Some((_, _, nula, defecto)) => (*nula, defecto.map(str::to_owned)),
+            None => (c.nula, defecto_esperado(&c)),
+        };
         if p.tipo != tipo_esperado(&c) {
             errores.push(format!(
                 "{nombre}: tipo {} en vez de {}",
@@ -306,8 +434,8 @@ async fn r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default(pool: P
                 tipo_esperado(&c)
             ));
         }
-        if p.nula != c.nula {
-            errores.push(format!("{nombre}: nula = {} en vez de {}", p.nula, c.nula));
+        if p.nula != nula {
+            errores.push(format!("{nombre}: nula = {} en vez de {nula}", p.nula));
         }
         let identidad = c.extra.contains("auto_increment");
         if (p.identidad == "d") != identidad {
@@ -317,10 +445,9 @@ async fn r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default(pool: P
             ));
         }
         let defecto = p.defecto.as_deref().and_then(normalizar);
-        if defecto != defecto_esperado(&c) {
+        if defecto != defecto_esperado {
             errores.push(format!(
-                "{nombre}: DEFAULT {defecto:?} en vez de {:?}",
-                defecto_esperado(&c)
+                "{nombre}: DEFAULT {defecto:?} en vez de {defecto_esperado:?}"
             ));
         }
     }

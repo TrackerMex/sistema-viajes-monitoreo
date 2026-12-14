@@ -99,7 +99,8 @@ fn entre<'a>(texto: &'a str, inicio: &str, fin: &str) -> Option<&'a str> {
     texto.strip_prefix(inicio)?.strip_suffix(fin)
 }
 
-/// Las cuatro correcciones que el importador hace solo y reporta (R14).
+/// Las correcciones que el importador hace solo y reporta: las cuatro de R14
+/// y la omisión de migracion-esquema-produccion (R10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Regla {
@@ -110,8 +111,12 @@ pub enum Regla {
     BooleanoDistintoDe0Y1,
     /// (c) Fecha cero o inválida en una columna que admite NULL: NULL.
     FechaInvalidaANulo,
-    /// (d) Fila huérfana en una FK `ON DELETE SET NULL`: NULL.
+    /// (d) Fila huérfana en una FK `ON DELETE SET NULL`, o que apunta así a
+    /// una fila omitida: NULL.
     HuerfanaANulo,
+    /// (e) Fila huérfana en una FK `ON DELETE CASCADE`, o que depende así de
+    /// una fila omitida: no se copia, como la habría borrado MariaDB.
+    HuerfanaOmitida,
 }
 
 impl Regla {
@@ -122,16 +127,19 @@ impl Regla {
             Self::BooleanoDistintoDe0Y1 => "booleano_distinto_de_0_y_1",
             Self::FechaInvalidaANulo => "fecha_invalida_a_nulo",
             Self::HuerfanaANulo => "huerfana_a_nulo",
+            Self::HuerfanaOmitida => "huerfana_omitida",
         }
     }
 
-    /// La letra de R14.
+    /// La letra de R14. La omisión no es de R14: su texto en el reporte dice
+    /// «omisión R10», y la `e` solo sigue el orden.
     pub fn letra(self) -> char {
         match self {
             Self::EspaciosFinales => 'a',
             Self::BooleanoDistintoDe0Y1 => 'b',
             Self::FechaInvalidaANulo => 'c',
             Self::HuerfanaANulo => 'd',
+            Self::HuerfanaOmitida => 'e',
         }
     }
 }
@@ -306,6 +314,43 @@ fn decimal_cabe(texto: &str, precision: Option<u32>, escala: Option<u32>) -> boo
     digitos_enteros <= (precision.saturating_sub(escala)) as usize
         && decimales_utiles <= escala as usize
 }
+
+/// R12 de migracion-esquema-produccion: el límite que rebasa una fecha u
+/// hora ya convertida (`YYYY-MM-DD`, o `YYYY-MM-DD HH:MM:SS[.ffffff]` con
+/// [`DESFASE_ORIGEN`]), o `None` si es plausible. Los límites, en `-06:00`:
+/// - antes del `2000-01-01 00:00:00`: `anterior_a_2000`;
+/// - después del 31 de diciembre a las `23:59:59` del año siguiente al de la
+///   marca del origen: `posterior_a_<ese año>`.
+///
+/// Con el año de 4 cifras de [`fecha_valida`], comparar el texto es comparar
+/// el instante.
+pub fn fecha_implausible(valor: &str, anio_marca: i32) -> Option<String> {
+    let local = valor.strip_suffix(DESFASE_ORIGEN).unwrap_or(valor);
+    let anio_limite = anio_marca + 1;
+    let (minimo, maximo) = if local.len() == 10 {
+        ("2000-01-01".to_owned(), format!("{anio_limite:04}-12-31"))
+    } else {
+        (
+            "2000-01-01 00:00:00".to_owned(),
+            format!("{anio_limite:04}-12-31 23:59:59"),
+        )
+    };
+    if local < minimo.as_str() {
+        Some("anterior_a_2000".to_owned())
+    } else if local > maximo.as_str() {
+        Some(format!("posterior_a_{anio_limite}"))
+    } else {
+        None
+    }
+}
+
+/// El «nunca» del PHP en `tramos_catalogo.ultima_vez_usada`
+/// (`GREATEST(…, '1970-01-01')`), ya convertido: no se observa (R12).
+pub const CENTINELA_NUNCA: (&str, &str, &str) = (
+    "tramos_catalogo",
+    "ultima_vez_usada",
+    "1970-01-01 00:00:00-06:00",
+);
 
 /// `YYYY-MM-DD` válido en el calendario (año 1 o posterior), o `None` para
 /// las fechas cero (`0000-00-00`) o inválidas (`2026-00-15`, `2026-02-30`).

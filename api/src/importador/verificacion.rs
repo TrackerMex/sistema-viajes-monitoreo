@@ -9,6 +9,8 @@
 //!   un decimal exacto que se compara como texto.
 //! - El lado de MariaDB aplica las correcciones de R14: una corrección
 //!   documentada no descuadra la huella y una no documentada sí.
+//! - Y no cuenta las filas omitidas (R10 de migracion-esquema-produccion): ni
+//!   en el conteo y la huella de su tabla, ni como padre en la corrección (d).
 //! - Las columnas JSON se comparan aparte, como valores ya interpretados:
 //!   MariaDB y PostgreSQL escriben el mismo JSON con distinto texto.
 
@@ -16,16 +18,16 @@ use std::collections::BTreeMap;
 
 use sqlx::{AssertSqlSafe, MySqlConnection, PgConnection, Row};
 
-use super::Modo;
 use super::conversion::TipoDestino;
 use super::destino::{self, ident as ident_pg};
 use super::origen::{self, ident as ident_maria};
 use super::plan::{ColumnaPlan, Plan, TablaPlan};
 use super::reporte::Reporte;
+use super::{Modo, Omitidas};
 
 /// Texto canónico de una columna en MariaDB (sesión en `-06:00`), o `None`
 /// si es JSON.
-fn expr_maria(columna: &ColumnaPlan) -> Option<String> {
+fn expr_maria(columna: &ColumnaPlan, plan: &Plan, omitidas: &Omitidas) -> Option<String> {
     let c = format!("t.{}", ident_maria(&columna.nombre));
     let expr = match &columna.tipo {
         TipoDestino::Json => return None,
@@ -50,16 +52,36 @@ fn expr_maria(columna: &ColumnaPlan) -> Option<String> {
             format!("CAST({c} AS CHAR)")
         }
     };
-    // R14 d: la huérfana de una FK SET NULL cuenta como NULL.
+    // R14 d: la huérfana de una FK SET NULL cuenta como NULL, y también la
+    // fila que apunta así a una omitida (R10).
     Some(match &columna.padre_con_nulo {
         None => expr,
         Some(padre) if !padre.en_origen => "CAST(NULL AS CHAR)".to_owned(),
-        Some(padre) => format!(
-            "IF({c} IS NULL OR EXISTS (SELECT 1 FROM {} p WHERE p.{} = {c}), {expr}, NULL)",
-            ident_maria(&padre.tabla),
-            ident_maria(&padre.columna)
-        ),
+        Some(padre) => {
+            let sin_omitidas = match (plan.tabla(&padre.tabla), omitidas.get(&padre.tabla)) {
+                (Some(tabla), Some(claves)) if !claves.is_empty() => {
+                    format!(" AND {}", tabla.filtro_claves("p", claves, true))
+                }
+                _ => String::new(),
+            };
+            format!(
+                "IF({c} IS NULL OR EXISTS (SELECT 1 FROM {} p WHERE p.{} = {c}{sin_omitidas}), \
+                    {expr}, NULL)",
+                ident_maria(&padre.tabla),
+                ident_maria(&padre.columna)
+            )
+        }
     })
+}
+
+/// ` WHERE <sin las filas omitidas>` de la tabla, o nada si no tiene.
+fn sin_omitidas(tabla: &TablaPlan, omitidas: &Omitidas) -> String {
+    match omitidas.get(&tabla.nombre) {
+        Some(claves) if !claves.is_empty() => {
+            format!(" WHERE {}", tabla.filtro_claves("t", claves, true))
+        }
+        _ => String::new(),
+    }
 }
 
 /// Texto canónico de una columna en PostgreSQL, o `None` si es JSON.
@@ -78,11 +100,11 @@ fn expr_pg(columna: &ColumnaPlan) -> Option<String> {
 }
 
 /// La fila canónica de MariaDB, como bytes (sin mezcla de collations).
-fn fila_maria(tabla: &TablaPlan) -> String {
+fn fila_maria(tabla: &TablaPlan, plan: &Plan, omitidas: &Omitidas) -> String {
     let partes = tabla
         .columnas
         .iter()
-        .filter_map(expr_maria)
+        .filter_map(|c| expr_maria(c, plan, omitidas))
         .map(|e| format!("COALESCE(CAST({e} AS BINARY), CHAR(30))"))
         .collect::<Vec<_>>()
         .join(", ");
@@ -107,19 +129,23 @@ fn fila_pg(tabla: &TablaPlan) -> String {
     format!("concat_ws(chr(31), {partes})")
 }
 
-/// (filas, suma) de la tabla en el snapshot de MariaDB.
+/// (filas, suma) de la tabla en el snapshot de MariaDB, sin sus filas
+/// omitidas.
 pub async fn huella_maria(
     conn: &mut MySqlConnection,
     tabla: &TablaPlan,
+    plan: &Plan,
+    omitidas: &Omitidas,
 ) -> Result<(i64, String), sqlx::Error> {
     if !tabla.en_origen {
         return Ok((0, "0".to_owned()));
     }
     let sql = format!(
         "SELECT COUNT(*), CAST(COALESCE(SUM(CAST(CONV(LEFT(MD5({}), 15), 16, 10) AS UNSIGNED)), 0) \
-                AS CHAR) FROM {} t",
-        fila_maria(tabla),
-        ident_maria(&tabla.nombre)
+                AS CHAR) FROM {} t{}",
+        fila_maria(tabla, plan, omitidas),
+        ident_maria(&tabla.nombre),
+        sin_omitidas(tabla, omitidas)
     );
     sqlx::query_as(AssertSqlSafe(sql))
         .fetch_one(&mut *conn)
@@ -148,11 +174,13 @@ fn interpretar(texto: Option<String>) -> Option<serde_json::Value> {
     texto.map(|t| serde_json::from_str(&t).unwrap_or(serde_json::Value::String(t)))
 }
 
-/// Las columnas JSON de la tabla, por clave primaria, en las dos bases.
+/// Las columnas JSON de la tabla, por clave primaria, en las dos bases (en
+/// MariaDB, sin las filas omitidas).
 async fn json_de(
     maria: &mut MySqlConnection,
     pg: &mut PgConnection,
     tabla: &TablaPlan,
+    omitidas: &Omitidas,
 ) -> Result<Option<(ValoresJson, ValoresJson)>, sqlx::Error> {
     let json: Vec<&str> = tabla
         .columnas
@@ -178,13 +206,17 @@ async fn json_de(
                 .map(|i| fila.try_get(i))
                 .collect::<Result<_, _>>()?;
             let (clave, resto) = valores.split_at(n);
-            de_maria.insert(
-                clave
-                    .iter()
-                    .map(|v| v.clone().unwrap_or_default())
-                    .collect(),
-                resto.iter().cloned().map(interpretar).collect(),
-            );
+            let clave: Vec<String> = clave
+                .iter()
+                .map(|v| v.clone().unwrap_or_default())
+                .collect();
+            if omitidas
+                .get(&tabla.nombre)
+                .is_some_and(|o| o.contains(&clave))
+            {
+                continue;
+            }
+            de_maria.insert(clave, resto.iter().cloned().map(interpretar).collect());
         }
     }
 
@@ -218,14 +250,16 @@ pub async fn verificar(
     maria: &mut MySqlConnection,
     pg: &mut PgConnection,
     plan: &Plan,
+    omitidas: &Omitidas,
     reporte: &mut Reporte,
 ) -> Result<Vec<String>, Falla> {
     let mut no_cuadran = Vec::new();
     for tabla in &plan.tablas {
-        let (filas_origen, suma_origen) =
-            huella_maria(maria, tabla).await.map_err(Falla::Origen)?;
+        let (filas_origen, suma_origen) = huella_maria(maria, tabla, plan, omitidas)
+            .await
+            .map_err(Falla::Origen)?;
         let (filas_pg, suma_pg) = huella_pg(pg, tabla).await.map_err(Falla::Destino)?;
-        let json_cuadra = match json_de(maria, pg, tabla).await {
+        let json_cuadra = match json_de(maria, pg, tabla, omitidas).await {
             Ok(None) => true,
             Ok(Some((de_maria, de_pg))) => de_maria == de_pg,
             Err(error) => return Err(Falla::Ambas(error)),
@@ -273,7 +307,8 @@ async fn plan_actual(
 }
 
 /// Conteo y huella de cada tabla del catálogo en las dos bases:
-/// (MariaDB, PostgreSQL). Para diagnósticos y pruebas; no escribe nada.
+/// (MariaDB, PostgreSQL). Para diagnósticos y pruebas; no escribe nada. No
+/// busca filas omitidas (R10): en MariaDB cuentan todas.
 pub async fn huellas(
     maria: &mut MySqlConnection,
     pg: &mut PgConnection,
@@ -281,7 +316,7 @@ pub async fn huellas(
     let plan = plan_actual(maria, pg).await?;
     let mut todas = BTreeMap::new();
     for tabla in &plan.tablas {
-        let de_maria = huella_maria(maria, tabla).await?;
+        let de_maria = huella_maria(maria, tabla, &plan, &Omitidas::new()).await?;
         let de_pg = huella_pg(pg, tabla).await?;
         todas.insert(tabla.nombre.clone(), (de_maria, de_pg));
     }
@@ -290,7 +325,8 @@ pub async fn huellas(
 
 /// El texto canónico de cada fila de cada tabla del catálogo en las dos
 /// bases, por clave primaria: (MariaDB, PostgreSQL). Si una huella no cuadra,
-/// esto señala la fila y la columna. Abre su propio snapshot en MariaDB.
+/// esto señala la fila y la columna. Abre su propio snapshot en MariaDB. Como
+/// [`huellas`], no busca filas omitidas.
 pub async fn filas_canonicas(
     maria: &mut MySqlConnection,
     pg: &mut PgConnection,
@@ -309,7 +345,7 @@ pub async fn filas_canonicas(
         if tabla.en_origen {
             let sql = format!(
                 "SELECT CONCAT_WS(',', {clave_maria}), CONVERT({} USING utf8mb4) FROM {} t",
-                fila_maria(tabla),
+                fila_maria(tabla, &plan, &Omitidas::new()),
                 ident_maria(&tabla.nombre)
             );
             for fila in sqlx::query(AssertSqlSafe(sql))

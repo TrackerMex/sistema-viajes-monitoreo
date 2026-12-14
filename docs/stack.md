@@ -104,7 +104,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Errores y trazas | `tracing` + `tracing-subscriber` (feature `env-filter`) + `sentry` / `@sentry/react` | 0.1.44 · 0.3.23 · 0.49.6 / 11.27.0 | Sentry ya se usa en Bitácora; `tracing-subscriber` imprime las trazas según `RUST_LOG` |
 | Excel (Fase de importar) | `calamine` | 0.40.0 | leer la programación en Excel en el servidor |
 | Base de datos | PostgreSQL + PostGIS | 18 + 3.7 (`postgis/postgis:18-3.7`) | `timestamptz`, RLS, índices parciales, geografía. Se elige 18 sobre 19 (ya publicada) por un año más de parches; soporte hasta nov-2030 |
-| Base origen (solo hasta el corte) | MariaDB | 11.8.6 (`mariadb:11.8.6`). Producción corre 12.3.4: el análisis del volcado no encontró nada que cambie para el importador ni para cargarlo en 11.8.6; igualar la imagen va con la alineación del esquema a producción | seed legacy para paridad e importador |
+| Base origen (solo hasta el corte) | MariaDB | 12.3.4 (`mariadb:12.3.4`), la versión de producción, en `legacy-db` de desarrollo, en `legacy-db-fixtures` y en el CI desde `migracion-esquema-produccion` (R15). La estructura de producción, sin filas, está en `db/dev/produccion/estructura.sql` | seed legacy para paridad e importador; estructura de producción para las pruebas de alineación |
 | Gestor de paquetes | pnpm, con Node 26.14.0 (`.nvmrc`) | 12.26.0 (`packageManager` en el `package.json` de la raíz, que es el workspace con `web`) | regla del harness |
 | Web | React + Vite | 19.3.1 · 8.4.2 | ecosistema de mapa, tablas y formularios; skills revisadas en el harness |
 | Rutas y datos | TanStack Router (+ `@tanstack/router-plugin`) · TanStack Query | 1.171.0 (plugin 1.170.1) · 5.108.7 | rutas y filtros tipados en la URL; caché que los eventos SSE invalidan. El plugin no publicó una 1.171.0: la 1.170.1 es la última y declara `@tanstack/react-router ^1.171.0` |
@@ -220,7 +220,7 @@ Notas de la línea base (peso medido el 2026-12-11 en `migracion-preparacion`; l
      63 usuarios; el día pico tiene 251 viajes.
    - **Apps**: `legacy/bitacora` y `legacy/planificador` con sus Dockerfile
      sin cambios (`php:8.2.35-apache`), levantadas con
-     `compose.linea-base.yml` sobre `legacy-db` (MariaDB 11.8.6) en la misma
+     `compose.linea-base.yml` sobre `legacy-db` (entonces MariaDB 11.8.6) en la misma
      máquina: AMD Ryzen 5 7535U (12 hilos), 22 GiB de RAM, Debian 13.
    - **Latencia**: `scripts/linea-base-php medir --dia 2026-12-11`, desde el
      servicio `medidor` (red del host). Inicia sesión como el admin del seed,

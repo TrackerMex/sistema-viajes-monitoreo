@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Modo;
 use super::catalogo::{self, Estrategia};
 use super::conversion::TipoDestino;
-use super::destino::{AlBorrar, EsquemaPg, ForaneaPg};
+use super::destino::{AlBorrar, EsquemaPg, ForaneaPg, Unica};
 use super::origen::EsquemaOrigen;
 use super::reporte::{AvisoEsquema, Reporte, ResumenTabla, TipoAviso};
 
@@ -38,7 +38,7 @@ pub struct TablaPlan {
     /// Columnas que existen en las dos bases, en el orden de PostgreSQL.
     pub columnas: Vec<ColumnaPlan>,
     pub primaria: Vec<String>,
-    pub unicas: Vec<(String, Vec<String>)>,
+    pub unicas: Vec<Unica>,
     pub estrategia: Estrategia,
     pub auto_increment: Option<i64>,
     /// Columna identity, si la hay (R10).
@@ -60,6 +60,30 @@ impl TablaPlan {
             .iter()
             .filter_map(|p| self.columnas.iter().position(|c| &c.nombre == p))
             .collect()
+    }
+
+    /// Por columna de la clave primaria, si es entera.
+    pub fn enteras(&self) -> Vec<bool> {
+        self.primaria
+            .iter()
+            .map(|p| {
+                self.columnas
+                    .iter()
+                    .find(|c| &c.nombre == p)
+                    .is_some_and(|c| matches!(c.tipo, TipoDestino::Entero { .. }))
+            })
+            .collect()
+    }
+
+    /// Condición sobre el alias `alias` que deja fuera (o, sin `negado`,
+    /// solo deja) las filas con esas claves primarias.
+    pub fn filtro_claves<'a>(
+        &self,
+        alias: &str,
+        claves: impl IntoIterator<Item = &'a Vec<String>>,
+        negado: bool,
+    ) -> String {
+        super::origen::en_claves(alias, &self.primaria(), &self.enteras(), claves, negado)
     }
 }
 
@@ -91,9 +115,18 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
         });
     };
 
-    // R5: tablas del origen sin lugar en el catálogo.
+    // R5: tablas del origen sin lugar en el catálogo, salvo las excluidas
+    // (migracion-esquema-produccion, R9), que no se leen.
     for tabla in origen.keys() {
-        if !catalogo::esta_en_catalogo(tabla) && !catalogo::es_excluida(tabla) {
+        if let Some(exclusion) = catalogo::exclusion(tabla) {
+            aviso(
+                TipoAviso::TablaExcluida,
+                tabla,
+                None,
+                format!("no se lee: {}", exclusion.motivo),
+                false,
+            );
+        } else if !catalogo::esta_en_catalogo(tabla) {
             aviso(
                 TipoAviso::TablaDesconocida,
                 tabla,
@@ -103,6 +136,8 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             );
         }
     }
+    // Una tabla excluida cuenta como ausente del origen: queda vacía (R9).
+    let se_lee = |tabla: &str| origen.contains_key(tabla) && !catalogo::es_excluida(tabla);
 
     let mut tablas = Vec::new();
     for nombre in catalogo::TABLAS {
@@ -116,8 +151,22 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             );
             continue;
         };
-        let tabla_origen = origen.get(nombre);
-        if tabla_origen.is_none() {
+        // R11 de migracion-esquema-produccion: el importador no sabe revisar
+        // los choques de una única sobre expresiones.
+        for indice in &tabla_pg.de_expresion {
+            aviso(
+                TipoAviso::UnicaDeExpresion,
+                nombre,
+                None,
+                format!(
+                    "la clave única {indice} es sobre expresiones y el importador no sabe \
+                     revisar sus choques"
+                ),
+                true,
+            );
+        }
+        let tabla_origen = origen.get(nombre).filter(|_| se_lee(nombre));
+        if !origen.contains_key(nombre) {
             aviso(
                 TipoAviso::TablaAusente,
                 nombre,
@@ -199,7 +248,7 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
                 .map(|f| PadreConNulo {
                     tabla: f.referida.clone(),
                     columna: f.columnas_referidas[0].clone(),
-                    en_origen: origen.contains_key(&f.referida),
+                    en_origen: se_lee(&f.referida),
                 });
             columnas.push(super::plan::ColumnaPlan {
                 nombre: columna.nombre.clone(),
