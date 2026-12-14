@@ -66,8 +66,8 @@ tags: [harness, spec]
 ## R6 — El detalle no deja campos vacíos, nombra tablas y columnas que existen y cita líneas reales
 
 - [x] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R7 — Toda tabla que el PHP escribe (o altera) aparece en algún Escribe (o efecto lateral)
 
@@ -131,45 +131,45 @@ tags: [harness, spec]
 
 ## R17 — Casos mínimos por endpoint de lectura (y por login), una fotografía por caso
 
-- [ ] (1) Escribir test que falla para R17
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R17
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R18 — Formato completo de cada fotografía y huellas al día del escenario y del PHP
 
-- [ ] (1) Escribir test que falla para R18
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R18
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R19 — Normalización cerrada (JWT, hora de PHP, BOM, lo declarado) y anotada
 
-- [ ] (1) Escribir test que falla para R19
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R19
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R20 — Una lectura que cambia la base hace fallar la grabación; las lecturas con escritura se graban sobre base restaurada
 
-- [ ] (1) Escribir test que falla para R20
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R20
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R21 — Sesión, roles y CORS del inventario coinciden con lo que respondió el PHP
 
-- [ ] (1) Escribir test que falla para R21
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R21
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R22 — El escenario tiene datos para cada lectura y solo correos de dominios reservados
 
-- [ ] (1) Escribir test que falla para R22
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R22
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R23 — `--verificar` regraba en una carpeta temporal y solo sale con 0 si todo es igual
 
-- [ ] (1) Escribir test que falla para R23
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R23
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R24 — El escenario con la fecha ancla se importa con `importar completo` y código 0
 
@@ -179,6 +179,6 @@ tags: [harness, spec]
 
 ## R25 — Bibliotecas, `sin-uso` y `consola` responden por HTTP lo que dice su clase
 
-- [ ] (1) Escribir test que falla para R25
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R25
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
