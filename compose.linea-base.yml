@@ -1,0 +1,74 @@
+# Línea base del PHP (specs/migracion-importador, docs/stack.md §6.3 nota 2):
+# Bitácora y Planificador tal como están en legacy/, sobre la base
+# bitacora_volumen de legacy-db con el volumen de scripts/volumen-sintetico.
+# Se usa junto con compose.dev.yml:
+#
+#   bash scripts/volumen-sintetico --crear
+#   docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador
+#   bash scripts/linea-base-php
+#   docker compose -f compose.dev.yml -f compose.linea-base.yml rm -sf bitacora planificador
+#
+#   bitacora      legacy/bitacora en 127.0.0.1:8081
+#   planificador  legacy/planificador en 127.0.0.1:8082
+#   medidor       solo para `run`: la imagen de Bitácora (bash y curl) en la
+#                 red del host, para medir sin curl en la máquina:
+#                 docker compose -f compose.dev.yml -f compose.linea-base.yml \
+#                   run --rm medidor medir --dia AAAA-MM-DD
+#                 (los viajes del detalle salen del listado de ese día).
+#
+# Las imágenes se construyen con los Dockerfile de legacy/ sin cambios. Las
+# variables son de desarrollo (no hay .env): las dos apps las leen con getenv
+# (legacy/bitacora/config/environment.php, legacy/planificador/src/config.php)
+# y comparten el JWT_SECRET, así que un token de Bitácora sirve en el
+# Planificador. Los puertos se publican solo en 127.0.0.1.
+name: tracker
+
+x-php: &php
+  environment:
+    DB_HOST: legacy-db
+    DB_PORT: "3306"
+    DB_USER: bitacora
+    DB_PASS: bitacora
+    DB_NAME: bitacora_volumen
+    JWT_SECRET: solo-desarrollo-solo-desarrollo-solo-desarrollo
+    ENVIRONMENT: development
+    FORCE_HTTPS: "false"
+    SENTRY_DSN: ""
+  depends_on:
+    legacy-db:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 30s
+    start_interval: 1s
+
+services:
+  bitacora:
+    <<: *php
+    build: legacy/bitacora
+    image: tracker-linea-base-bitacora:php-8.2.35
+    pull_policy: build
+    ports:
+      - "127.0.0.1:8081:80"
+
+  planificador:
+    <<: *php
+    build:
+      context: legacy/planificador
+      dockerfile: dockerfile
+    image: tracker-linea-base-planificador:php-8.2.35
+    pull_policy: build
+    ports:
+      - "127.0.0.1:8082:80"
+
+  medidor:
+    image: tracker-linea-base-bitacora:php-8.2.35
+    pull_policy: never
+    profiles: [medidor]
+    network_mode: host
+    volumes:
+      - ./scripts/linea-base-php:/usr/local/bin/linea-base-php:ro
+    entrypoint: ["bash", "/usr/local/bin/linea-base-php"]

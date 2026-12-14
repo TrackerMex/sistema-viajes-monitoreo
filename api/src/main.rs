@@ -1,4 +1,6 @@
-//! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor HTTP.
+//! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor
+//! HTTP. Con `importar` como primer argumento, en vez del servidor hace una
+//! corrida del importador (`tracker_api::importador`).
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -6,11 +8,77 @@ use std::time::Duration;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
-use tracker_api::config::Config;
+use tracker_api::config::{Config, ConfigImportador};
+use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::{AppState, router};
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let argumentos: Vec<String> = std::env::args().skip(1).collect();
+    match argumentos.split_first() {
+        None => servidor().await,
+        Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
+        Some(_) => {
+            eprintln!("tracker-api: argumento no válido\nuso: tracker-api | {USO}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `tracker-api importar …`: una corrida del importador (R1–R3). La salida
+/// estándar lleva el resumen; las trazas van a la de error.
+async fn importar(argumentos: &[String]) -> ExitCode {
+    // Antes de conectarse a nada (R2): primero los argumentos, luego el entorno.
+    let orden = match importador::leer_argumentos(argumentos) {
+        Ok(orden) => orden,
+        Err(error) => {
+            eprintln!("tracker-api importar: {error}\nuso: {USO}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let config = match ConfigImportador::desde_entorno() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("tracker-api importar: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
+
+    let opciones = Opciones {
+        modo: orden.modo,
+        destino: config.destino,
+        origen: config.origen,
+        secretos: config.secretos,
+    };
+    let reporte = importador::correr(&opciones).await;
+    print!("{}", reporte.texto());
+    let mut codigo = reporte.codigo_salida;
+    if let Some(ruta) = orden.reporte {
+        let escrito = serde_json::to_string_pretty(&reporte)
+            .map_err(std::io::Error::other)
+            .and_then(|json| std::fs::write(&ruta, json + "\n"));
+        if let Err(error) = escrito {
+            eprintln!(
+                "tracker-api importar: no se pudo escribir el reporte en {}: {error}",
+                ruta.display()
+            );
+            // La corrida ya terminó; si fue correcta, el reporte en disco falta.
+            if codigo == 0 {
+                codigo = 1;
+            }
+        }
+    }
+    ExitCode::from(codigo)
+}
+
+async fn servidor() -> ExitCode {
     // Antes que nada: sin configuración válida no se arranca (R11).
     let config = match Config::desde_entorno() {
         Ok(config) => config,

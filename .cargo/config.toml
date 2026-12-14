@@ -7,3 +7,7 @@
 [env]
 DATABASE_URL = "postgres://tracker:tracker@localhost:5433/tracker"
 LEGACY_DATABASE_URL = "mysql://bitacora:bitacora@localhost:3307/bitacora"
+# Solo para las pruebas del importador: la cuenta root de legacy-db, con la que
+# cada prueba crea su propia base MariaDB y un usuario con solo SELECT. La
+# aplicación nunca la lee.
+LEGACY_ADMIN_DATABASE_URL = "mysql://root:root@localhost:3307/"
