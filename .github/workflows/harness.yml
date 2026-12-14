@@ -4,6 +4,10 @@
 #   skills verificadas, secretos, build, tests, lint, formato, typecheck y
 #   auditoría de api/ y web/ con cargo audit y pnpm audit). Así los gates se
 #   cumplen también fuera del agente. legacy/ no se audita en los PR.
+#   Antes, y también bloqueando: zizmor sobre .github/, gitleaks sobre todo el
+#   historial y cargo-deny sobre api/ (docs/security.md, «Controles mínimos»).
+# - Las acciones van fijadas por SHA, con su versión en un comentario
+#   (Dependabot las actualiza), y el checkout no guarda el token en disco.
 # - Cada lunes: auditoría de dependencias, porque se publican vulnerabilidades
 #   nuevas aunque el código no cambie. api/ y web/ hacen fallar el job (GitHub
 #   te avisa por correo); legacy/ solo deja un aviso en el resumen.
@@ -43,6 +47,7 @@ env:
   SQLX_OFFLINE: "true"
   CARGO_AUDIT_VERSION: "0.23.0"
   CARGO_DENY_VERSION: "0.22.3"
+  ZIZMOR_VERSION: "1.33.1"
   # gitleaks se baja de su release de GitHub (su acción pide licencia de pago
   # en repos de organizaciones). El sha256 es el de linux_x64 en
   # gitleaks_<versión>_checksums.txt de esa release: al subir la versión,
@@ -58,14 +63,24 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # C4 y C5 revisan el historial de commits
           # legacy/ trae el seed de MariaDB y el PHP que cita la prueba de
           # paridad. checkout reescribe las URL SSH de .gitmodules a HTTPS.
           submodules: true
+          # Ningún paso usa el token después del checkout: no se guarda en
+          # .git/config, donde lo leería cualquier script del job.
+          persist-credentials: false
 
       # ── Seguridad del repositorio ──────────────────────────────────
+      # Workflows y dependabot.yml: acciones sin fijar por SHA, permisos de
+      # más, expresiones inyectadas en run:, credenciales que quedan en disco…
+      # --offline: sin token ni red (PyPI solo para bajar zizmor).
+      - name: zizmor (análisis estático de los workflows)
+        run: |
+          pipx run "zizmor==$ZIZMOR_VERSION" --offline .github/
+
       # Todo el historial (fetch-depth: 0), no solo el último commit: un
       # secreto borrado en un commit posterior sigue en git. Solo se ejecuta
       # el binario si su sha256 es el fijado; --redact no lo imprime.
@@ -86,7 +101,7 @@ jobs:
           rustup default "$canal"
 
       - name: Caché de Cargo
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -98,10 +113,10 @@ jobs:
           restore-keys: cargo-${{ runner.os }}-
 
       - name: pnpm (versión de packageManager en package.json)
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node (versión de .nvmrc)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -144,20 +159,21 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           submodules: true # composer audit de legacy/ (Composer viene en el runner)
+          persist-credentials: false
 
       - name: pnpm (versión de packageManager en package.json)
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node (versión de .nvmrc)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
       - name: Caché de cargo-audit
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-audit
           key: cargo-audit-${{ runner.os }}-${{ env.CARGO_AUDIT_VERSION }}

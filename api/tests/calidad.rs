@@ -653,3 +653,71 @@ fn ci_gitleaks_fija_la_version_y_el_sha256_sin_la_accion_de_pago() {
         "gitleaks se descarga de su release, no con una acción"
     );
 }
+
+const PASO_ZIZMOR: &str = "zizmor (análisis estático de los workflows)";
+
+#[test]
+fn ci_zizmor_revisa_los_workflows_sin_red_con_version_fijada() {
+    let version = variable_del_workflow("ZIZMOR_VERSION");
+    assert!(es_version_exacta(&version), "{version}");
+    let paso = run_del_paso(&job("harness"), PASO_ZIZMOR);
+
+    let falsos = AuditoresFalsos::nuevos("ci-zizmor-ok");
+    let salida = falsos.ejecutar_paso(&paso, &[]);
+
+    assert!(salida.status.success(), "{salida:?}");
+    // .github/ entero: los workflows y dependabot.yml.
+    let llamadas = falsos.llamadas();
+    assert!(
+        llamadas.contains(&format!("pipx run zizmor=={version} --offline .github/")),
+        "{llamadas}"
+    );
+}
+
+#[test]
+fn ci_zizmor_bloquea_si_encuentra_algo() {
+    let paso = run_del_paso(&job("harness"), PASO_ZIZMOR);
+
+    let falsos = AuditoresFalsos::nuevos("ci-zizmor-falla");
+    let salida = falsos.ejecutar_paso(&paso, &[("FALLA_PIPX", "1")]);
+
+    assert!(!salida.status.success(), "un hallazgo de zizmor bloquea");
+}
+
+#[test]
+fn ci_las_acciones_van_fijadas_por_sha_con_su_version() {
+    let texto = workflow();
+    let usos: Vec<&str> = texto
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("uses: "))
+        .collect();
+    assert!(!usos.is_empty());
+    for uso in usos {
+        // «dueño/acción@<SHA de 40> # vX.Y.Z»: un tag se puede mover; un SHA,
+        // no. El comentario dice la versión y Dependabot lo actualiza.
+        let (accion, resto) = uso.split_once('@').unwrap_or_else(|| panic!("{uso}"));
+        let (sha, version) = resto
+            .split_once(" # v")
+            .unwrap_or_else(|| panic!("{accion}: falta « # vX.Y.Z» tras el SHA"));
+        assert!(
+            sha.len() == 40 && sha.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')),
+            "{accion}: {sha:?} no es un SHA de 40 caracteres"
+        );
+        assert!(es_version_exacta(version), "{accion}: v{version}");
+    }
+}
+
+#[test]
+fn ci_los_checkout_no_guardan_el_token_en_disco() {
+    for nombre in ["harness", "audit"] {
+        let texto = job(nombre);
+        let checkout = texto
+            .split("- name: ")
+            .find(|paso| paso.contains("uses: actions/checkout@"))
+            .unwrap_or_else(|| panic!("el job {nombre} no hace checkout"));
+        assert!(
+            checkout.contains("persist-credentials: false"),
+            "{nombre}: {checkout}"
+        );
+    }
+}
