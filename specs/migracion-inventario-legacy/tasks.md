@@ -119,9 +119,9 @@ tags: [harness, spec]
 
 ## R15 — Grabación con MariaDB propio, apps sin cambios, escenario nuevo y reloj fijo en la fecha ancla
 
-- [ ] (1) Escribir test que falla para R15
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R15
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R16 — El script no admite otro destino; una opción desconocida sale con 1 sin llamar a `docker`
 
@@ -173,9 +173,9 @@ tags: [harness, spec]
 
 ## R24 — El escenario con la fecha ancla se importa con `importar completo` y código 0
 
-- [ ] (1) Escribir test que falla para R24
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R24
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R25 — Bibliotecas, `sin-uso` y `consola` responden por HTTP lo que dice su clase
 
