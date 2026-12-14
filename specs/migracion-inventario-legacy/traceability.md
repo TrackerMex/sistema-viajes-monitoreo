@@ -8,7 +8,7 @@ tags: [harness, spec]
 
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
-| R1 | pendiente | pendiente |
+| R1 | `api/tests/legacy_inventario.rs::r1_los_archivos_php_de_legacy_son_los_de_la_tabla_archivos`, `::r1_un_archivo_que_falta_y_una_fila_sin_archivo_se_nombran` | `a04e6c7` feat(migracion-inventario-legacy): archivos PHP de legacy en el inventario (R1) |
 | R2 | pendiente | pendiente |
 | R3 | pendiente | pendiente |
 | R4 | pendiente | pendiente |

@@ -35,9 +35,9 @@ tags: [harness, spec]
 
 ## R1 — Los archivos PHP de legacy y la tabla «Archivos» son el mismo conjunto
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R2 — Un sha256 distinto al de la tabla hace fallar la prueba y nombra el archivo
 
