@@ -1,7 +1,7 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 2/22 (`feature_list.json`)
+**Features completadas**: 3/22 (`feature_list.json`)
 **Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
@@ -35,8 +35,18 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
-- 21 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11) y
-  `migracion-importador` **done** (2026-12-14).
+- 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
+  `migracion-importador` y `migracion-inventario-legacy` **done** (2026-12-14).
+  Siguiente: `migracion-esquema-produccion` (spec aprobada).
+- Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
+  Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
+  de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
+- Base de producción: `u558294948_bitacora_dev`, MariaDB 12.3.4 (confirmado el
+  2026-12-14). El importador la copió completa (480 911 filas, ~6 s) con el esquema
+  alineado en una prueba desechable; la alineación real es la feature 22.
+- Autenticación decidida: Clerk (2026-12-14); roles, clientes y RLS en PostgreSQL.
+- Diagramas Mermaid en `docs/maps/`: casos de uso, flujo y estados del viaje,
+  login y migración.
 - Importador `tracker-api importar completo|incremental`: copia MariaDB → PostgreSQL
   en una transacción, con huellas por tabla, reversión total si algo no cuadra,
   reporte sin datos personales y registro en `importador_corridas`. Con el volumen
@@ -55,16 +65,27 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 
 Pendientes fuera de este repo:
 - PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
-- **Avisar hoy (2026-12-14) a los dueños de los repos legacy** de tres fallas en producción (detalle en `docs/security.md` §«Fallas encontradas en el PHP de producción»): cualquier sesión del Planificador puede hacerse admin (`planificador.php?action=write&tipo=usuarios`); los informes de la Bitácora se ven sin sesión; `test.php` expone configuración.
+- **Avisar a los dueños de los repos legacy** de 7 fallas en producción (detalle en `docs/security.md` §«Fallas encontradas en el PHP de producción»): cualquier sesión del Planificador puede hacerse admin y escribir logística sin rol; los informes de la Bitácora se ven sin sesión y su título permite XSS; `guardar_seguimiento.php` cruza clientes si comparten `JWT_SECRET`; la raíz web del Planificador podría servir logs y credenciales; `test.php` expone configuración.
+- Borrar o guardar en un lugar seguro el volcado de producción de `~/Descargas` (tiene datos personales).
 - Cerrar el CORS `*` de la Bitácora.
 - Confirmar que `api/test.php` del Planificador ya no está expuesto en producción (el arreglo está en `dev`, no en `main`).
 - Pedir al proveedor GPS acceso a las posiciones.
-- Conseguir un volcado solo de estructura de la base de producción y su tamaño.
 - gitleaks encontró una clave con forma de API key de Google (la misma, 9 veces) en la documentación de `legacy/bitacora` (`PRODUCCION.md`, `SETUP_RAPIDO.md`, `AGENTS.md`, …). Verificar en Google Cloud si es real y está restringida por referrer; si no, rotarla en TrackerMex/Bitacora. Revisar también los ejemplos de `X-API-Key` en la documentación del Planificador.
 
 ---
 
 ## Última sesión
+
+**2026-12-14 (tarde)** — `migracion-inventario-legacy` cerrada. Spec aprobada por
+el humano con las recomendaciones; el implementer inventarió 84 endpoints y grabó
+190 fotografías; el reviewer rechazó la primera entrega (falsos positivos de
+gitleaks que bloqueaban el CI) y aprobó la segunda. El humano decidió no esperar
+al otro día para R23: se corre el 2026-12-15 como verificación posterior.
+También: autenticación con Clerk; el volcado que mandó el humano es el de
+producción (MariaDB 12.3.4) y el importador lo copió completo en una prueba
+desechable; 4 fallas Altas más del PHP en `docs/security.md`; diagramas Mermaid
+en `docs/maps/`; spec de `migracion-esquema-produccion` (id 22) aprobada.
+Siguiente: implementar `migracion-esquema-produccion`.
 
 **2026-12-14** — `migracion-importador` cerrada. Spec aprobada por el humano con
 las 4 recomendaciones; el implementer entregó R1–R25 y la línea base del PHP;

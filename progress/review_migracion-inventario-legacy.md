@@ -334,3 +334,7 @@ Comparé estos 19 endpoints contra el PHP y las bibliotecas que incluye: un endp
 - **`pull_policy: build`** en `compose.fixtures.yml` reconstruye las imágenes PHP en cada `up` (con caché). El design decía «si faltan».
 - **`docs/PLAN.md` ya marca la Fase 0 como terminada** antes de cerrar la feature. Si el cierre pasa otro día, hay que ajustar la fecha.
 - La excepción de R22 para `sheets.php` y la gravedad de las fallas nuevas las decide el humano.
+
+## Nota del leader (2026-12-14)
+
+El humano decidió cerrar la feature sin esperar al otro día. R23 sobre otro día se corre el 2026-12-15 como verificación posterior; si sale con diferencias, se abre una corrección.

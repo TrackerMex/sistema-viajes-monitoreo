@@ -52,3 +52,16 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Resultado:** `./init.sh` completo en verde (122 pruebas de Rust, 58 del importador; 5 de Vitest). Línea base: listado p95 122 ms, detalle p95 4 ms, memoria 24.5 y 17.7 MiB; importador completo ~22 s / incremental ~10.5 s con 73 154 viajes sintéticos.
 - **Commits:** c90c300 9937987 b1689dd 940e104 867bce3 d4b48d2 baad660 0338e9d b9006a0; correcciones b2f6395 259bb4a 92ffdd0 b6ea900 2810e3a.
 - **Estado final:** done
+
+## Sesión 2026-12-14 — migracion-inventario-legacy (id: 3)
+
+- **Feature:** inventario de los endpoints PHP en `docs/api-legacy.md` (84: 45 de la Bitácora y 39 del Planificador, cada uno con su feature de destino y sus marcas) y fotografías de paridad (190 de 35 lecturas) sobre `escenario.sql` con fecha ancla y reloj fijo (`compose.fixtures.yml`, `scripts/grabar-fixtures`).
+- **Spec:** [[specs/migracion-inventario-legacy/requirements|spec]] (aprobada por el humano en el chat el 2026-12-14 con las recomendaciones; `JWT_SECRET` compartido: no se sabe).
+- **Acciones:** implementer → `progress/impl_migracion-inventario-legacy.md`; reviewer → `progress/review_migracion-inventario-legacy.md` (revisión 1 rechazada: 60 hallazgos de gitleaks, falsos positivos que bloqueaban el CI, y una respuesta mal descrita de `admin/usuarios.php`; revisión 2 aprobada).
+- **Seguridad:** 3 fallas del PHP de producción confirmadas por el leader y 4 Altas más confirmadas por el reviewer, en `docs/security.md`; el humano avisa a los dueños de los repos. 3 falsos positivos de gitleaks permitidos con regla, ruta y patrón exactos, en «Riesgos aceptados».
+- **Decisiones del humano:** Clerk para la autenticación; el volcado `u558294948_bitacora_dev` es el de producción (MariaDB 12.3.4); cerrar sin esperar al otro día para R23, que se corre el 2026-12-15 como verificación posterior.
+- **Aparte:** explorer sobre el volcado de producción (`progress/explore_dump-bitacora-dev.md`, sin datos); prueba real desechable del importador: 480 911 filas en ~6 s con el esquema alineado. Nueva feature `migracion-esquema-produccion` (id 22), spec aprobada. Diagramas Mermaid en `docs/maps/`.
+- **Resultado:** `./init.sh` completo en verde y `gitleaks git` limpio sobre todo el historial (revisión 2).
+- **Commits:** a04e6c7 … 812d39c (implementación); 97a9b6e, b684716, a0ec47b (corrección); db5f381 (veredicto); merge 9fc5e66.
+- **Estado final:** done
+
