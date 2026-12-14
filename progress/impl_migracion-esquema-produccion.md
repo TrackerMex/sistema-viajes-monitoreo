@@ -282,3 +282,84 @@ R13 no necesitó código nuevo: prueba juntos R4–R12.
 5. **El riesgo aceptado de R10** (un borrado masivo con las FK apagadas acabaría en muchas
    omisiones con código 0) está en design.md, pero no en «Riesgos aceptados» de
    `docs/security.md`. ¿Se añade allí, con su fecha de revisión?
+
+## Corrección tras la revisión 1
+
+El reviewer rechazó la entrega por un solo hueco (`progress/review_migracion-esquema-produccion.md`,
+`89fe97b`): ninguna prueba recorría la cláusula «a cualquier profundidad» de R10. Su mutación
+(`api/src/importador/mod.rs:563`: `&mut Omitidas::new()` en vez de `&mut pendientes`) dejaba
+la suite en verde. Ningún archivo de `api/src/` cambió en esta corrección.
+
+### R10: la cadena de dos niveles (corrección 1 y observación 7)
+
+- **Prueba nueva:**
+  `importador_produccion.rs::r10_la_omision_sigue_la_cadena_cascade_a_cualquier_profundidad`
+  (commit `ac92aa9`).
+  - En el PostgreSQL de la prueba, `fk_viajes_cliente` y `fk_unidades_cliente` pasan a
+    `CASCADE`.
+  - La cadena es: el viaje 9 (cliente 999) es huérfano; su tramo 90 cuelga de él (primer
+    nivel); la incidencia 70 apunta al viaje 1, que es válido, y al tramo 90, así que solo se
+    alcanza por el segundo nivel.
+  - En `completo` y en `incremental`, la prueba comprueba:
+    - que las 4 filas salen como `huerfana_omitida` con su tabla, su columna, su FK y su
+      clave;
+    - que ninguna está en PostgreSQL;
+    - que las 29 huellas cuadran;
+    - que no hay problemas.
+  - **Observación 7.** El viaje 9 usa la unidad 9, también huérfana, y depende de ella por
+    `fk_viajes_unidad` (`RESTRICT`). Como el viaje también se omite, el filtro `if !omitida`
+    no lo reporta.
+- **Rojo**, con la mutación del reviewer aplicada a mano y quitada después con
+  `git checkout`; el sha256 de `mod.rs` coincide con el de antes:
+  - comando:
+    `cargo test --manifest-path api/Cargo.toml --test importador_produccion r10`;
+  - la prueba nueva falla con «la corrida Completo debía terminar con 0: error en el
+    PostgreSQL de destino … (SQLSTATE 23503, restricción fk_viaje_incidencias_tramo)», código
+    1;
+  - las otras dos de R10 siguen en verde, como dijo el reviewer.
+- **Rojo de la observación 7**, con el filtro anulado (`if !omitida || true`) y restaurado
+  después: código 2, «problema: viajes.unidad_id depende_de_omitida: 1 casos»
+  (`fk_viajes_unidad`, `{"id":"9"}`).
+- **Verde** con el código sin tocar: las 3 pruebas de R10 pasan.
+- **Trazabilidad:** la fila R10 suma la prueba y `ac92aa9` (commit `878c1d2`).
+
+### Observaciones menores
+
+| Obs. | Qué hice |
+|---|---|
+| 2 | Nada: el leader la resolvió en design.md (`9fd7a28`). |
+| 3 | `init.config.sh`: `FORMAT_EXCLUDE` suma `db/dev/produccion/estructura.sql`, que es generado, como ya pasaba con `routeTree.gen.ts`. Los SQL sin formateador pasan de 11 a 10 en el aviso (`bdff21c`). |
+| 4 | `produccion_volcado.rs`: el fallo de la prueba de correos nombra `archivo:línea`, sin el correo. Lo comprobé con un correo ajeno añadido un momento a `estructura_sintetica.sql`: el fallo dijo solo `api/tests/fixtures/produccion/estructura_sintetica.sql:39`. Después restauré el fixture (`bdff21c`). |
+| 5 | `db/migrations/README.md`: la frase nombra `db/dev/produccion/estructura.sql` (`bdff21c`). |
+| 6 | Comprobada sin cambios de código. Corrí `cargo test --test legacy_grabacion -- --ignored` con `compose.fixtures.yml` (`mariadb:12.3.4`): código 0 y 4/4 (r15, r20, r23 y r25) en 142 s. La r23 regraba aparte y compara con las fotografías: no hay diferencias. Al terminar, los servicios de fixtures quedaron apagados. |
+| 7 | Cubierta por la prueba nueva de R10 (arriba). |
+| 8 | Para el leader: anotado. Uso `--config 'env.X="…"'`. |
+| 9 | Sin cambios: el reviewer la da por aceptable. |
+
+### Commits de la corrección
+
+| Commit | Qué |
+|---|---|
+| `ac92aa9` | test: la omisión sigue la cadena `CASCADE` a cualquier profundidad (R10) |
+| `878c1d2` | trazabilidad de R10 tras la revisión 1 |
+| `bdff21c` | observaciones menores 3, 4 y 5 |
+
+### Verificación
+
+- **`./init.sh` completo**, después de `bdff21c`: «Todo verde».
+  - Hay 189 pruebas de Rust en verde: `importador_produccion` pasa de 9 a 10. Las 4 de
+    `legacy_grabacion` siguen ignoradas, como siempre.
+  - Vitest da 5/5.
+  - clippy (`-D warnings`), oxlint, formato y `tsc` salen limpios.
+  - `cargo audit` no encuentra vulnerabilidades.
+  - Los únicos avisos son el grafo de mapas desactualizado, la feature en progreso y los 10 SQL sin
+    formateador.
+- **gitleaks 8.30.1** (sha del CI), sobre todo el historial hasta `bdff21c` con
+  `.gitleaks.toml`: código 0, 135 commits, «no leaks found».
+- **`cargo fmt --check`** sale ok.
+- **`bash scripts/format --check`** sale OK.
+- **Bases de dev:** `tracker-db-1` y `tracker-legacy-db-1` (`mariadb:12.3.4`) están sanas y
+  publicadas solo en 127.0.0.1 (puertos 5433 y 3307). No quedan contenedores de
+  `compose.fixtures.yml`.
+- **`src/` sin cambios:** las dos mutaciones se revirtieron con `git checkout` y `sha256sum -c`
+  coincide.
