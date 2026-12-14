@@ -19,10 +19,10 @@ tags: [harness, spec]
 | R9 | `api/tests/importador_conversion.rs::r9_enum_booleanos_numeros_y_texto_se_convierten_sin_perdida`, `::r9_json_conserva_el_valor`, `::r9_tipos_de_postgres_que_entiende_el_importador`, `::r9_valores_que_no_caben_no_se_convierten_en_silencio`, `::r9_enum_boolean_json_numeros_y_texto_llegan_iguales` | `9937987` test(migracion-importador): conversión de fechas con -06:00 fijo, ENUM, booleanos, JSON, números y texto (R8,R9) |
 | R10 | `api/tests/importador_datos.rs::r10_mismas_claves_e_identidades_que_siguen_al_origen`, `::r10_sin_auto_increment_en_el_origen_usa_max_mas_uno` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
 | R11 | `api/tests/importador_datos.rs::r11_created_at_y_updated_at_llegan_tal_cual`, `::r11_fuera_de_una_corrida_tocar_updated_at_sigue_funcionando` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
-| R12 | pendiente | pendiente |
-| R13 | pendiente | pendiente |
-| R14 | pendiente | pendiente |
-| R15 | pendiente | pendiente |
+| R12 | `api/tests/importador_datos.rs::r12_valores_que_postgres_no_guarda_terminan_con_2_y_se_listan_todos` | `d4b48d2` feat(migracion-importador): datos que no se importan tal cual y reporte sin valores (R12,R13,R14,R15) |
+| R13 | `api/tests/importador_datos.rs::r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2` | `d4b48d2` feat(migracion-importador): datos que no se importan tal cual y reporte sin valores (R12,R13,R14,R15) |
+| R14 | `api/tests/importador_datos.rs::r14_corrige_los_cuatro_casos_y_termina_normalmente` | `d4b48d2` feat(migracion-importador): datos que no se importan tal cual y reporte sin valores (R12,R13,R14,R15) |
+| R15 | `api/tests/importador_datos.rs::r15_ni_el_reporte_ni_la_salida_ni_las_trazas_llevan_valores` | `d4b48d2` feat(migracion-importador): datos que no se importan tal cual y reporte sin valores (R12,R13,R14,R15) |
 | R16 | `api/tests/importador_verificacion.rs::r16_cada_tabla_cuadra_en_conteo_y_huella_antes_de_confirmar`, `::r16_la_huella_no_depende_del_orden_y_ve_cualquier_columna` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
 | R17 | `api/tests/importador_verificacion.rs::r17_imprime_una_linea_por_tabla_y_escribe_el_reporte_json` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
 | R18 | `api/tests/importador_verificacion.rs::r18_si_una_huella_no_cuadra_revierte_todo_y_termina_con_3`, `::r18_en_incremental_tras_recargar_si_sigue_sin_cuadrar_termina_con_3`, `::r18_un_json_distinto_tambien_descuadra` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
