@@ -551,8 +551,11 @@ struct UnicaPg {
     de_expresion: bool,
 }
 
+/// (tabla, índice, columnas, predicado, sobre expresiones)
+type FilaUnica = (String, String, Option<String>, Option<String>, bool);
+
 async fn unicas_pg(pool: &PgPool) -> Vec<UnicaPg> {
-    let filas: Vec<(String, String, Option<String>, Option<String>, bool)> = sqlx::query_as(
+    let filas: Vec<FilaUnica> = sqlx::query_as(
         "SELECT t.relname::text, i.relname::text, \
                 (SELECT string_agg(a.attname::text, ',' ORDER BY a.attname::text) \
                    FROM unnest(x.indkey::int2[]) AS k(attnum) \
