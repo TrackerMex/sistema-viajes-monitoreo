@@ -38,6 +38,7 @@ Todas las rutas `/api/v2/…` piden sesión salvo dos públicas:
 | Posiciones GPS del proveedor | webhook o API | firma o token del proveedor; coordenadas dentro de rango | servicio (por definir en `mapa-en-vivo`) |
 | Base MariaDB legacy y argumentos de `tracker-api importar <completo\|incremental> [--reporte <ruta>]` (`migracion-importador`) | origen de datos y CLI de operador | Los argumentos se validan antes de leer el entorno y de conectarse (R2): un solo modo, `completo` o `incremental`; `--reporte` con una ruta cuya carpeta ya existe; cualquier otra opción, un modo repetido o un subcomando desconocido muestran el uso y terminan con código 1 sin conectarse. El reporte JSON se escribe al final, en la ruta que da el operador, sobrescribiendo lo que haya; no lleva valores del origen (R15). `LEGACY_DATABASE_URL` y `DATABASE_URL` validadas antes de conectarse (R2); esquema comparado con el catálogo antes de leer filas (R5–R7); cada valor convertido explícitamente o rechazado con código 2 (R12–R14); conteo y huella por tabla antes de confirmar, o se revierte todo (R16, R18). Lee dentro de una transacción `READ ONLY`. Los errores nombran la base que falló sin la contraseña de ninguna URL (R3); el reporte, la salida y las trazas no llevan valores de columnas salvo claves primarias (R15), y SQLx no registra sentencias. Escribe solo las 29 tablas del catálogo, sus secuencias de identidad (con `ALTER SEQUENCE … RESTART`, que se revierte con la transacción; `setval` no lo haría) e `importador_corridas`, en una transacción con bloqueo por base (R7, R10, R18, R24). `SET LOCAL tracker.importando = 'si'` hace que `tocar_updated_at()` conserve el `updated_at` del origen: cualquier sesión podría fijarla, pero solo evita tocar esa columna y no salta permisos (riesgo descrito en el diseño aprobado) | cuenta de MariaDB con solo `SELECT` (las pruebas usan un usuario así); el rol de PostgreSQL necesita escribir el catálogo |
 | Línea base del PHP (`compose.linea-base.yml`, `scripts/volumen-sintetico`, `scripts/linea-base-php`; `migracion-importador`) | herramientas de desarrollo | levantan `legacy/bitacora` y `legacy/planificador` con sus Dockerfile sin cambios, publicados solo en `127.0.0.1:8081` y `:8082`, sobre la base `bitacora_volumen` de `legacy-db` con datos sintéticos (nunca de producción). Sus variables son de desarrollo y van en el propio compose, sin archivo de entorno: el `JWT_SECRET` compartido es un texto fijo de desarrollo que no se usa en ningún otro lado. Los scripts validan sus parámetros (enteros, fechas y nombres de base con letras, dígitos y `_`) antes de armar SQL o URLs, y `volumen-sintetico` se niega a tocar la base `bitacora`. Lo único que corre en producción es `db/dev/volumen/conteos-produccion.sql`: solo `SELECT` de agregados, con una cuenta de solo lectura y en manos del humano | quien desarrolla, en su máquina |
+| Fotografías del PHP (`compose.fixtures.yml`, `scripts/grabar-fixtures`; `migracion-inventario-legacy`) | herramientas de desarrollo | levantan `legacy/bitacora` y `legacy/planificador` con sus Dockerfile sin cambios, publicados solo en `127.0.0.1:8083` y `:8084`, sobre su propia MariaDB (`legacy-db-fixtures`, sin puerto publicado y con los datos en `tmpfs`). La base se crea desde cero en cada grabación con el seed de `legacy/bitacora`, `api/tests/fixtures/importador/planificador.sql` y `api/tests/fixtures/paridad/escenario.sql`: datos inventados, con correos de dominios reservados (R22), nunca de producción. Sus variables son de desarrollo y van en el propio compose, sin archivo de entorno. El script valida sus opciones antes de llamar a Docker, no lee variables de conexión y solo nombra `compose.fixtures.yml` (R16). Las fotografías cambian tokens y horas por marcadores (R19), y `legacy_inventario.rs` busca en ellas hashes, JWT, el `JWT_SECRET` de los compose, el webhook de Make y claves de Google (R14). Al terminar apaga los servicios | quien desarrolla, en su máquina |
 
 ## Controles mínimos
 
@@ -84,10 +85,31 @@ el commit no basta). Solo un falso positivo comprobado se permite en un
 aceptados». Una licencia nueva se decide antes de añadirla a `allow` de
 `api/deny.toml`.
 
-Fuera de este repo (sistemas legacy, mientras convivan): cerrar el CORS `*` de
-la Bitácora, confirmar que `api/test.php` del Planificador ya no está
-expuesto en producción y subir PHP 8.2.35 → 8.2.36 (y a 8.3 o 8.4 antes del
-31-12-2026, cuando 8.2 deja de recibir parches de seguridad).
+### Fuera de este repo
+
+Sistemas legacy, mientras convivan:
+
+- cerrar el CORS `*` de la Bitácora;
+- confirmar que `api/test.php` del Planificador ya no está expuesto en producción;
+- subir PHP 8.2.35 → 8.2.36, y a 8.3 o 8.4 antes del 31-12-2026, cuando 8.2 deja
+  de recibir parches de seguridad.
+
+El inventario de los endpoints PHP, con sus marcas y el detalle de cada uno, es
+[[api-legacy]] (`docs/api-legacy.md`, sección «Resumen de seguridad»). Por marca:
+
+| Marca | Endpoints |
+|---|---|
+| `sin-sesion` (7) | `GET bitacora:health.php`, `GET bitacora:index.php` y `GET planificador:src/api/sheets.php`, inofensivos; `GET bitacora:src/informe/obtener_informes.php` y `GET bitacora:src/informe/obtener_informe_detalle.php` (Alta, abajo); `GET planificador:src/api/test.php?action=read` y `?action=write` (Baja, abajo) |
+| `escala-privilegios` (1) | `POST planificador:src/api/planificador.php?action=write#tipo=usuarios` (Grave, abajo) |
+| `diagnostico` (2) | `GET planificador:src/api/test.php?action=read` y `?action=write` |
+| `regla-de-oro` (8) | En la Bitácora, `POST bitacora:src/api/viajes.php` con `action` `actualizar_tramo`, `guardar_gps`, `agregar_incidencia` y `eliminar_incidencia`, y `POST bitacora:src/seguimiento/guardar_seguimiento.php`: los alcanza un cliente (`editor`) solo con un token del Planificador, si las dos apps comparten `JWT_SECRET` (por confirmar). En el Planificador, `planificador:src/api/viajes.php` con `action` `guardar_gps`, `agregar_incidencia` y `eliminar_incidencia`, con el token del propio cliente |
+| `cors-abierto` (43) | todos los endpoints de la Bitácora salvo `health.php` e `index.php`. El Planificador no manda `*` |
+
+El inventario anota además fallas sin marca propia, en «Otras fallas vistas al
+inventariar». Dos son Altas: las escrituras de `logistica` y
+`directorio_monitoreo` del Planificador no revisan el rol, y la raíz web del
+Planificador podría servir `logs/`, los archivos de entorno y `credentials/`
+(por confirmar en producción). El leader decide si pasan a la tabla de abajo.
 
 ### Fallas encontradas en el PHP de producción (2026-12-14)
 

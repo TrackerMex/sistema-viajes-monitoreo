@@ -78,6 +78,8 @@ aquí, no se duplica.
 | `docs/PROMPTS.md` | Prompts por fase que escribió el equipo; contexto para `spec_author` | Al escribir la spec de una fase |
 | `docs/referencia/video/`, `docs/referencia/prototipo/` | Capturas del video de referencia y prototipo (`.dc.html`: referencia visual, no código a copiar) | Antes de una pantalla |
 | `legacy/bitacora`, `legacy/planificador` | Los dos repos PHP como submódulos de **solo lectura** | Antes de portar un endpoint: leer su versión PHP |
+| `docs/api-legacy.md` | Inventario de cada archivo y endpoint PHP: entrada, tablas, respuesta, roles, filtro por cliente, marcas de seguridad y feature que lo porta | Antes de portar un endpoint, y para decidir retiros en `migracion-corte` |
+| `api/tests/fixtures/paridad/` | Fotografías de las respuestas del PHP (`casos.json`, `escenario.sql` y una carpeta por endpoint), grabadas con `scripts/grabar-fixtures` | Al escribir la prueba de paridad de una lectura (`docs/verification.md`, «Paridad con PHP») |
 
 ---
 
@@ -289,6 +291,8 @@ cd api && cargo run -- importar completo                # MariaDB legacy → Pos
 bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
 docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador   # PHP legacy sobre el volumen (127.0.0.1:8081 y :8082)
 bash scripts/linea-base-php                             # línea base del PHP: p50/p95 y memoria en reposo (subcomandos medir e importador: --help)
+bash scripts/grabar-fixtures [--verificar]             # fotografías del PHP contra compose.fixtures.yml (--verificar: regraba aparte y compara)
+cd api && cargo test --test legacy_grabacion -- --ignored   # pruebas que graban contra compose.fixtures.yml (necesitan Docker)
 docker compose -f compose.dev.yml -f compose.linea-base.yml rm -sf bitacora planificador          # apaga el PHP sin tocar las bases
 cd web && pnpm dev                                      # web en :5173 con proxy a :8080
 cd web && pnpm typecheck && pnpm lint && pnpm test      # tsc + oxlint + vitest
