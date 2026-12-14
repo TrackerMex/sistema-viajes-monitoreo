@@ -9,7 +9,9 @@ mod comun;
 
 use std::time::Duration;
 
-use comun::importador::{binario, correr, correr_bien, filas, todo};
+use comun::importador::{
+    binario, correr, correr_bien, filas, identidades, mover_identidades, todo,
+};
 use comun::maria::{self, BaseMaria};
 use comun::url_postgres_de;
 use sqlx::{ConnectOptions, PgPool};
@@ -302,6 +304,78 @@ async fn r18_en_incremental_tras_recargar_si_sigue_sin_cuadrar_termina_con_3(poo
         .unwrap();
     assert!(clientes.recargada, "debía intentar la recarga de R21 antes");
     assert_eq!(foto(&pool, &base).await, antes, "no revirtió");
+}
+
+/// Una corrida correcta y luego las identidades lejos de lo que pondría
+/// cualquier corrida: si una corrida fallida las toca, se nota.
+async fn con_identidades_movidas(pool: &PgPool, base: &BaseMaria) -> Vec<(String, (i64, bool))> {
+    correr_bien(Modo::Completo, pool, base).await;
+    mover_identidades(pool, 1000).await;
+    let antes: Vec<_> = identidades(pool).await.into_iter().collect();
+    assert!(antes.len() > 20, "{antes:?}");
+    assert!(antes.iter().all(|(_, (valor, _))| *valor >= 1000));
+    antes
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_tras_un_codigo_3_las_identidades_quedan_como_antes(pool: PgPool) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    let antes = con_identidades_movidas(&pool, &base).await;
+    crear_trigger(&pool, "viajes", "INSERT", "NEW.notas := 'alterado';").await;
+    base.ejecutar("UPDATE viajes SET folio = 'R18' WHERE id = 1;")
+        .await;
+
+    let reporte = correr(Modo::Completo, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 3, "{}", reporte.texto());
+    let despues: Vec<_> = identidades(&pool).await.into_iter().collect();
+    assert_eq!(despues, antes, "la corrida revertida movió identidades");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_tras_un_codigo_3_en_incremental_con_recarga_las_identidades_quedan_como_antes(
+    pool: PgPool,
+) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    let antes = con_identidades_movidas(&pool, &base).await;
+    crear_trigger(
+        &pool,
+        "clientes",
+        "INSERT OR UPDATE",
+        "NEW.slug := NEW.slug || '-alterado';",
+    )
+    .await;
+    base.ejecutar("UPDATE clientes SET nombre = 'Nuevo' WHERE id = 1;")
+        .await;
+
+    let reporte = correr(Modo::Incremental, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 3, "{}", reporte.texto());
+    let despues: Vec<_> = identidades(&pool).await.into_iter().collect();
+    assert_eq!(despues, antes, "la corrida revertida movió identidades");
+}
+
+/// R3: un error al confirmar (aquí, un trigger diferido que falla en el
+/// `COMMIT`) llega después de ajustar las identidades: también se revierten.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_si_falla_el_commit_las_identidades_quedan_como_antes(pool: PgPool) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    let antes = con_identidades_movidas(&pool, &base).await;
+    let filas_antes = foto(&pool, &base).await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION fallar_al_confirmar() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN RAISE EXCEPTION 'falla al confirmar'; END; $$; \
+         CREATE CONSTRAINT TRIGGER fallar_al_confirmar AFTER INSERT ON viajes \
+         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fallar_al_confirmar();",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let reporte = correr(Modo::Completo, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 1, "{}", reporte.texto());
+    assert!(reporte.mensaje.contains("P0001"), "{}", reporte.mensaje);
+    assert_eq!(foto(&pool, &base).await, filas_antes, "no revirtió");
+    let despues: Vec<_> = identidades(&pool).await.into_iter().collect();
+    assert_eq!(despues, antes, "la corrida revertida movió identidades");
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

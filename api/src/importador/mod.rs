@@ -332,7 +332,6 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
         Modo::Completo => escribir_completo(&mut tx, &plan, rep, s).await?,
         Modo::Incremental => escribir_incremental(&mut tx, &plan, rep, s).await?,
     }
-    ajustar_identidades(&mut tx, &plan, s).await?;
     let mut no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
 
     // R21: en incremental, una tabla por updated_at que no cuadra se recarga
@@ -348,7 +347,6 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
                 recargar(&mut maria, &mut tx, tabla, &nulos, rep, s).await?;
             }
             exigir_sin_problemas(rep)?;
-            ajustar_identidades(&mut tx, &plan, s).await?;
             no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
         }
     }
@@ -362,6 +360,9 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
         ));
     }
 
+    // R10 al final, ya verificado: el ajuste va dentro de la transacción y se
+    // revierte con ella si algo falla de aquí al COMMIT (R3, R18).
+    ajustar_identidades(&mut tx, &plan, s).await?;
     rep.terminar(
         Codigo::Confirmada,
         "la corrida se confirmó: PostgreSQL quedó igual al snapshot del origen",

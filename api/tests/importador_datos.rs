@@ -7,7 +7,9 @@
 
 mod comun;
 
-use comun::importador::{binario, correr, correr_bien, filas, todo};
+use comun::importador::{
+    binario, correr, correr_bien, filas, identidades, mover_identidades, todo,
+};
 use comun::maria::{self, BaseMaria};
 use sqlx::{AssertSqlSafe, PgPool};
 use tracker_api::importador::Modo;
@@ -369,6 +371,23 @@ const CORREGIBLES: &str = "\
     SET SESSION sql_mode = 'ALLOW_INVALID_DATES'; \
     UPDATE viaje_tramos SET cita_carga = '2026-02-30 10:00:00' WHERE id = 2; \
     UPDATE unidades SET operador_id = 999 WHERE id = 2;";
+
+/// R13 «sin cambios» también vale para las identidades (bloqueante 1 de la
+/// revisión 1, junto con R18).
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r13_con_codigo_2_las_identidades_quedan_como_antes(pool: PgPool) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    correr_bien(Modo::Completo, &pool, &base).await;
+    mover_identidades(&pool, 1000).await;
+    let antes = identidades(&pool).await;
+    base.ejecutar(HUERFANAS_Y_DUPLICADOS).await;
+
+    for modo in [Modo::Completo, Modo::Incremental] {
+        let reporte = correr(modo, &pool, &base).await;
+        assert_eq!(reporte.codigo_salida, 2, "{modo:?}: {}", reporte.texto());
+        assert_eq!(identidades(&pool).await, antes, "{modo:?}");
+    }
+}
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r14_corrige_los_cuatro_casos_y_termina_normalmente(pool: PgPool) {

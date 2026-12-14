@@ -412,26 +412,55 @@ pub async fn borrar_ausentes(
 
 /// R10: la identidad de la tabla queda para que el siguiente `INSERT` sin
 /// `id` reciba el mayor entre `max(id) + 1` y el `AUTO_INCREMENT` del origen.
+///
+/// Con `ALTER SEQUENCE … RESTART` y no con `setval`, porque `setval` no se
+/// deshace con el `ROLLBACK`. Una corrida que no se confirma tiene que dejar
+/// las identidades como estaban, falle donde falle, aunque sea en el propio
+/// `COMMIT` (R3, R18). `ALTER SEQUENCE` bloquea solo la secuencia, no la
+/// tabla, y tampoco choca con eventos de triggers diferidos pendientes en la
+/// tabla, como sí lo haría `ALTER TABLE … RESTART`. Solo se usa si el valor
+/// cambia.
 pub async fn ajustar_identidad(
     conn: &mut PgConnection,
     tabla: &str,
     columna: &str,
     auto_increment: Option<i64>,
 ) -> Result<(), sqlx::Error> {
-    let sql = format!(
-        "SELECT setval(pg_get_serial_sequence($1, $2), \
-                       GREATEST(COALESCE(max({col}), 0) + 1, $3, 1), false) \
-           FROM public.{tabla}",
-        col = ident(columna),
-        tabla = ident(tabla),
-    );
-    sqlx::query(AssertSqlSafe(sql))
+    let secuencia: Option<String> = sqlx::query_scalar("SELECT pg_get_serial_sequence($1, $2)")
         .bind(format!("public.{}", ident(tabla)))
         .bind(columna)
-        .bind(auto_increment.unwrap_or(1))
-        .execute(&mut *conn)
-        .await
-        .map(|_| ())
+        .fetch_one(&mut *conn)
+        .await?;
+    let Some(secuencia) = secuencia else {
+        return Ok(());
+    };
+    let siguiente: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT GREATEST(COALESCE(max({col}), 0) + 1, $1, 1)::bigint FROM public.{tabla}",
+        col = ident(columna),
+        tabla = ident(tabla),
+    )))
+    .bind(auto_increment.unwrap_or(1))
+    .fetch_one(&mut *conn)
+    .await?;
+    // El nombre viene de pg_get_serial_sequence, ya entre comillas si hace falta.
+    let (ultimo, llamada, incremento): (i64, bool, i64) = sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT q.last_value, q.is_called, s.seqincrement \
+           FROM {secuencia} q, pg_catalog.pg_sequence s \
+          WHERE s.seqrelid = $1::regclass"
+    )))
+    .bind(&secuencia)
+    .fetch_one(&mut *conn)
+    .await?;
+    let actual = if llamada { ultimo + incremento } else { ultimo };
+    if actual == siguiente {
+        return Ok(());
+    }
+    sqlx::query(AssertSqlSafe(format!(
+        "ALTER SEQUENCE {secuencia} RESTART WITH {siguiente}"
+    )))
+    .execute(&mut *conn)
+    .await
+    .map(|_| ())
 }
 
 /// R20: la ventana del modo incremental, en hora `-06:00` del origen: la marca

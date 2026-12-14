@@ -2,11 +2,13 @@
 //! biblioteca contra una base MariaDB y un PostgreSQL por prueba, o como
 //! binario (códigos de salida y mensajes).
 
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use sqlx::{AssertSqlSafe, PgPool};
+use tracker_api::importador::catalogo::TABLAS;
 use tracker_api::importador::{self, Modo, Opciones, Reporte};
 
 use super::maria::BaseMaria;
@@ -98,4 +100,56 @@ pub fn todo(salida: &Output) -> String {
         String::from_utf8_lossy(&salida.stdout),
         String::from_utf8_lossy(&salida.stderr)
     )
+}
+
+/// Estado de la secuencia de cada identidad del catálogo: `(last_value,
+/// is_called)`, que juntos dicen qué id recibe el siguiente `INSERT` (R10,
+/// R18).
+pub async fn identidades(pool: &PgPool) -> BTreeMap<String, (i64, bool)> {
+    let secuencias: Vec<(String, String)> = sqlx::query_as(
+        "SELECT table_name::text, pg_get_serial_sequence(format('public.%I', table_name), column_name) \
+           FROM information_schema.columns \
+          WHERE table_schema = 'public' AND is_identity = 'YES'",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let mut estado = BTreeMap::new();
+    for (tabla, secuencia) in secuencias {
+        if !TABLAS.contains(&tabla.as_str()) {
+            continue;
+        }
+        let valor: (i64, bool) = sqlx::query_as(AssertSqlSafe(format!(
+            "SELECT last_value, is_called FROM {secuencia}"
+        )))
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        estado.insert(tabla, valor);
+    }
+    estado
+}
+
+/// Lleva cada identidad del catálogo a un valor que ninguna corrida pondría
+/// (`desde` más un número por tabla), para ver si una corrida la movió.
+pub async fn mover_identidades(pool: &PgPool, desde: i64) {
+    let columnas: Vec<(String, String)> = sqlx::query_as(
+        "SELECT table_name::text, column_name::text FROM information_schema.columns \
+          WHERE table_schema = 'public' AND is_identity = 'YES' ORDER BY table_name",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    for (i, (tabla, columna)) in columnas.iter().enumerate() {
+        if !TABLAS.contains(&tabla.as_str()) {
+            continue;
+        }
+        let valor = desde + i64::try_from(i).unwrap();
+        sqlx::query(AssertSqlSafe(format!(
+            "ALTER TABLE public.\"{tabla}\" ALTER COLUMN \"{columna}\" RESTART WITH {valor}"
+        )))
+        .execute(pool)
+        .await
+        .unwrap();
+    }
 }
