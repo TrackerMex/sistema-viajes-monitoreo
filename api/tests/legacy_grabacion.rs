@@ -431,6 +431,7 @@ fn con_el_script(codigo: &str) -> Output {
 #[test]
 #[ignore = "graba contra compose.fixtures.yml"]
 fn r15_el_php_ve_la_fecha_ancla_sobre_el_escenario_recien_creado() {
+    let _turno = turno();
     let salida = con_el_script(
         "g.levantar();\n\
          g.restaurar();\n\
@@ -459,5 +460,213 @@ fn r15_el_php_ve_la_fecha_ancla_sobre_el_escenario_recien_creado() {
         apps,
         vec!["8083 200", "8084 200"],
         "las dos apps responden su página"
+    );
+}
+
+// ── R20, R23 y R25: grabaciones de punta a punta ────────────────────────
+
+/// Las pruebas que levantan compose.fixtures.yml comparten el proyecto
+/// `tracker-fixtures`: corren de una en una.
+static DOCKER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn turno() -> std::sync::MutexGuard<'static, ()> {
+    DOCKER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Corre el script de verdad (con el `docker` del sistema).
+fn grabar(argumentos: &[&str]) -> Output {
+    Command::new("bash")
+        .arg(script())
+        .args(argumentos)
+        .current_dir(raiz())
+        .output()
+        .expect("no se pudo ejecutar bash")
+}
+
+const PLANIFICACIONES: &str = "GET bitacora:src/notificaciones/planificaciones.php";
+
+fn casos_de_planificaciones(tipo: &str) -> String {
+    format!(
+        r#"{{
+          "usuarios": {{ "admin": {{ "correo": "admin@bitacora.local", "login": "bitacora" }} }},
+          "endpoints": [
+            {{ "id": "{PLANIFICACIONES}", "tipo": "{tipo}",
+               "casos": [{{ "caso": "admin", "usuario": "admin" }}] }}
+          ]
+        }}"#
+    )
+}
+
+#[test]
+#[ignore = "graba contra compose.fixtures.yml"]
+fn r20_una_lectura_que_cambia_la_base_falla_y_la_que_escribe_anota_sus_efectos() {
+    let _turno = turno();
+    let dir = Temporal::nueva("r20");
+    let casos = dir.0.join("casos.json");
+    let salida = dir.0.join("salida");
+    let (casos_txt, salida_txt) = (casos.to_str().unwrap(), salida.to_str().unwrap());
+
+    std::fs::write(&casos, casos_de_planificaciones("lectura")).unwrap();
+    let r = grabar(&[
+        "--solo",
+        PLANIFICACIONES,
+        "--casos",
+        casos_txt,
+        "--salida",
+        salida_txt,
+    ]);
+    let error = texto(&r.stderr);
+    assert_eq!(r.status.code(), Some(1), "{error}");
+    assert!(
+        error.contains("R20") && error.contains(PLANIFICACIONES),
+        "{error}"
+    );
+    assert!(
+        error.contains("notificaciones"),
+        "nombra las tablas: {error}"
+    );
+
+    std::fs::write(&casos, casos_de_planificaciones("lectura-con-escritura")).unwrap();
+    let r = grabar(&[
+        "--solo",
+        PLANIFICACIONES,
+        "--casos",
+        casos_txt,
+        "--salida",
+        salida_txt,
+    ]);
+    assert!(r.status.success(), "{}", texto(&r.stderr));
+    let foto = salida.join("bitacora/src/notificaciones/planificaciones/GET/admin.json");
+    let foto: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(foto).unwrap()).unwrap();
+    let efectos: Vec<&str> = foto["efectos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    assert!(efectos.contains(&"notificaciones"), "{efectos:?}");
+}
+
+/// sha256 de cada archivo bajo una carpeta, por ruta relativa.
+fn huellas_de(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let mut salida = Vec::new();
+    let mut pendientes = vec![dir.to_owned()];
+    while let Some(actual) = pendientes.pop() {
+        for entrada in std::fs::read_dir(&actual).unwrap().flatten() {
+            let ruta = entrada.path();
+            if ruta.is_dir() {
+                pendientes.push(ruta);
+            } else {
+                let relativa = ruta.strip_prefix(dir).unwrap().display().to_string();
+                salida.push((relativa, std::fs::read(&ruta).unwrap()));
+            }
+        }
+    }
+    salida.sort();
+    salida
+}
+
+#[test]
+#[ignore = "graba contra compose.fixtures.yml"]
+fn r23_verificar_regraba_aparte_y_sale_con_0_solo_si_todo_es_igual() {
+    let _turno = turno();
+    let paridad = raiz().join("api/tests/fixtures/paridad");
+    let antes = huellas_de(&paridad);
+    let r = grabar(&["--verificar"]);
+    assert!(
+        r.status.success(),
+        "{}{}",
+        texto(&r.stdout),
+        texto(&r.stderr)
+    );
+    assert!(
+        antes == huellas_de(&paridad),
+        "--verificar tocó las fotografías versionadas"
+    );
+
+    // Una fotografía alterada hace salir con 1 y nombra el archivo y la ruta.
+    let dir = Temporal::nueva("r23");
+    let carpeta = "bitacora/health/GET";
+    std::fs::create_dir_all(dir.0.join(carpeta)).unwrap();
+    for entrada in std::fs::read_dir(paridad.join(carpeta)).unwrap().flatten() {
+        std::fs::copy(
+            entrada.path(),
+            dir.0.join(carpeta).join(entrada.file_name()),
+        )
+        .unwrap();
+    }
+    let alterada = dir.0.join(carpeta).join("admin.json");
+    let mut foto: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&alterada).unwrap()).unwrap();
+    foto["respuesta"]["estado"] = serde_json::json!(599);
+    std::fs::write(&alterada, foto.to_string()).unwrap();
+    let r = grabar(&[
+        "--verificar",
+        "--solo",
+        "GET bitacora:health.php",
+        "--salida",
+        dir.0.to_str().unwrap(),
+    ]);
+    let error = texto(&r.stderr);
+    assert_eq!(r.status.code(), Some(1), "{error}");
+    assert!(error.contains("bitacora/health/GET/admin.json"), "{error}");
+    assert!(error.contains("$.respuesta.estado"), "{error}");
+}
+
+#[test]
+#[ignore = "graba contra compose.fixtures.yml"]
+fn r25_los_archivos_que_no_son_endpoint_responden_lo_que_dice_su_clase() {
+    let _turno = turno();
+    let dir = Temporal::nueva("r25");
+    let casos_versionados: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(raiz().join("api/tests/fixtures/paridad/casos.json")).unwrap(),
+    )
+    .unwrap();
+    let mut casos = serde_json::json!({
+        "usuarios": casos_versionados["usuarios"].clone(),
+        "endpoints": [],
+        "no_endpoints": casos_versionados["no_endpoints"].clone(),
+    });
+    let ruta = dir.0.join("casos.json");
+    std::fs::write(&ruta, casos.to_string()).unwrap();
+    let salida = dir.0.join("salida");
+    let args = |s: &std::path::Path| {
+        vec![
+            "--casos".to_owned(),
+            ruta.display().to_string(),
+            "--salida".to_owned(),
+            s.display().to_string(),
+        ]
+    };
+    let r = grabar(&args(&salida).iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(r.status.success(), "{}", texto(&r.stderr));
+    let registro: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(salida.join("no-endpoints.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        registro["archivos"].as_array().unwrap().len(),
+        casos["no_endpoints"].as_array().unwrap().len()
+    );
+
+    // health.php responde 200: declarado como consola, la grabación falla.
+    casos["no_endpoints"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({ "archivo": "bitacora/health.php", "clase": "consola" }));
+    std::fs::write(&ruta, casos.to_string()).unwrap();
+    let r = grabar(
+        &args(&dir.0.join("otra"))
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+    );
+    let error = texto(&r.stderr);
+    assert_eq!(r.status.code(), Some(1), "{error}");
+    assert!(
+        error.contains("bitacora/health.php: es consola y respondió 200"),
+        "{error}"
     );
 }

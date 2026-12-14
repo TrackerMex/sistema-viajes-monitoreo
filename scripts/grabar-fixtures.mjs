@@ -8,7 +8,18 @@
 // de conexión: no hay forma de apuntarlo a otra base.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -202,6 +213,35 @@ export function carpeta(id) {
   return join(partes.app, partes.ruta.replace(/\.php$/, ""), nombre);
 }
 
+function sha256(ruta) {
+  return createHash("sha256").update(readFileSync(ruta)).digest("hex");
+}
+
+/** Archivos (relativos a legacy/) que un PHP incluye con `__DIR__ . '…'`. */
+function inclusionesDirectas(archivo) {
+  const texto = readFileSync(join(RAIZ, "legacy", archivo), "utf8");
+  const patron =
+    /\b(?:require|include)(?:_once)?\b\s*\(?\s*__DIR__\s*\.\s*(?:'([^']+)'|"([^"]+)")/g;
+  const incluidos = new Set();
+  for (const m of texto.matchAll(patron)) {
+    const destino = join(dirname(archivo), m[1] ?? m[2]);
+    incluidos.add(destino.split("\\").join("/"));
+  }
+  return [...incluidos].sort();
+}
+
+function huellas(id) {
+  const { app, ruta } = interpretarId(id);
+  const archivo = `${app}/${ruta}`;
+  const php = {};
+  for (const a of [archivo, ...inclusionesDirectas(archivo)]) {
+    php[a] = sha256(join(RAIZ, "legacy", a));
+  }
+  const escenario = {};
+  for (const [nombre, ruta] of ESCENARIO) escenario[nombre] = sha256(join(RAIZ, ruta));
+  return { escenario, php };
+}
+
 // ── Docker ──────────────────────────────────────────────────────────────
 
 /** El entorno de docker, sin variables de conexión ni de compose (R16). */
@@ -269,6 +309,30 @@ export function restaurar() {
       fuentes,
     ].join("\n"),
   );
+}
+
+/** `CHECKSUM TABLE` de todas las tablas de la base (R20). */
+function sumas() {
+  const tablas = sql(
+    `SELECT table_name FROM information_schema.tables WHERE table_schema = '${BASE}' ` +
+      "AND table_type = 'BASE TABLE' ORDER BY table_name;",
+  )
+    .split("\n")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tablas.length === 0) return {};
+  const salida = sql(`CHECKSUM TABLE ${tablas.map((t) => `\`${t}\``).join(", ")};`, BASE);
+  const resultado = {};
+  for (const linea of salida.split("\n").filter(Boolean)) {
+    const [tabla, suma] = linea.split("\t");
+    resultado[tabla.replace(`${BASE}.`, "")] = suma;
+  }
+  return resultado;
+}
+
+function cambiadas(antes, despues) {
+  const tablas = new Set([...Object.keys(antes), ...Object.keys(despues)]);
+  return [...tablas].filter((t) => antes[t] !== despues[t]).sort();
 }
 
 // ── HTTP ────────────────────────────────────────────────────────────────
@@ -384,6 +448,9 @@ async function grabarCaso(endpoint, caso, contexto) {
     },
     respuesta,
     normalizado,
+    orden_libre: caso.orden_libre ?? [],
+    efectos: [],
+    huellas: huellas(endpoint.id),
   };
 }
 
@@ -392,6 +459,37 @@ function escribir(salida, relativa, datos, escritos) {
   mkdirSync(dirname(ruta), { recursive: true });
   writeFileSync(ruta, `${JSON.stringify(datos, null, 2)}\n`);
   escritos.push(ruta);
+}
+
+function tieneJsonOHtml(texto) {
+  const limpio = texto.replace(/^\uFEFF/, "").trim();
+  if (limpio === "") return false;
+  try {
+    const valor = JSON.parse(limpio);
+    if (valor !== null && typeof valor === "object") return true;
+  } catch {
+    // no es JSON
+  }
+  return /<\s*(!doctype|html|head|body|div|p|h1|title)\b/i.test(limpio);
+}
+
+/** Pide sin sesión cada archivo que no es endpoint (R25). */
+async function noEndpoints(lista) {
+  const archivos = [];
+  const errores = [];
+  for (const { archivo, clase } of lista) {
+    const [app, ...resto] = archivo.split("/");
+    const r = await pedir({ metodo: "GET", app, ruta: resto.join("/"), consulta: {} });
+    const conCuerpo = r.texto.trim() !== "";
+    archivos.push({ archivo, clase, estado: r.estado, con_cuerpo: conCuerpo });
+    if (clase === "consola" && r.estado !== 403 && r.estado !== 404) {
+      errores.push(`${archivo}: es consola y respondió ${r.estado}`);
+    }
+    if ((clase === "biblioteca" || clase === "sin-uso") && tieneJsonOHtml(r.texto)) {
+      errores.push(`${archivo}: es ${clase} y respondió un cuerpo con JSON o HTML`);
+    }
+  }
+  return { archivos, errores };
 }
 
 async function grabar({ casos, salida, solo }) {
@@ -408,15 +506,123 @@ async function grabar({ casos, salida, solo }) {
     const contexto = { usuarios: casos.usuarios, tokens };
     for (const endpoint of endpoints) {
       const dir = carpeta(endpoint.id);
-      for (const caso of endpoint.casos) {
-        const foto = await grabarCaso(endpoint, caso, contexto);
-        escribir(salida, join(dir, `${caso.caso}.json`), foto, escritos);
+      if (endpoint.tipo === "lectura") {
+        const antes = sumas();
+        for (const caso of endpoint.casos) {
+          const foto = await grabarCaso(endpoint, caso, contexto);
+          escribir(salida, join(dir, `${caso.caso}.json`), foto, escritos);
+        }
+        const tablas = cambiadas(antes, sumas());
+        if (tablas.length > 0) {
+          throw new Error(
+            `R20: ${endpoint.id} es de Tipo lectura y cambió las tablas ${tablas.join(", ")}; ` +
+              "debe ser lectura-con-escritura",
+          );
+        }
+      } else if (endpoint.tipo === "lectura-con-escritura") {
+        for (const caso of endpoint.casos) {
+          restaurar();
+          const antes = sumas();
+          const foto = await grabarCaso(endpoint, caso, contexto);
+          foto.efectos = cambiadas(antes, sumas());
+          escribir(salida, join(dir, `${caso.caso}.json`), foto, escritos);
+        }
+        restaurar();
+      } else {
+        throw new Error(`${endpoint.id}: tipo ${endpoint.tipo} no se graba`);
       }
+    }
+    if (!solo && casos.no_endpoints) {
+      const { archivos, errores } = await noEndpoints(casos.no_endpoints);
+      escribir(salida, "no-endpoints.json", { archivos }, escritos);
+      if (errores.length > 0) throw new Error(`R25:\n  - ${errores.join("\n  - ")}`);
     }
   } finally {
     apagar();
   }
   return escritos;
+}
+
+// ── Verificación (R23) ──────────────────────────────────────────────────
+
+function canonico(valor) {
+  if (Array.isArray(valor)) return `[${valor.map(canonico).join(",")}]`;
+  if (valor !== null && typeof valor === "object") {
+    const claves = Object.keys(valor).sort();
+    return `{${claves.map((c) => `${JSON.stringify(c)}:${canonico(valor[c])}`).join(",")}}`;
+  }
+  return JSON.stringify(valor);
+}
+
+/** ¿La ruta concreta (`$.data[3]`) coincide con un patrón (`$.data`, `$.a[*].b`)? */
+function coincide(ruta, patron) {
+  const a = pasos(ruta);
+  const b = pasos(patron);
+  return a.length === b.length && a.every((p, i) => b[i] === "*" || b[i] === p);
+}
+
+/** Primera ruta en que difieren dos valores JSON, o null si son iguales. */
+export function primeraDiferencia(a, b, ruta, libres) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (libres.some((patron) => coincide(ruta, patron))) {
+      const ordenar = (lista) => lista.map(canonico).sort();
+      const [x, y] = [ordenar(a), ordenar(b)];
+      return x.length === y.length && x.every((v, i) => v === y[i]) ? null : ruta;
+    }
+    if (a.length !== b.length) return ruta;
+    for (let i = 0; i < a.length; i++) {
+      const d = primeraDiferencia(a[i], b[i], `${ruta}[${i}]`, libres);
+      if (d) return d;
+    }
+    return null;
+  }
+  const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  if (objeto(a) && objeto(b)) {
+    const claves = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    for (const clave of claves) {
+      if (!(clave in a) || !(clave in b)) return rutaHija(ruta, clave);
+      const d = primeraDiferencia(a[clave], b[clave], rutaHija(ruta, clave), libres);
+      if (d) return d;
+    }
+    return null;
+  }
+  return canonico(a) === canonico(b) ? null : ruta;
+}
+
+function jsonDe(dir) {
+  const archivos = [];
+  const recorrer = (actual) => {
+    for (const nombre of readdirSync(actual)) {
+      const ruta = join(actual, nombre);
+      if (statSync(ruta).isDirectory()) recorrer(ruta);
+      else if (nombre.endsWith(".json") && relative(dir, ruta) !== "casos.json") {
+        archivos.push(relative(dir, ruta));
+      }
+    }
+  };
+  if (existsSync(dir)) recorrer(dir);
+  return archivos.sort();
+}
+
+function comparar(versionada, nueva) {
+  const diferencias = [];
+  const a = jsonDe(versionada);
+  const b = new Set(jsonDe(nueva));
+  for (const archivo of a) {
+    if (!b.has(archivo)) {
+      diferencias.push(`${archivo}: no se regrabó`);
+      continue;
+    }
+    const x = JSON.parse(readFileSync(join(versionada, archivo), "utf8"));
+    const y = JSON.parse(readFileSync(join(nueva, archivo), "utf8"));
+    // orden_libre son rutas dentro del cuerpo de la respuesta.
+    const libres = (x.orden_libre ?? []).map((r) => `$.respuesta.cuerpo${r.slice(1)}`);
+    const diferencia = primeraDiferencia(x, y, "$", libres);
+    if (diferencia) diferencias.push(`${archivo}: primera diferencia en ${diferencia}`);
+    b.delete(archivo);
+  }
+  for (const archivo of b) diferencias.push(`${archivo}: no está versionada`);
+  return diferencias;
 }
 
 // ── Principal ───────────────────────────────────────────────────────────
@@ -443,9 +649,29 @@ async function principal(argumentos) {
   }
   const o = opciones(argumentos);
   const casos = JSON.parse(readFileSync(o.casos, "utf8"));
-  if (o.verificar) throw new Error("--verificar todavía no está disponible");
+  if (o.verificar) {
+    const temporal = mkdtempSync(join(tmpdir(), "grabar-fixtures-"));
+    try {
+      await grabar({ casos, salida: temporal, solo: o.solo });
+      const diferencias = comparar(o.salida, temporal);
+      if (diferencias.length > 0) {
+        console.error(
+          `grabar-fixtures --verificar: ${diferencias.length} fotografía(s) distinta(s):`,
+        );
+        for (const d of diferencias) console.error(`  - ${d}`);
+        return 1;
+      }
+      console.log("grabar-fixtures --verificar: todas las fotografías son iguales");
+      return 0;
+    } finally {
+      rmSync(temporal, { recursive: true, force: true });
+    }
+  }
   const escritos = await grabar({ casos, salida: o.salida, solo: o.solo });
-  if (escritos.length > 0) {
+  // Solo se da formato a lo que queda en el repo (scripts/format no toca
+  // archivos de fuera); la comparación de --verificar no depende del formato.
+  const enElRepo = !relative(RAIZ, o.salida).startsWith("..");
+  if (escritos.length > 0 && enElRepo) {
     const formato = spawnSync("bash", [join(RAIZ, "scripts/format"), ...escritos], {
       cwd: RAIZ,
       encoding: "utf8",
