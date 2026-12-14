@@ -32,6 +32,7 @@ sin pantallas (llegan con `sistema-de-diseno`).
 - **R8**: WHEN se ejecuta `docker compose -f compose.dev.yml up -d db legacy-db` THE SYSTEM SHALL levantar PostgreSQL 18 + PostGIS 3.7 con las migraciones aplicadas y MariaDB 11.8.6 con `01_schema.sql` y `02_seed.sql` de `legacy/bitacora`, y las dos bases deben reportar estado sano en su healthcheck.
 
 ### API
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): `legacy-db` pasa de `mariadb:11.8.6` a `mariadb:12.3.4`, la versión de producción (su R15)._
 
 - **R9**: WHEN se pide `GET /api/v2/salud` y PostgreSQL responde THE SYSTEM SHALL responder 200 con `{"estado":"ok","base":"ok"}`.
 - **R10**: IF PostgreSQL no responde en 2 segundos THEN THE SYSTEM SHALL responder a `GET /api/v2/salud` con 503 y `{"error":{"code":"base_no_disponible","message":"La base de datos no responde."}}`, sin detalles internos.

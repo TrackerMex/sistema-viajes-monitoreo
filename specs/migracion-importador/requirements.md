@@ -52,7 +52,9 @@ Códigos de salida:
 ### Esquema y catálogo
 
 - **R5**: WHEN empieza una corrida THE SYSTEM SHALL comparar las tablas y columnas del origen con las del catálogo antes de leer filas; IF el origen tiene una tabla que no está en el catálogo ni en la lista de tablas excluidas (`migracion_backup_*`), o una columna que no existe en la tabla de PostgreSQL, THEN THE SYSTEM SHALL terminar con código 2 sin escribir nada y nombrar en el reporte cada tabla y columna.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): la lista de exclusiones ya no es solo `migracion_backup_*` (su R9)._
 - **R6**: WHERE una tabla del catálogo no existe en el origen, o una columna de PostgreSQL no existe en su tabla de origen, THE SYSTEM SHALL tratar la tabla como vacía y llenar la columna con su `DEFAULT` (o NULL), y listarlas en el reporte. Con el esquema de `01_schema.sql` eso es la tabla `operadores` y las 11 columnas del Planificador de `db/migrations/README.md`. IF esa columna es `NOT NULL` y no tiene `DEFAULT` THEN THE SYSTEM SHALL terminar con código 2.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): con el origen de desarrollo, las columnas ausentes incluyen también las 7 de su R4._
 - **R7**: THE SYSTEM SHALL leer, vaciar y escribir en PostgreSQL solo las tablas del catálogo y su propia tabla de corridas (R22). IF vaciar una tabla del catálogo arrastraría filas de una tabla que no está en él (porque tiene una FK que la apunta) THEN THE SYSTEM SHALL terminar con código 2 sin cambios.
 
 ### Conversión
@@ -76,26 +78,32 @@ Códigos de salida:
   - entero fuera del rango de la columna destino;
   - fecha cero o inválida (`0000-00-00`, `2026-00-15`) en una columna `NOT NULL`.
 - **R13**: IF el origen tiene una fila huérfana (su padre no existe) en una FK que en PostgreSQL es `ON DELETE CASCADE` o `RESTRICT`, o dos o más filas que chocan en una clave primaria o única de PostgreSQL (porque el origen no tiene esa restricción o porque su collation compara distinto que `ci_ai`) THEN THE SYSTEM SHALL terminar con código 2 sin cambios, y el reporte lista cada caso: la FK y la clave primaria de la fila huérfana, o la restricción y las claves primarias de las filas que chocan.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): una huérfana de una FK `CASCADE` ya no da código 2 (su R10), y las únicas parciales sí se revisan (su R11)._
 - **R14**: WHEN el origen tiene alguno de estos casos THE SYSTEM SHALL corregirlo, terminar la corrida normalmente y listar cada corrección en el reporte con tabla, columna, clave primaria y regla:
   - (a) espacios finales en una columna con collation `ci_ai` → se quitan;
   - (b) un `TINYINT(1)` distinto de 0 y 1 → `true`;
   - (c) una fecha cero o inválida en una columna que admite NULL → NULL;
   - (d) una fila huérfana en una FK que en PostgreSQL es `ON DELETE SET NULL`, como `unidades.operador_id` sin su operador → NULL.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): se suma la regla `huerfana_omitida` (su R10)._
 - **R15**: THE SYSTEM SHALL no escribir en el reporte, en la salida ni en las trazas ningún valor de columna del origen salvo claves primarias (ni nombres, teléfonos, correos ni hashes de contraseña); un texto que no cabe se reporta con su longitud y el máximo, no con su contenido.
 
 ### Verificación y atomicidad
 
 - **R16**: WHEN termina de escribir, antes de confirmar, THE SYSTEM SHALL comparar en cada tabla del catálogo el número de filas y la huella del snapshot del origen (con las correcciones de R14 aplicadas) con los de PostgreSQL.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): una tabla del catálogo excluida cuenta como vacía (su R9)._
 - **R17**: WHEN termina una corrida THE SYSTEM SHALL imprimir una línea por tabla con filas en el origen, filas en PostgreSQL, filas insertadas, actualizadas y borradas, si se recargó completa y si la huella cuadra; y con `--reporte <ruta>` THE SYSTEM SHALL escribir en un archivo JSON ese resumen más las correcciones y los problemas.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): el reporte suma `observaciones` y los avisos `tabla_excluida` y `unica_de_expresion`._
 - **R18**: IF el número de filas o la huella de alguna tabla no cuadra (en modo incremental, después de R21) THEN THE SYSTEM SHALL revertir la transacción, de modo que PostgreSQL queda exactamente como antes de la corrida, y terminar con código 3 nombrando cada tabla que no cuadró.
 
 ### Modos
 
 - **R19**: WHEN corre en modo completo THE SYSTEM SHALL dejar cada tabla del catálogo con exactamente las filas del snapshot del origen (las que estaban en PostgreSQL y ya no están en el origen desaparecen) y confirmarlo todo en una sola transacción.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): una tabla del catálogo excluida cuenta como vacía (su R9)._
 - **R20**: WHEN corre en modo incremental THE SYSTEM SHALL:
   - en las tablas que tienen `updated_at` en el origen y que el PHP no borra físicamente, insertar o actualizar solo las filas con `updated_at` igual o posterior a la marca menos 10 minutos (todas, si no hay una corrida correcta previa);
   - recargar completas las demás tablas del catálogo (las 7 con borrado físico de `docs/stack.md` §6.2 y las que no tienen `updated_at`; lista en [[design]]), de modo que una fila borrada en MariaDB desaparece de PostgreSQL en esa corrida;
   - no reescribir las filas que no cambiaron.
+  - _Modificado por `migracion-esquema-produccion` (aprobada el 2026-12-14): una tabla del catálogo excluida cuenta como vacía (su R9)._
 - **R21**: WHILE corre en modo incremental, IF una tabla que se actualiza por `updated_at` no cuadra en R16 (por ejemplo, una fila que cambió sin que cambiara su `updated_at`, o una fila borrada) THEN THE SYSTEM SHALL recargarla completa en la misma transacción, volver a verificarla y anotar en el reporte que se recargó y por qué.
 - **R22**: WHEN termina una corrida THE SYSTEM SHALL registrar en la tabla `importador_corridas` el modo, el inicio, el fin, el código de salida, la marca de la corrida (la hora de MariaDB al abrir su snapshot) y el resumen por tabla. El registro de una corrida correcta se confirma junto con los datos; el de una corrida fallida se guarda después de revertir, si PostgreSQL responde, y su marca no cuenta para R20.
 
@@ -154,6 +162,8 @@ Códigos de salida:
 2. Política de R12–R14 tal cual: se corrigen solo (a)–(d) y todo lo demás rechaza la corrida.
 3. Si el volcado de estructura llega antes de implementar, se incluye solo lo que impediría importar (R5, R12); las restricciones nuevas se deciden después.
 4. Sí: el humano correrá `importar completo` contra producción con cuenta de solo lectura hacia un PostgreSQL local, antes de `migracion-convivencia-lectura`.
+
+_Nota del leader (2026-12-14): la respuesta 2 del humano del 2026-12-13 la reemplaza la respuesta a la pregunta 2 de `migracion-esquema-produccion`._
 
 ## Aprobación
 

@@ -14,6 +14,25 @@ agentes lanzados: —
 estado: sin sesión activa
 ```
 
+## Sesión activa (2026-12-14)
+
+```
+feature: migracion-esquema-produccion
+id: 22
+rama: feat/migracion-esquema-produccion
+inicio: 2026-12-14
+plan:
+  - implementer: TDD en el orden de specs/migracion-esquema-produccion/tasks.md (R1–R15)
+  - reviewer: ./init.sh independiente y veredicto en progress/review_migracion-esquema-produccion.md
+estado: in_progress
+bloqueos: —
+spec_author: done (aprobada por el humano en el chat el 2026-12-14 con las 4 recomendaciones)
+specs anotadas: migracion-importador (R5, R6, R13, R14, R16, R17, R19, R20) y migracion-preparacion (R8)
+implementer: en curso → progress/impl_migracion-esquema-produccion.md
+reviewer: pendiente
+aparte: 2026-12-15 07:07, verificación posterior de R23 de migracion-inventario-legacy en otro día
+```
+
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_
