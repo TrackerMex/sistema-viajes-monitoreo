@@ -1,6 +1,9 @@
 //! R8: `docker compose -f compose.dev.yml up -d db legacy-db` deja PostgreSQL
-//! 18 + PostGIS 3.7 con las migraciones aplicadas y MariaDB 11.8.6 con el
-//! esquema y el seed de legacy/bitacora, las dos sanas en su healthcheck.
+//! 18 + PostGIS 3.7 con las migraciones aplicadas y MariaDB con el esquema y
+//! el seed de legacy/bitacora, las dos sanas en su healthcheck.
+//!
+//! R15 de migracion-esquema-produccion: esa MariaDB es `mariadb:12.3.4`, la
+//! versión de producción, y ningún compose ni workflow del repo usa otra.
 //!
 //! Necesita las bases de compose.dev.yml arriba (ver AGENTS.md §9.4).
 
@@ -59,8 +62,13 @@ async fn r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations() 
     );
 }
 
+/// La versión de MariaDB de producción (`u558294948_bitacora_dev` en
+/// Hostinger, specs/migracion-esquema-produccion).
+const VERSION_MARIADB: &str = "12.3.4";
+
+/// Cambió con R15 de migracion-esquema-produccion: antes esperaba 11.8.6.
 #[tokio::test]
-async fn r8_mariadb_es_11_8_6_con_el_esquema_y_el_seed_de_bitacora() {
+async fn r8_mariadb_es_12_3_4_con_el_esquema_y_el_seed_de_bitacora() {
     let mut conn = MySqlConnection::connect(&variable("LEGACY_DATABASE_URL"))
         .await
         .expect("MariaDB de compose.dev.yml (puerto 3307) no responde");
@@ -70,8 +78,8 @@ async fn r8_mariadb_es_11_8_6_con_el_esquema_y_el_seed_de_bitacora() {
         .await
         .expect("versión de MariaDB");
     assert!(
-        version.starts_with("11.8.6"),
-        "MariaDB {version}, se esperaba 11.8.6"
+        version.starts_with(VERSION_MARIADB),
+        "MariaDB {version}, se esperaba {VERSION_MARIADB}"
     );
 
     let tablas: i64 = sqlx::query_scalar(
@@ -143,4 +151,89 @@ fn r8_las_bases_solo_se_publican_en_127_0_0_1() {
             "{servicio} debe publicarse solo en {publicado}"
         );
     }
+}
+
+// ── R15 (migracion-esquema-produccion) ──────────────────────────────────
+
+#[tokio::test]
+async fn r15_legacy_db_corre_la_version_de_produccion() {
+    let mut conn = MySqlConnection::connect(&variable("LEGACY_DATABASE_URL"))
+        .await
+        .expect("MariaDB de compose.dev.yml (puerto 3307) no responde");
+    let version: String = sqlx::query_scalar("SELECT VERSION()")
+        .fetch_one(&mut conn)
+        .await
+        .expect("versión de MariaDB");
+    assert!(
+        version.starts_with(VERSION_MARIADB),
+        "MariaDB {version}, se esperaba {VERSION_MARIADB} (docker compose -f compose.dev.yml \
+         down -v y vuelve a levantar las bases)"
+    );
+}
+
+/// Etiquetas de cada `mariadb:<etiqueta>` del texto. Salta las URL
+/// (`mariadb://…`).
+fn imagenes_mariadb(texto: &str) -> Vec<String> {
+    let mut etiquetas = Vec::new();
+    let mut resto = texto;
+    while let Some(inicio) = resto.find("mariadb:") {
+        resto = &resto[inicio + "mariadb:".len()..];
+        if resto.starts_with("//") {
+            continue;
+        }
+        let fin = resto
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | ','))
+            .unwrap_or(resto.len());
+        etiquetas.push(resto[..fin].to_owned());
+    }
+    etiquetas
+}
+
+#[test]
+fn r15_ningun_compose_ni_workflow_usa_otra_imagen_de_mariadb() {
+    let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let salida = Command::new("git")
+        .arg("-C")
+        .arg(&raiz)
+        .args(["ls-files", "-z"])
+        .output()
+        .expect("no se pudo ejecutar git ls-files");
+    assert!(salida.status.success(), "git ls-files falló");
+    let archivos: Vec<String> = String::from_utf8_lossy(&salida.stdout)
+        .split('\0')
+        .filter(|ruta| !ruta.is_empty() && !ruta.starts_with("legacy/"))
+        .filter(|ruta| {
+            let nombre = ruta.rsplit('/').next().unwrap_or(ruta);
+            let yaml = nombre.ends_with(".yml") || nombre.ends_with(".yaml");
+            yaml && (nombre.contains("compose") || ruta.starts_with(".github/workflows/"))
+        })
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        archivos.iter().any(|a| a == "compose.dev.yml"),
+        "no encontré compose.dev.yml entre {archivos:?}"
+    );
+
+    let mut otras = Vec::new();
+    let mut en_dev = 0;
+    for archivo in &archivos {
+        let texto = std::fs::read_to_string(raiz.join(archivo))
+            .unwrap_or_else(|_| panic!("no se pudo leer {archivo}"));
+        for etiqueta in imagenes_mariadb(&texto) {
+            if etiqueta == VERSION_MARIADB {
+                en_dev += usize::from(archivo == "compose.dev.yml");
+            } else {
+                otras.push(format!("{archivo}: mariadb:{etiqueta}"));
+            }
+        }
+    }
+    assert!(
+        otras.is_empty(),
+        "imágenes de MariaDB distintas de {VERSION_MARIADB}:\n{}",
+        otras.join("\n")
+    );
+    assert_eq!(
+        en_dev, 1,
+        "legacy-db de compose.dev.yml usa mariadb:{VERSION_MARIADB}"
+    );
 }

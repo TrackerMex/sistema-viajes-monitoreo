@@ -375,7 +375,8 @@ fn r15_compose_fixtures_tiene_su_mariadb_y_las_apps_de_legacy_sin_cambios() {
         "proyecto propio"
     );
     let db = servicio(&texto, "legacy-db-fixtures");
-    assert!(db.contains("image: mariadb:11.8.6"), "{db}");
+    // migracion-esquema-produccion (R15): la versión de producción, 12.3.4.
+    assert!(db.contains("image: mariadb:12.3.4"), "{db}");
     assert!(
         db.contains("--init-connect=SET timestamp = 1797012000"),
         "{db}"
