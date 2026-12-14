@@ -61,6 +61,30 @@ impl TablaPlan {
             .filter_map(|p| self.columnas.iter().position(|c| &c.nombre == p))
             .collect()
     }
+
+    /// Por columna de la clave primaria, si es entera.
+    pub fn enteras(&self) -> Vec<bool> {
+        self.primaria
+            .iter()
+            .map(|p| {
+                self.columnas
+                    .iter()
+                    .find(|c| &c.nombre == p)
+                    .is_some_and(|c| matches!(c.tipo, TipoDestino::Entero { .. }))
+            })
+            .collect()
+    }
+
+    /// Condición sobre el alias `alias` que deja fuera (o, sin `negado`,
+    /// solo deja) las filas con esas claves primarias.
+    pub fn filtro_claves<'a>(
+        &self,
+        alias: &str,
+        claves: impl IntoIterator<Item = &'a Vec<String>>,
+        negado: bool,
+    ) -> String {
+        super::origen::en_claves(alias, &self.primaria(), &self.enteras(), claves, negado)
+    }
 }
 
 #[derive(Debug, Clone, Default)]

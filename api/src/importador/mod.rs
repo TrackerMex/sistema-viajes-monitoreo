@@ -26,7 +26,7 @@ pub mod plan;
 pub mod reporte;
 pub mod verificacion;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -36,7 +36,7 @@ use sqlx::{AssertSqlSafe, Connection, MySqlConnection, PgConnection, Row};
 
 use catalogo::Estrategia;
 use conversion::{Regla, Salida, TipoDestino};
-use destino::AlBorrar;
+use destino::{AlBorrar, ForaneaPg};
 use plan::{Plan, TablaPlan};
 pub use reporte::Reporte;
 use reporte::{Clave, Correccion, Problema, TipoProblema};
@@ -276,6 +276,23 @@ impl<T> EnBase<T> for Result<T, sqlx::Error> {
 /// Huérfanas de FK `SET NULL` por (tabla, columna): sus claves primarias.
 type Nulos = HashMap<(String, String), HashSet<Vec<String>>>;
 
+/// Claves primarias de las filas del origen que no se copian, por tabla
+/// (R10 de migracion-esquema-produccion). Ordenadas: el SQL que las lista
+/// sale siempre igual.
+pub type Omitidas = HashMap<String, BTreeSet<Vec<String>>>;
+
+/// Lo que se decidió sobre las huérfanas del snapshot y lo que cuelga de ellas.
+#[derive(Default)]
+struct Huerfanas {
+    /// Columnas que llegan en NULL (R14 d).
+    nulos: Nulos,
+    /// Filas que no se copian (R10).
+    omitidas: Omitidas,
+}
+
+/// Cuántas claves omitidas lleva cada consulta de dependientes.
+const CLAVES_POR_CONSULTA: usize = 1_000;
+
 async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Result<(), Fallo> {
     let s = op.secretos.as_slice();
     let mut tx = pg.begin().await.en(Base::Destino, s)?;
@@ -317,13 +334,22 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
         Modo::Completo => None,
         Modo::Incremental => destino::ventana(&mut tx).await.en(Base::Destino, s)?,
     };
-    let nulos = buscar_huerfanas(&mut maria, &plan, rep, s).await?;
+    let huerfanas = buscar_huerfanas(&mut maria, &plan, rep, s).await?;
     for tabla in &plan.tablas {
         let ventana_tabla = match tabla.estrategia {
             Estrategia::PorUpdatedAt => ventana.as_deref(),
             Estrategia::Recarga => None,
         };
-        cargar_paso(&mut maria, &mut tx, tabla, ventana_tabla, &nulos, rep, s).await?;
+        cargar_paso(
+            &mut maria,
+            &mut tx,
+            tabla,
+            ventana_tabla,
+            &huerfanas,
+            rep,
+            s,
+        )
+        .await?;
         buscar_duplicados(&mut tx, tabla, ventana_tabla.is_some(), rep, s).await?;
     }
     exigir_sin_problemas(rep)?;
@@ -332,10 +358,12 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
         Modo::Completo => escribir_completo(&mut tx, &plan, rep, s).await?,
         Modo::Incremental => escribir_incremental(&mut tx, &plan, rep, s).await?,
     }
-    let mut no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
+    let omitidas = &huerfanas.omitidas;
+    let mut no_cuadran = verificar(&mut maria, &mut tx, &plan, omitidas, rep, s).await?;
 
     // R21: en incremental, una tabla por updated_at que no cuadra se recarga
-    // completa en la misma transacción y se vuelve a verificar todo.
+    // completa en la misma transacción y se vuelve a verificar todo. Así sale
+    // también de PostgreSQL una fila que ya estaba y ahora se omite (R10).
     if op.modo == Modo::Incremental {
         let a_recargar: Vec<&TablaPlan> = no_cuadran
             .iter()
@@ -344,10 +372,10 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
             .collect();
         if !a_recargar.is_empty() {
             for tabla in a_recargar {
-                recargar(&mut maria, &mut tx, tabla, &nulos, rep, s).await?;
+                recargar(&mut maria, &mut tx, tabla, &huerfanas, rep, s).await?;
             }
             exigir_sin_problemas(rep)?;
-            no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
+            no_cuadran = verificar(&mut maria, &mut tx, &plan, omitidas, rep, s).await?;
         }
     }
     if !no_cuadran.is_empty() {
@@ -396,29 +424,69 @@ fn clave(primaria: &[String], valores: &[String]) -> Clave {
         .collect()
 }
 
-/// R13 y R14 d: huérfanas de cada FK del catálogo, en el snapshot. Las de
-/// una FK `SET NULL` se corrigen al leer la fila; las demás son problemas.
+/// La tabla hija de `foranea` si se lee del origen con las columnas de la
+/// FK. Sin ellas, la FK queda en NULL: no hay huérfanas ni dependientes.
+fn hija_con_foranea<'p>(plan: &'p Plan, foranea: &ForaneaPg) -> Option<&'p TablaPlan> {
+    let hija = plan.tabla(&foranea.tabla)?;
+    let copiadas = hija.nombres();
+    (hija.en_origen
+        && foranea
+            .columnas
+            .iter()
+            .all(|c| copiadas.contains(&c.as_str())))
+    .then_some(hija)
+}
+
+/// Anota la fila como omitida y la corrección que lo dice, si no lo estaba;
+/// si es nueva, queda pendiente de buscarle dependientes.
+fn omitir(
+    huerfanas: &mut Huerfanas,
+    pendientes: &mut Omitidas,
+    rep: &mut Reporte,
+    foranea: &ForaneaPg,
+    hija: &TablaPlan,
+    valores: Vec<String>,
+) {
+    let tabla = foranea.tabla.clone();
+    if !huerfanas
+        .omitidas
+        .entry(tabla.clone())
+        .or_default()
+        .insert(valores.clone())
+    {
+        return;
+    }
+    rep.correcciones.push(Correccion {
+        tabla: tabla.clone(),
+        columna: foranea.columnas.join(","),
+        clave: clave(&hija.primaria, &valores),
+        regla: Regla::HuerfanaOmitida,
+        foranea: Some(foranea.nombre.clone()),
+    });
+    pendientes.entry(tabla).or_default().insert(valores);
+}
+
+/// R13 y R14 d de migracion-importador, y R10 de
+/// migracion-esquema-produccion: huérfanas de cada FK del catálogo, en el
+/// snapshot.
+/// - `SET NULL`: la columna llega en NULL (se corrige al leer la fila).
+/// - `CASCADE`: la fila se omite, y con ella lo que depende de ella por otra
+///   FK `CASCADE`, a cualquier profundidad; lo que depende por `SET NULL`
+///   llega en NULL y lo que depende por `RESTRICT` es un problema
+///   `depende_de_omitida`.
+/// - `RESTRICT` o `NO ACTION`: un problema.
 async fn buscar_huerfanas(
     maria: &mut MySqlConnection,
     plan: &Plan,
     rep: &mut Reporte,
     s: &[String],
-) -> Result<Nulos, Fallo> {
-    let mut nulos = Nulos::new();
+) -> Result<Huerfanas, Fallo> {
+    let mut huerfanas = Huerfanas::default();
+    let mut pendientes = Omitidas::new();
     for foranea in &plan.foraneas {
-        let Some(hija) = plan.tabla(&foranea.tabla) else {
+        let Some(hija) = hija_con_foranea(plan, foranea) else {
             continue;
         };
-        // Sin la columna en el origen, la FK queda en NULL: no hay huérfanas.
-        let copiadas = hija.nombres();
-        if !hija.en_origen
-            || !foranea
-                .columnas
-                .iter()
-                .all(|c| copiadas.contains(&c.as_str()))
-        {
-            continue;
-        }
         let referidas: Vec<&str> = foranea
             .columnas_referidas
             .iter()
@@ -438,25 +506,109 @@ async fn buscar_huerfanas(
         .await
         .en(Base::Origen, s)?;
         for valores in claves {
-            if foranea.al_borrar == AlBorrar::Nulo && foranea.columnas.len() == 1 {
-                nulos
-                    .entry((foranea.tabla.clone(), foranea.columnas[0].clone()))
-                    .or_default()
-                    .insert(valores);
-            } else {
-                rep.problemas.push(Problema {
-                    tabla: foranea.tabla.clone(),
-                    columna: Some(foranea.columnas.join(",")),
-                    clave: Some(clave(&hija.primaria, &valores)),
-                    tipo: TipoProblema::Huerfana {
-                        tipo: "huerfana",
-                        foranea: foranea.nombre.clone(),
-                    },
-                });
+            match foranea.al_borrar {
+                AlBorrar::Nulo if foranea.columnas.len() == 1 => {
+                    huerfanas
+                        .nulos
+                        .entry((foranea.tabla.clone(), foranea.columnas[0].clone()))
+                        .or_default()
+                        .insert(valores);
+                }
+                AlBorrar::Cascada => {
+                    omitir(&mut huerfanas, &mut pendientes, rep, foranea, hija, valores);
+                }
+                _ => rep
+                    .problemas
+                    .push(problema_de_foranea(foranea, hija, &valores, "huerfana")),
             }
         }
     }
-    Ok(nulos)
+
+    // Cierre por dependencias: cada vuelta solo trae filas nuevas.
+    let mut dependen: Vec<(&ForaneaPg, &TablaPlan, Vec<String>)> = Vec::new();
+    while let Some(padre) = pendientes.keys().next().cloned() {
+        let claves: Vec<Vec<String>> = pendientes
+            .remove(&padre)
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        let Some(tabla_padre) = plan.tabla(&padre) else {
+            continue;
+        };
+        for foranea in plan.foraneas.iter().filter(|f| f.referida == padre) {
+            let Some(hija) = hija_con_foranea(plan, foranea) else {
+                continue;
+            };
+            let columnas: Vec<&str> = foranea.columnas.iter().map(String::as_str).collect();
+            let referidas: Vec<&str> = foranea
+                .columnas_referidas
+                .iter()
+                .map(String::as_str)
+                .collect();
+            for tanda in claves.chunks(CLAVES_POR_CONSULTA) {
+                let filas = origen::dependientes(
+                    maria,
+                    &foranea.tabla,
+                    &hija.primaria(),
+                    &columnas,
+                    &padre,
+                    &referidas,
+                    &tabla_padre.filtro_claves("p", tanda, false),
+                )
+                .await
+                .en(Base::Origen, s)?;
+                for valores in filas {
+                    match foranea.al_borrar {
+                        AlBorrar::Cascada => {
+                            omitir(&mut huerfanas, &mut pendientes, rep, foranea, hija, valores);
+                        }
+                        AlBorrar::Nulo if foranea.columnas.len() == 1 => {
+                            huerfanas
+                                .nulos
+                                .entry((foranea.tabla.clone(), foranea.columnas[0].clone()))
+                                .or_default()
+                                .insert(valores);
+                        }
+                        _ => dependen.push((foranea, hija, valores)),
+                    }
+                }
+            }
+        }
+    }
+    // Una fila que también se omite no impide nada: MariaDB la habría borrado.
+    for (foranea, hija, valores) in dependen {
+        let omitida = huerfanas
+            .omitidas
+            .get(&foranea.tabla)
+            .is_some_and(|o| o.contains(&valores));
+        if !omitida {
+            rep.problemas.push(problema_de_foranea(
+                foranea,
+                hija,
+                &valores,
+                "depende_de_omitida",
+            ));
+        }
+    }
+    Ok(huerfanas)
+}
+
+/// Un problema de la fila `valores` de `hija` en `foranea`.
+fn problema_de_foranea(
+    foranea: &ForaneaPg,
+    hija: &TablaPlan,
+    valores: &[String],
+    tipo: &'static str,
+) -> Problema {
+    Problema {
+        tabla: foranea.tabla.clone(),
+        columna: Some(foranea.columnas.join(",")),
+        clave: Some(clave(&hija.primaria, valores)),
+        tipo: TipoProblema::Huerfana {
+            tipo,
+            foranea: foranea.nombre.clone(),
+        },
+    }
 }
 
 /// R13: filas que chocan en la clave primaria o en una única de PostgreSQL
@@ -535,13 +687,14 @@ fn ligar_cursor<'q>(
 
 /// Lee las filas de `tabla` del snapshot (todas, o las de la ventana), las
 /// convierte y las deja en su tabla de paso. Los problemas y correcciones van
-/// al reporte; una fila con problema no entra al paso.
+/// al reporte; una fila con problema no entra al paso, y una omitida (R10 de
+/// migracion-esquema-produccion) ni se convierte.
 async fn cargar_paso(
     maria: &mut MySqlConnection,
     tx: &mut PgConnection,
     tabla: &TablaPlan,
     ventana: Option<&str>,
-    nulos: &Nulos,
+    huerfanas: &Huerfanas,
     rep: &mut Reporte,
     s: &[String],
 ) -> Result<(), Fallo> {
@@ -562,8 +715,13 @@ async fn cargar_paso(
     let nulos_por_columna: Vec<Option<&HashSet<Vec<String>>>> = tabla
         .columnas
         .iter()
-        .map(|c| nulos.get(&(tabla.nombre.clone(), c.nombre.clone())))
+        .map(|c| {
+            huerfanas
+                .nulos
+                .get(&(tabla.nombre.clone(), c.nombre.clone()))
+        })
         .collect();
+    let omitidas = huerfanas.omitidas.get(&tabla.nombre);
 
     let mut cursor: Option<Vec<String>> = None;
     loop {
@@ -595,6 +753,10 @@ async fn cargar_paso(
                 .iter()
                 .map(|&i| valores[i].clone().unwrap_or_default())
                 .collect();
+            if omitidas.is_some_and(|o| o.contains(&valores_clave)) {
+                cursor = Some(valores_clave);
+                continue;
+            }
             let mut convertida = Vec::with_capacity(nombres.len());
             let mut valida = true;
             for (i, columna) in tabla.columnas.iter().enumerate() {
@@ -608,6 +770,7 @@ async fn cargar_paso(
                         columna: columna.nombre.clone(),
                         clave: clave(&tabla.primaria, &valores_clave),
                         regla: Regla::HuerfanaANulo,
+                        foranea: None,
                     });
                 }
                 match conversion::convertir(valor, &columna.tipo, columna.nula) {
@@ -618,6 +781,7 @@ async fn cargar_paso(
                             columna: columna.nombre.clone(),
                             clave: clave(&tabla.primaria, &valores_clave),
                             regla,
+                            foranea: None,
                         });
                         convertida.push(valor);
                     }
@@ -722,13 +886,15 @@ async fn recargar(
     maria: &mut MySqlConnection,
     tx: &mut PgConnection,
     tabla: &TablaPlan,
-    nulos: &Nulos,
+    huerfanas: &Huerfanas,
     rep: &mut Reporte,
     s: &[String],
 ) -> Result<(), Fallo> {
     // Se releen todas sus filas: las correcciones de la ventana se repetirían.
-    rep.correcciones.retain(|c| c.tabla != tabla.nombre);
-    cargar_paso(maria, tx, tabla, None, nulos, rep, s).await?;
+    // Las omisiones no salen de la lectura, sino de todo el snapshot: quedan.
+    rep.correcciones
+        .retain(|c| c.tabla != tabla.nombre || c.regla == Regla::HuerfanaOmitida);
+    cargar_paso(maria, tx, tabla, None, huerfanas, rep, s).await?;
     buscar_duplicados(tx, tabla, false, rep, s).await?;
     exigir_sin_problemas(rep)?;
     let (insertadas, actualizadas) =
@@ -771,10 +937,11 @@ async fn verificar(
     maria: &mut MySqlConnection,
     tx: &mut PgConnection,
     plan: &Plan,
+    omitidas: &Omitidas,
     rep: &mut Reporte,
     s: &[String],
 ) -> Result<Vec<String>, Fallo> {
-    verificacion::verificar(maria, tx, plan, rep)
+    verificacion::verificar(maria, tx, plan, omitidas, rep)
         .await
         .map_err(|falla| match falla {
             verificacion::Falla::Origen(error) => fallo_de(Base::Origen, &error, s),

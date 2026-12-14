@@ -156,6 +156,109 @@ pub fn sql_pagina(
     format!("{sql}{resto} LIMIT {limite}")
 }
 
+/// Un valor de clave como literal de MariaDB: un entero tal cual si la
+/// columna es entera, y lo demás como cadena en hexadecimal, que no puede
+/// salirse de la cadena.
+pub fn literal(valor: &str, entero: bool) -> String {
+    if entero && valor.parse::<i128>().is_ok() {
+        return valor.to_owned();
+    }
+    let hex: String = valor.bytes().map(|b| format!("{b:02X}")).collect();
+    format!("CONVERT(X'{hex}' USING utf8mb4)")
+}
+
+/// `alias.a IN (1, 2)`, o `(alias.a, alias.b) IN ((1, 'x'), …)` si la clave
+/// es compuesta, sobre `claves` (con `negado`, `NOT IN`). `enteras` dice, por
+/// columna de la clave, si es entera (ver [`literal`]). Sin claves, `TRUE` o
+/// `FALSE`, según lo que daría la lista vacía.
+pub fn en_claves<'a>(
+    alias: &str,
+    primaria: &[&str],
+    enteras: &[bool],
+    claves: impl IntoIterator<Item = &'a Vec<String>>,
+    negado: bool,
+) -> String {
+    let tupla = |partes: Vec<String>| {
+        if partes.len() == 1 {
+            partes.concat()
+        } else {
+            format!("({})", partes.join(", "))
+        }
+    };
+    let lista: Vec<String> = claves
+        .into_iter()
+        .map(|clave| {
+            tupla(
+                clave
+                    .iter()
+                    .zip(enteras)
+                    .map(|(valor, &entero)| literal(valor, entero))
+                    .collect(),
+            )
+        })
+        .collect();
+    if lista.is_empty() {
+        return if negado { "TRUE" } else { "FALSE" }.to_owned();
+    }
+    let columnas = tupla(
+        primaria
+            .iter()
+            .map(|c| format!("{alias}.{}", ident(c)))
+            .collect(),
+    );
+    let operador = if negado { "NOT IN" } else { "IN" };
+    format!("{columnas} {operador} ({})", lista.join(", "))
+}
+
+/// Las claves primarias de `filas`, que traen en sus primeras `n` columnas
+/// la clave como texto.
+fn claves_de(filas: &[sqlx::mysql::MySqlRow], n: usize) -> Result<Vec<Vec<String>>, sqlx::Error> {
+    filas
+        .iter()
+        .map(|fila| {
+            (0..n)
+                .map(|i| {
+                    sqlx::Row::try_get::<Option<String>, _>(fila, i).map(Option::unwrap_or_default)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Claves primarias de las filas de `hija` que apuntan, por `columnas`, a
+/// una fila de `padre` (por `referidas`) que cumple `filtro_padre`, una
+/// condición sobre el alias `p` (migracion-esquema-produccion, R10).
+pub async fn dependientes(
+    conn: &mut MySqlConnection,
+    hija: &str,
+    primaria: &[&str],
+    columnas: &[&str],
+    padre: &str,
+    referidas: &[&str],
+    filtro_padre: &str,
+) -> Result<Vec<Vec<String>>, sqlx::Error> {
+    let claves = primaria
+        .iter()
+        .map(|c| format!("CAST(h.{} AS CHAR)", ident(c)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let union = columnas
+        .iter()
+        .zip(referidas)
+        .map(|(c, r)| format!("p.{} = h.{}", ident(r), ident(c)))
+        .collect::<Vec<_>>()
+        .join(" AND ");
+    let sql = format!(
+        "SELECT {claves} FROM {} h JOIN {} p ON {union} WHERE {filtro_padre}",
+        ident(hija),
+        ident(padre)
+    );
+    let filas: Vec<sqlx::mysql::MySqlRow> = sqlx::query(AssertSqlSafe(sql))
+        .fetch_all(&mut *conn)
+        .await?;
+    claves_de(&filas, primaria.len())
+}
+
 /// Claves primarias (cada una como lista de textos) de las filas de `hija`
 /// cuya FK no encuentra a su padre. Sin padre en el origen, toda fila con la
 /// FK llena es huérfana.
@@ -198,14 +301,5 @@ pub async fn huerfanas(
     let filas: Vec<sqlx::mysql::MySqlRow> = sqlx::query(AssertSqlSafe(sql))
         .fetch_all(&mut *conn)
         .await?;
-    filas
-        .iter()
-        .map(|fila| {
-            (0..primaria.len())
-                .map(|i| {
-                    sqlx::Row::try_get::<Option<String>, _>(fila, i).map(Option::unwrap_or_default)
-                })
-                .collect()
-        })
-        .collect()
+    claves_de(&filas, primaria.len())
 }

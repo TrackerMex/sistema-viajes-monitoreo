@@ -92,6 +92,9 @@ pub struct Correccion {
     pub columna: String,
     pub clave: Clave,
     pub regla: Regla,
+    /// La FK por la que se omitió la fila (R10 de migracion-esquema-produccion).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foranea: Option<String>,
 }
 
 /// Un caso que impide importar (R12, R13).
@@ -112,7 +115,9 @@ pub struct Problema {
 pub enum TipoProblema {
     /// R12: el valor de una columna.
     Valor(ProblemaDeValor),
-    /// R13: fila huérfana en una FK `CASCADE` o `RESTRICT`.
+    /// R13: fila huérfana en una FK `RESTRICT` o `NO ACTION`; o que apunta
+    /// así a una fila omitida (`depende_de_omitida`, R10 de
+    /// migracion-esquema-produccion).
     Huerfana { tipo: &'static str, foranea: String },
     /// R13: filas que chocan en una clave primaria o única de PostgreSQL.
     Duplicada {
@@ -231,10 +236,13 @@ impl Reporte {
             );
         }
         for ((tabla, columna, regla), n) in conteo_correcciones(&self.correcciones) {
+            let requisito = match regla {
+                Regla::HuerfanaOmitida => "omisión R10".to_owned(),
+                _ => format!("corrección R14 {}", regla.letra()),
+            };
             let _ = writeln!(
                 salida,
-                "corrección R14 {}: {tabla}.{columna} {}: {n} filas",
-                regla.letra(),
+                "{requisito}: {tabla}.{columna} {}: {n} filas",
                 regla.nombre()
             );
         }

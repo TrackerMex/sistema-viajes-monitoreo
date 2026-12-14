@@ -7,7 +7,7 @@
 
 mod comun;
 
-use comun::importador::{correr_bien, filas};
+use comun::importador::{correr, correr_bien, filas};
 use comun::maria::{self, BaseMaria};
 use sqlx::PgPool;
 use tracker_api::importador::Modo;
@@ -88,6 +88,228 @@ async fn r9_las_tablas_excluidas_no_se_leen_se_avisan_con_su_motivo_y_quedan_vac
             (resumen.filas_origen, resumen.huella_cuadra),
             (Some(0), Some(true)),
             "{modo:?}"
+        );
+    }
+}
+
+// ── R10 ─────────────────────────────────────────────────────────────────
+
+/// Filas inventadas sobre la estructura de producción: lo mínimo para
+/// colgar huérfanas de ellas.
+const BASE_PRODUCCION: &str = "\
+    INSERT INTO clientes (id, nombre, slug) VALUES (1, 'Cliente Uno', 'cliente-uno'); \
+    INSERT INTO usuarios (id, email, password_hash) VALUES (1, 'ana@example.com', 'x'); \
+    INSERT INTO operadores (id, cliente_id, nombre) VALUES (1, 1, 'Operador Uno'); \
+    INSERT INTO unidades (id, cliente_id, economico, operador_id) VALUES (1, 1, 'U-1', 1); \
+    INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio) \
+         VALUES (1, 1, 1, 'F-1', '2026-12-01'), (2, 1, 1, 'F-2', '2026-12-02'); \
+    INSERT INTO viaje_tramos (id, viaje_id, tramo_numero) VALUES (1, 1, 1), (2, 2, 1); \
+    INSERT INTO seguimiento_despacho (id, folio, unidad, fecha_programada) \
+         VALUES (1, 'F-1', 'U-1', '2026-12-01'); \
+    INSERT INTO seguimiento_incidencias (id, seguimiento_id, tipo) VALUES (1, 1, 'retraso');";
+
+/// Huérfanas de FK `CASCADE` y lo que cuelga de ellas:
+/// - `seguimiento_incidencias` 15, como la de producción;
+/// - `viaje_tramos` 500 y, por `CASCADE`, la incidencia 7 que apunta a él;
+/// - `operadores` 50 y, por `SET NULL`, la unidad 1 que lo tiene asignado;
+/// - `usuario_clientes` (1, 999), de clave compuesta.
+const HUERFANAS_CASCADE: &str = "\
+    INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (1, 1), (1, 999); \
+    INSERT INTO seguimiento_incidencias (id, seguimiento_id, tipo) VALUES (15, 999, 'retraso'); \
+    INSERT INTO viaje_tramos (id, viaje_id, tramo_numero) VALUES (500, 999, 1); \
+    INSERT INTO viaje_incidencias (id, viaje_id, tramo_id, tipo, fecha) \
+         VALUES (7, 1, 500, 'robo', '2026-12-01 10:00:00'); \
+    INSERT INTO operadores (id, cliente_id, nombre) VALUES (50, 999, 'Operador sin cliente'); \
+    UPDATE unidades SET operador_id = 50 WHERE id = 1;";
+
+/// La estructura de producción con `sql` encima.
+async fn produccion_con(sql: &str) -> BaseMaria {
+    let base = BaseMaria::nueva(&[maria::PRODUCCION]).await;
+    base.ejecutar(sql).await;
+    base
+}
+
+/// Las correcciones de una regla: (tabla, columna, clave, FK), en orden.
+fn correcciones(reporte: &Reporte, regla: &str) -> Vec<(String, String, String, String)> {
+    let json = serde_json::to_value(&reporte.correcciones).unwrap();
+    let mut lista: Vec<_> = json
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["regla"] == regla)
+        .map(|c| {
+            (
+                c["tabla"].as_str().unwrap().to_owned(),
+                c["columna"].as_str().unwrap().to_owned(),
+                c["clave"].to_string(),
+                c["foranea"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    lista.sort();
+    lista
+}
+
+fn fila(
+    tabla: &str,
+    columna: &str,
+    clave: &str,
+    foranea: &str,
+) -> (String, String, String, String) {
+    (
+        tabla.to_owned(),
+        columna.to_owned(),
+        clave.to_owned(),
+        foranea.to_owned(),
+    )
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_una_huerfana_cascade_se_omite_con_sus_dependientes_y_se_reporta(pool: PgPool) {
+    let base = produccion_con(&format!("{BASE_PRODUCCION} {HUERFANAS_CASCADE}")).await;
+
+    for modo in [Modo::Completo, Modo::Incremental, Modo::Incremental] {
+        let reporte = correr_bien(modo, &pool, &base).await;
+        assert_eq!(
+            correcciones(&reporte, "huerfana_omitida"),
+            [
+                fila(
+                    "operadores",
+                    "cliente_id",
+                    r#"{"id":"50"}"#,
+                    "fk_operadores_cliente"
+                ),
+                fila(
+                    "seguimiento_incidencias",
+                    "seguimiento_id",
+                    r#"{"id":"15"}"#,
+                    "fk_seguimiento_incidencias_seg"
+                ),
+                fila(
+                    "usuario_clientes",
+                    "cliente_id",
+                    r#"{"cliente_id":"999","usuario_id":"1"}"#,
+                    "fk_usuario_clientes_cliente"
+                ),
+                fila(
+                    "viaje_incidencias",
+                    "tramo_id",
+                    r#"{"id":"7"}"#,
+                    "fk_viaje_incidencias_tramo"
+                ),
+                fila(
+                    "viaje_tramos",
+                    "viaje_id",
+                    r#"{"id":"500"}"#,
+                    "fk_viaje_tramos_viaje"
+                ),
+            ],
+            "{modo:?}"
+        );
+        assert_eq!(
+            correcciones(&reporte, "huerfana_a_nulo"),
+            [fila("unidades", "operador_id", r#"{"id":"1"}"#, "")],
+            "{modo:?}"
+        );
+        assert!(
+            reporte.texto().contains("huerfana_omitida"),
+            "la salida estándar no cuenta las omisiones:\n{}",
+            reporte.texto()
+        );
+        for t in &reporte.tablas {
+            assert_eq!(t.huella_cuadra, Some(true), "{modo:?}: {}", t.tabla);
+        }
+        let origen = |tabla: &str| {
+            reporte
+                .tablas
+                .iter()
+                .find(|t| t.tabla == tabla)
+                .and_then(|t| t.filas_origen)
+        };
+        assert_eq!(origen("viaje_tramos"), Some(2), "{modo:?}");
+        assert_eq!(origen("seguimiento_incidencias"), Some(1), "{modo:?}");
+        assert_eq!(origen("usuario_clientes"), Some(1), "{modo:?}");
+
+        let (sin_omitidas, operador): (bool, Option<i64>) = sqlx::query_as(
+            "SELECT NOT EXISTS (SELECT 1 FROM seguimiento_incidencias WHERE id = 15) \
+                AND NOT EXISTS (SELECT 1 FROM viaje_tramos WHERE id = 500) \
+                AND NOT EXISTS (SELECT 1 FROM viaje_incidencias WHERE id = 7) \
+                AND NOT EXISTS (SELECT 1 FROM operadores WHERE id = 50), \
+                    (SELECT operador_id FROM unidades WHERE id = 1)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!((sin_omitidas, operador), (true, None), "{modo:?}");
+    }
+
+    // Una fila que ya estaba en PostgreSQL y queda huérfana sale de él: el
+    // viaje 2 se borra en el origen con las FK apagadas.
+    base.ejecutar("DELETE FROM viajes WHERE id = 2;").await;
+    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
+    assert!(
+        correcciones(&reporte, "huerfana_omitida").contains(&fila(
+            "viaje_tramos",
+            "viaje_id",
+            r#"{"id":"2"}"#,
+            "fk_viaje_tramos_viaje"
+        )),
+        "{:?}",
+        reporte.correcciones
+    );
+    assert_eq!(filas(&pool, "viaje_tramos").await, 1);
+    assert_eq!(filas(&pool, "viajes").await, 1);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_una_fila_que_apunta_por_restrict_a_una_omitida_termina_con_2(pool: PgPool) {
+    // Con la FK de unidades a clientes en CASCADE (como antes de la 0003), la
+    // unidad 9 sin cliente se omite; el viaje 9 la usa por una FK RESTRICT.
+    sqlx::raw_sql(
+        "ALTER TABLE unidades DROP CONSTRAINT fk_unidades_cliente, \
+             ADD CONSTRAINT fk_unidades_cliente FOREIGN KEY (cliente_id) \
+                 REFERENCES clientes (id) ON DELETE CASCADE",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let base = produccion_con(&format!(
+        "{BASE_PRODUCCION} \
+         INSERT INTO unidades (id, cliente_id, economico) VALUES (9, 999, 'U-9'); \
+         INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio) \
+              VALUES (9, 1, 9, 'F-9', '2026-12-09');"
+    ))
+    .await;
+
+    for modo in [Modo::Completo, Modo::Incremental] {
+        let reporte = correr(modo, &pool, &base).await;
+        assert_eq!(reporte.codigo_salida, 2, "{modo:?}: {}", reporte.texto());
+        let problemas = serde_json::to_value(&reporte.problemas).unwrap();
+        let casos: Vec<(String, String, String)> = problemas
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    format!("{}.{}", p["tabla"].as_str().unwrap(), p["clave"]),
+                    p["tipo"].as_str().unwrap().to_owned(),
+                    p["foranea"].as_str().unwrap_or_default().to_owned(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            casos,
+            [(
+                r#"viajes.{"id":"9"}"#.to_owned(),
+                "depende_de_omitida".to_owned(),
+                "fk_viajes_unidad".to_owned()
+            )],
+            "{modo:?}"
+        );
+        assert_eq!(
+            filas(&pool, "viajes").await,
+            0,
+            "{modo:?}: escribió con código 2"
         );
     }
 }

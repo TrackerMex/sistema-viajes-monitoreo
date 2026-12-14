@@ -13,6 +13,7 @@ use comun::importador::{
 use comun::maria::{self, BaseMaria};
 use sqlx::{AssertSqlSafe, PgPool};
 use tracker_api::importador::Modo;
+use tracker_api::importador::reporte::Reporte;
 
 /// El valor que recibiría el siguiente `INSERT` sin `id`.
 async fn siguiente_id(pool: &PgPool, tabla: &str) -> i64 {
@@ -321,6 +322,8 @@ async fn r12_un_nulo_en_una_columna_obligatoria_de_postgres_termina_con_2(pool: 
 }
 
 /// Huérfanas en FK CASCADE y RESTRICT, y choques en claves de PostgreSQL.
+/// Desde migracion-esquema-produccion (R10), la de CASCADE (el tramo 500) se
+/// omite y solo la de RESTRICT es un problema.
 const HUERFANAS_Y_DUPLICADOS: &str = "\
     INSERT INTO viaje_tramos (id, viaje_id, tramo_numero) VALUES (500, 999, 1); \
     INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio) \
@@ -329,6 +332,23 @@ const HUERFANAS_Y_DUPLICADOS: &str = "\
     INSERT INTO clientes (id, nombre, slug) VALUES (3, 'Copia', 'transportes-del-norte'); \
     ALTER TABLE unidades MODIFY economico VARCHAR(50) COLLATE utf8mb4_bin NOT NULL; \
     INSERT INTO unidades (id, cliente_id, economico) VALUES (4, 1, 'tn-101');";
+
+/// (tabla, clave) de las filas omitidas (R10 de migracion-esquema-produccion).
+fn omitidas_de(reporte: &Reporte) -> Vec<(String, String)> {
+    let correcciones = serde_json::to_value(&reporte.correcciones).unwrap();
+    correcciones
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["regla"] == "huerfana_omitida")
+        .map(|c| {
+            (
+                c["tabla"].as_str().unwrap().to_owned(),
+                c["clave"].to_string(),
+            )
+        })
+        .collect()
+}
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2(pool: PgPool) {
@@ -354,18 +374,16 @@ async fn r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2(pool: PgPo
     huerfanas.sort();
     assert_eq!(
         huerfanas,
-        [
-            (
-                "viaje_tramos".into(),
-                "fk_viaje_tramos_viaje".into(),
-                r#"{"id":"500"}"#.into()
-            ),
-            (
-                "viajes".into(),
-                "fk_viajes_cliente".into(),
-                r#"{"id":"500"}"#.into()
-            ),
-        ]
+        [(
+            "viajes".into(),
+            "fk_viajes_cliente".into(),
+            r#"{"id":"500"}"#.into()
+        )]
+    );
+    let omitidas = omitidas_de(&reporte);
+    assert_eq!(
+        omitidas,
+        [("viaje_tramos".to_owned(), r#"{"id":"500"}"#.to_owned())]
     );
     let mut duplicadas: Vec<(String, String, String)> = problemas
         .as_array()
@@ -396,7 +414,7 @@ async fn r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2(pool: PgPo
             ),
         ]
     );
-    assert_eq!(problemas.as_array().unwrap().len(), 4);
+    assert_eq!(problemas.as_array().unwrap().len(), 3);
     assert_eq!(conteos(&pool).await, [0, 0, 0, 0, 0, 0, 0]);
 }
 

@@ -99,7 +99,8 @@ fn entre<'a>(texto: &'a str, inicio: &str, fin: &str) -> Option<&'a str> {
     texto.strip_prefix(inicio)?.strip_suffix(fin)
 }
 
-/// Las cuatro correcciones que el importador hace solo y reporta (R14).
+/// Las correcciones que el importador hace solo y reporta: las cuatro de R14
+/// y la omisión de migracion-esquema-produccion (R10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Regla {
@@ -110,8 +111,12 @@ pub enum Regla {
     BooleanoDistintoDe0Y1,
     /// (c) Fecha cero o inválida en una columna que admite NULL: NULL.
     FechaInvalidaANulo,
-    /// (d) Fila huérfana en una FK `ON DELETE SET NULL`: NULL.
+    /// (d) Fila huérfana en una FK `ON DELETE SET NULL`, o que apunta así a
+    /// una fila omitida: NULL.
     HuerfanaANulo,
+    /// (e) Fila huérfana en una FK `ON DELETE CASCADE`, o que depende así de
+    /// una fila omitida: no se copia, como la habría borrado MariaDB.
+    HuerfanaOmitida,
 }
 
 impl Regla {
@@ -122,16 +127,19 @@ impl Regla {
             Self::BooleanoDistintoDe0Y1 => "booleano_distinto_de_0_y_1",
             Self::FechaInvalidaANulo => "fecha_invalida_a_nulo",
             Self::HuerfanaANulo => "huerfana_a_nulo",
+            Self::HuerfanaOmitida => "huerfana_omitida",
         }
     }
 
-    /// La letra de R14.
+    /// La letra de R14. La omisión no es de R14: su texto en el reporte dice
+    /// «omisión R10», y la `e` solo sigue el orden.
     pub fn letra(self) -> char {
         match self {
             Self::EspaciosFinales => 'a',
             Self::BooleanoDistintoDe0Y1 => 'b',
             Self::FechaInvalidaANulo => 'c',
             Self::HuerfanaANulo => 'd',
+            Self::HuerfanaOmitida => 'e',
         }
     }
 }
