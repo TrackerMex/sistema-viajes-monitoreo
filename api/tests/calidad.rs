@@ -99,8 +99,9 @@ fn r13_init_config_revisa_el_formato_de_rust_y_de_web() {
 
 // ── Auditoría con auditores falsos ──────────────────────────────────────
 // La auditoría real necesita red. Estas pruebas ponen delante del PATH un
-// `cargo`, un `pnpm` y un `composer` falsos que anotan cómo los llamaron y
-// salen con el código que se les pida, y ejecutan el comando de verdad.
+// `cargo`, un `pnpm`, un `composer` y un `pipx` falsos que anotan cómo los
+// llamaron y salen con el código que se les pida, más un `curl` falso que
+// «descarga» un archivo local, y ejecutan el comando de verdad.
 
 /// Directorio temporal con los auditores falsos y su registro de llamadas.
 struct AuditoresFalsos {
@@ -112,29 +113,68 @@ impl AuditoresFalsos {
         let dir =
             std::env::temp_dir().join(format!("tracker-auditores-{}-{nombre}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        for (programa, variable) in [
-            ("cargo", "FALLA_CARGO"),
-            ("pnpm", "FALLA_PNPM"),
-            ("composer", "FALLA_COMPOSER"),
-        ] {
-            // Si falla, imprime un ID de aviso, como los auditores reales,
-            // para que scripts/audit-deps lo trate como vulnerabilidad.
+        std::fs::create_dir_all(dir.join("runner_temp")).unwrap();
+        for programa in ["cargo", "pnpm", "composer", "pipx"] {
+            let variable = programa.to_uppercase();
+            // `… --version` responde VERSION_<PROGRAMA> (p. ej. «cargo-deny
+            // 0.22.3»). Si falla, imprime un ID de aviso, como los auditores
+            // reales, para que scripts/audit-deps lo trate como vulnerabilidad.
             let guion = format!(
                 "#!/usr/bin/env bash\n\
                  echo \"{programa} $*\" >> \"$REGISTRO\"\n\
-                 if [ \"${{{variable}:-0}}\" != 0 ]; then echo GHSA-aaaa-bbbb-cccc; fi\n\
-                 exit \"${{{variable}:-0}}\"\n"
+                 case \"$*\" in *--version) echo \"${{VERSION_{variable}:-{programa} falso}}\"; exit 0 ;; esac\n\
+                 if [ \"${{FALLA_{variable}:-0}}\" != 0 ]; then echo GHSA-aaaa-bbbb-cccc; fi\n\
+                 exit \"${{FALLA_{variable}:-0}}\"\n"
             );
-            let ruta = dir.join(programa);
-            std::fs::write(&ruta, guion).unwrap();
-            std::fs::set_permissions(&ruta, std::fs::Permissions::from_mode(0o755)).unwrap();
+            escribir_ejecutable(&dir.join(programa), &guion);
         }
+        // curl no baja nada: copia DESCARGA_FALSA en el archivo de `-o`.
+        escribir_ejecutable(
+            &dir.join("curl"),
+            "#!/usr/bin/env bash\n\
+             echo \"curl $*\" >> \"$REGISTRO\"\n\
+             while [ $# -gt 0 ]; do\n\
+             if [ \"$1\" = -o ]; then cp \"$DESCARGA_FALSA\" \"$2\"; fi\n\
+             shift\n\
+             done\n",
+        );
         Self { dir }
     }
 
     /// Ejecuta `guion` con bash desde la raíz, con los falsos en el PATH.
     fn ejecutar(&self, guion: &str, variables: &[(&str, &str)]) -> Output {
+        self.bash(&["-c"], guion, variables)
+    }
+
+    /// Ejecuta el `run:` de un paso del workflow como GitHub Actions con
+    /// `shell: bash` (los `defaults` del workflow): `bash --noprofile --norc
+    /// -eo pipefail`, con las variables del `env:` del workflow y un
+    /// RUNNER_TEMP propio. `variables` manda sobre ellas.
+    fn ejecutar_paso(&self, guion: &str, variables: &[(&str, &str)]) -> Output {
+        assert!(
+            workflow().contains("\ndefaults:\n  run:\n    shell: bash\n"),
+            "el workflow debe fijar `shell: bash` para que cada paso pare en el primer error"
+        );
+        let runner_temp = self.dir.join("runner_temp").display().to_string();
+        let mut entorno = env_del_workflow();
+        entorno.push(("RUNNER_TEMP".to_string(), runner_temp));
+        entorno.extend(
+            variables
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string())),
+        );
+        let entorno: Vec<(&str, &str)> = entorno
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        self.bash(
+            &["--noprofile", "--norc", "-eo", "pipefail", "-c"],
+            guion,
+            &entorno,
+        )
+    }
+
+    fn bash(&self, opciones: &[&str], guion: &str, variables: &[(&str, &str)]) -> Output {
         let path = format!(
             "{}:{}",
             self.dir.display(),
@@ -142,7 +182,7 @@ impl AuditoresFalsos {
         );
         let mut comando = Command::new("bash");
         comando
-            .arg("-c")
+            .args(opciones)
             .arg(guion)
             .current_dir(raiz())
             .env_remove("AUDIT_LEVEL")
@@ -164,6 +204,11 @@ impl Drop for AuditoresFalsos {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+fn escribir_ejecutable(ruta: &std::path::Path, guion: &str) {
+    std::fs::write(ruta, guion).unwrap();
+    std::fs::set_permissions(ruta, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 /// Lo que hace init.sh con AUDIT_CMD (init.sh, «Auditoría de dependencias»).
@@ -235,6 +280,28 @@ fn job(nombre: &str) -> String {
         .chain(cuerpo)
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Variables del `env:` de nivel superior del workflow, que GitHub pasa a
+/// todos los pasos.
+fn env_del_workflow() -> Vec<(String, String)> {
+    workflow()
+        .lines()
+        .skip_while(|l| *l != "env:")
+        .skip(1)
+        .take_while(|l| l.is_empty() || l.starts_with("  "))
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split_once(": "))
+        .map(|(k, v)| (k.to_string(), v.trim_matches('"').to_string()))
+        .collect()
+}
+
+fn variable_del_workflow(nombre: &str) -> String {
+    env_del_workflow()
+        .into_iter()
+        .find_map(|(k, v)| (k == nombre).then_some(v))
+        .unwrap_or_else(|| panic!("el env: del workflow no define {nombre}"))
 }
 
 #[test]
@@ -313,7 +380,7 @@ fn r14_la_auditoria_semanal_revisa_legacy_y_solo_avisa() {
     // Con composer encontrando un aviso en los dos repos, el paso no falla
     // pero deja un ::warning por repo en el resumen de GitHub.
     let falsos = AuditoresFalsos::nuevos("r14-legacy");
-    let salida = falsos.ejecutar(&legacy, &[("FALLA_COMPOSER", "1")]);
+    let salida = falsos.ejecutar_paso(&legacy, &[("FALLA_COMPOSER", "1")]);
     assert!(salida.status.success(), "{salida:?}");
     let stdout = String::from_utf8_lossy(&salida.stdout);
     for repo in ["legacy/bitacora", "legacy/planificador"] {
@@ -336,4 +403,129 @@ fn r14_rust_toolchain_fija_la_version_de_stack_md_con_clippy_y_rustfmt() {
         .expect("falta api/rust-toolchain.toml");
     assert!(toolchain.contains("channel = \"1.100.1\""), "{toolchain}");
     assert!(toolchain.contains("\"clippy\"") && toolchain.contains("\"rustfmt\""));
+}
+
+// ── Herramientas de seguridad del CI ────────────────────────────────────
+// cargo-deny, gitleaks y zizmor, aprobadas en .claude/stack-profile.md
+// («Herramientas propuestas»). No salen de una spec, así que no llevan R-id.
+// Como con la auditoría, se ejecuta el `run:` real de cada paso del job de
+// PR con los programas falsos delante del PATH.
+
+/// Una versión exacta `X.Y.Z`, sin rangos ni `latest`.
+fn es_version_exacta(version: &str) -> bool {
+    let partes: Vec<&str> = version.split('.').collect();
+    partes.len() == 3
+        && partes
+            .iter()
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+}
+
+const PASO_CARGO_DENY: &str = "cargo-deny (avisos, licencias, duplicados y orígenes de api/)";
+
+#[test]
+fn ci_cargo_deny_revisa_api_con_su_deny_toml_y_version_fijada() {
+    let version = variable_del_workflow("CARGO_DENY_VERSION");
+    assert!(es_version_exacta(&version), "{version}");
+    let paso = run_del_paso(&job("harness"), PASO_CARGO_DENY);
+
+    let falsos = AuditoresFalsos::nuevos("ci-deny-ok");
+    let instalada = format!("cargo-deny {version}");
+    let salida = falsos.ejecutar_paso(&paso, &[("VERSION_CARGO", &instalada)]);
+
+    assert!(salida.status.success(), "{salida:?}");
+    let llamadas = falsos.llamadas();
+    // Sin --config, cargo-deny toma el deny.toml que está junto al manifiesto.
+    assert!(
+        llamadas.contains("cargo deny --manifest-path api/Cargo.toml --locked check"),
+        "{llamadas}"
+    );
+    assert!(!llamadas.contains("cargo install"), "{llamadas}");
+
+    let config =
+        std::fs::read_to_string(raiz().join("api/deny.toml")).expect("falta api/deny.toml");
+    for regla in [
+        // Los duplicados solo avisan.
+        "multiple-versions = \"warn\"",
+        // Solo crates.io: ningún otro registro ni repositorio git.
+        "unknown-registry = \"deny\"",
+        "unknown-git = \"deny\"",
+        "allow-registry = [\"https://github.com/rust-lang/crates.io-index\"]",
+        "allow-git = []",
+    ] {
+        assert!(config.contains(regla), "api/deny.toml no tiene {regla:?}");
+    }
+}
+
+#[test]
+fn ci_cargo_deny_bloquea_si_encuentra_algo() {
+    let version = variable_del_workflow("CARGO_DENY_VERSION");
+    let paso = run_del_paso(&job("harness"), PASO_CARGO_DENY);
+
+    let falsos = AuditoresFalsos::nuevos("ci-deny-falla");
+    let instalada = format!("cargo-deny {version}");
+    let salida = falsos.ejecutar_paso(
+        &paso,
+        &[("VERSION_CARGO", &instalada), ("FALLA_CARGO", "1")],
+    );
+
+    assert!(
+        !salida.status.success(),
+        "un aviso, una licencia o un origen no permitidos deben bloquear"
+    );
+    assert!(
+        falsos
+            .llamadas()
+            .contains("cargo deny --manifest-path api/Cargo.toml")
+    );
+}
+
+#[test]
+fn ci_la_cache_de_cargo_no_cuela_otra_version_de_cargo_audit_ni_de_cargo_deny() {
+    // (job, paso, herramienta, variable con su versión)
+    let instalaciones = [
+        (
+            "harness",
+            "cargo-audit (para AUDIT_CMD)",
+            "cargo-audit",
+            "CARGO_AUDIT_VERSION",
+        ),
+        ("audit", "cargo-audit", "cargo-audit", "CARGO_AUDIT_VERSION"),
+        (
+            "harness",
+            PASO_CARGO_DENY,
+            "cargo-deny",
+            "CARGO_DENY_VERSION",
+        ),
+    ];
+    for (nombre_job, nombre_paso, herramienta, variable) in instalaciones {
+        let paso = run_del_paso(&job(nombre_job), nombre_paso);
+        let version = variable_del_workflow(variable);
+
+        // restore-keys de la caché puede traer el binario de otra versión:
+        // se reinstala encima (--force) la fijada.
+        let falsos = AuditoresFalsos::nuevos(&format!("ci-cache-vieja-{nombre_job}-{herramienta}"));
+        let vieja = format!("{herramienta} 0.0.1");
+        let salida = falsos.ejecutar_paso(&paso, &[("VERSION_CARGO", &vieja)]);
+        assert!(salida.status.success(), "{nombre_paso}: {salida:?}");
+        let instalar = format!("cargo install {herramienta} --version {version} --locked --force");
+        assert!(
+            falsos.llamadas().contains(&instalar),
+            "{nombre_paso}: {}",
+            falsos.llamadas()
+        );
+        drop(falsos);
+
+        // Con la fijada ya en la caché no se compila otra vez. cargo audit
+        // --version dice «cargo-audit-audit 0.23.0»: cuenta la última palabra.
+        let falsos =
+            AuditoresFalsos::nuevos(&format!("ci-cache-al-dia-{nombre_job}-{herramienta}"));
+        let al_dia = format!("{herramienta}-audit {version}");
+        let salida = falsos.ejecutar_paso(&paso, &[("VERSION_CARGO", &al_dia)]);
+        assert!(salida.status.success(), "{nombre_paso}: {salida:?}");
+        assert!(
+            !falsos.llamadas().contains("cargo install"),
+            "{nombre_paso}: {}",
+            falsos.llamadas()
+        );
+    }
 }

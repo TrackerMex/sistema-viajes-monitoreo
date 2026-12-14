@@ -26,6 +26,12 @@ on:
 permissions:
   contents: read
 
+# bash con -eo pipefail: cada paso para en el primer comando que falla
+# (api/tests/calidad.rs ejecuta los pasos igual).
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: harness-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -36,6 +42,7 @@ env:
   # (cargo sqlx prepare), sin base. Hoy no hay ninguna.
   SQLX_OFFLINE: "true"
   CARGO_AUDIT_VERSION: "0.23.0"
+  CARGO_DENY_VERSION: "0.22.3"
 
 jobs:
   harness:
@@ -66,8 +73,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/cargo-audit
+            ~/.cargo/bin/cargo-deny
             api/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('api/rust-toolchain.toml', 'api/Cargo.lock') }}-audit-${{ env.CARGO_AUDIT_VERSION }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('api/rust-toolchain.toml', 'api/Cargo.lock') }}-audit-${{ env.CARGO_AUDIT_VERSION }}-deny-${{ env.CARGO_DENY_VERSION }}
           restore-keys: cargo-${{ runner.os }}-
 
       - name: pnpm (versión de packageManager en package.json)
@@ -79,10 +87,25 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # restore-keys puede traer de la caché el binario de otra versión: solo
+      # vale la fijada, que se instala encima (--force). `cargo audit --version`
+      # imprime «cargo-audit-audit 0.23.0»: se compara la última palabra.
       - name: cargo-audit (para AUDIT_CMD)
         run: |
-          cargo audit --version 2>/dev/null ||
-            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
+          instalada="$(cargo audit --version 2>/dev/null || true)"
+          if [ "${instalada##* }" != "$CARGO_AUDIT_VERSION" ]; then
+            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked --force
+          fi
+
+      # Avisos de RustSec (bloquean), licencias permitidas, crates duplicados
+      # (solo avisan) y orígenes (solo crates.io), según api/deny.toml.
+      - name: cargo-deny (avisos, licencias, duplicados y orígenes de api/)
+        run: |
+          instalada="$(cargo deny --version 2>/dev/null || true)"
+          if [ "${instalada##* }" != "$CARGO_DENY_VERSION" ]; then
+            cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked --force
+          fi
+          cargo deny --manifest-path api/Cargo.toml --locked check
 
       # ── Bases de datos ─────────────────────────────────────────────
       - name: Postgres 18 + PostGIS 3.7 y MariaDB 11.8.6 (compose.dev.yml)
@@ -122,8 +145,10 @@ jobs:
 
       - name: cargo-audit
         run: |
-          cargo audit --version 2>/dev/null ||
-            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked
+          instalada="$(cargo audit --version 2>/dev/null || true)"
+          if [ "${instalada##* }" != "$CARGO_AUDIT_VERSION" ]; then
+            cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked --force
+          fi
 
       # legacy/ solo avisa (docs/security.md, «Dependencias de legacy/»): son
       # los repos PHP en producción y se corrigen allí, no aquí. --strict hace

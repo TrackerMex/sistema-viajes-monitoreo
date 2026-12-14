@@ -1,0 +1,57 @@
+# cargo-deny: revisa el grafo de dependencias de api/ (aprobado en
+# .claude/stack-profile.md; ver docs/security.md, «Controles mínimos»).
+# Corre en cada PR (.github/workflows/harness.yml, paso «cargo-deny») y en
+# local, desde la raíz del repositorio (toma este archivo porque está junto
+# al manifiesto):
+#
+#   cargo install cargo-deny --locked --version 0.22.3
+#   cargo deny --manifest-path api/Cargo.toml --locked check
+#
+# Complementa a cargo audit (AUDIT_CMD de init.config.sh): además de los
+# avisos de RustSec revisa licencias, crates duplicados y orígenes.
+
+[graph]
+# Todas las plataformas, no solo Linux: un crate que solo entra al compilar en
+# Windows o macOS también trae su licencia y sus avisos.
+all-features = false
+
+[advisories]
+# La base de RustSec, la misma que usa cargo audit. Bloquean las
+# vulnerabilidades, los crates sin mantenimiento o «unsound» y las versiones
+# retiradas de crates.io (yanked): con una de esas, `cargo update -p <crate>`.
+# Un aviso aceptado se ignora aquí con su motivo, y solo con su fila en
+# «Riesgos aceptados» de docs/security.md, aprobada por un humano.
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Solo las licencias que usan hoy las dependencias (`cargo deny list`). En una
+# expresión con OR basta una permitida: por eso no hacen falta BSL-1.0 (ryu,
+# whoami), Unlicense (byteorder, memchr), LGPL-2.1-or-later (r-efi) ni
+# Apache-2.0 WITH LLVM-exception (wasi), que siempre ofrecen MIT o Apache-2.0.
+# - Apache-2.0 y MIT: casi todo el ecosistema.
+# - BSD-3-Clause: matchit (el router de axum), «MIT AND BSD-3-Clause».
+# - Unicode-3.0: icu_* (los usa url) y unicode-ident.
+# - Zlib: foldhash (lo usa hashbrown).
+# Una dependencia nueva con otra licencia hace fallar el CI: se decide y, si
+# se acepta, se añade aquí.
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
+confidence-threshold = 0.93
+
+[licenses.private]
+# tracker-api tiene `publish = false` y no declara licencia.
+ignore = true
+
+[bans]
+# Dos versiones del mismo crate solo avisan: suelen venir de dependencias
+# transitivas que no controlamos. Las versiones con comodín (`*`) no se usan.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+# Solo crates.io: ningún otro registro ni repositorio git.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
