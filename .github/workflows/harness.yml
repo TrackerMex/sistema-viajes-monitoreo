@@ -84,6 +84,8 @@ jobs:
       # Todo el historial (fetch-depth: 0), no solo el último commit: un
       # secreto borrado en un commit posterior sigue en git. Solo se ejecuta
       # el binario si su sha256 es el fijado; --redact no lo imprime.
+      # .gitleaks.toml añade a las reglas por defecto las URL de base con
+      # contraseña y el DSN de Sentry.
       - name: gitleaks (secretos en el historial de git)
         run: |
           archivo="$RUNNER_TEMP/gitleaks.tar.gz"
@@ -91,7 +93,7 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  $archivo" | sha256sum --check --strict
           tar -xzf "$archivo" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .
+          "$RUNNER_TEMP/gitleaks" git --no-banner --config .gitleaks.toml --redact --exit-code 1 .
 
       # ── Runtime del stack ──────────────────────────────────────────
       - name: Rust (versión de api/rust-toolchain.toml)

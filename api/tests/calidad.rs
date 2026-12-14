@@ -584,14 +584,30 @@ fn ci_gitleaks_revisa_todo_el_historial_con_el_binario_verificado() {
     assert!(llamadas.contains(&release), "{llamadas}");
     // `gitleaks git` recorre todos los commits que trae el checkout
     // (fetch-depth: 0) y --redact no deja el secreto en el registro del CI.
+    // .gitleaks.toml suma a las reglas por defecto las URL de base con
+    // contraseña y el DSN de Sentry.
     let gitleaks = llamadas
         .lines()
         .find(|l| l.starts_with("gitleaks "))
         .unwrap_or_else(|| panic!("no se ejecutó gitleaks: {llamadas}"));
-    for opcion in ["gitleaks git ", "--redact", "--exit-code 1"] {
+    for opcion in [
+        "gitleaks git ",
+        "--config .gitleaks.toml",
+        "--redact",
+        "--exit-code 1",
+    ] {
         assert!(gitleaks.contains(opcion), "{gitleaks}");
     }
     assert!(harness.contains("fetch-depth: 0"));
+    let config =
+        std::fs::read_to_string(raiz().join(".gitleaks.toml")).expect("falta .gitleaks.toml");
+    for pieza in [
+        "useDefault = true",
+        "id = \"credencial-en-url-de-base\"",
+        "id = \"dsn-de-sentry\"",
+    ] {
+        assert!(config.contains(pieza), ".gitleaks.toml no tiene {pieza:?}");
+    }
 }
 
 #[test]

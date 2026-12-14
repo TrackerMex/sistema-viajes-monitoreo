@@ -1,0 +1,40 @@
+# gitleaks: secretos en el historial de git (paso «gitleaks» del job de PR en
+# .github/workflows/harness.yml; docs/security.md, «Controles en el CI»).
+#
+# Parte de las reglas por defecto de gitleaks y añade las dos que motivaron su
+# aprobación en .claude/stack-profile.md y que esas reglas no ven: la
+# contraseña dentro de una URL de MariaDB o PostgreSQL y el DSN de Sentry.
+#
+# Lo único permitido son las credenciales de desarrollo de compose.dev.yml
+# (tracker/tracker y bitacora/bitacora) contra la máquina local, que aparecen
+# en .env.example, .cargo/config.toml y las pruebas: no son secretos. Nada
+# más se permite sin su fila en «Riesgos aceptados» de docs/security.md.
+
+title = "gitleaks de tracker"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "credencial-en-url-de-base"
+description = "Contraseña dentro de una URL de MariaDB, MySQL o PostgreSQL"
+# usuario:contraseña@host. Una contraseña que empieza por $ es una variable
+# del shell (db/dev/aplicar-migraciones.sh), no un valor.
+regex = '''(?i)\b(?:mysql|mariadb|postgres(?:ql)?)://[^:@/\s'"`]+:([^$@/\s'"`][^@/\s'"`]*)@[^/:\s'"`]+'''
+secretGroup = 1
+keywords = ["mysql://", "mariadb://", "postgres://", "postgresql://"]
+
+[[rules.allowlists]]
+description = "Credenciales de desarrollo de compose.dev.yml contra la máquina local"
+regexTarget = "match"
+regexes = [
+  '''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''',
+  '''^mysql://bitacora:bitacora@localhost$''',
+]
+
+[[rules]]
+id = "dsn-de-sentry"
+description = "DSN de Sentry: va en las variables de entorno de Dokploy, no en el repositorio"
+regex = '''https://([0-9a-f]{32})(?::[0-9a-f]{32})?@[a-z0-9.-]*sentry[a-z0-9.-]*/\d+'''
+secretGroup = 1
+keywords = ["sentry"]
