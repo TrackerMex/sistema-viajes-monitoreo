@@ -8,8 +8,12 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+mod comun;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+
+use comun::maria::{self, BaseMaria};
 
 /// El texto que llevan todos los valores del volcado sintético.
 const MARCADOR: &str = "MARCADOR";
@@ -253,4 +257,128 @@ fn r1_una_opcion_desconocida_termina_con_error_y_muestra_el_uso() {
     let corrida = script(&[Path::new("--otra")]);
     assert_ne!(corrida.status.code(), Some(0));
     assert!(texto(&corrida).contains("Uso:"), "{}", texto(&corrida));
+}
+
+// ── R2 ──────────────────────────────────────────────────────────────────
+
+/// Las sentencias de un archivo SQL, sin los comentarios de línea: cada una
+/// termina en una línea que acaba con `;`.
+fn sentencias(sql: &str) -> Vec<String> {
+    let mut sentencias = Vec::new();
+    let mut actual = String::new();
+    for linea in sql.lines().filter(|l| !l.trim_start().starts_with("--")) {
+        if actual.is_empty() && linea.trim().is_empty() {
+            continue;
+        }
+        actual.push_str(linea);
+        actual.push('\n');
+        if linea.trim_end().ends_with(';') {
+            sentencias.push(std::mem::take(&mut actual));
+        }
+    }
+    assert!(
+        actual.trim().is_empty(),
+        "el archivo termina a mitad de una sentencia"
+    );
+    sentencias
+}
+
+/// `AUTO_INCREMENT` seguido de `=` y un número, con espacios o sin ellos.
+fn tiene_contador(texto: &str) -> bool {
+    let mayusculas = texto.to_uppercase();
+    mayusculas
+        .match_indices("AUTO_INCREMENT")
+        .any(|(i, palabra)| {
+            let resto = mayusculas[i + palabra.len()..].trim_start();
+            resto
+                .strip_prefix('=')
+                .is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit()))
+        })
+}
+
+/// Una corrida de 7 dígitos o más, como un teléfono, fuera de los
+/// identificadores entre comillas invertidas (`backup_cierre_caida_20260930_…`
+/// lleva una fecha en el nombre).
+fn tiene_telefono(texto: &str) -> bool {
+    let mut seguidos = 0;
+    let mut en_identificador = false;
+    texto.chars().any(|c| {
+        if c == '`' {
+            en_identificador = !en_identificador;
+        }
+        let cuenta = c.is_ascii_digit() && !en_identificador;
+        seguidos = if cuenta { seguidos + 1 } else { 0 };
+        seguidos >= 7
+    })
+}
+
+#[test]
+fn r2_la_estructura_solo_tiene_create_table_y_alter_table_sin_definer_ni_contadores() {
+    let todas = sentencias(maria::PRODUCCION);
+    assert!(
+        todas.iter().any(|s| s.starts_with("CREATE TABLE ")),
+        "la estructura no tiene ningún CREATE TABLE"
+    );
+    for (numero, sentencia) in todas.iter().enumerate() {
+        let n = numero + 1;
+        assert!(
+            sentencia.starts_with("CREATE TABLE ") || sentencia.starts_with("ALTER TABLE "),
+            "la sentencia {n} no es CREATE TABLE ni ALTER TABLE"
+        );
+        assert!(
+            !sentencia.to_uppercase().contains("DEFINER"),
+            "la sentencia {n} lleva DEFINER"
+        );
+        assert!(
+            !tiene_contador(sentencia),
+            "la sentencia {n} lleva AUTO_INCREMENT=<n>"
+        );
+    }
+    // Lo que delataría un dato del volcado: filas, correos, hashes de
+    // contraseña o teléfonos.
+    let texto = maria::PRODUCCION;
+    assert!(
+        !texto
+            .lines()
+            .any(|l| l.to_uppercase().starts_with("INSERT")),
+        "la estructura tiene una línea INSERT"
+    );
+    for (prohibido, nombre) in [("@", "una arroba"), ("$2y$", "un hash bcrypt")] {
+        assert!(!texto.contains(prohibido), "la estructura tiene {nombre}");
+    }
+    assert!(
+        !tiene_telefono(texto),
+        "la estructura tiene 7 dígitos seguidos"
+    );
+}
+
+#[tokio::test]
+async fn r2_la_estructura_carga_en_mariadb_12_3_4_y_deja_sus_tablas_sin_filas() {
+    let base = BaseMaria::nueva(&[maria::PRODUCCION]).await;
+    let mut conn = base.admin().await;
+    let version: String = sqlx::query_scalar("SELECT VERSION()")
+        .fetch_one(&mut conn)
+        .await
+        .unwrap();
+    assert!(version.starts_with("12.3.4"), "MariaDB {version}");
+
+    let tablas: Vec<String> = sqlx::query_scalar(
+        "SELECT CAST(table_name AS CHAR) FROM information_schema.tables \
+         WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY 1",
+    )
+    .fetch_all(&mut conn)
+    .await
+    .unwrap();
+    let creates = sentencias(maria::PRODUCCION)
+        .iter()
+        .filter(|s| s.starts_with("CREATE TABLE "))
+        .count();
+    assert!(!tablas.is_empty(), "no quedó ninguna tabla");
+    assert_eq!(tablas.len(), creates, "una tabla por CREATE TABLE");
+    for tabla in &tablas {
+        let filas = base
+            .numero(&format!("SELECT COUNT(*) FROM `{tabla}`"))
+            .await;
+        assert_eq!(filas, 0, "{tabla} tiene filas");
+    }
 }

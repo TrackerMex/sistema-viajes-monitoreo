@@ -23,6 +23,10 @@ pub const SEED: &str = include_str!("../../../legacy/bitacora/docker/db/02_seed.
 /// La tabla `operadores` y las 11 columnas del Planificador.
 pub const PLANIFICADOR: &str = include_str!("../fixtures/importador/planificador.sql");
 
+/// La estructura de producción, sin filas (migracion-esquema-produccion, R2):
+/// la genera `scripts/estructura-produccion` a partir del volcado.
+pub const PRODUCCION: &str = include_str!("../../../db/dev/produccion/estructura.sql");
+
 /// El escenario de las fotografías de paridad (migracion-inventario-legacy).
 pub const ESCENARIO: &str = include_str!("../fixtures/paridad/escenario.sql");
 /// La fecha ancla del escenario: 2026-12-11 12:00:00 -06:00, en segundos Unix.
