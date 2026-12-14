@@ -97,9 +97,9 @@ tags: [harness, spec]
 
 ## R12 — Fecha implausible: se copia tal cual y se observa
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — La estructura de producción con datos sintéticos importa con código 0
 
