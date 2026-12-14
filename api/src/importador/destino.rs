@@ -277,14 +277,21 @@ pub async fn insertar_lote(
     consulta.execute(&mut *conn).await.map(|_| ())
 }
 
-/// R13: grupos de filas de la tabla de paso que chocan en `columnas` (una
-/// clave primaria o única de PostgreSQL, con su collation). Cada grupo trae
-/// las claves primarias de sus filas, separadas por U+001F.
+/// R13: grupos de filas que chocan en `columnas` (una clave primaria o única
+/// de PostgreSQL, con su collation). Cada grupo trae las claves primarias de
+/// sus filas, separadas por U+001F.
+///
+/// Sin `con_destino`, solo mira la tabla de paso: basta cuando el paso tiene
+/// la tabla completa del origen. Con `con_destino` (el paso es solo la
+/// ventana del incremental), también entran las filas que ya están en
+/// PostgreSQL, no están en el paso y chocan con alguna del paso: el upsert
+/// chocaría con ellas.
 pub async fn duplicados(
     conn: &mut PgConnection,
     tabla: &str,
     columnas: &[&str],
     primaria: &[&str],
+    con_destino: bool,
 ) -> Result<Vec<Vec<Vec<String>>>, sqlx::Error> {
     let llenas = columnas
         .iter()
@@ -296,10 +303,34 @@ pub async fn duplicados(
         .map(|c| format!("{}::text", ident(c)))
         .collect::<Vec<_>>()
         .join(", ");
+    let filas = if con_destino {
+        let mut todas: Vec<&str> = primaria.to_vec();
+        todas.extend(columnas.iter().filter(|c| !primaria.contains(c)));
+        let igual = |de: &[&str], a: &str, b: &str| {
+            de.iter()
+                .map(|c| format!("{a}.{col} = {b}.{col}", col = ident(c)))
+                .collect::<Vec<_>>()
+                .join(" AND ")
+        };
+        format!(
+            "(SELECT {sel} FROM {paso} \
+              UNION ALL \
+              SELECT {sel_d} FROM public.{tabla} d \
+               WHERE NOT EXISTS (SELECT 1 FROM {paso} q WHERE {misma_fila}) \
+                 AND EXISTS (SELECT 1 FROM {paso} p WHERE {mismo_valor})) AS filas",
+            sel = lista(&todas, ""),
+            sel_d = lista(&todas, "d."),
+            paso = paso(tabla),
+            tabla = ident(tabla),
+            misma_fila = igual(primaria, "q", "d"),
+            mismo_valor = igual(columnas, "p", "d"),
+        )
+    } else {
+        paso(tabla)
+    };
     let sql = format!(
-        "SELECT array_agg(concat_ws(chr(31), {clave}) ORDER BY {orden}) FROM {} \
+        "SELECT array_agg(concat_ws(chr(31), {clave}) ORDER BY {orden}) FROM {filas} \
           WHERE {llenas} GROUP BY {grupo} HAVING count(*) > 1",
-        paso(tabla),
         orden = lista(primaria, ""),
         grupo = lista(columnas, ""),
     );

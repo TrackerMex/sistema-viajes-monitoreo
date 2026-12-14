@@ -362,6 +362,93 @@ async fn r13_huerfanas_cascade_o_restrict_y_duplicados_terminan_con_2(pool: PgPo
     assert_eq!(conteos(&pool).await, [0, 0, 0, 0, 0, 0, 0]);
 }
 
+/// Los choques del reporte: tabla, restricción y claves de las filas.
+fn duplicadas(problemas: &serde_json::Value) -> Vec<(String, String, String)> {
+    let mut duplicadas: Vec<(String, String, String)> = problemas
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["tipo"] == "duplicada")
+        .map(|p| {
+            (
+                p["tabla"].as_str().unwrap().to_owned(),
+                p["restriccion"].as_str().unwrap().to_owned(),
+                p["claves"].to_string(),
+            )
+        })
+        .collect();
+    duplicadas.sort();
+    duplicadas
+}
+
+async fn clientes_pg(pool: &PgPool) -> Vec<(String, String)> {
+    sqlx::query_as("SELECT id::text, slug FROM clientes ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+/// En incremental la tabla de paso solo tiene la ventana: un choque con una
+/// fila que ya está en PostgreSQL (y fuera de la ventana) también es R13.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r13_en_incremental_un_choque_con_una_fila_que_ya_estaba_termina_con_2(pool: PgPool) {
+    let base = BaseMaria::nueva(maria::CON_SEED).await;
+    // El origen no tiene la restricción, y el cliente 1 queda fuera de la
+    // ventana del incremental.
+    base.ejecutar(
+        "ALTER TABLE clientes DROP INDEX uq_clientes_slug; \
+         UPDATE clientes SET updated_at = '2020-01-01 00:00:00';",
+    )
+    .await;
+    correr_bien(Modo::Completo, &pool, &base).await;
+    let antes = (conteos(&pool).await, clientes_pg(&pool).await);
+    let caso_1_3 = (
+        "clientes".to_owned(),
+        "uq_clientes_slug".to_owned(),
+        r#"[{"id":"1"},{"id":"3"}]"#.to_owned(),
+    );
+    let caso_4_5 = (
+        "clientes".to_owned(),
+        "uq_clientes_slug".to_owned(),
+        r#"[{"id":"4"},{"id":"5"}]"#.to_owned(),
+    );
+
+    // El PHP crea un cliente con el slug del 1: choca con una fila que ya
+    // está en PostgreSQL y no está en la ventana.
+    base.ejecutar(
+        "INSERT INTO clientes (id, nombre, slug) VALUES (3, 'Copia', 'transportes-del-norte');",
+    )
+    .await;
+    let reporte = correr(Modo::Incremental, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 2, "{}", reporte.texto());
+    let problemas = serde_json::to_value(&reporte.problemas).unwrap();
+    assert_eq!(duplicadas(&problemas), std::slice::from_ref(&caso_1_3));
+    assert_eq!(problemas.as_array().unwrap().len(), 1, "{problemas}");
+    assert_eq!(
+        (conteos(&pool).await, clientes_pg(&pool).await),
+        antes,
+        "escribió con problemas"
+    );
+
+    // Y dos clientes nuevos con un mismo slug: los dos choques, cada uno con
+    // sus claves.
+    base.ejecutar(
+        "INSERT INTO clientes (id, nombre, slug) VALUES \
+           (4, 'Otra', 'slug-repetido'), (5, 'Otra más', 'slug-repetido');",
+    )
+    .await;
+    let reporte = correr(Modo::Incremental, &pool, &base).await;
+    assert_eq!(reporte.codigo_salida, 2, "{}", reporte.texto());
+    let problemas = serde_json::to_value(&reporte.problemas).unwrap();
+    assert_eq!(duplicadas(&problemas), [caso_1_3, caso_4_5]);
+    assert_eq!(problemas.as_array().unwrap().len(), 2, "{problemas}");
+    assert_eq!(
+        (conteos(&pool).await, clientes_pg(&pool).await),
+        antes,
+        "escribió con problemas"
+    );
+}
+
 /// Un caso de cada corrección de R14.
 const CORREGIBLES: &str = "\
     UPDATE clientes SET nombre = CONCAT(nombre, '   ') WHERE id = 1; \

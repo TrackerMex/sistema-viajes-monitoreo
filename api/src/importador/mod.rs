@@ -324,7 +324,7 @@ async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Re
             Estrategia::Recarga => None,
         };
         cargar_paso(&mut maria, &mut tx, tabla, ventana_tabla, &nulos, rep, s).await?;
-        buscar_duplicados(&mut tx, tabla, rep, s).await?;
+        buscar_duplicados(&mut tx, tabla, ventana_tabla.is_some(), rep, s).await?;
     }
     exigir_sin_problemas(rep)?;
 
@@ -459,11 +459,14 @@ async fn buscar_huerfanas(
     Ok(nulos)
 }
 
-/// R13: filas de la tabla de paso que chocan en la clave primaria o en una
-/// única de PostgreSQL (con su collation).
+/// R13: filas que chocan en la clave primaria o en una única de PostgreSQL
+/// (con su collation). Con `solo_ventana`, la tabla de paso no tiene todo el
+/// origen, y los choques con filas que ya están en PostgreSQL también
+/// cuentan; no en la clave primaria, donde coincidir es actualizar.
 async fn buscar_duplicados(
     tx: &mut PgConnection,
     tabla: &TablaPlan,
+    solo_ventana: bool,
     rep: &mut Reporte,
     s: &[String],
 ) -> Result<(), Fallo> {
@@ -472,14 +475,23 @@ async fn buscar_duplicados(
     }
     let copiadas = tabla.nombres();
     let primaria = tabla.primaria();
-    let mut claves = vec![(format!("{}_pkey", tabla.nombre), tabla.primaria.clone())];
-    claves.extend(tabla.unicas.iter().cloned());
-    for (restriccion, columnas) in claves {
+    let mut claves = vec![(
+        format!("{}_pkey", tabla.nombre),
+        tabla.primaria.clone(),
+        false,
+    )];
+    claves.extend(
+        tabla
+            .unicas
+            .iter()
+            .map(|(restriccion, columnas)| (restriccion.clone(), columnas.clone(), solo_ventana)),
+    );
+    for (restriccion, columnas, con_destino) in claves {
         let columnas: Vec<&str> = columnas.iter().map(String::as_str).collect();
         if !columnas.iter().all(|c| copiadas.contains(c)) {
             continue;
         }
-        let grupos = destino::duplicados(tx, &tabla.nombre, &columnas, &primaria)
+        let grupos = destino::duplicados(tx, &tabla.nombre, &columnas, &primaria, con_destino)
             .await
             .en(Base::Destino, s)?;
         for grupo in grupos {
@@ -717,7 +729,7 @@ async fn recargar(
     // Se releen todas sus filas: las correcciones de la ventana se repetirían.
     rep.correcciones.retain(|c| c.tabla != tabla.nombre);
     cargar_paso(maria, tx, tabla, None, nulos, rep, s).await?;
-    buscar_duplicados(tx, tabla, rep, s).await?;
+    buscar_duplicados(tx, tabla, false, rep, s).await?;
     exigir_sin_problemas(rep)?;
     let (insertadas, actualizadas) =
         destino::upsert(tx, &tabla.nombre, &tabla.nombres(), &tabla.primaria())
