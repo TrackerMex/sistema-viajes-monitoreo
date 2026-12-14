@@ -137,7 +137,17 @@ async fn r5_las_tablas_migracion_backup_se_ignoran(pool: PgPool) {
     )
     .await;
     let reporte = correr_bien(Modo::Completo, &pool, &base).await;
-    assert!(reporte.esquema.is_empty(), "{:?}", reporte.esquema);
+    // Con la 0003 (migracion-esquema-produccion, R4) el origen de desarrollo
+    // da además los avisos de las 7 columnas de producción que no tiene; la
+    // tabla de respaldo no da ninguno.
+    assert!(
+        reporte
+            .esquema
+            .iter()
+            .all(|a| a.tipo == TipoAviso::ColumnaAusente && !a.bloquea),
+        "{:?}",
+        reporte.esquema
+    );
 }
 
 // ── R6 ──────────────────────────────────────────────────────────────────
@@ -145,6 +155,8 @@ async fn r5_las_tablas_migracion_backup_se_ignoran(pool: PgPool) {
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: PgPool) {
     // 01_schema.sql y el seed, sin la tabla operadores ni las 11 columnas.
+    // Tampoco tiene las 7 columnas de producción de la 0003
+    // (migracion-esquema-produccion, R4 y R14).
     let base = BaseMaria::nueva(maria::SEED_SIN_PLANIFICADOR).await;
 
     let reporte = correr_bien(Modo::Completo, &pool, &base).await;
@@ -165,6 +177,10 @@ async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: 
         columnas,
         [
             "clientes.permite_viajes_simultaneos",
+            "contactos.departamento",
+            "despacho_origen_destino.cliente_id",
+            "despacho_origen_destino.despacho_id",
+            "despachos.created_by",
             "despachos.eliminado_motivo",
             "despachos.eliminado_por_usuario_id",
             "despachos.planificador_campos_editados",
@@ -172,9 +188,12 @@ async fn r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista(pool: 
             "despachos.planificador_editado_at",
             "despachos.planificador_editado_por_usuario_id",
             "directorio_monitoreo.legacy_key",
+            "informes_guardados.created_at",
+            "migration_map.migrated_at",
             "tramos_catalogo.origen_tipo",
             "tramos_catalogo.ultima_vez_usada",
             "unidades.operador_id",
+            "usuario_tabs.created_at",
         ]
     );
 
