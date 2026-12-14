@@ -1,10 +1,82 @@
-veredicto: rechazado
+veredicto: aprobado
 
 # review: migracion-inventario-legacy
 
+Pendiente único antes de cerrar: correr `--verificar` (prueba `#[ignore]` de R23) otro día que el de la grabación, el 2026-12-15 o después.
+
+## Revisión 2
+
+Fecha: 2026-12-14 (America/Mexico_City)
+Versión revisada: `a0ec47b`. Commits `2c22a2a..a0ec47b`: `31e439f` (leader), `97a9b6e` y `b684716` (correcciones) y `a0ec47b` (informe).
+Veredicto: **APROBADO**, con un único pendiente: R23 en otro día.
+
+### Las 3 correcciones
+
+1. **gitleaks.** Corrí el paso del CI sobre todo el historial: `gitleaks git --no-banner --config .gitleaks.toml --redact --exit-code 1 .`, con el binario 8.30.1 verificado por su sha256. Revisó 84 commits, sin hallazgos y con **código 0**. El hallazgo que ya estaba en `main` (`ca279db`) también queda resuelto.
+2. **`docs/security.md`.** «Fuera de este repo» ya no dice «Dos son Altas». Las 4 Altas están en la tabla «Fallas encontradas…» (`31e439f`), con citas que coinciden con lo que verifiqué en la revisión 1.
+3. **Inventario de `POST bitacora:src/admin/usuarios.php`.**
+   - La Respuesta (`docs/api-legacy.md:388`) dice ahora que un `clienteIds` que no existe da `200` y omite el vínculo, y el `500` queda solo para errores SQL.
+   - Las Notas (`:402`) lo explican. Sus citas son correctas: `usuarios.php:57` (`$id > 0`), `admin_common.php:243` (`INSERT IGNORE`) y `:248` (`execute()`).
+   - No queda en el inventario otra mención a la llave foránea.
+
+### `.gitleaks.toml`: las 3 entradas permitidas son exactas
+
+- Cada `[[allowlists]]` lleva `targetRules` con una sola regla, `condition = "AND"`, `paths` anclado (`^…$`) y `regexTarget = "match"` con el patrón anclado.
+- Lo probé en un repo desechable con el mismo `.gitleaks.toml` y `gitleaks git`. Ya lo borré.
+
+| Caso de la sonda | Resultado |
+| --- | --- |
+| La huella hex de `informe_auth.php` en `api/tests/fixtures/paridad/…json` | permitido (es el falso positivo) |
+| La misma línea en `docs/b_otra_ruta.json` | **marcado** (`generic-api-key`) |
+| Una clave `api_token` con el mismo valor hex, en la carpeta de fotografías | **marcado** |
+| La clave `informe_auth.php` con un valor de 40 caracteres que no es hex | **marcado** |
+| Un token con forma de PAT de GitHub en la carpeta de fotografías | **marcado** (`github-pat`: las otras reglas siguen activas) |
+| La URL exacta de la prueba R16 en `api/tests/legacy_grabacion.rs` | permitido |
+| La misma URL con otra clave, o con el host `…example.com.otro.net`, en el mismo archivo | **marcado** (2) |
+| La URL exacta en `api/tests/f_otra_ruta.rs` y en `api/tests/legacy_grabacion2.rs` | **marcado** (2) |
+| El ejemplo exacto en `progress/impl_herramientas-seguridad.md` | permitido |
+| El ejemplo con otra clave en el mismo archivo, o el exacto en `progress/g_otra.md` | **marcado** (2) |
+
+- La huella permitida acepta cualquier valor de 64 hex en esa clave. R18 ya exige que sea el sha256 real de `informe_auth.php`.
+- **Filas de «Riesgos aceptados»:** las tres están completas: área, módulo, motivo, mitigación, quién aprueba y `revisar: 2027-03-14`. `init.sh` dice «Sin riesgos aceptados vencidos».
+- La columna «Aprobado por» cita la aprobación general del humano del 2026-12-14, no una aprobación de cada fila. **Que el humano las vea al cerrar** (no bloquea).
+- La prueba de R16 ya no lleva clave en sus URL. Sigue exigiendo que ninguna llamada a docker nombre el host, el usuario ni la base ajenos, y pasa.
+
+### Verificación independiente
+
+- **`./init.sh` completo sobre `a0ec47b`: código 0.**
+  - Build y lint en verde (clippy `--all-targets -D warnings` y oxlint).
+  - `legacy_inventario` 26 passed, `legacy_fotografias` 9 passed, `legacy_grabacion` 5 passed con 4 ignored. Las demás suites siguen en verde: calidad 26, config 6, entorno_dev 4, esquema_paridad 23, importador_* 58, salud 5 y vitest 5.
+  - «OK formato al día», typecheck sin errores y `cargo audit`/`pnpm audit` sin vulnerabilidades.
+  - Avisos: los de siempre (feature en progreso y grafo de mapas desactualizado, del cierre).
+- **Pruebas `#[ignore]`, con `--verificar` completo (R15, R20, R23, R25):** `cargo test --manifest-path api/Cargo.toml --test legacy_grabacion -- --ignored --test-threads=1` da 4 passed en 150,5 s.
+  - `--verificar` regrabó todo sin diferencias y no tocó las fotografías versionadas.
+  - Después, el árbol es igual a `a0ec47b` en `api/`, `scripts/`, `docs/`, `compose.fixtures.yml` y `.gitleaks.toml`.
+  - `docker compose -f compose.fixtures.yml ps -a` sale vacío. `tracker-db-1` y `tracker-legacy-db-1` siguen arriba (healthy).
+- **Sin regresiones en R1–R25.**
+  - Las 44 pruebas de la feature pasan.
+  - Los cambios desde la revisión 1 son documentación, `.gitleaks.toml` y dos literales de la prueba de R16. No tocan `legacy/`, el escenario, `casos.json`, las fotografías ni `scripts/grabar-fixtures*`, así que las huellas de R2 y R18 siguen igual.
+  - `traceability.md` no cambia y sigue sin filas «pendiente».
+
+### Checkpoints que cambian respecto a la revisión 1
+
+- [x] C8: gitleaks limpio en todo el historial. Las 3 excepciones son exactas y tienen su fila en «Riesgos aceptados»
+- [x] C8: `docs/security.md` recoge las 4 fallas Altas
+- El resto (C2–C7, C9–C11) sigue como en la revisión 1, todos marcados
+
+### Pendiente único
+
+- El design pide que el reviewer corra la grabación de punta a punta **otro día que el implementer**, para que R23 pruebe que nada depende del día.
+- La grabación es del 2026-12-14 y las dos corridas de esta revisión también. Hay que correr `cargo test --manifest-path api/Cargo.toml --test legacy_grabacion -- --ignored` el 2026-12-15 o después, antes de marcar la feature `done`.
+- Si sale alguna diferencia, el veredicto pasa a rechazado.
+
+---
+
+## Revisión 1 (histórico)
+
 Fecha: 2026-12-14 11:30 (America/Mexico_City)
 Versión revisada: `812d39c` (rama `feat/migracion-inventario-legacy`, commits `50b06f6..812d39c`)
-Veredicto: **RECHAZADO**
+Veredicto de la revisión 1: **RECHAZADO** (corregido en la revisión 2, arriba)
 
 ## Resumen
 
