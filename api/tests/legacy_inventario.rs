@@ -708,3 +708,68 @@ fn r7_una_escritura_o_un_ddl_sin_inventario_se_nombran() {
         ]
     );
 }
+
+// ── R8: la Feature de cada endpoint existe en feature_list.json ─────────
+
+fn features() -> BTreeSet<String> {
+    let texto = std::fs::read_to_string(inventario::raiz().join("feature_list.json")).unwrap();
+    let lista: serde_json::Value = serde_json::from_str(&texto).unwrap();
+    lista
+        .as_array()
+        .expect("feature_list.json no es un arreglo")
+        .iter()
+        .filter_map(|f| f["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+fn problemas_r8(inventario: &Inventario, features: &BTreeSet<String>) -> Vec<String> {
+    let mut problemas = Vec::new();
+    for fila in &inventario.indice {
+        if fila.feature == "retiro-propuesto" {
+            let notas = inventario
+                .detalle(&fila.id)
+                .map(|d| d.campo("Notas"))
+                .unwrap_or("");
+            if !notas.contains("retiro") {
+                problemas.push(format!(
+                    "{}: es retiro-propuesto y sus Notas no explican el retiro",
+                    fila.id
+                ));
+            }
+        } else if !features.contains(&fila.feature) {
+            problemas.push(format!(
+                "{}: «Feature» = «{}» no es un name de feature_list.json",
+                fila.id, fila.feature
+            ));
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r8_la_feature_de_cada_endpoint_existe() {
+    sin_problemas("R8", &problemas_r8(&inventario::leer(), &features()));
+}
+
+#[test]
+fn r8_una_feature_inexistente_y_un_retiro_sin_motivo_se_nombran() {
+    let texto = "\
+## Índice
+
+| ID | Métodos | Tipo | Sesión | Roles | Filtro por cliente | Marcas | Feature | Fotografías |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET bitacora:a.php` | GET | lectura | ninguna | admin | no-aplica | — | inventada | 1 |
+| `GET bitacora:b.php` | GET | lectura | ninguna | admin | no-aplica | — | retiro-propuesto | 1 |
+| `GET bitacora:c.php` | GET | lectura | ninguna | admin | no-aplica | — | migracion-corte | 1 |
+
+## Endpoints
+
+### `GET bitacora:b.php`
+
+- **Notas:** nada que decir
+";
+    let problemas = problemas_r8(&inventario::desde_texto(texto), &features());
+    assert_eq!(problemas.len(), 2, "{problemas:#?}");
+    assert!(problemas[0].starts_with("GET bitacora:a.php: «Feature» = «inventada»"));
+    assert!(problemas[1].starts_with("GET bitacora:b.php: es retiro-propuesto"));
+}
