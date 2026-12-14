@@ -385,7 +385,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lee:** `usuarios(id, email, nombre, role, activo)`
 - **Escribe:** `+usuarios(email, password_hash, nombre, role, activo)`, `usuarios.password_hash`, `usuarios.nombre`, `usuarios.role`, `usuarios.activo`, `-usuario_tabs`, `+usuario_tabs(usuario_id, tab_index)`, `+usuario_clientes(usuario_id, cliente_id)`
 - **Respuesta:**
-  - `200` usuario guardado (alta o edición por correo); `400` cuerpo que no es JSON, rol inválido o correo inválido; `401` sin token, token inválido o usuario inactivo; `403` rol distinto de `admin`; `405` método distinto de `GET` y `POST` (`bitacora/src/admin/usuarios.php:39`), después de validar la sesión; `500` error SQL, p. ej. un `clienteIds` que no existe (falla la llave foránea y se revierte la transacción)
+  - `200` usuario guardado (alta o edición por correo), también si un `clienteIds` no existe: ese vínculo se omite sin avisar (ver Notas); `400` cuerpo que no es JSON, rol inválido o correo inválido; `401` sin token, token inválido o usuario inactivo; `403` rol distinto de `admin`; `405` método distinto de `GET` y `POST` (`bitacora/src/admin/usuarios.php:39`), después de validar la sesión; `500` error SQL (todo va en una transacción que se revierte)
   - envoltura `{success, message, data: {usuarioId}}`; los errores son `{success: false, message}`
   - orden: no devuelve listas
 - **Ejemplo:**
@@ -399,6 +399,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** ninguno
 - **Notas:**
   - `clienteIds` solo agrega vínculos con `INSERT IGNORE` (`bitacora/src/admin/usuarios.php:54`): no quita los clientes que ya tenía. No hay forma de desasignar un cliente desde `src/admin/`.
+  - Un `clienteIds` que no existe se omite sin avisar, y también uno que no es un entero mayor que 0 (`bitacora/src/admin/usuarios.php:57`). Con `INSERT IGNORE` (`bitacora/src/admin/admin_common.php:243`), la llave foránea rota de `usuario_clientes.cliente_id` es el aviso 1452 de MariaDB y no un error. `execute()` no falla (`bitacora/src/admin/admin_common.php:248`), no se crea el vínculo y la respuesta es `200`. Lo comprobé en MariaDB 11.8, dentro de una transacción que revertí.
   - Un usuario existente sin clave nueva conserva su `password_hash`: el `ON DUPLICATE KEY UPDATE` de esa rama no lo toca. La clave aleatoria de `bitacora/src/admin/admin_common.php:207` solo vale para el alta.
   - Solo `admin` llega a escribir: no hay escalada de privilegios.
 
