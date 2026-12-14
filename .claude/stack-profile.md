@@ -1,9 +1,9 @@
 ---
 status: proposed      # proposed | approved
 exposure: internal    # public (indexable, se propone SEO) | internal | unknown
-fingerprint: 877337610  # salida de: bash scripts/detect-stack --fingerprint
+fingerprint: 207586731  # salida de: bash scripts/detect-stack --fingerprint
 mode: migration       # normal | migration (stack destino de docs/stack.md)
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 # Perfil de stack y skills
@@ -20,9 +20,10 @@ updated: 2026-12-11
 > skills y las 6 herramientas (dependabot, AUDIT_CMD, cargo-deny, gitleaks,
 > zizmor, archify); las casillas las marcó el leader a su pedido.
 >
-> La instalación se hace al cerrar `migracion-preparacion`, no mientras se
-> implementa. La huella cambiará cuando existan `api/Cargo.toml` y
-> `web/package.json`: al cerrar se recalcula aquí.
+> **Fase 2 (2026-12-13):** las 12 skills quedaron instaladas con `skills-lock`
+> (ver «Instaladas») y dependabot y `AUDIT_CMD` aplicados. Pendientes de
+> aplicar: cargo-deny, gitleaks, zizmor (pasos de CI) y archify (revisión del
+> commit a instalar). Huella recalculada con `api/` y `web/` ya creados.
 
 ## Stack detectado
 
@@ -149,6 +150,18 @@ Dokploy MCP puede desplegar y borrar: solo con aprobación humana de cada despli
 
 | Skill | Tecnología | Revisión | Fecha |
 |---|---|---|---|
+| `react-router` | TanStack Router | `ec04b1f` | 2026-12-13 |
+| `router-query` | TanStack Router + Query | `ec04b1f` | 2026-12-13 |
+| `rust-best-practices` | Rust | `02e1fc5` | 2026-12-13 |
+| `rust-async-patterns` | Rust async (Tokio) | `31c8c6b` | 2026-12-13 |
+| `frontend-design` | diseño visual (construir) | `c82f95b` | 2026-12-13 |
+| `web-design-guidelines` | diseño visual (revisar) | `18e8440` | 2026-12-13 |
+| `vercel-react-best-practices` | frontend (React 19) | `18e8440` | 2026-12-13 |
+| `api-design-principles` | backend y API | `31c8c6b` | 2026-12-13 |
+| `supabase-postgres-best-practices` | base de datos (PostgreSQL) | `c9be0e9` | 2026-12-13 |
+| `vitest` | pruebas (web) | `4d26183` | 2026-12-13 |
+| `docker-build-strategies` | deploy (Docker) | `8dda034` | 2026-12-13 |
+| `github-actions-hardening` | seguridad (CI) | `661f6a7` | 2026-12-13 |
 
 ## Rechazadas
 

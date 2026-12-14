@@ -1,0 +1,31 @@
+# Dependabot: PRs de seguridad y de versiones (aprobado en .claude/stack-profile.md).
+# Solo cubre el código nuevo. legacy/ son submódulos de solo lectura: sus
+# dependencias se actualizan en los repos originales de Bitácora y Planificador.
+# Cuando exista el Dockerfile de la imagen única, añadir el ecosistema "docker".
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      cargo-menores:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm" # pnpm: lee pnpm-lock.yaml de la raíz del workspace
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      web-menores:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      acciones:
+        patterns: ["*"]
