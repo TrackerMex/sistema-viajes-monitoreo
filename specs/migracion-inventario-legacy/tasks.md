@@ -41,9 +41,9 @@ tags: [harness, spec]
 
 ## R2 — Un sha256 distinto al de la tabla hace fallar la prueba y nombra el archivo
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — La clase de cada archivo es coherente: `endpoint`, `biblioteca`, `sin-uso` o `consola`
 
@@ -125,9 +125,9 @@ tags: [harness, spec]
 
 ## R16 — El script no admite otro destino; una opción desconocida sale con 1 sin llamar a `docker`
 
-- [ ] (1) Escribir test que falla para R16
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R16
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R17 — Casos mínimos por endpoint de lectura (y por login), una fotografía por caso
 

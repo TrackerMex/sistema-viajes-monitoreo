@@ -9,7 +9,7 @@ tags: [harness, spec]
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
 | R1 | `api/tests/legacy_inventario.rs::r1_los_archivos_php_de_legacy_son_los_de_la_tabla_archivos`, `::r1_un_archivo_que_falta_y_una_fila_sin_archivo_se_nombran` | `a04e6c7` feat(migracion-inventario-legacy): archivos PHP de legacy en el inventario (R1) |
-| R2 | pendiente | pendiente |
+| R2 | `api/tests/legacy_inventario.rs::r2_la_huella_de_cada_archivo_es_la_de_la_tabla`, `::r2_un_archivo_que_cambio_se_nombra` | `fd3c9de` feat(migracion-inventario-legacy): huella sha256 de cada archivo PHP (R2) |
 | R3 | pendiente | pendiente |
 | R4 | pendiente | pendiente |
 | R5 | pendiente | pendiente |
@@ -23,7 +23,7 @@ tags: [harness, spec]
 | R13 | pendiente | pendiente |
 | R14 | pendiente | pendiente |
 | R15 | pendiente | pendiente |
-| R16 | pendiente | pendiente |
+| R16 | `api/tests/legacy_grabacion.rs::r16_una_opcion_desconocida_sale_con_1_y_muestra_el_uso_sin_llamar_a_docker`, `::r16_no_usa_variables_de_conexion_y_solo_nombra_compose_fixtures` | `b7e1d5b` feat(migracion-inventario-legacy): grabar-fixtures solo graba contra su propia base (R16) |
 | R17 | pendiente | pendiente |
 | R18 | pendiente | pendiente |
 | R19 | pendiente | pendiente |

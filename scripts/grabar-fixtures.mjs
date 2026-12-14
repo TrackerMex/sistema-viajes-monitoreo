@@ -49,16 +49,113 @@ const CREDENCIALES_EXTRA = {
   "clave-incorrecta": { correo: "admin@bitacora.local", clave: "no-es-la-clave" },
   "usuario-inactivo": { correo: "inactivo@bitacora.local", clave: "lector123" },
 };
-// ── Respuesta ───────────────────────────────────────────────────────────
+const HORA_PHP = new Set(["expires_at", "exp", "iat", "nbf"]);
+const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 
-/** El cuerpo de una respuesta cruda: JSON interpretado o texto. */
-export function normalizar(respuesta) {
+// ── Normalización (R19): función pura ──────────────────────────────────
+
+/** Pasos de una ruta JSON (`$.a[*].b`, `$.a[0]`): claves, índices o `*`. */
+function pasos(ruta) {
+  if (!ruta.startsWith("$")) throw new Error(`ruta JSON inválida: ${ruta}`);
+  const resto = ruta.slice(1);
+  const patron = /\.([A-Za-z0-9_]+)|\[(\*|\d+)\]/gy;
+  const lista = [];
+  let m;
+  while (patron.lastIndex < resto.length && (m = patron.exec(resto))) {
+    lista.push(m[1] !== undefined ? m[1] : m[2] === "*" ? "*" : Number(m[2]));
+  }
+  if (patron.lastIndex !== resto.length && resto.length > 0) {
+    throw new Error(`ruta JSON inválida: ${ruta}`);
+  }
+  return lista;
+}
+
+function rutaHija(ruta, paso) {
+  return typeof paso === "number" ? `${ruta}[${paso}]` : `${ruta}.${paso}`;
+}
+
+/** Aplica `cambiar(valor) → valor` en cada ruta concreta que coincide. */
+function enRuta(valor, lista, ruta, cambiar, rutas) {
+  if (lista.length === 0) {
+    rutas.push(ruta);
+    return cambiar(valor);
+  }
+  const [paso, ...resto] = lista;
+  if (paso === "*") {
+    if (!Array.isArray(valor)) return valor;
+    return valor.map((v, i) => enRuta(v, resto, `${ruta}[${i}]`, cambiar, rutas));
+  }
+  if (typeof paso === "number") {
+    if (!Array.isArray(valor) || paso >= valor.length) return valor;
+    const copia = [...valor];
+    copia[paso] = enRuta(valor[paso], resto, `${ruta}[${paso}]`, cambiar, rutas);
+    return copia;
+  }
+  if (valor === null || typeof valor !== "object" || Array.isArray(valor) || !(paso in valor)) {
+    return valor;
+  }
+  return { ...valor, [paso]: enRuta(valor[paso], resto, rutaHija(ruta, paso), cambiar, rutas) };
+}
+
+function quitarTokens(texto) {
+  return texto.replace(JWT, "<token>");
+}
+
+function recorrer(valor, ruta, notas) {
+  if (typeof valor === "string") {
+    const limpio = quitarTokens(valor);
+    if (limpio !== valor) notas.push({ ruta, regla: "token" });
+    return limpio;
+  }
+  if (Array.isArray(valor)) return valor.map((v, i) => recorrer(v, `${ruta}[${i}]`, notas));
+  if (valor !== null && typeof valor === "object") {
+    const salida = {};
+    for (const [clave, hijo] of Object.entries(valor)) {
+      const rutaClave = rutaHija(ruta, clave);
+      if (HORA_PHP.has(clave) && (typeof hijo === "number" || typeof hijo === "string")) {
+        salida[clave] = "<hora-php>";
+        notas.push({ ruta: rutaClave, regla: "hora-php" });
+      } else {
+        salida[clave] = recorrer(hijo, rutaClave, notas);
+      }
+    }
+    return salida;
+  }
+  return valor;
+}
+
+/**
+ * Normaliza una respuesta cruda `{estado, tipo_contenido, cors, texto}` con
+ * las reglas cerradas de R19: BOM, JWT, hora de PHP y lo declarado en
+ * casos.json (`[{ruta, motivo}]`). Devuelve la respuesta como se guarda y
+ * la lista de reemplazos `[{ruta, regla[, motivo]}]`.
+ */
+export function normalizar(respuesta, declaradas = []) {
+  const notas = [];
+  let texto = respuesta.texto ?? "";
+  if (texto.startsWith("\uFEFF")) {
+    texto = texto.slice(1);
+    notas.push({ ruta: "$", regla: "bom" });
+  }
   let cuerpo = null;
   let cuerpoTexto = null;
   try {
-    cuerpo = JSON.parse(respuesta.texto);
+    cuerpo = texto.trim() === "" ? null : JSON.parse(texto);
+    if (cuerpo === null) cuerpoTexto = texto;
   } catch {
-    cuerpoTexto = respuesta.texto;
+    cuerpoTexto = texto;
+  }
+  if (cuerpo !== null) {
+    cuerpo = recorrer(cuerpo, "$", notas);
+    for (const { ruta, motivo } of declaradas) {
+      const rutas = [];
+      cuerpo = enRuta(cuerpo, pasos(ruta), "$", () => "<normalizado>", rutas);
+      for (const concreta of rutas) notas.push({ ruta: concreta, regla: "declarada", motivo });
+    }
+  } else {
+    const limpio = quitarTokens(cuerpoTexto);
+    if (limpio !== cuerpoTexto) notas.push({ ruta: "$", regla: "token" });
+    cuerpoTexto = limpio;
   }
   return {
     respuesta: {
@@ -68,7 +165,7 @@ export function normalizar(respuesta) {
       cuerpo,
       cuerpo_texto: cuerpoTexto,
     },
-    normalizado: [],
+    normalizado: notas,
   };
 }
 
@@ -268,7 +365,7 @@ async function grabarCaso(endpoint, caso, contexto) {
     cuerpo,
     token,
   });
-  const { respuesta } = normalizar(cruda);
+  const { respuesta, normalizado } = normalizar(cruda, caso.normalizar ?? []);
   return {
     endpoint: endpoint.id,
     caso: caso.caso,
@@ -280,6 +377,7 @@ async function grabarCaso(endpoint, caso, contexto) {
       usuario,
     },
     respuesta,
+    normalizado,
   };
 }
 
@@ -333,7 +431,7 @@ function opciones(argumentos) {
 async function principal(argumentos) {
   if (argumentos[0] === "normalizar") {
     const entrada = JSON.parse(readFileSync(0, "utf8"));
-    const resultado = normalizar(entrada.respuesta);
+    const resultado = normalizar(entrada.respuesta, entrada.normalizar ?? []);
     process.stdout.write(`${JSON.stringify(resultado, null, 2)}\n`);
     return 0;
   }

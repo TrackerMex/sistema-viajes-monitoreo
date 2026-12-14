@@ -226,3 +226,121 @@ fn r16_no_usa_variables_de_conexion_y_solo_nombra_compose_fixtures() {
     );
     assert_ne!(salida.status.code(), Some(0));
 }
+
+// ── R19: normalización cerrada y anotada ────────────────────────────────
+
+fn normalizar(entrada: &serde_json::Value) -> serde_json::Value {
+    use std::io::Write;
+    let mut hijo = Command::new("bash")
+        .arg(script())
+        .arg("normalizar")
+        .current_dir(raiz())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    hijo.stdin
+        .take()
+        .unwrap()
+        .write_all(entrada.to_string().as_bytes())
+        .unwrap();
+    let salida = hijo.wait_with_output().unwrap();
+    assert!(
+        salida.status.success(),
+        "normalizar falló: {}",
+        texto(&salida.stderr)
+    );
+    serde_json::from_slice(&salida.stdout).unwrap()
+}
+
+#[test]
+fn r19_quita_el_bom_y_reemplaza_jwt_hora_de_php_y_lo_declarado() {
+    // Un JWT con la forma de los del PHP (no firmado con ningún secreto real).
+    // Armado por partes: el código no lleva un JWT literal.
+    let jwt = [
+        "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9",
+        "eyJzdWIiOjF9",
+        "c2luLWZpcm1hLXJlYWw",
+    ]
+    .join(".");
+    let cuerpo = serde_json::json!({
+        "ok": true,
+        "token": jwt,
+        "expires_at": 1_797_040_800,
+        "user": { "email": "admin@bitacora.local", "nota": format!("Bearer {jwt}") },
+        "data": [{ "id": 1, "generado": "a" }, { "id": 2, "generado": "b" }],
+        "creado": "2026-12-11 12:00:00"
+    });
+    let entrada = serde_json::json!({
+        "respuesta": {
+            "estado": 200,
+            "tipo_contenido": "application/json; charset=utf-8",
+            "cors": null,
+            "texto": format!("\u{FEFF}{cuerpo}")
+        },
+        "normalizar": [{ "ruta": "$.data[*].generado", "motivo": "valor al azar del PHP" }]
+    });
+    let salida = normalizar(&entrada);
+    let respuesta = &salida["respuesta"];
+    assert_eq!(respuesta["estado"], 200);
+    assert_eq!(respuesta["cuerpo_texto"], serde_json::Value::Null);
+    let cuerpo = &respuesta["cuerpo"];
+    assert_eq!(cuerpo["token"], "<token>");
+    assert_eq!(cuerpo["user"]["nota"], "Bearer <token>");
+    assert_eq!(cuerpo["expires_at"], "<hora-php>");
+    assert_eq!(cuerpo["data"][0]["generado"], "<normalizado>");
+    assert_eq!(cuerpo["data"][1]["generado"], "<normalizado>");
+    // Lo que sale de MariaDB no se toca (R19: su reloj está fijo).
+    assert_eq!(cuerpo["creado"], "2026-12-11 12:00:00");
+    assert_eq!(cuerpo["data"][1]["id"], 2);
+    assert!(!salida.to_string().contains(&jwt), "quedó el JWT: {salida}");
+    let notas: Vec<(String, String)> = salida["normalizado"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| {
+            (
+                n["ruta"].as_str().unwrap().to_owned(),
+                n["regla"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    for esperada in [
+        ("$", "bom"),
+        ("$.token", "token"),
+        ("$.user.nota", "token"),
+        ("$.expires_at", "hora-php"),
+        ("$.data[0].generado", "declarada"),
+        ("$.data[1].generado", "declarada"),
+    ] {
+        assert!(
+            notas
+                .iter()
+                .any(|(r, g)| r == esperada.0 && g == esperada.1),
+            "falta {esperada:?} en {notas:?}"
+        );
+    }
+    assert_eq!(notas.len(), 6, "{notas:?}");
+}
+
+#[test]
+fn r19_una_respuesta_que_no_es_json_queda_como_texto_sin_tokens() {
+    let jwt = ["eyJ0eXAiOiJKV1QifQ", "eyJzdWIiOjJ9", "b3RyYS1maXJtYQ"].join(".");
+    let entrada = serde_json::json!({
+        "respuesta": {
+            "estado": 200,
+            "tipo_contenido": "text/html; charset=UTF-8",
+            "cors": "*",
+            "texto": format!("<p>sesión {jwt}</p>")
+        }
+    });
+    let salida = normalizar(&entrada);
+    assert_eq!(salida["respuesta"]["cuerpo"], serde_json::Value::Null);
+    assert_eq!(salida["respuesta"]["cuerpo_texto"], "<p>sesión <token></p>");
+    assert_eq!(salida["respuesta"]["cors"], "*");
+    assert_eq!(
+        salida["normalizado"],
+        serde_json::json!([{ "ruta": "$", "regla": "token" }])
+    );
+}
