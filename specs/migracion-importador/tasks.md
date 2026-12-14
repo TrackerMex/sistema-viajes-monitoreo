@@ -31,21 +31,21 @@ tags: [harness, spec]
 
 ## R1 — `tracker-api importar <modo>` corre sin abrir el servidor y sale con 0
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R2 — Variable faltante o inválida, o uso incorrecto: código 1 sin conectarse
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — Error de conexión o de consulta: código 1, revierte, sin contraseñas
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — Origen de solo lectura: basta `SELECT` y MariaDB queda igual
 
@@ -169,9 +169,9 @@ tags: [harness, spec]
 
 ## R24 — Otra corrida en curso: código 4 sin cambios
 
-- [ ] (1) Escribir test que falla para R24
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R24
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R25 — Volumen sintético determinista e importable
 
