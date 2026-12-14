@@ -1,15 +1,150 @@
-veredicto: rechazado
+veredicto: aprobado
 
 # review: migracion-esquema-produccion
 
-Fecha: 2026-12-14 14:40
-Veredicto: RECHAZADO
+Fecha: 2026-12-14 14:45 (revisión 2). La revisión 1 fue a las 14:40, en `89fe97b`.
+Veredicto: APROBADO (revisión 2). La revisión 1 rechazó.
 
-Versión revisada: rama `feat/migracion-esquema-produccion` en `9e1cd58`. Incluye los commits del
-implementer `1afdc38`..`b0858a8` y los del leader `bfd93dd` (riesgo aceptado de R10) y `9e1cd58`
-(solo `progress/current.md`). Base: `main` = `37bf164`.
+## Revisión 2
 
-## Resumen
+Versión revisada: `379cdd7`. Sobre la revisión 1 (`89fe97b`), añade estos commits:
+
+- `9fd7a28` (leader): las excepciones de R5 en `migration_map`, aceptadas en design.md;
+- `ac92aa9`: la prueba de R10 con una cadena `CASCADE` de dos niveles;
+- `878c1d2`: la trazabilidad de R10;
+- `bdff21c`: las observaciones 3, 4 y 5;
+- `379cdd7`: el informe, con la sección «Corrección tras la revisión 1».
+
+`git diff 89fe97b..379cdd7` no toca `api/src`, migraciones, scripts, compose, workflows ni
+manifiestos. Son 7 archivos: 2 de pruebas, `init.config.sh`, `db/migrations/README.md` y 3 de
+spec y progreso.
+
+### Corrección 1 (R10 a cualquier profundidad): resuelta
+
+- **La prueba nueva:**
+  `importador_produccion.rs::r10_la_omision_sigue_la_cadena_cascade_a_cualquier_profundidad`.
+  - En el PostgreSQL de la prueba pasa a `CASCADE` `fk_viajes_cliente` y `fk_unidades_cliente`.
+  - La cadena es: viaje 9 huérfano → tramo 90 (primer nivel) → incidencia 70, que apunta al
+    viaje válido 1 y solo se alcanza por el tramo (segundo nivel).
+  - En `completo` y en `incremental` comprueba:
+    - las 4 omisiones exactas, con tabla, columna, clave y FK;
+    - 0 problemas;
+    - que todas las huellas cuadran;
+    - que ninguna de las 4 filas está en PostgreSQL;
+    - que `viajes` tiene 2 filas.
+
+  Es lo que pedía la corrección.
+- **Verde sin mutar:** las 3 pruebas de R10 pasan.
+- **Con mi mutación de `mod.rs:563`** (`&mut Omitidas::new()` en vez de `&mut pendientes`):
+  - la prueba nueva **FALLA** con código 1, «SQLSTATE 23503, restricción
+    fk_viaje_incidencias_tramo». El reporte solo omite unidades, viaje_tramos y viajes: la
+    incidencia 70 se escapa;
+  - las otras 2 de R10 y `importador_datos::r13` siguen en verde, como en la revisión 1. La
+    prueba nueva es la que cierra el hueco.
+- **Con el filtro anulado** (`mod.rs:584`, `if !omitida || true`): la prueba nueva **FALLA**
+  con código 2, «viajes.unidad_id depende_de_omitida» (`fk_viajes_unidad`, `{"id":"9"}`). Así
+  queda cubierta también la observación 7.
+- **Restauración:** restauré las dos mutaciones con `git checkout`. Los sha256 de los 8
+  `api/src/importador/*.rs`, las 2 pruebas y los fixtures de producción coinciden con los de
+  antes de mutar.
+- **TDD:** `ac92aa9` es un commit `test(...)(R10)` sin código, y el rojo se declara con la
+  mutación (informe, «Corrección tras la revisión 1»). Es el mismo criterio que se aceptó para
+  R3, R13 y R14.
+- **Trazabilidad:** la fila R10 suma la prueba y `ac92aa9` (`878c1d2`), y
+  `scripts/validate-feature-gates migracion-esquema-produccion done` sale con 0.
+
+### `bdff21c` no cambia comportamiento sin prueba
+
+- **`api/tests/produccion_volcado.rs`:** solo cambia la prueba de correos de R3, que ahora
+  revisa línea a línea y reporta `archivo:línea`. La detección no se debilita: `correos()` es
+  la misma y ningún correo ocupa más de una línea. Mutación: un correo de un dominio ajeno al
+  final de `produccion_sintetica.sql`.
+  - La prueba **FALLA** con «correos fuera de example.com y .local en:
+    api/tests/fixtures/importador/produccion_sintetica.sql:184».
+  - El mensaje no muestra el correo.
+  - Restaurado.
+- **`db/migrations/README.md`:** solo texto; nombra `db/dev/produccion/estructura.sql`.
+- **`init.config.sh`:** `FORMAT_EXCLUDE` suma `db/dev/produccion/estructura.sql`, un archivo
+  generado.
+  - Solo cambia lo que mira `scripts/format`; ninguna prueba ni otro script lee esa variable.
+  - El SQL no tiene formateador, así que el único efecto es que el aviso de `init.sh` baja de
+    «SQL (11)» a «SQL (10)».
+  - La comprobación de R2 sobre ese archivo sigue en `produccion_volcado` y pasa.
+- **`9fd7a28` (design.md):** añade la sección «Excepciones de R5 aceptadas», con el motivo que
+  di en la duda 2. La spec (`requirements.md`) no cambió.
+
+### Verificación independiente
+
+- **`./init.sh` completo sobre `379cdd7`:** código 0, «Todo verde».
+  - **189 pruebas de Rust pasan, 0 fallan y 4 quedan ignoradas.** `importador_produccion` pasa
+    de 9 a 10; los otros 17 binarios dan los mismos conteos que en la revisión 1.
+  - Vitest 5/5.
+  - oxlint y clippy limpios, formato al día y `tsc` sin errores.
+  - `cargo audit` sin vulnerabilidades.
+  - Avisos: no hay variables de entorno requeridas, la feature está en progreso, el grafo de
+    mapas está desactualizado (28 archivos) y quedan SQL (10) sin formateador.
+- **gitleaks 8.30.1**, descargado de nuevo; su sha256 coincide con `GITLEAKS_SHA256` de
+  `harness.yml` y lo borré al terminar.
+  - Corrí `gitleaks git --no-banner --config .gitleaks.toml --redact --exit-code 1 .`.
+  - Revisó 136 commits: «no leaks found», código 0.
+- **Regresiones en R1–R15:** ninguna. Todas las pruebas de la tabla de la revisión 1 siguen en
+  verde, y `api/src` no cambió desde la revisión 1.
+- **C10:** `bash scripts/format --check` sobre los 4 archivos tocados da «OK formato al día».
+- **Sin repetir:** la corrida real contra el volcado, por indicación del leader. Lo que cambió
+  son pruebas y documentos, y el código del importador es el mismo que importó producción con
+  código 0.
+
+### Observación 8: no bloquea
+
+La forma `--config 'env.X={value=…,force=true}'` solo aparece en la instrucción que me dio el
+leader y en `progress/explore_dump-bitacora-dev.md:438`, que ya advierte que no funciona.
+
+- No está en `AGENTS.md`, en `docs/` ni en ningún script, y `api/` no tiene un
+  `.cargo/config.toml` con `[env]` que haga falta forzar.
+- No afecta a lo entregado ni a la documentación de la feature.
+- Es una nota para las instrucciones del leader. Si se quiere dejar escrita la receta para
+  futuras corridas aisladas, basta con añadir `--config 'env.X="…"'` a la sección de la prueba
+  real en `explore_dump`, pero no es parte de esta feature.
+
+### Observaciones de la revisión 1 (estado)
+
+| Obs. | Estado |
+|---|---|
+| 1 (bloqueante) | Resuelta (`ac92aa9`, `878c1d2`) |
+| 2 | Resuelta: aceptada en design.md (`9fd7a28`) |
+| 3 | Resuelta: `FORMAT_EXCLUDE` (`bdff21c`) |
+| 4 | Resuelta y comprobada con una mutación (`bdff21c`) |
+| 5 | Resuelta (`bdff21c`) |
+| 6 | El implementer declara que corrió `legacy_grabacion -- --ignored` con 12.3.4 (4/4, sin diferencias en las fotografías). No lo reverifiqué; no bloquea |
+| 7 | Resuelta: cubierta por la prueba nueva y comprobada con una mutación |
+| 8 | No bloquea (ver arriba) |
+| 9 | Aceptada sin cambios |
+
+Nueva y menor, no bloquea: `api/tests/importador_produccion.rs:545` tiene 102 caracteres. Es un
+literal SQL que rustfmt no parte, viene de `381044f` (R12, revisión 1) y `scripts/format --check`
+lo da por bueno.
+
+### Checklists tras la revisión 2
+
+- **C2:** en orden; solo la feature 22 sigue `in_progress`.
+- **C4:** en orden. R10 ya prueba «a cualquier profundidad» y la mutación que sobrevivía ahora
+  falla.
+- **C5:** en orden; la traceability no tiene filas pendientes y los gates de `done` pasan.
+- **C3, C6, C7, C8, C9, C10 y C11:** igual que en la revisión 1, todos en orden. Este ciclo no
+  toca código de producción, dependencias, entradas externas ni interfaz.
+
+**Veredicto: APROBADO.** El leader puede pasar la feature a `done`.
+
+---
+
+Lo que sigue, desde «Revisión 1: resumen» hasta el final, es la revisión 1 (rechazada, `89fe97b`),
+y se conserva tal cual.
+
+Versión revisada en la revisión 1: rama `feat/migracion-esquema-produccion` en `9e1cd58`.
+Incluye los commits del implementer `1afdc38`..`b0858a8` y los del leader `bfd93dd` (riesgo
+aceptado de R10) y `9e1cd58` (solo `progress/current.md`). Base: `main` = `37bf164`.
+
+## Revisión 1: resumen
 
 - `./init.sh` completo: código 0, «Todo verde». Lo corrí dos veces, antes y después de las
   mutaciones; en las dos pasan 188 pruebas de Rust y 4 quedan ignoradas.
