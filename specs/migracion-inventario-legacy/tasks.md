@@ -47,21 +47,21 @@ tags: [harness, spec]
 
 ## R3 — La clase de cada archivo es coherente: `endpoint`, `biblioteca`, `sin-uso` o `consola`
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — Todo literal comparado con `$action`, `$accion` o `$tipo` está en un selector o justificado
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — El índice tiene ID únicos y bien formados, vocabularios cerrados y un detalle por fila
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — El detalle no deja campos vacíos, nombra tablas y columnas que existen y cita líneas reales
 

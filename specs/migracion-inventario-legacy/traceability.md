@@ -10,9 +10,9 @@ tags: [harness, spec]
 |---|---|---|
 | R1 | `api/tests/legacy_inventario.rs::r1_los_archivos_php_de_legacy_son_los_de_la_tabla_archivos`, `::r1_un_archivo_que_falta_y_una_fila_sin_archivo_se_nombran` | `a04e6c7` feat(migracion-inventario-legacy): archivos PHP de legacy en el inventario (R1) |
 | R2 | `api/tests/legacy_inventario.rs::r2_la_huella_de_cada_archivo_es_la_de_la_tabla`, `::r2_un_archivo_que_cambio_se_nombra` | `fd3c9de` feat(migracion-inventario-legacy): huella sha256 de cada archivo PHP (R2) |
-| R3 | pendiente | pendiente |
-| R4 | pendiente | pendiente |
-| R5 | pendiente | pendiente |
+| R3 | `api/tests/legacy_inventario.rs::r3_la_clase_de_cada_archivo_es_coherente`, `::r3_una_clase_incoherente_se_nombra` | `f7e1df5` feat(migracion-inventario-legacy): índice de los 84 endpoints y literales que no son selectores (R3, R4) |
+| R4 | `api/tests/legacy_inventario.rs::r4_cada_literal_de_un_selector_esta_en_el_indice_o_justificado`, `::r4_los_literales_se_detectan_en_comparaciones_arreglos_y_case` | `f7e1df5` feat(migracion-inventario-legacy): índice de los 84 endpoints y literales que no son selectores (R3, R4) |
+| R5 | `api/tests/legacy_inventario.rs::r5_cada_fila_del_indice_esta_completa_y_tiene_detalle`, `::r5_un_id_malo_un_valor_fuera_de_vocabulario_y_un_detalle_huerfano_se_nombran` | `77604cd` feat(migracion-inventario-legacy): índice en su vocabulario y una sección por endpoint (R5) |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
 | R8 | pendiente | pendiente |
