@@ -14,8 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use comun::maria::{self, BaseMaria};
 use comun::{
-    ColumnaMaria, ColumnaPg, columnas_maria, columnas_pg, foraneas_pg, indices_maria, indices_pg,
-    tablas_maria,
+    ColumnaMaria, ColumnaPg, LlaveForanea, columnas_maria, columnas_pg, foraneas_maria,
+    foraneas_pg, indices_maria, indices_pg, tablas_maria,
 };
 use sqlx::PgPool;
 use tracker_api::importador::catalogo::TABLAS;
@@ -26,6 +26,7 @@ struct Produccion {
     tablas: BTreeSet<String>,
     columnas: Vec<ColumnaMaria>,
     unicas: Vec<comun::Indice>,
+    foraneas: Vec<LlaveForanea>,
 }
 
 async fn produccion() -> Produccion {
@@ -46,10 +47,16 @@ async fn produccion() -> Produccion {
         .into_iter()
         .filter(|i| i.unico && tablas.contains(&i.tabla))
         .collect();
+    let foraneas = foraneas_maria(&mut conn)
+        .await
+        .into_iter()
+        .filter(|f| tablas.contains(&f.tabla) && tablas.contains(&f.referida))
+        .collect();
     Produccion {
         tablas,
         columnas,
         unicas,
+        foraneas,
     }
 }
 
@@ -652,5 +659,78 @@ async fn r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai(pool: PgPool)
             }
         }
     }
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+}
+
+// ── R8 ──────────────────────────────────────────────────────────────────
+
+/// Claves foráneas de PostgreSQL que producción no tiene, con su motivo. En
+/// el análisis (D) ninguna tiene huérfanas en producción.
+const FORANEAS_SOLO_EN_POSTGRES: &[(&str, &str)] = &[
+    (
+        "fk_unidades_operador",
+        "la pidió el leader en migracion-preparacion (db/migrations/README.md); en producción \
+         unidades.operador_id no tiene FK",
+    ),
+    (
+        "fk_directorio_monitoreo_cliente",
+        "viene de 01_schema.sql; en producción directorio_monitoreo.cliente_id es int con \
+         signo y no tiene FK",
+    ),
+];
+
+/// Una FK sin su nombre: tabla, columnas, tabla referida, sus columnas y
+/// `ON DELETE`. Algunas se llaman distinto en producción, y renombrarlas no
+/// cambia nada.
+fn sin_nombre(f: &LlaveForanea) -> (String, String, String, String, String) {
+    (
+        f.tabla.clone(),
+        f.columnas.clone(),
+        f.referida.clone(),
+        f.columnas_referidas.clone(),
+        f.al_borrar.clone(),
+    )
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_las_mismas_foraneas_que_produccion_con_su_on_delete(pool: PgPool) {
+    let produccion = produccion().await;
+    let en_produccion: BTreeSet<_> = produccion.foraneas.iter().map(sin_nombre).collect();
+    assert_eq!(
+        en_produccion.len(),
+        produccion.foraneas.len(),
+        "producción tiene dos FK iguales"
+    );
+
+    let de_pg: Vec<LlaveForanea> = foraneas_pg(&pool)
+        .await
+        .into_iter()
+        .filter(|f| produccion.tablas.contains(&f.tabla))
+        .collect();
+    for (nombre, _) in FORANEAS_SOLO_EN_POSTGRES {
+        assert!(
+            de_pg.iter().any(|f| f.nombre == *nombre),
+            "{nombre} ya no existe: sácala de la lista"
+        );
+    }
+    let en_pg: BTreeSet<_> = de_pg
+        .iter()
+        .filter(|f| {
+            !FORANEAS_SOLO_EN_POSTGRES
+                .iter()
+                .any(|(nombre, _)| *nombre == f.nombre)
+        })
+        .map(sin_nombre)
+        .collect();
+
+    let mut errores: Vec<String> = en_produccion
+        .difference(&en_pg)
+        .map(|f| format!("falta en PostgreSQL: {f:?}"))
+        .collect();
+    errores.extend(
+        en_pg
+            .difference(&en_produccion)
+            .map(|f| format!("producción no la tiene: {f:?}")),
+    );
     assert!(errores.is_empty(), "{}", errores.join("\n"));
 }

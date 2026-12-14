@@ -20,6 +20,9 @@
 --    operadores es parcial (WHERE activo): el nombre es único solo entre los
 --    activos (pregunta 3). De las dos únicas idénticas de tramos_catalogo
 --    (cliente_id, firma_ruta), PostgreSQL ya tiene una.
+-- 5. Claves foráneas de producción (R8), con su nombre y su ON DELETE (una FK
+--    sin cláusula en MariaDB es RESTRICT). unidades.cliente_id pasa de
+--    CASCADE a RESTRICT, como en producción.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -139,3 +142,35 @@ ALTER TABLE migration_map
         UNIQUE (source_system, source_entity, source_key, target_table);
 
 CREATE UNIQUE INDEX uk_cliente_nombre ON operadores (cliente_id, nombre) WHERE activo;
+
+-- ----------------------------------------------------------------------------
+-- 5. Claves foráneas (R8)
+-- ----------------------------------------------------------------------------
+ALTER TABLE viajes
+    ADD CONSTRAINT fk_viajes_created_by
+        FOREIGN KEY (created_by_usuario_id) REFERENCES usuarios (id)
+        ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE seguimiento_despacho
+    ADD CONSTRAINT fk_seguimiento_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE informes_guardados
+    ADD CONSTRAINT fk_informes_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    ADD CONSTRAINT fk_informes_created_by_usuario
+        FOREIGN KEY (created_by_usuario_id) REFERENCES usuarios (id)
+        ON DELETE SET NULL ON UPDATE RESTRICT;
+
+ALTER TABLE contactos
+    ADD CONSTRAINT fk_contactos_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE unidades
+    DROP CONSTRAINT fk_unidades_cliente,
+    ADD CONSTRAINT fk_unidades_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE;

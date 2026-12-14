@@ -167,12 +167,20 @@ const COLUMNAS_DE_PRODUCCION: &[(&str, &str)] = &[
     ("usuario_tabs", "created_at"),
 ];
 
-/// Claves foráneas que producción tiene y 01_schema.sql no (R4).
+/// Claves foráneas que producción tiene y 01_schema.sql no (R4, R8).
 const FORANEAS_DE_PRODUCCION: &[&str] = &[
     "fk_despachos_created_by",
     "fk_origen_destino_cliente",
     "fk_origen_destino_despacho",
+    "fk_contactos_cliente",
+    "fk_informes_cliente",
+    "fk_informes_created_by_usuario",
+    "fk_seguimiento_cliente",
+    "fk_viajes_created_by",
 ];
+
+/// Claves foráneas de 01_schema.sql cuyo `ON DELETE` sigue a producción (R8).
+const ON_DELETE_DE_PRODUCCION: &[(&str, &str)] = &[("fk_unidades_cliente", "RESTRICT")];
 
 /// Claves únicas que producción tiene y 01_schema.sql no (R4, R7).
 const UNICAS_DE_PRODUCCION: &[&str] = &[
@@ -294,7 +302,19 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r1_las_mismas_claves_foraneas_con_su_on_delete(pool: PgPool) {
-    let maria = foraneas_maria(&mut legacy().await).await;
+    let maria: BTreeSet<_> = foraneas_maria(&mut legacy().await)
+        .await
+        .into_iter()
+        .map(|mut f| {
+            if let Some((_, al_borrar)) = ON_DELETE_DE_PRODUCCION
+                .iter()
+                .find(|(nombre, _)| *nombre == f.nombre)
+            {
+                f.al_borrar = (*al_borrar).to_owned();
+            }
+            f
+        })
+        .collect();
     let pg: BTreeSet<_> = foraneas_pg(&pool)
         .await
         .into_iter()
