@@ -67,9 +67,9 @@ tags: [harness, spec]
 
 ## R7 — Las únicas de producción, con la de operador solo entre activos
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — Las FK de producción, con su `ON DELETE`
 

@@ -14,7 +14,7 @@ tags: [harness, spec]
 | R4 | `api/tests/produccion_esquema.rs::r4_las_columnas_de_produccion_existen_con_su_tipo_y_sus_restricciones` | `54b0a46` feat(migracion-esquema-produccion): las 7 columnas de producción y contactos.nombre NOT NULL (R4) |
 | R5 | `api/tests/produccion_esquema.rs::r5_ninguna_columna_es_mas_estrecha_que_en_produccion`, `::r5_la_regla_de_ancho_distingue_lo_que_cabe_de_lo_que_no` | `761a487` feat(migracion-esquema-produccion): ninguna columna más estrecha que en producción (R5) |
 | R6 | `api/tests/produccion_esquema.rs::r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default` | `936277e` feat(migracion-esquema-produccion): columnas que producción no tiene, NULL sin DEFAULT (R6) |
-| R7 | pendiente | pendiente |
+| R7 | `api/tests/produccion_esquema.rs::r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai` | `a76fec2` feat(migracion-esquema-produccion): las únicas de producción, la de operador solo entre activos (R7) |
 | R8 | pendiente | pendiente |
 | R9 | pendiente | pendiente |
 | R10 | pendiente | pendiente |
