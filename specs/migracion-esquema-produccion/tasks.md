@@ -115,6 +115,6 @@ tags: [harness, spec]
 
 ## R15 — `legacy-db` con `mariadb:12.3.4` en desarrollo y en el CI
 
-- [ ] (1) Escribir test que falla para R15
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R15
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
