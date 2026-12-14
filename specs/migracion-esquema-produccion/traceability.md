@@ -11,7 +11,7 @@ tags: [harness, spec]
 | R1 | `api/tests/produccion_volcado.rs::r1_solo_saca_create_table_y_alter_table_sin_valores_en_ninguna_salida`, `::r1_un_volcado_que_no_existe_termina_con_error_sin_crear_la_salida`, `::r1_un_volcado_sin_create_table_termina_con_error_sin_tocar_la_salida`, `::r1_una_salida_que_no_pasaria_r2_termina_con_error_sin_tocar_la_salida`, `::r1_una_opcion_desconocida_termina_con_error_y_muestra_el_uso` | `e780eca` feat(migracion-esquema-produccion): scripts/estructura-produccion saca solo la estructura del volcado (R1) |
 | R2 | `api/tests/produccion_volcado.rs::r2_la_estructura_solo_tiene_create_table_y_alter_table_sin_definer_ni_contadores`, `::r2_la_estructura_carga_en_mariadb_12_3_4_y_deja_sus_tablas_sin_filas` | `4e03423` feat(migracion-esquema-produccion): la estructura de producción versionada, sin filas (R2) |
 | R3 | `api/tests/produccion_volcado.rs::r3_ningun_archivo_versionado_trae_los_datos_de_un_volcado`, `::r3_los_fixtures_de_esta_feature_solo_usan_correos_de_example_com_o_local`; gitleaks en el CI (`.github/workflows/harness.yml`) | `5ed4c18` test(migracion-esquema-produccion): ningún archivo versionado trae datos de un volcado (R3) |
-| R4 | pendiente | pendiente |
+| R4 | `api/tests/produccion_esquema.rs::r4_las_columnas_de_produccion_existen_con_su_tipo_y_sus_restricciones` | `54b0a46` feat(migracion-esquema-produccion): las 7 columnas de producción y contactos.nombre NOT NULL (R4) |
 | R5 | pendiente | pendiente |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |

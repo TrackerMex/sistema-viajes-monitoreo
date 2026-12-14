@@ -49,9 +49,9 @@ tags: [harness, spec]
 
 ## R4 — Las 7 columnas de producción, con sus FK y su única, y `contactos.nombre NOT NULL`
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — Ninguna columna de PostgreSQL más estrecha que en producción; `direccion` a `text`
 
