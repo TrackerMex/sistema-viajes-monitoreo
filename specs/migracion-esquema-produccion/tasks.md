@@ -55,9 +55,9 @@ tags: [harness, spec]
 
 ## R5 — Ninguna columna de PostgreSQL más estrecha que en producción; `direccion` a `text`
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — Las columnas que producción no tiene: NULL sin `DEFAULT`
 
