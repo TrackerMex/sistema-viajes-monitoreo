@@ -106,10 +106,8 @@ El inventario de los endpoints PHP, con sus marcas y el detalle de cada uno, es
 | `cors-abierto` (43) | todos los endpoints de la Bitácora salvo `health.php` e `index.php`. El Planificador no manda `*` |
 
 El inventario anota además fallas sin marca propia, en «Otras fallas vistas al
-inventariar». Dos son Altas: las escrituras de `logistica` y
-`directorio_monitoreo` del Planificador no revisan el rol, y la raíz web del
-Planificador podría servir `logs/`, los archivos de entorno y `credentials/`
-(por confirmar en producción). El leader decide si pasan a la tabla de abajo.
+inventariar». Las cuatro Altas, confirmadas por el reviewer contra el código,
+pasaron a la tabla de abajo; las Medias y Bajas quedan solo en el inventario.
 
 ### Fallas encontradas en el PHP de producción (2026-12-14)
 
@@ -123,6 +121,10 @@ no deben copiarlas.
 |---|---|---|---|
 | Grave | `legacy/planificador/src/api/planificador.php:741-790` (`action=write`, `tipo=usuarios`) | Basta cualquier sesión del Planificador (también `lector` o un cliente). El rol sale del propio input y el `ON DUPLICATE KEY UPDATE` sobrescribe `role` y `activo`: cualquiera puede subirse a admin, crear usuarios con la contraseña que quiera o desactivar a otros, admins incluidos. Las contraseñas existentes no se pisan | Exigir rol `admin` en `handle_write_usuarios` (o en `handle_write` para ese tipo) y no aceptar `role` del input salvo para admin |
 | Alta | `legacy/bitacora/src/informe/obtener_informes.php:62-77` y `obtener_informe_detalle.php:34-50` | `informes_get_auth_user($conn, false)` deja pasar peticiones sin token, y el filtro por cliente solo se aplica si hay token: sin sesión devuelve los informes guardados de todos los clientes | Llamar con `$required = true` (401 sin token) |
+| Alta | `legacy/planificador/src/api/planificador.php:1071` (`action=write`, `tipo=logistica` y `tipo=directorio_monitoreo`) | `handle_write` no mira el rol: un `lector` escribe despachos, unidades y contactos, y con 0 o 2+ clientes el cliente sale de la fila y se crea si no existe | Exigir rol de escritura en `handle_write` y cotejar el cliente con `usuario_clientes` |
+| Alta (por confirmar en producción) | raíz web del Planificador (`legacy/planificador/dockerfile:33`, `.htaccess:2`, `src/config.php:41`) | El servidor publica todo el repo y `.htaccess` no niega `logs/` (donde PHP escribe su log), los archivos de entorno ni `credentials/` | Comprobar en producción si responden esas rutas; negarlas en `.htaccess` o sacar el repo del directorio público |
+| Alta (si comparten `JWT_SECRET`) | `legacy/bitacora/src/seguimiento/guardar_seguimiento.php:74` y `:446` | Un `editor` sobrescribe el seguimiento de otro cliente: no se coteja folio, unidad y fecha, y el upsert pisa la fila ajena y borra sus incidencias | Exigir rol de monitoreo y cotejar el despacho con los clientes del usuario |
+| Alta | `legacy/bitacora/src/informe/guardar_informe.php:31` y `src/index.html:17845` | XSS almacenado: el `titulo` del informe se guarda tal cual y la lista lo pinta con `innerHTML`; un usuario de un cliente ejecuta script en la sesión del admin que la abre | Escapar al pintar (`textContent`) y validar el título al guardar |
 | Baja | `legacy/planificador/src/api/test.php` | Responde sin sesión con el entorno, si hay clave API y credenciales configuradas, la longitud del ID de la hoja y los orígenes permitidos (no las claves) | Borrarlo de producción (ya se quitó en la rama `dev`) |
 
 ## Dependencias de legacy/

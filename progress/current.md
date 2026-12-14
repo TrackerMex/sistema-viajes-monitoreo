@@ -27,8 +27,8 @@ plan:
 estado: in_progress
 bloqueos: —
 spec_author: done (aprobada por el humano en el chat el 2026-12-14, con las recomendaciones; JWT_SECRET compartido: no se sabe)
-implementer: en curso → progress/impl_migracion-inventario-legacy.md
-reviewer: pendiente
+implementer: entregado (812d39c) → progress/impl_migracion-inventario-legacy.md; 2 desviaciones de TDD declaradas; 4 fallas Altas nuevas en legacy por verificar
+reviewer: en curso → progress/review_migracion-inventario-legacy.md
 seguridad: 3 fallas del PHP de producción en docs/security.md; el humano avisa a los dueños de los repos
 ```
 
