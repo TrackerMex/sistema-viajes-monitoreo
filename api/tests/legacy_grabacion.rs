@@ -138,14 +138,16 @@ fn r16_no_usa_variables_de_conexion_y_solo_nombra_compose_fixtures() {
     let docker = DockerFalso::nuevo("r16-variables");
     let salida_dir = Temporal::nueva("r16-salida");
     let otro = "produccion.example.com";
+    // Las URL van sin clave: la de DB_PASS basta para comprobar que el
+    // script no la usa, y gitleaks no ve una credencial donde no la hay.
     let variables = [
         (
             "LEGACY_DATABASE_URL",
-            "mysql://ajeno:ajena@produccion.example.com:3306/ajena",
+            "mysql://ajeno@produccion.example.com:3306/ajena",
         ),
         (
             "LEGACY_ADMIN_DATABASE_URL",
-            "mysql://ajeno:ajena@produccion.example.com:3306/ajena",
+            "mysql://ajeno@produccion.example.com:3306/ajena",
         ),
         ("DB_HOST", otro),
         ("DB_PORT", "3306"),
