@@ -191,6 +191,37 @@ impl AuditoresFalsos {
         comando.output().expect("no se pudo ejecutar bash")
     }
 
+    /// Un tar.gz como el de la release de gitleaks, con un `gitleaks` falso
+    /// que anota cómo lo llamaron y sale con FALLA_GITLEAKS. Devuelve la ruta
+    /// del archivo y su sha256.
+    fn release_de_gitleaks(&self) -> (String, String) {
+        let paquete = self.dir.join("paquete");
+        std::fs::create_dir_all(&paquete).unwrap();
+        escribir_ejecutable(
+            &paquete.join("gitleaks"),
+            "#!/usr/bin/env bash\n\
+             echo \"gitleaks $*\" >> \"$REGISTRO\"\n\
+             exit \"${FALLA_GITLEAKS:-0}\"\n",
+        );
+        let archivo = self.dir.join("gitleaks.tar.gz");
+        let tar = Command::new("tar")
+            .arg("-czf")
+            .arg(&archivo)
+            .arg("-C")
+            .arg(&paquete)
+            .arg("gitleaks")
+            .status()
+            .expect("no se pudo ejecutar tar");
+        assert!(tar.success());
+        let suma = Command::new("sha256sum")
+            .arg(&archivo)
+            .output()
+            .expect("no se pudo ejecutar sha256sum");
+        let suma = String::from_utf8(suma.stdout).unwrap();
+        let suma = suma.split_whitespace().next().unwrap().to_string();
+        (archivo.display().to_string(), suma)
+    }
+
     fn registro(&self) -> String {
         self.dir.join("registro").display().to_string()
     }
@@ -528,4 +559,97 @@ fn ci_la_cache_de_cargo_no_cuela_otra_version_de_cargo_audit_ni_de_cargo_deny() 
             falsos.llamadas()
         );
     }
+}
+
+const PASO_GITLEAKS: &str = "gitleaks (secretos en el historial de git)";
+
+#[test]
+fn ci_gitleaks_revisa_todo_el_historial_con_el_binario_verificado() {
+    let version = variable_del_workflow("GITLEAKS_VERSION");
+    let harness = job("harness");
+    let paso = run_del_paso(&harness, PASO_GITLEAKS);
+
+    let falsos = AuditoresFalsos::nuevos("ci-gitleaks-ok");
+    let (descarga, sha256) = falsos.release_de_gitleaks();
+    let salida = falsos.ejecutar_paso(
+        &paso,
+        &[("DESCARGA_FALSA", &descarga), ("GITLEAKS_SHA256", &sha256)],
+    );
+
+    assert!(salida.status.success(), "{salida:?}");
+    let llamadas = falsos.llamadas();
+    let release = format!(
+        "https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_linux_x64.tar.gz"
+    );
+    assert!(llamadas.contains(&release), "{llamadas}");
+    // `gitleaks git` recorre todos los commits que trae el checkout
+    // (fetch-depth: 0) y --redact no deja el secreto en el registro del CI.
+    let gitleaks = llamadas
+        .lines()
+        .find(|l| l.starts_with("gitleaks "))
+        .unwrap_or_else(|| panic!("no se ejecutó gitleaks: {llamadas}"));
+    for opcion in ["gitleaks git ", "--redact", "--exit-code 1"] {
+        assert!(gitleaks.contains(opcion), "{gitleaks}");
+    }
+    assert!(harness.contains("fetch-depth: 0"));
+}
+
+#[test]
+fn ci_gitleaks_no_ejecuta_un_binario_con_otro_sha256() {
+    let paso = run_del_paso(&job("harness"), PASO_GITLEAKS);
+
+    // La descarga falsa no es la release real: no tiene el sha256 fijado.
+    let falsos = AuditoresFalsos::nuevos("ci-gitleaks-sha256");
+    let (descarga, _) = falsos.release_de_gitleaks();
+    let salida = falsos.ejecutar_paso(&paso, &[("DESCARGA_FALSA", &descarga)]);
+
+    assert!(
+        !salida.status.success(),
+        "un binario con otro sha256 no pasa"
+    );
+    let llamadas = falsos.llamadas();
+    assert!(
+        !llamadas.lines().any(|l| l.starts_with("gitleaks ")),
+        "no debe ejecutarse: {llamadas}"
+    );
+}
+
+#[test]
+fn ci_gitleaks_bloquea_si_encuentra_un_secreto() {
+    let paso = run_del_paso(&job("harness"), PASO_GITLEAKS);
+
+    let falsos = AuditoresFalsos::nuevos("ci-gitleaks-secreto");
+    let (descarga, sha256) = falsos.release_de_gitleaks();
+    let salida = falsos.ejecutar_paso(
+        &paso,
+        &[
+            ("DESCARGA_FALSA", &descarga),
+            ("GITLEAKS_SHA256", &sha256),
+            ("FALLA_GITLEAKS", "1"),
+        ],
+    );
+
+    assert!(
+        !salida.status.success(),
+        "un secreto en el historial bloquea"
+    );
+}
+
+#[test]
+fn ci_gitleaks_fija_la_version_y_el_sha256_sin_la_accion_de_pago() {
+    let version = variable_del_workflow("GITLEAKS_VERSION");
+    assert!(es_version_exacta(&version), "{version}");
+    let sha256 = variable_del_workflow("GITLEAKS_SHA256");
+    assert!(
+        sha256.len() == 64 && sha256.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')),
+        "{sha256}"
+    );
+    // La acción oficial de gitleaks pide licencia de pago en organizaciones.
+    let texto = workflow();
+    assert!(
+        !texto
+            .lines()
+            .any(|l| l.trim_start().starts_with("uses:") && l.contains("gitleaks")),
+        "gitleaks se descarga de su release, no con una acción"
+    );
 }

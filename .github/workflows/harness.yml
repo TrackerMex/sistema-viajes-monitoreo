@@ -43,6 +43,12 @@ env:
   SQLX_OFFLINE: "true"
   CARGO_AUDIT_VERSION: "0.23.0"
   CARGO_DENY_VERSION: "0.22.3"
+  # gitleaks se baja de su release de GitHub (su acción pide licencia de pago
+  # en repos de organizaciones). El sha256 es el de linux_x64 en
+  # gitleaks_<versión>_checksums.txt de esa release: al subir la versión,
+  # se cambian los dos.
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 
 jobs:
   harness:
@@ -58,6 +64,19 @@ jobs:
           # legacy/ trae el seed de MariaDB y el PHP que cita la prueba de
           # paridad. checkout reescribe las URL SSH de .gitmodules a HTTPS.
           submodules: true
+
+      # ── Seguridad del repositorio ──────────────────────────────────
+      # Todo el historial (fetch-depth: 0), no solo el último commit: un
+      # secreto borrado en un commit posterior sigue en git. Solo se ejecuta
+      # el binario si su sha256 es el fijado; --redact no lo imprime.
+      - name: gitleaks (secretos en el historial de git)
+        run: |
+          archivo="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL --retry 3 -o "$archivo" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $archivo" | sha256sum --check --strict
+          tar -xzf "$archivo" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .
 
       # ── Runtime del stack ──────────────────────────────────────────
       - name: Rust (versión de api/rust-toolchain.toml)
