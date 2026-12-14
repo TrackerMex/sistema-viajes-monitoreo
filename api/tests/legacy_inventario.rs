@@ -773,3 +773,132 @@ fn r8_una_feature_inexistente_y_un_retiro_sin_motivo_se_nombran() {
     assert!(problemas[0].starts_with("GET bitacora:a.php: «Feature» = «inventada»"));
     assert!(problemas[1].starts_with("GET bitacora:b.php: es retiro-propuesto"));
 }
+
+// ── R9: una fila de «Integraciones» por servicio externo ────────────────
+
+/// Lo que legacy usa para hablar con un servicio externo: (archivo:línea,
+/// host o variable).
+fn servicios_de_legacy(inventario: &Inventario, php: &[ArchivoPhp]) -> Vec<(String, String)> {
+    let clases: std::collections::BTreeMap<&str, &str> = inventario
+        .archivos
+        .iter()
+        .map(|f| (f.archivo.as_str(), f.clase.as_str()))
+        .collect();
+    let mut servicios = Vec::new();
+    for archivo in php {
+        let clase = clases.get(archivo.ruta.as_str()).copied().unwrap_or("");
+        if clase != "endpoint" && clase != "biblioteca" {
+            continue;
+        }
+        let encontrados = legacy::hosts(&archivo.texto)
+            .into_iter()
+            .chain(legacy::variables_de_servicio(&archivo.texto));
+        for (linea, valor) in encontrados {
+            servicios.push((format!("{}:{linea}", archivo.ruta), valor));
+        }
+    }
+    for html in legacy::INDEX_HTML {
+        let Some(texto) = legacy::texto(html) else {
+            continue;
+        };
+        for (linea, host) in legacy::hosts_de_webhooks(&texto) {
+            servicios.push((format!("{html}:{linea}"), host));
+        }
+    }
+    servicios
+}
+
+fn problemas_r9(inventario: &Inventario, servicios: &[(String, String)]) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let nombrados: BTreeSet<String> = inventario
+        .integraciones
+        .iter()
+        .flat_map(|fila| {
+            inventario::partir(&inventario::limpiar(&fila.host_o_variable))
+                .into_iter()
+                .map(|v| v.split_whitespace().next().unwrap_or("").to_lowercase())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    for (cita, valor) in servicios {
+        if !nombrados.contains(&valor.to_lowercase()) {
+            problemas.push(format!(
+                "{cita}: «{valor}» no tiene fila en «Integraciones»"
+            ));
+        }
+    }
+    for fila in &inventario.integraciones {
+        let campos = [
+            ("Servicio", &fila.servicio),
+            ("Para qué", &fila.para_que),
+            ("Qué datos salen", &fila.datos),
+            ("Endpoints", &fila.endpoints),
+        ];
+        for (nombre, valor) in campos {
+            if valor.trim().is_empty() {
+                problemas.push(format!(
+                    "Integraciones, línea {}: «{nombre}» vacío",
+                    fila.linea
+                ));
+            }
+        }
+        let citas = legacy::citas(&fila.desde);
+        if citas.is_empty() {
+            problemas.push(format!(
+                "Integraciones, línea {}: «Desde» no cita archivo:línea",
+                fila.linea
+            ));
+        }
+        for (archivo, linea) in citas {
+            if !legacy::cita_valida(&archivo, linea) {
+                problemas.push(format!(
+                    "Integraciones, línea {}: cita {archivo}:{linea}, que no existe",
+                    fila.linea
+                ));
+            }
+        }
+    }
+    problemas.sort();
+    problemas.dedup();
+    problemas
+}
+
+#[test]
+fn r9_cada_servicio_externo_de_legacy_tiene_su_fila() {
+    let inventario = inventario::leer();
+    let servicios = servicios_de_legacy(&inventario, &legacy::archivos_php());
+    assert!(
+        !servicios.is_empty(),
+        "no se detectó ningún servicio externo"
+    );
+    sin_problemas("R9", &problemas_r9(&inventario, &servicios));
+}
+
+#[test]
+fn r9_un_servicio_sin_fila_y_una_fila_incompleta_se_nombran() {
+    let texto = "\
+## Integraciones
+
+| Servicio | Host o variable | Desde (archivo:línea) | Para qué | Qué datos salen | Endpoints |
+| --- | --- | --- | --- | --- | --- |
+| Sentry | `SENTRY_DSN` | `bitacora/config/sentry.php:1` | errores | trazas | todos |
+| Hoja | `docs.google.com` (descarga) | en algún lado |  | filas | uno |
+";
+    let servicios = vec![
+        ("bitacora/a.php:3".to_owned(), "SENTRY_DSN".to_owned()),
+        ("bitacora/a.php:4".to_owned(), "docs.google.com".to_owned()),
+        (
+            "bitacora/a.php:5".to_owned(),
+            "hook.us1.make.com".to_owned(),
+        ),
+    ];
+    let problemas = problemas_r9(&inventario::desde_texto(texto), &servicios);
+    assert_eq!(
+        problemas,
+        vec![
+            "Integraciones, línea 6: «Desde» no cita archivo:línea".to_owned(),
+            "Integraciones, línea 6: «Para qué» vacío".to_owned(),
+            "bitacora/a.php:5: «hook.us1.make.com» no tiene fila en «Integraciones»".to_owned(),
+        ]
+    );
+}

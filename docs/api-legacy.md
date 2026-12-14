@@ -220,7 +220,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/admin/cliente_usuario.php:39`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:**
   - Siempre deja el cliente activo (`bitacora/src/admin/cliente_usuario.php:30`).
@@ -239,7 +239,7 @@ planificador: 9589aa6
   - envoltura `{success, data}` con `data` = `[{id, nombre, slug, activo, total_unidades, total_usuarios, created_at}]`; los errores son `{success: false, message}`
   - orden: `data` por `ORDER BY c.nombre ASC` (`bitacora/src/admin/clientes.php:16`); los empates (nombres iguales) quedan sin orden
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/admin/clientes/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:** Ningún `index.html` de legacy llama a `src/admin/`: no hay pantalla de administración. `total_unidades` cuenta solo unidades activas. `total_usuarios` cuenta las filas de `usuario_clientes` del cliente, aunque el usuario esté inactivo.
 
@@ -262,7 +262,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/admin/clientes.php:59`; la actualización responde `"Cliente actualizado"` en `bitacora/src/admin/clientes.php:55`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:** El alta genera el `slug` del nombre y le agrega `-2`, `-3`… si ya existe (`get_or_create_cliente_admin`). Si ya hay un cliente con ese `nombre`, solo hace `UPDATE clientes SET activo` (`bitacora/src/admin/admin_common.php:128`). Renombrar con `id` no cambia el `slug`.
 
@@ -276,7 +276,7 @@ planificador: 9589aa6
   - envoltura `{success, data: {clientesActivos, usuariosActivos, unidadesActivas, despachosHoy, ultimosClientes, ultimosUsuarios}}`; los errores son `{success: false, message}`
   - orden: `ultimosClientes` y `ultimosUsuarios` por `ORDER BY created_at DESC, id DESC LIMIT 5` (`bitacora/src/admin/resumen.php:21`, `bitacora/src/admin/resumen.php:32`)
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/admin/resumen/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:**
   - No revisa el método: cualquier método con sesión de admin responde lo mismo. `OPTIONS` responde `200` sin cuerpo antes de validar la sesión.
@@ -293,7 +293,7 @@ planificador: 9589aa6
   - envoltura `{success, data}` con `data` = `[{id, email, nombre, role, activo, clientes: [nombre], tabs: [entero], created_at}]`; no devuelve `password_hash`; los errores son `{success: false, message}`
   - orden: `data` por `ORDER BY u.created_at DESC, u.id DESC` (`bitacora/src/admin/usuarios.php:17`); `clientes` de cada fila por `c.nombre` y `tabs` por `tab_index` (`GROUP_CONCAT … ORDER BY`)
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/admin/usuarios/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:** `clientes` se arma con `GROUP_CONCAT(… SEPARATOR ', ')` y luego `explode(', ')`. Un nombre de cliente con «, » se parte en dos, y la lista se corta en `group_concat_max_len` (1024 por defecto).
 
@@ -322,7 +322,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/admin/usuarios.php:68`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** ninguno
 - **Notas:**
   - `clienteIds` solo agrega vínculos con `INSERT IGNORE` (`bitacora/src/admin/usuarios.php:54`): no quita los clientes que ya tenía. No hay forma de desasignar un cliente desde `src/admin/`.
@@ -356,6 +356,7 @@ planificador: 9589aa6
   (armado desde `bitacora/src/api/actualizar_fecha_sheets.php:102`)
 - **Efectos laterales:**
   - `servicio externo: Google Apps Script`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:12692`
 - **Notas:**
   - Tipo `escritura` aunque no cambia MariaDB: su único efecto es mandar la fecha nueva de la unidad a la hoja de Google Sheets por Apps Script (`bitacora/src/api/actualizar_fecha_sheets.php:76`). No hay nada que fotografiar en paridad: sin `GOOGLE_APPS_SCRIPT_URL` solo responde `backup_skipped`.
@@ -376,7 +377,7 @@ planificador: 9589aa6
   - envoltura `{ok, total}`; errores `{ok: false, error}`
   - orden: no devuelve listas
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/api/viajes/POST_action-contar_solicitudes_edicion/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16525`
 - **Notas:**
   - Cuenta las solicitudes en `pendiente` y `en_revision` de todos los clientes (`bitacora/src/api/viajes.php:829`).
@@ -399,7 +400,7 @@ planificador: 9589aa6
   - envoltura `{ok, solicitudes, paginacion: {pagina, por_pagina, total, total_paginas}, resumen: {por_atender, atendidas}}`; cada solicitud `{id, despacho_id, cliente_id, estado, motivo, comentario_admin, created_at, reviewed_at, applied_at, solicitado_por, revisado_por, folio, tramo_numero, unidad, cliente, campos, tiene_conflicto}` y cada campo `{campo, label, valor_al_solicitar, valor_actual, valor_solicitado, valor_aplicado, conflicto}`; errores `{ok: false, error}`
   - orden: `solicitudes` con `grupo=pendientes`: `ORDER BY FIELD(s.estado, 'pendiente', 'en_revision'), s.created_at ASC`; con `grupo=atendidas`: `ORDER BY COALESCE(s.applied_at, s.reviewed_at, s.created_at) DESC`; ninguno desempata por `id`, así que los empates salen sin orden garantizado; `campos` sigue el orden de las claves de `campos_solicitados`
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/api/viajes/POST_action-listar_solicitudes_edicion/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17327`
 - **Notas:**
   - Mismas comprobaciones de sesión, `admin` y tabla que `contar_solicitudes_edicion` (`bitacora/src/api/viajes.php:819`).
@@ -428,7 +429,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:759`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17510`
 - **Notas:**
   - Todo en una transacción (`bitacora/src/api/viajes.php:560`) con `SELECT … FOR UPDATE` de la solicitud y del despacho.
@@ -456,7 +457,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:801`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17469`
 - **Notas:** Solo cambia solicitudes en `pendiente` o `en_revision` (`bitacora/src/api/viajes.php:787`); si no toca ninguna fila responde 409, también cuando el id no existe (`bitacora/src/api/viajes.php:798`).
 
@@ -499,7 +500,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:907`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:24200`
 - **Notas:**
   - `regla-de-oro`: `get_current_user_or_fail` solo rechaza `lector` (`bitacora/src/api/viajes.php:240`), así que `editor` crea incidencias de los tramos de sus clientes. La Bitácora le niega el login a `editor` (`bitacora/src/usuarios/login.php:248`): solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; el humano no lo sabe, queda por confirmar.
@@ -523,7 +524,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:961`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:24255`
 - **Notas:**
   - `regla-de-oro`: `editor` pasa (`bitacora/src/api/viajes.php:240`) y borra incidencias de sus clientes. Solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; el humano no lo sabe, queda por confirmar.
@@ -559,7 +560,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:991`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:23898`
 - **Notas:**
   - `regla-de-oro`: `editor` pasa (`bitacora/src/api/viajes.php:240`) y escribe `gps_*` de los tramos de sus clientes. Solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; el humano no lo sabe, queda por confirmar.
@@ -613,7 +614,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:1102`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:14546`, `bitacora/src/index.html:26020`, `bitacora/src/index.html:26186`, `bitacora/src/index.html:26255`
 - **Notas:**
   - `regla-de-oro`: `editor` pasa (`bitacora/src/api/viajes.php:240`) y escribe los `*_real`, `operador_monitoreo` y `estado` de los tramos de sus clientes (`bitacora/src/api/viajes.php:1023`). Solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; el humano no lo sabe, queda por confirmar. El del Planificador responde 403 si un no `admin` manda un real (`planificador/src/api/viajes.php:1661`), y además escribe los campos programados y de texto, que este no toca.
@@ -645,7 +646,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/api/viajes.php:1143`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:26019`
 - **Notas:**
   - Sin `regla-de-oro` porque `estado` no es una columna de monitoreo según la definición, pero `editor` también pasa (`bitacora/src/api/viajes.php:240`) y cierra tramos de sus clientes; solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; queda por confirmar.
@@ -664,7 +665,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data}` con `data` = `[{id, cliente_id, cliente, nombre, cargo, departamento, prioridad, telefonos: [texto], correos: [texto], acciones, observaciones}]`. `departamento` es la columna `area`; `prioridad` vacía sale `Normal`; `telefonos` y `correos` se parten por salto de línea, `,`, `;`, la barra vertical o `/`.
   - orden: `data` por `ORDER BY dm.nombre ASC` (`bitacora/src/contactos/obtener_directorio_monitoreo.php:65`); los empates quedan sin orden
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/contactos/obtener_directorio_monitoreo/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:11694`, `bitacora/src/index.html:11737`
 - **Notas:**
   - El filtro por cliente usa `informes_sql_clientes` (`bitacora/src/contactos/obtener_directorio_monitoreo.php:34`): `admin` ve todos, un no admin solo sus clientes de `usuario_clientes`, y uno sin clientes nada (`1 = 0`).
@@ -681,7 +682,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data, count}` con `data` = `[{estado, municipio, tel}]`. `estado` y `municipio` salen en mayúsculas, `tel` sin espacios, y se omiten las filas con los tres campos vacíos.
   - orden: `data` por `ORDER BY estado, municipio` (`bitacora/src/contactos/obtener_numeros_emergencia.php:57`); los empates quedan sin orden
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/contactos/obtener_numeros_emergencia/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:15643`, `bitacora/src/index.html:15657`
 - **Notas:**
   - **Inclusión dinámica.** La conexión no se incluye con `__DIR__ . '…'`. El archivo prueba cuatro rutas (`bitacora/src/contactos/obtener_numeros_emergencia.php:28` y siguientes) y hace `require_once $dbFile` con la primera que existe (`bitacora/src/contactos/obtener_numeros_emergencia.php:46`). En el repo solo existe la primera, `src/db/db.php`. Las rutas son fijas, no vienen de la petición, así que no hay inclusión de archivos arbitrarios.
@@ -879,6 +880,7 @@ planificador: 9589aa6
   - `DDL: CREATE TABLE IF NOT EXISTS import_plantillas_excel`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lotes`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lote_errores`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:9713`
 - **Notas:** Solo `admin`: `require_admin_user` (`bitacora/src/admin/admin_common.php:73`) se llama en `bitacora/src/importaciones/importar_viajes.php:776`, antes de leer la acción, y responde 401 (`bitacora/src/admin/admin_common.php:76`, `bitacora/src/admin/admin_common.php:97`) o 403 (`bitacora/src/admin/admin_common.php:100`); el rol sale de `usuarios` por el correo del token. Las cinco acciones comparten ese enrutador. El selector va en la URL en el frontend; el código también lo acepta en el cuerpo JSON si falta en la URL (`bitacora/src/importaciones/importar_viajes.php:781`), es decir, `#action=plantillas_listar` hace lo mismo. Con `GET`, todos los parámetros se leen de la URL (`bitacora/src/importaciones/importar_viajes.php:780`). `import_ensure_tables` corre en cada petición autenticada (`bitacora/src/importaciones/importar_viajes.php:777`); con `01_schema.sql` las tres tablas ya existen y no cambia nada. `Access-Control-Allow-Origin: *` lo envían el propio archivo (`bitacora/src/importaciones/importar_viajes.php:9`) y `bitacora/src/admin/admin_common.php:9`. `OPTIONS` responde 200 vacío antes de autenticar (`bitacora/src/importaciones/importar_viajes.php:31`).
 
@@ -907,6 +909,7 @@ planificador: 9589aa6
   - `DDL: CREATE TABLE IF NOT EXISTS import_plantillas_excel`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lotes`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lote_errores`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:10188`
 - **Notas:** Upsert por la llave única `(cliente_id, nombre)`: guardar con el mismo nombre reemplaza el mapeo, reactiva la plantilla y sobrescribe `created_by_usuario_id` con quien guardó último (`bitacora/src/importaciones/importar_viajes.php:826`). El frontend siempre manda `nombre` = `Plantilla principal` (`bitacora/src/index.html:10196`), así que en la práctica hay una plantilla por cliente. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
 
@@ -942,6 +945,7 @@ planificador: 9589aa6
   - `DDL: CREATE TABLE IF NOT EXISTS import_lotes`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lote_errores`
   - `servicio externo: Google Sheets`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:9845`
 - **Notas:** Arma la URL de exportación `https://docs.google.com/spreadsheets/d/<id>/export?format=xlsx` (`bitacora/src/importaciones/importar_viajes.php:851`) y la descarga con cURL siguiendo a mano las redirecciones, solo hacia hosts `https` de Google (`bitacora/src/importaciones/importar_viajes.php:286`, `bitacora/src/importaciones/importar_viajes.php:304`). No manda credenciales: solo funciona con Sheets compartidos como «Cualquier persona con el enlace». El frontend interpreta el `.xlsx` en el navegador y luego llama a `preview`. Sin fotografías: la respuesta depende de Google. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
 
@@ -986,6 +990,7 @@ planificador: 9589aa6
   - `DDL: CREATE TABLE IF NOT EXISTS import_plantillas_excel`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lotes`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lote_errores`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:10365`
 - **Notas:** Es `lectura-con-escritura`: sirve para consultar (valida las filas contra la base y detecta las ya importadas) pero cada llamada guarda un lote con estado `preview` y sus errores y avisos (`bitacora/src/importaciones/importar_viajes.php:888`, `bitacora/src/importaciones/importar_viajes.php:889`). Si se prefiere tratarlo como `escritura`, Fotografías pasa a `—` y el Ejemplo se arma desde `bitacora/src/importaciones/importar_viajes.php:891`. Una fila cuenta como ya importada si coincide cliente, folio, económico, `fecha_inicio` y `tramo_numero`, también si el viaje está en la papelera (`bitacora/src/importaciones/importar_viajes.php:495`). Consulta `INFORMATION_SCHEMA.COLUMNS` para saber si existe `viajes.eliminado_at` (`bitacora/src/importaciones/importar_viajes.php:96`). Las fechas y horas se interpretan con el reloj y la zona de PHP (UTC en la imagen sin `php.ini`) solo cuando llegan como serial de Excel o texto libre. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
 
@@ -1030,6 +1035,7 @@ planificador: 9589aa6
   - `DDL: CREATE TABLE IF NOT EXISTS import_plantillas_excel`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lotes`
   - `DDL: CREATE TABLE IF NOT EXISTS import_lote_errores`
+  - Sentry
 - **Lo llama:** `bitacora/src/index.html:10424`
 - **Notas:** Vuelve a validar las filas (no reutiliza el lote de `preview`), omite las ya importadas (`bitacora/src/importaciones/importar_viajes.php:894`) y en una transacción busca o crea la unidad, busca o crea el viaje (estado `planificado`, notas `Importado desde Excel`) y crea el tramo (estado `pendiente`); por cada tramo creado actualiza o agrega la ruta en `tramos_catalogo` (`bitacora/src/importaciones/importar_viajes.php:738`). Solo escribe columnas programadas de `viaje_tramos`, ninguna de monitoreo. Si la unidad ya existe, sobrescribe `placas`, `operador`, `telefonos` y `equipos` con los valores no vacíos del archivo y la reactiva (`activo = 1`) aunque se hubiera dado de baja (`bitacora/src/importaciones/importar_viajes.php:593`, `bitacora/src/importaciones/importar_viajes.php:600`). `plantilla_id` no se valida contra el cliente. Consulta `INFORMATION_SCHEMA.COLUMNS` y `INFORMATION_SCHEMA.TABLES` para decidir qué columnas escribe (`bitacora/src/importaciones/importar_viajes.php:96`, `bitacora/src/importaciones/importar_viajes.php:122`); con el esquema del escenario existen todas. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
 
@@ -1050,7 +1056,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/informe/eliminar_informe.php:75`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:18130`
 - **Notas:**
   - No revisa el rol: usa `informes_get_auth_user` (`bitacora/src/informe/eliminar_informe.php:22`) y no `informes_get_write_user`, que responde 403 a `lector` (`bitacora/src/informe/informe_auth.php:71`). Un `lector` borra informes.
@@ -1085,7 +1091,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/informe/guardar_informe.php:219`; la actualización responde en `bitacora/src/informe/guardar_informe.php:158`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16281`
 - **Notas:**
   - Filtro `ninguno`: el upsert solo busca y pisa informes del mismo `fecha_despacho`, `cliente_id` y `created_by_usuario_id` del usuario (`bitacora/src/informe/guardar_informe.php:74`), así que no pisa informes ajenos. Pero `cliente_id` sale del cuerpo (`bitacora/src/informe/guardar_informe.php:62`) sin revisar que sea un cliente del usuario: un usuario de un cliente guarda informes a nombre de otro.
@@ -1104,7 +1110,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data}`: `data` es la fila completa (`SELECT *`, `bitacora/src/informe/obtener_informe_detalle.php:36`) más `datos_informe_decoded` si `datos_informe` es JSON válido; en error, `data: null`
   - orden: no devuelve listas propias (las de `datos_informe_decoded` salen como se guardaron)
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/informe/obtener_informe_detalle/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17868`
 - **Notas:**
   - Filtro `parcial`. Sesión opcional: `informes_get_auth_user($conn, false)` (`bitacora/src/informe/obtener_informe_detalle.php:34`).
@@ -1124,7 +1130,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data, count}`; cada fila trae las columnas leídas con los contadores como enteros, más `datos_informe_decoded` si `datos_informe` es JSON válido
   - orden: `data` por `ORDER BY fecha_creacion DESC` con `LIMIT 100` (`bitacora/src/informe/obtener_informes.php:100`, `bitacora/src/informe/obtener_informes.php:101`); los empates de `fecha_creacion` quedan sin orden. No pagina: no hay `offset`.
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/informe/obtener_informes/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17650`
 - **Notas:**
   - Filtro `parcial`. Sesión opcional: `informes_get_auth_user($conn, false)` (`bitacora/src/informe/obtener_informes.php:62`).
@@ -1143,7 +1149,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data, no_leidas}` (`message` vacío si sale bien); en error, `{success, message}`. Cada elemento de `data` es `{id, cliente_id, cliente, creador, lote_fecha, total_viajes, viajes_nuevos, leida, fecha_viaje_desde, fecha_viaje_hasta, registrado_at}`
   - orden: `data` por `n.registrado_at DESC, n.id DESC`, máximo 30 y solo de los últimos 14 días; `no_leidas` cuenta toda la ventana
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/notificaciones/planificaciones/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16596`, `bitacora/src/index.html:16652`
 - **Notas:** Antes de listar, `notif_detectar_planificaciones` (`bitacora/src/notificaciones/planificaciones.php:65`) toma un candado `GET_LOCK('bitacora_notif_planificacion', 0)` (`bitacora/src/notificaciones/notificaciones_lib.php:57`). Si otra petición lo tiene, no detecta. Si no, busca viajes con `id` mayor que la línea base de `notificaciones_estado` (y que el último notificado menos 500), no borrados, de clientes activos y creados por un no `admin` o sin creador (`bitacora/src/notificaciones/notificaciones_lib.php:110`). Los agrupa por cliente, creador y día de registro y hace el upsert de `notificaciones` y el `INSERT` de `notificacion_viajes`. `registrado_at` resta 6 h a un `created_at` que viene adelantado más de 2 min. El `id = LAST_INSERT_ID(id)` del upsert no cambia el id. El `INSERT IGNORE` de la línea base no hace nada si `01_schema.sql` ya la dejó (`bitacora/docker/db/01_schema.sql:689`). `OPTIONS` responde 200 vacío sin sesión (preflight, `bitacora/src/notificaciones/planificaciones.php:19`), y cualquier otro método con sesión de `admin` responde 405.
 
@@ -1184,7 +1190,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/notificaciones/planificaciones.php:87`; cada elemento, desde `bitacora/src/notificaciones/notificaciones_lib.php:237`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17009`
 - **Notas:** Guarda en `notificacion_lecturas` cuántos viajes tenía el lote al leerlo (`bitacora/src/notificaciones/notificaciones_lib.php:287`). No vuelve a detectar planificaciones: solo el `GET` detecta. Una `accion` desconocida o ausente responde 400 «Acción no válida.».
 
@@ -1206,7 +1212,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/notificaciones/planificaciones.php:87`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16953`
 - **Notas:** Lo usa el aviso emergente para marcar las notificaciones que muestra. No detecta planificaciones.
 
@@ -1227,7 +1233,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/notificaciones/planificaciones.php:87`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16992`
 - **Notas:** Marca todas las notificaciones de la ventana de 14 días (`bitacora/src/notificaciones/notificaciones_lib.php:282`), no solo las 30 listadas. No detecta planificaciones.
 
@@ -1253,7 +1259,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/origen_destino/actualizar_origen_destino.php:150`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:12535`
 - **Notas:** Para un no `admin` exige un despacho de sus clientes con ese folio, económico y fecha (`bitacora/src/origen_destino/actualizar_origen_destino.php:80`), y el upsert usa esa misma llave `(folio, unidad, fecha_programada)` (`bitacora/docker/db/01_schema.sql:389`). La tabla no tiene `cliente_id`: si dos clientes comparten folio y económico el mismo día, comparten la fila. Un campo vacío sobrescribe el valor guardado con `""`. `origen`, `lugar_carga` y `destino` son datos programados; la feature decide si monitoreo conserva este ajuste o se vuelve una solicitud de edición. `db_column_exists_od` consulta `INFORMATION_SCHEMA.COLUMNS` (`despacho_origen_destino.lugar_carga`). `editor` solo llega con un token del Planificador si las dos apps comparten `JWT_SECRET`.
 
@@ -1267,7 +1273,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data, count}`; cada elemento de `data` es `{folio, unidad, fecha_programada, origen, lugar_carga, destino}`
   - orden: `data` por `fecha_programada DESC, unidad ASC` (el desempate entre folios del mismo día y unidad queda sin orden)
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/origen_destino/obtener_origen_destino/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:14066`
 - **Notas:** Para un no `admin` solo devuelve las filas con un despacho de sus clientes con el mismo folio, económico y fecha (`EXISTS`, `bitacora/src/origen_destino/obtener_origen_destino.php:45`); sin clientes, `1 = 0`. Las filas sin despacho que coincida solo las ve `admin`. No mira `despachos.eliminado_at`. No revisa el método. El frontend agrega `?_=<ms>`, que el PHP ignora. `db_column_exists_od` consulta `INFORMATION_SCHEMA.COLUMNS` (`bitacora/src/origen_destino/obtener_origen_destino.php:55`). `editor` solo llega con un token del Planificador si las dos apps comparten `JWT_SECRET`.
 
@@ -1291,7 +1297,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/seguimiento/actualizar_fecha_programada.php:141`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:12666`
 - **Notas:** El acceso se comprueba con `informes_sql_clientes` sobre `COALESCE(s.cliente_id, d.cliente_id)` (`bitacora/src/seguimiento/actualizar_fecha_programada.php:71`) y el `UPDATE` usa la misma llave única `(folio, unidad, fecha_programada)`, así que toca la fila comprobada. Un registro de otro cliente responde 500 «No se encontró el registro…», no 403. Solo cambia `seguimiento_despacho.fecha_programada`: no toca `despachos.fecha_programada`, y el frontend actualiza Google Sheets después con otro endpoint. `editor` es monitoreo en la Bitácora y su login lo rechaza: solo llega aquí con un token del Planificador si las dos apps comparten `JWT_SECRET`.
 
@@ -1336,7 +1342,7 @@ planificador: 9589aa6
   ```
 
   (armado desde `bitacora/src/seguimiento/guardar_seguimiento.php:528`)
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:14035`, `bitacora/src/index.html:14329`
 - **Notas:**
   - Regla de oro: `informes_get_write_user` solo rechaza `lector` (`bitacora/src/informe/informe_auth.php:73`), así que un `editor` escribe `operador_monitoreo`, `gps_*`, los `real_*`, `regreso_origen_real` y las incidencias de seguimiento. Solo alcanzable con un token del Planificador si las dos apps comparten `JWT_SECRET` en producción; el humano no lo sabe, queda por confirmar.
@@ -1358,7 +1364,7 @@ planificador: 9589aa6
   - envoltura `{success, message, data, count}`; cada elemento de `data` es una fila con las columnas leídas, más `tramo_numero` (0 sin despacho) e `incidencias` (texto `tipo | severidad | fecha | direccion` unido con `;;`, o `null`)
   - orden: `data` por `s.fecha_programada DESC, s.unidad ASC` (el desempate entre folios del mismo día y unidad queda sin orden); dentro de `incidencias`, sin orden (`GROUP_CONCAT` sin `ORDER BY`)
 - **Ejemplo:** `api/tests/fixtures/paridad/bitacora/src/seguimiento/obtener_seguimiento/GET/admin.json`
-- **Efectos laterales:** ninguno
+- **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:14038`, `bitacora/src/index.html:14261`
 - **Notas:** El filtro es `informes_sql_clientes` sobre `COALESCE(s.cliente_id, d_match.cliente_id)` (`bitacora/src/seguimiento/obtener_seguimiento.php:73`): un no `admin` sin clientes recibe `1 = 0`, y una fila sin cliente ni despacho solo la ve `admin`. `cliente_ids` y `despacho_ids` se suman con `AND` a ese filtro, así que no lo amplían. El frontend manda `cliente_ids` (o `0`) para los no `admin`, `despacho_ids` con los despachos cargados y `?_=<ms>`, que el PHP ignora. No revisa el método. `db_column_exists` consulta `INFORMATION_SCHEMA.COLUMNS` (`bitacora/src/seguimiento/obtener_seguimiento.php:98`). `editor` solo llega con un token del Planificador si las dos apps comparten `JWT_SECRET`.
 
@@ -2693,6 +2699,16 @@ planificador: 9589aa6
   - Es un borrado lógico (`activo = 0`, `planificador/src/api/viajes.php:4222`). No limpia `unidades.operador_id`, así que las unidades siguen apuntando al operador desactivado.
 
 ## Integraciones
+
+| Servicio | Host o variable | Desde (archivo:línea) | Para qué | Qué datos salen | Endpoints |
+| --- | --- | --- | --- | --- | --- |
+| Sentry | `SENTRY_DSN` | `bitacora/config/sentry.php:157`, `bitacora/config/sentry.php:164` | Reportar errores de PHP. La única llamada explícita es por una falla de conexión a la base (`bitacora/src/db/db.php:85`); además, el SDK captura los errores que nadie atrapa al iniciarse. `sentry_log` solo lo llama `Logger` (`bitacora/config/security.php:158`), en un archivo que nadie incluye | la excepción y su traza, el contexto filtrado por `sentry_filter_context` (quita claves con password, token, correo, teléfono, gps, lat…), `environment`, `release` y las etiquetas `app` y `runtime`. Sin datos personales (`send_default_pii` en `false`, `bitacora/config/sentry.php:169`) y sin cuerpo de la petición | `POST bitacora:src/usuarios/login.php`, `GET bitacora:src/usuarios/session.php` y todo endpoint de la Bitácora que incluye `config/environment.php` (directo, o por `src/db/db.php` o `src/auth/jwt.php`) |
+| Google Sheets API | `sheets.googleapis.com`, `GOOGLE_SHEETS_API_KEY`, `GOOGLE_SHEETS_SPREADSHEET_ID` | `bitacora/src/migracion/migrar_historico.php:161`, `bitacora/src/migracion/migrar_historico.php:174`, `bitacora/src/migracion/validar_paralelo.php:87`, `bitacora/src/migracion/validar_paralelo.php:95` | Leer la hoja histórica para migrarla a MariaDB y para comparar las dos en paralelo | en la URL: la clave de API (`?key=`), el ID de la hoja y el rango. Recibe las filas de la hoja | ninguno: son archivos `consola`, que bloquea `bitacora/src/migracion/.htaccess`. R9 no exige esta fila; la dejo para `migracion-corte` |
+| Google Apps Script (respaldo en Google Sheets) | `GOOGLE_APPS_SCRIPT_URL`, `GOOGLE_SHEETS_BACKUP_ENABLED` | `bitacora/src/api/actualizar_fecha_sheets.php:50`, `bitacora/src/api/actualizar_fecha_sheets.php:76` | Cambiar en la hoja de respaldo la fecha programada de una unidad cuando monitoreo la cambia en la Bitácora; `GOOGLE_SHEETS_BACKUP_ENABLED` (por defecto encendido, `bitacora/src/api/actualizar_fecha_sheets.php:42`) lo apaga | JSON por `POST` con `unidad`, `fechaActual` y `fechaNueva`; sin token ni credenciales; sigue hasta 5 redirecciones, espera 15 s | `POST bitacora:src/api/actualizar_fecha_sheets.php` |
+| Google Sheets | `docs.google.com` (sigue redirecciones solo a `*.google.com` y `*.googleusercontent.com` por `https`; en `bitacora/src/importaciones/importar_viajes.php:280` aparece escapado dentro de una regex, y `https?://([a-z0-9.-]+)` lo lee como host `docs`) | `bitacora/src/importaciones/importar_viajes.php:851`, `bitacora/src/importaciones/importar_viajes.php:316` | Descargar como `.xlsx` un Google Sheet compartido por enlace para importar su programación de viajes | El ID del Sheet (en la URL de exportación) y un User-Agent fijo; sin credenciales, cookies ni datos de la base | `POST bitacora:src/importaciones/importar_viajes.php?action=sheet_descargar` |
+| Google Sheets | `SPREADSHEET_ID` | `planificador/src/config.php:62` | ID de la hoja de cálculo del flujo anterior a la base de datos. Hoy ningún archivo de este grupo llama a Google: `sheets.php` responde 410 | Nada hacia Google. `test.php` publica la longitud del ID (`planificador/src/api/test.php:36`) | `GET planificador:src/api/test.php?action=read` |
+| Google (cuenta de servicio) | `GOOGLE_CREDENTIALS_PATH` | `planificador/src/config.php:64` | Ruta del JSON de credenciales de Google del flujo de Sheets; por defecto `credentials/google.json` en la raíz del repo | Nada hacia Google. `test.php` publica si el archivo existe (`planificador/src/api/test.php:37`) | `GET planificador:src/api/test.php?action=read` |
+| Make (webhook de incidencias) | `hook.us2.make.com` | `bitacora/src/index.html:10674`, `bitacora/src/index.html:10677` | Avisar de una incidencia de seguimiento: el navegador la manda a un escenario de Make al agregarla en la pestaña de seguimiento (`addIncidencia`, `bitacora/src/index.html:13955`). No pasa por el PHP. La ruta del webhook está en el HTML público y no se copia aquí | `POST` JSON sin autenticación con `titulo`, `descripcion` (unidad, folio, fecha programada, nombre y teléfono del operador, ruta, origen, destino, severidad, estatus y dirección), `fecha` y `direccion`; los errores se ignoran | ninguno: lo dispara el navegador antes de guardar; la incidencia llega después a la base con `POST bitacora:src/seguimiento/guardar_seguimiento.php` |
 
 ## Llamadas del frontend sin endpoint
 
