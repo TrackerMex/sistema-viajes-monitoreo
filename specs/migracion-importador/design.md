@@ -120,7 +120,7 @@ tags: [harness, spec]
   - cambios sin `updated_at` nuevo. Por ejemplo, el `ON DELETE SET NULL` de `seguimiento_despacho.despacho_id` cuando `limpiar_historico_google_sheets.php` borra despachos: InnoDB no aplica `ON UPDATE CURRENT_TIMESTAMP` en una cascada. También dos cambios en el mismo segundo.
 
   Si la huella aún no cuadra, código 3.
-- **Identidades (R10):** `setval(pg_get_serial_sequence('<tabla>', 'id'), greatest(max(id) + 1, <AUTO_INCREMENT del origen>), false)`.
+- **Identidades (R10):** `ALTER SEQUENCE <secuencia de la identidad> RESTART WITH greatest(max(id) + 1, <AUTO_INCREMENT del origen>)`, al final de la corrida y ya verificada. A diferencia de `setval`, que no se deshace con el rollback (lo encontró el reviewer, revisión 1), `ALTER SEQUENCE … RESTART` es transaccional, así que R18 deja las identidades como estaban. Cambio del leader del 2026-12-14 sobre el diseño aprobado; el requisito R10 no cambia.
   - El `AUTO_INCREMENT` se lee de `information_schema.TABLES`; basta con `SELECT`.
   - Respetarlo evita reutilizar el id de una fila que MariaDB ya borró (por ejemplo, `notificaciones_estado.planificacion_baseline_viaje_id` apunta a ids de viaje).
 - **Limitación conocida:** si dos filas intercambian el valor de una clave única entre corridas, el upsert fila por fila choca. La corrida termina con código 1 y un modo completo lo resuelve. No se espera en estos datos.

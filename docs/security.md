@@ -129,3 +129,4 @@ en `[advisories] ignore` de `api/deny.toml` (cargo-deny), con el motivo.
 
 | Aviso (CVE/GHSA) o área | Paquete o módulo | Motivo | Mitigación aplicada | Aprobado por | Revisión |
 |---|---|---|---|---|---|
+| Área: variable de sesión `tracker.importando` | `db/migrations/0002_importador.sql` (`tocar_updated_at()`), `api/src/importador/destino.rs` | El importador la fija para conservar el `updated_at` del origen; cualquier sesión con permiso de `UPDATE` podría fijarla y cambiar una fila sin que cambie su `updated_at` (no da permisos nuevos: esa sesión ya puede escribir `updated_at` a mano) | Local a la transacción (`set_config(…, true)`); la trazabilidad la lleva la bitácora de eventos. Se cierra en `migracion-auth-roles`: solo el rol del importador podrá usarla | humano, en el chat (2026-12-14) | revisar: 2027-03-14 |

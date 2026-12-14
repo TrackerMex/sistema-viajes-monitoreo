@@ -70,7 +70,8 @@
       "Bloqueo por intentos por IP y por correo",
       "Un cliente_lector recibe 403 en rutas de monitoreo",
       "RLS impide leer filas de otro cliente aunque la consulta no filtre",
-      "Los usuarios 'editor' no se convierten solos: hay una lista para revisión humana"
+      "Los usuarios 'editor' no se convierten solos: hay una lista para revisión humana",
+      "Solo el rol del importador puede fijar tracker.importando para saltarse tocar_updated_at() (cierra el riesgo aceptado de docs/security.md, revisar: 2027-03-14)"
     ],
     "files_affected": [
       "api/src/routes/auth.rs",
@@ -180,7 +181,8 @@
     "acceptance_criteria": [
       "Las rutas que escriben responden 503 con mensaje claro",
       "La interfaz muestra la hora del último refresco",
-      "Quitar la ruta del proxy deja todo como antes"
+      "Quitar la ruta del proxy deja todo como antes",
+      "Decidir con el humano si limpiar_historico_google_sheets.php sigue en uso; si no, despachos y unidades pasan del recargo completo a la ventana por updated_at en el incremental (hoy ~10 s)"
     ],
     "files_affected": [
       "Dockerfile",
