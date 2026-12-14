@@ -409,6 +409,7 @@ const VOLCADO_SINTETICO: &str = "api/tests/fixtures/produccion/volcado_sintetico
 const FIXTURES: &[&str] = &[
     VOLCADO_SINTETICO,
     "api/tests/fixtures/produccion/estructura_sintetica.sql",
+    "api/tests/fixtures/importador/produccion_sintetica.sql",
 ];
 
 #[test]

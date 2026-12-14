@@ -9,7 +9,8 @@ mod comun;
 
 use comun::importador::{correr, correr_bien, filas};
 use comun::maria::{self, BaseMaria};
-use sqlx::PgPool;
+use comun::tablas_maria;
+use sqlx::{AssertSqlSafe, PgPool};
 use tracker_api::importador::Modo;
 use tracker_api::importador::conversion::fecha_implausible;
 use tracker_api::importador::reporte::{Reporte, TipoAviso};
@@ -560,6 +561,168 @@ async fn r12_una_fecha_implausible_se_copia_tal_cual_y_se_observa(pool: PgPool) 
     let tablas: Vec<String> = observaciones(&reporte).into_iter().map(|o| o.0).collect();
     assert!(!tablas.contains(&"viajes".to_owned()), "{tablas:?}");
     assert!(tablas.contains(&"viaje_tramos".to_owned()), "{tablas:?}");
+}
+
+// ── R13 ─────────────────────────────────────────────────────────────────
+
+/// Las tablas de la estructura de producción que no se leen (R9).
+const EXCLUIDAS_DE_PRODUCCION: [&str; 6] = [
+    "backup_cierre_caida_20260930_tramos",
+    "backup_cierre_caida_20260930_viajes",
+    "contacto_correos",
+    "contacto_telefonos",
+    "import_lote_errores",
+    "migracion_backup_corp_oj011_20260826",
+];
+
+/// Las 7 columnas de producción que la 0003 suma a PostgreSQL (R4).
+const DE_R4: [(&str, &str); 7] = [
+    ("contactos", "departamento"),
+    ("despacho_origen_destino", "cliente_id"),
+    ("despacho_origen_destino", "despacho_id"),
+    ("despachos", "created_by"),
+    ("informes_guardados", "created_at"),
+    ("migration_map", "migrated_at"),
+    ("usuario_tabs", "created_at"),
+];
+
+/// Las columnas de PostgreSQL que producción no tiene (R6): quedan en NULL.
+const DE_R6: [(&str, &str); 10] = [
+    ("contactos", "activo"),
+    ("contactos", "correo"),
+    ("contactos", "created_at"),
+    ("contactos", "notas"),
+    ("contactos", "telefono"),
+    ("despacho_origen_destino", "created_at"),
+    ("despacho_origen_destino", "lugar_carga"),
+    ("migration_map", "created_at"),
+    ("migration_map", "updated_at"),
+    ("seguimiento_incidencias", "created_at"),
+];
+
+/// Las columnas que ensancha la 0003 (R5), con la longitud que debe tener el
+/// valor más largo del fixture: la de producción, o más de 255 en las que
+/// pasan a `text`.
+const ENSANCHADAS: [(&str, &str, i64); 17] = [
+    ("clientes", "slug", 160),
+    ("despacho_origen_destino", "destino", 256),
+    ("despacho_origen_destino", "origen", 256),
+    ("despacho_origen_destino", "unidad", 100),
+    ("despachos", "destino", 256),
+    ("despachos", "lugar_carga", 256),
+    ("despachos", "origen", 256),
+    ("despachos", "ruta", 150),
+    ("directorio_monitoreo", "prioridad", 190),
+    ("numeros_emergencia_estado", "estado", 255),
+    ("numeros_emergencia_estado", "municipio", 255),
+    ("seguimiento_incidencias", "direccion", 256),
+    ("seguimiento_incidencias", "tipo", 255),
+    ("unidades", "economico", 100),
+    ("unidades", "equipos", 256),
+    ("unidades", "placas", 100),
+    ("unidades", "telefonos", 256),
+];
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r13_la_estructura_de_produccion_con_datos_sinteticos_importa_con_0(pool: PgPool) {
+    let base = BaseMaria::nueva(&[maria::PRODUCCION, maria::PRODUCCION_SINTETICA]).await;
+
+    // El fixture cubre lo que pide R13.
+    let tablas = tablas_maria(&mut base.admin().await).await;
+    assert_eq!(tablas.len(), 30, "{tablas:?}");
+    for tabla in &tablas {
+        let n = base
+            .numero(&format!("SELECT COUNT(*) FROM `{tabla}`"))
+            .await;
+        assert!(n >= 1, "el fixture no tiene filas en {tabla}");
+    }
+    for (tabla, columna) in DE_R4 {
+        let n = base
+            .numero(&format!("SELECT COUNT(`{columna}`) FROM `{tabla}`"))
+            .await;
+        assert!(n >= 1, "el fixture no tiene un valor en {tabla}.{columna}");
+    }
+    for (tabla, columna, longitud) in ENSANCHADAS {
+        let n = base
+            .numero(&format!(
+                "SELECT MAX(CHAR_LENGTH(`{columna}`)) FROM `{tabla}`"
+            ))
+            .await;
+        assert!(n >= longitud, "{tabla}.{columna}: {n} < {longitud}");
+    }
+    assert_eq!(
+        base.numero("SELECT MAX(tab_index) FROM usuario_tabs").await,
+        i64::from(i32::MAX)
+    );
+
+    let mut tiempos = Vec::new();
+    for (vuelta, modo) in [Modo::Completo, Modo::Incremental, Modo::Incremental]
+        .into_iter()
+        .enumerate()
+    {
+        let inicio = std::time::Instant::now();
+        let reporte = correr_bien(modo, &pool, &base).await;
+        tiempos.push(format!("{modo:?} {:?}", inicio.elapsed()));
+
+        assert!(
+            reporte.esquema.iter().all(|a| !a.bloquea),
+            "{modo:?}: {:?}",
+            reporte.esquema
+        );
+        assert_eq!(
+            avisos(&reporte, TipoAviso::TablaExcluida),
+            EXCLUIDAS_DE_PRODUCCION,
+            "{modo:?}"
+        );
+        assert!(reporte.problemas.is_empty(), "{:?}", reporte.problemas);
+        assert!(
+            reporte.correcciones.is_empty(),
+            "{:?}",
+            reporte.correcciones
+        );
+        // Las 4 tablas de notificaciones del catálogo no existen en producción.
+        let ausentes = avisos(&reporte, TipoAviso::TablaAusente);
+        assert_eq!(ausentes.len(), 4, "{ausentes:?}");
+        for t in &reporte.tablas {
+            assert_eq!(t.huella_cuadra, Some(true), "{modo:?}: {}", t.tabla);
+            let vacia = t.tabla == "import_lote_errores" || ausentes.contains(&t.tabla);
+            assert!(
+                vacia || t.filas_origen.is_some_and(|n| n >= 1),
+                "{modo:?}: {} sin filas",
+                t.tabla
+            );
+        }
+        assert_eq!(filas(&pool, "import_lote_errores").await, 0, "{modo:?}");
+        for (tabla, columna) in DE_R6 {
+            let llenas: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+                "SELECT count({columna}) FROM {tabla}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(llenas, 0, "{modo:?}: {tabla}.{columna}");
+        }
+        for (tabla, columna) in DE_R4 {
+            let llenas: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+                "SELECT count({columna}) FROM {tabla}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert!(llenas >= 1, "{modo:?}: {tabla}.{columna}");
+        }
+        if vuelta == 2 {
+            for t in &reporte.tablas {
+                assert_eq!(
+                    (t.insertadas, t.actualizadas, t.borradas),
+                    (0, 0, 0),
+                    "segunda incremental: {}",
+                    t.tabla
+                );
+            }
+        }
+    }
+    eprintln!("R13: {}", tiempos.join(", "));
 }
 
 // ── R14 ─────────────────────────────────────────────────────────────────

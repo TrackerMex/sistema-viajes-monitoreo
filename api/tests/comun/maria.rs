@@ -26,6 +26,10 @@ pub const PLANIFICADOR: &str = include_str!("../fixtures/importador/planificador
 /// La estructura de producción, sin filas (migracion-esquema-produccion, R2):
 /// la genera `scripts/estructura-produccion` a partir del volcado.
 pub const PRODUCCION: &str = include_str!("../../../db/dev/produccion/estructura.sql");
+/// Datos inventados con la forma de producción, para cargar sobre
+/// [`PRODUCCION`] (migracion-esquema-produccion, R13).
+pub const PRODUCCION_SINTETICA: &str =
+    include_str!("../fixtures/importador/produccion_sintetica.sql");
 
 /// El escenario de las fotografías de paridad (migracion-inventario-legacy).
 pub const ESCENARIO: &str = include_str!("../fixtures/paridad/escenario.sql");
