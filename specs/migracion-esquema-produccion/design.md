@@ -158,6 +158,10 @@ tags: [harness, spec]
 | **Fecha implausible** | **copiar y observar** | **R12** |
 | **Tabla excluida** | **no leerla; si está en el catálogo, queda vacía** | **R9** |
 
+### Excepciones de R5 aceptadas
+
+- **`migration_map.id` y `migration_map.target_id`:** en producción son `BIGINT UNSIGNED` y aquí `bigint`. Una columna identity no admite `numeric`, y un valor que no quepa en `bigint` lo rechaza el importador con código 2. Producción tiene `migration_map` vacía. Aceptadas por el leader el 2026-12-14, con la aprobación general del humano y el visto bueno del reviewer (`progress/review_migracion-esquema-produccion.md`).
+
 ### Cambios a specs aprobadas
 
 Los R-ids no cambian. El leader anota en cada spec, junto al requisito, que esta feature lo modifica.
