@@ -106,6 +106,7 @@ pub enum Regla {
     /// (a) Espacios finales en una columna `ci_ai`: se quitan.
     EspaciosFinales,
     /// (b) Un `TINYINT(1)` distinto de 0 y 1: `true`.
+    #[serde(rename = "booleano_distinto_de_0_y_1")]
     BooleanoDistintoDe0Y1,
     /// (c) Fecha cero o inválida en una columna que admite NULL: NULL.
     FechaInvalidaANulo,
@@ -114,6 +115,16 @@ pub enum Regla {
 }
 
 impl Regla {
+    /// Nombre estable de la regla, el mismo del reporte JSON.
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Self::EspaciosFinales => "espacios_finales",
+            Self::BooleanoDistintoDe0Y1 => "booleano_distinto_de_0_y_1",
+            Self::FechaInvalidaANulo => "fecha_invalida_a_nulo",
+            Self::HuerfanaANulo => "huerfana_a_nulo",
+        }
+    }
+
     /// La letra de R14.
     pub fn letra(self) -> char {
         match self {

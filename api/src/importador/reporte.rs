@@ -230,8 +230,9 @@ impl Reporte {
         for ((tabla, columna, regla), n) in conteo_correcciones(&self.correcciones) {
             let _ = writeln!(
                 salida,
-                "corrección R14 {}: {tabla}.{columna} {regla:?}: {n} filas",
-                regla.letra()
+                "corrección R14 {}: {tabla}.{columna} {}: {n} filas",
+                regla.letra(),
+                regla.nombre()
             );
         }
         for ((tabla, columna, tipo), n) in conteo_problemas(&self.problemas) {

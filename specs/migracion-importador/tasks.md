@@ -121,21 +121,21 @@ tags: [harness, spec]
 
 ## R16 — Conteo y huella por tabla antes de confirmar
 
-- [ ] (1) Escribir test que falla para R16
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R16
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R17 — Resumen por tabla y reporte JSON con `--reporte`
 
-- [ ] (1) Escribir test que falla para R17
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R17
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R18 — Si no cuadra: revierte todo y código 3
 
-- [ ] (1) Escribir test que falla para R18
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R18
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R19 — Modo completo: exactamente el snapshot, en una transacción
 

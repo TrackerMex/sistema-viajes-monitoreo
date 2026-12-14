@@ -23,9 +23,9 @@ tags: [harness, spec]
 | R13 | pendiente | pendiente |
 | R14 | pendiente | pendiente |
 | R15 | pendiente | pendiente |
-| R16 | pendiente | pendiente |
-| R17 | pendiente | pendiente |
-| R18 | pendiente | pendiente |
+| R16 | `api/tests/importador_verificacion.rs::r16_cada_tabla_cuadra_en_conteo_y_huella_antes_de_confirmar`, `::r16_la_huella_no_depende_del_orden_y_ve_cualquier_columna` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
+| R17 | `api/tests/importador_verificacion.rs::r17_imprime_una_linea_por_tabla_y_escribe_el_reporte_json` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
+| R18 | `api/tests/importador_verificacion.rs::r18_si_una_huella_no_cuadra_revierte_todo_y_termina_con_3`, `::r18_en_incremental_tras_recargar_si_sigue_sin_cuadrar_termina_con_3`, `::r18_un_json_distinto_tambien_descuadra` | `867bce3` feat(migracion-importador): huellas por tabla, reporte JSON y reversión si no cuadran (R16,R17,R18) |
 | R19 | `api/tests/importador_modos.rs::r19_completo_deja_exactamente_las_filas_del_snapshot`, `::r19_completo_sobre_un_origen_vacio_vacia_el_catalogo` | `940e104` test(migracion-importador): modo completo, claves e identidades y fechas de control (R19,R10,R11) |
 | R20 | pendiente | pendiente |
 | R21 | pendiente | pendiente |
