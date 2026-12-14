@@ -1235,3 +1235,138 @@ fn r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran() {
     }
     assert_eq!(r13.len(), 4, "{r13:#?}");
 }
+
+// ── R14: nada de secretos en inventario, casos ni fotografías ───────────
+
+/// Los `JWT_SECRET` de desarrollo de los compose del repo.
+fn secretos_de_compose() -> Vec<String> {
+    let mut secretos = Vec::new();
+    let clave = legacy::re(r"(?m)^\s*JWT_SECRET:\s*([^\s#]+)");
+    for archivo in [
+        "compose.linea-base.yml",
+        "compose.fixtures.yml",
+        "compose.dev.yml",
+    ] {
+        let Ok(texto) = std::fs::read_to_string(inventario::raiz().join(archivo)) else {
+            continue;
+        };
+        for (_, grupos) in legacy::capturas(&clave, &texto) {
+            let valor = grupos[1].clone().unwrap_or_default();
+            let valor = valor.trim_matches(|c| c == '"' || c == '\'').to_owned();
+            if !valor.is_empty() && !valor.starts_with('$') {
+                secretos.push(valor);
+            }
+        }
+    }
+    secretos
+}
+
+/// (línea, qué es) de cada valor prohibido por R14, sin el valor.
+fn secretos(texto: &str, de_compose: &[String]) -> Vec<(usize, &'static str)> {
+    let patrones = [
+        (r"\$2[aby]\$|\$argon2", "un hash de contraseña"),
+        (
+            r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
+            "un JWT",
+        ),
+        (
+            r"hook\.[a-z0-9]+\.make\.com/[A-Za-z0-9]",
+            "una URL de webhook de Make",
+        ),
+        (r"AIza[0-9A-Za-z_-]{20,}", "una clave de API de Google"),
+    ];
+    let patrones: Vec<_> = patrones
+        .into_iter()
+        .map(|(patron, que)| (legacy::re(patron), que))
+        .collect();
+    let mut encontrados = Vec::new();
+    for (numero, linea) in texto.lines().enumerate() {
+        for (patron, que) in &patrones {
+            if patron.is_match(linea) {
+                encontrados.push((numero + 1, *que));
+            }
+        }
+        if de_compose
+            .iter()
+            .any(|secreto| linea.contains(secreto.as_str()))
+        {
+            encontrados.push((numero + 1, "el JWT_SECRET de desarrollo"));
+        }
+    }
+    encontrados
+}
+
+/// Archivos que R14 revisa: el inventario, `casos.json` y las fotografías.
+fn archivos_r14() -> Vec<std::path::PathBuf> {
+    let raiz = inventario::raiz();
+    let mut archivos = vec![raiz.join(inventario::RUTA)];
+    let mut pendientes = vec![raiz.join("api/tests/fixtures/paridad")];
+    while let Some(carpeta) = pendientes.pop() {
+        let Ok(entradas) = std::fs::read_dir(&carpeta) else {
+            continue;
+        };
+        for entrada in entradas.flatten() {
+            let ruta = entrada.path();
+            if ruta.is_dir() {
+                pendientes.push(ruta);
+            } else if ruta.extension().is_some_and(|e| e == "json") {
+                archivos.push(ruta);
+            }
+        }
+    }
+    archivos.sort();
+    archivos
+}
+
+#[test]
+fn r14_ni_el_inventario_ni_casos_ni_fotografias_tienen_secretos() {
+    let de_compose = secretos_de_compose();
+    assert!(
+        !de_compose.is_empty(),
+        "no se encontró el JWT_SECRET de desarrollo"
+    );
+    let mut problemas = Vec::new();
+    for archivo in archivos_r14() {
+        let texto = std::fs::read_to_string(&archivo).unwrap();
+        let relativo = archivo
+            .strip_prefix(inventario::raiz())
+            .unwrap_or(&archivo)
+            .to_owned();
+        for (linea, que) in secretos(&texto, &de_compose) {
+            problemas.push(format!("{}:{linea}: contiene {que}", relativo.display()));
+        }
+    }
+    sin_problemas("R14", &problemas);
+}
+
+#[test]
+fn r14_cada_tipo_de_secreto_se_detecta_sin_repetir_el_valor() {
+    // Armados por partes: el código no lleva ninguno de estos valores entero.
+    let hash = ["$2y$10$", "abcdefghijklmnopqrstuv"].concat();
+    let argon = ["$argon2", "id$v=19$m=65536"].concat();
+    let jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOjF9", "Zmlydm1h"].join(".");
+    let make = ["https://hook.us2.", "make.com/", "abc123def456"].concat();
+    let google = ["AI", "za", "SyA-1234567890abcdefghijklmnopqrstu"].concat();
+    let de_compose = vec!["clave-de-prueba-de-compose".to_owned()];
+    let texto = format!(
+        "nada\n{hash}\n{argon}\nBearer {jwt}\n{make}\n{google}\nJWT_SECRET={}\n\
+         hook.us2.make.com sin ruta\n",
+        de_compose[0]
+    );
+    let encontrados = secretos(&texto, &de_compose);
+    assert_eq!(
+        encontrados,
+        vec![
+            (2, "un hash de contraseña"),
+            (3, "un hash de contraseña"),
+            (4, "un JWT"),
+            (5, "una URL de webhook de Make"),
+            (6, "una clave de API de Google"),
+            (7, "el JWT_SECRET de desarrollo"),
+        ]
+    );
+    let mensajes = format!("{encontrados:?}");
+    for valor in [&hash, &jwt, &make, &google, &de_compose[0]] {
+        assert!(!mensajes.contains(valor.as_str()));
+    }
+}
