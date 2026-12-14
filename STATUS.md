@@ -55,6 +55,7 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 
 Pendientes fuera de este repo:
 - PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
+- **Avisar hoy (2026-12-14) a los dueños de los repos legacy** de tres fallas en producción (detalle en `docs/security.md` §«Fallas encontradas en el PHP de producción»): cualquier sesión del Planificador puede hacerse admin (`planificador.php?action=write&tipo=usuarios`); los informes de la Bitácora se ven sin sesión; `test.php` expone configuración.
 - Cerrar el CORS `*` de la Bitácora.
 - Confirmar que `api/test.php` del Planificador ya no está expuesto en producción (el arreglo está en `dev`, no en `main`).
 - Pedir al proveedor GPS acceso a las posiciones.

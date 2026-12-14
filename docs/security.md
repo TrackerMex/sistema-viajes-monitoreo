@@ -89,6 +89,20 @@ la Bitácora, confirmar que `api/test.php` del Planificador ya no está
 expuesto en producción y subir PHP 8.2.35 → 8.2.36 (y a 8.3 o 8.4 antes del
 31-12-2026, cuando 8.2 deja de recibir parches de seguridad).
 
+### Fallas encontradas en el PHP de producción (2026-12-14)
+
+Las encontró el `spec_author` de `migracion-inventario-legacy` y las confirmó el
+leader leyendo el código. Aquí no se corrigen (`legacy/` es de solo lectura); el
+humano avisa a los dueños de los repos el 2026-12-14. La app nueva las evita por
+diseño (roles en el servidor, filtro por cliente y RLS) y las pruebas de paridad
+no deben copiarlas.
+
+| Gravedad | Dónde | Qué pasa | Arreglo sugerido en legacy |
+|---|---|---|---|
+| Grave | `legacy/planificador/src/api/planificador.php:741-790` (`action=write`, `tipo=usuarios`) | Basta cualquier sesión del Planificador (también `lector` o un cliente). El rol sale del propio input y el `ON DUPLICATE KEY UPDATE` sobrescribe `role` y `activo`: cualquiera puede subirse a admin, crear usuarios con la contraseña que quiera o desactivar a otros, admins incluidos. Las contraseñas existentes no se pisan | Exigir rol `admin` en `handle_write_usuarios` (o en `handle_write` para ese tipo) y no aceptar `role` del input salvo para admin |
+| Alta | `legacy/bitacora/src/informe/obtener_informes.php:62-77` y `obtener_informe_detalle.php:34-50` | `informes_get_auth_user($conn, false)` deja pasar peticiones sin token, y el filtro por cliente solo se aplica si hay token: sin sesión devuelve los informes guardados de todos los clientes | Llamar con `$required = true` (401 sin token) |
+| Baja | `legacy/planificador/src/api/test.php` | Responde sin sesión con el entorno, si hay clave API y credenciales configuradas, la longitud del ID de la hoja y los orígenes permitidos (no las claves) | Borrarlo de producción (ya se quitó en la rama `dev`) |
+
 ## Dependencias de legacy/
 
 Decisión del humano (2026-12-11): la auditoría de las dependencias PHP de

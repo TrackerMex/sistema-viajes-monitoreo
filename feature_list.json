@@ -44,7 +44,7 @@
   {
     "id": 3,
     "name": "migracion-inventario-legacy",
-    "status": "pending",
+    "status": "in_progress",
     "priority": "P1",
     "description": "Contrato de cada endpoint PHP de los dos repos en docs/api-legacy.md y fotografías de respuestas sobre el seed para las pruebas de paridad.",
     "acceptance_criteria": [
