@@ -352,5 +352,29 @@
       "api/src/importador/",
       "docs/stack.md"
     ]
+  },
+  {
+    "id": 22,
+    "name": "migracion-esquema-produccion",
+    "status": "pending",
+    "priority": "P1",
+    "description": "Alinear PostgreSQL y el importador con la estructura real de producción (u558294948_bitacora_dev, MariaDB 12.3.4), según progress/explore_dump-bitacora-dev.md. Va después de migracion-inventario-legacy y antes de migracion-auth-roles: hoy el importador rechaza producción con código 2.",
+    "acceptance_criteria": [
+      "db/migrations/0003 añade las 7 columnas que producción tiene y PostgreSQL no (usuario_tabs.created_at, despachos.created_by, despacho_origen_destino.cliente_id y despacho_id, informes_guardados.created_at, contactos.departamento, migration_map.migrated_at), ajusta longitudes y tipos al origen (seguimiento_incidencias.direccion a text) y quita los created_at que el origen no tiene",
+      "El importador excluye por lista explícita, con su motivo, las tablas que no se migran: backup_cierre_caida_*, migracion_backup_*, contacto_correos, contacto_telefonos y, si el humano lo confirma, import_lote_errores",
+      "Se añaden las restricciones que los datos de producción admiten (uq_viaje_tramo, única de legacy_key, fk_viajes_created_by, nombre único de operador) y el importador trata las únicas parciales con código 2, no 1",
+      "Hay una política aprobada para filas huérfanas del origen (hoy una en seguimiento_incidencias) que no requiere tocar producción a mano",
+      "La estructura de producción, solo CREATE TABLE y sin datos ni PROCEDURE, queda versionada y una prueba comprueba que el importador la acepta con código 0",
+      "legacy-db de dev y del CI usa mariadb:12.3.4, la versión de producción",
+      "Ningún dato del volcado de producción entra al repo (gitleaks y una prueba lo verifican)"
+    ],
+    "files_affected": [
+      "db/migrations/",
+      "api/src/importador/",
+      "api/tests/",
+      "compose.dev.yml",
+      ".github/workflows/harness.yml",
+      "db/dev/"
+    ]
   }
 ]

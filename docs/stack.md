@@ -129,6 +129,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | 1 | `migracion-preparacion` | monorepo `api/` + `web/`; `db/migrations/0001_base.sql` (esquema de la rama traducido a Postgres + `operadores`); `compose.dev.yml` con Postgres y MariaDB; `GET /api/v2/salud`; CI; comandos en `init.config.sh`; línea base de métricas | M | bajo |
 | 2 | `migracion-importador` | MariaDB → Postgres repetible y validado (completo e incremental) | M | medio |
 | 3 | `migracion-inventario-legacy` | `docs/api-legacy.md` y fixtures de paridad | M | bajo |
+| 3b | `migracion-esquema-produccion` (id 22) | alinear PostgreSQL y el importador con la estructura real de producción (`progress/explore_dump-bitacora-dev.md`): `0003`, exclusiones, restricciones, huérfanas, `mariadb:12.3.4` | M | medio |
 | 4 | `migracion-auth-roles` | login con Clerk (importación de usuarios con su bcrypt y sincronización hasta el corte), verificación del token en Axum, roles, extractor `Usuario`, RLS | M | medio |
 | 5 | `migracion-lectura-viajes` | GET de viajes (paginado), tramos, incidencias, unidades, KPIs; paridad | M | medio |
 | 6 | `sistema-de-diseno` | tokens en código, componentes base | S | bajo |
