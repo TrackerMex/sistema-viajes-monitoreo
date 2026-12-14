@@ -15,7 +15,7 @@ tags: [harness, spec]
 | R5 | `api/tests/produccion_esquema.rs::r5_ninguna_columna_es_mas_estrecha_que_en_produccion`, `::r5_la_regla_de_ancho_distingue_lo_que_cabe_de_lo_que_no` | `761a487` feat(migracion-esquema-produccion): ninguna columna más estrecha que en producción (R5) |
 | R6 | `api/tests/produccion_esquema.rs::r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default` | `936277e` feat(migracion-esquema-produccion): columnas que producción no tiene, NULL sin DEFAULT (R6) |
 | R7 | `api/tests/produccion_esquema.rs::r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai` | `a76fec2` feat(migracion-esquema-produccion): las únicas de producción, la de operador solo entre activos (R7) |
-| R8 | pendiente | pendiente |
+| R8 | `api/tests/produccion_esquema.rs::r8_las_mismas_foraneas_que_produccion_con_su_on_delete` | `4692a8b` feat(migracion-esquema-produccion): las FK de producción con su ON DELETE (R8) |
 | R9 | pendiente | pendiente |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |
