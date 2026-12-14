@@ -8,3 +8,15 @@ docs-project-maps	local	-	-	-
 harness-stack-advisor	local	-	-	-
 harness-code-format	local	-	-	-
 harness-product-design	local	-	-	-
+web-design-guidelines	https://github.com/vercel-labs/agent-skills	18e8440f8e9eebe072fe1617bf19af957e942a97	skills/web-design-guidelines	7bae179b20c61e64bd092b224a9be20e6c1f562fe53025ceb8d6c501b7e09aec
+frontend-design	https://github.com/anthropics/skills	c82f95bc9d46711013adb11f692bcd915f559ce0	skills/frontend-design	f188a951ffb41d80b120f02b641c1f4fe3b40aa6cbe2ca5425a18df13ebe909f
+vercel-react-best-practices	https://github.com/vercel-labs/agent-skills	18e8440f8e9eebe072fe1617bf19af957e942a97	skills/react-best-practices	d3a7191414dc0e729ff7417176a483bb5da875b1a3f2789d40fcba90655a1f92
+api-design-principles	https://github.com/wshobson/agents	31c8c6b062bfdd68486c5af0792d050ea0157213	plugins/backend-development/skills/api-design-principles	445ee7175b5391d5e6986f4cf628fef8135f2b01e63e701ba9156a051b46af4a
+supabase-postgres-best-practices	https://github.com/supabase/agent-skills	c9be0e931b7930f7d02126d04774d904c381e7d7	skills/supabase-postgres-best-practices	906d42fd03c01ab223b06d4bf2b782d45df6b46fc1ccf4a0e9f534fafe703a9a
+react-router	https://github.com/tanstack/router	ec04b1f65bb3b28ae033d6d8232ec4de90d26eb1	packages/react-router/skills/react-router	d227ccee718bb9405bf7bcacb567efaad1d10598e19c156722c53ec7c0910bfd
+router-query	https://github.com/tanstack/router	ec04b1f65bb3b28ae033d6d8232ec4de90d26eb1	packages/react-router/skills/compositions/router-query	48276ad6f984ce70b07dc4f7bad7a2970632d0eaa07a2094c6fe47f560bff5e0
+rust-best-practices	https://github.com/apollographql/skills	02e1fc572a830921a7109d34b566289d05117389	skills/rust-best-practices	18f76110dd7124f7a81d6f002340d292c6d62579f058787aa55537e2d23d4a32
+rust-async-patterns	https://github.com/wshobson/agents	31c8c6b062bfdd68486c5af0792d050ea0157213	plugins/systems-programming/skills/rust-async-patterns	bad3d6f3499ff13822db39a8eff8920e2d1294654dbf35048d82eb240cb37ecf
+vitest	https://github.com/antfu/skills	4d26183aa3b91563455ad335ddaecd110711b59c	skills/vitest	d81a33310e6698aea2daf008aa8a0631142d449aeaad45d9dd88ab75fab1412c
+docker-build-strategies	https://github.com/docker/skills	8dda0341f9789928a2bc94d76b5fa822500ad830	skills/docker-build-strategies	637c399024b6cc9a65ff3d0239e26c40318d7d295586fab81d1483494fa4951f
+github-actions-hardening	https://github.com/github/awesome-copilot	661f6a79af554bc8dde726805b757a35b3a6224a	skills/github-actions-hardening	2a9503a5a13f035a7dd047f030f6cdb44d182e90ab71bac290b14a7b733935fd

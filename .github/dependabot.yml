@@ -1,0 +1,41 @@
+# Dependabot: PRs de seguridad y de versiones (aprobado en .claude/stack-profile.md).
+# Solo cubre el código nuevo. legacy/ son submódulos de solo lectura: sus
+# dependencias se actualizan en los repos originales de Bitácora y Planificador.
+# Cuando exista el Dockerfile de la imagen única, añadir el ecosistema "docker".
+#
+# cooldown: una versión nueva espera 7 días antes de proponerse, para no
+# adoptar una versión maliciosa recién publicada antes de que la retiren
+# (zizmor, dependabot-cooldown). No retrasa las actualizaciones de seguridad.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      cargo-menores:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm" # pnpm: lee pnpm-lock.yaml de la raíz del workspace
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      web-menores:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      acciones:
+        patterns: ["*"]

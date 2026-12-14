@@ -116,9 +116,9 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Lint y formato | `clippy -D warnings` + `rustfmt`; oxlint + oxfmt | toolchain · 1.97.0 + 0.82.0 | oxfmt es el formateador del harness |
 | Tiempo real | Server-Sent Events desde Axum | — | un tablero que solo recibe cambios |
 | Despliegue | una imagen Docker (binario Rust + `web/dist`) en Dokploy; Postgres de Dokploy con respaldos | — | — |
-| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit`, que bloquean; `legacy/` se audita cada semana y solo avisa (`docs/security.md`) |
+| CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit`, que bloquean; antes, zizmor, gitleaks y cargo-deny, que también bloquean; `legacy/` se audita cada semana y solo avisa (`docs/security.md`) |
 | Acompañantes (añadidos en `migracion-preparacion`) | `@vitejs/plugin-react` · `@types/react` · `@types/react-dom`; `tower` (feature `util`, pruebas de la API) | 6.3.1 · 19.3.3 · 19.3.0; 0.5.3 | JSX y fast refresh en Vite 8; tipos de React; `oneshot` sobre el router en las pruebas (ya es dependencia de axum). El driver mysql de SQLx es dependencia de desarrollo hasta `migracion-importador` |
-| Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` | 0.9.1 · 0.23.0 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/` |
+| Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` · `cargo-deny` · `gitleaks` · `zizmor` | 0.9.1 · 0.23.0 · 0.22.3 · 8.30.1 · 1.33.1 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/`; licencias, duplicados y orígenes de `api/`; secretos en el historial; análisis de los workflows (`docs/security.md`, «Controles en el CI») |
 
 ## 6. Plan
 
