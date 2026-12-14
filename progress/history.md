@@ -40,3 +40,15 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Resultado:** `./init.sh` completo en verde (53 pruebas de Rust, 5 de Vitest, clippy, oxlint, tsc, formato, cargo audit y pnpm audit). Reviewer: APROBADO (revisión 2, sobre `058f95d`). Pendiente: primer run del CI en GitHub (no hay remoto).
 - **Commits:** `f3c7c61` (R8), `1c1e2d5` (R11), `33b3e4a` (R9,R10), `23728d2` (R1,R2), `61be079` (R3), `33d2f51` (R4,R5), `7ed5b9b` (R6), `8749b62` (R7), `1e89c32` (R12), `87b8a0b` (R13), `a2d7614` (R14); correcciones `3b537f7`, `16052b9`, `d77b9d5`, `2d4f3be`.
 - **Estado final:** done
+
+## Sesión 2026-12-13/14 — skills, herramientas y migracion-importador (id: 2)
+
+- **Harness (2026-12-13):** 12 skills instaladas con `skills-lock` (perfil aprobado en `.claude/stack-profile.md`); dependabot; cargo-deny, gitleaks (binario con sha256) y zizmor en el CI, con las acciones fijadas por SHA (`progress/impl_herramientas-seguridad.md`). archify revisado (53/100) y pospuesto por el humano (`progress/archify_revision.md`). gitleaks encontró una posible API key de Google en la documentación de `legacy/bitacora` (pendiente del humano, en `STATUS.md`).
+- **Feature:** `migracion-importador`, subcomando `tracker-api importar completo|incremental` de MariaDB a PostgreSQL, más el volumen sintético y la línea base del PHP.
+- **Spec:** [[specs/migracion-importador/requirements|spec]] (aprobada por el humano en el chat el 2026-12-13 con las 4 recomendaciones: volumen sintético, política de datos R12–R14, alineación mínima con el volcado, corrida de prueba del humano)
+- **Acciones:** implementer → `progress/impl_migracion-importador.md`; reviewer → `progress/review_migracion-importador.md` (revisión 1 rechazada: `setval` no se deshacía con el rollback en R18 y R13 en incremental terminaba con código 1; revisión 2 aprobada).
+- **Decisiones del humano (2026-12-14):** desviación de TDD aceptada (el código de R4–R25 entró en `c90c300` antes de sus pruebas; las correcciones sí fueron con la prueba primero); `tracker.importando` como riesgo aceptado (revisar 2027-03-14), se cierra en `migracion-auth-roles`; despachos y unidades siguen en recarga completa, se revisa en `migracion-convivencia-lectura`.
+- **Decisiones del leader:** identidades con `ALTER SEQUENCE … RESTART` (transaccional) en `design.md`; falso positivo conocido de R13 en incremental anotado en `design.md`, con reintento en modo completo como criterio de `migracion-convivencia-lectura`.
+- **Resultado:** `./init.sh` completo en verde (122 pruebas de Rust, 58 del importador; 5 de Vitest). Línea base: listado p95 122 ms, detalle p95 4 ms, memoria 24.5 y 17.7 MiB; importador completo ~22 s / incremental ~10.5 s con 73 154 viajes sintéticos.
+- **Commits:** c90c300 9937987 b1689dd 940e104 867bce3 d4b48d2 baad660 0338e9d b9006a0; correcciones b2f6395 259bb4a 92ffdd0 b6ea900 2810e3a.
+- **Estado final:** done

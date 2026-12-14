@@ -124,6 +124,7 @@ tags: [harness, spec]
   - El `AUTO_INCREMENT` se lee de `information_schema.TABLES`; basta con `SELECT`.
   - Respetarlo evita reutilizar el id de una fila que MariaDB ya borró (por ejemplo, `notificaciones_estado.planificacion_baseline_viaje_id` apunta a ids de viaje).
 - **Limitación conocida:** si dos filas intercambian el valor de una clave única entre corridas, el upsert fila por fila choca. La corrida termina con código 1 y un modo completo lo resuelve. No se espera en estos datos.
+- **Limitación conocida (reviewer, revisión 2):** en modo incremental, R13 calcula los choques contra lo que ya está en PostgreSQL. Si esa fila cambió en el origen sin tocar su `updated_at` (p. ej. un cliente cambia de `slug` con `updated_at = updated_at` y otro nuevo toma el slug viejo), el incremental da código 2 con un choque que el origen ya no tiene. Un `importar completo` lo resuelve (código 0). Lo tendrá en cuenta el job periódico de `migracion-convivencia-lectura`: ante un código 2 en incremental, reintentar en modo completo antes de alertar.
 
 ### Migración `db/migrations/0002_importador.sql` (R11, R22)
 

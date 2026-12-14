@@ -1,17 +1,17 @@
-# Graph Report - bitacora y planificador  (2026-12-13)
+# Graph Report - bitacora y planificador  (2026-12-14)
 
 ## Corpus Check
-- 51 files · ~107,510 words
+- 76 files · ~147,177 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 7, .toml 5, .example 1)
 
 ## Summary
-- 598 nodes · 1116 edges · 34 communities (17 shown, 17 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 48 edges (avg confidence: 0.85)
+- 1067 nodes · 2384 edges · 53 communities (33 shown, 20 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 202 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c74061dd`
+- Built from commit: `bac17769`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -38,43 +38,65 @@
 - pnpm-workspace.yaml
 - tracker-api
 - updates
+- importador_conversion.rs
+- environment
+- verificacion.rs
+- importador_cli.rs
+- importador/mod.rs
+- BaseMaria
+- reporte.rs
+- importador_verificacion.rs
+- correr_bien
+- plan.rs
+- destino.rs
+- importador_modos.rs
+- filas
+- TipoAviso
+- Codigo
+- Base
 
 ## God Nodes (most connected - your core abstractions)
-1. `compilerOptions` - 18 edges
-2. `job()` - 14 edges
-3. `legacy()` - 13 edges
-4. `columnas_pg()` - 12 edges
-5. `run_del_paso()` - 11 edges
-6. `AppError` - 11 edges
-7. `with` - 10 edges
-8. `init.sh script` - 10 edges
-9. `raiz()` - 9 edges
-10. `AuditoresFalsos` - 9 edges
+1. `correr_bien()` - 46 edges
+2. `Reporte` - 39 edges
+3. `BaseMaria` - 31 edges
+4. `ejecutar()` - 25 edges
+5. `correr()` - 25 edges
+6. `Modo` - 24 edges
+7. `filas()` - 21 edges
+8. `TablaPlan` - 20 edges
+9. `compilerOptions` - 18 edges
+10. `TipoDestino` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `salud()` --references--> `AppState`  [EXTRACTED]
-  api/src/routes/salud.rs → api/src/routes/mod.rs
-- `r1_cada_tabla_tiene_las_mismas_columnas()` --calls--> `columnas_maria()`  [INFERRED]
-  api/tests/esquema_paridad.rs → api/tests/comun/mod.rs
-- `r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default()` --calls--> `columnas_maria()`  [INFERRED]
-  api/tests/esquema_paridad.rs → api/tests/comun/mod.rs
-- `r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy()` --calls--> `columnas_maria()`  [INFERRED]
-  api/tests/esquema_paridad.rs → api/tests/comun/mod.rs
-- `r2_los_enum_tienen_los_mismos_valores_en_el_mismo_orden()` --calls--> `columnas_maria()`  [INFERRED]
-  api/tests/esquema_paridad.rs → api/tests/comun/mod.rs
+- `r9_valores_que_no_caben_no_se_convierten_en_silencio()` --calls--> `convertir()`  [INFERRED]
+  api/tests/importador_conversion.rs → api/src/importador/conversion.rs
+- `medir()` --calls--> `huellas()`  [INFERRED]
+  api/tests/importador_verificacion.rs → api/src/importador/verificacion.rs
+- `foto_pg()` --calls--> `filas_canonicas()`  [INFERRED]
+  api/tests/importador_modos.rs → api/src/importador/verificacion.rs
+- `igual_al_origen()` --calls--> `filas_canonicas()`  [INFERRED]
+  api/tests/importador_modos.rs → api/src/importador/verificacion.rs
+- `r3_consulta_que_falla_a_media_corrida_revierte_todo_y_termina_con_1()` --calls--> `correr()`  [INFERRED]
+  api/tests/importador_cli.rs → api/tests/comun/importador.rs
 
 ## Import Cycles
-- None detected.
+- 2-file cycle: `api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/mod.rs`
+- 2-file cycle: `api/src/importador/mod.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs`
+- 2-file cycle: `api/src/importador/destino.rs -> api/src/importador/mod.rs -> api/src/importador/destino.rs`
+- 3-file cycle: `api/src/importador/destino.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs -> api/src/importador/destino.rs`
+- 3-file cycle: `api/src/importador/destino.rs -> api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/destino.rs`
+- 3-file cycle: `api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs`
+- 4-file cycle: `api/src/importador/destino.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/destino.rs`
 
-## Communities (34 total, 17 thin omitted)
+## Communities (53 total, 20 thin omitted)
 
 ### Community 0 - "esquema_paridad.rs"
 Cohesion: 0.08
 Nodes (58): ColumnaMaria, ColumnaPg, columnas_maria(), columnas_pg(), es_de_infraestructura(), FilaColumnaPg, foraneas_maria(), foraneas_pg() (+50 more)
 
 ### Community 2 - "tests/salud.rs"
-Cohesion: 0.08
-Nodes (15): main(), senal_de_apagado(), AppState, router(), CUERPO_503, pedir_salud(), pool_hacia_puerto_cerrado(), pool_hacia_servidor_mudo() (+7 more)
+Cohesion: 0.06
+Nodes (21): main(), medir(), uso(), MIGRATOR, importar(), main(), senal_de_apagado(), servidor() (+13 more)
 
 ### Community 3 - "init.sh script"
 Cohesion: 0.06
@@ -93,40 +115,40 @@ Cohesion: 0.08
 Nodes (28): if, name, runs-on, steps, timeout-minutes, AUDIT_LEVEL, if, name (+20 more)
 
 ### Community 7 - "AppError"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (9): comprobar_base(), LIMITE, ping(), AppError, BaseNoDisponible, Cuerpo, Detalle, Salud (+1 more)
 
 ### Community 8 - "tests/config.rs"
-Cohesion: 0.11
-Nodes (12): MIGRATOR, arrancar_con(), entorno(), r11_config_api_addr_invalida_nombra_la_variable(), r11_config_completa_usa_127_0_0_1_8080_si_no_hay_api_addr(), r11_config_sin_database_url_devuelve_el_error_con_el_nombre(), r11_database_url_que_no_es_de_postgres_falla_y_nombra_la_variable(), r11_database_url_vacia_cuenta_como_faltante() (+4 more)
+Cohesion: 0.24
+Nodes (8): arrancar_con(), entorno(), r11_config_api_addr_invalida_nombra_la_variable(), r11_config_completa_usa_127_0_0_1_8080_si_no_hay_api_addr(), r11_config_sin_database_url_devuelve_el_error_con_el_nombre(), r11_database_url_que_no_es_de_postgres_falla_y_nombra_la_variable(), r11_database_url_vacia_cuenta_como_faltante(), r11_sin_database_url_el_binario_termina_con_error_que_nombra_la_variable()
 
 ### Community 10 - "web/package.json"
 Cohesion: 0.12
-Nodes (24): oxlint, tailwindcss, @tailwindcss/vite, @tanstack/router-plugin, @types/react, @types/react-dom, typescript, vite (+16 more)
+Nodes (22): oxlint, tailwindcss, @tailwindcss/vite, @tanstack/router-plugin, @types/react, @types/react-dom, typescript, vite (+14 more)
 
 ### Community 12 - "compilerOptions"
 Cohesion: 0.10
 Nodes (19): compilerOptions, exactOptionalPropertyTypes, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+11 more)
 
 ### Community 13 - "src/config.rs"
-Cohesion: 0.19
-Nodes (7): conexion_postgres(), Config, DIRECCION_POR_DEFECTO, ErrorConfig, Falta, Invalida, valor()
+Cohesion: 0.15
+Nodes (11): clave_de_url(), conexion_mariadb(), conexion_postgres(), Config, ConfigImportador, decodificar_porcentajes(), DIRECCION_POR_DEFECTO, ErrorConfig (+3 more)
 
 ### Community 15 - "main.tsx"
-Cohesion: 0.15
-Nodes (13): react, react-dom, @tanstack/react-query, dependencies, react@19.3.1, react-dom@19.3.1, @tanstack/react-query@5.108.7, queryClient (+5 more)
+Cohesion: 0.14
+Nodes (15): react, react-dom, @tanstack/react-query, @tanstack/react-router, dependencies, react@19.3.1, react-dom@19.3.1, @tanstack/react-query@5.108.7 (+7 more)
 
 ### Community 16 - "routeTree.gen.ts"
-Cohesion: 0.14
-Nodes (14): @tanstack/react-router, @tanstack/react-router@1.171.0, Route, ContextoDeRutas, Route, FileRoutesByFullPath, FileRoutesById, FileRoutesByTo (+6 more)
+Cohesion: 0.15
+Nodes (12): Route, ContextoDeRutas, Route, FileRoutesByFullPath, FileRoutesById, FileRoutesByTo, FileRouteTypes, IndexRoute (+4 more)
 
 ### Community 17 - "package.json"
 Cohesion: 0.22
 Nodes (9): description, devDependencies, oxfmt@0.82.0, engines, node, name, packageManager, private (+1 more)
 
 ### Community 19 - "vitest"
-Cohesion: 0.40
-Nodes (3): formatearFechaHora(), formatoFechaHora, ZONA_HORARIA
+Cohesion: 0.29
+Nodes (5): vitest, vitest@5.1.2, formatearFechaHora(), formatoFechaHora, ZONA_HORARIA
 
 ### Community 20 - "scripts"
 Cohesion: 0.29
@@ -136,25 +158,89 @@ Nodes (7): scripts, build, dev, lint, test, test:e2e, typecheck
 Cohesion: 0.12
 Nodes (16): patterns, update-types, default-days, acciones, cargo-menores, web-menores, interval, updates (+8 more)
 
+### Community 34 - "importador_conversion.rs"
+Cohesion: 0.07
+Nodes (41): convertir(), convertir_texto(), decimal_cabe(), DESFASE_ORIGEN, dias_del_mes(), entre(), fecha_invalida(), fecha_valida() (+33 more)
+
+### Community 35 - "environment"
+Cohesion: 0.07
+Nodes (48): build, depends_on, environment, healthcheck, image, ports, pull_policy, context (+40 more)
+
+### Community 36 - "verificacion.rs"
+Cohesion: 0.08
+Nodes (30): textos(), ligar_cursor(), abrir_snapshot(), ColumnaOrigen, huerfanas(), ident(), leer_esquema(), sql_filas() (+22 more)
+
+### Community 37 - "importador_cli.rs"
+Cohesion: 0.13
+Nodes (27): binario(), todo(), url(), url_postgres_de(), r8_mariadb_es_11_8_6_con_el_esquema_y_el_seed_de_bitacora(), r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations(), variable(), CLAVE_MARCADA (+19 more)
+
+### Community 38 - "importador/mod.rs"
+Cohesion: 0.21
+Nodes (24): ajustar_identidades(), buscar_duplicados(), buscar_huerfanas(), cargar_paso(), clave(), CLAVE_BLOQUEO, correr(), describir() (+16 more)
+
+### Community 39 - "BaseMaria"
+Cohesion: 0.10
+Nodes (15): BaseMaria, CON_SEED, CONTADOR, ESQUEMA, opciones_admin(), PLANIFICADOR, SEED, SEED_SIN_PLANIFICADOR (+7 more)
+
+### Community 40 - "reporte.rs"
+Cohesion: 0.09
+Nodes (17): Regla, BooleanoDistintoDe0Y1, EspaciosFinales, FechaInvalidaANulo, HuerfanaANulo, correcciones_por_regla(), ahora_rfc3339(), Clave (+9 more)
+
+### Community 41 - "importador_verificacion.rs"
+Cohesion: 0.20
+Nodes (21): Modo, Completo, Incremental, Huella, correr(), identidades(), mover_identidades(), opciones() (+13 more)
+
+### Community 42 - "correr_bien"
+Cohesion: 0.21
+Nodes (22): correr_bien(), caso(), casos(), clientes_pg(), conteos(), CORREGIBLES, duplicadas(), fechas_maria() (+14 more)
+
+### Community 43 - "plan.rs"
+Cohesion: 0.12
+Nodes (22): COLUMNA_SONDEO, CON_BORRADO_FISICO, es_excluida(), esta_en_catalogo(), Estrategia, estrategia(), PorUpdatedAt, Recarga (+14 more)
+
+### Community 44 - "destino.rs"
+Cohesion: 0.25
+Nodes (20): ajustar_identidad(), borrar_ausentes(), ColumnaPg, contar(), copiar_de_paso(), duplicados(), ident(), insertar_lote() (+12 more)
+
+### Community 45 - "importador_modos.rs"
+Cohesion: 0.25
+Nodes (17): ResumenTabla, base_antigua(), foto_pg(), hora_origen(), ids(), igual_al_origen(), movimientos(), r19_completo_deja_exactamente_las_filas_del_snapshot() (+9 more)
+
+### Community 46 - "filas"
+Cohesion: 0.34
+Nodes (13): filas(), avisos(), foto(), r4_basta_una_cuenta_con_solo_select_y_el_origen_queda_igual(), r5_columna_del_origen_que_no_existe_en_postgres_termina_con_2(), r5_las_tablas_migracion_backup_se_ignoran(), r5_tabla_del_origen_fuera_del_catalogo_termina_con_2_sin_escribir(), r6_columna_not_null_sin_default_que_falta_en_el_origen_termina_con_2() (+5 more)
+
+### Community 47 - "TipoAviso"
+Cohesion: 0.20
+Nodes (10): AvisoEsquema, TipoAviso, ColumnaAusente, ColumnaAusenteObligatoria, ColumnaDesconocida, ForaneaAjena, TablaAusente, TablaDesconocida (+2 more)
+
+### Community 48 - "Codigo"
+Cohesion: 0.22
+Nodes (6): Codigo, Confirmada, EnCurso, Error, NoCuadra, RequiereDecision
+
+### Community 50 - "Base"
+Cohesion: 0.29
+Nodes (5): Base, Destino, Origen, EnBase, Result<T, sqlx::Error>
+
 ## Knowledge Gaps
-- **3 isolated node(s):** `Invalida`, `tracker-api`, `BaseNoDisponible`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 179 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **52 isolated node(s):** `tracker-api`, `Invalida`, `PorUpdatedAt`, `Recarga`, `Entero` (+47 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 290 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppState` connect `tests/salud.rs` to `AppError`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
-- **Are the 9 inferred relationships involving `legacy()` (e.g. with `r1_cada_tabla_tiene_las_mismas_columnas()` and `r1_las_migraciones_crean_las_mismas_tablas_que_01_schema()`) actually correct?**
-  _`legacy()` has 9 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Invalida`, `tracker-api`, `BaseNoDisponible` to the rest of the system?**
-  _3 weakly-connected nodes found - possible missing edges._
+- **Why does `Modo` connect `importador_verificacion.rs` to `tests/salud.rs`, `importador_conversion.rs`, `verificacion.rs`, `importador_cli.rs`, `importador/mod.rs`, `BaseMaria`, `reporte.rs`, `correr_bien`, `plan.rs`, `importador_modos.rs`, `filas`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Are the 33 inferred relationships involving `correr_bien()` (e.g. with `r3_consulta_que_falla_a_media_corrida_revierte_todo_y_termina_con_1()` and `r8_datetime_timestamp_y_date_llegan_como_el_mismo_instante()`) actually correct?**
+  _`correr_bien()` has 33 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `tracker-api`, `Invalida`, `PorUpdatedAt` to the rest of the system?**
+  _52 weakly-connected nodes found - possible missing edges._
 - **Should `esquema_paridad.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.07701863354037267 - nodes in this community are weakly interconnected._
-- **Why does `init.sh script` connect `init.sh script` to `skills-lock`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+  _Cohesion score 0.08033362598770852 - nodes in this community are weakly interconnected._
+- **Why does `Reporte` connect `importador/mod.rs` to `verificacion.rs`, `reporte.rs`, `importador_verificacion.rs`, `correr_bien`, `plan.rs`, `destino.rs`, `importador_modos.rs`, `filas`, `TipoAviso`, `Codigo`, `.resumen`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._
 - **Should `project-maps` be split into smaller, more focused modules?**
   _Cohesion score 0.13658536585365855 - nodes in this community are weakly interconnected._
-- **Should `tests/salud.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.08205128205128205 - nodes in this community are weakly interconnected._
+- **Why does `BaseMaria` connect `BaseMaria` to `importador_conversion.rs`, `importador_cli.rs`, `importador_verificacion.rs`, `correr_bien`, `importador_modos.rs`, `filas`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._

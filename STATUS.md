@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 1/21 (`feature_list.json`)
-**Pendientes**: spec de `migracion-importador` (feature 2)
+**Features completadas**: 2/21 (`feature_list.json`)
+**Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
 ---
@@ -35,7 +35,15 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
-- 21 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11).
+- 21 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11) y
+  `migracion-importador` **done** (2026-12-14).
+- Importador `tracker-api importar completo|incremental`: copia MariaDB → PostgreSQL
+  en una transacción, con huellas por tabla, reversión total si algo no cuadra,
+  reporte sin datos personales y registro en `importador_corridas`. Con el volumen
+  sintético (73 154 viajes): completo ~22 s, incremental sin cambios ~10.5 s.
+- Línea base del PHP medida (`docs/stack.md` §6.3): listado del día p95 122 ms,
+  detalle p95 4 ms; memoria en reposo 24.5 MiB (Bitácora) y 17.7 MiB (Planificador).
+- `./init.sh` completo en verde (122 pruebas de Rust, 5 de Vitest).
 - Hay `api/` (Rust, Axum 0.8, SQLx 0.9) con `GET /api/v2/salud`, `web/` (React 19,
   Vite 8, TanStack) mínima, `db/migrations/0001_base.sql` (esquema de la Bitácora
   traducido a PostgreSQL + 12 diferencias del Planificador, con paridad probada
@@ -56,6 +64,18 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-14** — `migracion-importador` cerrada. Spec aprobada por el humano con
+las 4 recomendaciones; el implementer entregó R1–R25 y la línea base del PHP;
+el reviewer rechazó la primera entrega (`setval` no se deshacía con el rollback
+en R18; R13 en incremental daba código 1) y aprobó la segunda. Decisiones del
+humano: desviación de TDD aceptada; `tracker.importando` como riesgo aceptado
+hasta `migracion-auth-roles`; despachos y unidades siguen en recarga completa.
+Antes, el 2026-12-13: 12 skills instaladas, dependabot, cargo-deny, gitleaks y
+zizmor en el CI; archify pospuesto. Siguiente: spec de `migracion-inventario-legacy`.
+Pendiente del humano: correr `db/dev/volumen/conteos-produccion.sql` en producción
+(solo agregados) y, más adelante, el importador contra producción hacia un
+PostgreSQL local.
 
 **2026-12-11** — `migracion-preparacion` cerrada. El humano aprobó en el chat
 producto, stack, dirección visual y la spec; el explorer inventarió 12
