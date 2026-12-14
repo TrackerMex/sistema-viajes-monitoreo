@@ -1,7 +1,7 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 3/22 (`feature_list.json`)
+**Features completadas**: 4/22 (`feature_list.json`)
 **Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
@@ -36,14 +36,16 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
 - 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
-  `migracion-importador` y `migracion-inventario-legacy` **done** (2026-12-14).
-  Siguiente: `migracion-esquema-produccion` (spec aprobada).
+  `migracion-importador`, `migracion-inventario-legacy` y `migracion-esquema-produccion`
+  **done** (2026-12-14). Siguiente: spec de `migracion-auth-roles` (Clerk).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
 - Base de producción: `u558294948_bitacora_dev`, MariaDB 12.3.4 (confirmado el
-  2026-12-14). El importador la copió completa (480 911 filas, ~6 s) con el esquema
-  alineado en una prueba desechable; la alineación real es la feature 22.
+  2026-12-14). Con la feature 22 (migración `0003`, estructura de producción versionada
+  sin datos, exclusiones y huérfanas omitidas), el importador la copia completa con
+  código 0: 29/29 huellas, ~1 s y 28 MiB (prueba aislada y desechable). `legacy-db`
+  de desarrollo corre `mariadb:12.3.4`.
 - Autenticación decidida: Clerk (2026-12-14); roles, clientes y RLS en PostgreSQL.
 - Diagramas Mermaid en `docs/maps/`: casos de uso, flujo y estados del viaje,
   login y migración.
@@ -75,6 +77,13 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-14 (noche)** — `migracion-esquema-produccion` cerrada. El implementer
+entregó R1–R15 con TDD estricto; el reviewer rechazó la primera entrega (faltaba la
+prueba de huérfanas CASCADE a varios niveles) y aprobó la segunda. Corrida real
+contra el volcado de producción, aislada y desechable: código 0 en completo y en dos
+incrementales, 29/29 huellas, huérfana omitida, 16 fechas observadas. Riesgo
+aceptado de R10 en `docs/security.md`. Siguiente: spec de `migracion-auth-roles`.
 
 **2026-12-14 (tarde)** — `migracion-inventario-legacy` cerrada. Spec aprobada por
 el humano con las recomendaciones; el implementer inventarió 84 endpoints y grabó

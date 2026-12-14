@@ -65,3 +65,14 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Commits:** a04e6c7 … 812d39c (implementación); 97a9b6e, b684716, a0ec47b (corrección); db5f381 (veredicto); merge 9fc5e66.
 - **Estado final:** done
 
+## Sesión 2026-12-14 — migracion-esquema-produccion (id: 22)
+
+- **Feature:** alinear PostgreSQL y el importador con la estructura real de producción (`u558294948_bitacora_dev`, MariaDB 12.3.4): `scripts/estructura-produccion` y `db/dev/produccion/estructura.sql` (solo estructura, sin datos), migración `0003`, exclusiones del importador (respaldos, `contacto_*`, `import_lote_errores`), huérfanas CASCADE omitidas con sus dependientes, únicas parciales, fechas implausibles como observaciones, `legacy-db` en `mariadb:12.3.4`.
+- **Spec:** [[specs/migracion-esquema-produccion/requirements|spec]] (aprobada por el humano en el chat el 2026-12-14 con las 4 recomendaciones). Specs anotadas: `migracion-importador` (R5, R6, R13, R14, R16, R17, R19, R20) y `migracion-preparacion` (R8).
+- **Acciones:** implementer → `progress/impl_migracion-esquema-produccion.md`; reviewer → `progress/review_migracion-esquema-produccion.md` (revisión 1 rechazada: sin prueba de la cascada a varios niveles de R10; revisión 2 aprobada).
+- **Decisiones del leader:** riesgo aceptado de R10 en `docs/security.md` (`revisar: 2027-03-14`); totales de `informes_guardados` siguen `NOT NULL DEFAULT 0`; índices no únicos de las FK nuevas pasan a `migracion-lectura-viajes`; excepciones de R5 en `migration_map` aceptadas en design.md.
+- **Corrida real (reviewer, aislada y desechable):** código 0 en completo y en dos incrementales; 29/29 huellas (23 054 filas sin `import_lote_errores`); huérfana 15 omitida; 16 fechas observadas; ~1 s y 28 MiB.
+- **Resultado:** `./init.sh` completo en verde (189 pruebas de Rust, 5 de Vitest); `gitleaks git` limpio en 136 commits.
+- **Commits:** 0246794 … b0858a8 (implementación); ac92aa9, 878c1d2, bdff21c, 379cdd7 (corrección); 86aa073 (veredicto); merge 7c81bca.
+- **Estado final:** done
+

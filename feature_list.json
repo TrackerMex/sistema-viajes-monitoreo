@@ -356,7 +356,7 @@
   {
     "id": 22,
     "name": "migracion-esquema-produccion",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P1",
     "description": "Alinear PostgreSQL y el importador con la estructura real de producción (u558294948_bitacora_dev, MariaDB 12.3.4), según progress/explore_dump-bitacora-dev.md. Va después de migracion-inventario-legacy y antes de migracion-auth-roles: hoy el importador rechaza producción con código 2.",
     "acceptance_criteria": [
