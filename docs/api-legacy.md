@@ -159,6 +159,174 @@ planificador: 9589aa6
 
 ## Endpoints
 
+### `GET bitacora:health.php`
+
+### `GET bitacora:index.php`
+
+### `POST bitacora:src/admin/cliente_usuario.php`
+
+### `GET bitacora:src/admin/clientes.php`
+
+### `POST bitacora:src/admin/clientes.php`
+
+### `GET bitacora:src/admin/resumen.php`
+
+### `GET bitacora:src/admin/usuarios.php`
+
+### `POST bitacora:src/admin/usuarios.php`
+
+### `POST bitacora:src/api/actualizar_fecha_sheets.php`
+
+### `POST bitacora:src/api/viajes.php?action=contar_solicitudes_edicion`
+
+### `POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion`
+
+### `POST bitacora:src/api/viajes.php?action=aplicar_solicitud_edicion`
+
+### `POST bitacora:src/api/viajes.php?action=cambiar_estado_solicitud_edicion`
+
+### `POST bitacora:src/api/viajes.php?action=agregar_incidencia`
+
+### `POST bitacora:src/api/viajes.php?action=eliminar_incidencia`
+
+### `POST bitacora:src/api/viajes.php?action=guardar_gps`
+
+### `POST bitacora:src/api/viajes.php?action=actualizar_tramo`
+
+### `POST bitacora:src/api/viajes.php?action=completar_tramo`
+
+### `GET bitacora:src/contactos/obtener_directorio_monitoreo.php`
+
+### `GET bitacora:src/contactos/obtener_numeros_emergencia.php`
+
+### `POST bitacora:src/despachos/cambiar_estado_viaje.php`
+
+### `GET bitacora:src/despachos/obtener_despachos.php`
+
+### `GET bitacora:src/despachos/obtener_papelera.php`
+
+### `GET bitacora:src/despachos/obtener_viajes.php`
+
+### `POST bitacora:src/despachos/reabrir_viaje.php`
+
+### `POST bitacora:src/importaciones/importar_viajes.php?action=plantillas_listar`
+
+### `POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar`
+
+### `POST bitacora:src/importaciones/importar_viajes.php?action=sheet_descargar`
+
+### `POST bitacora:src/importaciones/importar_viajes.php?action=preview`
+
+### `POST bitacora:src/importaciones/importar_viajes.php?action=commit`
+
+### `POST bitacora:src/informe/eliminar_informe.php`
+
+### `POST bitacora:src/informe/guardar_informe.php`
+
+### `GET bitacora:src/informe/obtener_informe_detalle.php`
+
+### `GET bitacora:src/informe/obtener_informes.php`
+
+### `GET bitacora:src/notificaciones/planificaciones.php`
+
+### `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leida`
+
+### `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_leidas`
+
+### `POST bitacora:src/notificaciones/planificaciones.php#accion=marcar_todas`
+
+### `POST bitacora:src/origen_destino/actualizar_origen_destino.php`
+
+### `GET bitacora:src/origen_destino/obtener_origen_destino.php`
+
+### `POST bitacora:src/seguimiento/actualizar_fecha_programada.php`
+
+### `POST bitacora:src/seguimiento/guardar_seguimiento.php`
+
+### `GET bitacora:src/seguimiento/obtener_seguimiento.php`
+
+### `POST bitacora:src/usuarios/login.php`
+
+### `GET bitacora:src/usuarios/session.php`
+
+### `POST planificador:src/api/planificador.php?action=login`
+
+### `GET planificador:src/api/planificador.php?action=read&tipo=clientes`
+
+### `GET planificador:src/api/planificador.php?action=read&tipo=usuarios`
+
+### `GET planificador:src/api/planificador.php?action=read&tipo=directorio_monitoreo`
+
+### `GET planificador:src/api/planificador.php?action=read&tipo=logistica`
+
+### `POST planificador:src/api/planificador.php?action=write#tipo=usuarios`
+
+### `POST planificador:src/api/planificador.php?action=write#tipo=logistica`
+
+### `POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo`
+
+### `POST planificador:src/api/planificador.php?action=delete_contact`
+
+### `GET planificador:src/api/sheets.php`
+
+### `GET planificador:src/api/test.php?action=read`
+
+### `GET planificador:src/api/test.php?action=write`
+
+### `GET planificador:src/api/viajes.php?action=listar`
+
+### `GET planificador:src/api/viajes.php?action=obtener`
+
+### `GET planificador:src/api/viajes.php?action=unidades`
+
+### `PUT planificador:src/api/viajes.php?action=actualizar_unidad`
+
+### `PUT planificador:src/api/viajes.php?action=actualizar_despacho`
+
+### `POST planificador:src/api/viajes.php?action=crear_solicitud_edicion`
+
+### `GET planificador:src/api/viajes.php?action=listar_solicitudes_edicion`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_despacho`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_registro`
+
+### `GET planificador:src/api/viajes.php?action=verificar_conflictos`
+
+### `POST planificador:src/api/viajes.php?action=crear`
+
+### `POST planificador:src/api/viajes.php?action=duplicar`
+
+### `POST planificador:src/api/viajes.php?action=agregar_tramo`
+
+### `PUT planificador:src/api/viajes.php?action=actualizar`
+
+### `PUT planificador:src/api/viajes.php?action=actualizar_tramo`
+
+### `PUT planificador:src/api/viajes.php?action=completar_tramo`
+
+### `PUT planificador:src/api/viajes.php?action=guardar_gps`
+
+### `POST planificador:src/api/viajes.php?action=agregar_incidencia`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_incidencia`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_tramo`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_viaje`
+
+### `GET planificador:src/api/viajes.php?action=buscar_rutas`
+
+### `DELETE planificador:src/api/viajes.php?action=ocultar_ruta_historial`
+
+### `GET planificador:src/api/viajes.php?action=listar_operadores`
+
+### `POST planificador:src/api/viajes.php?action=crear_operador`
+
+### `PUT planificador:src/api/viajes.php?action=actualizar_operador`
+
+### `DELETE planificador:src/api/viajes.php?action=eliminar_operador`
+
 ## Integraciones
 
 ## Llamadas del frontend sin endpoint

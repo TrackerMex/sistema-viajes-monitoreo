@@ -362,3 +362,130 @@ fn r4_los_literales_se_detectan_en_comparaciones_arreglos_y_case() {
         ]
     );
 }
+
+// ── R5: filas del índice completas, en su vocabulario y con detalle ─────
+
+fn problemas_fotografias(fila: &inventario::FilaIndice) -> Option<String> {
+    let valor = fila.fotografias.as_str();
+    let bien = if fila.tipo == "escritura" {
+        valor == "—"
+    } else {
+        inventario::SIN_FOTOGRAFIAS.contains(&valor) || valor.parse::<u32>().is_ok_and(|n| n >= 1)
+    };
+    (!bien).then(|| {
+        format!(
+            "{}: «Fotografías» = «{valor}» fuera del vocabulario",
+            fila.id
+        )
+    })
+}
+
+fn problemas_r5(inventario: &Inventario) -> Vec<String> {
+    let mut problemas = Vec::new();
+    let mut vistos = BTreeSet::new();
+    for fila in &inventario.indice {
+        if !vistos.insert(fila.id.as_str()) {
+            problemas.push(format!("{}: ID repetido en el índice", fila.id));
+        }
+        if let Err(error) = inventario::id(&fila.id) {
+            problemas.push(format!("{}: {error}", fila.id));
+        }
+        let campos = [
+            ("Métodos", &fila.metodos),
+            ("Tipo", &fila.tipo),
+            ("Sesión", &fila.sesion),
+            ("Roles", &fila.roles),
+            ("Filtro por cliente", &fila.filtro),
+            ("Marcas", &fila.marcas),
+            ("Feature", &fila.feature),
+            ("Fotografías", &fila.fotografias),
+        ];
+        for (nombre, valor) in campos {
+            if valor.trim().is_empty() {
+                problemas.push(format!("{}: «{nombre}» vacío", fila.id));
+            }
+        }
+        let vocabularios = [
+            ("Tipo", &fila.tipo, inventario::TIPOS),
+            ("Sesión", &fila.sesion, inventario::SESIONES),
+            ("Filtro por cliente", &fila.filtro, inventario::FILTROS),
+        ];
+        for (nombre, valor, permitidos) in vocabularios {
+            if !valor.is_empty() && !permitidos.contains(&valor.as_str()) {
+                problemas.push(format!(
+                    "{}: «{nombre}» = «{valor}» fuera del vocabulario",
+                    fila.id
+                ));
+            }
+        }
+        if let Err(rol) = inventario::roles(&fila.roles) {
+            problemas.push(format!(
+                "{}: «Roles» con «{rol}» fuera del vocabulario",
+                fila.id
+            ));
+        }
+        if let Err(resto) = inventario::marcas(&fila.marcas) {
+            problemas.push(format!(
+                "{}: «Marcas» con «{resto}» fuera del vocabulario",
+                fila.id
+            ));
+        }
+        problemas.extend(problemas_fotografias(fila));
+        if inventario.detalle(&fila.id).is_none() {
+            problemas.push(format!("{}: no tiene sección de detalle", fila.id));
+        }
+    }
+    for detalle in &inventario.endpoints {
+        if inventario.fila(&detalle.id).is_none() {
+            problemas.push(format!(
+                "{} (línea {}): sección de detalle sin fila en el índice",
+                detalle.id, detalle.linea
+            ));
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r5_cada_fila_del_indice_esta_completa_y_tiene_detalle() {
+    sin_problemas("R5", &problemas_r5(&inventario::leer()));
+}
+
+#[test]
+fn r5_un_id_malo_un_valor_fuera_de_vocabulario_y_un_detalle_huerfano_se_nombran() {
+    let texto = "\
+## Índice
+
+| ID | Métodos | Tipo | Sesión | Roles | Filtro por cliente | Marcas | Feature | Fotografías |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET bitacora:health.php` | GET | lectura | ninguna | admin, editor, lector | no-aplica | ⚠️ sin-sesion | migracion-limpieza | 2 |
+| `GET bitacora:health.php` | GET | lectura | ninguna | admin | no-aplica | — | x | 1 |
+| `PATCH bitacora:x.php` | PATCH | escritura | siempre | admin, cliente | todos | ⚠️ rara |  | 3 |
+
+## Endpoints
+
+### `GET bitacora:health.php`
+
+### `GET bitacora:otro.php`
+";
+    let problemas = problemas_r5(&inventario::desde_texto(texto));
+    let esperados = [
+        "GET bitacora:health.php: ID repetido",
+        "PATCH bitacora:x.php: ID fuera del formato",
+        "PATCH bitacora:x.php: «Feature» vacío",
+        "PATCH bitacora:x.php: «Sesión» = «siempre»",
+        "PATCH bitacora:x.php: «Filtro por cliente» = «todos»",
+        "PATCH bitacora:x.php: «Roles» con «cliente»",
+        "PATCH bitacora:x.php: «Marcas» con «rara»",
+        "PATCH bitacora:x.php: «Fotografías» = «3»",
+        "PATCH bitacora:x.php: no tiene sección de detalle",
+        "GET bitacora:otro.php (línea",
+    ];
+    for esperado in esperados {
+        assert!(
+            problemas.iter().any(|p| p.starts_with(esperado)),
+            "falta «{esperado}» en {problemas:#?}"
+        );
+    }
+    assert_eq!(problemas.len(), esperados.len(), "{problemas:#?}");
+}
