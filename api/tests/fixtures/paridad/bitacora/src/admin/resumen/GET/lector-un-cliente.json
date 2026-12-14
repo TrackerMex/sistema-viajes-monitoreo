@@ -1,0 +1,36 @@
+{
+  "endpoint": "GET bitacora:src/admin/resumen.php",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/admin/resumen.php",
+    "consulta": {},
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 403,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": false,
+      "message": "Permisos de administrador requeridos"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/admin/resumen.php": "7a93e38261bc410b9fdf32ad812e6ce3802923efaf588531b9fcc0e27581a167",
+      "bitacora/src/admin/admin_common.php": "2d71daa86fbe921f8fc4c59adacc5295204dbbd141f8c7bb3faf463a1c0b34cf"
+    }
+  }
+}

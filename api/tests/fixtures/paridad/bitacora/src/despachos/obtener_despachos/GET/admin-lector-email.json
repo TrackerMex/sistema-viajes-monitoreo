@@ -1,0 +1,90 @@
+{
+  "endpoint": "GET bitacora:src/despachos/obtener_despachos.php",
+  "caso": "admin-lector-email",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/despachos/obtener_despachos.php",
+    "consulta": {
+      "lector_email": "lector@bitacora.local"
+    },
+    "cuerpo": null,
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Despachos obtenidos correctamente",
+      "data": [
+        {
+          "despacho_id": 3,
+          "cliente_id": 1,
+          "cliente": "Transportes del Norte",
+          "unidad_id": 2,
+          "folio": "TN-0102",
+          "fecha": "2026-12-11",
+          "tramo_numero": 1,
+          "unidad": "TN-102",
+          "placas": "QRT1023",
+          "id_equipos": "GPS-88911",
+          "operador": "Luis Hernández Soto",
+          "telefono": "4427654321, 4421112233",
+          "ruta": "QRO-CEL",
+          "origen": "Patio Querétaro",
+          "lugar_carga": "Almacén El Marqués",
+          "destino": "Bodega Celaya",
+          "salida_prog": "2026-12-11 05:00:00",
+          "carga_prog": "2026-12-11 06:30:00",
+          "salida_carga_prog": "2026-12-11 08:00:00",
+          "descarga_prog": "2026-12-11 11:00:00",
+          "instrucciones_especiales": "",
+          "lector_emails": "lector@bitacora.local"
+        },
+        {
+          "despacho_id": 4,
+          "cliente_id": 1,
+          "cliente": "Transportes del Norte",
+          "unidad_id": 2,
+          "folio": "TN-0102",
+          "fecha": "2026-12-11",
+          "tramo_numero": 2,
+          "unidad": "TN-102",
+          "placas": "QRT1023",
+          "id_equipos": "GPS-88911",
+          "operador": "Luis Hernández Soto",
+          "telefono": "4427654321, 4421112233",
+          "ruta": "CEL-IRA",
+          "origen": "Bodega Celaya",
+          "lugar_carga": "Bodega Celaya",
+          "destino": "Centro de Distribución Irapuato",
+          "salida_prog": "2026-12-11 12:00:00",
+          "carga_prog": "2026-12-11 13:00:00",
+          "salida_carga_prog": "2026-12-11 14:00:00",
+          "descarga_prog": "2026-12-11 18:00:00",
+          "instrucciones_especiales": "Entregar en andén 4.",
+          "lector_emails": "lector@bitacora.local"
+        }
+      ],
+      "count": 2
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/despachos/obtener_despachos.php": "0f3b2a25db23795537efad06b3c8d91795d6bae11bb84c05648eb732af054446",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

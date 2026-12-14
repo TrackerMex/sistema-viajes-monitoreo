@@ -1,0 +1,94 @@
+{
+  "endpoint": "GET bitacora:src/seguimiento/obtener_seguimiento.php",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/seguimiento/obtener_seguimiento.php",
+    "consulta": {},
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Seguimientos obtenidos correctamente",
+      "data": [
+        {
+          "id": 3,
+          "cliente_id": 2,
+          "despacho_id": 12,
+          "tramo_numero": "1",
+          "folio": "LB-0202",
+          "unidad": "LB-201",
+          "fecha_programada": "2026-12-11",
+          "operador_monitoreo": "GEO-02",
+          "gps_estado": "En ruta",
+          "gps_timestamp": "2026-12-11 11:45:00",
+          "real_carga": "2026-12-11 09:10:00",
+          "real_salida": "2026-12-11 10:20:00",
+          "real_descarga": null,
+          "real_vacio": null,
+          "requiere_regreso_origen": 0,
+          "regreso_origen_programado": null,
+          "regreso_origen_real": null,
+          "cita_carga": "2026-12-11 09:00:00",
+          "cita_salida": "2026-12-11 10:00:00",
+          "cita_descarga": "2026-12-11 18:00:00",
+          "confirmacion_entrega": null,
+          "estatus": "En tránsito",
+          "estatus_especial": null,
+          "observaciones": null,
+          "incidencias": null
+        },
+        {
+          "id": 2,
+          "cliente_id": 2,
+          "despacho_id": 6,
+          "tramo_numero": "1",
+          "folio": "LB-0201",
+          "unidad": "LB-201",
+          "fecha_programada": "2026-12-09",
+          "operador_monitoreo": "GEO-02",
+          "gps_estado": "Llegó a destino",
+          "gps_timestamp": "2026-12-09 12:15:00",
+          "real_carga": "2026-12-09 07:10:00",
+          "real_salida": "2026-12-09 08:45:00",
+          "real_descarga": "2026-12-09 12:20:00",
+          "real_vacio": "2026-12-09 13:00:00",
+          "requiere_regreso_origen": 1,
+          "regreso_origen_programado": "2026-12-09 19:00:00",
+          "regreso_origen_real": "2026-12-09 19:20:00",
+          "cita_carga": "2026-12-09 07:00:00",
+          "cita_salida": "2026-12-09 08:30:00",
+          "cita_descarga": "2026-12-09 12:00:00",
+          "confirmacion_entrega": "Recibido por almacén",
+          "estatus": "Despacho realizado",
+          "estatus_especial": "Regreso a origen",
+          "observaciones": "Sin novedades",
+          "incidencias": "Retén de revisión | baja | 2026-12-09 16:00:00 | Carr. 45 km 80, Ags."
+        }
+      ],
+      "count": 2
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/seguimiento/obtener_seguimiento.php": "aa3735565a8b639a4dd3cfcb4afb9386156d30901dbb70111cf950d5af7e47f5",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

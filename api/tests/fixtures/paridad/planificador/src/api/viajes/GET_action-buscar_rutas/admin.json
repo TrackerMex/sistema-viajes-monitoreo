@@ -1,0 +1,134 @@
+{
+  "endpoint": "GET planificador:src/api/viajes.php?action=buscar_rutas",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/api/viajes.php",
+    "consulta": {
+      "action": "buscar_rutas",
+      "cliente_id": "1",
+      "q": "",
+      "limit": "10"
+    },
+    "cuerpo": null,
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": null,
+    "cuerpo": {
+      "ok": true,
+      "rutas": [
+        {
+          "id": 1,
+          "ruta": "QRO-MTY",
+          "origen": "Patio Querétaro",
+          "lugar_carga": "Parque Industrial Benito Juárez, Qro",
+          "destino": "CEDIS Monterrey",
+          "veces_usada": 6,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "QRO-MTY · Patio Querétaro -> CEDIS Monterrey"
+        },
+        {
+          "id": 0,
+          "ruta": "QRO-CEL",
+          "origen": "Patio Querétaro",
+          "lugar_carga": "Almacén El Marqués",
+          "destino": "Bodega Celaya",
+          "veces_usada": 3,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "QRO-CEL · Patio Querétaro -> Bodega Celaya"
+        },
+        {
+          "id": 0,
+          "ruta": "QRO-SLP",
+          "origen": "Patio Querétaro",
+          "lugar_carga": "Planta San Juan del Río",
+          "destino": "Almacén San Luis Potosí",
+          "veces_usada": 2,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "QRO-SLP · Patio Querétaro -> Almacén San Luis Potosí"
+        },
+        {
+          "id": 0,
+          "ruta": "MTY-QRO",
+          "origen": "CEDIS Monterrey",
+          "lugar_carga": "CEDIS Monterrey",
+          "destino": "Patio Querétaro",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "MTY-QRO · CEDIS Monterrey -> Patio Querétaro"
+        },
+        {
+          "id": 0,
+          "ruta": "ZAC-AGS",
+          "origen": "Bodega Zacatecas",
+          "lugar_carga": "Bodega Zacatecas",
+          "destino": "Almacén Aguascalientes",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "ZAC-AGS · Bodega Zacatecas -> Almacén Aguascalientes"
+        },
+        {
+          "id": 0,
+          "ruta": "CEL-IRA",
+          "origen": "Bodega Celaya",
+          "lugar_carga": "Bodega Celaya",
+          "destino": "Centro de Distribución Irapuato",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "CEL-IRA · Bodega Celaya -> Centro de Distribución Irapuato"
+        },
+        {
+          "id": 0,
+          "ruta": "SLP-ZAC",
+          "origen": "Almacén San Luis Potosí",
+          "lugar_carga": "Almacén San Luis Potosí",
+          "destino": "Bodega Zacatecas",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "SLP-ZAC · Almacén San Luis Potosí -> Bodega Zacatecas"
+        },
+        {
+          "id": 0,
+          "ruta": "AGS-QRO",
+          "origen": "Almacén Aguascalientes",
+          "lugar_carga": "Almacén Aguascalientes",
+          "destino": "Patio Querétaro",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "AGS-QRO · Almacén Aguascalientes -> Patio Querétaro"
+        },
+        {
+          "id": 0,
+          "ruta": "IRA-QRO",
+          "origen": "Centro de Distribución Irapuato",
+          "lugar_carga": "Centro de Distribución Irapuato",
+          "destino": "Patio Querétaro",
+          "veces_usada": 1,
+          "ultima_vez_usada": "2026-12-11 12:00:00",
+          "etiqueta": "IRA-QRO · Centro de Distribución Irapuato -> Patio Querétaro"
+        }
+      ],
+      "total": 9
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": ["$.rutas"],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "planificador/src/api/viajes.php": "5328632e06f56e2edc9341f1136c6e23996c4a2dc7106d36368bcac6ed2ce660",
+      "planificador/src/config.php": "7de3204c369917342fb2e595b05f9c6fa1507ecf25bb96bab11dd8d255619e36",
+      "planificador/src/db.php": "d9bcbb50f871f3c9bde8810e01a8eda0e3c1f9ec9ad6a7147e9d0c5e38d26f9d"
+    }
+  }
+}

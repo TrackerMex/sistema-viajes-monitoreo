@@ -1,0 +1,230 @@
+{
+  "endpoint": "POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/api/viajes.php",
+    "consulta": {
+      "action": "listar_solicitudes_edicion"
+    },
+    "cuerpo": {
+      "grupo": "pendientes",
+      "estado": "",
+      "cliente_id": 0,
+      "pagina": 1,
+      "por_pagina": 10
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "ok": true,
+      "solicitudes": [
+        {
+          "id": 4,
+          "despacho_id": 17,
+          "cliente_id": 2,
+          "estado": "pendiente",
+          "motivo": "Solicitud de un usuario dado de baja",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 08:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Usuario eliminado",
+          "revisado_por": null,
+          "folio": null,
+          "tramo_numero": 0,
+          "unidad": null,
+          "cliente": null,
+          "campos": [
+            {
+              "campo": "ruta",
+              "label": "Ruta",
+              "valor_al_solicitar": "LEO-AGS",
+              "valor_actual": null,
+              "valor_solicitado": "LEO-AGS-2",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        },
+        {
+          "id": 3,
+          "despacho_id": 3,
+          "cliente_id": 1,
+          "estado": "pendiente",
+          "motivo": "Agregar instrucciones",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 09:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Administrador",
+          "revisado_por": null,
+          "folio": "TN-0102",
+          "tramo_numero": 1,
+          "unidad": "TN-102",
+          "cliente": "Transportes del Norte",
+          "campos": [
+            {
+              "campo": "instrucciones",
+              "label": "Instrucciones",
+              "valor_al_solicitar": null,
+              "valor_actual": null,
+              "valor_solicitado": "Llamar antes de llegar",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        },
+        {
+          "id": 2,
+          "despacho_id": 12,
+          "cliente_id": 2,
+          "estado": "pendiente",
+          "motivo": "Cambio de destino",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 10:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Editor Bajío",
+          "revisado_por": null,
+          "folio": "LB-0202",
+          "tramo_numero": 1,
+          "unidad": "LB-201",
+          "cliente": "Logística Bajío",
+          "campos": [
+            {
+              "campo": "destino",
+              "label": "Destino",
+              "valor_al_solicitar": "Patio Querétaro Centro",
+              "valor_actual": "Patio Querétaro",
+              "valor_solicitado": "Patio Querétaro Norte",
+              "valor_aplicado": null,
+              "conflicto": true
+            }
+          ],
+          "tiene_conflicto": true
+        },
+        {
+          "id": 1,
+          "despacho_id": 6,
+          "cliente_id": 2,
+          "estado": "pendiente",
+          "motivo": "La planta movió la cita",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 11:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Editor Bajío",
+          "revisado_por": null,
+          "folio": "LB-0201",
+          "tramo_numero": 1,
+          "unidad": "LB-201",
+          "cliente": "Logística Bajío",
+          "campos": [
+            {
+              "campo": "cita_carga",
+              "label": "Cita de carga",
+              "valor_al_solicitar": "2026-12-09 07:00:00",
+              "valor_actual": "2026-12-09 07:00:00",
+              "valor_solicitado": "2026-12-09 07:30:00",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        },
+        {
+          "id": 6,
+          "despacho_id": 14,
+          "cliente_id": 2,
+          "estado": "en_revision",
+          "motivo": "Cambiar lugar de carga",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 06:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Editor Bajío",
+          "revisado_por": null,
+          "folio": "LB-0203",
+          "tramo_numero": 1,
+          "unidad": "LB-202",
+          "cliente": "Logística Bajío",
+          "campos": [
+            {
+              "campo": "lugar_carga",
+              "label": "Lugar de carga",
+              "valor_al_solicitar": "Planta Silao",
+              "valor_actual": "Planta Silao",
+              "valor_solicitado": "Planta Silao 2",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        },
+        {
+          "id": 5,
+          "despacho_id": 4,
+          "cliente_id": 1,
+          "estado": "en_revision",
+          "motivo": "Ajustar la salida de carga",
+          "comentario_admin": null,
+          "created_at": "2026-12-11 07:00:00",
+          "reviewed_at": null,
+          "applied_at": null,
+          "solicitado_por": "Editor Monitoreo",
+          "revisado_por": null,
+          "folio": "TN-0102",
+          "tramo_numero": 2,
+          "unidad": "TN-102",
+          "cliente": "Transportes del Norte",
+          "campos": [
+            {
+              "campo": "salida_carga_programada",
+              "label": "Salida de carga",
+              "valor_al_solicitar": "2026-12-11 14:00:00",
+              "valor_actual": "2026-12-11 14:00:00",
+              "valor_solicitado": "2026-12-11 14:30:00",
+              "valor_aplicado": null,
+              "conflicto": false
+            }
+          ],
+          "tiene_conflicto": false
+        }
+      ],
+      "paginacion": {
+        "pagina": 1,
+        "por_pagina": 10,
+        "total": 6,
+        "total_paginas": 1
+      },
+      "resumen": {
+        "por_atender": 6,
+        "atendidas": 3
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/api/viajes.php": "592d6e9a0e6b7f205897bc1e3470fc3f333289fd72009a6cf181861fe1127aaf",
+      "bitacora/src/auth/jwt.php": "29dfd794c944a5a3e86bd10ca0dc75e2f14f853b594e15c66c4caca6d04cf7ee",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68"
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "endpoint": "GET bitacora:src/despachos/obtener_viajes.php",
+  "caso": "admin-busqueda",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/despachos/obtener_viajes.php",
+    "consulta": {
+      "q": "bajio",
+      "fecha_desde": "2026-12-04",
+      "fecha_hasta": "2026-12-18",
+      "con_tramos": "0",
+      "limit": "50",
+      "offset": "0"
+    },
+    "cuerpo": null,
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Viajes obtenidos correctamente",
+      "data": [
+        {
+          "viaje_id": 6,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "unidad_id": 4,
+          "unidad": "LB-202",
+          "placas": "GTO2026",
+          "operador": "Alberto Nava Ruiz",
+          "telefono": "",
+          "id_equipos": "GPS-77121",
+          "folio": "LB-0203",
+          "fecha_inicio": "2026-12-11",
+          "fecha_fin": "2026-12-12",
+          "es_multi_dia": true,
+          "estado": "planificado",
+          "notas": null,
+          "total_tramos": 1,
+          "tramos_completados": 0,
+          "primera_salida": "2026-12-11 20:00:00",
+          "ultima_descarga": "2026-12-12 02:00:00",
+          "created_at": "2026-12-11 10:00:00",
+          "updated_at": "2026-12-11 10:00:00",
+          "tramos": []
+        },
+        {
+          "viaje_id": 5,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "unidad_id": 3,
+          "unidad": "LB-201",
+          "placas": "GTO2015",
+          "operador": "Carlos Ramírez Vega",
+          "telefono": "4775550101",
+          "id_equipos": "GPS-77120",
+          "folio": "LB-0202",
+          "fecha_inicio": "2026-12-11",
+          "fecha_fin": "2026-12-11",
+          "es_multi_dia": false,
+          "estado": "en_curso",
+          "notas": "Traslado León - Querétaro",
+          "total_tramos": 2,
+          "tramos_completados": 0,
+          "primera_salida": "2026-12-11 08:00:00",
+          "ultima_descarga": "2026-12-11 23:30:00",
+          "created_at": "2026-12-11 09:00:00",
+          "updated_at": "2026-12-11 09:00:00",
+          "tramos": []
+        },
+        {
+          "viaje_id": 3,
+          "cliente_id": 2,
+          "cliente": "Logística Bajío",
+          "unidad_id": 3,
+          "unidad": "LB-201",
+          "placas": "GTO2015",
+          "operador": "Carlos Ramírez Vega",
+          "telefono": "4775550101",
+          "id_equipos": "GPS-77120",
+          "folio": "LB-0201",
+          "fecha_inicio": "2026-12-09",
+          "fecha_fin": "2026-12-09",
+          "es_multi_dia": false,
+          "estado": "completado",
+          "notas": null,
+          "total_tramos": 2,
+          "tramos_completados": 2,
+          "primera_salida": "2026-12-09 06:00:00",
+          "ultima_descarga": "2026-12-09 18:00:00",
+          "created_at": "2026-12-11 12:00:00",
+          "updated_at": "2026-12-11 12:00:00",
+          "tramos": []
+        }
+      ],
+      "count": 3,
+      "total": 3,
+      "limit": 50,
+      "offset": 0,
+      "orden": "reciente"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/despachos/obtener_viajes.php": "8a6d1e33753466be864139eb5905c8e5baacf23d41aba0297fa01e6b25a16103",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

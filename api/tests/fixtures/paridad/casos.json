@@ -1,0 +1,1715 @@
+{
+  "usuarios": {
+    "admin": {
+      "correo": "admin@bitacora.local",
+      "login": "bitacora"
+    },
+    "lector-un-cliente": {
+      "correo": "lector.bajio@bitacora.local",
+      "login": "bitacora"
+    },
+    "editor-un-cliente": {
+      "correo": "editor.bajio@bitacora.local",
+      "login": "planificador"
+    },
+    "lector-sin-clientes": {
+      "correo": "sin.clientes@bitacora.local",
+      "login": "bitacora"
+    }
+  },
+  "endpoints": [
+    {
+      "id": "GET bitacora:health.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/admin/clientes.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/admin/resumen.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/admin/usuarios.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=contar_solicitudes_edicion",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {}
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {}
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {}
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {}
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=listar_solicitudes_edicion",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {
+            "grupo": "pendientes",
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "grupo": "pendientes",
+            "estado": "",
+            "cliente_id": 0,
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        },
+        {
+          "caso": "admin-atendidas",
+          "usuario": "admin",
+          "cuerpo": {
+            "grupo": "atendidas",
+            "estado": "",
+            "cliente_id": 0,
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        },
+        {
+          "caso": "admin-cliente-2",
+          "usuario": "admin",
+          "cuerpo": {
+            "grupo": "pendientes",
+            "estado": "pendiente",
+            "cliente_id": 2,
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        },
+        {
+          "caso": "admin-pagina-2",
+          "usuario": "admin",
+          "cuerpo": {
+            "grupo": "pendientes",
+            "estado": "",
+            "cliente_id": 0,
+            "pagina": 2,
+            "por_pagina": 5
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "grupo": "pendientes",
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "grupo": "pendientes",
+            "pagina": 1,
+            "por_pagina": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/contactos/obtener_directorio_monitoreo.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "admin-por-nombre",
+          "usuario": "admin",
+          "consulta": {
+            "cliente": "Logística Bajío"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "1"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/contactos/obtener_numeros_emergencia.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/despachos/obtener_despachos.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_ids": "2"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_ids": "2"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_ids": "0"
+          }
+        },
+        {
+          "caso": "lector-un-cliente-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_ids": "1"
+          }
+        },
+        {
+          "caso": "admin-lector-email",
+          "usuario": "admin",
+          "consulta": {
+            "lector_email": "lector@bitacora.local"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/despachos/obtener_papelera.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/despachos/obtener_viajes.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "fecha_desde": "2026-12-11",
+            "fecha_hasta": "2026-12-11",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "fecha_desde": "2026-12-11",
+            "fecha_hasta": "2026-12-11",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-pagina-2",
+          "usuario": "admin",
+          "consulta": {
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "2",
+            "offset": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "fecha_desde": "2026-12-11",
+            "fecha_hasta": "2026-12-11",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "fecha_desde": "2026-12-11",
+            "fecha_hasta": "2026-12-11",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "fecha_desde": "2026-12-11",
+            "fecha_hasta": "2026-12-11",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "lector-un-cliente-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_ids": "1",
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-kpis",
+          "usuario": "admin",
+          "consulta": {
+            "vista": "kpis",
+            "cliente_ids": "1,2",
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "con_tramos": "1",
+            "limit": "500",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-cancelados",
+          "usuario": "admin",
+          "consulta": {
+            "estado": "cancelado",
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "con_tramos": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-orden-incidencias",
+          "usuario": "admin",
+          "consulta": {
+            "orden": "incidencias",
+            "ahora": "2026-12-11 12:00:00",
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "con_tramos": "1",
+            "incluir_resumen": "1",
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-busqueda",
+          "usuario": "admin",
+          "consulta": {
+            "q": "bajio",
+            "fecha_desde": "2026-12-04",
+            "fecha_hasta": "2026-12-18",
+            "con_tramos": "0",
+            "limit": "50",
+            "offset": "0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/importaciones/importar_viajes.php?action=plantillas_listar",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {
+            "cliente_id": 2
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "cliente_id": 2
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/importaciones/importar_viajes.php?action=preview",
+      "tipo": "lectura-con-escritura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {
+            "cliente_id": 2,
+            "plantilla_id": 0,
+            "archivo_nombre": "programacion-escenario.xlsx",
+            "hoja_nombre": "Hoja1",
+            "rows": [
+              {
+                "source_row": 2,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "salida_patio": "06:00",
+                "cita_carga": "2026-12-12 08:00",
+                "descarga_programada": "2026-12-12 14:00"
+              },
+              {
+                "source_row": 3,
+                "folio": "",
+                "unidad": "LB-299",
+                "fecha_inicio": "2026-12-12",
+                "origen": "Patio León",
+                "destino": "Bodega Celaya",
+                "requiere_regreso_origen": "si",
+                "regreso_origen_programado": "2026-12-12 20:00"
+              },
+              {
+                "source_row": 4,
+                "unidad": "",
+                "fecha_inicio": "",
+                "origen": "",
+                "destino": ""
+              },
+              {
+                "source_row": 5,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Patio Querétaro"
+              },
+              {
+                "source_row": 6,
+                "folio": "LB-0201",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-09",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Almacén Aguascalientes"
+              },
+              {
+                "source_row": 7,
+                "folio": "LB-0290",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-10",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Bodega Celaya"
+              }
+            ]
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "cliente_id": 2,
+            "plantilla_id": 0,
+            "archivo_nombre": "programacion-escenario.xlsx",
+            "hoja_nombre": "Hoja1",
+            "rows": [
+              {
+                "source_row": 2,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "salida_patio": "06:00",
+                "cita_carga": "2026-12-12 08:00",
+                "descarga_programada": "2026-12-12 14:00"
+              },
+              {
+                "source_row": 3,
+                "folio": "",
+                "unidad": "LB-299",
+                "fecha_inicio": "2026-12-12",
+                "origen": "Patio León",
+                "destino": "Bodega Celaya",
+                "requiere_regreso_origen": "si",
+                "regreso_origen_programado": "2026-12-12 20:00"
+              },
+              {
+                "source_row": 4,
+                "unidad": "",
+                "fecha_inicio": "",
+                "origen": "",
+                "destino": ""
+              },
+              {
+                "source_row": 5,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Patio Querétaro"
+              },
+              {
+                "source_row": 6,
+                "folio": "LB-0201",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-09",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Almacén Aguascalientes"
+              },
+              {
+                "source_row": 7,
+                "folio": "LB-0290",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-10",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Bodega Celaya"
+              }
+            ]
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "plantilla_id": 0,
+            "archivo_nombre": "programacion-escenario.xlsx",
+            "hoja_nombre": "Hoja1",
+            "rows": [
+              {
+                "source_row": 2,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "salida_patio": "06:00",
+                "cita_carga": "2026-12-12 08:00",
+                "descarga_programada": "2026-12-12 14:00"
+              },
+              {
+                "source_row": 3,
+                "folio": "",
+                "unidad": "LB-299",
+                "fecha_inicio": "2026-12-12",
+                "origen": "Patio León",
+                "destino": "Bodega Celaya",
+                "requiere_regreso_origen": "si",
+                "regreso_origen_programado": "2026-12-12 20:00"
+              },
+              {
+                "source_row": 4,
+                "unidad": "",
+                "fecha_inicio": "",
+                "origen": "",
+                "destino": ""
+              },
+              {
+                "source_row": 5,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Patio Querétaro"
+              },
+              {
+                "source_row": 6,
+                "folio": "LB-0201",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-09",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Almacén Aguascalientes"
+              },
+              {
+                "source_row": 7,
+                "folio": "LB-0290",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-10",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Bodega Celaya"
+              }
+            ]
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "plantilla_id": 0,
+            "archivo_nombre": "programacion-escenario.xlsx",
+            "hoja_nombre": "Hoja1",
+            "rows": [
+              {
+                "source_row": 2,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "salida_patio": "06:00",
+                "cita_carga": "2026-12-12 08:00",
+                "descarga_programada": "2026-12-12 14:00"
+              },
+              {
+                "source_row": 3,
+                "folio": "",
+                "unidad": "LB-299",
+                "fecha_inicio": "2026-12-12",
+                "origen": "Patio León",
+                "destino": "Bodega Celaya",
+                "requiere_regreso_origen": "si",
+                "regreso_origen_programado": "2026-12-12 20:00"
+              },
+              {
+                "source_row": 4,
+                "unidad": "",
+                "fecha_inicio": "",
+                "origen": "",
+                "destino": ""
+              },
+              {
+                "source_row": 5,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Patio Querétaro"
+              },
+              {
+                "source_row": 6,
+                "folio": "LB-0201",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-09",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Almacén Aguascalientes"
+              },
+              {
+                "source_row": 7,
+                "folio": "LB-0290",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-10",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Bodega Celaya"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/informe/obtener_informe_detalle.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "id": "1"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "id": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "id": "3"
+          }
+        },
+        {
+          "caso": "lector-un-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "id": "2"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "id": "3"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "id": "3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/informe/obtener_informes.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "admin-cliente-2",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_ids": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_ids": "2"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_ids": "2"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_ids": "0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/notificaciones/planificaciones.php",
+      "tipo": "lectura-con-escritura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/origen_destino/obtener_origen_destino.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/seguimiento/obtener_seguimiento.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        },
+        {
+          "caso": "lector-un-cliente-pide-cliente-1",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_ids": "1"
+          }
+        },
+        {
+          "caso": "admin-despacho-ids",
+          "usuario": "admin",
+          "consulta": {
+            "despacho_ids": "3,6"
+          }
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/usuarios/login.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": null,
+          "credenciales": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": null,
+          "credenciales": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": null,
+          "credenciales": "editor-un-cliente"
+        },
+        {
+          "caso": "clave-incorrecta",
+          "usuario": null,
+          "credenciales": "clave-incorrecta"
+        },
+        {
+          "caso": "usuario-inactivo",
+          "usuario": null,
+          "credenciales": "usuario-inactivo"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": null,
+          "credenciales": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET bitacora:src/usuarios/session.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/planificador.php?action=login",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": null,
+          "credenciales": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": null,
+          "credenciales": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": null,
+          "credenciales": "editor-un-cliente"
+        },
+        {
+          "caso": "clave-incorrecta",
+          "usuario": null,
+          "credenciales": "clave-incorrecta"
+        },
+        {
+          "caso": "usuario-inactivo",
+          "usuario": null,
+          "credenciales": "usuario-inactivo"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/planificador.php?action=read&tipo=clientes",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/planificador.php?action=read&tipo=usuarios",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/planificador.php?action=read&tipo=directorio_monitoreo",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/planificador.php?action=read&tipo=logistica",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/sheets.php",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/test.php?action=read",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/test.php?action=write",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=listar",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "limit": "50",
+            "offset": "0"
+          }
+        },
+        {
+          "caso": "admin-pagina-2",
+          "usuario": "admin",
+          "consulta": {
+            "limit": "2",
+            "offset": "2"
+          }
+        },
+        {
+          "caso": "admin-filtros",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "2",
+            "unidad_id": "3",
+            "fecha_desde": "2026-12-09",
+            "fecha_hasta": "2026-12-11",
+            "estado": "completado",
+            "limit": "5"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "lector-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "1"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=obtener",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "viaje_id": "3"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "viaje_id": "3"
+          }
+        },
+        {
+          "caso": "admin-con-incidencias",
+          "usuario": "admin",
+          "consulta": {
+            "viaje_id": "2"
+          }
+        },
+        {
+          "caso": "admin-no-existe",
+          "usuario": "admin",
+          "consulta": {
+            "viaje_id": "999999"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "viaje_id": "3"
+          }
+        },
+        {
+          "caso": "lector-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "viaje_id": "2"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "viaje_id": "3"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "viaje_id": "3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=unidades",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "1"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=listar_solicitudes_edicion",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin"
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente"
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente"
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=verificar_conflictos",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "unidad_id": "3",
+            "fecha_inicio": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "unidad_id": "2",
+            "fecha_inicio": "2026-12-11",
+            "fecha_fin": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "admin-ocupacion",
+          "usuario": "admin",
+          "consulta": {
+            "unidad_id": "2",
+            "fecha_inicio": "2026-12-11",
+            "inicio_ocupacion": "2026-12-11T00:00",
+            "fin_ocupacion": "2026-12-11T04:00"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "unidad_id": "3",
+            "fecha_inicio": "2026-12-11",
+            "fecha_fin": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "lector-cliente-ajeno",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "unidad_id": "2",
+            "fecha_inicio": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "unidad_id": "3",
+            "fecha_inicio": "2026-12-11",
+            "fecha_fin": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "unidad_id": "3",
+            "fecha_inicio": "2026-12-11"
+          },
+          "orden_libre": ["$.conflictos"]
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=buscar_rutas",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "cliente_id": "2",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "1",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "admin-busqueda",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "1",
+            "q": "cel",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "2",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_id": "2",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_id": "2",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        },
+        {
+          "caso": "lector-un-cliente-otro-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "1",
+            "q": "",
+            "limit": "10"
+          },
+          "orden_libre": ["$.rutas"]
+        }
+      ]
+    },
+    {
+      "id": "GET planificador:src/api/viajes.php?action=listar_operadores",
+      "tipo": "lectura",
+      "casos": [
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-sin-clientes",
+          "usuario": "lector-sin-clientes",
+          "consulta": {
+            "cliente_id": "2"
+          }
+        },
+        {
+          "caso": "lector-un-cliente-otro-cliente",
+          "usuario": "lector-un-cliente",
+          "consulta": {
+            "cliente_id": "1"
+          }
+        }
+      ]
+    }
+  ],
+  "no_endpoints": [
+    {
+      "archivo": "bitacora/config/environment.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/config/security.php",
+      "clase": "sin-uso"
+    },
+    {
+      "archivo": "bitacora/config/sentry.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/admin/admin_common.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/auth/jwt.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/db/db.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/informe/informe_auth.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/migracion/limpiar_clientes_orfanos.php",
+      "clase": "consola"
+    },
+    {
+      "archivo": "bitacora/src/migracion/limpiar_historico_google_sheets.php",
+      "clase": "consola"
+    },
+    {
+      "archivo": "bitacora/src/migracion/migrar_historico.php",
+      "clase": "consola"
+    },
+    {
+      "archivo": "bitacora/src/migracion/validar_paralelo.php",
+      "clase": "consola"
+    },
+    {
+      "archivo": "bitacora/src/notificaciones/notificaciones_lib.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "bitacora/src/usuarios/crear_usuario_cliente.php",
+      "clase": "consola"
+    },
+    {
+      "archivo": "planificador/src/RequestValidator.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "planificador/src/config.php",
+      "clase": "biblioteca"
+    },
+    {
+      "archivo": "planificador/src/db.php",
+      "clase": "biblioteca"
+    }
+  ]
+}

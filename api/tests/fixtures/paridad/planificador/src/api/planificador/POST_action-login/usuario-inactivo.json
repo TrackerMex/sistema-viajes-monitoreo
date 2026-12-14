@@ -1,0 +1,42 @@
+{
+  "endpoint": "POST planificador:src/api/planificador.php?action=login",
+  "caso": "usuario-inactivo",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/api/planificador.php",
+    "consulta": {
+      "action": "login"
+    },
+    "cuerpo": {
+      "username": "inactivo@bitacora.local",
+      "password": "<clave>"
+    },
+    "usuario": null
+  },
+  "respuesta": {
+    "estado": 403,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": null,
+    "cuerpo": {
+      "ok": false,
+      "error": "Usuario desactivado"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "planificador/src/api/planificador.php": "086ee347dad693d4dd174ced41c5efa83673c94665495679db9019c9f7018dc2",
+      "planificador/src/RequestValidator.php": "e3612cf7fff309d9d4a742be032e7012222a055402bf3fc1b4580f71ecd9b6e4",
+      "planificador/src/db.php": "d9bcbb50f871f3c9bde8810e01a8eda0e3c1f9ec9ad6a7147e9d0c5e38d26f9d"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "endpoint": "GET bitacora:src/origen_destino/obtener_origen_destino.php",
+  "caso": "editor-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/origen_destino/obtener_origen_destino.php",
+    "consulta": {},
+    "cuerpo": null,
+    "usuario": "editor-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Datos obtenidos correctamente.",
+      "data": [
+        {
+          "folio": "LB-0201",
+          "unidad": "LB-201",
+          "fecha_programada": "2026-12-09",
+          "origen": "Patio León",
+          "lugar_carga": null,
+          "destino": "Almacén Aguascalientes"
+        }
+      ],
+      "count": 1
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/origen_destino/obtener_origen_destino.php": "c7932cb3af27271a201c6b915f403a4466e41b1b0c5e97a0bf7c88d2fd41b489",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  }
+}

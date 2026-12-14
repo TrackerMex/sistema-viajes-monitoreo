@@ -1,0 +1,57 @@
+{
+  "endpoint": "GET planificador:src/api/viajes.php?action=unidades",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "GET",
+    "ruta": "/src/api/viajes.php",
+    "consulta": {
+      "action": "unidades",
+      "cliente_id": "2"
+    },
+    "cuerpo": null,
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": null,
+    "cuerpo": {
+      "ok": true,
+      "unidades": [
+        {
+          "id": 3,
+          "economico": "LB-201",
+          "placas": "GTO2015",
+          "operador": "Carlos Ramírez Vega",
+          "telefonos": "4775550101",
+          "equipos": "GPS-77120"
+        },
+        {
+          "id": 4,
+          "economico": "LB-202",
+          "placas": "GTO2026",
+          "operador": "Alberto Nava Ruiz",
+          "telefonos": null,
+          "equipos": "GPS-77121"
+        }
+      ]
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "planificador/src/api/viajes.php": "5328632e06f56e2edc9341f1136c6e23996c4a2dc7106d36368bcac6ed2ce660",
+      "planificador/src/config.php": "7de3204c369917342fb2e595b05f9c6fa1507ecf25bb96bab11dd8d255619e36",
+      "planificador/src/db.php": "d9bcbb50f871f3c9bde8810e01a8eda0e3c1f9ec9ad6a7147e9d0c5e38d26f9d"
+    }
+  }
+}
