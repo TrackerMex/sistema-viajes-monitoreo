@@ -382,3 +382,109 @@ async fn r2_la_estructura_carga_en_mariadb_12_3_4_y_deja_sus_tablas_sin_filas() 
         assert_eq!(filas, 0, "{tabla} tiene filas");
     }
 }
+
+// ── R3 ──────────────────────────────────────────────────────────────────
+
+/// Archivos versionados fuera de `legacy/`.
+fn versionados() -> Vec<String> {
+    let salida = Command::new("git")
+        .arg("-C")
+        .arg(raiz())
+        .args(["ls-files", "-z"])
+        .output()
+        .expect("no se pudo ejecutar git ls-files");
+    assert!(salida.status.success(), "git ls-files falló");
+    String::from_utf8_lossy(&salida.stdout)
+        .split('\0')
+        .filter(|ruta| !ruta.is_empty() && !ruta.starts_with("legacy/"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// La única excepción de R3: el volcado inventado de la prueba de R1.
+const VOLCADO_SINTETICO: &str = "api/tests/fixtures/produccion/volcado_sintetico.sql";
+
+/// Los fixtures de esta feature, que solo usan correos de `example.com` o de
+/// `.local`.
+const FIXTURES: &[&str] = &[
+    VOLCADO_SINTETICO,
+    "api/tests/fixtures/produccion/estructura_sintetica.sql",
+];
+
+#[test]
+fn r3_ningun_archivo_versionado_trae_los_datos_de_un_volcado() {
+    let mut con_datos = Vec::new();
+    for ruta in versionados() {
+        let Ok(bytes) = std::fs::read(raiz().join(&ruta)) else {
+            continue;
+        };
+        let texto = String::from_utf8_lossy(&bytes);
+        let marca = texto.contains("Volcado de datos para la tabla")
+            || texto.contains("Dumping data for table");
+        let filas = texto.lines().any(|l| l.starts_with("INSERT INTO"));
+        if marca && filas && ruta != VOLCADO_SINTETICO {
+            con_datos.push(ruta);
+        }
+    }
+    assert!(
+        con_datos.is_empty(),
+        "archivos versionados con datos de un volcado:\n{}",
+        con_datos.join("\n")
+    );
+}
+
+/// Los correos de un texto: lo que rodea a cada `@` sin comillas invertidas
+/// (`usuario`@`host` es un DEFINER, no un correo).
+fn correos(texto: &str) -> Vec<String> {
+    let es_de_correo = |c: char| c.is_ascii_alphanumeric() || "._%+-".contains(c);
+    let mut correos = Vec::new();
+    for (i, _) in texto.match_indices('@') {
+        let antes: String = texto[..i]
+            .chars()
+            .rev()
+            .take_while(|c| es_de_correo(*c))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let despues: String = texto[i + 1..]
+            .chars()
+            .take_while(|c| es_de_correo(*c))
+            .collect();
+        if !antes.is_empty() && despues.contains('.') {
+            correos.push(format!("{antes}@{despues}"));
+        }
+    }
+    correos
+}
+
+fn correo_permitido(correo: &str) -> bool {
+    let dominio = correo.rsplit('@').next().unwrap_or_default().to_lowercase();
+    dominio == "example.com" || dominio.ends_with(".example.com") || dominio.ends_with(".local")
+}
+
+#[test]
+fn r3_los_fixtures_de_esta_feature_solo_usan_correos_de_example_com_o_local() {
+    assert!(correo_permitido("ana@example.com") && correo_permitido("ana@bitacora.local"));
+    assert!(!correo_permitido("ana@gmail.com") && !correo_permitido("ana@example.com.mx"));
+
+    let mut ajenos = Vec::new();
+    let mut vistos = 0;
+    for ruta in FIXTURES {
+        let texto = std::fs::read_to_string(raiz().join(ruta))
+            .unwrap_or_else(|_| panic!("falta el fixture {ruta}"));
+        vistos += correos(&texto).len();
+        ajenos.extend(
+            correos(&texto)
+                .into_iter()
+                .filter(|c| !correo_permitido(c))
+                .map(|c| format!("{ruta}: {c}")),
+        );
+    }
+    assert!(vistos >= 2, "no encontró los correos del volcado sintético");
+    assert!(
+        ajenos.is_empty(),
+        "correos fuera de example.com y .local:\n{}",
+        ajenos.join("\n")
+    );
+}
