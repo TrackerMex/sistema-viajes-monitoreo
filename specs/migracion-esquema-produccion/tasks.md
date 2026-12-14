@@ -61,9 +61,9 @@ tags: [harness, spec]
 
 ## R6 — Las columnas que producción no tiene: NULL sin `DEFAULT`
 
-- [ ] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R6
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R7 — Las únicas de producción, con la de operador solo entre activos
 

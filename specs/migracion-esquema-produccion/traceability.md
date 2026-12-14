@@ -13,7 +13,7 @@ tags: [harness, spec]
 | R3 | `api/tests/produccion_volcado.rs::r3_ningun_archivo_versionado_trae_los_datos_de_un_volcado`, `::r3_los_fixtures_de_esta_feature_solo_usan_correos_de_example_com_o_local`; gitleaks en el CI (`.github/workflows/harness.yml`) | `5ed4c18` test(migracion-esquema-produccion): ningún archivo versionado trae datos de un volcado (R3) |
 | R4 | `api/tests/produccion_esquema.rs::r4_las_columnas_de_produccion_existen_con_su_tipo_y_sus_restricciones` | `54b0a46` feat(migracion-esquema-produccion): las 7 columnas de producción y contactos.nombre NOT NULL (R4) |
 | R5 | `api/tests/produccion_esquema.rs::r5_ninguna_columna_es_mas_estrecha_que_en_produccion`, `::r5_la_regla_de_ancho_distingue_lo_que_cabe_de_lo_que_no` | `761a487` feat(migracion-esquema-produccion): ninguna columna más estrecha que en producción (R5) |
-| R6 | pendiente | pendiente |
+| R6 | `api/tests/produccion_esquema.rs::r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default` | `936277e` feat(migracion-esquema-produccion): columnas que producción no tiene, NULL sin DEFAULT (R6) |
 | R7 | pendiente | pendiente |
 | R8 | pendiente | pendiente |
 | R9 | pendiente | pendiente |
