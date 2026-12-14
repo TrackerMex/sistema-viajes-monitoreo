@@ -51,6 +51,7 @@ Pendientes fuera de este repo:
 - Confirmar que `api/test.php` del Planificador ya no está expuesto en producción (el arreglo está en `dev`, no en `main`).
 - Pedir al proveedor GPS acceso a las posiciones.
 - Conseguir un volcado solo de estructura de la base de producción y su tamaño.
+- gitleaks encontró una clave con forma de API key de Google (la misma, 9 veces) en la documentación de `legacy/bitacora` (`PRODUCCION.md`, `SETUP_RAPIDO.md`, `AGENTS.md`, …). Verificar en Google Cloud si es real y está restringida por referrer; si no, rotarla en TrackerMex/Bitacora. Revisar también los ejemplos de `X-API-Key` en la documentación del Planificador.
 
 ---
 

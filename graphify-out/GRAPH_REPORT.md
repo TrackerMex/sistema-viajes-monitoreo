@@ -1,15 +1,17 @@
-# Graph Report - bitacora y planificador  (2026-12-11)
+# Graph Report - bitacora y planificador  (2026-12-13)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 51 files · ~107,510 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 13 file(s) not represented in the graph (top: (none) 7, .toml 5, .example 1)
 
 ## Summary
-- 552 nodes · 1006 edges · 33 communities (16 shown, 17 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 42 edges (avg confidence: 0.85)
+- 598 nodes · 1116 edges · 34 communities (17 shown, 17 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 48 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `058f95dc`
+- Built from commit: `c74061dd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -35,18 +37,19 @@
 - migraciones-al-dia.sh
 - pnpm-workspace.yaml
 - tracker-api
+- updates
 
 ## God Nodes (most connected - your core abstractions)
 1. `compilerOptions` - 18 edges
-2. `legacy()` - 13 edges
-3. `columnas_pg()` - 12 edges
-4. `AppError` - 11 edges
-5. `init.sh script` - 10 edges
-6. `columnas_maria()` - 9 edges
-7. `with` - 9 edges
-8. `indices_pg()` - 8 edges
-9. `r2_las_tablas_aceptan_todas_las_filas_del_seed_legacy()` - 8 edges
-10. `db` - 8 edges
+2. `job()` - 14 edges
+3. `legacy()` - 13 edges
+4. `columnas_pg()` - 12 edges
+5. `run_del_paso()` - 11 edges
+6. `AppError` - 11 edges
+7. `with` - 10 edges
+8. `init.sh script` - 10 edges
+9. `raiz()` - 9 edges
+10. `AuditoresFalsos` - 9 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `salud()` --references--> `AppState`  [EXTRACTED]
@@ -63,7 +66,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (33 total, 17 thin omitted)
+## Communities (34 total, 17 thin omitted)
 
 ### Community 0 - "esquema_paridad.rs"
 Cohesion: 0.08
@@ -74,20 +77,20 @@ Cohesion: 0.08
 Nodes (15): main(), senal_de_apagado(), AppState, router(), CUERPO_503, pedir_salud(), pool_hacia_puerto_cerrado(), pool_hacia_servidor_mudo() (+7 more)
 
 ### Community 3 - "init.sh script"
-Cohesion: 0.08
-Nodes (25): concurrency, cancel-in-progress, group, env, CARGO_AUDIT_VERSION, CARGO_TERM_COLOR, SQLX_OFFLINE, name (+17 more)
+Cohesion: 0.06
+Nodes (32): concurrency, cancel-in-progress, group, defaults, run, env, CARGO_AUDIT_VERSION, CARGO_DENY_VERSION (+24 more)
 
 ### Community 4 - "db"
 Cohesion: 0.07
 Nodes (34): build, environment, healthcheck, image, ports, post_start, volumes, MARIADB_DATABASE (+26 more)
 
 ### Community 5 - "calidad.rs"
-Cohesion: 0.13
-Nodes (23): AuditoresFalsos, AUDITORIA_DE_INIT_SH, de_init_config(), exige(), job(), r13_init_config_compila_api_y_web(), r13_init_config_instala_con_el_lockfile_congelado(), r13_init_config_prueba_api_y_web() (+15 more)
+Cohesion: 0.11
+Nodes (41): AuditoresFalsos, AUDITORIA_DE_INIT_SH, ci_cargo_deny_bloquea_si_encuentra_algo(), ci_cargo_deny_revisa_api_con_su_deny_toml_y_version_fijada(), ci_gitleaks_bloquea_si_encuentra_un_secreto(), ci_gitleaks_fija_la_version_y_el_sha256_sin_la_accion_de_pago(), ci_gitleaks_no_ejecuta_un_binario_con_otro_sha256(), ci_gitleaks_revisa_todo_el_historial_con_el_binario_verificado() (+33 more)
 
 ### Community 6 - "with"
-Cohesion: 0.09
-Nodes (27): if, name, runs-on, steps, timeout-minutes, AUDIT_LEVEL, if, name (+19 more)
+Cohesion: 0.08
+Nodes (28): if, name, runs-on, steps, timeout-minutes, AUDIT_LEVEL, if, name (+20 more)
 
 ### Community 7 - "AppError"
 Cohesion: 0.13
@@ -99,7 +102,7 @@ Nodes (12): MIGRATOR, arrancar_con(), entorno(), r11_config_api_addr_invalida_no
 
 ### Community 10 - "web/package.json"
 Cohesion: 0.12
-Nodes (22): oxlint, tailwindcss, @tailwindcss/vite, @tanstack/router-plugin, @types/react, @types/react-dom, typescript, vite (+14 more)
+Nodes (24): oxlint, tailwindcss, @tailwindcss/vite, @tanstack/router-plugin, @types/react, @types/react-dom, typescript, vite (+16 more)
 
 ### Community 12 - "compilerOptions"
 Cohesion: 0.10
@@ -110,28 +113,32 @@ Cohesion: 0.19
 Nodes (7): conexion_postgres(), Config, DIRECCION_POR_DEFECTO, ErrorConfig, Falta, Invalida, valor()
 
 ### Community 15 - "main.tsx"
-Cohesion: 0.14
-Nodes (15): react, react-dom, @tanstack/react-query, @tanstack/react-router, dependencies, react@19.3.1, react-dom@19.3.1, @tanstack/react-query@5.108.7 (+7 more)
+Cohesion: 0.15
+Nodes (13): react, react-dom, @tanstack/react-query, dependencies, react@19.3.1, react-dom@19.3.1, @tanstack/react-query@5.108.7, queryClient (+5 more)
 
 ### Community 16 - "routeTree.gen.ts"
-Cohesion: 0.15
-Nodes (12): Route, ContextoDeRutas, Route, FileRoutesByFullPath, FileRoutesById, FileRoutesByTo, FileRouteTypes, IndexRoute (+4 more)
+Cohesion: 0.14
+Nodes (14): @tanstack/react-router, @tanstack/react-router@1.171.0, Route, ContextoDeRutas, Route, FileRoutesByFullPath, FileRoutesById, FileRoutesByTo (+6 more)
 
 ### Community 17 - "package.json"
 Cohesion: 0.22
 Nodes (9): description, devDependencies, oxfmt@0.82.0, engines, node, name, packageManager, private (+1 more)
 
 ### Community 19 - "vitest"
-Cohesion: 0.29
-Nodes (5): vitest, vitest@5.1.2, formatearFechaHora(), formatoFechaHora, ZONA_HORARIA
+Cohesion: 0.40
+Nodes (3): formatearFechaHora(), formatoFechaHora, ZONA_HORARIA
 
 ### Community 20 - "scripts"
 Cohesion: 0.29
 Nodes (7): scripts, build, dev, lint, test, test:e2e, typecheck
 
+### Community 33 - "updates"
+Cohesion: 0.12
+Nodes (16): patterns, update-types, default-days, acciones, cargo-menores, web-menores, interval, updates (+8 more)
+
 ## Knowledge Gaps
 - **3 isolated node(s):** `Invalida`, `tracker-api`, `BaseNoDisponible`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 162 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 179 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
