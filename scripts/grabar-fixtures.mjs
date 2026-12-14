@@ -230,18 +230,24 @@ function docker(argumentos, entrada) {
 }
 
 /** SQL como root dentro de legacy-db-fixtures (sin puerto publicado). */
-function sql(consulta, base = "") {
-  const argumentos = ["exec", "-T", "legacy-db-fixtures", "mariadb", "-uroot", "-proot"];
+function sql(consulta, base = "", cuenta = ["root", "root"]) {
+  const [usuario, clave] = cuenta;
+  const argumentos = ["exec", "-T", "legacy-db-fixtures", "mariadb", `-u${usuario}`, `-p${clave}`];
   argumentos.push("--default-character-set=utf8mb4", "-N", "-B");
   if (base) argumentos.push(base);
   return docker(argumentos, consulta);
 }
 
-function levantar() {
-  docker(["up", "-d", "--wait", ...SERVICIOS]);
+export function levantar(servicios = SERVICIOS) {
+  docker(["up", "-d", "--wait", ...servicios]);
 }
 
-function apagar() {
+/** SQL con la cuenta `bitacora`, la que usa el PHP (R15). */
+export function sqlComoPhp(consulta) {
+  return sql(consulta, BASE, ["bitacora", "bitacora"]);
+}
+
+export function apagar() {
   try {
     docker(["down", "--remove-orphans"]);
   } catch (error) {
@@ -250,7 +256,7 @@ function apagar() {
 }
 
 /** Base nueva con los cuatro archivos del escenario y la fecha ancla (R15). */
-function restaurar() {
+export function restaurar() {
   const fuentes = ESCENARIO.map(([nombre]) => `SOURCE /escenario/${nombre};`).join("\n");
   sql(
     [

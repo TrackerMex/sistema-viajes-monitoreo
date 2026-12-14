@@ -344,3 +344,120 @@ fn r19_una_respuesta_que_no_es_json_queda_como_texto_sin_tokens() {
         serde_json::json!([{ "ruta": "$", "regla": "token" }])
     );
 }
+
+// ── R15: MariaDB propio, apps de legacy sin cambios y reloj en la fecha ancla
+
+fn compose_fixtures() -> String {
+    std::fs::read_to_string(raiz().join("compose.fixtures.yml")).unwrap()
+}
+
+/// El bloque de un servicio de compose.fixtures.yml (hasta el siguiente).
+fn servicio(texto: &str, nombre: &str) -> String {
+    let cabecera = format!("  {nombre}:");
+    let mut lineas = texto.lines().skip_while(|l| *l != cabecera);
+    let primera = lineas
+        .next()
+        .unwrap_or_else(|| panic!("compose.fixtures.yml no tiene el servicio {nombre}"));
+    let cuerpo = lineas.take_while(|l| l.is_empty() || l.starts_with("   "));
+    std::iter::once(primera)
+        .chain(cuerpo)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn r15_compose_fixtures_tiene_su_mariadb_y_las_apps_de_legacy_sin_cambios() {
+    let texto = compose_fixtures();
+    assert!(
+        texto.contains("\nname: tracker-fixtures\n"),
+        "proyecto propio"
+    );
+    let db = servicio(&texto, "legacy-db-fixtures");
+    assert!(db.contains("image: mariadb:11.8.6"), "{db}");
+    assert!(
+        db.contains("--init-connect=SET timestamp = 1797012000"),
+        "{db}"
+    );
+    assert!(db.contains("tmpfs:"), "{db}");
+    assert!(
+        !db.contains("ports:"),
+        "la base de fotografías no publica puertos: {db}"
+    );
+    for (nombre, contexto, puerto) in [
+        ("bitacora-fixtures", "legacy/bitacora", "127.0.0.1:8083:80"),
+        (
+            "planificador-fixtures",
+            "legacy/planificador",
+            "127.0.0.1:8084:80",
+        ),
+    ] {
+        let app = servicio(&texto, nombre);
+        assert!(
+            app.contains(&format!("context: {contexto}"))
+                || app.contains(&format!("build: {contexto}")),
+            "{nombre} se construye desde {contexto}: {app}"
+        );
+        assert!(app.contains(puerto), "{nombre} en {puerto}: {app}");
+    }
+    assert!(texto.contains("ENVIRONMENT: production"));
+    assert!(texto.contains("DB_HOST: legacy-db-fixtures"));
+    assert!(texto.contains("DB_NAME: bitacora_fixtures"));
+    // Lo que se monta en la base: los cuatro archivos del escenario, en solo lectura.
+    for archivo in [
+        "legacy/bitacora/docker/db/01_schema.sql",
+        "legacy/bitacora/docker/db/02_seed.sql",
+        "api/tests/fixtures/importador/planificador.sql",
+        "api/tests/fixtures/paridad/escenario.sql",
+    ] {
+        assert!(db.contains(archivo), "falta montar {archivo}: {db}");
+        assert!(raiz().join(archivo).is_file(), "falta {archivo}");
+    }
+}
+
+/// Corre un módulo ES con las funciones exportadas de grabar-fixtures.mjs.
+fn con_el_script(codigo: &str) -> Output {
+    let modulo = raiz().join("scripts/grabar-fixtures.mjs");
+    let programa = format!(
+        "const g = await import({:?});\ntry {{\n{codigo}\n}} finally {{ g.apagar(); }}",
+        format!("file://{}", modulo.display())
+    );
+    Command::new("node")
+        .args(["--input-type=module", "-e", &programa])
+        .current_dir(raiz())
+        .output()
+        .unwrap()
+}
+
+#[test]
+#[ignore = "graba contra compose.fixtures.yml"]
+fn r15_el_php_ve_la_fecha_ancla_sobre_el_escenario_recien_creado() {
+    let salida = con_el_script(
+        "g.levantar();\n\
+         g.restaurar();\n\
+         process.stdout.write(g.sqlComoPhp(\
+           \"SELECT NOW(), CURDATE(), CURRENT_TIMESTAMP, \
+             (SELECT COUNT(*) FROM usuarios), (SELECT COUNT(*) FROM viajes);\"));\n\
+         for (const puerto of [8083, 8084]) {\n\
+           const r = await fetch(`http://127.0.0.1:${puerto}/`);\n\
+           process.stdout.write(`\\n${puerto} ${r.status}`);\n\
+         }",
+    );
+    let texto = String::from_utf8_lossy(&salida.stdout);
+    assert!(
+        salida.status.success(),
+        "falló: {texto}\n{}",
+        String::from_utf8_lossy(&salida.stderr)
+    );
+    let mut lineas = texto.lines();
+    assert_eq!(
+        lineas.next().unwrap_or(""),
+        "2026-12-11 12:00:00\t2026-12-11\t2026-12-11 12:00:00\t7\t11",
+        "NOW(), CURDATE() y CURRENT_TIMESTAMP de la cuenta bitacora, y filas del escenario"
+    );
+    let apps: Vec<&str> = lineas.filter(|l| !l.is_empty()).collect();
+    assert_eq!(
+        apps,
+        vec!["8083 200", "8084 200"],
+        "las dos apps responden su página"
+    );
+}

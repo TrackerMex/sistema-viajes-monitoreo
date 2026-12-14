@@ -23,8 +23,15 @@ pub const SEED: &str = include_str!("../../../legacy/bitacora/docker/db/02_seed.
 /// La tabla `operadores` y las 11 columnas del Planificador.
 pub const PLANIFICADOR: &str = include_str!("../fixtures/importador/planificador.sql");
 
+/// El escenario de las fotografías de paridad (migracion-inventario-legacy).
+pub const ESCENARIO: &str = include_str!("../fixtures/paridad/escenario.sql");
+/// La fecha ancla del escenario: 2026-12-11 12:00:00 -06:00, en segundos Unix.
+pub const FECHA_ANCLA: i64 = 1_797_012_000;
+
 /// Lo que se carga en la base nueva, en este orden.
 pub const CON_SEED: &[&str] = &[ESQUEMA, SEED, PLANIFICADOR];
+/// La base de las fotografías: se carga con [`BaseMaria::en_fecha_ancla`].
+pub const CON_ESCENARIO: &[&str] = &[ESQUEMA, SEED, PLANIFICADOR, ESCENARIO];
 pub const SEED_SIN_PLANIFICADOR: &[&str] = &[ESQUEMA, SEED];
 pub const SOLO_ESQUEMA: &[&str] = &[ESQUEMA, PLANIFICADOR];
 
@@ -59,6 +66,17 @@ pub fn url(
 impl BaseMaria {
     /// Crea la base y le carga `archivos` con la cuenta root.
     pub async fn nueva(archivos: &[&str]) -> Self {
+        Self::crear(archivos, "").await
+    }
+
+    /// Como [`BaseMaria::nueva`], pero con el reloj de la sesión que carga
+    /// fijo en la fecha ancla y en `-06:00`, como `scripts/grabar-fixtures`.
+    pub async fn en_fecha_ancla(archivos: &[&str]) -> Self {
+        let previo = format!("SET time_zone = '-06:00'; SET timestamp = {FECHA_ANCLA};");
+        Self::crear(archivos, &previo).await
+    }
+
+    async fn crear(archivos: &[&str], previo: &str) -> Self {
         let n = CONTADOR.fetch_add(1, Ordering::Relaxed);
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -92,6 +110,12 @@ impl BaseMaria {
             admin,
         };
         let mut conn = base.admin().await;
+        if !previo.is_empty() {
+            sqlx::raw_sql(AssertSqlSafe(previo.to_owned()))
+                .execute(&mut conn)
+                .await
+                .expect("no se pudo fijar el reloj de la sesión");
+        }
         for archivo in archivos {
             sqlx::raw_sql(AssertSqlSafe(*archivo))
                 .execute(&mut conn)
