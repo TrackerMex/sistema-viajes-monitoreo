@@ -13,10 +13,10 @@ tags: [harness, spec]
 | R3 | `api/tests/legacy_inventario.rs::r3_la_clase_de_cada_archivo_es_coherente`, `::r3_una_clase_incoherente_se_nombra` | `f7e1df5` feat(migracion-inventario-legacy): índice de los 84 endpoints y literales que no son selectores (R3, R4) |
 | R4 | `api/tests/legacy_inventario.rs::r4_cada_literal_de_un_selector_esta_en_el_indice_o_justificado`, `::r4_los_literales_se_detectan_en_comparaciones_arreglos_y_case` | `f7e1df5` feat(migracion-inventario-legacy): índice de los 84 endpoints y literales que no son selectores (R3, R4) |
 | R5 | `api/tests/legacy_inventario.rs::r5_cada_fila_del_indice_esta_completa_y_tiene_detalle`, `::r5_un_id_malo_un_valor_fuera_de_vocabulario_y_un_detalle_huerfano_se_nombran` | `77604cd` feat(migracion-inventario-legacy): índice en su vocabulario y una sección por endpoint (R5) |
-| R6 | pendiente | pendiente |
-| R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
-| R9 | pendiente | pendiente |
+| R6 | `api/tests/legacy_inventario.rs::r6_cada_detalle_tiene_sus_campos_su_esquema_y_citas_que_existen`, `::r6_un_campo_vacio_una_columna_inexistente_y_una_cita_mala_se_nombran` (falta `::r6_el_ejemplo_de_un_endpoint_con_fotografias_nombra_una_que_existe`, con la primera grabación) | `f878823` feat(migracion-inventario-legacy): detalle de cada endpoint contra el esquema y las citas (R6, R7) |
+| R7 | `api/tests/legacy_inventario.rs::r7_cada_escritura_sql_de_legacy_esta_en_el_inventario`, `::r7_una_escritura_o_un_ddl_sin_inventario_se_nombran` | `f878823` feat(migracion-inventario-legacy): detalle de cada endpoint contra el esquema y las citas (R6, R7) |
+| R8 | `api/tests/legacy_inventario.rs::r8_la_feature_de_cada_endpoint_existe`, `::r8_una_feature_inexistente_y_un_retiro_sin_motivo_se_nombran` | `c1ea051` feat(migracion-inventario-legacy): feature de destino de cada endpoint (R8) |
+| R9 | `api/tests/legacy_inventario.rs::r9_cada_servicio_externo_de_legacy_tiene_su_fila`, `::r9_un_servicio_sin_fila_y_una_fila_incompleta_se_nombran` | `bc9af0c` feat(migracion-inventario-legacy): integraciones externas de legacy (R9) |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |

@@ -65,27 +65,27 @@ tags: [harness, spec]
 
 ## R6 — El detalle no deja campos vacíos, nombra tablas y columnas que existen y cita líneas reales
 
-- [ ] (1) Escribir test que falla para R6
+- [x] (1) Escribir test que falla para R6
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R7 — Toda tabla que el PHP escribe (o altera) aparece en algún Escribe (o efecto lateral)
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — La Feature de cada endpoint existe en `feature_list.json` o es `retiro-propuesto` con motivo
 
-- [ ] (1) Escribir test que falla para R8
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R8
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R9 — «Integraciones» lista cada host, variable de servicio y webhook de legacy
 
-- [ ] (1) Escribir test que falla para R9
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R9
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R10 — `duplicada` en las acciones con el mismo nombre en los dos repos, y siempre simétrica
 
