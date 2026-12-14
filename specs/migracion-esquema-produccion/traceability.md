@@ -8,7 +8,7 @@ tags: [harness, spec]
 
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
-| R1 | pendiente | pendiente |
+| R1 | `api/tests/produccion_volcado.rs::r1_solo_saca_create_table_y_alter_table_sin_valores_en_ninguna_salida`, `::r1_un_volcado_que_no_existe_termina_con_error_sin_crear_la_salida`, `::r1_un_volcado_sin_create_table_termina_con_error_sin_tocar_la_salida`, `::r1_una_salida_que_no_pasaria_r2_termina_con_error_sin_tocar_la_salida`, `::r1_una_opcion_desconocida_termina_con_error_y_muestra_el_uso` | `e780eca` feat(migracion-esquema-produccion): scripts/estructura-produccion saca solo la estructura del volcado (R1) |
 | R2 | pendiente | pendiente |
 | R3 | pendiente | pendiente |
 | R4 | pendiente | pendiente |
