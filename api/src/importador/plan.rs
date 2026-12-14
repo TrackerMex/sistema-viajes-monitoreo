@@ -146,7 +146,11 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
         for columna in &tabla_pg.columnas {
             let en_origen = tabla_origen.is_some_and(|t| t.tiene(&columna.nombre));
             if !en_origen {
-                // R6: con la tabla ausente basta el aviso de la tabla.
+                // R6: con la tabla ausente basta el aviso de la tabla: queda
+                // vacía y sus columnas no importan.
+                if tabla_origen.is_none() {
+                    continue;
+                }
                 if columna.obligatoria && !columna.con_defecto {
                     aviso(
                         TipoAviso::ColumnaAusenteObligatoria,
@@ -155,7 +159,7 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
                         "no existe en el origen y en PostgreSQL es NOT NULL sin DEFAULT".to_owned(),
                         true,
                     );
-                } else if tabla_origen.is_some() {
+                } else {
                     aviso(
                         TipoAviso::ColumnaAusente,
                         nombre,

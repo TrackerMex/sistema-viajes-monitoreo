@@ -33,9 +33,11 @@ pub async fn correr_bien(modo: Modo, pool: &PgPool, base: &BaseMaria) -> Reporte
     assert_eq!(
         reporte.codigo_salida,
         0,
-        "la corrida {modo:?} debía terminar con 0:\n{}\n{}",
+        "la corrida {modo:?} debía terminar con 0: {}\n{}\nesquema: {:?}\nproblemas: {:?}",
+        reporte.mensaje,
         reporte.texto(),
-        serde_json::to_string_pretty(&reporte).unwrap()
+        reporte.esquema,
+        reporte.problemas.iter().take(20).collect::<Vec<_>>()
     );
     reporte
 }

@@ -146,7 +146,7 @@ impl BaseMaria {
     }
 
     /// `CHECKSUM TABLE` de cada tabla de la base.
-    pub async fn checksums(&self) -> BTreeMap<String, Option<u64>> {
+    pub async fn checksums(&self) -> BTreeMap<String, Option<i64>> {
         let mut conn = self.admin().await;
         let tablas: Vec<String> = sqlx::query_scalar(
             "SELECT CAST(table_name AS CHAR) FROM information_schema.tables \
@@ -157,7 +157,7 @@ impl BaseMaria {
         .unwrap();
         let mut sumas = BTreeMap::new();
         for tabla in tablas {
-            let (nombre, suma): (String, Option<u64>) =
+            let (nombre, suma): (String, Option<i64>) =
                 sqlx::query_as(AssertSqlSafe(format!("CHECKSUM TABLE `{tabla}`")))
                     .fetch_one(&mut conn)
                     .await

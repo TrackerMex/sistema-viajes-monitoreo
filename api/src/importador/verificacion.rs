@@ -86,6 +86,10 @@ fn fila_maria(tabla: &TablaPlan) -> String {
         .map(|e| format!("COALESCE(CAST({e} AS BINARY), CHAR(30))"))
         .collect::<Vec<_>>()
         .join(", ");
+    // Sin columnas en común (tabla ausente del origen, R6) solo cuenta el conteo.
+    if partes.is_empty() {
+        return "''".to_owned();
+    }
     format!("CONCAT_WS(CHAR(31), {partes})")
 }
 
@@ -97,6 +101,9 @@ fn fila_pg(tabla: &TablaPlan) -> String {
         .map(|e| format!("COALESCE({e}, chr(30))"))
         .collect::<Vec<_>>()
         .join(", ");
+    if partes.is_empty() {
+        return "''".to_owned();
+    }
     format!("concat_ws(chr(31), {partes})")
 }
 
