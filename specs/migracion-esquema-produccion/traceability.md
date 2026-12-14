@@ -16,7 +16,7 @@ tags: [harness, spec]
 | R6 | `api/tests/produccion_esquema.rs::r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default` | `936277e` feat(migracion-esquema-produccion): columnas que producción no tiene, NULL sin DEFAULT (R6) |
 | R7 | `api/tests/produccion_esquema.rs::r7_las_mismas_unicas_que_produccion_con_el_texto_en_ci_ai` | `a76fec2` feat(migracion-esquema-produccion): las únicas de producción, la de operador solo entre activos (R7) |
 | R8 | `api/tests/produccion_esquema.rs::r8_las_mismas_foraneas_que_produccion_con_su_on_delete` | `4692a8b` feat(migracion-esquema-produccion): las FK de producción con su ON DELETE (R8) |
-| R9 | pendiente | pendiente |
+| R9 | `api/tests/importador_produccion.rs::r9_las_tablas_excluidas_no_se_leen_se_avisan_con_su_motivo_y_quedan_vacias`; además `importador_esquema.rs::r5_las_tablas_migracion_backup_se_ignoran` | `0bb2c68` feat(migracion-esquema-produccion): lista de exclusiones con su motivo; import_lote_errores queda vacía (R9) |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |

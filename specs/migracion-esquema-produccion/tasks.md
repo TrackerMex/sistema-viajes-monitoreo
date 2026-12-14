@@ -79,9 +79,9 @@ tags: [harness, spec]
 
 ## R9 — Lista explícita de exclusiones con su motivo; `import_lote_errores` queda vacía
 
-- [ ] (1) Escribir test que falla para R9
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R9
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R10 — Huérfana de una FK `CASCADE`: se omite con sus dependientes y se reporta
 
