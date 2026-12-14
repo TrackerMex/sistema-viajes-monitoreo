@@ -97,7 +97,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Lenguaje y runtime (API) | Rust estable | 1.100.1, fijado en `api/rust-toolchain.toml` | un binario, poca memoria, sin intérprete |
 | Framework HTTP | Axum + Tokio + tower-http | 0.8.9 · 1.54.1 · 0.7.1 | sin `unsafe` propio, ecosistema Tower (CORS, límites, compresión, trazas) |
 | Acceso a datos | SQLx (driver postgres; `sqlx migrate`) | 0.9.1 | consultas verificadas contra la base al compilar |
-| Lectura de MariaDB (importador) | SQLx con el driver mysql, con consultas en tiempo de ejecución (sin macros: no hay base que verificar en CI) | 0.9.1 | un solo cliente SQL para las dos bases |
+| Lectura de MariaDB (importador) | SQLx con el driver mysql, con consultas en tiempo de ejecución (sin macros: no hay base que verificar en CI). Dependencia normal desde `migracion-importador` | 0.9.1 | un solo cliente SQL para las dos bases |
 | Contraseñas | `argon2` (nuevas) + `bcrypt` (verificar `$2y$` de PHP) | 0.6.0 · 0.19.3 | rehash al entrar, sin pedir cambio de contraseña |
 | Contrato | `utoipa` (OpenAPI) → `openapi-typescript` + `openapi-fetch` | 6.0.0 → 7.13.0 + 0.17.0 | tipos de la web generados desde la API |
 | Validación | `serde` + `validator` | 1.0.230 · 0.21.0 | entradas tipadas, sin SQL armado con texto |
@@ -117,7 +117,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Tiempo real | Server-Sent Events desde Axum | — | un tablero que solo recibe cambios |
 | Despliegue | una imagen Docker (binario Rust + `web/dist`) en Dokploy; Postgres de Dokploy con respaldos | — | — |
 | CI | GitHub Actions (`.github/workflows/harness.yml`) | — | `./init.sh` completo más `cargo audit` y `pnpm audit`, que bloquean; antes, zizmor, gitleaks y cargo-deny, que también bloquean; `legacy/` se audita cada semana y solo avisa (`docs/security.md`) |
-| Acompañantes (añadidos en `migracion-preparacion`) | `@vitejs/plugin-react` · `@types/react` · `@types/react-dom`; `tower` (feature `util`, pruebas de la API) | 6.3.1 · 19.3.3 · 19.3.0; 0.5.3 | JSX y fast refresh en Vite 8; tipos de React; `oneshot` sobre el router en las pruebas (ya es dependencia de axum). El driver mysql de SQLx es dependencia de desarrollo hasta `migracion-importador` |
+| Acompañantes (añadidos en `migracion-preparacion`) | `@vitejs/plugin-react` · `@types/react` · `@types/react-dom`; `tower` (feature `util`, pruebas de la API) | 6.3.1 · 19.3.3 · 19.3.0; 0.5.3 | JSX y fast refresh en Vite 8; tipos de React; `oneshot` sobre el router en las pruebas (ya es dependencia de axum). El driver mysql de SQLx pasó a dependencia normal en `migracion-importador`, que también agrega `serde_json` 1.0.157 como dependencia directa (reporte JSON del importador; ya estaba en `Cargo.lock` por axum y sqlx) |
 | Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` · `cargo-deny` · `gitleaks` · `zizmor` | 0.9.1 · 0.23.0 · 0.22.3 · 8.30.1 · 1.33.1 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/`; licencias, duplicados y orígenes de `api/`; secretos en el historial; análisis de los workflows (`docs/security.md`, «Controles en el CI») |
 
 ## 6. Plan

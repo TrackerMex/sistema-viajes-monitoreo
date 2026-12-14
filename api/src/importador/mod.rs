@@ -1,0 +1,789 @@
+//! INFRASTRUCTURE: importador de la MariaDB legacy a PostgreSQL
+//! (`migracion-importador`; se elimina en `migracion-limpieza`).
+//!
+//! `tracker-api importar <completo|incremental> [--reporte <ruta>]` hace una
+//! corrida:
+//!
+//! 1. Toma el bloqueo de la base PostgreSQL (R24) y abre una transacción.
+//! 2. Abre un snapshot de solo lectura en MariaDB (R4) y compara los dos
+//!    esquemas antes de leer filas (R5–R7).
+//! 3. Lee las filas por páginas de clave primaria, las convierte (R8, R9,
+//!    R12, R14) y las deja en tablas de paso temporales; busca huérfanas y
+//!    duplicados (R13). Si hay algún caso que pide una decisión, código 2.
+//! 4. Escribe: `TRUNCATE` y copia (completo, R19) o upsert y borrado de las
+//!    tablas de recarga (incremental, R20), y ajusta identidades (R10).
+//! 5. Compara conteo y huella de cada tabla (R16); en incremental recarga la
+//!    que no cuadre (R21). Si algo no cuadra, revierte todo (R18).
+//! 6. Registra la corrida (R22) y confirma.
+//!
+//! Códigos de salida: ver [`Codigo`] y specs/migracion-importador/requirements.md.
+
+pub mod catalogo;
+pub mod conversion;
+pub mod destino;
+pub mod origen;
+pub mod plan;
+pub mod reporte;
+pub mod verificacion;
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+
+use serde::Serialize;
+use sqlx::mysql::{MySqlConnectOptions, MySqlRow};
+use sqlx::postgres::PgConnectOptions;
+use sqlx::{AssertSqlSafe, Connection, MySqlConnection, PgConnection, Row};
+
+use catalogo::Estrategia;
+use conversion::{Regla, Salida, TipoDestino};
+use destino::AlBorrar;
+use plan::{Plan, TablaPlan};
+pub use reporte::Reporte;
+use reporte::{Clave, Correccion, Problema, TipoProblema};
+
+/// Clave de `pg_try_advisory_xact_lock` que impide dos corridas a la vez
+/// contra la misma base PostgreSQL (R24): «tracker1» en ASCII.
+pub const CLAVE_BLOQUEO: i64 = 0x7472_6163_6b65_7231;
+
+/// Margen de la ventana del modo incremental (R20): cubre las transacciones
+/// del PHP que empezaron antes del snapshot y se confirmaron después. Si
+/// hiciera falta cambiarlo, se decide en `migracion-convivencia-lectura`.
+pub const MARGEN_VENTANA_MINUTOS: i32 = 10;
+
+/// Filas por página al leer el origen y por lote al escribir el paso.
+pub const TAMANO_LOTE: usize = 5_000;
+
+pub const USO: &str = "tracker-api importar <completo|incremental> [--reporte <ruta>]";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Modo {
+    Completo,
+    Incremental,
+}
+
+impl Modo {
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Self::Completo => "completo",
+            Self::Incremental => "incremental",
+        }
+    }
+}
+
+/// Códigos de salida de una corrida.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Codigo {
+    /// 0: confirmada; PostgreSQL quedó igual al snapshot del origen.
+    Confirmada,
+    /// 1: configuración, uso, conexión u otro error; nada se confirmó.
+    Error,
+    /// 2: esquema o datos que piden una decisión (R5–R7, R12, R13).
+    RequiereDecision,
+    /// 3: conteos o huellas que no cuadraron (R18).
+    NoCuadra,
+    /// 4: ya había otra corrida en curso (R24).
+    EnCurso,
+}
+
+impl Codigo {
+    pub fn numero(self) -> u8 {
+        match self {
+            Self::Confirmada => 0,
+            Self::Error => 1,
+            Self::RequiereDecision => 2,
+            Self::NoCuadra => 3,
+            Self::EnCurso => 4,
+        }
+    }
+
+    pub fn desde_numero(numero: u8) -> Self {
+        match numero {
+            0 => Self::Confirmada,
+            2 => Self::RequiereDecision,
+            3 => Self::NoCuadra,
+            4 => Self::EnCurso,
+            _ => Self::Error,
+        }
+    }
+}
+
+/// Lo que pide la línea de comandos.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Orden {
+    pub modo: Modo,
+    pub reporte: Option<PathBuf>,
+}
+
+/// Lee los argumentos que siguen a `importar` (R2). El error explica qué
+/// falta; quien llama muestra además [`USO`].
+pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
+    let mut modo = None;
+    let mut reporte = None;
+    let mut resto = argumentos.iter();
+    while let Some(argumento) = resto.next() {
+        match argumento.as_str() {
+            "completo" | "incremental" if modo.is_some() => {
+                return Err("el modo va una sola vez".to_owned());
+            }
+            "completo" => modo = Some(Modo::Completo),
+            "incremental" => modo = Some(Modo::Incremental),
+            "--reporte" if reporte.is_some() => {
+                return Err("--reporte va una sola vez".to_owned());
+            }
+            "--reporte" => match resto.next() {
+                Some(ruta) if !ruta.trim().is_empty() && !ruta.starts_with("--") => {
+                    let ruta = PathBuf::from(ruta);
+                    let carpeta = ruta.parent().filter(|p| !p.as_os_str().is_empty());
+                    if carpeta.is_some_and(|c| !c.is_dir()) {
+                        return Err(format!(
+                            "la carpeta del reporte no existe: {}",
+                            carpeta.map(|c| c.display().to_string()).unwrap_or_default()
+                        ));
+                    }
+                    reporte = Some(ruta);
+                }
+                _ => return Err("--reporte necesita una ruta".to_owned()),
+            },
+            otro => return Err(format!("argumento no válido: «{otro}»")),
+        }
+    }
+    let modo = modo.ok_or_else(|| "falta el modo: completo o incremental".to_owned())?;
+    Ok(Orden { modo, reporte })
+}
+
+/// Todo lo que necesita una corrida.
+pub struct Opciones {
+    pub modo: Modo,
+    pub destino: PgConnectOptions,
+    pub origen: MySqlConnectOptions,
+    /// Contraseñas que nunca deben salir en un mensaje (R3).
+    pub secretos: Vec<String>,
+}
+
+/// Hace una corrida y devuelve su reporte; el código de salida va en
+/// `reporte.codigo_salida`. Nunca entra en pánico por un error de las bases.
+pub async fn correr(opciones: &Opciones) -> Reporte {
+    let mut reporte = Reporte::nuevo(opciones.modo);
+    let mut pg = match PgConnection::connect_with(&opciones.destino).await {
+        Ok(pg) => pg,
+        Err(error) => {
+            let fallo = fallo_de(Base::Destino, &error, &opciones.secretos);
+            reporte.terminar(fallo.codigo, fallo.mensaje);
+            return reporte;
+        }
+    };
+    if let Err(fallo) = ejecutar(opciones, &mut pg, &mut reporte).await {
+        reporte.terminar(fallo.codigo, fallo.mensaje);
+        // R22: la corrida fallida se registra después de revertir (la
+        // transacción ya se soltó), si PostgreSQL responde. Con otra corrida
+        // en curso no se toca nada (R24).
+        if fallo.codigo != Codigo::EnCurso
+            && let Err(error) = destino::registrar_corrida(&mut pg, &reporte).await
+        {
+            tracing::warn!(
+                error = %describir(&error, &opciones.secretos),
+                "no se pudo registrar la corrida fallida en importador_corridas"
+            );
+        }
+    }
+    let _ = pg.close().await;
+    reporte
+}
+
+/// Qué base falló (R3).
+#[derive(Clone, Copy, Debug)]
+enum Base {
+    Origen,
+    Destino,
+}
+
+impl Base {
+    fn nombre(self) -> &'static str {
+        match self {
+            Self::Origen => "la MariaDB de origen",
+            Self::Destino => "el PostgreSQL de destino",
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Fallo {
+    codigo: Codigo,
+    mensaje: String,
+}
+
+impl Fallo {
+    fn nuevo(codigo: Codigo, mensaje: impl Into<String>) -> Self {
+        Self {
+            codigo,
+            mensaje: mensaje.into(),
+        }
+    }
+}
+
+/// Describe un error de SQLx sin secretos ni valores de columnas (R3, R15):
+/// de un error de la base solo se dan su SQLSTATE y su restricción, salvo en
+/// las clases de conexión, autorización y permisos, cuyos mensajes no llevan
+/// datos de filas y sirven para diagnosticar.
+fn describir(error: &sqlx::Error, secretos: &[String]) -> String {
+    let texto = match error {
+        sqlx::Error::Database(base) => {
+            let codigo = base.code().map(|c| c.into_owned()).unwrap_or_default();
+            let mut texto = format!("la base respondió con un error (SQLSTATE {codigo}");
+            if let Some(restriccion) = base.constraint() {
+                texto.push_str(&format!(", restricción {restriccion}"));
+            }
+            texto.push(')');
+            if ["08", "28", "3D", "42"]
+                .iter()
+                .any(|clase| codigo.starts_with(clase))
+            {
+                texto.push_str(&format!(": {}", base.message()));
+            }
+            texto
+        }
+        otro => otro.to_string(),
+    };
+    secretos
+        .iter()
+        .filter(|s| !s.is_empty())
+        .fold(texto, |texto, secreto| {
+            texto.replace(secreto.as_str(), "****")
+        })
+}
+
+fn fallo_de(base: Base, error: &sqlx::Error, secretos: &[String]) -> Fallo {
+    let detalle = describir(error, secretos);
+    tracing::error!(base = base.nombre(), error = %detalle, "falló el importador");
+    Fallo::nuevo(
+        Codigo::Error,
+        format!("error en {}: {detalle}", base.nombre()),
+    )
+}
+
+/// `?` con la base que falló.
+trait EnBase<T> {
+    fn en(self, base: Base, secretos: &[String]) -> Result<T, Fallo>;
+}
+
+impl<T> EnBase<T> for Result<T, sqlx::Error> {
+    fn en(self, base: Base, secretos: &[String]) -> Result<T, Fallo> {
+        self.map_err(|error| fallo_de(base, &error, secretos))
+    }
+}
+
+/// Huérfanas de FK `SET NULL` por (tabla, columna): sus claves primarias.
+type Nulos = HashMap<(String, String), HashSet<Vec<String>>>;
+
+async fn ejecutar(op: &Opciones, pg: &mut PgConnection, rep: &mut Reporte) -> Result<(), Fallo> {
+    let s = op.secretos.as_slice();
+    let mut tx = pg.begin().await.en(Base::Destino, s)?;
+    if !destino::tomar_bloqueo(&mut tx).await.en(Base::Destino, s)? {
+        return Err(Fallo::nuevo(
+            Codigo::EnCurso,
+            "ya hay otra corrida del importador en curso contra esta base PostgreSQL: no se tocó nada",
+        ));
+    }
+    destino::marcar_importando(&mut tx)
+        .await
+        .en(Base::Destino, s)?;
+
+    let mut maria = MySqlConnection::connect_with(&op.origen)
+        .await
+        .en(Base::Origen, s)?;
+    let marca = origen::abrir_snapshot(&mut maria)
+        .await
+        .en(Base::Origen, s)?;
+    rep.marca_origen = Some(format!(
+        "{}{}",
+        marca.replacen(' ', "T", 1),
+        conversion::DESFASE_ORIGEN
+    ));
+
+    let esquema_origen = origen::leer_esquema(&mut maria).await.en(Base::Origen, s)?;
+    let esquema_pg = destino::leer_esquema(&mut tx, &catalogo::TABLAS)
+        .await
+        .en(Base::Destino, s)?;
+    let plan = plan::armar(&esquema_origen, &esquema_pg, op.modo, rep);
+    if rep.esquema.iter().any(|a| a.bloquea) {
+        return Err(Fallo::nuevo(
+            Codigo::RequiereDecision,
+            "el esquema del origen no se puede importar sin una decisión (ver «esquema»): no se escribió nada",
+        ));
+    }
+
+    let ventana = match op.modo {
+        Modo::Completo => None,
+        Modo::Incremental => destino::ventana(&mut tx).await.en(Base::Destino, s)?,
+    };
+    let nulos = buscar_huerfanas(&mut maria, &plan, rep, s).await?;
+    for tabla in &plan.tablas {
+        let ventana_tabla = match tabla.estrategia {
+            Estrategia::PorUpdatedAt => ventana.as_deref(),
+            Estrategia::Recarga => None,
+        };
+        cargar_paso(&mut maria, &mut tx, tabla, ventana_tabla, &nulos, rep, s).await?;
+        buscar_duplicados(&mut tx, tabla, rep, s).await?;
+    }
+    exigir_sin_problemas(rep)?;
+
+    match op.modo {
+        Modo::Completo => escribir_completo(&mut tx, &plan, rep, s).await?,
+        Modo::Incremental => escribir_incremental(&mut tx, &plan, rep, s).await?,
+    }
+    ajustar_identidades(&mut tx, &plan, s).await?;
+    let mut no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
+
+    // R21: en incremental, una tabla por updated_at que no cuadra se recarga
+    // completa en la misma transacción y se vuelve a verificar todo.
+    if op.modo == Modo::Incremental {
+        let a_recargar: Vec<&TablaPlan> = no_cuadran
+            .iter()
+            .filter_map(|nombre| plan.tabla(nombre))
+            .filter(|t| t.estrategia == Estrategia::PorUpdatedAt)
+            .collect();
+        if !a_recargar.is_empty() {
+            for tabla in a_recargar {
+                recargar(&mut maria, &mut tx, tabla, &nulos, rep, s).await?;
+            }
+            exigir_sin_problemas(rep)?;
+            ajustar_identidades(&mut tx, &plan, s).await?;
+            no_cuadran = verificar(&mut maria, &mut tx, &plan, rep, s).await?;
+        }
+    }
+    if !no_cuadran.is_empty() {
+        return Err(Fallo::nuevo(
+            Codigo::NoCuadra,
+            format!(
+                "no cuadraron el conteo o la huella de: {}. Se revirtió todo",
+                no_cuadran.join(", ")
+            ),
+        ));
+    }
+
+    rep.terminar(
+        Codigo::Confirmada,
+        "la corrida se confirmó: PostgreSQL quedó igual al snapshot del origen",
+    );
+    destino::registrar_corrida(&mut tx, rep)
+        .await
+        .en(Base::Destino, s)?;
+    tx.commit().await.en(Base::Destino, s)?;
+    let _ = maria.close().await;
+    Ok(())
+}
+
+fn exigir_sin_problemas(rep: &Reporte) -> Result<(), Fallo> {
+    if rep.problemas.is_empty() {
+        return Ok(());
+    }
+    Err(Fallo::nuevo(
+        Codigo::RequiereDecision,
+        format!(
+            "hay {} casos que no se pueden importar sin una decisión (ver «problemas»): no se escribió nada",
+            rep.problemas.len()
+        ),
+    ))
+}
+
+fn clave(primaria: &[String], valores: &[String]) -> Clave {
+    primaria
+        .iter()
+        .cloned()
+        .zip(valores.iter().cloned())
+        .collect()
+}
+
+/// R13 y R14 d: huérfanas de cada FK del catálogo, en el snapshot. Las de
+/// una FK `SET NULL` se corrigen al leer la fila; las demás son problemas.
+async fn buscar_huerfanas(
+    maria: &mut MySqlConnection,
+    plan: &Plan,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<Nulos, Fallo> {
+    let mut nulos = Nulos::new();
+    for foranea in &plan.foraneas {
+        let Some(hija) = plan.tabla(&foranea.tabla) else {
+            continue;
+        };
+        // Sin la columna en el origen, la FK queda en NULL: no hay huérfanas.
+        let copiadas = hija.nombres();
+        if !hija.en_origen
+            || !foranea
+                .columnas
+                .iter()
+                .all(|c| copiadas.contains(&c.as_str()))
+        {
+            continue;
+        }
+        let referidas: Vec<&str> = foranea
+            .columnas_referidas
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let padre_en_origen = plan
+            .tabla(&foranea.referida)
+            .is_some_and(|p| p.en_origen && referidas.iter().all(|r| p.nombres().contains(r)));
+        let columnas: Vec<&str> = foranea.columnas.iter().map(String::as_str).collect();
+        let claves = origen::huerfanas(
+            maria,
+            &foranea.tabla,
+            &hija.primaria(),
+            &columnas,
+            padre_en_origen.then_some((foranea.referida.as_str(), referidas.as_slice())),
+        )
+        .await
+        .en(Base::Origen, s)?;
+        for valores in claves {
+            if foranea.al_borrar == AlBorrar::Nulo && foranea.columnas.len() == 1 {
+                nulos
+                    .entry((foranea.tabla.clone(), foranea.columnas[0].clone()))
+                    .or_default()
+                    .insert(valores);
+            } else {
+                rep.problemas.push(Problema {
+                    tabla: foranea.tabla.clone(),
+                    columna: Some(foranea.columnas.join(",")),
+                    clave: Some(clave(&hija.primaria, &valores)),
+                    tipo: TipoProblema::Huerfana {
+                        tipo: "huerfana",
+                        foranea: foranea.nombre.clone(),
+                    },
+                });
+            }
+        }
+    }
+    Ok(nulos)
+}
+
+/// R13: filas de la tabla de paso que chocan en la clave primaria o en una
+/// única de PostgreSQL (con su collation).
+async fn buscar_duplicados(
+    tx: &mut PgConnection,
+    tabla: &TablaPlan,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<(), Fallo> {
+    if !tabla.en_origen {
+        return Ok(());
+    }
+    let copiadas = tabla.nombres();
+    let primaria = tabla.primaria();
+    let mut claves = vec![(format!("{}_pkey", tabla.nombre), tabla.primaria.clone())];
+    claves.extend(tabla.unicas.iter().cloned());
+    for (restriccion, columnas) in claves {
+        let columnas: Vec<&str> = columnas.iter().map(String::as_str).collect();
+        if !columnas.iter().all(|c| copiadas.contains(c)) {
+            continue;
+        }
+        let grupos = destino::duplicados(tx, &tabla.nombre, &columnas, &primaria)
+            .await
+            .en(Base::Destino, s)?;
+        for grupo in grupos {
+            rep.problemas.push(Problema {
+                tabla: tabla.nombre.clone(),
+                columna: Some(columnas.join(",")),
+                clave: None,
+                tipo: TipoProblema::Duplicada {
+                    tipo: "duplicada",
+                    restriccion: restriccion.clone(),
+                    claves: grupo.iter().map(|v| clave(&tabla.primaria, v)).collect(),
+                },
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Valor de la clave primaria para el cursor de la página siguiente.
+fn ligar_cursor<'q>(
+    mut consulta: sqlx::query::Query<'q, sqlx::MySql, sqlx::mysql::MySqlArguments>,
+    tabla: &TablaPlan,
+    cursor: &[String],
+) -> sqlx::query::Query<'q, sqlx::MySql, sqlx::mysql::MySqlArguments> {
+    // (a > ?) OR (a = ? AND b > ?) OR …: cada nivel repite los anteriores.
+    for nivel in 0..cursor.len() {
+        for (i, valor) in cursor.iter().enumerate().take(nivel + 1) {
+            let es_entero = tabla
+                .columnas
+                .iter()
+                .find(|c| c.nombre == tabla.primaria[i])
+                .is_some_and(|c| matches!(c.tipo, TipoDestino::Entero { .. }));
+            consulta = match (es_entero, valor.parse::<i64>()) {
+                (true, Ok(numero)) => consulta.bind(numero),
+                _ => consulta.bind(valor.clone()),
+            };
+        }
+    }
+    consulta
+}
+
+/// Lee las filas de `tabla` del snapshot (todas, o las de la ventana), las
+/// convierte y las deja en su tabla de paso. Los problemas y correcciones van
+/// al reporte; una fila con problema no entra al paso.
+async fn cargar_paso(
+    maria: &mut MySqlConnection,
+    tx: &mut PgConnection,
+    tabla: &TablaPlan,
+    ventana: Option<&str>,
+    nulos: &Nulos,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<(), Fallo> {
+    destino::preparar_paso(tx, &tabla.nombre)
+        .await
+        .en(Base::Destino, s)?;
+    if !tabla.en_origen || tabla.columnas.is_empty() {
+        return Ok(());
+    }
+    let nombres = tabla.nombres();
+    let primaria = tabla.primaria();
+    let posiciones_primaria = tabla.posiciones_primaria();
+    let casts: Vec<(&str, &str)> = tabla
+        .columnas
+        .iter()
+        .map(|c| (c.nombre.as_str(), c.formato.as_str()))
+        .collect();
+    let nulos_por_columna: Vec<Option<&HashSet<Vec<String>>>> = tabla
+        .columnas
+        .iter()
+        .map(|c| nulos.get(&(tabla.nombre.clone(), c.nombre.clone())))
+        .collect();
+
+    let mut cursor: Option<Vec<String>> = None;
+    loop {
+        let sql = origen::sql_pagina(
+            &tabla.nombre,
+            &nombres,
+            &primaria,
+            ventana.is_some(),
+            cursor.is_some(),
+            TAMANO_LOTE,
+        );
+        let mut consulta = sqlx::query(AssertSqlSafe(sql));
+        if let Some(ventana) = ventana {
+            consulta = consulta.bind(ventana.to_owned());
+        }
+        if let Some(cursor) = &cursor {
+            consulta = ligar_cursor(consulta, tabla, cursor);
+        }
+        let filas: Vec<MySqlRow> = consulta.fetch_all(&mut *maria).await.en(Base::Origen, s)?;
+
+        let mut lote: Vec<Vec<Option<String>>> =
+            vec![Vec::with_capacity(filas.len()); nombres.len()];
+        for fila in &filas {
+            let valores: Vec<Option<String>> = (0..nombres.len())
+                .map(|i| fila.try_get(i))
+                .collect::<Result<_, _>>()
+                .en(Base::Origen, s)?;
+            let valores_clave: Vec<String> = posiciones_primaria
+                .iter()
+                .map(|&i| valores[i].clone().unwrap_or_default())
+                .collect();
+            let mut convertida = Vec::with_capacity(nombres.len());
+            let mut valida = true;
+            for (i, columna) in tabla.columnas.iter().enumerate() {
+                let mut valor = valores[i].as_deref();
+                if valor.is_some()
+                    && nulos_por_columna[i].is_some_and(|n| n.contains(&valores_clave))
+                {
+                    valor = None;
+                    rep.correcciones.push(Correccion {
+                        tabla: tabla.nombre.clone(),
+                        columna: columna.nombre.clone(),
+                        clave: clave(&tabla.primaria, &valores_clave),
+                        regla: Regla::HuerfanaANulo,
+                    });
+                }
+                match conversion::convertir(valor, &columna.tipo, columna.nula) {
+                    Salida::Valor(valor) => convertida.push(valor),
+                    Salida::Corregido { valor, regla } => {
+                        rep.correcciones.push(Correccion {
+                            tabla: tabla.nombre.clone(),
+                            columna: columna.nombre.clone(),
+                            clave: clave(&tabla.primaria, &valores_clave),
+                            regla,
+                        });
+                        convertida.push(valor);
+                    }
+                    Salida::Problema(problema) => {
+                        rep.problemas.push(Problema {
+                            tabla: tabla.nombre.clone(),
+                            columna: Some(columna.nombre.clone()),
+                            clave: Some(clave(&tabla.primaria, &valores_clave)),
+                            tipo: TipoProblema::Valor(problema),
+                        });
+                        valida = false;
+                        convertida.push(None);
+                    }
+                }
+            }
+            if valida {
+                for (columna, valor) in lote.iter_mut().zip(convertida) {
+                    columna.push(valor);
+                }
+            }
+            cursor = Some(valores_clave);
+        }
+        if lote.first().is_some_and(|c| !c.is_empty()) {
+            destino::insertar_lote(tx, &tabla.nombre, &casts, lote)
+                .await
+                .en(Base::Destino, s)?;
+        }
+        if filas.len() < TAMANO_LOTE {
+            return Ok(());
+        }
+    }
+}
+
+/// R19: `TRUNCATE` de las 29 tablas y copia desde el paso, padres primero.
+async fn escribir_completo(
+    tx: &mut PgConnection,
+    plan: &Plan,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<(), Fallo> {
+    for tabla in &plan.tablas {
+        let previas = destino::contar(tx, &tabla.nombre)
+            .await
+            .en(Base::Destino, s)?;
+        if let Some(resumen) = rep.tabla_mut(&tabla.nombre) {
+            resumen.borradas = u64::try_from(previas).unwrap_or_default();
+        }
+    }
+    let nombres: Vec<&str> = plan.tablas.iter().map(|t| t.nombre.as_str()).collect();
+    destino::truncar(tx, &nombres).await.en(Base::Destino, s)?;
+    for tabla in &plan.tablas {
+        if !tabla.en_origen || tabla.columnas.is_empty() {
+            continue;
+        }
+        let insertadas = destino::copiar_de_paso(tx, &tabla.nombre, &tabla.nombres())
+            .await
+            .en(Base::Destino, s)?;
+        if let Some(resumen) = rep.tabla_mut(&tabla.nombre) {
+            resumen.insertadas = insertadas;
+        }
+    }
+    Ok(())
+}
+
+/// R20: upsert de todas las tablas (padres primero) y, en las de recarga,
+/// borrado de las filas que ya no están en el origen (hijos primero).
+async fn escribir_incremental(
+    tx: &mut PgConnection,
+    plan: &Plan,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<(), Fallo> {
+    for tabla in &plan.tablas {
+        if !tabla.en_origen || tabla.columnas.is_empty() {
+            continue;
+        }
+        let (insertadas, actualizadas) =
+            destino::upsert(tx, &tabla.nombre, &tabla.nombres(), &tabla.primaria())
+                .await
+                .en(Base::Destino, s)?;
+        if let Some(resumen) = rep.tabla_mut(&tabla.nombre) {
+            resumen.insertadas = insertadas;
+            resumen.actualizadas = actualizadas;
+        }
+    }
+    for tabla in plan.tablas.iter().rev() {
+        if tabla.estrategia != Estrategia::Recarga {
+            continue;
+        }
+        let borradas = destino::borrar_ausentes(tx, &tabla.nombre, &tabla.primaria())
+            .await
+            .en(Base::Destino, s)?;
+        if let Some(resumen) = rep.tabla_mut(&tabla.nombre) {
+            resumen.borradas = borradas;
+        }
+    }
+    Ok(())
+}
+
+/// R21: recarga completa de una tabla por updated_at que no cuadró.
+async fn recargar(
+    maria: &mut MySqlConnection,
+    tx: &mut PgConnection,
+    tabla: &TablaPlan,
+    nulos: &Nulos,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<(), Fallo> {
+    // Se releen todas sus filas: las correcciones de la ventana se repetirían.
+    rep.correcciones.retain(|c| c.tabla != tabla.nombre);
+    cargar_paso(maria, tx, tabla, None, nulos, rep, s).await?;
+    buscar_duplicados(tx, tabla, rep, s).await?;
+    exigir_sin_problemas(rep)?;
+    let (insertadas, actualizadas) =
+        destino::upsert(tx, &tabla.nombre, &tabla.nombres(), &tabla.primaria())
+            .await
+            .en(Base::Destino, s)?;
+    let borradas = destino::borrar_ausentes(tx, &tabla.nombre, &tabla.primaria())
+        .await
+        .en(Base::Destino, s)?;
+    if let Some(resumen) = rep.tabla_mut(&tabla.nombre) {
+        resumen.insertadas += insertadas;
+        resumen.actualizadas += actualizadas;
+        resumen.borradas += borradas;
+        resumen.recargada = true;
+        resumen.motivo_recarga = Some(
+            "el conteo o la huella no cuadraron tras la ventana por updated_at: se recargó completa (R21)"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// R10, en todas las tablas con identidad.
+async fn ajustar_identidades(
+    tx: &mut PgConnection,
+    plan: &Plan,
+    s: &[String],
+) -> Result<(), Fallo> {
+    for tabla in &plan.tablas {
+        if let Some(columna) = &tabla.identidad {
+            destino::ajustar_identidad(tx, &tabla.nombre, columna, tabla.auto_increment)
+                .await
+                .en(Base::Destino, s)?;
+        }
+    }
+    Ok(())
+}
+
+async fn verificar(
+    maria: &mut MySqlConnection,
+    tx: &mut PgConnection,
+    plan: &Plan,
+    rep: &mut Reporte,
+    s: &[String],
+) -> Result<Vec<String>, Fallo> {
+    verificacion::verificar(maria, tx, plan, rep)
+        .await
+        .map_err(|falla| match falla {
+            verificacion::Falla::Origen(error) => fallo_de(Base::Origen, &error, s),
+            verificacion::Falla::Destino(error) => fallo_de(Base::Destino, &error, s),
+            verificacion::Falla::Ambas(error) => {
+                let detalle = describir(&error, s);
+                tracing::error!(error = %detalle, "falló la comparación de columnas JSON");
+                Fallo::nuevo(
+                    Codigo::Error,
+                    format!("error al comparar las columnas JSON entre las dos bases: {detalle}"),
+                )
+            }
+        })
+}
+
+/// Resumen por tabla de las correcciones (para pruebas y diagnósticos).
+pub fn correcciones_por_regla(reporte: &Reporte) -> BTreeMap<(String, String, Regla), usize> {
+    let mut conteo = BTreeMap::new();
+    for c in &reporte.correcciones {
+        *conteo
+            .entry((c.tabla.clone(), c.columna.clone(), c.regla))
+            .or_insert(0) += 1;
+    }
+    conteo
+}

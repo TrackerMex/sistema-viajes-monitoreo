@@ -3,13 +3,18 @@
 
 #![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
+pub mod importador;
+pub mod maria;
+
 use std::collections::BTreeSet;
 
 use sqlx::{Connection, MySqlConnection, PgPool};
 
-/// Tablas que PostgreSQL tiene por infraestructura, no por el esquema:
-/// la de PostGIS y la de control de `sqlx migrate`.
-pub const TABLAS_DE_INFRAESTRUCTURA: &[&str] = &["spatial_ref_sys", "_sqlx_migrations"];
+/// Tablas que PostgreSQL tiene por infraestructura, no por el esquema
+/// legacy: la de PostGIS, la de control de `sqlx migrate` y la de corridas
+/// del importador (`0002_importador.sql`).
+pub const TABLAS_DE_INFRAESTRUCTURA: &[&str] =
+    &["spatial_ref_sys", "_sqlx_migrations", "importador_corridas"];
 
 pub fn variable(nombre: &str) -> String {
     std::env::var(nombre)
@@ -21,6 +26,21 @@ pub async fn legacy() -> MySqlConnection {
     MySqlConnection::connect(&variable("LEGACY_DATABASE_URL"))
         .await
         .expect("MariaDB de compose.dev.yml (puerto 3307) no responde")
+}
+
+/// `DATABASE_URL` que apunta a la base de un `#[sqlx::test]` (mismo servidor
+/// y credenciales que `DATABASE_URL`, otra base).
+pub fn url_postgres_de(pool: &PgPool) -> String {
+    let base = pool
+        .connect_options()
+        .get_database()
+        .expect("la base de prueba no tiene nombre")
+        .to_owned();
+    let servidor = variable("DATABASE_URL");
+    let (sin_base, _) = servidor
+        .rsplit_once('/')
+        .expect("DATABASE_URL sin nombre de base");
+    format!("{sin_base}/{base}")
 }
 
 fn es_de_infraestructura(tabla: &str) -> bool {

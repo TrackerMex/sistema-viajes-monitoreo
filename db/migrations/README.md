@@ -176,3 +176,21 @@ cliente (`WHERE cliente_id = ? AND activo = 1`).
    `legacy_key`, `fk_viajes_created_by`, nombre único de operador).
 4. Qué versión de `viaje_tramos` y `viajes` rige (la de `01_schema.sql` o la de
    `migracion_viajes.sql`), y si las tablas de importación tienen FK.
+
+## 0002_importador.sql
+
+Lo que necesita `tracker-api importar` (`migracion-importador`; se retira en
+`migracion-limpieza`). Diseño en `specs/migracion-importador/design.md`.
+
+- **`importador_corridas`**: una fila por corrida (R22) con el modo, el inicio,
+  el fin, el código de salida (0 a 4), la marca del origen y el resumen por
+  tabla en `jsonb`, sin valores de columnas (R15). Solo una corrida confirmada
+  (código 0) lleva marca: es la ventana del modo incremental (R20). El índice
+  parcial `idx_importador_corridas_correctas` lee rápido la última correcta.
+  No es una tabla del esquema legacy: las pruebas de paridad la tratan como
+  infraestructura (`api/tests/comun/mod.rs`).
+- **`tocar_updated_at()`** se reemplaza con una condición más: dentro de una
+  transacción con `SET LOCAL tracker.importando = 'si'` devuelve la fila sin
+  tocar `updated_at`, para conservar el del origen aunque la fila haya cambiado
+  sin que cambiara su `updated_at` (R11, R21). Fuera de esa transacción hace lo
+  mismo que en `0001_base.sql`.

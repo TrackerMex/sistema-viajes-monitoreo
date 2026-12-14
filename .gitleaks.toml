@@ -6,9 +6,10 @@
 # contraseña dentro de una URL de MariaDB o PostgreSQL y el DSN de Sentry.
 #
 # Lo único permitido son las credenciales de desarrollo de compose.dev.yml
-# (tracker/tracker y bitacora/bitacora) contra la máquina local, que aparecen
-# en .env.example, .cargo/config.toml y las pruebas: no son secretos. Nada
-# más se permite sin su fila en «Riesgos aceptados» de docs/security.md.
+# (tracker/tracker, bitacora/bitacora y root/root de legacy-db) contra la
+# máquina local, que aparecen en .env.example, .cargo/config.toml y las
+# pruebas: no son secretos. Nada más se permite sin su fila en «Riesgos
+# aceptados» de docs/security.md.
 
 title = "gitleaks de tracker"
 
@@ -30,6 +31,8 @@ regexTarget = "match"
 regexes = [
   '''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''',
   '''^mysql://bitacora:bitacora@localhost$''',
+  # LEGACY_ADMIN_DATABASE_URL de .cargo/config.toml (solo pruebas del importador).
+  '''^mysql://root:root@localhost$''',
 ]
 
 [[rules]]
