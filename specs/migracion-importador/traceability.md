@@ -11,12 +11,12 @@ tags: [harness, spec]
 | R1 | `api/tests/importador_cli.rs::r1_importar_completo_e_incremental_terminan_con_0_sin_abrir_el_servidor` | `c90c300` feat(migracion-importador): subcomando importar con configuración, errores sin secretos y bloqueo (R1,R2,R3,R24) |
 | R2 | `api/tests/importador_cli.rs::r2_sin_legacy_database_url_termina_con_1_sin_conectarse`, `::r2_sin_database_url_termina_con_1_sin_conectarse`, `::r2_variables_vacias_cuentan_como_faltantes`, `::r2_url_con_esquema_equivocado_termina_con_1_sin_repetir_el_valor`, `::r2_acepta_mariadb_y_postgresql_como_esquemas`, `::r2_modo_u_opcion_invalidos_muestran_el_uso_y_terminan_con_1`, `::r2_el_servidor_sin_subcomando_no_pide_legacy_database_url` | `c90c300` feat(migracion-importador): subcomando importar con configuración, errores sin secretos y bloqueo (R1,R2,R3,R24) |
 | R3 | `api/tests/importador_cli.rs::r3_mariadb_que_rechaza_la_conexion_termina_con_1_y_nombra_la_base`, `::r3_postgres_que_rechaza_la_conexion_termina_con_1_y_nombra_la_base`, `::r3_base_que_no_escucha_termina_con_1_y_nombra_la_base`, `::r3_consulta_que_falla_a_media_corrida_revierte_todo_y_termina_con_1` | `c90c300` feat(migracion-importador): subcomando importar con configuración, errores sin secretos y bloqueo (R1,R2,R3,R24) |
-| R4 | pendiente | pendiente |
-| R5 | pendiente | pendiente |
-| R6 | pendiente | pendiente |
-| R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
-| R9 | pendiente | pendiente |
+| R4 | `api/tests/importador_esquema.rs::r4_basta_una_cuenta_con_solo_select_y_el_origen_queda_igual` | `b1689dd` feat(migracion-importador): origen de solo lectura y comparación de esquemas (R4,R5,R6,R7) |
+| R5 | `api/tests/importador_esquema.rs::r5_tabla_del_origen_fuera_del_catalogo_termina_con_2_sin_escribir`, `::r5_columna_del_origen_que_no_existe_en_postgres_termina_con_2`, `::r5_las_tablas_migracion_backup_se_ignoran` | `b1689dd` feat(migracion-importador): origen de solo lectura y comparación de esquemas (R4,R5,R6,R7) |
+| R6 | `api/tests/importador_esquema.rs::r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista`, `::r6_columna_not_null_sin_default_que_falta_en_el_origen_termina_con_2` | `b1689dd` feat(migracion-importador): origen de solo lectura y comparación de esquemas (R4,R5,R6,R7) |
+| R7 | `api/tests/importador_esquema.rs::r7_tablas_fuera_del_catalogo_no_se_tocan`, `::r7_una_fk_ajena_hacia_el_catalogo_impide_vaciarlo`, `::r7_una_fk_ajena_sin_arrastre_solo_impide_el_modo_completo` | `b1689dd` feat(migracion-importador): origen de solo lectura y comparación de esquemas (R4,R5,R6,R7) |
+| R8 | `api/tests/importador_conversion.rs::r8_datetime_se_lee_con_el_desfase_fijo_menos_6`, `::r8_datetime_timestamp_y_date_llegan_como_el_mismo_instante` | `9937987` test(migracion-importador): conversión de fechas con -06:00 fijo, ENUM, booleanos, JSON, números y texto (R8,R9) |
+| R9 | `api/tests/importador_conversion.rs::r9_enum_booleanos_numeros_y_texto_se_convierten_sin_perdida`, `::r9_json_conserva_el_valor`, `::r9_tipos_de_postgres_que_entiende_el_importador`, `::r9_valores_que_no_caben_no_se_convierten_en_silencio`, `::r9_enum_boolean_json_numeros_y_texto_llegan_iguales` | `9937987` test(migracion-importador): conversión de fechas con -06:00 fijo, ENUM, booleanos, JSON, números y texto (R8,R9) |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
