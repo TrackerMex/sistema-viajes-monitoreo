@@ -21,7 +21,7 @@ tags: [harness, spec]
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
-| R14 | pendiente | pendiente |
+| R14 | `api/tests/importador_produccion.rs::r14_el_origen_de_desarrollo_importa_con_0_y_lista_las_columnas_que_no_tiene`; además `importador_esquema.rs::r6_sin_las_columnas_del_planificador_usa_sus_default_y_las_lista` | `d2fbb07` test(migracion-esquema-produccion): el origen de desarrollo sigue importando con código 0 (R14) |
 | R15 | `api/tests/entorno_dev.rs::r15_legacy_db_corre_la_version_de_produccion`, `::r15_ningun_compose_ni_workflow_usa_otra_imagen_de_mariadb`, `::r8_mariadb_es_12_3_4_con_el_esquema_y_el_seed_de_bitacora` | `0246794` feat(migracion-esquema-produccion): legacy-db con mariadb:12.3.4, la versión de producción (R15) |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".

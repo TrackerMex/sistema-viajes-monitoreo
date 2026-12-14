@@ -109,9 +109,9 @@ tags: [harness, spec]
 
 ## R14 — El origen de desarrollo sigue importando con código 0
 
-- [ ] (1) Escribir test que falla para R14
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R14
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R15 — `legacy-db` con `mariadb:12.3.4` en desarrollo y en el CI
 
