@@ -28,7 +28,9 @@ estado: in_progress
 bloqueos: —
 spec_author: done (aprobada por el humano en el chat el 2026-12-14, con las recomendaciones; JWT_SECRET compartido: no se sabe)
 implementer: entregado (812d39c) → progress/impl_migracion-inventario-legacy.md; 2 desviaciones de TDD declaradas; 4 fallas Altas nuevas en legacy por verificar
-reviewer: en curso → progress/review_migracion-inventario-legacy.md
+reviewer: aprobado en la revisión 2 (db5f381); rechazo 1 por falsos positivos de gitleaks, corregido (97a9b6e, b684716)
+pendiente para cerrar: R23 --verificar en otro día (2026-12-15 o después); si sale diferencia, vuelve a rechazado
+aparte (exploración, no es feature): prueba real del importador con el volcado bitacora_dev → progress/explore_dump-bitacora-dev.md
 seguridad: 3 fallas del PHP de producción en docs/security.md; el humano avisa a los dueños de los repos
 ```
 
