@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# grabar-fixtures — Graba las fotografías del PHP legacy para las pruebas de
+# paridad (specs/migracion-inventario-legacy; docs/verification.md, «Paridad
+# con PHP»).
+#
+# Uso:
+#   scripts/grabar-fixtures [--solo <ID>] [--casos <archivo>] [--salida <carpeta>] [--verificar]
+#   scripts/grabar-fixtures normalizar   lee {respuesta, normalizar} por stdin y
+#                                        escribe la respuesta normalizada (R19)
+#
+# Opciones:
+#   --solo <ID>          graba solo ese endpoint (p. ej. "GET bitacora:health.php")
+#   --casos <archivo>    otro casos.json [api/tests/fixtures/paridad/casos.json]
+#   --salida <carpeta>   dónde escribir [api/tests/fixtures/paridad]
+#   --verificar          regraba en una carpeta temporal, compara con lo
+#                        versionado y no toca nada (R23): sale con 0 solo si
+#                        todo es igual
+#   -h, --ayuda          muestra este uso
+#
+# Levanta compose.fixtures.yml (MariaDB propio con el reloj fijo y las dos apps
+# PHP con sus Dockerfile de legacy/ sin cambios), restaura la base del escenario
+# desde los archivos versionados, graba y apaga. No acepta servidor, puerto,
+# base ni credenciales, y no lee variables de entorno de conexión (R16): solo
+# graba contra la base que crea. Necesita Node 22 o más y docker compose.
+set -euo pipefail
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+uso() {
+  sed -n '6,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+}
+
+falla_uso() {
+  printf 'grabar-fixtures: %s\n\n' "$1" >&2
+  uso
+  exit 1
+}
+
+argumentos=()
+if [[ $# -gt 0 && $1 == "normalizar" ]]; then
+  [[ $# -eq 1 ]] || falla_uso "normalizar no lleva opciones"
+  argumentos=(normalizar)
+else
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --solo | --casos | --salida)
+        [[ $# -ge 2 && -n $2 && $2 != --* ]] || falla_uso "$1 necesita un valor"
+        argumentos+=("$1" "$2")
+        shift 2
+        ;;
+      --verificar)
+        argumentos+=("$1")
+        shift
+        ;;
+      -h | --ayuda)
+        uso
+        exit 0
+        ;;
+      *)
+        falla_uso "opción desconocida: $1"
+        ;;
+    esac
+  done
+fi
+
+command -v node >/dev/null 2>&1 || {
+  printf 'grabar-fixtures: falta node (Node 22 o más; bash scripts/setup-tools)\n' >&2
+  exit 1
+}
+
+exec node "$raiz/scripts/grabar-fixtures.mjs" "${argumentos[@]}"
