@@ -4,6 +4,8 @@
 #![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
 pub mod importador;
+pub mod inventario;
+pub mod legacy;
 pub mod maria;
 
 use std::collections::BTreeSet;
