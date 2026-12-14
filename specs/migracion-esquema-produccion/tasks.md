@@ -103,9 +103,9 @@ tags: [harness, spec]
 
 ## R13 — La estructura de producción con datos sintéticos importa con código 0
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R14 — El origen de desarrollo sigue importando con código 0
 
