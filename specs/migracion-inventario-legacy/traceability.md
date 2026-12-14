@@ -17,10 +17,10 @@ tags: [harness, spec]
 | R7 | `api/tests/legacy_inventario.rs::r7_cada_escritura_sql_de_legacy_esta_en_el_inventario`, `::r7_una_escritura_o_un_ddl_sin_inventario_se_nombran` | `f878823` feat(migracion-inventario-legacy): detalle de cada endpoint contra el esquema y las citas (R6, R7) |
 | R8 | `api/tests/legacy_inventario.rs::r8_la_feature_de_cada_endpoint_existe`, `::r8_una_feature_inexistente_y_un_retiro_sin_motivo_se_nombran` | `c1ea051` feat(migracion-inventario-legacy): feature de destino de cada endpoint (R8) |
 | R9 | `api/tests/legacy_inventario.rs::r9_cada_servicio_externo_de_legacy_tiene_su_fila`, `::r9_un_servicio_sin_fila_y_una_fila_incompleta_se_nombran` | `bc9af0c` feat(migracion-inventario-legacy): integraciones externas de legacy (R9) |
-| R10 | pendiente | pendiente |
-| R11 | pendiente | pendiente |
-| R12 | pendiente | pendiente |
-| R13 | pendiente | pendiente |
+| R10 | `api/tests/legacy_inventario.rs::r10_cada_duplicada_nombra_un_id_que_la_lleva_de_vuelta`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
+| R11 | `api/tests/legacy_inventario.rs::r11_sin_filtro_cliente_si_y_solo_si_un_rol_de_cliente_lee_sin_filtro`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
+| R12 | `api/tests/legacy_inventario.rs::r12_regla_de_oro_si_y_solo_si_un_rol_de_cliente_escribe_lo_de_monitoreo`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
+| R13 | `api/tests/legacy_inventario.rs::r13_marcas_de_sesion_cors_diagnostico_y_privilegios`, `::r10_a_r13_las_marcas_que_faltan_o_sobran_se_nombran` | `aadd665` feat(migracion-inventario-legacy): marcas de duplicados, filtro, regla de oro y seguridad (R10-R13) |
 | R14 | pendiente | pendiente |
 | R15 | pendiente | pendiente |
 | R16 | `api/tests/legacy_grabacion.rs::r16_una_opcion_desconocida_sale_con_1_y_muestra_el_uso_sin_llamar_a_docker`, `::r16_no_usa_variables_de_conexion_y_solo_nombra_compose_fixtures` | `b7e1d5b` feat(migracion-inventario-legacy): grabar-fixtures solo graba contra su propia base (R16) |
