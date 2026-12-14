@@ -604,6 +604,46 @@ fn r6_un_campo_vacio_una_columna_inexistente_y_una_cita_mala_se_nombran() {
     assert_eq!(problemas.len(), esperados.len(), "{problemas:#?}");
 }
 
+/// Rutas de fotografías (`api/tests/fixtures/paridad/….json`) en un texto.
+fn fotografias_citadas(texto: &str) -> Vec<String> {
+    let ruta = legacy::re(r"api/tests/fixtures/paridad/[A-Za-z0-9_./-]+\.json");
+    ruta.find_iter(texto)
+        .map(|m| texto[m.start()..m.end()].to_owned())
+        .collect()
+}
+
+fn problemas_r6_ejemplo(inventario: &Inventario) -> Vec<String> {
+    let mut problemas = Vec::new();
+    for fila in &inventario.indice {
+        if fila.fotografias.parse::<u32>().is_err() {
+            continue;
+        }
+        let (Some(detalle), Ok(id)) = (inventario.detalle(&fila.id), inventario::id(&fila.id))
+        else {
+            continue;
+        };
+        let carpeta = format!("api/tests/fixtures/paridad/{}/", id.carpeta());
+        let citadas = fotografias_citadas(detalle.campo("Ejemplo"));
+        let existe = citadas.iter().any(|ruta| {
+            ruta.starts_with(&carpeta)
+                && !ruta[carpeta.len()..].contains('/')
+                && inventario::raiz().join(ruta).is_file()
+        });
+        if !existe {
+            problemas.push(format!(
+                "{}: «Ejemplo» no nombra una fotografía que exista en {carpeta} ({citadas:?})",
+                fila.id
+            ));
+        }
+    }
+    problemas
+}
+
+#[test]
+fn r6_el_ejemplo_de_un_endpoint_con_fotografias_nombra_una_que_existe() {
+    sin_problemas("R6", &problemas_r6_ejemplo(&inventario::leer()));
+}
+
 // ── R7: toda escritura SQL de legacy está en algún Escribe o DDL ────────
 
 fn problemas_r7(inventario: &Inventario, php: &[ArchivoPhp], esquema: &Esquema) -> Vec<String> {
