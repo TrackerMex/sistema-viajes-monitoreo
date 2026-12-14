@@ -8,6 +8,79 @@ planificador: 9589aa6
 
 ## Cómo leer este inventario
 
+Todo lo que el PHP de `legacy/` atiende por HTTP, a los commits del frontmatter. Lo comprueban `api/tests/legacy_inventario.rs` (archivos, índice, detalle, escrituras, integraciones, marcas y secretos) y `api/tests/legacy_fotografias.rs` (fotografías). Si un PHP cambia en legacy, su huella en «Archivos» deja de coincidir y la prueba nombra el archivo: hay que revisar sus endpoints y regrabar sus fotografías.
+
+**Secciones**
+
+- «Archivos»: cada `.php` de los dos repos (sin `vendor/`), con su sha256 y su clase:
+  - `endpoint`: HTTP lo ejecuta y responde; la última columna dice cuántos endpoints tiene;
+  - `biblioteca`: solo la incluyen otros archivos;
+  - `sin-uso`: nadie la incluye;
+  - `consola`: HTTP no la ejecuta, porque la bloquea un `.htaccess` o exige `PHP_SAPI` `cli`.
+- «Literales que no son selectores»: comparaciones de `$action`, `$accion` o `$tipo` con un literal que no elige un endpoint.
+- «Índice»: una fila por endpoint, con las columnas de abajo.
+- «Endpoints»: el detalle de cada endpoint, con su ID como título.
+- «Integraciones»: los servicios externos que llaman el PHP o sus páginas.
+- «Llamadas del frontend sin endpoint» y «Resumen de seguridad».
+
+**ID de un endpoint:** `MÉTODO app:ruta[?consulta][#cuerpo]`.
+
+- `ruta` es la del archivo desde la raíz de su repo.
+- `consulta` es el selector de la URL: `action=<v>`, `tipo=<v>` o los dos, unidos con `&`. `cuerpo` es el del cuerpo JSON: `accion=<v>`, `action=<v>` o `tipo=<v>`.
+- El método del ID es el que exige el código. Si acepta cualquiera, el que usa el frontend, y si ningún frontend lo llama, `GET`. La columna Métodos dice lo que el código acepta de verdad.
+
+**Columnas del índice**
+
+| Columna | Valores |
+| --- | --- |
+| Tipo | `lectura` (no cambia la base) · `lectura-con-escritura` (cambia la base aunque sirva para consultar) · `escritura` |
+| Sesión | `requerida` (sin token, rechazo) · `opcional` (sin token responde, con otro alcance) · `ninguna` · `credenciales` (es un login) |
+| Roles | los roles legacy (`admin`, `editor`, `lector`) que pasan las comprobaciones de autorización del código, sin contar el filtro por cliente. Con Sesión `ninguna`, los tres; con `credenciales`, los que reciben token |
+| Filtro por cliente | `usuario_clientes` (solo los clientes del usuario) · `por-usuario` (solo lo que creó el usuario) · `parcial` (Notas dice cuándo no filtra) · `ninguno` · `no-aplica` (datos sin cliente, o solo `admin`) |
+| Marcas | `—`, o una o más de las de abajo |
+| Feature | la feature de `feature_list.json` que lo porta, o `retiro-propuesto` (Notas dice por qué) |
+| Fotografías | lectura: cuántos casos se grabaron, o `— servicio-externo` o `— pagina-html` si no se graba. Escritura: `—` |
+
+**Marcas**
+
+- `⚠️ duplicada(<ID>)`: la misma operación existe en otro endpoint, por nombre de `action` entre los dos repos o a mano con la razón en Notas.
+- `⚠️ sin-filtro-cliente`: lo alcanza un rol de cliente (`editor` o `lector`) y su filtro es `ninguno` o `parcial`.
+- `⚠️ regla-de-oro`: un `editor` o un `lector` puede escribir columnas de monitoreo: reales, GPS, `operador_monitoreo` o incidencias.
+- `⚠️ sin-sesion`: responde sin token (Sesión `ninguna` u `opcional`).
+- `⚠️ cors-abierto`: el archivo, o una biblioteca que incluye directamente, manda `Access-Control-Allow-Origin: *`.
+- `⚠️ diagnostico`: expone configuración del servidor (Notas dice cuál).
+- `⚠️ escala-privilegios`: un `editor` o un `lector` puede escribir `usuarios`, su `role`, `usuario_clientes` o `usuario_tabs`.
+
+**Campos del detalle**
+
+- **Entrada**: un parámetro por línea, con dónde va, tipo y si es obligatorio u opcional.
+- **Lee** y **Escribe**: tablas, con sus columnas entre paréntesis. En Escribe, `tabla.columna` es un `UPDATE`, `+tabla(…)` un `INSERT`, `REPLACE` o upsert, y `-tabla` un `DELETE`. Un `[roles]` al final dice que el código solo deja escribir eso a esos roles.
+- **Respuesta**: cada estado con su condición, la envoltura y el orden de cada lista. Una lista «sin orden», o con empates sin desempate, no se puede comparar por posición.
+- **Ejemplo**: en una lectura, la ruta de una de sus fotografías. En una escritura, un JSON armado desde el código con la línea que lo produce.
+- **Efectos laterales**: `DDL: …`, `servicio externo: …`, `Sentry`, `correo` o `archivo: …`.
+- **Lo llama**: las líneas de los `index.html` de legacy que hacen la petición.
+- **Notas**: lo que no cabe en lo anterior, como duplicados, brechas y por qué una marca está o no.
+
+**El rol `editor`**
+
+En la Bitácora, `editor` era monitoreo, pero su login y `session.php` lo rechazan (`bitacora/src/usuarios/login.php:248`, `bitacora/src/usuarios/session.php:226`). En el Planificador, `editor` es el cliente que captura.
+
+Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emitido por el Planificador, y solo si las dos apps comparten `JWT_SECRET`. El humano no sabe si lo comparten (pregunta 1 de la spec). Por eso esos endpoints llevan sus marcas (`regla-de-oro`, `sin-filtro-cliente`) igual que si lo compartieran, y sus Notas dicen que la brecha queda por confirmar. Las fotografías del caso `editor-un-cliente` usan ese token porque `compose.fixtures.yml` da el mismo `JWT_SECRET` a las dos apps.
+
+**Fotografías**
+
+- Las fotografías son las respuestas del PHP a cada caso de `api/tests/fixtures/paridad/casos.json`. Viven en `api/tests/fixtures/paridad/<app>/<ruta sin .php>/<MÉTODO>[_<clave>-<valor>…]/<caso>.json`.
+- Se graban sobre el seed de `legacy/bitacora`, más `api/tests/fixtures/importador/planificador.sql` y `api/tests/fixtures/paridad/escenario.sql`, con el reloj de MariaDB fijo en la fecha ancla (2026-12-11 12:00 en `-06:00`).
+- Usuarios de los casos:
+  - `admin` (`admin@bitacora.local`, del seed);
+  - `lector-un-cliente` (`lector.bajio@bitacora.local`);
+  - `editor-un-cliente` (`editor.bajio@bitacora.local`, con token del Planificador);
+  - `lector-sin-clientes` (`sin.clientes@bitacora.local`).
+
+  Sus claves están en la cabecera de `escenario.sql`.
+- `bash scripts/grabar-fixtures` las regraba contra `compose.fixtures.yml`, y `--verificar` regraba aparte y compara. `no-endpoints.json` guarda lo que responde cada archivo que no es endpoint.
+- Cada fotografía lleva las huellas del escenario y del PHP con que se grabó. Si cambian, `cargo test --test legacy_fotografias` lo nombra.
+
 ## Archivos
 
 | Archivo | sha256 | Clase | Endpoints o motivo |
@@ -2712,4 +2785,73 @@ planificador: 9589aa6
 
 ## Llamadas del frontend sin endpoint
 
+Llamadas de los `index.html` de legacy a un selector o archivo que el PHP no tiene. Las demás llamadas de `bitacora/src/index.html`, `planificador/src/index.html` y `planificador/index.html` tienen su endpoint: se revisaron los `phpApiPath(…)`, `trackerViajesApiUrl(…)`, `viajesApiUrl(…)` y las URL armadas a mano con `?action=`.
+
+| Archivo:línea | Llamada | Qué responde el PHP | Nota |
+| --- | --- | --- | --- |
+| `planificador/src/index.html:5379` | `DELETE api/viajes.php?action=eliminar_unidad` | 404 «Accion 'eliminar_unidad' no reconocida…», del `default` del enrutador (`planificador/src/api/viajes.php:4308`) | La llamada está comentada, y el botón solo muestra un aviso (`planificador/src/index.html:5373`). Hoy no se hace: no hay nada que portar ni retirar |
+
 ## Resumen de seguridad
+
+Los endpoints con marcas de seguridad, para `docs/security.md`. Las tres fallas de «Fallas encontradas en el PHP de producción» de `docs/security.md` están aquí con su marca: `escala-privilegios`, los informes `sin-sesion` y el `diagnostico` de `test.php`.
+
+**`⚠️ sin-sesion` (7)**
+
+- `GET bitacora:health.php`: responde `200` sin mirar la base. Inofensivo.
+- `GET bitacora:index.php`: la página de la Bitácora. Inofensivo.
+- `GET bitacora:src/informe/obtener_informes.php` y `GET bitacora:src/informe/obtener_informe_detalle.php`: sin token, responden los informes de todos los clientes. Se ve en sus fotografías `sin-sesion.json`, iguales a las de `admin` (Alta en `docs/security.md`).
+- `GET planificador:src/api/sheets.php`: responde `410` siempre. Inofensivo.
+- `GET planificador:src/api/test.php?action=read` y `GET planificador:src/api/test.php?action=write`: también `diagnostico`.
+
+**`⚠️ escala-privilegios` (1)**
+
+- `POST planificador:src/api/planificador.php?action=write#tipo=usuarios`: cualquier sesión crea usuarios y cambia el `role` de cualquiera, también a `admin` (Grave en `docs/security.md`). Además liga a cualquier usuario con un cliente y le reescribe las pestañas (`planificador/src/api/planificador.php:798`, `planificador/src/api/planificador.php:804`).
+
+**`⚠️ diagnostico` (2)**
+
+- `GET planificador:src/api/test.php?action=read` y `GET planificador:src/api/test.php?action=write`: sin sesión, el entorno, si hay clave API y credenciales, la longitud del ID de la hoja y los orígenes permitidos (Baja en `docs/security.md`).
+
+**`⚠️ regla-de-oro` (8)**
+
+- Con un token del Planificador, solo si las dos apps comparten `JWT_SECRET` (por confirmar):
+  - `POST bitacora:src/api/viajes.php?action=actualizar_tramo`
+  - `POST bitacora:src/api/viajes.php?action=guardar_gps`
+  - `POST bitacora:src/api/viajes.php?action=agregar_incidencia`
+  - `POST bitacora:src/api/viajes.php?action=eliminar_incidencia`
+  - `POST bitacora:src/seguimiento/guardar_seguimiento.php`
+- Con el token del propio cliente, en el Planificador. Ningún frontend las llama hoy, pero responden a cualquier `editor`:
+  - `PUT planificador:src/api/viajes.php?action=guardar_gps`
+  - `POST planificador:src/api/viajes.php?action=agregar_incidencia`
+  - `DELETE planificador:src/api/viajes.php?action=eliminar_incidencia`
+
+**`⚠️ cors-abierto` (43)**
+
+- Todos los endpoints de la Bitácora salvo `GET bitacora:health.php` y `GET bitacora:index.php`. Ya está en `docs/security.md` como CORS `*` con token Bearer.
+- El Planificador no manda `*`:
+  - `src/api/planificador.php` refleja el `Origin` si está en `ALLOWED_ORIGINS` (`planificador/src/RequestValidator.php:61`);
+  - `src/api/viajes.php` no manda el encabezado.
+
+**Otras fallas vistas al inventariar**
+
+No tienen marca propia y no están en `docs/security.md`. El detalle está en las Notas de cada endpoint.
+
+| Gravedad | Dónde | Qué pasa |
+| --- | --- | --- |
+| Alta | `POST planificador:src/api/planificador.php?action=write#tipo=logistica`, `POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo` | `handle_write` no mira el rol (`planificador/src/api/planificador.php:1071`): un `lector` escribe despachos, unidades y contactos. En `logistica`, con 0 o 2 o más clientes, el cliente sale de la fila y se crea si no existe (`planificador/src/api/planificador.php:273`), y el upsert pisa datos de otro cliente. En `directorio_monitoreo`, un no `admin` sin clientes escribe en cualquiera (`planificador/src/api/planificador.php:1009`) |
+| Alta, por confirmar en producción | raíz web del Planificador | La imagen sirve todo el repo (`planificador/dockerfile:33`), y `planificador/.htaccess:2` no niega `logs/`, los archivos de entorno ni `credentials/`. `config.php` escribe el log de PHP en `logs/error.log` (`planificador/src/config.php:41`). En Hostinger el repo se clona en el directorio público (`planificador/DEPLOYMENT_HOSTINGER.md:24`) |
+| Alta, si comparten `JWT_SECRET` | `POST bitacora:src/seguimiento/guardar_seguimiento.php` | Un `editor` sobrescribe el seguimiento de otro cliente: `resolve_despacho` no coteja folio, unidad y fecha (`bitacora/src/seguimiento/guardar_seguimiento.php:74`). El upsert pisa la fila ajena y borra sus incidencias (`bitacora/src/seguimiento/guardar_seguimiento.php:446`) |
+| Alta | `POST bitacora:src/informe/guardar_informe.php` | XSS almacenado: `titulo` se guarda tal cual (`bitacora/src/informe/guardar_informe.php:31`) y la pestaña de informes lo pinta con `innerHTML` sin escapar (`bitacora/src/index.html:17845`). Un usuario de un cliente ejecuta script en la sesión del admin que abre la lista |
+| Media | `POST bitacora:src/informe/guardar_informe.php`, `POST bitacora:src/informe/eliminar_informe.php` | Un `lector` crea, sobrescribe y borra informes: usan `informes_get_auth_user` y no `informes_get_write_user` (`bitacora/src/informe/informe_auth.php:71`). `cliente_id` no se coteja con `usuario_clientes` (`bitacora/src/informe/guardar_informe.php:62`) |
+| Media | `GET planificador:src/api/planificador.php?action=read&tipo=logistica`, `GET planificador:src/api/planificador.php?action=read&tipo=clientes`, `GET planificador:src/api/planificador.php?action=read&tipo=usuarios` | Un no `admin` sin clientes activos ve lo mismo que `admin` (`planificador/src/api/planificador.php:526`). Se ve en sus fotografías `lector-sin-clientes.json`, iguales a las de `admin` |
+| Media, si comparten `JWT_SECRET` | `POST bitacora:src/despachos/cambiar_estado_viaje.php` | Solo rechaza `lector` (`bitacora/src/despachos/cambiar_estado_viaje.php:67`): un `editor` completa o cancela viajes, y el cambio pasa a sus tramos |
+| Media | `PUT planificador:src/api/viajes.php?action=completar_tramo`, `PUT planificador:src/api/viajes.php?action=actualizar_tramo`, `PUT planificador:src/api/viajes.php?action=actualizar`, `DELETE planificador:src/api/viajes.php?action=eliminar_tramo`, `DELETE planificador:src/api/viajes.php?action=eliminar_viaje`, `DELETE planificador:src/api/viajes.php?action=eliminar_despacho`, `DELETE planificador:src/api/viajes.php?action=eliminar_registro` | El cliente (`editor`) completa tramos, cambia estados, cancela y manda a la papelera, que AGENTS.md §9.1 reserva a monitoreo, y no deja bitácora. Queda fuera de `regla-de-oro`, que solo mira reales, GPS, `operador_monitoreo` e incidencias |
+| Media | `POST bitacora:src/usuarios/login.php`, `POST planificador:src/api/planificador.php?action=login` | No limitan intentos (`bitacora/src/usuarios/login.php:216`, `planificador/src/api/planificador.php:464`). `RateLimiter` existe (`bitacora/config/security.php:63`), pero nadie incluye ese archivo |
+| Baja | casi todos los endpoints | Los errores devuelven el texto de MariaDB (`$conn->error`, `$stmt->error` o `$e->getMessage()`), p. ej. `bitacora/src/api/viajes.php:1153` y `planificador/src/api/viajes.php:4316` |
+| Baja | Planificador | `header_remove()` borra los encabezados de seguridad que pone `config.php` (`planificador/src/api/viajes.php:12`, `planificador/src/api/planificador.php:36`) |
+| Baja | las dos apps | Sin `JWT_SECRET`, los tokens se firman con `API_KEY` (`bitacora/src/auth/jwt.php:20`, `planificador/src/api/viajes.php:180`, `planificador/src/api/planificador.php:74`). Los tokens no llevan `iss` ni `aud`: uno de una app vale en la otra si comparten el secreto |
+| Baja | `GET planificador:src/api/viajes.php?action=obtener` y otras acciones del Planificador, `POST bitacora:src/seguimiento/actualizar_fecha_programada.php` | Oráculos de existencia entre clientes: responden distinto si el id no existe o si es de otro cliente (`planificador/src/api/viajes.php:1179`, `bitacora/src/seguimiento/actualizar_fecha_programada.php:90`) |
+| Baja | `POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar`, `…?action=preview`, `…?action=commit` | El enrutador acepta `GET` en todas las acciones, también en las que escriben (`bitacora/src/importaciones/importar_viajes.php:780`) |
+| Baja | `POST planificador:src/api/viajes.php?action=agregar_incidencia` | Calcula `creado_por` (`planificador/src/api/viajes.php:1855`), pero el `INSERT` no lo incluye (`planificador/src/api/viajes.php:1859`): no se sabe quién registró la incidencia |
+| Baja | Make (ver «Integraciones») | La URL del webhook está en el HTML público de la Bitácora y recibe sin autenticación el nombre y el teléfono del operador |
+| Baja | `bitacora/src/migracion/` | Los archivos `consola` dependen solo de `bitacora/src/migracion/.htaccess:2`. Con un servidor que ignore `.htaccess`, `bitacora/src/migracion/limpiar_clientes_orfanos.php:15` borra filas con un `GET ?confirm=…` y `validar_paralelo.php` no pide token |
+| Baja | `GET bitacora:src/usuarios/session.php` | Firma un token nuevo en cada llamada y no hay revocación (`bitacora/src/usuarios/session.php:249`): un token robado se renueva mientras el usuario siga activo |
