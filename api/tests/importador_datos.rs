@@ -205,9 +205,12 @@ fn caso(tabla: &str, columna: &str, tipo: &str, clave: &str) -> (String, String,
 }
 
 /// Un valor de cada tipo de R12, con textos marcados con SECRETO para R15.
+/// El texto largo va en `unidades.operador` y el entero fuera de rango pasa
+/// de 2^31: la 0003 (migracion-esquema-produccion, R5) ensanchó
+/// `unidades.economico` a 100 y `usuario_tabs.tab_index` a `integer`.
 const VALORES_PROBLEMATICOS: &str = "\
-    ALTER TABLE unidades MODIFY economico VARCHAR(80) NOT NULL; \
-    UPDATE unidades SET economico = CONCAT('SECRETO-', REPEAT('x', 52)) WHERE id = 2; \
+    ALTER TABLE unidades MODIFY operador VARCHAR(200) NULL; \
+    UPDATE unidades SET operador = CONCAT('SECRETO-', REPEAT('x', 152)) WHERE id = 2; \
     UPDATE viajes SET notas = CONCAT('SECRETO', CHAR(0), 'NUL') WHERE id = 1; \
     ALTER TABLE viajes MODIFY estado \
         ENUM('planificado','en_curso','completado','cancelado','pausado') NOT NULL; \
@@ -217,7 +220,7 @@ const VALORES_PROBLEMATICOS: &str = "\
     INSERT INTO import_plantillas_excel (id, cliente_id, mapeo_json) \
          VALUES (1, 1, '{\"SECRETO\": roto'); \
     ALTER TABLE usuario_tabs MODIFY tab_index INT UNSIGNED NOT NULL; \
-    UPDATE usuario_tabs SET tab_index = 40000 WHERE usuario_id = 2 AND tab_index = 4; \
+    UPDATE usuario_tabs SET tab_index = 3000000000 WHERE usuario_id = 2 AND tab_index = 4; \
     UPDATE viajes SET fecha_inicio = '0000-00-00' WHERE id = 2; \
     UPDATE clientes SET created_at = '2026-00-15 10:00:00' WHERE id = 2; \
     ALTER TABLE tramos_catalogo MODIFY duracion_estimada_horas DECIMAL(8,2) NULL; \
@@ -250,12 +253,12 @@ async fn r12_valores_que_postgres_no_guarda_terminan_con_2_y_se_listan_todos(poo
                     "decimal_fuera_de_rango",
                     r#"{"id":"1"}"#
                 ),
-                caso("unidades", "economico", "texto_largo", r#"{"id":"2"}"#),
+                caso("unidades", "operador", "texto_largo", r#"{"id":"2"}"#),
                 caso(
                     "usuario_tabs",
                     "tab_index",
                     "entero_fuera_de_rango",
-                    r#"{"tab_index":"40000","usuario_id":"2"}"#
+                    r#"{"tab_index":"3000000000","usuario_id":"2"}"#
                 ),
                 caso("viajes", "estado", "enum_invalido", r#"{"id":"3"}"#),
                 caso("viajes", "estado", "enum_invalido", r#"{"id":"4"}"#),
@@ -272,7 +275,7 @@ async fn r12_valores_que_postgres_no_guarda_terminan_con_2_y_se_listan_todos(poo
             .unwrap();
         assert_eq!(
             (largo["longitud"].as_u64(), largo["maximo"].as_u64()),
-            (Some(60), Some(50))
+            (Some(160), Some(150))
         );
         assert_eq!(
             conteos(&pool).await,

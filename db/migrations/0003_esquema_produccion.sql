@@ -9,6 +9,9 @@
 --
 -- 1. Columnas que producción tiene y 0001 no (R4), y contactos.nombre
 --    NOT NULL. Las restricciones nuevas llevan el nombre de producción.
+-- 2. Ensanches (R5): ninguna columna más estrecha que en producción. Donde la
+--    columna tenía ci_ai, el COLLATE va explícito: cambiar el tipo sin él
+--    deja la collation por omisión.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -43,3 +46,40 @@ ALTER TABLE contactos
 
 ALTER TABLE migration_map
     ADD COLUMN migrated_at timestamptz NULL DEFAULT now();
+
+-- ----------------------------------------------------------------------------
+-- 2. Ensanches (R5)
+-- ----------------------------------------------------------------------------
+ALTER TABLE seguimiento_incidencias
+    ALTER COLUMN tipo TYPE varchar(255),
+    ALTER COLUMN direccion TYPE text;
+
+ALTER TABLE directorio_monitoreo
+    ALTER COLUMN prioridad TYPE varchar(190);
+
+ALTER TABLE clientes
+    ALTER COLUMN slug TYPE varchar(160) COLLATE ci_ai;
+
+ALTER TABLE unidades
+    ALTER COLUMN economico TYPE varchar(100) COLLATE ci_ai,
+    ALTER COLUMN placas TYPE varchar(100) COLLATE ci_ai,
+    ALTER COLUMN telefonos TYPE text,
+    ALTER COLUMN equipos TYPE text;
+
+ALTER TABLE despachos
+    ALTER COLUMN ruta TYPE varchar(150),
+    ALTER COLUMN origen TYPE text,
+    ALTER COLUMN lugar_carga TYPE text,
+    ALTER COLUMN destino TYPE text;
+
+ALTER TABLE despacho_origen_destino
+    ALTER COLUMN unidad TYPE varchar(100) COLLATE ci_ai,
+    ALTER COLUMN origen TYPE text,
+    ALTER COLUMN destino TYPE text;
+
+ALTER TABLE numeros_emergencia_estado
+    ALTER COLUMN estado TYPE varchar(255),
+    ALTER COLUMN municipio TYPE varchar(255);
+
+ALTER TABLE usuario_tabs
+    ALTER COLUMN tab_index TYPE integer;

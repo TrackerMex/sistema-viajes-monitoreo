@@ -109,9 +109,46 @@ const FORANEAS_EXTRA: &[&str] = &["fk_operadores_cliente", "fk_unidades_operador
 const INDICES_EXTRA: &[&str] = &["idx_operadores_cliente_activo", "idx_unidades_operador"];
 
 /// Tipos que se ensanchan respecto a 01_schema.sql: el DDL original del
-/// Planificador (legacy/planificador/migracion_viajes.sql) es más ancho.
-const TIPOS_DISTINTOS: &[(&str, &str, &str)] =
-    &[("viaje_tramos", "ruta", "character varying(500)")];
+/// Planificador (legacy/planificador/migracion_viajes.sql) es más ancho, y
+/// las demás son más anchas en producción (migracion-esquema-produccion, R5).
+const TIPOS_DISTINTOS: &[(&str, &str, &str)] = &[
+    ("viaje_tramos", "ruta", "character varying(500)"),
+    // Producción (R5).
+    ("clientes", "slug", "character varying(160)"),
+    ("despacho_origen_destino", "destino", "text"),
+    ("despacho_origen_destino", "origen", "text"),
+    (
+        "despacho_origen_destino",
+        "unidad",
+        "character varying(100)",
+    ),
+    ("despachos", "destino", "text"),
+    ("despachos", "lugar_carga", "text"),
+    ("despachos", "origen", "text"),
+    ("despachos", "ruta", "character varying(150)"),
+    (
+        "directorio_monitoreo",
+        "prioridad",
+        "character varying(190)",
+    ),
+    (
+        "numeros_emergencia_estado",
+        "estado",
+        "character varying(255)",
+    ),
+    (
+        "numeros_emergencia_estado",
+        "municipio",
+        "character varying(255)",
+    ),
+    ("seguimiento_incidencias", "direccion", "text"),
+    ("seguimiento_incidencias", "tipo", "character varying(255)"),
+    ("unidades", "economico", "character varying(100)"),
+    ("unidades", "equipos", "text"),
+    ("unidades", "placas", "character varying(100)"),
+    ("unidades", "telefonos", "text"),
+    ("usuario_tabs", "tab_index", "integer"),
+];
 
 // ── Diferencias por producción ──────────────────────────────────────────
 // La 0003 sigue la estructura de producción (db/dev/produccion/estructura.sql)

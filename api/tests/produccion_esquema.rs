@@ -208,3 +208,239 @@ async fn r4_las_columnas_de_produccion_existen_con_su_tipo_y_sus_restricciones(p
     );
     assert!(errores.is_empty(), "{}", errores.join("\n"));
 }
+
+// ── R5 ──────────────────────────────────────────────────────────────────
+
+/// Columnas cuyo tipo en PostgreSQL no sigue la regla de ancho, con su
+/// motivo. Además, por regla: los `TINYINT(1)` son `boolean` (R14 b de
+/// migracion-importador) y las columnas JSON son `jsonb` (R9).
+const EXCEPCIONES_DE_ANCHO: &[(&str, &str, &str)] = &[
+    (
+        "numeros_emergencia_estado",
+        "numero",
+        "bigint en el origen; en varchar(50) cabe cualquier bigint",
+    ),
+    (
+        "migration_map",
+        "id",
+        "bigint unsigned en el origen; PostgreSQL no tiene enteros sin signo. Es un \
+         AUTO_INCREMENT: un valor de más de 2^63 - 1 da código 2 en el importador (R12 de \
+         migracion-importador)",
+    ),
+    (
+        "migration_map",
+        "target_id",
+        "bigint unsigned en el origen; guarda el id de otra tabla, que es int unsigned y \
+         cabe en bigint. Un valor mayor da código 2 en el importador",
+    ),
+    (
+        "usuarios",
+        "role",
+        "varchar(40) en el origen; en PostgreSQL es un enum, se redefine en migracion-auth-roles",
+    ),
+];
+
+/// Rango de un entero de MariaDB (`int(10) unsigned`, `tinyint(3)`…).
+fn rango_maria(tipo: &str) -> Option<(i128, i128)> {
+    let sin_signo = tipo.contains("unsigned");
+    let base = tipo.split(['(', ' ']).next()?;
+    let bits = match base {
+        "tinyint" => 8,
+        "smallint" => 16,
+        "mediumint" => 24,
+        "int" | "integer" => 32,
+        "bigint" => 64,
+        _ => return None,
+    };
+    Some(if sin_signo {
+        (0, (1i128 << bits) - 1)
+    } else {
+        (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
+    })
+}
+
+/// Rango de un entero de PostgreSQL.
+fn rango_pg(tipo: &str) -> Option<(i128, i128)> {
+    let bits = match tipo {
+        "smallint" => 16,
+        "integer" => 32,
+        "bigint" => 64,
+        _ => return None,
+    };
+    Some((-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1))
+}
+
+/// Longitud de `varchar(n)` o `char(n)`; `tinytext` guarda 255 caracteres.
+fn largo_maria(tipo: &str) -> Option<u32> {
+    if tipo == "tinytext" {
+        return Some(255);
+    }
+    let resto = tipo
+        .strip_prefix("varchar(")
+        .or_else(|| tipo.strip_prefix("char("))?;
+    resto.trim_end_matches(')').parse().ok()
+}
+
+/// Longitud de `character varying(n)`, o `None` si no es varchar.
+fn largo_pg(tipo: &str) -> Option<u32> {
+    tipo.strip_prefix("character varying(")?
+        .trim_end_matches(')')
+        .parse()
+        .ok()
+}
+
+/// Precisión y escala de `decimal(p,s)` o `numeric(p,s)`.
+fn precision(tipo: &str, prefijo: &str) -> Option<(u32, u32)> {
+    let (p, s) = tipo
+        .strip_prefix(prefijo)?
+        .trim_end_matches(')')
+        .split_once(',')?;
+    Some((p.trim().parse().ok()?, s.trim().parse().ok()?))
+}
+
+/// Qué le falta a la columna de PostgreSQL para guardar cualquier valor de la
+/// de MariaDB, o `None` si cabe.
+fn estrechez(
+    origen: &ColumnaMaria,
+    destino: &ColumnaPg,
+    enums: &BTreeMap<String, Vec<String>>,
+) -> Option<String> {
+    let t = origen.tipo.as_str();
+    let d = destino.tipo.as_str();
+    let cabe = if origen.es_json {
+        d == "jsonb"
+    } else if t == "tinyint(1)" {
+        d == "boolean"
+    } else if let Some((min, max)) = rango_maria(t) {
+        rango_pg(d).is_some_and(|(pmin, pmax)| pmin <= min && max <= pmax)
+    } else if let Some((p, s)) = precision(t, "decimal(") {
+        precision(d, "numeric(").is_some_and(|(dp, ds)| ds >= s && dp - ds >= p - s)
+    } else if let Some(n) = largo_maria(t) {
+        d == "text" || largo_pg(d).is_some_and(|m| m >= n)
+    } else if matches!(t, "text" | "mediumtext" | "longtext") {
+        d == "text"
+    } else if let Some(valores) = t.strip_prefix("enum(") {
+        let valores: Vec<&str> = valores
+            .trim_end_matches(')')
+            .split(',')
+            .map(|v| v.trim_matches('\''))
+            .collect();
+        let mas_largo = valores.iter().map(|v| v.chars().count()).max().unwrap_or(0);
+        d == "text"
+            || largo_pg(d).is_some_and(|m| m as usize >= mas_largo)
+            || enums
+                .get(d)
+                .is_some_and(|de_pg| valores.iter().all(|v| de_pg.iter().any(|p| p == v)))
+    } else if matches!(t, "datetime" | "timestamp") {
+        d == "timestamp with time zone"
+    } else if t == "date" {
+        d == "date"
+    } else {
+        return Some(format!("tipo de MariaDB sin regla: {t}"));
+    };
+    (!cabe).then(|| format!("{t} no cabe en {d}"))
+}
+
+/// Los valores de cada enum de PostgreSQL.
+async fn enums_pg(pool: &PgPool) -> BTreeMap<String, Vec<String>> {
+    let filas: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.typname::text, e.enumlabel::text FROM pg_enum e \
+           JOIN pg_type t ON t.oid = e.enumtypid ORDER BY t.typname, e.enumsortorder",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let mut enums: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (tipo, valor) in filas {
+        enums.entry(tipo).or_default().push(valor);
+    }
+    enums
+}
+
+#[test]
+fn r5_la_regla_de_ancho_distingue_lo_que_cabe_de_lo_que_no() {
+    let origen = |tipo: &str| ColumnaMaria {
+        tabla: "t".to_owned(),
+        columna: "c".to_owned(),
+        tipo: tipo.to_owned(),
+        nula: true,
+        defecto: None,
+        extra: String::new(),
+        es_json: false,
+    };
+    let destino = |tipo: &str| ColumnaPg {
+        tabla: "t".to_owned(),
+        columna: "c".to_owned(),
+        tipo: tipo.to_owned(),
+        nula: true,
+        identidad: String::new(),
+        defecto: None,
+        collation: String::new(),
+    };
+    let enums = BTreeMap::from([("t_c".to_owned(), vec!["a".to_owned(), "bb".to_owned()])]);
+    let casos = [
+        ("varchar(160)", "character varying(160)", true),
+        ("varchar(160)", "character varying(150)", false),
+        ("varchar(160)", "text", true),
+        ("text", "character varying(10000)", false),
+        ("longtext", "text", true),
+        ("int(10) unsigned", "bigint", true),
+        ("int(10) unsigned", "integer", false),
+        ("int(11)", "smallint", false),
+        ("int(11)", "integer", true),
+        ("tinyint(3) unsigned", "smallint", true),
+        ("bigint(20) unsigned", "bigint", false),
+        ("tinyint(1)", "boolean", true),
+        ("decimal(5,2)", "numeric(5,2)", true),
+        ("decimal(5,2)", "numeric(4,2)", false),
+        ("enum('a','bb')", "t_c", true),
+        ("enum('a','bb','ccc')", "t_c", false),
+        ("enum('a','bb')", "character varying(2)", true),
+        ("datetime", "timestamp with time zone", true),
+        ("date", "date", true),
+    ];
+    for (maria, pg, cabe) in casos {
+        let resultado = estrechez(&origen(maria), &destino(pg), &enums);
+        assert_eq!(resultado.is_none(), cabe, "{maria} en {pg}: {resultado:?}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_ninguna_columna_es_mas_estrecha_que_en_produccion(pool: PgPool) {
+    let produccion = produccion().await;
+    let pg = columnas_por_nombre(&pool).await;
+    let enums = enums_pg(&pool).await;
+
+    let mut errores = Vec::new();
+    for c in &produccion.columnas {
+        let excepcion = EXCEPCIONES_DE_ANCHO
+            .iter()
+            .any(|(tabla, columna, _)| *tabla == c.tabla && *columna == c.columna);
+        let Some(destino) = pg.get(&(c.tabla.clone(), c.columna.clone())) else {
+            continue; // R4
+        };
+        if excepcion {
+            continue;
+        }
+        if let Some(motivo) = estrechez(c, destino, &enums) {
+            errores.push(format!("{}.{}: {motivo}", c.tabla, c.columna));
+        }
+    }
+    // Las que se ensanchan conservan su collation.
+    for (tabla, columna) in [
+        ("clientes", "slug"),
+        ("unidades", "economico"),
+        ("unidades", "placas"),
+        ("despacho_origen_destino", "unidad"),
+    ] {
+        let collation = pg
+            .get(&(tabla.to_owned(), columna.to_owned()))
+            .map(|c| c.collation.as_str());
+        if collation != Some("ci_ai") {
+            errores.push(format!(
+                "{tabla}.{columna}: collation {collation:?}, no ci_ai"
+            ));
+        }
+    }
+    assert!(errores.is_empty(), "{}", errores.join("\n"));
+}
