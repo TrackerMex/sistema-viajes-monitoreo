@@ -140,8 +140,9 @@ medir() {
 
   # Lo que pide la pantalla de viajes del admin: primera página de 50, con
   # tramos y resumen.
-  local listado="$bitacora/src/despachos/obtener_viajes.php?fecha_desde=$dia&fecha_hasta=$dia&con_tramos=1&incluir_resumen=1&limit=50&offset=0"
-  local viajes="$bitacora/src/despachos/obtener_viajes.php?fecha_desde=$dia&fecha_hasta=$dia&con_tramos=0&limit=500&offset=0"
+  local url="$bitacora/src/despachos/obtener_viajes.php?fecha_desde=$dia&fecha_hasta=$dia"
+  local listado="$url&con_tramos=1&incluir_resumen=1&limit=50&offset=0"
+  local viajes="$url&con_tramos=0&limit=500&offset=0"
 
   : >"$trabajo/ids"
   peticion "$viajes" "$trabajo/descartados" '"success":true'
@@ -194,11 +195,13 @@ case "$subcomando" in
   todo)
     command -v curl >/dev/null || falla "falta curl: usa el servicio medidor (ver --help)"
     if [[ -z "$dia" ]]; then
-      dia="$(mariadb_root "$base" -e \
-        "SELECT fecha_inicio FROM viajes GROUP BY fecha_inicio ORDER BY COUNT(*) DESC, fecha_inicio DESC LIMIT 1")"
+      dia="$(mariadb_root "$base" -e "SELECT fecha_inicio FROM viajes GROUP BY fecha_inicio
+        ORDER BY COUNT(*) DESC, fecha_inicio DESC LIMIT 1")"
     fi
-    resumen="$(mariadb_root "$base" -e \
-      "SELECT CONCAT((SELECT COUNT(*) FROM viajes), ' viajes, ', (SELECT COUNT(*) FROM viaje_tramos), ' tramos, ', (SELECT COUNT(*) FROM viajes WHERE fecha_inicio = '$dia'), ' viajes el $dia')")"
+    resumen="$(mariadb_root "$base" -e "SELECT CONCAT(
+        (SELECT COUNT(*) FROM viajes), ' viajes, ',
+        (SELECT COUNT(*) FROM viaje_tramos), ' tramos, ',
+        (SELECT COUNT(*) FROM viajes WHERE fecha_inicio = '$dia'), ' viajes el $dia')")"
     echo "→ Volumen de $base: $resumen"
     medicion="$(medir)"
     echo "→ Reposo de $espera s antes de medir la memoria"

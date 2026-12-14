@@ -117,40 +117,47 @@ INSERT INTO viaje_tramos
    operador_monitoreo, salida_patio, cita_carga, salida_carga, descarga_programada,
    salida_patio_real, cita_carga_real, salida_carga_real, descarga_real, vacio_real,
    requiere_regreso_origen, gps_estado, gps_timestamp, estado, created_at, updated_at)
-SELECT 100000 + s.seq,
-       v.id,
-       s.t,
-       CONCAT('RUTA-', LPAD(1 + s.k MOD 50, 2, '0')),
-       CONCAT('Patio sintético ', 1 + s.k MOD 12),
-       CONCAT('Planta sintética ', 1 + (s.k + s.t) MOD 30),
-       CONCAT('CEDIS sintético ', 1 + (s.k * 7 + s.t) MOD 40),
+SELECT 100000 + x.seq,
+       x.viaje,
+       x.t,
+       CONCAT('RUTA-', LPAD(1 + x.k MOD 50, 2, '0')),
+       CONCAT('Patio sintético ', 1 + x.k MOD 12),
+       CONCAT('Planta sintética ', 1 + (x.k + x.t) MOD 30),
+       CONCAT('CEDIS sintético ', 1 + (x.k * 7 + x.t) MOD 40),
        'Instrucciones de carga sintéticas.',
-       CONCAT('GEO-0', 1 + s.k MOD 6),
-       TIMESTAMP(v.fecha_inicio) + INTERVAL (6 + 4 * (s.t - 1)) HOUR,
-       TIMESTAMP(v.fecha_inicio) + INTERVAL (7 + 4 * (s.t - 1)) HOUR,
-       TIMESTAMP(v.fecha_inicio) + INTERVAL (8 + 4 * (s.t - 1)) HOUR,
-       TIMESTAMP(v.fecha_inicio) + INTERVAL (9 + 4 * (s.t - 1)) HOUR,
-       IF(v.estado = 'completado', TIMESTAMP(v.fecha_inicio) + INTERVAL (6 + 4 * (s.t - 1)) HOUR + INTERVAL 10 MINUTE, NULL),
-       IF(v.estado = 'completado', TIMESTAMP(v.fecha_inicio) + INTERVAL (7 + 4 * (s.t - 1)) HOUR + INTERVAL 5 MINUTE, NULL),
-       IF(v.estado = 'completado', TIMESTAMP(v.fecha_inicio) + INTERVAL (8 + 4 * (s.t - 1)) HOUR + INTERVAL 20 MINUTE, NULL),
-       IF(v.estado = 'completado', TIMESTAMP(v.fecha_inicio) + INTERVAL (9 + 4 * (s.t - 1)) HOUR + INTERVAL 15 MINUTE, NULL),
-       IF(v.estado = 'completado', TIMESTAMP(v.fecha_inicio) + INTERVAL (9 + 4 * (s.t - 1)) HOUR + INTERVAL 50 MINUTE, NULL),
+       CONCAT('GEO-0', 1 + x.k MOD 6),
+       -- Programados: 6, 7, 8 y 9 horas después del inicio del tramo (h).
+       x.h + INTERVAL 6 HOUR,
+       x.h + INTERVAL 7 HOUR,
+       x.h + INTERVAL 8 HOUR,
+       x.h + INTERVAL 9 HOUR,
+       -- Reales, solo en viajes completados: 6 h 10 min, 7 h 5 min,
+       -- 8 h 20 min, 9 h 15 min y 9 h 50 min después de h.
+       IF(x.estado = 'completado', x.h + INTERVAL 370 MINUTE, NULL),
+       IF(x.estado = 'completado', x.h + INTERVAL 425 MINUTE, NULL),
+       IF(x.estado = 'completado', x.h + INTERVAL 500 MINUTE, NULL),
+       IF(x.estado = 'completado', x.h + INTERVAL 555 MINUTE, NULL),
+       IF(x.estado = 'completado', x.h + INTERVAL 590 MINUTE, NULL),
        0,
-       IF(v.estado = 'en_curso', 'En ruta', NULL),
-       IF(v.estado = 'en_curso', TIMESTAMP(v.fecha_inicio) + INTERVAL (6 + 4 * (s.t - 1)) HOUR + INTERVAL 30 MINUTE, NULL),
-       CASE v.estado
+       IF(x.estado = 'en_curso', 'En ruta', NULL),
+       -- GPS, solo en viajes en curso: 6 h 30 min después de h.
+       IF(x.estado = 'en_curso', x.h + INTERVAL 390 MINUTE, NULL),
+       CASE x.estado
          WHEN 'completado' THEN 'completado'
          WHEN 'cancelado' THEN 'cancelado'
-         WHEN 'en_curso' THEN IF(s.t = 1, 'en_curso', 'pendiente')
+         WHEN 'en_curso' THEN IF(x.t = 1, 'en_curso', 'pendiente')
          ELSE 'pendiente'
        END,
-       v.created_at,
-       v.updated_at
-  FROM (SELECT seq,
-               (seq - 1) DIV {{TRAMOS}} + 1 AS k,
-               (seq - 1) MOD {{TRAMOS}} + 1 AS t
-          FROM seq_1_to_{{TOTAL_TRAMOS}}) AS s
-  JOIN viajes v ON v.id = 100000 + s.k;
+       x.created_at,
+       x.updated_at
+  FROM (SELECT s.seq, s.k, s.t, v.id AS viaje, v.estado, v.created_at, v.updated_at,
+               -- Cada tramo empieza 4 horas después del anterior.
+               TIMESTAMP(v.fecha_inicio) + INTERVAL (4 * (s.t - 1)) HOUR AS h
+          FROM (SELECT seq,
+                       (seq - 1) DIV {{TRAMOS}} + 1 AS k,
+                       (seq - 1) MOD {{TRAMOS}} + 1 AS t
+                  FROM seq_1_to_{{TOTAL_TRAMOS}}) AS s
+          JOIN viajes v ON v.id = 100000 + s.k) AS x;
 
 -- ── 5. Un despacho por tramo, con la clave de obtener_viajes.php ───────────
 -- (cliente_id, unidad_id, folio, tramo_numero,

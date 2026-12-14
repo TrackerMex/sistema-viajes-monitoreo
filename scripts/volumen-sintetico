@@ -84,7 +84,8 @@ while (($# > 0)); do
 done
 
 [[ "$base" =~ ^[A-Za-z0-9_]{1,64}$ ]] || falla "--base solo admite letras, dígitos y _"
-[[ "$base" != "bitacora" ]] || falla "la base bitacora es la del seed y la usan las pruebas: elige otra"
+[[ "$base" != "bitacora" ]] ||
+  falla "la base bitacora es la del seed y la usan las pruebas: elige otra"
 [[ "$ancla" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || falla "--ancla debe ser AAAA-MM-DD"
 # Los límites mantienen los ids y los textos generados sin choques.
 numero --dias "$dias" 3650
@@ -140,7 +141,9 @@ if ((imprimir)); then
   exit 0
 fi
 
-echo "→ Generando en $base$( ((crear)) && echo " (base nueva con el esquema, el seed y las columnas del Planificador)"):" \
+nueva=""
+((crear)) && nueva=" (base nueva con el esquema, el seed y las columnas del Planificador)"
+echo "→ Generando en $base$nueva:" \
   "$dias días, $viajes_dia viajes por día, $viajes_pico el $ancla, $tramos tramos por viaje," \
   "$clientes clientes, $unidades unidades por cliente, $usuarios usuarios"
 inicio=$SECONDS

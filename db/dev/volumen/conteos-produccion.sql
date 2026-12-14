@@ -4,11 +4,14 @@
 --
 -- Lo corre un humano en la MariaDB de producción con una cuenta de solo
 -- lectura, por ejemplo:
---   mariadb --table -h <host> -u <usuario_lectura> -p <base> < db/dev/volumen/conteos-produccion.sql
+--   mariadb --table -h <host> -u <usuario_lectura> -p <base> \
+--     < db/dev/volumen/conteos-produccion.sql
 --
--- Solo hay SELECT de agregados: conteos, promedios, máximos y fechas. Ningún
--- SELECT devuelve un valor de texto de las filas (nombres, correos, folios,
--- notas…), así que la salida se puede pegar tal cual en el chat o en un issue.
+-- Solo hay SELECT de agregados: conteos, promedios, máximos y fechas, más el
+-- nombre de cada tabla en el bloque 1 (sale de information_schema, no de las
+-- filas). Ningún SELECT devuelve un valor de texto de las filas (nombres,
+-- correos, folios, roles, notas…), así que la salida se puede pegar tal cual
+-- en el chat o en un issue.
 --
 -- Cómo se traduce a los parámetros de scripts/volumen-sintetico:
 --   --dias          dias_con_viajes del bloque 3 (o 730 si hay más historia)
@@ -71,9 +74,3 @@ SELECT ROUND(AVG(unidades), 1) AS unidades_por_cliente_promedio,
   FROM (SELECT cliente_id, COUNT(*) AS unidades
           FROM unidades
          GROUP BY cliente_id) AS por_cliente;
-
--- 6. Usuarios por rol.
-SELECT role AS rol, COUNT(*) AS usuarios
-  FROM usuarios
- GROUP BY role
- ORDER BY role;

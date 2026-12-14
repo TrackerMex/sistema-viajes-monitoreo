@@ -13,7 +13,8 @@
 #   medidor       solo para `run`: la imagen de Bitácora (bash y curl) en la
 #                 red del host, para medir sin curl en la máquina:
 #                 docker compose -f compose.dev.yml -f compose.linea-base.yml \
-#                   run --rm medidor medir --dia AAAA-MM-DD --viajes 1,2,3
+#                   run --rm medidor medir --dia AAAA-MM-DD
+#                 (los viajes del detalle salen del listado de ese día).
 #
 # Las imágenes se construyen con los Dockerfile de legacy/ sin cambios. Las
 # variables son de desarrollo (no hay .env): las dos apps las leen con getenv
