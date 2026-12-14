@@ -66,10 +66,50 @@ pub const CON_BORRADO_FISICO: [&str; 7] = [
     "informes_guardados",
 ];
 
-/// Tablas del origen que no se importan: `migracion_backup_*` son respaldos
-/// de una consolidación puntual de producción. `01_schema.sql` las omite y
-/// ningún PHP las usa (`db/migrations/README.md`).
-pub const PREFIJO_EXCLUIDAS: &str = "migracion_backup_";
+/// Cómo reconoce una exclusión a sus tablas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Patron {
+    /// El nombre exacto.
+    Nombre(&'static str),
+    /// Todas las tablas que empiezan así.
+    Prefijo(&'static str),
+}
+
+/// Una tabla, o una familia de tablas, del origen que el importador no lee,
+/// con el motivo que va al reporte (migracion-esquema-produccion, R9).
+#[derive(Clone, Copy, Debug)]
+pub struct Exclusion {
+    pub patron: Patron,
+    pub motivo: &'static str,
+}
+
+/// Las exclusiones. Una tabla excluida que está en `TABLAS`
+/// (`import_lote_errores`) se trata como vacía en el origen: queda vacía en
+/// PostgreSQL en los dos modos.
+pub const EXCLUSIONES: [Exclusion; 5] = [
+    Exclusion {
+        patron: Patron::Prefijo("migracion_backup_"),
+        motivo: "respaldo de una consolidación puntual de producción; ningún PHP lo usa",
+    },
+    Exclusion {
+        patron: Patron::Prefijo("backup_cierre_caida_"),
+        motivo: "respaldo del cierre a mano del 2026-09-30: sus filas siguen en viajes y \
+                 viaje_tramos, y ningún PHP lo usa",
+    },
+    Exclusion {
+        patron: Patron::Nombre("contacto_correos"),
+        motivo: "vacía; solo la usaba un PHP borrado en legacy/bitacora 449ab73",
+    },
+    Exclusion {
+        patron: Patron::Nombre("contacto_telefonos"),
+        motivo: "vacía; solo la usaba un PHP borrado en legacy/bitacora 449ab73",
+    },
+    Exclusion {
+        patron: Patron::Nombre("import_lote_errores"),
+        motivo: "ningún PHP la lee, tiene el 95 % de las filas y la corrida incremental la \
+                 releía entera (pregunta 1): queda vacía en PostgreSQL",
+    },
+];
 
 /// La tabla propia del importador en PostgreSQL (R22).
 pub const TABLA_CORRIDAS: &str = "importador_corridas";
@@ -81,8 +121,16 @@ pub fn esta_en_catalogo(tabla: &str) -> bool {
     TABLAS.contains(&tabla)
 }
 
+/// La exclusión que alcanza a `tabla`, si la hay.
+pub fn exclusion(tabla: &str) -> Option<&'static Exclusion> {
+    EXCLUSIONES.iter().find(|e| match e.patron {
+        Patron::Nombre(nombre) => tabla == nombre,
+        Patron::Prefijo(prefijo) => tabla.starts_with(prefijo),
+    })
+}
+
 pub fn es_excluida(tabla: &str) -> bool {
-    tabla.starts_with(PREFIJO_EXCLUIDAS)
+    exclusion(tabla).is_some()
 }
 
 /// Cómo refresca el modo incremental una tabla (R20).

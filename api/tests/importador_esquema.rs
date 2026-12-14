@@ -137,14 +137,23 @@ async fn r5_las_tablas_migracion_backup_se_ignoran(pool: PgPool) {
     )
     .await;
     let reporte = correr_bien(Modo::Completo, &pool, &base).await;
-    // Con la 0003 (migracion-esquema-produccion, R4) el origen de desarrollo
-    // da además los avisos de las 7 columnas de producción que no tiene; la
-    // tabla de respaldo no da ninguno.
+    // migracion-esquema-produccion: la tabla de respaldo y import_lote_errores
+    // se avisan como excluidas sin bloquear (R9), y el origen de desarrollo
+    // da además los avisos de las 7 columnas de producción que no tiene (R4).
+    assert_eq!(
+        avisos(&reporte, TipoAviso::TablaExcluida),
+        [
+            ("import_lote_errores".to_owned(), None, false),
+            (
+                "migracion_backup_corp_oj011_20260826".to_owned(),
+                None,
+                false
+            ),
+        ]
+    );
     assert!(
-        reporte
-            .esquema
-            .iter()
-            .all(|a| a.tipo == TipoAviso::ColumnaAusente && !a.bloquea),
+        reporte.esquema.iter().all(|a| !a.bloquea
+            && matches!(a.tipo, TipoAviso::ColumnaAusente | TipoAviso::TablaExcluida)),
         "{:?}",
         reporte.esquema
     );

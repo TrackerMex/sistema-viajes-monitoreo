@@ -91,9 +91,18 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
         });
     };
 
-    // R5: tablas del origen sin lugar en el catálogo.
+    // R5: tablas del origen sin lugar en el catálogo, salvo las excluidas
+    // (migracion-esquema-produccion, R9), que no se leen.
     for tabla in origen.keys() {
-        if !catalogo::esta_en_catalogo(tabla) && !catalogo::es_excluida(tabla) {
+        if let Some(exclusion) = catalogo::exclusion(tabla) {
+            aviso(
+                TipoAviso::TablaExcluida,
+                tabla,
+                None,
+                format!("no se lee: {}", exclusion.motivo),
+                false,
+            );
+        } else if !catalogo::esta_en_catalogo(tabla) {
             aviso(
                 TipoAviso::TablaDesconocida,
                 tabla,
@@ -103,6 +112,8 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             );
         }
     }
+    // Una tabla excluida cuenta como ausente del origen: queda vacía (R9).
+    let se_lee = |tabla: &str| origen.contains_key(tabla) && !catalogo::es_excluida(tabla);
 
     let mut tablas = Vec::new();
     for nombre in catalogo::TABLAS {
@@ -116,8 +127,8 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             );
             continue;
         };
-        let tabla_origen = origen.get(nombre);
-        if tabla_origen.is_none() {
+        let tabla_origen = origen.get(nombre).filter(|_| se_lee(nombre));
+        if !origen.contains_key(nombre) {
             aviso(
                 TipoAviso::TablaAusente,
                 nombre,
@@ -199,7 +210,7 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
                 .map(|f| PadreConNulo {
                     tabla: f.referida.clone(),
                     columna: f.columnas_referidas[0].clone(),
-                    en_origen: origen.contains_key(&f.referida),
+                    en_origen: se_lee(&f.referida),
                 });
             columnas.push(super::plan::ColumnaPlan {
                 nombre: columna.nombre.clone(),

@@ -70,6 +70,9 @@ pub enum TipoAviso {
     TipoNoSoportado,
     /// FK de una tabla de fuera del catálogo hacia una del catálogo (R7).
     ForaneaAjena,
+    /// Tabla del origen de la lista de exclusiones: no se lee, y si está en
+    /// el catálogo queda vacía (migracion-esquema-produccion, R9).
+    TablaExcluida,
 }
 
 #[derive(Debug, Clone, Serialize)]
