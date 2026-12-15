@@ -5,7 +5,8 @@ Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Reemplaza a la
 cliente) con una sola app: el cliente captura lo programado y monitoreo
 registra lo real, sobre el mismo viaje.
 
-Estado: arranque. Ver [`STATUS.md`](STATUS.md).
+**Avance: 5 de 22 features terminadas** (al 2026-12-15). Abajo, en «Dónde nos quedamos», está
+qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
 
 ## Dónde está cada cosa
 
@@ -20,12 +21,61 @@ Estado: arranque. Ver [`STATUS.md`](STATUS.md).
 | `docs/referencia/`                                             | Capturas del video de referencia y prototipo (`.dc.html`)                                                                              |
 | `legacy/bitacora`, `legacy/planificador`                       | Los repos PHP como submódulos de solo lectura                                                                                          |
 
+## Dónde nos quedamos
+
+Estados: ✅ terminada · 📝 spec aprobada, lista para implementar · ⏳ pendiente (falta escribir su spec).
+El orden de la tabla es el orden de trabajo (`docs/stack.md` §6).
+
+| #   | Feature                         | Qué es                                                                                  | Estado                                  |
+| --- | ------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI | ✅                                      |
+| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla          | ✅                                      |
+| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar        | ✅                                      |
+| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                 | ✅                                      |
+| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                   | ✅                                      |
+| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP          | 📝 **siguiente**                        |
+| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web                                                     | 📝 **siguiente** (en paralelo con la 5) |
+| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                          | ⏳                                      |
+| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                | ⏳                                      |
+| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                      | ⏳                                      |
+| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                          | ⏳                                      |
+| 11  | `migracion-convivencia-lectura` | La app nueva en producción en solo lectura, sincronizada desde MariaDB                  | ⏳                                      |
+| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                     | 📝                                      |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                     | ⏳                                      |
+| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                       | 📝                                      |
+| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                       | ⏳                                      |
+| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                          | ⏳                                      |
+| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura               | ⏳                                      |
+| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                   | ⏳                                      |
+| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                               | ⏳                                      |
+| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                             | ⏳                                      |
+| 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                      | ⏳                                      |
+
+**Lo que sigue:** implementar la 5 (API) y la 6 (web) en paralelo, cada una en su rama. Después,
+escribir las specs de las pantallas 7–10.
+
+**Pendientes del equipo** (no son código; detalle en [`STATUS.md`](STATUS.md)):
+
+- Crear la aplicación de Clerk (plan Pro) con la configuración de `docs/security.md` y probar
+  el login real (`bash scripts/clerk-prueba-real`).
+- Confirmar que los 27 correos de producción son buzones reales.
+- Asignar su rol nuevo a las cuentas pendientes (`tracker-api accesos lista --pendientes`).
+- Las 7 fallas de seguridad del PHP en producción (`docs/security.md`): la app nueva las
+  resuelve por diseño, pero el PHP sigue expuesto hasta el corte.
+
 ## Para empezar
 
 ```bash
-git clone --recurse-submodules <repo>   # o, ya clonado: git submodule update --init
-./init.sh --harness-only
+git clone --recurse-submodules git@github.com:TrackerMex/sistema-viajes-monitoreo.git
+cd sistema-viajes-monitoreo
+bash scripts/setup-tools                                     # dice qué falta instalar y cómo
+docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres + MariaDB de desarrollo
+./init.sh                                                    # compila y corre todas las pruebas
 ```
 
-El trabajo sigue el harness SDD (`AlexisSM377/harness-ssd-template`): una
-feature a la vez, con spec aprobada por un humano antes de escribir código.
+Las variables locales salen de `.env.example`. Las claves de Clerk se ponen a mano y nunca se
+suben al repo.
+
+El trabajo sigue el harness SDD (`AlexisSM377/harness-ssd-template`): cada feature tiene una
+spec aprobada antes de escribir código, con hasta 2 features en paralelo si son independientes.
+Para trabajar con un agente de IA, empieza por [`AGENTS.md`](AGENTS.md).
