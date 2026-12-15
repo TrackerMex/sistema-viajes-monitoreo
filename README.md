@@ -69,8 +69,6 @@ componentes salen de [shadcn/ui](https://ui.shadcn.com), con los colores y regla
 - Asignar su rol nuevo a las cuentas pendientes (`tracker-api accesos lista --pendientes`).
 - Las 7 fallas de seguridad del PHP en producción (`docs/security.md`): la app nueva las
   resuelve por diseño, pero el PHP sigue expuesto hasta el corte.
-- Una decisión pendiente del prototipo nuevo: si las incidencias tienen estados (se pregunta
-  en la spec de `migracion-escritura-monitoreo`).
 
 ## Para empezar
 

@@ -118,4 +118,4 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
   - se valida el empalme por operador y el orden entre tramos;
   - sin carretera, distancia ni ventana de entrega;
   - sin desvío sugerido.
-  Todo quedó en `docs/product.md`, `feature_list.json` (5/24), `docs/stack.md` §6 y STATUS. Siguen pendientes: estados de incidencia y si `cliente_lector` escribe mensajes.
+  Todo quedó en `docs/product.md`, `feature_list.json` (5/24), `docs/stack.md` §6 y STATUS. Después, el humano decidió: incidencias con estado (abierta, en seguimiento, resuelta; lo cambia monitoreo) y `cliente_lector` lee y escribe mensajes.

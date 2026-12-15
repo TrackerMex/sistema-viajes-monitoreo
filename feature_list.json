@@ -219,7 +219,8 @@
       "Las diferencias entre las versiones duplicadas en PHP se deciden antes de implementar",
       "Toda escritura registra evento con usuario, acción, antes y después",
       "Un rol cliente recibe 403 al escribir reales, GPS o incidencias",
-      "Notas manuales de monitoreo en la bitácora del viaje, que no se editan ni se borran (decisión del humano del 2026-12-15)"
+      "Notas manuales de monitoreo en la bitácora del viaje, que no se editan ni se borran (decisión del humano del 2026-12-15)",
+      "Incidencias con estado abierta, en seguimiento o resuelta (decisión del humano del 2026-12-15): solo monitoreo lo cambia y cada cambio queda en bitacora_eventos; el estado inicial de las incidencias importadas del PHP se define en la spec"
     ],
     "files_affected": [
       "api/src/casos/",
@@ -397,7 +398,7 @@
       "Los mensajes no se editan ni se borran; cada mensaje y cada aviso al operador quedan en bitacora_eventos",
       "La otra parte recibe el aviso en la campana",
       "El aviso al operador no envía nada por su cuenta: registra quién, cuándo y el texto, y abre WhatsApp",
-      "Se decide en la spec si cliente_lector puede escribir"
+      "cliente_editor y cliente_lector leen y escriben (decisión del humano del 2026-12-15); la campana del cliente es solo para mensajes (las notificaciones de planificación de migracion-notificaciones siguen siendo de monitoreo)"
     ],
     "files_affected": [
       "db/migrations/",

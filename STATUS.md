@@ -88,7 +88,8 @@ Decisiones de negocio del prototipo nuevo (respuestas del humano del 2026-12-15,
 - Página Bitácora para monitoreo, con notas que no se editan ni se borran (feature nueva `pantalla-bitacora`; notas en `migracion-escritura-monitoreo`).
 - Se valida el empalme por operador y el orden entre tramos; un viaje puede abarcar varios días.
 - Fuera por ahora: carretera, distancia y ventana de entrega; desvío sugerido; WhatsApp Business API o SMS.
-- **Pendiente:** si las incidencias tienen estados (Abierta, En seguimiento, Resuelta); se pregunta en la spec de `migracion-escritura-monitoreo`. Y si `cliente_lector` escribe mensajes, en la spec de `mensajes-viaje`.
+- Incidencias con estado: abierta, en seguimiento, resuelta; lo cambia monitoreo (`migracion-escritura-monitoreo`).
+- `cliente_lector` lee y escribe mensajes; es su única escritura (`mensajes-viaje`).
 
 Pendientes fuera de este repo:
 - **Clerk:** crear la aplicación (plan Pro) con la «Configuración de Clerk» de `docs/security.md`, poner las variables en el entorno local (la clave secreta nunca en el chat ni en el repo) y correr `bash scripts/clerk-prueba-real` con un usuario. Confirmar que los 27 correos de producción son buzones reales. Revisar a mano foco y teclado en `/entrar`, `/sin-acceso` y `/doble-factor`.

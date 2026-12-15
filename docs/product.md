@@ -17,7 +17,7 @@ updated: 2026-12-11
 - **Otros usuarios:**
   - `admin` de monitoreo: administra usuarios, clientes, la papelera, las reaperturas y las reglas.
   - `cliente_editor`: personal del cliente que programa sus viajes, unidades, operadores y contactos. Captura en escritorio o portátil.
-  - `cliente_lector`: personal del cliente que solo consulta el avance de sus viajes y sus informes.
+  - `cliente_lector`: personal del cliente que consulta el avance de sus viajes y sus informes, y puede escribir a monitoreo en la conversación de un viaje.
   - Destinatario de un **enlace público**: alguien sin cuenta (por ejemplo, el receptor de la carga) que ve el mapa y la ETA de un solo viaje.
 - **Idioma, nivel técnico y accesibilidad:** español de México. Usuarios operativos, no técnicos. WCAG AA, uso prolongado y lectura a distancia moderada; ningún estado depende solo del color.
 
@@ -63,7 +63,7 @@ updated: 2026-12-11
 | Operador | Chofer de la unidad (catálogo por cliente) | El **operador de monitoreo** (monitorista asignado al tramo) |
 | Monitorista (GEO-01…GEO-06) | Persona del centro de monitoreo | El operador (chofer) |
 | Cliente | Empresa que contrata el monitoreo; los usuarios cliente solo ven sus clientes (`usuario_clientes`) | Usuario |
-| Incidencia | Evento registrado en un viaje o tramo, con tipo y severidad (alta, media, baja) | Alerta (la propone una regla) |
+| Incidencia | Evento registrado en un viaje o tramo, con tipo, severidad (alta, media, baja) y estado: abierta, en seguimiento o resuelta (estado: decisión del humano del 2026-12-15) | Alerta (la propone una regla) |
 | Alerta y acción propuesta | Lo que genera el motor de reglas; la acción se aprueba, se edita o se descarta | Incidencia |
 | Bitácora de eventos | Registro de quién cambió qué, cuándo y qué regla lo propuso | La app vieja «Bitácora» |
 | Papelera | Viajes y tramos eliminados (con motivo) que se pueden restaurar | Borrado definitivo |
@@ -78,8 +78,8 @@ Estados de un viaje: `planificado`, `en_curso`, `completado`, `cancelado`. Estad
 
 - **Regla de oro:** el cliente captura lo programado y monitoreo registra lo real. Lo impide la API, no solo la interfaz.
 - Un `cliente_editor` puede escribir `viajes`, `viaje_tramos` (solo columnas programadas), `unidades`, `operadores` y contactos, **solo de sus clientes**. Nunca escribe columnas `*_real`, `vacio_real`, `gps_*`, `operador_monitoreo` ni incidencias.
-- `cliente_lector` solo lee, y solo sus clientes.
-- `monitorista` y `admin` registran reales, GPS, incidencias, reaperturas y papelera. Solo `admin` administra usuarios, clientes y reglas.
+- `cliente_lector` solo lee, y solo sus clientes. La única excepción son los mensajes: lee y escribe en la conversación de los viajes de sus clientes (decisión del humano del 2026-12-15).
+- `monitorista` y `admin` registran reales, GPS, incidencias (y cambian su estado: abierta → en seguimiento → resuelta; cada cambio queda en la bitácora), reaperturas y papelera. Solo `admin` administra usuarios, clientes y reglas.
 - Toda consulta de un rol cliente filtra por sus clientes; en la base, RLS lo refuerza como segunda barrera.
 - Los horarios programados de un tramo van en orden: salida de patio < cita de carga < salida de carga < descarga. Lo valida el servidor.
 - Una unidad no puede tener dos viajes que se empalmen. Un operador tampoco (decisión del humano del 2026-12-15).
