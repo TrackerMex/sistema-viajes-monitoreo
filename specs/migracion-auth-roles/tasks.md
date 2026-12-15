@@ -78,15 +78,15 @@ tags: [harness, spec]
 
 ## R9 — `tracker-api accesos lista [--pendientes]`
 
-- [ ] (1) Escribir test que falla para R9
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R9
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R10 — `tracker-api accesos asignar` guarda la decisión con el rol legacy del momento
 
-- [ ] (1) Escribir test que falla para R10
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R10
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R11 — Monitoreo sin segundo factor en `fva`: 403 `doble_factor_requerido`
 

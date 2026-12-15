@@ -16,8 +16,8 @@ tags: [harness, spec]
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
 | R8 | `api/tests/accesos_cli.rs::r8_el_rol_efectivo_sigue_las_tres_reglas_en_orden`, `::r8_rls_y_la_busqueda_por_clerk_usan_el_mismo_rol_efectivo` | `2dfde41` feat(migracion-auth-roles): rol efectivo en la vista accesos_efectivos, vínculos y decisiones (R8) |
-| R9 | pendiente | pendiente |
-| R10 | pendiente | pendiente |
+| R9 | `api/tests/accesos_cli.rs::r9_lista_una_fila_por_usuario_ordenada_por_id`, `::r9_con_pendientes_solo_salen_los_pendientes_de_revision`, `::r9_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse` | `2fb7d3e` feat(migracion-auth-roles): tracker-api accesos lista [--pendientes] (R9) |
+| R10 | `api/tests/accesos_cli.rs::r10_asignar_guarda_la_decision_con_el_rol_legacy_de_hoy`, `::r10_asignar_reemplaza_la_decision_anterior`, `::r10_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse`, `::r10_usuario_inexistente_inactivo_o_cliente_sin_clientes_termina_con_2` | `584cff9` feat(migracion-auth-roles): tracker-api accesos asignar guarda la decisión con el rol legacy (R10) |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
