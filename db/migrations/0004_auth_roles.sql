@@ -16,6 +16,10 @@
 --    hace TRUNCATE de usuarios, y así sobreviven a cualquier corrida.
 -- 4. Funciones SECURITY DEFINER que leen el rol efectivo: las usan las
 --    políticas de RLS y el extractor de la API.
+-- 5. RLS en las 26 tablas de R16, con una política de lectura para
+--    tracker_app: monitoreo ve todo; un rol cliente, lo de sus clientes
+--    activos; sin usuario o sin rol efectivo, nada. Sin FORCE: el dueño de
+--    las tablas (quien migra e importa) no pasa por RLS.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -224,9 +228,116 @@ AS $$
      WHERE v.clerk_user_id = p_clerk_user_id
 $$;
 
+-- Si el usuario actual es de monitoreo (admin o monitorista).
+CREATE FUNCTION tracker_es_monitoreo() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+AS $$
+    SELECT coalesce(tracker_rol_actual() IN ('admin', 'monitorista'), false)
+$$;
+
+-- Los clientes activos del usuario actual; vacío sin rol efectivo.
+CREATE FUNCTION tracker_clientes_del_usuario() RETURNS bigint[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+AS $$
+    SELECT coalesce(array_agg(uc.cliente_id ORDER BY uc.cliente_id), '{}')
+      FROM usuario_clientes uc
+      JOIN clientes c ON c.id = uc.cliente_id
+     WHERE uc.usuario_id = tracker_usuario_actual()
+       AND c.activo
+       AND tracker_rol_actual() IS NOT NULL
+$$;
+
 REVOKE ALL ON FUNCTION tracker_usuario_actual() FROM PUBLIC;
 REVOKE ALL ON FUNCTION tracker_rol_actual() FROM PUBLIC;
 REVOKE ALL ON FUNCTION tracker_acceso_por_clerk(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION tracker_usuario_actual() TO tracker_app;
 GRANT EXECUTE ON FUNCTION tracker_rol_actual() TO tracker_app;
 GRANT EXECUTE ON FUNCTION tracker_acceso_por_clerk(text) TO tracker_app;
+REVOKE ALL ON FUNCTION tracker_es_monitoreo() FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracker_clientes_del_usuario() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION tracker_es_monitoreo() TO tracker_app;
+GRANT EXECUTE ON FUNCTION tracker_clientes_del_usuario() TO tracker_app;
+
+-- ----------------------------------------------------------------------------
+-- 5. RLS (R16)
+-- ----------------------------------------------------------------------------
+-- Cada (SELECT f()) es un subplan que corre una vez por consulta, no una vez
+-- por fila. Con ANY, el ::bigint[] hace que se lea como arreglo y no como
+-- «ANY (subconsulta)». Solo hay políticas FOR SELECT: las de escritura
+-- (WITH CHECK) llegan con cada feature que escribe.
+
+-- Tablas con cliente: monitoreo, o una fila de un cliente del usuario. Una
+-- fila con cliente_id NULL solo la ve monitoreo.
+ALTER TABLE clientes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY lectura_tracker_app ON clientes FOR SELECT TO tracker_app
+    USING ((SELECT tracker_es_monitoreo())
+           OR id = ANY ((SELECT tracker_clientes_del_usuario())::bigint[]));
+
+DO $$
+DECLARE
+    tabla text;
+BEGIN
+    FOREACH tabla IN ARRAY ARRAY[
+        'unidades', 'viajes', 'despachos', 'seguimiento_despacho',
+        'despacho_origen_destino', 'solicitudes_edicion_tramo', 'tramos_catalogo',
+        'import_plantillas_excel', 'import_lotes', 'informes_guardados',
+        'directorio_monitoreo', 'contactos', 'notificaciones', 'operadores'
+    ]
+    LOOP
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tabla);
+        EXECUTE format(
+            'CREATE POLICY lectura_tracker_app ON %I FOR SELECT TO tracker_app '
+            'USING ((SELECT tracker_es_monitoreo()) '
+            'OR cliente_id = ANY ((SELECT tracker_clientes_del_usuario())::bigint[]))',
+            tabla);
+    END LOOP;
+END
+$$;
+
+-- Tablas hijas: la fila cuyo padre es visible. La consulta al padre pasa por
+-- su propia RLS, así que la regla vive en un solo lugar.
+DO $$
+DECLARE
+    hija record;
+BEGIN
+    FOR hija IN
+        SELECT * FROM (VALUES
+            ('viaje_tramos', 'viaje_id', 'viajes'),
+            ('viaje_incidencias', 'viaje_id', 'viajes'),
+            ('viaje_reaperturas', 'viaje_id', 'viajes'),
+            ('notificacion_viajes', 'viaje_id', 'viajes'),
+            ('despacho_lectores', 'despacho_id', 'despachos'),
+            ('seguimiento_incidencias', 'seguimiento_id', 'seguimiento_despacho'),
+            ('import_lote_errores', 'lote_id', 'import_lotes'),
+            ('notificacion_lecturas', 'notificacion_id', 'notificaciones')
+        ) AS h (tabla, columna, padre)
+    LOOP
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', hija.tabla);
+        EXECUTE format(
+            'CREATE POLICY lectura_tracker_app ON %1$I FOR SELECT TO tracker_app '
+            'USING (EXISTS (SELECT 1 FROM %3$I p WHERE p.id = %1$I.%2$I))',
+            hija.tabla, hija.columna, hija.padre);
+    END LOOP;
+END
+$$;
+
+-- Usuarios: monitoreo, o la fila propia de un usuario con rol efectivo.
+ALTER TABLE usuarios ENABLE ROW LEVEL SECURITY;
+CREATE POLICY lectura_tracker_app ON usuarios FOR SELECT TO tracker_app
+    USING ((SELECT tracker_es_monitoreo())
+           OR (id = (SELECT tracker_usuario_actual())
+               AND (SELECT tracker_rol_actual()) IS NOT NULL));
+
+ALTER TABLE usuario_clientes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY lectura_tracker_app ON usuario_clientes FOR SELECT TO tracker_app
+    USING ((SELECT tracker_es_monitoreo())
+           OR (usuario_id = (SELECT tracker_usuario_actual())
+               AND (SELECT tracker_rol_actual()) IS NOT NULL));
+
+ALTER TABLE usuario_tabs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY lectura_tracker_app ON usuario_tabs FOR SELECT TO tracker_app
+    USING ((SELECT tracker_es_monitoreo())
+           OR (usuario_id = (SELECT tracker_usuario_actual())
+               AND (SELECT tracker_rol_actual()) IS NOT NULL));

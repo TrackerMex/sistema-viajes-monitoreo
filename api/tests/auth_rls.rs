@@ -9,10 +9,13 @@ mod comun;
 
 use std::collections::BTreeSet;
 
+use comun::importador::correr_bien;
+use comun::maria::{self, BaseMaria};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{AssertSqlSafe, Connection, Executor, PgConnection, PgPool};
 use tracker_api::db::sesion::transaccion_de_usuario;
 use tracker_api::domain::roles::{Rol, Usuario};
+use tracker_api::importador::Modo;
 
 /// Las 15 tablas con cliente (R16), con la columna que lo nombra.
 const TABLAS_CON_CLIENTE: &[(&str, &str)] = &[
@@ -349,4 +352,407 @@ async fn r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven(pool: PgPool
     let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
     assert_eq!(rol, rol_de_conexion);
     assert!(id.unwrap_or_default().is_empty());
+}
+
+// ── Datos de R16 y R17: dos clientes con filas en las 26 tablas ─────────
+
+/// Cliente A y cliente B del escenario, y el inactivo.
+const CLIENTE_A: i64 = 1;
+const CLIENTE_B: i64 = 2;
+const CLIENTE_INACTIVO: i64 = 3;
+
+/// Usuarios de R17:
+/// - 1 (`admin` legacy), con la decisión `monitorista`;
+/// - 2 (`editor`, cliente A), con la decisión `cliente_lector`: lector de A;
+/// - 3 (`lector`, clientes A y B): `cliente_lector` automático, de A y de B;
+/// - 4 (`lector`, cliente B): `cliente_lector` automático, de B;
+/// - 7 (`lector` inactivo): sin rol efectivo;
+/// - 8 (`lector`, solo el cliente inactivo), con la decisión `cliente_lector`.
+const MONITORISTA: i64 = 1;
+const LECTOR_DE_A: i64 = 2;
+const DE_A_Y_B: i64 = 3;
+const LECTOR_DE_B: i64 = 4;
+const INACTIVO: i64 = 7;
+const SOLO_CLIENTE_INACTIVO: i64 = 8;
+
+/// Filas que el escenario no trae, para que A y B tengan al menos una en
+/// cada tabla, y una de cada tabla con `cliente_id` NULL donde se puede.
+const FILAS_EXTRA: &str = include_str!("fixtures/auth/filas_extra.sql");
+
+/// Importa el escenario con la fecha ancla y le suma lo de R17.
+async fn preparar_dos_clientes(pool: &PgPool) {
+    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
+    correr_bien(Modo::Completo, pool, &base).await;
+    sqlx::raw_sql(FILAS_EXTRA).execute(pool).await.unwrap();
+    assert_cobertura(pool).await;
+}
+
+/// Condición (como superusuario) de que una fila de `tabla` sea de alguno de
+/// los clientes de `$1`. `None` para las tablas de usuario.
+fn de_los_clientes(tabla: &str) -> Option<String> {
+    if let Some((_, columna)) = TABLAS_CON_CLIENTE.iter().find(|(t, _)| *t == tabla) {
+        return Some(format!("t.{columna} = ANY($1)"));
+    }
+    let (_, columna, padre) = TABLAS_HIJAS.iter().find(|(t, _, _)| *t == tabla)?;
+    let condicion_padre = de_los_clientes(padre)?.replace("t.", "p.");
+    Some(format!(
+        "EXISTS (SELECT 1 FROM {padre} p WHERE p.id = t.{columna} AND {condicion_padre})"
+    ))
+}
+
+/// Columna de la fila que identifica al usuario en las tablas de usuario.
+fn columna_de_usuario(tabla: &str) -> Option<&'static str> {
+    TABLAS_DE_USUARIO
+        .iter()
+        .find(|(t, _)| *t == tabla)
+        .map(|(_, columna)| *columna)
+}
+
+/// Cada tabla de R16 tiene filas de A y de B.
+async fn assert_cobertura(pool: &PgPool) {
+    let mut faltan = Vec::new();
+    for tabla in tablas_con_rls() {
+        let condicion = match de_los_clientes(tabla) {
+            Some(condicion) => condicion,
+            // De usuario: filas de un usuario de A y de uno de B.
+            None => format!("t.{} = ANY($1)", columna_de_usuario(tabla).unwrap()),
+        };
+        for (nombre, clientes, usuarios) in [
+            ("A", [CLIENTE_A], [LECTOR_DE_A]),
+            ("B", [CLIENTE_B], [LECTOR_DE_B]),
+        ] {
+            let ids: &[i64] = if de_los_clientes(tabla).is_some() {
+                &clientes
+            } else {
+                &usuarios
+            };
+            let n: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+                "SELECT count(*) FROM {tabla} t WHERE {condicion}"
+            )))
+            .bind(ids)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            if n == 0 {
+                faltan.push(format!("{tabla} ({nombre})"));
+            }
+        }
+    }
+    assert!(faltan.is_empty(), "faltan filas en: {faltan:?}");
+}
+
+/// Lo que ve `usuario` en `tabla` con una consulta sin filtro, dentro de su
+/// transacción de usuario: (filas de `SELECT *`, `count(*)`, identificadores).
+/// En `usuarios`, `SELECT *` pediría `password_hash`, que `tracker_app` no
+/// puede leer (R14): se piden las demás columnas.
+async fn lo_que_ve(pool: &PgPool, usuario: &Usuario, tabla: &str) -> (usize, i64, Vec<String>) {
+    let mut tx = transaccion_de_usuario(pool, usuario).await.unwrap();
+    let (todo, ident) = if tabla == "usuarios" {
+        (
+            "SELECT id, email, nombre, role, activo, created_at, updated_at FROM usuarios",
+            "SELECT id::text FROM usuarios t",
+        )
+    } else {
+        ("", "")
+    };
+    let todo = if todo.is_empty() {
+        format!("SELECT * FROM {tabla}")
+    } else {
+        todo.to_owned()
+    };
+    let ident = if ident.is_empty() {
+        format!("SELECT ctid::text FROM {tabla} t")
+    } else {
+        ident.to_owned()
+    };
+    let filas = sqlx::query(AssertSqlSafe(todo))
+        .fetch_all(tx.conexion())
+        .await
+        .unwrap()
+        .len();
+    let cuenta: i64 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM {tabla}")))
+        .fetch_one(tx.conexion())
+        .await
+        .unwrap();
+    let mut ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(ident))
+        .fetch_all(tx.conexion())
+        .await
+        .unwrap();
+    ids.sort();
+    tx.rollback().await.unwrap();
+    (filas, cuenta, ids)
+}
+
+/// Lo que debería ver, calculado como superusuario: con `clientes = None`,
+/// todo (monitoreo); con `Some(ids)`, las filas de esos clientes y, en las
+/// tablas de usuario, las de `usuario_id`.
+async fn lo_esperado(
+    pool: &PgPool,
+    tabla: &str,
+    clientes: Option<&[i64]>,
+    usuario_id: i64,
+) -> Vec<String> {
+    let ident = if tabla == "usuarios" {
+        "id::text"
+    } else {
+        "ctid::text"
+    };
+    let (condicion, valor): (String, Vec<i64>) = match (clientes, de_los_clientes(tabla)) {
+        (None, _) => ("true".to_owned(), Vec::new()),
+        (Some(ids), Some(condicion)) => (condicion, ids.to_vec()),
+        (Some(_), None) => (
+            format!("t.{} = ANY($1)", columna_de_usuario(tabla).unwrap()),
+            vec![usuario_id],
+        ),
+    };
+    let mut ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT {ident} FROM {tabla} t WHERE {condicion}"
+    )))
+    .bind(valor)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    ids.sort();
+    ids
+}
+
+/// Inserta una decisión de rol como la guardaría `tracker-api accesos asignar`.
+async fn decidir(pool: &PgPool, usuario_id: i64, rol: &str) {
+    sqlx::query(
+        "INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por) \
+         SELECT id, $2::rol_usuario, role, 'prueba' FROM usuarios WHERE id = $1",
+    )
+    .bind(usuario_id)
+    .bind(rol)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// Las decisiones y el usuario 8 de R17.
+async fn preparar_usuarios(pool: &PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO usuarios (id, email, password_hash, nombre, role, activo) \
+         VALUES (8, 'solo.inactivo@example.com', 'x', 'Solo Cliente Inactivo', 'lector', true); \
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (8, 3);",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    decidir(pool, MONITORISTA, "monitorista").await;
+    decidir(pool, LECTOR_DE_A, "cliente_lector").await;
+    decidir(pool, SOLO_CLIENTE_INACTIVO, "cliente_lector").await;
+}
+
+fn usuario(id: i64, rol: Rol, clientes: &[i64]) -> Usuario {
+    Usuario {
+        id,
+        rol,
+        clientes: clientes.to_vec(),
+    }
+}
+
+// ── R16 ─────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_las_26_tablas_tienen_rls_y_una_politica_de_lectura_para_tracker_app(pool: PgPool) {
+    for tabla in tablas_con_rls() {
+        let (rls, forzada): (bool, bool) = sqlx::query_as(
+            "SELECT relrowsecurity, relforcerowsecurity FROM pg_class \
+              WHERE oid = format('public.%I', $1::text)::regclass",
+        )
+        .bind(tabla)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(rls, "{tabla} sin RLS");
+        assert!(!forzada, "{tabla} con FORCE ROW LEVEL SECURITY");
+        let politicas: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \
+                AND 'tracker_app' = ANY (roles) AND cmd IN ('SELECT', 'ALL')",
+        )
+        .bind(tabla)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            politicas, 1,
+            "{tabla}: políticas de lectura para tracker_app"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_ninguna_tabla_con_cliente_o_legible_por_tracker_app_queda_fuera_de_la_lista(
+    pool: PgPool,
+) {
+    let lista = tablas_con_rls();
+    let excepciones: BTreeSet<&str> = EXCEPCIONES.iter().map(|(t, _)| *t).collect();
+    let mut fuera = Vec::new();
+    for tabla in tablas_propias(&pool).await {
+        if lista.contains(tabla.as_str()) || excepciones.contains(tabla.as_str()) {
+            continue;
+        }
+        let con_cliente: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns \
+                             WHERE table_schema = 'public' AND table_name = $1 \
+                               AND column_name = 'cliente_id')",
+        )
+        .bind(&tabla)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let mut privilegios = privilegios_de_tabla(&pool, &tabla).await;
+        for privilegio in ["SELECT", "INSERT", "UPDATE", "REFERENCES"] {
+            if !columnas_con(&pool, &tabla, privilegio).await.is_empty() {
+                privilegios.insert(format!("{privilegio} por columnas"));
+            }
+        }
+        if con_cliente || !privilegios.is_empty() {
+            fuera.push(format!(
+                "{tabla} (cliente_id: {con_cliente}, {privilegios:?})"
+            ));
+        }
+    }
+    assert!(
+        fuera.is_empty(),
+        "tablas sin decidir su RLS (agréguenlas a R16 o a EXCEPCIONES con su motivo): {fuera:?}"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_sin_usuario_o_con_uno_inactivo_o_sin_rol_no_se_ve_ninguna_fila(pool: PgPool) {
+    preparar_dos_clientes(&pool).await;
+    preparar_usuarios(&pool).await;
+    // 5 (editor del escenario) no tiene decisión: pendiente de revisión.
+    let sin_rol = 5;
+    for tabla in tablas_con_rls() {
+        let consulta = if tabla == "usuarios" {
+            "SELECT count(*) FROM (SELECT id FROM usuarios) x".to_owned()
+        } else {
+            format!("SELECT count(*) FROM {tabla}")
+        };
+        // Sin tracker.usuario_id.
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SET LOCAL ROLE tracker_app")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let n: i64 = sqlx::query_scalar(AssertSqlSafe(consulta.clone()))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        tx.rollback().await.unwrap();
+        assert_eq!(n, 0, "{tabla} sin tracker.usuario_id");
+
+        for id in [INACTIVO, sin_rol, 999] {
+            let (_, n, _) = lo_que_ve(&pool, &usuario(id, Rol::ClienteLector, &[]), tabla).await;
+            assert_eq!(n, 0, "{tabla} con el usuario {id}");
+        }
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_una_fila_sin_cliente_solo_la_ve_monitoreo(pool: PgPool) {
+    preparar_dos_clientes(&pool).await;
+    preparar_usuarios(&pool).await;
+    for tabla in ["contactos", "seguimiento_despacho", "informes_guardados"] {
+        let sin_cliente: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT ctid::text FROM {tabla} WHERE cliente_id IS NULL"
+        )))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert!(
+            !sin_cliente.is_empty(),
+            "{tabla}: falta una fila sin cliente"
+        );
+        let (_, _, monitoreo) =
+            lo_que_ve(&pool, &usuario(MONITORISTA, Rol::Monitorista, &[]), tabla).await;
+        let (_, _, de_a_y_b) = lo_que_ve(
+            &pool,
+            &usuario(DE_A_Y_B, Rol::ClienteLector, &[CLIENTE_A, CLIENTE_B]),
+            tabla,
+        )
+        .await;
+        for fila in &sin_cliente {
+            assert!(monitoreo.contains(fila), "{tabla}: monitoreo no ve {fila}");
+            assert!(!de_a_y_b.contains(fila), "{tabla}: un cliente ve {fila}");
+        }
+    }
+}
+
+// ── R17 ─────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r17_una_consulta_sin_filtro_solo_devuelve_lo_que_el_usuario_puede_ver(pool: PgPool) {
+    preparar_dos_clientes(&pool).await;
+    preparar_usuarios(&pool).await;
+    let casos: [(&str, Usuario, Option<&[i64]>); 5] = [
+        (
+            "cliente_lector de A",
+            usuario(LECTOR_DE_A, Rol::ClienteLector, &[CLIENTE_A]),
+            Some(&[CLIENTE_A]),
+        ),
+        (
+            "cliente_lector de B",
+            usuario(LECTOR_DE_B, Rol::ClienteLector, &[CLIENTE_B]),
+            Some(&[CLIENTE_B]),
+        ),
+        (
+            "usuario de A y de B",
+            usuario(DE_A_Y_B, Rol::ClienteLector, &[CLIENTE_A, CLIENTE_B]),
+            Some(&[CLIENTE_A, CLIENTE_B]),
+        ),
+        (
+            "monitorista",
+            usuario(MONITORISTA, Rol::Monitorista, &[]),
+            None,
+        ),
+        (
+            "cliente_lector con su único cliente inactivo",
+            usuario(SOLO_CLIENTE_INACTIVO, Rol::ClienteLector, &[]),
+            Some(&[]),
+        ),
+    ];
+    for (nombre, quien, clientes) in &casos {
+        for tabla in tablas_con_rls() {
+            let esperado = lo_esperado(&pool, tabla, *clientes, quien.id).await;
+            let (filas, cuenta, ids) = lo_que_ve(&pool, quien, tabla).await;
+            assert_eq!(ids, esperado, "{nombre} en {tabla}");
+            assert_eq!(filas, esperado.len(), "{nombre} en {tabla}: SELECT *");
+            assert_eq!(
+                usize::try_from(cuenta).unwrap(),
+                esperado.len(),
+                "{nombre} en {tabla}: count(*)"
+            );
+        }
+    }
+    // Lo que distingue a cada caso: A no cuenta ninguna fila de B, y el del
+    // cliente inactivo no ve nada.
+    for tabla in tablas_con_rls() {
+        if de_los_clientes(tabla).is_none() {
+            continue;
+        }
+        let de_b = lo_esperado(&pool, tabla, Some(&[CLIENTE_B]), 0).await;
+        let (_, _, de_a) = lo_que_ve(
+            &pool,
+            &usuario(LECTOR_DE_A, Rol::ClienteLector, &[CLIENTE_A]),
+            tabla,
+        )
+        .await;
+        assert!(!de_b.is_empty(), "{tabla}: B no tiene filas");
+        assert!(
+            de_a.iter().all(|fila| !de_b.contains(fila)),
+            "{tabla}: el lector de A ve filas de B"
+        );
+        let (_, n, _) = lo_que_ve(
+            &pool,
+            &usuario(SOLO_CLIENTE_INACTIVO, Rol::ClienteLector, &[]),
+            tabla,
+        )
+        .await;
+        assert_eq!(n, 0, "{tabla}: el del cliente inactivo ve filas");
+    }
+    let _ = CLIENTE_INACTIVO;
 }
