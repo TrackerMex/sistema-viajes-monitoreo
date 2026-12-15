@@ -1,6 +1,6 @@
 ---
 feature: "migracion-auth-roles"
-status: draft # draft | approved
+status: approved # draft | approved
 tags: [harness, spec]
 ---
 
@@ -287,8 +287,18 @@ Los textos de R26 a R34 tutean, según la voz de `docs/product.md` §7 **(supues
 
    **Recomiendo aceptarlos**, y confirmar con los dueños del Planificador que ya corrigieron la falla Grave.
 
+**Respuestas del humano (2026-12-14/15):**
+
+1. Plan de Clerk: **Pro** (25 USD/mes), con doble factor obligatorio para `admin` y `monitorista` (lo hace cumplir la API) y sesión de 12 h como máximo.
+2. Roles legacy: **solo `lector` con clientes pasa solo a `cliente_lector`**; `admin`, `editor` y `lector` sin clientes van a la lista de revisión humana. Los monitoristas tendrán **una cuenta por persona**.
+3. `@clerk/react` 6.22.1 en vez de `@clerk/clerk-react` (deprecado): **sí**.
+4. Licencia ISC en `api/deny.toml`: **aceptada**.
+5. Lo que hace el humano en Clerk: crear la aplicación y su instancia de desarrollo, aplicar la «Configuración de Clerk» de esta spec, dar las variables en su entorno local (la clave secreta nunca va al chat ni al repo) y elegir el usuario de la prueba real. Hasta entonces, todo se prueba con tokens y JWKS locales.
+6. Sincronizar también el cambio de contraseña hecho en el PHP hasta el corte: **sí**.
+7. Los tres riesgos de `design.md` (token legible desde JavaScript, dependencia de Clerk para entrar, usuarios creados por la escalada del Planificador): **aceptados**, con revisión el 2027-03-14.
+
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-15) ← aprobado por el humano en el chat de Claude Code; la casilla la marcó el leader a su pedido
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.

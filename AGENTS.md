@@ -243,7 +243,7 @@ Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · prod
 |---|---|
 | API | Rust estable (fijado en `api/rust-toolchain.toml`), Axum 0.8, Tokio, SQLx 0.9 con PostgreSQL (consultas verificadas en compilación, `sqlx migrate`) |
 | Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 12.3 legacy solo como origen del importador hasta `migracion-limpieza` |
-| Autenticación | Clerk (decisión del 2026-12-14): `@clerk/clerk-react` en la web; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
+| Autenticación | Clerk plan Pro (decisiones del 2026-12-14/15): `@clerk/react` en la web, doble factor obligatorio para monitoreo; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
 | Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas), RLS por cliente |
 | Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, TanStack Table y Form + Zod |
 | Mapa | MapLibre GL JS + tiles de OpenFreeMap (sin API key); marcadores fuera del estado de React |
