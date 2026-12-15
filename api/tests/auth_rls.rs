@@ -9,7 +9,10 @@ mod comun;
 
 use std::collections::BTreeSet;
 
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{AssertSqlSafe, Connection, Executor, PgConnection, PgPool};
+use tracker_api::db::sesion::transaccion_de_usuario;
+use tracker_api::domain::roles::{Rol, Usuario};
 
 /// Las 15 tablas con cliente (R16), con la columna que lo nombra.
 const TABLAS_CON_CLIENTE: &[(&str, &str)] = &[
@@ -274,4 +277,76 @@ async fn migrar(url: &str) -> Result<(), String> {
         .map_err(|e| e.to_string());
     let _ = conn.close().await;
     resultado
+}
+
+// ── R15 ─────────────────────────────────────────────────────────────────
+
+/// Pool de una sola conexión hacia la base de `pool`: así la conexión que
+/// usa la transacción de usuario es la misma que se revisa después.
+async fn pool_de_una_conexion(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap()
+}
+
+/// `current_user` y `tracker.usuario_id` (NULL si nunca se fijó).
+async fn rol_y_usuario(conn: &mut PgConnection) -> (String, Option<String>) {
+    sqlx::query_as("SELECT current_user::text, current_setting('tracker.usuario_id', true)")
+        .fetch_one(conn)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r15_la_transaccion_de_usuario_usa_tracker_app_y_fija_el_usuario(pool: PgPool) {
+    let unico = pool_de_una_conexion(&pool).await;
+    let (rol_de_conexion, _) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    assert_ne!(rol_de_conexion, "tracker_app");
+    let usuario = Usuario {
+        id: 42,
+        rol: Rol::ClienteLector,
+        clientes: vec![1],
+    };
+
+    let mut tx = transaccion_de_usuario(&unico, &usuario).await.unwrap();
+    let (rol, id) = rol_y_usuario(tx.conexion()).await;
+    assert_eq!(rol, "tracker_app");
+    assert_eq!(id.as_deref(), Some("42"));
+    tx.commit().await.unwrap();
+
+    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    assert_eq!(rol, rol_de_conexion, "el rol no volvió al de la conexión");
+    assert!(
+        id.unwrap_or_default().is_empty(),
+        "tracker.usuario_id sobrevivió"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven(pool: PgPool) {
+    let unico = pool_de_una_conexion(&pool).await;
+    let (rol_de_conexion, _) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let usuario = Usuario {
+        id: 7,
+        rol: Rol::Monitorista,
+        clientes: vec![],
+    };
+
+    let tx = transaccion_de_usuario(&unico, &usuario).await.unwrap();
+    tx.rollback().await.unwrap();
+    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    assert_eq!(rol, rol_de_conexion);
+    assert!(id.unwrap_or_default().is_empty());
+
+    // Soltada sin commit ni rollback, como cuando una ruta devuelve un error.
+    {
+        let mut tx = transaccion_de_usuario(&unico, &usuario).await.unwrap();
+        let (rol, _) = rol_y_usuario(tx.conexion()).await;
+        assert_eq!(rol, "tracker_app");
+    }
+    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    assert_eq!(rol, rol_de_conexion);
+    assert!(id.unwrap_or_default().is_empty());
 }
