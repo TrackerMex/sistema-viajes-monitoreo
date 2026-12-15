@@ -88,3 +88,16 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Commits:** acea9b8 … c29a558 (implementación); b535f31, 5ce373d, c595402, a8d429f (corrección); ce784c4 (formato de la spec); e1079b1, 528f10f (veredictos); merge 3557b88.
 - **Estado final:** done
 
+## Sesión 2026-12-15 (tarde) — specs en paralelo y publicación del repo
+
+- **Decisiones del humano:** hasta 2 features en paralelo si son independientes; el leader aprueba specs con solo decisiones técnicas y pregunta las de negocio, dinero o alcance (AGENTS.md §3 y §4, commit `5490a8d`). El volcado es copia de la base real; el PHP no se parchea desde aquí.
+- **Specs aprobadas:**
+  - `migracion-lectura-viajes` (5, 28 R): detalle por id; el cliente ve menos que en el PHP (papelera, lectores, 404), aceptado por el humano.
+  - `sistema-de-diseno` (6, 36 R): aprobación delegada.
+  - `migracion-notificaciones` (12, 16 R): escrita por Antigravity en herdr. El leader pidió sacar la detección del GET y separar convivencia de corte. Respuestas del humano: todo monitoreo, campana y aviso discreto, clientes sin notificaciones.
+  - `migracion-administracion` (14, 24 R): escrita por Codex en herdr. Respuestas del humano: solo admin, permisos por rol, invitación de Clerk por el operador, bajas reversibles.
+- **Decisión del leader:** una sola capacidad de escritura nativa guardada en la base, apagada hasta `migracion-corte`; con ella apagada las escrituras responden 503 `solo_lectura` (`docs/stack.md` §6.2).
+- **herdr:** espacio `tracker` con `tracker-codex` (Codex en `workspace-write`, sin confiar en hooks) y `tracker-agy` (Antigravity). Escribieron solo specs; el leader las revisó y commiteó.
+- **Publicación:** remoto `TrackerMex/sistema-viajes-monitoreo` (público). Antes de subir: gitleaks 8.30.1 limpio en toda la historia; correos solo de prueba. El humano aceptó publicar el detalle de las fallas del PHP (riesgo aceptado en `docs/security.md`, revisar 2027-01-15).
+- **Estado final:** 5/22 done; 5, 6, 12 y 14 en `spec_ready`.
+

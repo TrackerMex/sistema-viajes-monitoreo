@@ -39,8 +39,10 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
 - 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
   `migracion-importador`, `migracion-inventario-legacy` y `migracion-esquema-produccion`
-  **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15). Siguiente: spec de
-  `migracion-lectura-viajes`.
+  **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15). Specs aprobadas y
+  en `spec_ready` (2026-12-15): `migracion-lectura-viajes` (5), `sistema-de-diseno` (6),
+  `migracion-notificaciones` (12) y `migracion-administracion` (14). Siguiente: implementar
+  5 (API) y 6 (web) en paralelo, cada una en su rama y su worktree.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -62,12 +64,12 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   sintético (73 154 viajes): completo ~22 s, incremental sin cambios ~10.5 s.
 - Línea base del PHP medida (`docs/stack.md` §6.3): listado del día p95 122 ms,
   detalle p95 4 ms; memoria en reposo 24.5 MiB (Bitácora) y 17.7 MiB (Planificador).
-- `./init.sh` completo en verde (122 pruebas de Rust, 5 de Vitest).
+- `./init.sh` completo en verde (256 pruebas de Rust, 41 de Vitest; feature 4).
 - Hay `api/` (Rust, Axum 0.8, SQLx 0.9) con `GET /api/v2/salud`, `web/` (React 19,
   Vite 8, TanStack) mínima, `db/migrations/0001_base.sql` (esquema de la Bitácora
   traducido a PostgreSQL + 12 diferencias del Planificador, con paridad probada
   contra MariaDB) y `compose.dev.yml` con las dos bases. `./init.sh` completo en
-  verde (53 pruebas de Rust, 5 de Vitest). El CI no ha corrido aún: no hay remoto.
+  verde (53 pruebas de Rust, 5 de Vitest).
 - Decisiones del 2026-12-11: web en React + Vite + TanStack (en vez de
   SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
   convivencia de solo lectura y un corte único de escrituras.
@@ -86,6 +88,21 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-15 (tarde)** — Specs en paralelo y publicación. El humano decidió hasta 2
+features en paralelo y la aprobación delegada de specs técnicas (AGENTS.md §3 y §4).
+Cuatro specs aprobadas: 5 y 6 (spec_author de Claude), 12 (Antigravity) y 14 (Codex), las
+dos últimas con agentes manejados por herdr y revisadas por el leader. Decisión común:
+una sola capacidad de escritura nativa en la base, apagada hasta el corte
+(`docs/stack.md` §6.2). El repo se subió a `TrackerMex/sistema-viajes-monitoreo`
+(público, riesgo aceptado por el humano) para seguir en otro equipo. Siguiente:
+implementar 5 y 6 en paralelo.
+
+**Para seguir en otro equipo:** `git clone --recurse-submodules
+git@github.com:TrackerMex/sistema-viajes-monitoreo.git`, luego `bash scripts/setup-tools`
+(instala lo que falte), `docker compose -f compose.dev.yml up -d --wait db legacy-db` y
+`./init.sh`. Las variables locales salen de `.env.example`; las claves de Clerk se ponen
+a mano y nunca se suben.
 
 **2026-12-15** — `migracion-auth-roles` cerrada. Spec aprobada con Clerk Pro, doble
 factor obligatorio para monitoreo, sesión de 12 h, solo `lector` con clientes se
