@@ -57,10 +57,10 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa (cálculo por usuario en `notificacion_lecturas`)
 - [ ] (3) Refactor con tests verdes
 
-## R9 — Comportamiento por fase (`TRACKER_SOLO_LECTURA`): convivencia vs. corte
+## R9 — Comportamiento por fase (capacidad de escritura nativa): convivencia vs. corte
 
 - [ ] (1) Escribir test que falla para R9 (`api/tests/notificaciones_planificaciones.rs::r9_*` y validación en `config.rs`)
-- [ ] (2) Implementación mínima que lo pasa (`Config.solo_lectura`, sin tarea periódica y 503 `solo_lectura` en `POST` cuando está activo)
+- [ ] (2) Implementación mínima que lo pasa (capacidad de escritura nativa en la base, sin tarea periódica y 503 `solo_lectura` en `POST` cuando está apagada)
 - [ ] (3) Refactor con tests verdes
 
 ## R10 — Autorización por rol (monitoreo 200, cliente 403 `sin_permiso`, sin sesión 401, sin 2FA 403)

@@ -18,11 +18,10 @@ tags: [harness, spec]
 
 ### 1. Mecanismo de fase: convivencia (`solo_lectura`) vs. corte (R9)
 
-- **Cómo sabe la app en qué fase está:**
-  Actualmente `api/src/config.rs` no tiene bandera de modo solo lectura (`migracion-convivencia-lectura` aún está `pending`). Esta feature introduce en `Config` el campo `solo_lectura: bool`, leído de la variable de entorno **obligatoria** `TRACKER_SOLO_LECTURA` (acepta `true`/`false`/`1`/`0`). No tiene valor por defecto: sin ella la API no arranca, igual que con `CLERK_ISSUER` (R5 de `migracion-auth-roles`). Así, un olvido en el despliegue de producción no activa escrituras durante la convivencia. En desarrollo y pruebas la fija `.cargo/config.toml` en `false` (decisión del leader en la revisión).
-  - **En convivencia (`migracion-convivencia-lectura`):** el despliegue de producción en Dokploy fija `TRACKER_SOLO_LECTURA=true`. La tarea periódica de detección no se inicia y los `POST` de marcado responden **503 `solo_lectura`** (alineado con el criterio de `migracion-convivencia-lectura`: «Las rutas que escriben responden 503 con mensaje claro»).
-  - **En `migracion-corte` (dependencia explícita):** tras la importación final desde MariaDB y el cambio de fuente de escritura, se cambia `TRACKER_SOLO_LECTURA=false` (o se retira la variable) para activar en un solo corte tanto la detección periódica como las escrituras de `notificacion_lecturas`.
-  - **Orden de evaluación:** en los `POST .../marcar-*`, el extractor `UsuarioMonitoreo` corre primero (401 `sin_sesion`, 403 `sin_acceso`, 403 `doble_factor_requerido`, 403 `sin_permiso` para clientes) y después el handler verifica `state.solo_lectura` antes de validar cuerpo o abrir transacción de escritura, devolviendo `AppError::SoloLectura` (503 `solo_lectura`).
+- **Cómo sabe la app en qué fase está:** por la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura», decisión del leader en la revisión). Se instala apagada; solo el rol de despliegue la enciende en `migracion-corte`. Si esta feature se implementa primero, la introduce: migración, lectura en el estado de la API y `AppError::SoloLectura` (503 `solo_lectura`). Si no, la reutiliza.
+  - **En convivencia (apagada):** la tarea periódica de detección no corre y los `POST` de marcado responden **503 `solo_lectura`**, alineado con el criterio de `migracion-convivencia-lectura`: «Las rutas que escriben responden 503 con mensaje claro».
+  - **Tras `migracion-corte` (encendida):** se activan juntas la detección periódica y las escrituras de `notificacion_lecturas`. El importador se niega a correr con la capacidad encendida.
+  - **Orden de evaluación:** en los `POST .../marcar-*`, el extractor `UsuarioMonitoreo` corre primero (401 `sin_sesion`, 403 `sin_acceso`, 403 `doble_factor_requerido`, 403 `sin_permiso` para clientes) y después el handler verifica `la capacidad de escritura nativa` antes de validar cuerpo o abrir transacción de escritura, devolviendo `AppError::SoloLectura` (503 `solo_lectura`).
 
 ### 2. Detección fuera del `GET`: tarea periódica en Tokio (R1, R2, R3)
 
@@ -87,7 +86,7 @@ tags: [harness, spec]
   - infrastructure:
     - `api/src/db/notificaciones.rs` y `api/src/db/mod.rs` (R1–R8).
     - `api/src/routes/notificaciones.rs` y `api/src/routes/mod.rs` (R4–R10).
-    - `api/src/config.rs` (`TRACKER_SOLO_LECTURA`, R9), `api/src/error.rs` (`Invalido`, `SoloLectura`), `api/src/main.rs` (tarea periódica en Tokio cuando `!config.solo_lectura`, R1, R3, R9).
+    - la capacidad de escritura nativa (R9), `api/src/error.rs` (`Invalido`, `SoloLectura`), `api/src/main.rs` (tarea periódica en Tokio cuando `!config.solo_lectura`, R1, R3, R9).
 - **Pruebas API (`api/tests/`):**
   - `api/tests/notificaciones_planificaciones.rs` — R1–R11 (detección, concurrencia, no doble conteo, pureza del GET, convivencia `solo_lectura`, ventana 14 días, límite 30, reapertura, roles, RLS).
   - `api/tests/notificaciones_paridad.rs` — R12 (paridad contra fixtures PHP con `FECHA_ANCLA`).
@@ -95,7 +94,7 @@ tags: [harness, spec]
   - `web/src/lib/notificaciones/api.ts`, `useNotificaciones.ts`, `CampanaNotificaciones.tsx`, `CampanaNotificaciones.test.tsx` (R13–R16).
   - `web/src/lib/auth/marco.tsx` y `web/src/routes/_monitoreo.tsx` (R13).
 - **Configuración y documentación:**
-  - `.env.example`, `docs/conventions.md` (`TRACKER_SOLO_LECTURA`, códigos `invalido` y `solo_lectura`) y `docs/security.md` (entradas nuevas).
+  - `docs/conventions.md` (códigos `invalido` y `solo_lectura`) y `docs/security.md` (entradas nuevas).
 
 ## Alternativas descartadas
 

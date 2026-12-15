@@ -61,12 +61,12 @@ es otra, el leader los ajusta antes de aprobar.
 
 ### Convivencia y corte
 
-- **R9**: WHILE el servidor está en fase de convivencia (`TRACKER_SOLO_LECTURA=true`) THE SYSTEM SHALL:
+- **R9**: WHILE la capacidad de escritura nativa está apagada (convivencia, [[../../docs/stack|stack]] §6.2 «Fase de escritura») THE SYSTEM SHALL:
   - no iniciar ni ejecutar la tarea periódica de detección en PostgreSQL (los datos de `notificaciones`, `notificacion_viajes`, `notificacion_lecturas` y `notificaciones_estado` provienen exclusivamente del importador);
   - mantener `GET /api/v2/notificaciones/planificaciones` operativo leyendo los datos importados (con `solo_lectura: true`);
   - rechazar cualquier `POST /api/v2/notificaciones/planificaciones/marcar-leida`, `marcar-leidas` o `marcar-todas` (de un usuario de monitoreo autorizado) con **503** `{"error":{"code":"solo_lectura","message":"La aplicación está en modo solo lectura durante la convivencia. Las marcas de lectura se habilitarán tras el corte."}}`, sin modificar `notificacion_lecturas`.
 
-  IF `TRACKER_SOLO_LECTURA` falta o tiene un valor distinto de `true`/`false`/`1`/`0` al arrancar THEN THE SYSTEM SHALL fallar al iniciar nombrando la variable sin repetir su valor.
+  IF la capacidad de escritura nativa no se puede leer de la base THEN THE SYSTEM SHALL tratarla como apagada (solo lectura) y registrarlo en `tracing`.
 
 ### Seguridad, RLS y paridad
 
@@ -117,7 +117,7 @@ es otra, el leader los ajusta antes de aprobar.
 2. **Cómo se avisa:** campana con contador y panel, sondeo cada 30 s, aviso discreto y avisos de escritorio opcionales; sin el modal bloqueante del PHP (humano).
 3. **Qué ven los clientes:** nada; la API responde `403 sin_permiso` (humano).
 4. **Clic en un lote:** a `/despacho` con los filtros del lote; se marca leído solo fuera de la convivencia (leader, aprobación delegada).
-5. **Revisión del leader:** `TRACKER_SOLO_LECTURA` es obligatoria, sin valor por defecto (design.md §1), para que un olvido en producción no active escrituras durante la convivencia.
+5. **Revisión del leader:** la fase no sale de una variable de entorno sino de la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura»). Se instala apagada, así que un olvido en producción no activa escrituras durante la convivencia.
 
 ## Aprobación
 

@@ -180,6 +180,8 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
   - Dependencia de Clerk 24/7: si cae, nadie entra a la app nueva (sus sesiones se renuevan contra Clerk). Mientras conviva el PHP, el PHP es el respaldo; antes del corte se decide el plan de contingencia.
   - El corte es un paso grande: se ensaya completo en staging antes.
 
+- **Fase de escritura (decisión del leader del 2026-12-15, al revisar las specs de `migracion-notificaciones` y `migracion-administracion`):** la capacidad de escritura nativa es **una sola**, guardada en la base. Se instala apagada y solo el rol de despliegue la enciende, en `migracion-corte`. La API, la web y los comandos de operador consultan esa capacidad. El importador y `tracker-api clerk sincronizar` se niegan a correr si está encendida, para no pisar escrituras nativas. Con la capacidad apagada, toda ruta que escribe responde **503** `solo_lectura` con un mensaje claro. Pueden escribir siempre las tablas que solo existen en Postgres y que escribe un operador (`decisiones_rol`, `vinculos_clerk`). La introduce la primera feature que la implemente; las demás la reutilizan. No se controla con una variable de entorno, porque la API y el importador podrían leer valores distintos.
+
 ### 6.3 Red de seguridad y línea base
 
 | Flujo crítico | Test de paridad (interfaz que no cambia) |
