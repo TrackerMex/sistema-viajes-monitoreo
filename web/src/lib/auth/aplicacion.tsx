@@ -10,6 +10,7 @@ import { useEffect, useMemo } from "react";
 import type { crearRouter } from "../../router";
 import { crearClienteApi } from "./api";
 import type { EstadoDeAuth } from "./estado";
+import { CargandoSesion } from "./pantallas";
 
 type Router = ReturnType<typeof crearRouter>;
 
@@ -72,6 +73,6 @@ function ConSesion({ router, queryClient }: { router: Router; queryClient: Query
     void router.invalidate();
   }, [router, auth]);
 
-  if (!isLoaded) return null;
+  if (!isLoaded) return <CargandoSesion />;
   return <RouterProvider router={router} context={{ queryClient, auth }} />;
 }
