@@ -76,3 +76,15 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Commits:** 0246794 … b0858a8 (implementación); ac92aa9, 878c1d2, bdff21c, 379cdd7 (corrección); 86aa073 (veredicto); merge 7c81bca.
 - **Estado final:** done
 
+## Sesión 2026-12-15 — migracion-auth-roles (id: 4)
+
+- **Feature:** login con Clerk y roles: verificador del token con JWKS en caché, extractor `Usuario`, guardas por rol y `GET /api/v2/auth/yo`; roles `admin`, `monitorista`, `cliente_editor`, `cliente_lector` (vista `accesos_efectivos`); doble factor obligatorio para monitoreo; RLS de lectura en las 26 tablas para `tracker_app`; `tracker.importando` solo para `tracker_importador`; `tracker-api accesos lista|asignar`; `tracker-api clerk importar|sincronizar`; login, rutas protegidas, `/sin-acceso` y `/doble-factor` en la web.
+- **Spec:** [[specs/migracion-auth-roles/requirements|spec]] (aprobada por el humano en el chat el 2026-12-15): Clerk Pro, doble factor para monitoreo, sesión de 12 h, solo `lector` con clientes se convierte solo, una cuenta por monitorista, `@clerk/react`, licencia ISC, sincronizar contraseñas, tres riesgos aceptados hasta 2027-03-14.
+- **Acciones:** implementer → `progress/impl_migracion-auth-roles.md`; reviewer → `progress/review_migracion-auth-roles.md` (revisión 1 rechazada por C10, C11 y dos textos de security.md, más el formato de la spec que corrigió el leader; revisión 2 aprobada).
+- **Decisiones del leader:** se queda `ring`; cliente HTTP propio sobre hyper hacia Clerk, sin aprobar CDLA; partir el bundle de Clerk y alinear `COLOR_ACENTO` pasan a `sistema-de-diseno`.
+- **Corrección de una afirmación anterior del leader:** el doble factor y las passkeys de Clerk no vienen en el plan gratuito (Hobby); por eso Pro.
+- **Aparte:** R23 de `migracion-inventario-legacy` corrido el 2026-12-15 sobre main: sin diferencias (`64cee1c`).
+- **Resultado:** `./init.sh` completo en verde (256 pruebas de Rust, 41 de la web); `gitleaks git` limpio en 183 commits; 15 mutaciones de seguridad detectadas. Pendiente: prueba real con Clerk (`scripts/clerk-prueba-real`) cuando el humano cree la aplicación.
+- **Commits:** acea9b8 … c29a558 (implementación); b535f31, 5ce373d, c595402, a8d429f (corrección); ce784c4 (formato de la spec); e1079b1, 528f10f (veredictos); merge 3557b88.
+- **Estado final:** done
+

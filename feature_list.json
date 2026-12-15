@@ -61,7 +61,7 @@
   {
     "id": 4,
     "name": "migracion-auth-roles",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P1",
     "description": "Fase 1. Login con Clerk (decisión del humano del 2026-12-14): la web usa @clerk/clerk-react y Axum verifica el token de sesión de Clerk con JWKS. Roles admin/monitorista/cliente_editor/cliente_lector, clientes y RLS siguen en PostgreSQL; extractor Usuario.",
     "acceptance_criteria": [
@@ -108,7 +108,8 @@
     "acceptance_criteria": [
       "Ningún color, fuente o radio fuera de los tokens",
       "Botón, campo de formulario y chip de estado con sus variantes y estados accesibles",
-      "Inter servida desde el propio binario"
+      "Inter servida desde el propio binario",
+      "El acento de Clerk (COLOR_ACENTO en web/src/…/aplicacion.tsx) sale del token --color-acento, sin valores duplicados; partir Clerk en un chunk aparte (import()) si el bundle principal sigue sobre 500 kB"
     ],
     "files_affected": [
       "web/src/styles/tokens.css",

@@ -1,7 +1,7 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 4/22 (`feature_list.json`)
+**Features completadas**: 5/22 (`feature_list.json`)
 **Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
@@ -37,7 +37,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
 - 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
   `migracion-importador`, `migracion-inventario-legacy` y `migracion-esquema-produccion`
-  **done** (2026-12-14). Siguiente: spec de `migracion-auth-roles` (Clerk).
+  **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15). Siguiente: spec de
+  `migracion-lectura-viajes`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -46,7 +47,11 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   sin datos, exclusiones y huérfanas omitidas), el importador la copia completa con
   código 0: 29/29 huellas, ~1 s y 28 MiB (prueba aislada y desechable). `legacy-db`
   de desarrollo corre `mariadb:12.3.4`.
-- Autenticación decidida: Clerk (2026-12-14); roles, clientes y RLS en PostgreSQL.
+- Autenticación con Clerk plan Pro (feature 4): la API verifica el token con JWKS,
+  roles `admin`/`monitorista`/`cliente_editor`/`cliente_lector` en PostgreSQL, doble
+  factor obligatorio para monitoreo, RLS de lectura en las 26 tablas, revisión de cuentas
+  legacy (`tracker-api accesos`) e importación/sincronización con Clerk (`tracker-api
+  clerk`). Login y rutas protegidas en la web. Falta la prueba real con Clerk.
 - Diagramas Mermaid en `docs/maps/`: casos de uso, flujo y estados del viaje,
   login y migración.
 - Importador `tracker-api importar completo|incremental`: copia MariaDB → PostgreSQL
@@ -66,6 +71,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   convivencia de solo lectura y un corte único de escrituras.
 
 Pendientes fuera de este repo:
+- **Clerk:** crear la aplicación (plan Pro) con la «Configuración de Clerk» de `docs/security.md`, poner las variables en el entorno local (la clave secreta nunca en el chat ni en el repo) y correr `bash scripts/clerk-prueba-real` con un usuario. Confirmar que los 27 correos de producción son buzones reales. Revisar a mano foco y teclado en `/entrar`, `/sin-acceso` y `/doble-factor`.
+- **Revisión de cuentas:** con `tracker-api accesos lista --pendientes`, asignar su rol nuevo a los `admin`, `editor` y `lector` sin clientes.
 - PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
 - **Avisar a los dueños de los repos legacy** de 7 fallas en producción (detalle en `docs/security.md` §«Fallas encontradas en el PHP de producción»): cualquier sesión del Planificador puede hacerse admin y escribir logística sin rol; los informes de la Bitácora se ven sin sesión y su título permite XSS; `guardar_seguimiento.php` cruza clientes si comparten `JWT_SECRET`; la raíz web del Planificador podría servir logs y credenciales; `test.php` expone configuración.
 - Borrar o guardar en un lugar seguro el volcado de producción de `~/Descargas` (tiene datos personales).
@@ -77,6 +84,14 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-15** — `migracion-auth-roles` cerrada. Spec aprobada con Clerk Pro, doble
+factor obligatorio para monitoreo, sesión de 12 h, solo `lector` con clientes se
+convierte solo y una cuenta por monitorista. El implementer entregó R1–R35 (256 pruebas
+de Rust y 41 de la web); el reviewer rechazó la primera entrega por formato (líneas
+largas en la 0004, títulos fuera de la dirección visual, dos textos de security.md) y
+aprobó la segunda; 15 mutaciones de seguridad detectadas. R23 de la feature 3,
+verificado en otro día sin diferencias. Siguiente: spec de `migracion-lectura-viajes`.
 
 **2026-12-14 (noche)** — `migracion-esquema-produccion` cerrada. El implementer
 entregó R1–R15 con TDD estricto; el reviewer rechazó la primera entrega (faltaba la

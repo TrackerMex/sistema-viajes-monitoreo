@@ -14,23 +14,6 @@ agentes lanzados: —
 estado: sin sesión activa
 ```
 
-## Sesión activa (2026-12-15)
-
-```
-feature: migracion-auth-roles
-id: 4
-rama: feat/migracion-auth-roles
-inicio: 2026-12-15
-plan:
-  - implementer: TDD en el orden de specs/migracion-auth-roles/tasks.md (R1–R35), con tokens y JWKS locales
-  - reviewer: ./init.sh independiente y veredicto en progress/review_migracion-auth-roles.md
-estado: in_progress
-bloqueos: la prueba real con un usuario de Clerk espera a que el humano cree la aplicación en Clerk (plan Pro)
-spec_author: done (aprobada por el humano en el chat el 2026-12-15, respuestas al final de requirements.md)
-implementer: en curso → progress/impl_migracion-auth-roles.md
-reviewer: pendiente
-```
-
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_
