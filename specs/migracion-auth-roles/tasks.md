@@ -180,60 +180,60 @@ tags: [harness, spec]
 
 ## R26 — Sin sesión, cualquier ruta lleva a `/entrar` con el inicio de sesión de Clerk en `es-MX`
 
-- [ ] (1) Escribir test que falla para R26
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R26
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R27 — Cada petición lleva `Authorization: Bearer`; un 401 cierra la sesión sin ciclo
 
-- [ ] (1) Escribir test que falla para R27
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R27
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R28 — `/` lleva a `/inicio` o a `/mis-viajes` según el rol de la API
 
-- [ ] (1) Escribir test que falla para R28
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R28
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R29 — Estado «Sin permiso» en las rutas del otro grupo
 
-- [ ] (1) Escribir test que falla para R29
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R29
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R30 — Pantalla «Tu cuenta no tiene acceso»
 
-- [ ] (1) Escribir test que falla para R30
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R30
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R31 — Pantalla «Activa el doble factor»
 
-- [ ] (1) Escribir test que falla para R31
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R31
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R32 — Estado «Cargando tu sesión…» sin saltos de layout
 
-- [ ] (1) Escribir test que falla para R32
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R32
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R33 — Errores de Clerk y de la sesión con «Reintentar»
 
-- [ ] (1) Escribir test que falla para R33
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R33
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R34 — «Cerrar sesión» vacía la caché y lleva a `/entrar`
 
-- [ ] (1) Escribir test que falla para R34
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R34
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R35 — Solo `VITE_CLERK_PUBLISHABLE_KEY` llega al navegador
 
-- [ ] (1) Escribir test que falla para R35
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R35
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes

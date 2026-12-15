@@ -33,16 +33,16 @@ tags: [harness, spec]
 | R23 | `api/tests/clerk_cli.rs::r23_ni_hashes_ni_correos_ni_la_clave_ni_respuestas_de_clerk_en_la_salida`, y los campos de cada petición en `::r20_sincronizar_hace_en_clerk_solo_lo_que_cambio` y `::r19_importar_crea_el_usuario_con_external_id_correo_y_digest_y_lo_vincula` | `119d12f` feat(migracion-auth-roles): tracker-api clerk importar y sincronizar (R19,R20,R21,R22,R23,R24,R25) |
 | R24 | `api/tests/clerk_cli.rs::r24_retry_after_se_respeta_hasta_30_segundos`, `::r24_con_429_espera_y_reintenta_hasta_3_veces`, `::r24_otro_estado_marca_el_usuario_y_sigue_con_los_demas`, `::r24_un_404_con_vinculo_es_vinculo_no_encontrado_y_no_crea_otro`, `::r24_si_clerk_no_responde_se_detiene_con_1_y_guarda_lo_terminado`, `::r24_otra_corrida_en_curso_termina_con_4_sin_llamar_a_clerk` | `119d12f` feat(migracion-auth-roles): tracker-api clerk importar y sincronizar (R19,R20,R21,R22,R23,R24,R25) |
 | R25 | `api/tests/clerk_cli.rs::r25_variables_y_argumentos_invalidos_terminan_con_1_sin_conectarse` | `119d12f` feat(migracion-auth-roles): tracker-api clerk importar y sincronizar (R19,R20,R21,R22,R23,R24,R25) |
-| R26 | pendiente | pendiente |
-| R27 | pendiente | pendiente |
-| R28 | pendiente | pendiente |
-| R29 | pendiente | pendiente |
-| R30 | pendiente | pendiente |
-| R31 | pendiente | pendiente |
-| R32 | pendiente | pendiente |
-| R33 | pendiente | pendiente |
-| R34 | pendiente | pendiente |
-| R35 | pendiente | pendiente |
+| R26 | `web/src/lib/auth/entrar.test.tsx::R26: cualquier ruta salvo /entrar lleva a /entrar?redirect=<ruta pedida>`, `::R26: el inicio de sesión de Clerk usa es-MX y el acento #5B41F2`, `::R26: un redirect que no es una ruta de la web se ignora`, `::R26: al iniciar sesión vuelve a la ruta pedida` | `4575e29` feat(migracion-auth-roles): sin sesión de Clerk todo lleva a /entrar con es-MX y el acento (R26) |
+| R27 | `web/src/lib/auth/api.test.tsx::R27: cada petición a /api/v2 lleva Authorization: Bearer con el token de getToken()`, `::R27: con 401 cierra la sesión, vacía la caché y lleva a /entrar con el aviso, sin ciclo`, `::R27: tras un 401 no vuelve a llamar a la API y avisa una sola vez`, `::R27: sin token de Clerk no llama a la API y cierra la sesión` | `001189d` feat(migracion-auth-roles): el token de Clerk en cada petición y un 401 cierra la sesión (R27) · `a6587d7` test(migracion-auth-roles): el cliente de la API no vuelve a llamar tras un 401 (R27) |
+| R28 | `web/src/lib/auth/inicio-por-rol.test.tsx::R28: admin va a /inicio`, `::R28: monitorista va a /inicio`, `::R28: cliente_editor va a /mis-viajes`, `::R28: cliente_lector va a /mis-viajes` | `451e360` feat(migracion-auth-roles): / lleva a /inicio o /mis-viajes según el rol de la API (R28) |
+| R29 | `web/src/lib/auth/grupos.test.tsx::R29: un cliente en una ruta de monitoreo ve el aviso y no pide sus datos`, `::R29: monitoreo en una ruta de cliente ve el aviso con «Ir a Inicio»` | `f89dca1` feat(migracion-auth-roles): ruta del otro grupo muestra el aviso sin pedir sus datos (R29) |
+| R30 | `web/src/lib/auth/sin-acceso.test.tsx::R30: con 403 sin_acceso en <ruta> muestra /sin-acceso con su texto y «Cerrar sesión», sin enlaces` (para `/`, `/inicio` y `/mis-viajes`) | `9e93ee3` feat(migracion-auth-roles): 403 sin_acceso lleva a /sin-acceso con «Cerrar sesión» (R30) |
+| R31 | `web/src/lib/auth/doble-factor.test.tsx::R31: con 403 doble_factor_requerido en <ruta> muestra /doble-factor con sus dos botones` (para `/` e `/inicio`) | `f32fc0f` feat(migracion-auth-roles): 403 doble_factor_requerido lleva a /doble-factor (R31) |
+| R32 | `web/src/lib/auth/cargando.test.tsx::R32: mientras Clerk carga solo se ve el espacio reservado con aria-busy`, `::R32: mientras GET /api/v2/auth/yo no responde, <ruta> no muestra nada de la ruta` (para `/`, `/inicio` y `/mis-viajes`) | `8fcd1ba` feat(migracion-auth-roles): mientras carga la sesión solo se ve el espacio reservado (R32) |
+| R33 | `web/src/lib/auth/fallas.test.tsx::R33: sin VITE_CLERK_PUBLISHABLE_KEY avisa sin montar Clerk y «Reintentar» recarga`, `::R33: si Clerk no carga en 10 s avisa`, `::R33: si el script de Clerk falla avisa sin esperar`, `::R33: si falla por <caso> en <ruta> avisa y «Reintentar» vuelve a pedirla` (503, 500 y la red; en `/inicio` y `/`) | `61dd8d2` feat(migracion-auth-roles): avisos con «Reintentar» si Clerk o la sesión no cargan (R33) |
+| R34 | `web/src/lib/auth/cerrar-sesion.test.tsx::R34: el layout de <rol> muestra el nombre, «Mi cuenta» y «Cerrar sesión»` (admin y cliente_lector; incluye volver atrás tras cerrar) | `1ef686f` feat(migracion-auth-roles): nombre, «Mi cuenta» y «Cerrar sesión» en los layouts (R34) |
+| R35 | `web/src/lib/auth/variables.test.ts::R35: la salida del build lleva la clave publicable y nada de la secreta`, `::R35: ningún archivo de web/src lee otra variable del entorno de Vite` | `2498ec9` feat(migracion-auth-roles): al navegador solo llega VITE_CLERK_PUBLISHABLE_KEY (R35) |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(migracion-auth-roles): <desc> (R1,R2)`.
