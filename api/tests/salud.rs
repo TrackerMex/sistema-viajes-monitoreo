@@ -1,10 +1,13 @@
 //! R9 y R10: `GET /api/v2/salud` dice si PostgreSQL responde.
+//! Desde migracion-auth-roles el `AppState` lleva el verificador de Clerk;
+//! `/salud` no lo usa.
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::body::{Body, to_bytes};
@@ -13,7 +16,27 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tower::ServiceExt;
+use tracker_api::clerk::http::ClienteHttp;
+use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
+use tracker_api::config::ConfigClerk;
 use tracker_api::routes::{AppState, router};
+
+/// El estado de la API con un verificador de Clerk que nunca se usa.
+fn estado(pool: PgPool) -> AppState {
+    let clerk = ConfigClerk {
+        emisor: "http://127.0.0.1:9".to_owned(),
+        partes_autorizadas: vec!["http://localhost:5173".to_owned()],
+    };
+    let verificador = Verificador::nuevo(
+        clerk,
+        ClienteHttp::nuevo().unwrap(),
+        Arc::new(RelojDelSistema),
+    );
+    AppState {
+        pool,
+        verificador: Arc::new(verificador),
+    }
+}
 
 struct Respuesta {
     estado: StatusCode,
@@ -24,7 +47,7 @@ struct Respuesta {
 
 async fn pedir_salud(pool: PgPool) -> Respuesta {
     let inicio = Instant::now();
-    let respuesta = router(AppState { pool })
+    let respuesta = router(estado(pool))
         .oneshot(Request::get("/api/v2/salud").body(Body::empty()).unwrap())
         .await
         .unwrap();
@@ -121,18 +144,16 @@ async fn r9_salud_solo_acepta_get() {
     // Entrada externa pública (docs/security.md): cualquier otro método se
     // rechaza en el borde sin tocar la base.
     for metodo in ["POST", "PUT", "DELETE"] {
-        let respuesta = router(AppState {
-            pool: pool_hacia_puerto_cerrado().await,
-        })
-        .oneshot(
-            Request::builder()
-                .method(metodo)
-                .uri("/api/v2/salud")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+        let respuesta = router(estado(pool_hacia_puerto_cerrado().await))
+            .oneshot(
+                Request::builder()
+                    .method(metodo)
+                    .uri("/api/v2/salud")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(
             respuesta.status(),
             StatusCode::METHOD_NOT_ALLOWED,

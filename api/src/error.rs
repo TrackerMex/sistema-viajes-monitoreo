@@ -14,24 +14,37 @@ use serde::Serialize;
 pub enum AppError {
     /// PostgreSQL no respondió a tiempo o rechazó la conexión.
     BaseNoDisponible,
+    /// Sin token de Clerk válido (migracion-auth-roles, R2).
+    SinSesion,
+    /// Sin llaves de Clerk de menos de 24 h para verificar el token (R4).
+    AutenticacionNoDisponible,
 }
 
 impl AppError {
     pub fn estado(self) -> StatusCode {
         match self {
-            Self::BaseNoDisponible => StatusCode::SERVICE_UNAVAILABLE,
+            Self::BaseNoDisponible | Self::AutenticacionNoDisponible => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
+            Self::SinSesion => StatusCode::UNAUTHORIZED,
         }
     }
 
     pub fn codigo(self) -> &'static str {
         match self {
             Self::BaseNoDisponible => "base_no_disponible",
+            Self::SinSesion => "sin_sesion",
+            Self::AutenticacionNoDisponible => "autenticacion_no_disponible",
         }
     }
 
     pub fn mensaje(self) -> &'static str {
         match self {
             Self::BaseNoDisponible => "La base de datos no responde.",
+            Self::SinSesion => "Tu sesión no es válida o ya venció. Vuelve a iniciar sesión.",
+            Self::AutenticacionNoDisponible => {
+                "No se pudo comprobar tu sesión. Vuelve a intentarlo en unos minutos."
+            }
         }
     }
 }

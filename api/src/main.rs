@@ -6,9 +6,13 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
+use std::sync::Arc;
+
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use tracker_api::clerk::http::ClienteHttp;
+use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
 use tracker_api::cli::accesos;
 use tracker_api::config::{Config, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
@@ -145,7 +149,21 @@ async fn servidor() -> ExitCode {
         .max_connections(10)
         .acquire_timeout(Duration::from_secs(5))
         .connect_lazy_with(config.base);
-    let app = router(AppState { pool });
+    // El JWKS de Clerk se pide con la primera petición con sesión, no aquí:
+    // la API arranca aunque Clerk no responda (R4).
+    let http = match ClienteHttp::nuevo() {
+        Ok(http) => http,
+        Err(error) => {
+            tracing::error!(%error, "no se pudo preparar el cliente HTTPS hacia Clerk");
+            return ExitCode::FAILURE;
+        }
+    };
+    let verificador = Arc::new(Verificador::nuevo(
+        config.clerk,
+        http,
+        Arc::new(RelojDelSistema),
+    ));
+    let app = router(AppState { pool, verificador });
     if let Err(error) = axum::serve(listener, app)
         .with_graceful_shutdown(senal_de_apagado())
         .await
