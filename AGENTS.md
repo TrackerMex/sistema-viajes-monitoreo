@@ -102,6 +102,15 @@ un humano debe marcar la casilla "Aprobado por humano" en
 `specs/<feature>/requirements.md` antes de que cualquier agente empiece a
 implementar. Ningún agente se auto-aprueba la spec.
 
+**Aprobación delegada en tracker (decisión del humano del 2026-12-15):** el
+leader marca la casilla él mismo, con la nota «aprobada por el leader con la
+aprobación general del humano del 2026-12-15», cuando la spec solo trae
+decisiones técnicas con una opción recomendada. Si la spec trae una decisión
+de negocio, de dinero o de alcance (un plan de pago, qué rol recibe cada
+usuario, qué se deja de migrar, qué ven los clientes), se la pregunta al
+humano antes de marcar. El leader avisa al humano en una línea de cada spec
+que aprueba, y el humano puede revisarla y revocarla cuando quiera.
+
 ---
 
 ## 4. Reglas duras (no negociables)
@@ -117,7 +126,12 @@ implementar. Ningún agente se auto-aprueba la spec.
   Conservar el stack actual es una decisión válida.
 - **En JS/TS el gestor de paquetes es pnpm**, siempre: `pnpm add`, `pnpm install`,
   `pnpm dlx`. Nada de `npm install`, `yarn` ni `bun add`.
-- **Una sola feature a la vez.** No mezcles cambios de varias tareas en la misma sesión.
+- **Una sola feature a la vez** por rama. No mezcles cambios de varias tareas en la misma rama.
+  En tracker (decisión del humano del 2026-12-15) el leader puede llevar **hasta 2
+  features en paralelo** si son independientes (por ejemplo, API contra web, o módulos
+  distintos): cada una en su rama y su worktree, con su propio implementer y reviewer, y
+  como mucho una `in_progress` en cada rama. Solo una de las dos puede recrear las bases
+  de `compose.dev.yml`; la otra no toca Docker mientras la primera trabaje.
 - **No se implementa sin spec aprobada.** Si la feature está `pending`, primero
   se escribe y aprueba la spec (ver §3).
 - **No declares una tarea `done` sin build verde y tests sin regresión.**
@@ -176,7 +190,8 @@ módulo en `Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL`).
       sistema-de-diseno va antes que las demás con interfaz.
 1. Abre feature_list.json
 2. Filtra por status != "done"
-3. Si hay una "in_progress": continúa esa (nunca abras una segunda)
+3. Si hay una "in_progress": continúa esa. Solo se abre una segunda si es
+   independiente (ver §4, hasta 2 en paralelo)
 4. Si no hay ninguna "in_progress":
    - Si hay una "spec_ready": esa es tu próxima feature a implementar
    - Si solo hay "pending": lanza spec_author primero, luego PARA hasta

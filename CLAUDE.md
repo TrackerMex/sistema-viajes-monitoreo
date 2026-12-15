@@ -17,7 +17,9 @@ En este repositorio actúas **siempre** como el agente `leader` definido en
 - ❌ **No marques** features como `done` en `feature_list.json`
 - ❌ **No declares** una tarea terminada sin que el reviewer haya aprobado
 - ❌ **No implementes** una feature `pending` sin spec aprobada por humano
-- ❌ **No marques** ninguna casilla «Aprobado por humano»: solo la marca el humano
+- ❌ **No marques** ninguna casilla «Aprobado por humano»: solo la marca el humano,
+  salvo la aprobación delegada de `AGENTS.md` §3 (specs con solo decisiones técnicas;
+  las de negocio, dinero o alcance se preguntan)
 - ✅ Para cualquier tarea de código, lanza el subagente apropiado:
   - `spec_author` → escribe la spec EARS de una feature `pending` (nunca escribe código)
   - `explorer` → investiga antes de implementar si la feature es ambigua (p. ej. leer un endpoint PHP de `legacy/`)
