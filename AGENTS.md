@@ -278,13 +278,13 @@ api/                 Rust (crate binario); capas en docs/architecture.md
   src/domain/        reglas de negocio puras (sin SQL): roles, estados, horarios, motor de reglas
   src/casos/         casos de uso, uno por archivo
   src/db/            consultas SQLx por recurso
-  src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico
+  src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico, mensajes, bitacora
   src/clerk/         verificador del token de Clerk (JWKS) y cliente de su Backend API
   src/cli/           argumentos y salida de los comandos de operador (accesos, clerk)
   src/importador/    MariaDB → Postgres (se retira en migracion-limpieza)
   tests/             integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
 web/                 React + Vite
-  src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$folio, incidencias, kpis, informes, importar, papelera, admin
+  src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$folio, incidencias, bitacora, kpis, informes, importar, papelera, admin
   src/routes/_cliente/     mis-viajes, planificar, unidades, contactos, informes
   src/routes/s.$token.tsx  enlace público de seguimiento
   src/lib/ui/        componentes del sistema visual: los de shadcn/ui (código del proyecto, generado con su CLI) y los del dominio

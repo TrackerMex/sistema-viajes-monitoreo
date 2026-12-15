@@ -148,6 +148,8 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | 18 | `motor-reglas` | reglas, alertas, acciones propuestas, SSE | L | medio |
 | 19 | `enlace-publico-seguimiento` | token, vencimiento, revocación, límite de peticiones | M | medio |
 | 20 | `mapa-en-vivo` | `ubicaciones`, `posiciones_gps`, MapLibre, ETA | L | alto (proveedor GPS) |
+| 23 | `mensajes-viaje` | conversación por viaje monitoreo ↔ cliente, aviso al operador por WhatsApp (wa.me), campana | M | bajo |
+| 24 | `pantalla-bitacora` | página de eventos de todos los viajes para monitoreo, con filtros | S | bajo |
 | 21 | `migracion-limpieza` | apagar PHP, retirar la sincronización, archivar MariaDB, quitar `legacy/` | S | bajo |
 
 ### 6.1 Equivalencias

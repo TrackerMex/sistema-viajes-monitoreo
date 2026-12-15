@@ -5,7 +5,7 @@ Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Reemplaza a la
 cliente) con una sola app: el cliente captura lo programado y monitoreo
 registra lo real, sobre el mismo viaje.
 
-**Avance: 5 de 22 features terminadas** (al 2026-12-15). Abajo, en «Dónde nos quedamos», está
+**Avance: 5 de 24 features terminadas** (al 2026-12-15). Abajo, en «Dónde nos quedamos», está
 qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
 
 ## Dónde está cada cosa
@@ -49,6 +49,8 @@ El orden de la tabla es el orden de trabajo (`docs/stack.md` §6).
 | 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                      | ⏳                                      |
 | 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                  | ⏳                                      |
 | 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                                | ⏳                                      |
+| 23  | `mensajes-viaje`                | Conversación por viaje monitoreo ↔ cliente y aviso al operador por WhatsApp                | ⏳                                      |
+| 24  | `pantalla-bitacora`             | Página de bitácora de toda la operación para monitoreo                                     | ⏳                                      |
 | 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                         | ⏳                                      |
 
 **Lo que sigue:** implementar la 5 (API) y la 6 (web) en paralelo, cada una en su rama. Después,
@@ -67,8 +69,8 @@ componentes salen de [shadcn/ui](https://ui.shadcn.com), con los colores y regla
 - Asignar su rol nuevo a las cuentas pendientes (`tracker-api accesos lista --pendientes`).
 - Las 7 fallas de seguridad del PHP en producción (`docs/security.md`): la app nueva las
   resuelve por diseño, pero el PHP sigue expuesto hasta el corte.
-- Decisiones de negocio que sugiere el prototipo nuevo (se toman en la feature de cada una;
-  lista en `STATUS.md`).
+- Una decisión pendiente del prototipo nuevo: si las incidencias tienen estados (se pregunta
+  en la spec de `migracion-escritura-monitoreo`).
 
 ## Para empezar
 

@@ -46,7 +46,9 @@ updated: 2026-12-11
 | T2 | (monitorista) registrar lo real de un tramo: salidas, carga, descarga, vacío, GPS e incidencias | dejar la bitácora completa y confiable | el detalle del viaje muestra programado contra real, y el cambio aparece en la bitácora de eventos con su nombre y hora |
 | T3 | (cliente_editor) programar un viaje con sus tramos, unidad y operador | que monitoreo lo siga sin errores de captura | el viaje aparece en Mis viajes y en Despacho; el sistema avisa si la unidad ya tiene otro viaje que se empalma o si los horarios están fuera de orden |
 | T4 | (cliente) consultar el avance de sus viajes y sus informes | saber dónde va su carga sin llamar a monitoreo | Mis viajes muestra el estado y las horas reales de cada tramo, solo de sus clientes |
-| T5 | (monitorista) compartir el seguimiento de un viaje con alguien sin cuenta | dar visibilidad al receptor | el enlace abre el mapa y la ETA sin iniciar sesión, vence y se puede revocar |
+| T5 | (monitorista o cliente_editor) compartir el seguimiento de un viaje con alguien sin cuenta | dar visibilidad al receptor | el enlace abre el mapa y la ETA sin iniciar sesión, vence y se puede revocar |
+| T6 | (monitorista y cliente) hablar de un viaje; (monitorista) avisarle algo al operador | resolver dudas sin llamadas sueltas y que quede constancia | la conversación del viaje muestra los mensajes de los dos lados con su autor y hora, la otra parte recibe el aviso en la campana, y el aviso al operador sale por WhatsApp y queda en la bitácora |
+| T7 | (monitorista) revisar todo lo que pasó en la operación | reconstruir un turno o una queja | la página Bitácora filtra los eventos de todos los viajes por fecha, folio, cliente, usuario y tipo, con quién, cuándo, antes, después y qué regla lo propuso |
 
 ## 5. Vocabulario del dominio
 
@@ -80,10 +82,14 @@ Estados de un viaje: `planificado`, `en_curso`, `completado`, `cancelado`. Estad
 - `monitorista` y `admin` registran reales, GPS, incidencias, reaperturas y papelera. Solo `admin` administra usuarios, clientes y reglas.
 - Toda consulta de un rol cliente filtra por sus clientes; en la base, RLS lo refuerza como segunda barrera.
 - Los horarios programados de un tramo van en orden: salida de patio < cita de carga < salida de carga < descarga. Lo valida el servidor.
-- Una unidad no puede tener dos viajes que se empalmen.
+- Una unidad no puede tener dos viajes que se empalmen. Un operador tampoco (decisión del humano del 2026-12-15).
+- Los tramos de un viaje van en orden: cada tramo empieza después de la descarga del anterior. Un viaje puede abarcar varios días. Lo valida el servidor (decisión del humano del 2026-12-15).
+- Monitoreo no crea viajes: lo programado lo captura el cliente. La importación de la programación desde Excel sigue siendo de `admin`, como en el PHP (decisión del humano del 2026-12-15).
 - Todo cambio queda en la bitácora de eventos: quién, cuándo, antes, después y qué regla lo propuso.
 - Las reglas proponen; una persona decide. Ninguna regla cambia un viaje sola.
-- El enlace público no muestra datos del operador salvo que se active, vence y se puede revocar.
+- El enlace público no muestra datos del operador salvo que se active, vence y se puede revocar. Lo generan monitoreo y el `cliente_editor` (este, solo de viajes de sus clientes y con las mismas opciones); `cliente_lector` no (decisión del humano del 2026-12-15).
+- Mensajes (decisión del humano del 2026-12-15): monitoreo y el cliente se escriben dentro de la app, en una conversación por viaje, con aviso en la campana. Al operador, que no tiene cuenta, monitoreo le escribe por WhatsApp con un enlace que abre el chat con el mensaje listo (sin API ni costo). Los mensajes no se editan ni se borran, y cada mensaje y cada aviso al operador quedan en la bitácora.
+- Bitácora general: `admin` y `monitorista` consultan los eventos de todos los viajes; los clientes no la ven. Las notas manuales de monitoreo en la bitácora del viaje no se editan ni se borran (decisión del humano del 2026-12-15).
 
 ## 7. Voz y tono
 
@@ -110,6 +116,7 @@ La dirección visual va en `docs/visual-direction.md`.
 - App móvil nativa.
 - Seguir escribiendo en MariaDB después del corte (ver `docs/stack.md`).
 - Copiar marca, nombres o imágenes de la app del video de referencia.
+- Por ahora (decisiones del humano del 2026-12-15): carretera, distancia y ventana de entrega en el tramo; el «desvío sugerido» o rutas alternativas del motor de reglas; el envío automático por WhatsApp Business API o SMS.
 
 ## 10. Restricciones
 

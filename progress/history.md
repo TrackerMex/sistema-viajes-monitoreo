@@ -110,3 +110,12 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Skill `shadcn`:** `shadcn-ui/ui@e6e247e`, MIT. En skills.sh tiene Socket `fail` y Snyk `warn` por la directiva que corre `npx shadcn@latest` al cargarse y por `allowed-tools`. Se instaló con `skills-lock` y un parche local que quita las dos y fija `pnpm exec shadcn`, solo el registro oficial y sin `mcp init` (`relock`, motivo en el catálogo).
 - **Documentos:** `docs/stack.md` §5 (fila «Componentes de interfaz»), `AGENTS.md` §9.2/§9.3, `docs/architecture.md`, `docs/conventions.md` (`lib/ui/shadcn/` con nombres del CLI). spec_author reescribió `docs/visual-direction.md` (mismos valores, sin `fondo-app`/`marco`/`chip`/`*-punto`, alias de shadcn, sombra `flotante`), `docs/DISENO.md` y la spec de `sistema-de-diseno` (R1–R43, Base UI con estilo `maia`). El leader la aprobó por delegación (solo decisiones técnicas sobre las del humano).
 - **Estado final:** 5/22 done; 5, 6, 12 y 14 en `spec_ready`. Siguiente: implementar 5 y 6 en paralelo.
+- **Decisiones de negocio del prototipo (después del push `f8ed75a`):**
+  - monitoreo no crea viajes;
+  - el `cliente_editor` comparte enlaces (función nueva);
+  - mensajes: conversación por viaje en la app y aviso al operador por WhatsApp con enlace (feature nueva 23 `mensajes-viaje`);
+  - página Bitácora para monitoreo (feature nueva 24 `pantalla-bitacora`) y notas que no se editan ni se borran;
+  - se valida el empalme por operador y el orden entre tramos;
+  - sin carretera, distancia ni ventana de entrega;
+  - sin desvío sugerido.
+  Todo quedó en `docs/product.md`, `feature_list.json` (5/24), `docs/stack.md` §6 y STATUS. Siguen pendientes: estados de incidencia y si `cliente_lector` escribe mensajes.

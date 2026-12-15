@@ -218,7 +218,8 @@
     "acceptance_criteria": [
       "Las diferencias entre las versiones duplicadas en PHP se deciden antes de implementar",
       "Toda escritura registra evento con usuario, acción, antes y después",
-      "Un rol cliente recibe 403 al escribir reales, GPS o incidencias"
+      "Un rol cliente recibe 403 al escribir reales, GPS o incidencias",
+      "Notas manuales de monitoreo en la bitácora del viaje, que no se editan ni se borran (decisión del humano del 2026-12-15)"
     ],
     "files_affected": [
       "api/src/casos/",
@@ -249,8 +250,10 @@
     "description": "Fase 4. Crear, actualizar y duplicar viaje con tramos, conflictos de unidad, rutas frecuentes, operadores, unidades y contactos; pantalla Planificar viaje.",
     "acceptance_criteria": [
       "El servidor valida el orden de horarios de cada tramo",
-      "El servidor rechaza viajes que empalman la misma unidad",
-      "Pantalla según docs/referencia/capturas/14-cliente-planificar.webp con validaciones en vivo"
+      "El servidor valida que cada tramo empiece después de la descarga del anterior; un viaje puede abarcar varios días (decisión del humano del 2026-12-15)",
+      "El servidor rechaza viajes que empalman la misma unidad o el mismo operador (operador: decisión del humano del 2026-12-15)",
+      "Pantalla según docs/referencia/capturas/14-cliente-planificar.webp con validaciones en vivo",
+      "Monitoreo no crea viajes: un monitorista recibe 403 al crear o duplicar; la importación desde Excel sigue siendo de admin (decisión del humano del 2026-12-15)"
     ],
     "files_affected": [
       "api/src/casos/",
@@ -299,7 +302,8 @@
     "acceptance_criteria": [
       "El mismo disparo no crea dos alertas",
       "Cada decisión queda en bitacora_eventos",
-      "Pruebas en el límite de cada umbral"
+      "Pruebas en el límite de cada umbral",
+      "Sin «desvío sugerido» ni rutas alternativas (decisión del humano del 2026-12-15); «Avisar al cliente» aprobado publica el aviso en la conversación del viaje (mensajes-viaje)"
     ],
     "files_affected": [
       "api/src/domain/reglas/",
@@ -312,15 +316,18 @@
     "name": "enlace-publico-seguimiento",
     "status": "pending",
     "priority": "P3",
-    "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación.",
+    "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación. Lo generan monitoreo y el cliente_editor (función nueva, decisión del humano del 2026-12-15).",
     "acceptance_criteria": [
       "Token de 32 bytes",
       "No expone IDs internos ni datos del operador por defecto",
-      "Límite de peticiones"
+      "Límite de peticiones",
+      "Un cliente_editor genera y revoca enlaces solo de viajes de sus clientes, con las mismas opciones que monitoreo; cliente_lector recibe 403",
+      "UI según docs/referencia/capturas/08-compartir-seguimiento.webp y 15-enlace-publico.webp"
     ],
     "files_affected": [
       "api/src/routes/seguimiento_publico.rs",
-      "web/src/routes/s.$token.tsx"
+      "web/src/routes/s.$token.tsx",
+      "web/src/routes/_cliente/"
     ]
   },
   {
@@ -377,6 +384,42 @@
       "compose.dev.yml",
       ".github/workflows/harness.yml",
       "db/dev/"
+    ]
+  },
+  {
+    "id": 23,
+    "name": "mensajes-viaje",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Conversación por viaje entre monitoreo y el cliente dentro de la app, con aviso en la campana (SSE), y aviso al operador por WhatsApp con un enlace wa.me que abre el chat con el mensaje listo, sin API ni costo (decisión del humano del 2026-12-15).",
+    "acceptance_criteria": [
+      "Un rol cliente solo lee y escribe en conversaciones de viajes de sus clientes (filtro y RLS)",
+      "Los mensajes no se editan ni se borran; cada mensaje y cada aviso al operador quedan en bitacora_eventos",
+      "La otra parte recibe el aviso en la campana",
+      "El aviso al operador no envía nada por su cuenta: registra quién, cuándo y el texto, y abre WhatsApp",
+      "Se decide en la spec si cliente_lector puede escribir"
+    ],
+    "files_affected": [
+      "db/migrations/",
+      "api/src/routes/mensajes.rs",
+      "web/src/routes/_monitoreo/",
+      "web/src/routes/_cliente/"
+    ]
+  },
+  {
+    "id": 24,
+    "name": "pantalla-bitacora",
+    "status": "pending",
+    "priority": "P3",
+    "description": "Página Bitácora de monitoreo (admin y monitorista): eventos de todos los viajes con filtros por fecha, folio, cliente, usuario y tipo, paginada, según docs/referencia/capturas/11-bitacora.webp (decisión del humano del 2026-12-15).",
+    "acceptance_criteria": [
+      "Cada evento muestra quién, cuándo, antes, después y la regla que lo propuso, con enlace al viaje",
+      "Paginada y con filtros en la URL",
+      "Un rol cliente recibe 403 y no ve el destino en su menú"
+    ],
+    "files_affected": [
+      "api/src/routes/bitacora.rs",
+      "web/src/routes/_monitoreo/bitacora.tsx"
     ]
   }
 ]

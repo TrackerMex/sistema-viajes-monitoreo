@@ -206,7 +206,7 @@ Inter (licencia SIL Open Font License 1.1), variable, servida desde la salida de
 - **Encabezado de página:** a la izquierda, botón «Volver» opcional, miga o fecha en `etiqueta` (opcional) y el título; a la derecha, las herramientas de la pantalla (buscador con ⌘K / Ctrl K, acción principal, campana). Debajo de 1024 px las herramientas pasan bajo el título y se acomodan en filas. Las herramientas llegan con su feature.
 - **Alineación:** a la izquierda; horas y números a la derecha en tablas, con cifras tabulares.
 - **Navegación por grupo** (cada destino aparece cuando su feature existe):
-  - **Monitoreo:** Inicio (`LayoutGrid`), Viajes (`Package`), Despacho (`Send`), Seguimiento en vivo (`MapPinned`) | Incidencias (`OctagonAlert`), KPIs, Informes, Importar, Papelera y Administración. La página «Bitácora» y «Planificar viaje» que el prototipo pone en el riel de monitoreo esperan decisión del humano.
+  - **Monitoreo:** Inicio (`LayoutGrid`), Viajes (`Package`), Despacho (`Send`), Seguimiento en vivo (`MapPinned`) | Incidencias (`OctagonAlert`), KPIs, Informes, Importar, Papelera y Administración. «Bitácora» (`BookOpen`) llega con `pantalla-bitacora`. Monitoreo no tiene «Planificar viaje» ni «Nuevo viaje»: no crea viajes (decisión del humano del 2026-12-15).
   - **Cliente:** Mis viajes (`LayoutGrid`), Planificar viaje (`CalendarPlus`) | Unidades, Contactos e Informes.
 
 ## 5. Componentes base

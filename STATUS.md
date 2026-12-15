@@ -1,7 +1,7 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-11
-**Features completadas**: 5/22 (`feature_list.json`)
+**Features completadas**: 5/24 (`feature_list.json`)
 **Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
 **En producción**: no
 
@@ -37,7 +37,7 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   aceptado en `docs/security.md`).
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
-- 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
+- 24 features en `feature_list.json` (23 y 24 nuevas el 2026-12-15); `migracion-preparacion` **done** (2026-12-11),
   `migracion-importador`, `migracion-inventario-legacy` y `migracion-esquema-produccion`
   **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15). Specs aprobadas y
   en `spec_ready` (2026-12-15): `migracion-lectura-viajes` (5), `sistema-de-diseno` (6),
@@ -80,16 +80,15 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
   convivencia de solo lectura y un corte único de escrituras.
 
-Decisiones de negocio que sugiere el prototipo nuevo (nadie las ha tomado; se preguntan en
-la spec de su feature, detalle en `progress/explorer_prototipo-nuevo.md` §6 y §9):
-- ¿Monitoreo puede planificar viajes («Nuevo viaje»)? (`migracion-portal-cliente`, `pantalla-inicio`)
-- ¿El cliente puede generar enlaces públicos («Compartir con mi equipo»)? (`enlace-publico-seguimiento`)
-- ¿Hay mensajería (avisar al cliente, escribir a monitoreo, mensaje al operador) y por qué canal? (`motor-reglas` o una feature nueva)
-- ¿Las incidencias tienen estado (Abierta, En seguimiento, Resuelta)? (`migracion-escritura-monitoreo`)
-- ¿Se agregan carretera, distancia y ventana de entrega al tramo? (`migracion-portal-cliente`)
-- ¿Se valida el empalme por operador y el orden entre tramos; un viaje puede cruzar días en Planificar? (`migracion-portal-cliente`)
-- ¿Entra el «desvío sugerido» (necesita tráfico y un motor de rutas)? (`motor-reglas`)
-- ¿Hay página de Bitácora global y notas manuales? (`migracion-escritura-monitoreo`)
+Decisiones de negocio del prototipo nuevo (respuestas del humano del 2026-12-15, ya en
+`docs/product.md` §4, §6 y §9 y en `feature_list.json`):
+- Monitoreo no crea viajes (la importación desde Excel sigue siendo de `admin`).
+- El `cliente_editor` comparte enlaces públicos de sus viajes (función nueva en `enlace-publico-seguimiento`); `cliente_lector` no.
+- Mensajes: conversación por viaje monitoreo ↔ cliente en la app y aviso al operador por WhatsApp con enlace (feature nueva `mensajes-viaje`).
+- Página Bitácora para monitoreo, con notas que no se editan ni se borran (feature nueva `pantalla-bitacora`; notas en `migracion-escritura-monitoreo`).
+- Se valida el empalme por operador y el orden entre tramos; un viaje puede abarcar varios días.
+- Fuera por ahora: carretera, distancia y ventana de entrega; desvío sugerido; WhatsApp Business API o SMS.
+- **Pendiente:** si las incidencias tienen estados (Abierta, En seguimiento, Resuelta); se pregunta en la spec de `migracion-escritura-monitoreo`. Y si `cliente_lector` escribe mensajes, en la spec de `mensajes-viaje`.
 
 Pendientes fuera de este repo:
 - **Clerk:** crear la aplicación (plan Pro) con la «Configuración de Clerk» de `docs/security.md`, poner las variables en el entorno local (la clave secreta nunca en el chat ni en el repo) y correr `bash scripts/clerk-prueba-real` con un usuario. Confirmar que los 27 correos de producción son buzones reales. Revisar a mano foco y teclado en `/entrar`, `/sin-acceso` y `/doble-factor`.
