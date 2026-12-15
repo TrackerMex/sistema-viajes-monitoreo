@@ -482,3 +482,44 @@ ejecución.
    esa falla en el PHP, o se espera al corte?
 5. **Tamaño del bundle.** ¿Partir Clerk en un chunk aparte (`import()`) ahora,
    o dejarlo para `sistema-de-diseno` o el rendimiento de la Fase 2?
+
+## Corrección tras la revisión 1
+
+Veredicto: `progress/review_migracion-auth-roles.md` (commit `e1079b1`), que
+rechazó la feature por tres correcciones del implementer. La cuarta, el
+formato de `requirements.md`, la resolvió el leader en `ce784c4`; no toqué la
+spec.
+
+| # | Corrección | Commit |
+|---|---|---|
+| 1 | **C10:** los tres literales de `COMMENT ON` de `db/migrations/0004_auth_roles.sql` (líneas 122, 138 y 182: 105, 108 y 108 caracteres) se parten en dos constantes contiguas, que PostgreSQL une. Ninguna migración tiene ya líneas de más de 100. Recreé las bases de desarrollo (`down -v` y `up -d --wait db legacy-db`; quedan arriba en `127.0.0.1:5433` y `:3307`). `obj_description` de `vinculos_clerk`, `decisiones_rol` y `accesos_efectivos` da exactamente el texto anterior (`t\|t\|t`). `api/.sqlx/` no existe (consultas en tiempo de ejecución): no hay nada que regenerar | `b535f31` |
+| 2 | **C11:** los `h1` usaban `text-2xl font-semibold`, un título grande en negrita prohibido por §9. Ahora usan `text-titulo-pagina font-normal`: el «Título de página» de `docs/visual-direction.md` §3 (40px, peso 400, tracking −0.02em). El token vive en `web/src/styles/tokens.css`, el archivo que nombra §3, importado desde `web/src/styles.css`. El build genera `.text-titulo-pagina{font-size:var(--text-titulo-pagina);letter-spacing:…}` con `2.5rem` y `-.02em`. Ninguna prueba dependía de esas clases | `5ce373d` |
+| 3 | **C8:** `docs/security.md` línea 33: `sts`, si viene, debe ser `active` (cualquier otro valor da 401), como R2 y `verificador.rs`; también `azp` «si viene». Línea 87: la lista de licencias de cargo-deny incluye ISC, con quién la trae y la aceptación del 2026-12-15. No hay otra lista de licencias desactualizada en `docs/` | `c595402` |
+
+**Además de lo que pidió el reviewer:**
+
+- **C11 en dos pantallas más.** `web/src/routes/_monitoreo/inicio.tsx` y
+  `web/src/routes/_cliente/mis-viajes.tsx` tenían el mismo `h1` en negrita y
+  también se corrigieron.
+- **Ambigüedad anotada:** `web/src/styles/tokens.css` nace con un solo token.
+  El resto del sistema lo completa `sistema-de-diseno`: color, Inter,
+  espaciado, radios, movimiento y el reinicio de los valores por defecto de
+  Tailwind.
+
+**Verificación**
+
+- **Grep de C11 del reviewer** sobre el diff de `web/src`, sin el archivo de
+  tokens: ninguna coincidencia.
+- **Web:** `pnpm typecheck` y `pnpm lint` limpios; `pnpm test` pasa 41 pruebas
+  en 11 archivos.
+- **`./init.sh` completo** (con las bases recreadas): exit 0, «Todo verde».
+  - API: 26 binarios con 256 pruebas que pasan, 0 que fallan y 5 ignoradas.
+  - Web: 41 pruebas en 11 archivos.
+  - `cargo audit` y `pnpm audit` sin vulnerabilidades.
+  - Mismos avisos que no bloquean: feature en progreso; grafo de mapas
+    desactualizado (87 archivos; `bash scripts/project-maps graph` al cerrar);
+    sin variables requeridas en `init.config.sh`; chunk de más de 500 kB.
+- **`cargo deny check`:** advisories, bans, licenses y sources OK.
+- **gitleaks**
+  (`gitleaks git --no-banner --config .gitleaks.toml --redact --exit-code 1 .`,
+  8.30.1): 182 commits revisados, «no leaks found», exit 0.
