@@ -1467,6 +1467,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - El inactivo recibe 403 en el login y 401 en `session.php`.
   - No escribe nada: ni último acceso ni intentos fallidos.
   - CORS `*` en `bitacora/src/usuarios/login.php:11`, enviado antes de todo, también en los errores.
+  - **No se porta (`migracion-auth-roles`):** Clerk reemplaza el login. La app nueva no tiene `POST /api/v2/auth/login`; el usuario entra con la misma contraseña, porque su hash bcrypt se importa a Clerk (`tracker-api clerk`), y la sesión la da `GET /api/v2/auth/yo`.
 
 ### `GET bitacora:src/usuarios/session.php`
 
@@ -1487,6 +1488,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Busca al usuario por el `email` del token y lee el rol de la base. Un token del Planificador sirve si las dos apps comparten `JWT_SECRET`, pero `editor` igual recibe 403.
   - A un `admin` con filas en `usuario_tabs` le suma las tabs 5, 6 y 7 (`bitacora/src/usuarios/session.php:85`). El login no lo hace, así que la misma cuenta puede ver tabs distintas tras el login y tras `session.php`.
   - CORS `*` en `bitacora/src/usuarios/session.php:10`.
+  - **No se porta (`migracion-auth-roles`):** Clerk reemplaza la sesión deslizante (renueva su token solo). Su equivalente es `GET /api/v2/auth/yo`, y un token inválido o vencido responde **401** `sin_sesion`, no el 400 de aquí.
 
 ### `POST planificador:src/api/planificador.php?action=login`
 
@@ -1508,6 +1510,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Token HS256 de 8 horas (`planificador/src/api/planificador.php:85`) con `sub`, `email` y `role`; las demás acciones releen el usuario y su rol de la base por el correo del token. Se firma con `JWT_SECRET`, o con `API_KEY` si falta (`planificador/src/api/planificador.php:74`). Si la Bitácora usa el mismo `JWT_SECRET`, acepta este token: así se obtiene el de `editor-un-cliente`. `token` y `expires_at` (reloj de PHP) se normalizan.
   - Común a todo `planificador.php`: sin `action` en la URL corre `write` (`planificador/src/api/planificador.php:1151`). `RequestValidator::validateRequest` (`planificador/src/api/planificador.php:1148`) responde 204 a `OPTIONS` y, en producción, rechaza un `Origin` fuera de `ALLOWED_ORIGINS` o un `Referer` de otro host (403) y otros métodos (405). Refleja el `Origin` permitido (`planificador/src/RequestValidator.php:72`), nunca `*`: no es `cors-abierto`. Además `json_response` borra todos los encabezados con `header_remove()` (`planificador/src/api/planificador.php:44`), así que solo el preflight lleva `Access-Control-Allow-Origin`; una petición real desde otro origen falla en el navegador. El script no manda `Origin` ni `Referer`, así que las fotografías salen con `cors` nulo.
   - `password_verify` solo corre si el correo existe: la diferencia de tiempo delata qué correos existen.
+  - **No se porta (`migracion-auth-roles`):** Clerk reemplaza el login, también para los clientes que capturan (rol `cliente_editor` en la app nueva).
 
 ### `GET planificador:src/api/planificador.php?action=read&tipo=clientes`
 

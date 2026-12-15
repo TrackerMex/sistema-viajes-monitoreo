@@ -96,12 +96,15 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 |---|---|---|
 | Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` | 404 |
 | Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
-| Sin sesión o sesión vencida | `AppError::SinSesion` | 401 |
-| Rol sin permiso (p. ej. un cliente escribiendo reales) | `AppError::SinPermiso` | 403 |
+| Sin sesión o sesión vencida: token de Clerk ausente o que no pasa la verificación (el motivo va a la traza, no a la respuesta) | `AppError::SinSesion` (`sin_sesion`) | 401 |
+| Sesión de Clerk válida sin vínculo, con usuario inactivo o sin rol efectivo | `AppError::SinAcceso` (`sin_acceso`) | 403 |
+| `admin` o `monitorista` sin segundo factor en la sesión | `AppError::DobleFactorRequerido` (`doble_factor_requerido`) | 403 |
+| Rol sin permiso (p. ej. un cliente en una ruta de monitoreo, o escribiendo reales) | `AppError::SinPermiso` (`sin_permiso`) | 403 |
+| No se pueden verificar tokens: JWKS de Clerk inalcanzable y sin llaves de menos de 24 h | `AppError::AutenticacionNoDisponible` (`autenticacion_no_disponible`) | 503 |
 | Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
 | PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
-| Error interno | `AppError::Interno` (se reporta a Sentry; el mensaje no trae detalles) | 500 |
+| Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
 Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.
 

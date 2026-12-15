@@ -248,3 +248,42 @@ la compara con esa estructura cargada en `mariadb:12.3.4`, y las diferencias con
   recrea con `RESTRICT`, como en producción.
 - **No se copian** los índices no únicos de producción (por ejemplo,
   `idx_despachos_created_by`); no cambian lo que el importador acepta.
+
+## 0004_auth_roles.sql
+
+Roles de PostgreSQL, RLS por cliente y lo que necesita la autenticación con
+Clerk (`migracion-auth-roles`). Diseño en `specs/migracion-auth-roles/design.md`.
+
+- **Roles `tracker_app` y `tracker_importador` (R14)**, sin `LOGIN`. Son del
+  servidor, no de la base: se crean una sola vez aunque las migraciones se
+  apliquen en varias bases a la vez (las pruebas lo hacen). El rol que migra,
+  dueño de las tablas y el mismo que importa, es miembro de los dos.
+- **Permisos de `tracker_app` (R14):** solo `SELECT`, y solo en las 26 tablas
+  de R16 y en `numeros_emergencia_estado`; en `usuarios`, todas las columnas
+  menos `password_hash`. Las escrituras, con sus políticas `WITH CHECK`, llegan
+  con cada feature que escribe. La API entra a ese rol con
+  `SET LOCAL ROLE tracker_app` y fija `tracker.usuario_id` en cada transacción
+  de una ruta con sesión (R15, `api/src/db/sesion.rs`).
+- **Rol efectivo (R8):** el enum `rol_usuario` (`admin`, `monitorista`,
+  `cliente_editor`, `cliente_lector`); `vinculos_clerk` (usuario de Clerk →
+  `usuarios.id`, con el correo enviado, la huella del hash y si está baneado,
+  que mantiene `tracker-api clerk`); `decisiones_rol` (la decisión humana de
+  `tracker-api accesos asignar`, con el rol legacy del momento: si cambia en
+  MariaDB, deja de valer); y la vista `accesos_efectivos`, la única que aplica
+  las reglas de R8. Las dos tablas no están en el catálogo del importador ni
+  tienen FK hacia `usuarios`: el modo completo hace `TRUNCATE` de `usuarios`, y
+  así sobreviven.
+- **Funciones `SECURITY DEFINER`** que leen el rol efectivo para las políticas y
+  para el extractor de la API (`tracker_acceso_por_clerk`).
+- **RLS (R16, R17)** en las 26 tablas, con una política de lectura para
+  `tracker_app`: monitoreo ve todo; un rol cliente, lo de sus clientes activos;
+  sin usuario o sin rol efectivo, nada. Sin `FORCE`: el dueño de las tablas
+  (quien migra e importa) no pasa por RLS. Una tabla nueva con cliente o
+  legible por `tracker_app` sin política hace fallar la prueba de R16.
+- **`tocar_updated_at()` (R18):** `tracker.importando` solo la puede usar un rol
+  miembro de `tracker_importador`; otra sesión que la fija recibe `42501`.
+  Cierra el riesgo aceptado en `0002_importador.sql`.
+
+Después de cambiar de rama a una que trae esta migración, recrea la base de
+desarrollo (`docker compose -f compose.dev.yml down -v` y `up -d --wait db
+legacy-db`).
