@@ -102,7 +102,7 @@
   {
     "id": 6,
     "name": "sistema-de-diseno",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P1",
     "description": "Tokens de docs/visual-direction.md en web/src/styles/tokens.css (sin la paleta por defecto de Tailwind) y componentes base en web/src/lib/ui/.",
     "acceptance_criteria": [
