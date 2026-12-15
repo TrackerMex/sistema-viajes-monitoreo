@@ -1,0 +1,11 @@
+/*
+ * Tokens de docs/visual-direction.md §3, dentro del @theme de Tailwind 4. Es el
+ * único lugar donde se escriben valores; el reviewer lo excluye al buscar
+ * valores sueltos. La feature sistema-de-diseno lo completa (color, Inter,
+ * espaciado, radios, movimiento y el reinicio de los valores por defecto).
+ */
+@theme {
+  /* Título de página: 40px, peso 400 (sin negrita, §9), tracking −0.02em. */
+  --text-titulo-pagina: 2.5rem;
+  --text-titulo-pagina--letter-spacing: -0.02em;
+}

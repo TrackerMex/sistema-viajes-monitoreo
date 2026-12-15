@@ -1,2 +1,3 @@
-/* Los tokens de docs/visual-direction.md llegan en @theme con sistema-de-diseno. */
+/* Los tokens de docs/visual-direction.md viven en styles/tokens.css (@theme). */
 @import "tailwindcss";
+@import "./styles/tokens.css";

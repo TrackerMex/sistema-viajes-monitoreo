@@ -10,7 +10,7 @@ function DobleFactor() {
   const { auth } = Route.useRouteContext();
   return (
     <main className="mx-auto max-w-prose p-6">
-      <h1 className="text-2xl font-semibold">Activa el doble factor</h1>
+      <h1 className="text-titulo-pagina font-normal">Activa el doble factor</h1>
       <p className="mt-2">
         Tu rol ve los viajes de todos los clientes, así que tu cuenta pide un segundo paso al
         iniciar sesión. Actívalo, cierra sesión y vuelve a entrar.

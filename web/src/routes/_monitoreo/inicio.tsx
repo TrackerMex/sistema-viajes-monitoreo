@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_monitoreo/inicio")({
 function Inicio() {
   return (
     <main className="p-6">
-      <h1 className="text-2xl font-semibold">Inicio</h1>
+      <h1 className="text-titulo-pagina font-normal">Inicio</h1>
       <p>En preparación.</p>
     </main>
   );

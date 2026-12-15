@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_cliente/mis-viajes")({
 function MisViajes() {
   return (
     <main className="p-6">
-      <h1 className="text-2xl font-semibold">Mis viajes</h1>
+      <h1 className="text-titulo-pagina font-normal">Mis viajes</h1>
       <p>En preparación.</p>
     </main>
   );
