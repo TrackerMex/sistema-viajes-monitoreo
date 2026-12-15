@@ -15,6 +15,15 @@ export interface Sesion {
   clientes: { id: number; nombre: string }[];
 }
 
+export function esDeMonitoreo(rol: Rol): boolean {
+  return rol === "admin" || rol === "monitorista";
+}
+
+/** La primera pantalla de cada rol (R28). */
+export function inicioDe(rol: Rol): "/inicio" | "/mis-viajes" {
+  return esDeMonitoreo(rol) ? "/inicio" : "/mis-viajes";
+}
+
 export function consultaDeSesion(api: ClienteApi) {
   return queryOptions({
     queryKey: ["sesion"],
