@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClienteRouteImport } from './routes/_cliente'
 import { Route as MonitoreoRouteImport } from './routes/_monitoreo'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
 
@@ -34,6 +35,11 @@ const EntrarRoute = EntrarRouteImport.update({
   path: '/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SinAccesoRoute = SinAccesoRouteImport.update({
+  id: '/sin-acceso',
+  path: '/sin-acceso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
   id: '/mis-viajes',
   path: '/mis-viajes',
@@ -48,12 +54,14 @@ const MonitoreoInicioRoute = MonitoreoInicioRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/inicio': typeof MonitoreoInicioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/inicio': typeof MonitoreoInicioRoute
 }
@@ -63,20 +71,22 @@ export interface FileRoutesById {
   '/_cliente': typeof ClienteRouteWithChildren
   '/_monitoreo': typeof MonitoreoRouteWithChildren
   '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/entrar' | '/mis-viajes' | '/inicio'
+  fullPaths: '/' | '/entrar' | '/sin-acceso' | '/mis-viajes' | '/inicio'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/entrar' | '/mis-viajes' | '/inicio'
+  to: '/' | '/entrar' | '/sin-acceso' | '/mis-viajes' | '/inicio'
   id:
     | '__root__'
     | '/'
     | '/_cliente'
     | '/_monitoreo'
     | '/entrar'
+    | '/sin-acceso'
     | '/_cliente/mis-viajes'
     | '/_monitoreo/inicio'
   fileRoutesById: FileRoutesById
@@ -86,6 +96,7 @@ export interface RootRouteChildren {
   ClienteRoute: typeof ClienteRouteWithChildren
   MonitoreoRoute: typeof MonitoreoRouteWithChildren
   EntrarRoute: typeof EntrarRoute
+  SinAccesoRoute: typeof SinAccesoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +127,13 @@ declare module '@tanstack/react-router' {
       path: '/entrar'
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sin-acceso': {
+      id: '/sin-acceso'
+      path: '/sin-acceso'
+      fullPath: '/sin-acceso'
+      preLoaderRoute: typeof SinAccesoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_cliente/mis-viajes': {
@@ -163,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClienteRoute: ClienteRouteWithChildren,
   MonitoreoRoute: MonitoreoRouteWithChildren,
   EntrarRoute: EntrarRoute,
+  SinAccesoRoute: SinAccesoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -35,7 +35,8 @@ export function consultaDeSesion(api: ClienteApi) {
 
 /**
  * Para el `beforeLoad` de las rutas con sesión: la sesión de la caché o de la
- * API. Un 401 ya cerró la sesión (cliente de la API): lleva a /entrar.
+ * API. Un 401 ya cerró la sesión (cliente de la API): lleva a /entrar. Un 403
+ * `sin_acceso` lleva a /sin-acceso (R30).
  */
 export async function cargarSesion(context: {
   queryClient: QueryClient;
@@ -46,6 +47,9 @@ export async function cargarSesion(context: {
   } catch (error) {
     if (error instanceof ErrorDeApi && error.estado === 401) {
       throw redirect({ to: "/entrar", search: { aviso: "sesion_vencida" }, replace: true });
+    }
+    if (error instanceof ErrorDeApi && error.estado === 403 && error.codigo === "sin_acceso") {
+      throw redirect({ to: "/sin-acceso", replace: true });
     }
     throw error;
   }
