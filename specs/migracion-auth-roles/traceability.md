@@ -9,10 +9,10 @@ tags: [harness, spec]
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
 | R1 | pendiente | pendiente |
-| R2 | pendiente | pendiente |
-| R3 | pendiente | pendiente |
-| R4 | pendiente | pendiente |
-| R5 | pendiente | pendiente |
+| R2 | `api/tests/auth_token.rs::r2_todo_token_que_no_cumple_recibe_401_con_el_motivo_en_la_traza_y_sin_el_token`, `::r2_un_token_valido_pasa_con_bearer_sin_importar_mayusculas`, `::r2_el_verificador_entrega_sub_sid_y_el_segundo_factor` | `93fb3a3` feat(migracion-auth-roles): verificador del token de Clerk con JWKS en caché (R2,R3,R4) |
+| R3 | `api/tests/auth_token.rs::r3_cincuenta_peticiones_piden_el_jwks_una_vez_y_otra_a_los_61_minutos`, `::r3_cien_kid_desconocidos_en_un_minuto_piden_el_jwks_como_mucho_una_vez_mas`, `::r3_si_clerk_rota_sus_llaves_el_token_nuevo_se_acepta`, `::r3_del_jwks_solo_usa_llaves_rsa_de_firma_rs256_con_kid` | `93fb3a3` feat(migracion-auth-roles): verificador del token de Clerk con JWKS en caché (R2,R3,R4) |
+| R4 | `api/tests/auth_token.rs::r4_sin_llaves_y_con_el_jwks_fallando_responde_503_nunca_401`, `::r4_si_el_jwks_no_responde_en_3_segundos_se_rinde`, `::r4_con_llaves_de_menos_de_24_horas_sigue_verificando_y_avisa`, `::r4_tras_una_falla_no_insiste_en_cada_peticion`, `::r4_la_salud_no_pide_sesion_ni_depende_de_clerk` | `93fb3a3` feat(migracion-auth-roles): verificador del token de Clerk con JWKS en caché (R2,R3,R4) |
+| R5 | `api/tests/auth_token.rs::r5_sin_las_variables_de_clerk_el_servidor_no_arranca_y_las_nombra`, `::r5_un_valor_que_no_sirve_nombra_la_variable_sin_repetir_el_valor`, `::r5_clerk_issuer_acepta_https_y_http_solo_en_local_y_quita_la_barra_final`, `::r5_las_partes_autorizadas_son_origenes_separados_por_comas`, `::r5_el_servidor_no_lee_clerk_secret_key` | `f8416bd` feat(migracion-auth-roles): CLERK_ISSUER y CLERK_AUTHORIZED_PARTIES obligatorias y validadas (R5) |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
 | R8 | `api/tests/accesos_cli.rs::r8_el_rol_efectivo_sigue_las_tres_reglas_en_orden`, `::r8_rls_y_la_busqueda_por_clerk_usan_el_mismo_rol_efectivo` | `2dfde41` feat(migracion-auth-roles): rol efectivo en la vista accesos_efectivos, vínculos y decisiones (R8) |

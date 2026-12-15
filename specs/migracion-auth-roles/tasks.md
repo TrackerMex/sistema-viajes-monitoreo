@@ -36,27 +36,27 @@ tags: [harness, spec]
 
 ## R2 — Todo token que no cumple las condiciones recibe 401 `sin_sesion`, con el motivo en la traza y sin el token
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — JWKS en caché: una petición a la vez, 1 h de vida y una más por minuto ante un `kid` desconocido
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — JWKS que falla: llaves de menos de 24 h, o 503 `autenticacion_no_disponible`
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — El servidor no arranca sin `CLERK_ISSUER` y `CLERK_AUTHORIZED_PARTIES` válidas
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — Sin vínculo, sin usuario, inactivo o sin rol efectivo: 403 `sin_acceso`
 
