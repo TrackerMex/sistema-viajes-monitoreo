@@ -81,6 +81,7 @@ function ConSesion({ router, queryClient, recargar }: PropsDeConSesion) {
         alPerderLaSesion: () => cerrar("sesion_vencida"),
       }),
       cerrarSesion: () => cerrar(),
+      abrirMiCuenta: () => clerk.openUserProfile(),
       abrirSeguridad: () => clerk.openUserProfile({ __experimental_startPath: "/security" }),
     };
   }, [isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);

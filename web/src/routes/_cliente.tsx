@@ -1,10 +1,20 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { ErrorDeRuta, exigirGrupo } from "../lib/auth/guardas";
+import { MarcoDeUsuario } from "../lib/auth/marco";
 
 // Layout de las rutas de los clientes (cliente_editor y cliente_lector).
 export const Route = createFileRoute("/_cliente")({
   beforeLoad: ({ context }) => exigirGrupo(context, "cliente"),
-  component: Outlet,
+  component: Layout,
   errorComponent: ErrorDeRuta,
 });
+
+function Layout() {
+  const { sesion, auth } = Route.useRouteContext();
+  return (
+    <MarcoDeUsuario nombre={sesion.nombre} auth={auth}>
+      <Outlet />
+    </MarcoDeUsuario>
+  );
+}
