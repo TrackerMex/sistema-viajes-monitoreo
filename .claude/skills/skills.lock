@@ -20,3 +20,4 @@ rust-async-patterns	https://github.com/wshobson/agents	31c8c6b062bfdd68486c5af07
 vitest	https://github.com/antfu/skills	4d26183aa3b91563455ad335ddaecd110711b59c	skills/vitest	d81a33310e6698aea2daf008aa8a0631142d449aeaad45d9dd88ab75fab1412c
 docker-build-strategies	https://github.com/docker/skills	8dda0341f9789928a2bc94d76b5fa822500ad830	skills/docker-build-strategies	637c399024b6cc9a65ff3d0239e26c40318d7d295586fab81d1483494fa4951f
 github-actions-hardening	https://github.com/github/awesome-copilot	661f6a79af554bc8dde726805b757a35b3a6224a	skills/github-actions-hardening	2a9503a5a13f035a7dd047f030f6cdb44d182e90ab71bac290b14a7b733935fd
+shadcn	https://github.com/shadcn-ui/ui	e6e247e855b0a72d056db5645541a39399ddf6da	skills/shadcn	dba6a7f573474c1d424e74d3b68473219850ab786c58b1a639982cbfd767923d

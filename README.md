@@ -18,7 +18,7 @@ qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
 | `specs/<feature>/`                                             | Requisitos EARS, diseño, tareas y trazabilidad de cada feature                                                                         |
 | `docs/product.md`, `docs/stack.md`, `docs/visual-direction.md` | Producto, decisión de stack y plan de migración, dirección visual (requieren aprobación humana)                                        |
 | `docs/PLAN.md`, `docs/DISENO.md`, `docs/PROMPTS.md`            | Plan del equipo, detalle de componentes visuales y prompts por fase                                                                    |
-| `docs/referencia/`                                             | Capturas del video de referencia y prototipo (`.dc.html`)                                                                              |
+| `docs/referencia/`                                             | Prototipo navegable (`prototipo/TrackerMex-Prototipo.html`) y capturas de cada pantalla                                                |
 | `legacy/bitacora`, `legacy/planificador`                       | Los repos PHP como submódulos de solo lectura                                                                                          |
 
 ## Dónde nos quedamos
@@ -26,33 +26,38 @@ qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
 Estados: ✅ terminada · 📝 spec aprobada, lista para implementar · ⏳ pendiente (falta escribir su spec).
 El orden de la tabla es el orden de trabajo (`docs/stack.md` §6).
 
-| #   | Feature                         | Qué es                                                                                  | Estado                                  |
-| --- | ------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------- |
-| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI | ✅                                      |
-| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla          | ✅                                      |
-| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar        | ✅                                      |
-| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                 | ✅                                      |
-| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                   | ✅                                      |
-| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP          | 📝 **siguiente**                        |
-| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web                                                     | 📝 **siguiente** (en paralelo con la 5) |
-| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                          | ⏳                                      |
-| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                | ⏳                                      |
-| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                      | ⏳                                      |
-| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                          | ⏳                                      |
-| 11  | `migracion-convivencia-lectura` | La app nueva en producción en solo lectura, sincronizada desde MariaDB                  | ⏳                                      |
-| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                     | 📝                                      |
-| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                     | ⏳                                      |
-| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                       | 📝                                      |
-| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                       | ⏳                                      |
-| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                          | ⏳                                      |
-| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura               | ⏳                                      |
-| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                   | ⏳                                      |
-| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                               | ⏳                                      |
-| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                             | ⏳                                      |
-| 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                      | ⏳                                      |
+| #   | Feature                         | Qué es                                                                                     | Estado                                  |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
+| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI    | ✅                                      |
+| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla             | ✅                                      |
+| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar           | ✅                                      |
+| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                    | ✅                                      |
+| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                      | ✅                                      |
+| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP             | 📝 **siguiente**                        |
+| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo | 📝 **siguiente** (en paralelo con la 5) |
+| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                             | ⏳                                      |
+| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                   | ⏳                                      |
+| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                         | ⏳                                      |
+| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ⏳                                      |
+| 11  | `migracion-convivencia-lectura` | La app nueva en producción en solo lectura, sincronizada desde MariaDB                     | ⏳                                      |
+| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | 📝                                      |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | ⏳                                      |
+| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | 📝                                      |
+| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                          | ⏳                                      |
+| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                             | ⏳                                      |
+| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura                  | ⏳                                      |
+| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                      | ⏳                                      |
+| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                  | ⏳                                      |
+| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                                | ⏳                                      |
+| 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                         | ⏳                                      |
 
 **Lo que sigue:** implementar la 5 (API) y la 6 (web) en paralelo, cada una en su rama. Después,
 escribir las specs de las pantallas 7–10.
+
+**Cómo se verá:** el prototipo navegable está en `docs/referencia/prototipo/TrackerMex-Prototipo.html`
+(ábrelo con doble clic) y hay una captura por pantalla en `docs/referencia/capturas/`. Los
+componentes salen de [shadcn/ui](https://ui.shadcn.com), con los colores y reglas de
+`docs/visual-direction.md`.
 
 **Pendientes del equipo** (no son código; detalle en [`STATUS.md`](STATUS.md)):
 
@@ -62,6 +67,8 @@ escribir las specs de las pantallas 7–10.
 - Asignar su rol nuevo a las cuentas pendientes (`tracker-api accesos lista --pendientes`).
 - Las 7 fallas de seguridad del PHP en producción (`docs/security.md`): la app nueva las
   resuelve por diseño, pero el PHP sigue expuesto hasta el corte.
+- Decisiones de negocio que sugiere el prototipo nuevo (se toman en la feature de cada una;
+  lista en `STATUS.md`).
 
 ## Para empezar
 

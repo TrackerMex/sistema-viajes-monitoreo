@@ -39,7 +39,7 @@ FORMAT_CMD="bash scripts/format --check"
 # legacy/ son los repos viejos (submódulos de solo lectura): nunca se formatean.
 # web/src/routeTree.gen.ts lo regenera el plugin de TanStack Router con su estilo.
 # db/dev/produccion/estructura.sql lo genera scripts/estructura-produccion: no se edita a mano.
-FORMAT_EXCLUDE="legacy/* web/src/routeTree.gen.ts db/dev/produccion/estructura.sql"
+FORMAT_EXCLUDE="legacy/* docs/referencia/* web/src/routeTree.gen.ts db/dev/produccion/estructura.sql"
 
 # Mapas del proyecto (skill docs-project-maps). Opcional: si no se definen,
 # scripts/project-maps usa estos valores. Cambiar GRAPH_BUILD_CMD para incluir

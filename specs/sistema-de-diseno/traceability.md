@@ -6,6 +6,8 @@ tags: [harness, spec]
 
 # Trazabilidad — [[sistema-de-diseno]]
 
+> Revisada el 2026-12-15: prototipo nuevo y shadcn/ui (R37–R43 nuevos).
+
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
 | R1 | pendiente | pendiente |
@@ -44,6 +46,13 @@ tags: [harness, spec]
 | R34 | pendiente | pendiente |
 | R35 | pendiente | pendiente |
 | R36 | pendiente | pendiente |
+| R37 | pendiente | pendiente |
+| R38 | pendiente | pendiente |
+| R39 | pendiente | pendiente |
+| R40 | pendiente | pendiente |
+| R41 | pendiente | pendiente |
+| R42 | pendiente | pendiente |
+| R43 | pendiente | pendiente |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(sistema-de-diseno): <desc> (R1,R2)`.

@@ -76,7 +76,7 @@ aquí, no se duplica.
 | `docs/PLAN.md` | Plan del equipo: diagnóstico de los dos repos, recomendación, fases, mapa, motor de reglas y seguridad | Para entender por qué existe cada feature |
 | `docs/DISENO.md` | Detalle de cada componente del sistema visual «centro de control claro» (los tokens están en `docs/visual-direction.md`) | Antes de una pantalla |
 | `docs/PROMPTS.md` | Prompts por fase que escribió el equipo; contexto para `spec_author` | Al escribir la spec de una fase |
-| `docs/referencia/video/`, `docs/referencia/prototipo/` | Capturas del video de referencia y prototipo (`.dc.html`: referencia visual, no código a copiar) | Antes de una pantalla |
+| `docs/referencia/` | Prototipo navegable adoptado el 2026-12-15 (`prototipo/`) y una captura por pantalla y diálogo (`capturas/`); su `README.md` dice qué captura mirar en cada feature. Referencia visual, no código a copiar | Antes de una pantalla |
 | `legacy/bitacora`, `legacy/planificador` | Los dos repos PHP como submódulos de **solo lectura** | Antes de portar un endpoint: leer su versión PHP |
 | `docs/api-legacy.md` | Inventario de cada archivo y endpoint PHP: entrada, tablas, respuesta, roles, filtro por cliente, marcas de seguridad y feature que lo porta | Antes de portar un endpoint, y para decidir retiros en `migracion-corte` |
 | `api/tests/fixtures/paridad/` | Fotografías de las respuestas del PHP (`casos.json`, `escenario.sql` y una carpeta por endpoint), grabadas con `scripts/grabar-fixtures` | Al escribir la prueba de paridad de una lectura (`docs/verification.md`, «Paridad con PHP») |
@@ -260,7 +260,7 @@ Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · prod
 | Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 12.3 legacy solo como origen del importador hasta `migracion-limpieza` |
 | Autenticación | Clerk plan Pro (decisiones del 2026-12-14/15): `@clerk/react` en la web, doble factor obligatorio para monitoreo; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
 | Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas); sesión de Clerk: el token solo en `Authorization: Bearer`, verificado con el JWKS en caché (sin cookie propia ni CSRF); contraseñas en Clerk (los bcrypt del PHP se importan con `tracker-api clerk`); RLS por cliente con `SET LOCAL ROLE tracker_app` en cada petición con sesión |
-| Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, TanStack Table y Form + Zod |
+| Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, componentes de **shadcn/ui** tematizados con esos tokens (decisión del humano del 2026-12-15; CLI fijado, `pnpm exec shadcn` desde `web/`, solo el registro oficial; skill `shadcn`), TanStack Table y Form + Zod |
 | Mapa | MapLibre GL JS + tiles de OpenFreeMap (sin API key); marcadores fuera del estado de React |
 | Tiempo real | Server-Sent Events desde Axum; invalidan queries de TanStack Query |
 | Contrato | OpenAPI generado en Rust (utoipa) → tipos TypeScript (openapi-typescript + openapi-fetch) |
@@ -287,7 +287,7 @@ web/                 React + Vite
   src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$folio, incidencias, kpis, informes, importar, papelera, admin
   src/routes/_cliente/     mis-viajes, planificar, unidades, contactos, informes
   src/routes/s.$token.tsx  enlace público de seguimiento
-  src/lib/ui/        componentes del sistema visual
+  src/lib/ui/        componentes del sistema visual: los de shadcn/ui (código del proyecto, generado con su CLI) y los del dominio
   src/lib/api/       tipos generados y cliente
   src/lib/auth/      Clerk, cliente de /api/v2 con el token, sesión (GET /api/v2/auth/yo) y guardas
   src/routes/entrar.tsx, sin-acceso.tsx, doble-factor.tsx   inicio de sesión de Clerk y sus avisos
@@ -343,5 +343,5 @@ Detalle en `docs/conventions.md`. Lo esencial:
 - El trabajo de código sigue el ciclo SDD de §3: una feature de `feature_list.json` a la vez, con spec aprobada por un humano. La aprobación de la spec es la aprobación del plan.
 - Para cambios fuera de una feature (docs, harness, configuración) que toquen más de un archivo, usa plan mode y espera aprobación.
 - Una feature por rama (`feat/<feature>`) y por PR. Al cerrar la última feature de una fase, márcala en `docs/PLAN.md`.
-- Para pantallas, mira la captura en `docs/referencia/video/` y el prototipo en `docs/referencia/prototipo/` (son `.dc.html`: HTML con estilos en línea; úsalos como referencia visual, no como código a copiar).
+- Para pantallas, mira la captura en `docs/referencia/capturas/` (la tabla de `docs/referencia/README.md` dice cuál toca a cada feature) y el prototipo en `docs/referencia/prototipo/` (HTML y JavaScript sin framework con datos simulados: referencia visual, no código a copiar). Si el prototipo y `docs/visual-direction.md` no coinciden, manda `docs/visual-direction.md`.
 - Si encuentras una decisión que no está aquí, pregunta y luego agrégala a esta sección (o al documento de `docs/` que corresponda).

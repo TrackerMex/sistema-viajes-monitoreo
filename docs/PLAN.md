@@ -1,7 +1,7 @@
 # Plan: unir Bitácora + Planificador con el estilo del video
 
 Estado: propuesta · diciembre 2026
-Prototipo navegable: canvas «Tracker — prototipo unificado» (claude.ai). Las pantallas también están en `docs/referencia/prototipo/`.
+Prototipo navegable: `docs/referencia/prototipo/TrackerMex-Prototipo.html` (adoptado el 2026-12-15; reemplaza al canvas «Tracker — prototipo unificado»). Capturas de cada pantalla en `docs/referencia/capturas/`.
 
 > **Actualizado el 2026-12-11.** Dos decisiones del equipo cambian este plan, y
 > la versión vigente de cada una está en `docs/stack.md`:
@@ -187,7 +187,7 @@ Las decisiones operativas salen de reglas claras y auditables, no de un modelo:
 1. ✅ Repo creado con el kit, los dos repos viejos en `legacy/` como submódulos y el harness SDD aplicado (2026-12-11).
 2. Trabajen **una feature por rama**, en el orden de `feature_list.json`. El harness hace el ciclo: Claude (rol `leader`) pide la spec a `spec_author`, ustedes la aprueban marcando la casilla en `specs/<feature>/requirements.md`, y luego `implementer` y `reviewer` la cierran. Los prompts de `docs/PROMPTS.md` sirven como contexto de cada spec.
 3. Pidan **pruebas primero**: paridad contra PHP y aislamiento por cliente (`docs/verification.md`).
-4. Para pantallas, denle la imagen y el prototipo: «mira `docs/referencia/video/02-despacho.jpg` y `docs/referencia/prototipo/Despacho.dc.html`».
+4. Para pantallas, denle la imagen y el prototipo: «mira `docs/referencia/capturas/02-despacho.webp` y el prototipo en `docs/referencia/prototipo/`».
 5. Si quieren avanzar en paralelo (por ejemplo API y pantallas), usen sesiones en worktrees separados (`claude --worktree nombre`) para que no choquen. El harness permite solo una feature `in_progress` por árbol de trabajo.
 6. Cuando tomen una decisión nueva, pidan a Claude Code que la agregue a `AGENTS.md` §9 o al documento de `docs/` que corresponda.
 

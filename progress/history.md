@@ -101,3 +101,12 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
 - **Publicación:** remoto `TrackerMex/sistema-viajes-monitoreo` (público). Antes de subir: gitleaks 8.30.1 limpio en toda la historia; correos solo de prueba. El humano aceptó publicar el detalle de las fallas del PHP (riesgo aceptado en `docs/security.md`, revisar 2027-01-15).
 - **Estado final:** 5/22 done; 5, 6, 12 y 14 en `spec_ready`.
 
+
+## Sesión 2026-12-15 (noche) — prototipo nuevo y shadcn/ui
+
+- **Prototipo nuevo:** el humano trajo un prototipo mejorado con ChatGPT. Reemplaza a los `.dc.html` y a las capturas del video en `docs/referencia/` (`prototipo/` y 18 capturas en `capturas/`, generadas con `scripts/capturas-prototipo`; guía en `docs/referencia/README.md`). La carpeta local del zip queda fuera de git (`.git/info/exclude`); `docs/referencia/*` fuera del formateo y del grafo.
+- **Explorer** (`progress/explorer_prototipo-nuevo.md`): la paleta casi no cambia (ΔE < 2.8) y lo nuevo es la estructura. El prototipo no cumple contraste, 44×44 ni estados con texto en varios puntos, trae retratos y una foto sin procedencia, y sugiere 8 decisiones de negocio (listadas en STATUS.md, se preguntan en su feature).
+- **Decisiones del humano:** avatares con iniciales, imagen del tracto (generada con ChatGPT), logo y nombre «TrackerMex», shadcn/ui para los componentes, y la skill `shadcn` con parche.
+- **Skill `shadcn`:** `shadcn-ui/ui@e6e247e`, MIT. En skills.sh tiene Socket `fail` y Snyk `warn` por la directiva que corre `npx shadcn@latest` al cargarse y por `allowed-tools`. Se instaló con `skills-lock` y un parche local que quita las dos y fija `pnpm exec shadcn`, solo el registro oficial y sin `mcp init` (`relock`, motivo en el catálogo).
+- **Documentos:** `docs/stack.md` §5 (fila «Componentes de interfaz»), `AGENTS.md` §9.2/§9.3, `docs/architecture.md`, `docs/conventions.md` (`lib/ui/shadcn/` con nombres del CLI). spec_author reescribió `docs/visual-direction.md` (mismos valores, sin `fondo-app`/`marco`/`chip`/`*-punto`, alias de shadcn, sombra `flotante`), `docs/DISENO.md` y la spec de `sistema-de-diseno` (R1–R43, Base UI con estilo `maia`). El leader la aprobó por delegación (solo decisiones técnicas sobre las del humano).
+- **Estado final:** 5/22 done; 5, 6, 12 y 14 en `spec_ready`. Siguiente: implementar 5 y 6 en paralelo.

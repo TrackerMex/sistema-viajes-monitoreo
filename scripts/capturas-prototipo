@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Regenera las capturas de docs/referencia/capturas/ a partir del prototipo
+# autónomo (docs/referencia/prototipo/TrackerMex-Prototipo.html).
+#
+# Usa chrome-headless-shell de la caché de Playwright
+# (~/.cache/ms-playwright/chromium_headless_shell-*) y Python 3 con Pillow para
+# recortar y guardar en WebP. Si no hay Pillow, deja PNG.
+#
+# Uso: bash scripts/capturas-prototipo [--help]
+set -euo pipefail
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+HTML="$RAIZ/docs/referencia/prototipo/TrackerMex-Prototipo.html"
+OUT="$RAIZ/docs/referencia/capturas"
+B="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | tail -1 || true)"
+if [[ -z "$B" ]]; then
+  echo "Falta chrome-headless-shell: instálalo con 'pnpm dlx playwright install chromium-headless-shell'." >&2
+  exit 1
+fi
+CON_PIL=1
+python3 -I -c 'import PIL' 2>/dev/null || CON_PIL=0
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/capturas.XXXX")"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$OUT"
+
+# shot <nombre> <ancho,alto> <ruta-hash> [javascript que corre tras cargar]
+shot() {
+  local nombre="$1" ventana="$2" hash="$3" extra="${4:-}"
+  local pagina="$WORK/$nombre.html"
+  python3 -I - "$HTML" "$pagina" "$extra" <<'PY'
+import sys
+src, dst, extra = sys.argv[1], sys.argv[2], sys.argv[3]
+html = open(src, encoding="utf-8").read()
+if extra:
+    inj = ('<script>window.addEventListener("load",()=>setTimeout(()=>{'
+           + extra + '},400))</script>\n</body>')
+    i = html.rfind("</body>")
+    html = html[:i] + inj + html[i + len("</body>"):]
+open(dst, "w", encoding="utf-8").write(html)
+PY
+  HOME="$WORK" XDG_CONFIG_HOME="$WORK/cfg" timeout 90 "$B" --no-sandbox --disable-gpu \
+    --disable-crash-reporter --hide-scrollbars --force-prefers-reduced-motion \
+    --window-size="$ventana" --virtual-time-budget=6000 \
+    --screenshot="$WORK/$nombre.png" "file://$pagina#$hash" >/dev/null 2>&1
+  if [[ "$CON_PIL" == 1 ]]; then
+    python3 -I - "$WORK/$nombre.png" "$OUT/$nombre.webp" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+px = im.load()
+w, h = im.size
+fin = h
+for y in range(h - 1, 0, -1):
+    if any(px[x, y] != (255, 255, 255) for x in range(90, w, 7)):
+        fin = min(h, y + 24)
+        break
+im.crop((0, 0, w, fin)).save(sys.argv[2], "WEBP", quality=84, method=6)
+PY
+  else
+    cp "$WORK/$nombre.png" "$OUT/$nombre.png"
+  fi
+  echo "ok $nombre"
+}
+
+T=TN-48291
+LIMPIA_ENLACE="for(const el of dlg.querySelectorAll('*')){if(!el.children.length&&el.textContent.startsWith('file://'))el.textContent='https://tracker.example/s/'+el.textContent.split('#s/')[1]}"
+shot 01-inicio 1440,1100 "inicio/$T/todos"
+shot 02-despacho 1440,1100 "despacho/$T/todos"
+shot 03-propuesta-motor-reglas 1440,1000 "inicio/$T/todos" "review('$T')"
+shot 04-seguimiento-en-vivo 1440,1000 "mapa/$T/todos"
+shot 05-seguimiento-panel-unidad 1440,1000 "mapa/$T/todos" "document.querySelector('[data-do=\"track:$T\"]')?.click()"
+shot 06-viajes 1440,1000 "viajes/$T/todos"
+shot 07-detalle-viaje 1440,1100 "viaje/$T/todos"
+shot 08-compartir-seguimiento 1440,1000 "viaje/$T/todos" "share(trip('$T'));setTimeout(()=>{$LIMPIA_ENLACE},200)"
+shot 09-registrar-incidencia 1440,1000 "viaje/$T/todos" "editRecord('issue','$T')"
+shot 10-incidencias 1440,1000 "incidencias/$T/activos"
+shot 11-bitacora 1440,1000 "bitacora/$T/todos"
+shot 12-notificaciones 1440,1000 "inicio/$T/todos" "document.querySelector('[data-do=\"alerts\"]')?.click()"
+shot 13-cliente-mis-viajes 1440,1300 "cliente/$T/todos"
+shot 14-cliente-planificar 1440,1200 "planificar/$T/todos/cliente"
+shot 15-enlace-publico 1440,1500 "inicio/$T/todos" "db.links.demo={id:'$T',until:Date.now()+864e5,days:1,who:true,map:true,schedule:true};location.hash='s/demo';readRoute()"
+shot 16-movil-inicio 390,1800 "inicio/$T/todos"
+shot 17-movil-detalle-viaje 390,1800 "viaje/$T/todos"
+shot 18-movil-cliente 390,1800 "cliente/$T/todos"

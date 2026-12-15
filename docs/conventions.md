@@ -61,7 +61,8 @@
 | Prueba de integración | `api/tests/<recurso>_<aspecto>.rs` | `tests/viajes_aislamiento.rs` |
 | Migración | `db/migrations/<NNNN>_<descripcion>.sql` | `0002_roles.sql` |
 | Ruta web | `web/src/routes/<layout>/<ruta>.tsx` | `_monitoreo/despacho.tsx` |
-| Componente | `web/src/lib/ui/<NombreEnPascal>.tsx` | `ui/LineaAvance.tsx` |
+| Componente | `web/src/lib/ui/<NombreEnPascal>.tsx` (propiedades en español; es lo único que importan las pantallas) | `ui/LineaAvance.tsx` |
+| Componente de shadcn/ui | `web/src/lib/ui/shadcn/<nombre-del-cli>.tsx`, con el nombre y las exportaciones que escribe `pnpm exec shadcn add` (para que `add` y `--diff` sigan funcionando). Solo lo importa `lib/ui/`; sus clases semánticas (`bg-primary`…) no salen de esa carpeta | `ui/shadcn/button.tsx` |
 | Prueba web | junto al archivo, `<archivo>.test.tsx` | `ui/LineaAvance.test.tsx` |
 | E2E | `web/e2e/<flujo>.spec.ts` | `e2e/planificar-viaje.spec.ts` |
 

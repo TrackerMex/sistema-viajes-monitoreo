@@ -19,7 +19,7 @@ tags: [harness, spec]
 | `GET /api/v2/viajes` | `GET bitacora:src/despachos/obtener_viajes.php` y `GET planificador:src/api/viajes.php?action=listar` | R5–R12 |
 | `GET /api/v2/viajes/{id}` | `GET planificador:src/api/viajes.php?action=obtener` | R13 |
 | `GET /api/v2/unidades?cliente=` | `GET planificador:src/api/viajes.php?action=unidades` | R14 |
-| `GET /api/v2/kpis/hoy` | nada: la fila de KPIs del prototipo (`Main.dc.html`). Sus conteos son el `resumen` de `obtener_viajes.php` | R15 |
+| `GET /api/v2/kpis/hoy` | nada: la fila de KPIs del prototipo (`docs/referencia/capturas/01-inicio.webp`). Sus conteos son el `resumen` de `obtener_viajes.php` | R15 |
 | `GET /api/v2/despachos` | `GET bitacora:src/despachos/obtener_despachos.php` | R16 |
 | `GET /api/v2/seguimiento` | `GET bitacora:src/seguimiento/obtener_seguimiento.php` | R17 |
 | `GET /api/v2/origen-destino` | `GET bitacora:src/origen_destino/obtener_origen_destino.php` | R18 |

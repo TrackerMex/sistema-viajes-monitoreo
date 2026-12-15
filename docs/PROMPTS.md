@@ -89,8 +89,8 @@ Expón OpenAPI con utoipa y genera web/src/lib/api/tipos.ts con openapi-typescri
 ## Fase 2 · `sistema-de-diseno` y pantallas (una feature por pantalla)
 
 ```
-Lee docs/visual-direction.md y docs/DISENO.md. Mira docs/referencia/video/01-inicio.jpg y
-docs/referencia/prototipo/Main.dc.html (HTML con estilos en línea: es referencia visual, no código a copiar).
+Lee docs/visual-direction.md y docs/DISENO.md. Mira docs/referencia/capturas/01-inicio.webp y 16-movil-inicio.webp, y el
+prototipo docs/referencia/prototipo/ (HTML y JS sin framework: es referencia visual, no código a copiar).
 Construye web/src/routes/_monitoreo/inicio.tsx con componentes reutilizables en web/src/lib/ui/: MenuLateral,
 BarraSuperior, FilaKpis, TarjetaViajeDestacado, LineaAvance, PanelReglas, LineaTiempoOperadores, MapaMini.
 - Usa solo los tokens de web/src/styles/tokens.css.
@@ -102,11 +102,13 @@ Al terminar toma capturas con Playwright a 1440 y 390 de ancho y compáralas con
 ```
 
 Repite cambiando la pantalla:
-- `pantalla-despacho` → `02-despacho.jpg`, `03-modal-aprobar.jpg`, `Despacho.dc.html` → `_monitoreo/despacho.tsx`
-- `pantalla-detalle-viaje` → `04-detalle-envio.jpg`, `05-compartir-seguimiento.jpg`, `Viaje.dc.html` → `_monitoreo/viajes.$folio.tsx`
-- Seguimiento en vivo (en `mapa-en-vivo`) → `06-seguimiento-en-vivo.jpg`, `07-panel-unidad.jpg`, `Seguimiento.dc.html` (MapLibre + OpenFreeMap)
-- `pantalla-mis-viajes` → `Cliente-Viajes.dc.html` → `_cliente/mis-viajes.tsx`
-- Planificar viaje (en `migracion-portal-cliente`) → `Cliente-Planificar.dc.html` → `_cliente/planificar.tsx`
+- `pantalla-despacho` → `02-despacho.webp`, `03-propuesta-motor-reglas.webp`, `06-viajes.webp` → `_monitoreo/despacho.tsx`
+- `pantalla-detalle-viaje` → `07-detalle-viaje.webp`, `17-movil-detalle-viaje.webp` → `_monitoreo/viajes.$folio.tsx`
+- Seguimiento en vivo (en `mapa-en-vivo`) → `04-seguimiento-en-vivo.webp`, `05-seguimiento-panel-unidad.webp` (MapLibre + OpenFreeMap)
+- `pantalla-mis-viajes` → `13-cliente-mis-viajes.webp`, `18-movil-cliente.webp` → `_cliente/mis-viajes.tsx`
+- Planificar viaje (en `migracion-portal-cliente`) → `14-cliente-planificar.webp` → `_cliente/planificar.tsx`
+
+La tabla completa de capturas por feature está en `docs/referencia/README.md`.
 
 ## Fase 2 · `migracion-convivencia-lectura`
 
@@ -136,7 +138,7 @@ Porta del Planificador: crear viaje con tramos, actualizar, duplicar, verificar_
 frecuentes), operadores, unidades y contactos.
 Valida en el servidor que los horarios de cada tramo estén en orden (salida de patio < cita de carga < salida de carga
 < descarga) y que la unidad no tenga otro viaje que se empalme.
-Pantalla Planificar viaje según docs/referencia/prototipo/Cliente-Planificar.dc.html, con validaciones en vivo
+Pantalla Planificar viaje según docs/referencia/capturas/14-cliente-planificar.webp, con validaciones en vivo
 (TanStack Form + Zod) y el resumen a la derecha.
 En la feature siguiente: importar programación desde Excel (calamine), informes PDF y KPIs.
 ```
@@ -170,7 +172,8 @@ POST /api/v2/viajes/{folio}/enlaces crea un enlace con token aleatorio de 32 byt
 programado vs. real, datos del operador: apagado por defecto).
 GET /s/{token} es una página pública sin login que muestra solo lo permitido. El enlace se puede revocar; tiene límite
 de peticiones y no expone IDs internos.
-UI: el modal «Compartir seguimiento» de docs/referencia/prototipo/Viaje.dc.html.
+UI: el diálogo «Compartir seguimiento» y la vista pública de docs/referencia/capturas/08-compartir-seguimiento.webp y
+15-enlace-publico.webp.
 ```
 
 ## Fase 5 · `mapa-en-vivo`

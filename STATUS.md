@@ -70,9 +70,26 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   traducido a PostgreSQL + 12 diferencias del Planificador, con paridad probada
   contra MariaDB) y `compose.dev.yml` con las dos bases. `./init.sh` completo en
   verde (53 pruebas de Rust, 5 de Vitest).
+- Diseño (decisiones del humano del 2026-12-15): se adoptó el **prototipo nuevo** hecho con
+  ChatGPT (`docs/referencia/`, con capturas de cada pantalla) por su estructura, con los
+  valores de color vigentes; **shadcn/ui** como base de los componentes (skill `shadcn`
+  instalada con parche: `.claude/stack-profile.md`); avatares con iniciales, imagen del
+  tractocamión y logo «TrackerMex» del prototipo. La spec de `sistema-de-diseno` se revisó
+  para construir sobre shadcn/ui.
 - Decisiones del 2026-12-11: web en React + Vite + TanStack (en vez de
   SvelteKit); PostgreSQL + PostGIS (en vez de la MariaDB compartida);
   convivencia de solo lectura y un corte único de escrituras.
+
+Decisiones de negocio que sugiere el prototipo nuevo (nadie las ha tomado; se preguntan en
+la spec de su feature, detalle en `progress/explorer_prototipo-nuevo.md` §6 y §9):
+- ¿Monitoreo puede planificar viajes («Nuevo viaje»)? (`migracion-portal-cliente`, `pantalla-inicio`)
+- ¿El cliente puede generar enlaces públicos («Compartir con mi equipo»)? (`enlace-publico-seguimiento`)
+- ¿Hay mensajería (avisar al cliente, escribir a monitoreo, mensaje al operador) y por qué canal? (`motor-reglas` o una feature nueva)
+- ¿Las incidencias tienen estado (Abierta, En seguimiento, Resuelta)? (`migracion-escritura-monitoreo`)
+- ¿Se agregan carretera, distancia y ventana de entrega al tramo? (`migracion-portal-cliente`)
+- ¿Se valida el empalme por operador y el orden entre tramos; un viaje puede cruzar días en Planificar? (`migracion-portal-cliente`)
+- ¿Entra el «desvío sugerido» (necesita tráfico y un motor de rutas)? (`motor-reglas`)
+- ¿Hay página de Bitácora global y notas manuales? (`migracion-escritura-monitoreo`)
 
 Pendientes fuera de este repo:
 - **Clerk:** crear la aplicación (plan Pro) con la «Configuración de Clerk» de `docs/security.md`, poner las variables en el entorno local (la clave secreta nunca en el chat ni en el repo) y correr `bash scripts/clerk-prueba-real` con un usuario. Confirmar que los 27 correos de producción son buzones reales. Revisar a mano foco y teclado en `/entrar`, `/sin-acceso` y `/doble-factor`.
@@ -88,6 +105,16 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-15 (noche)** — Prototipo nuevo y shadcn/ui. El humano trajo un prototipo
+mejorado con ChatGPT: reemplaza a los `.dc.html` y capturas del video en `docs/referencia/`
+(18 capturas generadas con `scripts/capturas-prototipo`). El explorer lo comparó con lo
+vigente (`progress/explorer_prototipo-nuevo.md`): se toma la estructura y se conservan
+los valores de los tokens; el prototipo no cumple contraste, 44×44 ni estados con texto en
+varios puntos y sugiere 8 decisiones de negocio (arriba). El humano pidió shadcn/ui: va en
+`docs/stack.md` §5 y la skill quedó instalada con parche (Socket `fail` y Snyk `warn` por
+correr `npx shadcn@latest` al cargarse). `docs/visual-direction.md`, `docs/DISENO.md` y la
+spec de `sistema-de-diseno` se reescribieron. Siguiente: implementar 5 y 6 en paralelo.
 
 **2026-12-15 (tarde)** — Specs en paralelo y publicación. El humano decidió hasta 2
 features en paralelo y la aprobación delegada de specs técnicas (AGENTS.md §3 y §4).

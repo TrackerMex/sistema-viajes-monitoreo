@@ -10,3 +10,5 @@ legacy/
 target/
 web/node_modules/
 web/dist/
+# tracker: el prototipo de referencia (HTML/JS de otra herramienta), no es código del proyecto
+docs/referencia/

@@ -3,7 +3,7 @@ status: approved      # proposed | approved
 exposure: internal    # public (indexable, se propone SEO) | internal | unknown
 fingerprint: 207586731  # salida de: bash scripts/detect-stack --fingerprint
 mode: migration       # normal | migration (stack destino de docs/stack.md)
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Perfil de stack y skills
@@ -25,6 +25,14 @@ updated: 2026-12-13
 > aplicar: ninguno. cargo-deny 0.22.3, gitleaks 8.30.1 y zizmor 1.33.1 corren en
 > el job de PR (`progress/impl_herramientas-seguridad.md`). archify: revisado,
 > 53/100, pospuesto por el humano. Huella recalculada con `api/` y `web/` ya creados.
+>
+> **shadcn (2026-12-15):** el humano pidió en el chat agregar la skill oficial de
+> shadcn/ui y usar esa librería para los componentes. En skills.sh tiene Socket
+> `fail` y Snyk `warn` (normalmente motivo de rechazo): los dos señalan la directiva
+> que corre `npx shadcn@latest` sin versión al cargarse, el `allowed-tools` que deja
+> correr `mcp init` sin preguntar y los registros de la comunidad. El humano eligió
+> instalarla **con parche local** que quita las dos primeras y prohíbe la tercera
+> (`skills-lock relock`, motivo en `.claude/skills/README.md`).
 
 ## Stack detectado
 
@@ -77,6 +85,7 @@ React + PostgreSQL): aplican diseño visual, frontend, backend y base de datos.
 | [x] | frontend (React 19) | `vercel-react-best-practices` | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) · `18e8440` · MIT | 90 = O20 A20 I20 E10 M10 Aj10 | 981.6K inst · 35.8K★ · pass/pass/pass · 2026-12 | no | Rendimiento por impacto. Las reglas `server-*` y de Next.js no aplican a la SPA | 72 reglas `.md`; diff desde la referencia: solo renombra `AGENTS.md` → `REFERENCE.md` |
 | [x] | backend y API | `api-design-principles` | [wshobson/agents](https://github.com/wshobson/agents) · `31c8c6b` · MIT | 71 = O10 A20 I16 E10 M10 Aj5 | 32.9K inst · 43.4K★ · pass/pass/pass · 2026-10 | no | Recursos, versionado, paginación, errores: encaja con `AppError` | Plantilla `.py` en `assets/` que no se ejecuta |
 | [x] | base de datos (PostgreSQL) | `supabase-postgres-best-practices` | [supabase/agent-skills](https://github.com/supabase/agent-skills) · `c9be0e9` · MIT | 69 = O10 A20 I20 E8 M6 Aj5 | 517.7K inst · 3.2K★ · pass/pass/pass · 2026-07 | no | Índices parciales, restricciones, RLS (la usa `migracion-auth-roles`), locks, upsert | 36 `.md`, sin scripts. Descripción insistente y menciones a Supabase que no aplican |
+| [x] | componentes de interfaz (shadcn/ui) | `shadcn` | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) · `e6e247e` · MIT | 80 = O30 A0 I20 E10 M10 Aj10 (un `fail` es rechazo: la aceptó el humano con parche) | 187.5K inst · 130.6K★ · pass/**fail**/warn · 2026-12 | no | Pedida por el humano (2026-12-15): componentes base desde shadcn/ui, tematizados con los tokens | 22 archivos; un script (`showcase-coverage.mjs`, solo lee archivos). Directiva `!npx shadcn@latest info` al cargarse y `allowed-tools` con `@latest`: **quitadas con parche local** aprobado por el humano |
 
 ## Skills por necesidad transversal
 
@@ -163,6 +172,7 @@ Dokploy MCP puede desplegar y borrar: solo con aprobación humana de cada despli
 | `vitest` | pruebas (web) | `4d26183` | 2026-12-13 |
 | `docker-build-strategies` | deploy (Docker) | `8dda034` | 2026-12-13 |
 | `github-actions-hardening` | seguridad (CI) | `661f6a7` | 2026-12-13 |
+| `shadcn` | componentes de interfaz (shadcn/ui) | `e6e247e` + parche local | 2026-12-15 |
 
 ## Rechazadas
 
