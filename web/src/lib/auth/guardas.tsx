@@ -3,9 +3,10 @@
 // falla con `SinPermiso`: las rutas hijas no se cargan ni piden sus datos, y
 // el layout muestra el aviso.
 import type { QueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 
 import type { EstadoDeAuth } from "./estado";
+import { FallaDeSesion } from "./pantallas";
 import { cargarSesion, esDeMonitoreo, type Sesion } from "./sesion";
 
 export type Grupo = "monitoreo" | "cliente";
@@ -52,4 +53,14 @@ export function AvisoDeGrupo({ grupo }: { grupo: Grupo }) {
       )}
     </main>
   );
+}
+
+/**
+ * Error de una ruta con sesión: el aviso del otro grupo (R29) o, si la sesión
+ * no se pudo cargar (red, 5xx), el aviso con «Reintentar» (R33).
+ */
+export function ErrorDeRuta({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  if (error instanceof SinPermiso) return <AvisoDeGrupo grupo={error.grupo} />;
+  return <FallaDeSesion alReintentar={() => void router.invalidate()} />;
 }
