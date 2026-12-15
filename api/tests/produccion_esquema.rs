@@ -254,7 +254,10 @@ const EXCEPCIONES_DE_ANCHO: &[(&str, &str, &str)] = &[
     (
         "usuarios",
         "role",
-        "varchar(40) en el origen; en PostgreSQL es un enum, se redefine en migracion-auth-roles",
+        "varchar(40) en el origen; en PostgreSQL queda como el enum usuarios_role del rol \
+         legacy (admin, editor, lector). El rol de la app nueva vive aparte (vista \
+         accesos_efectivos de migracion-auth-roles), y un valor fuera del enum da \
+         enum_invalido, código 2, en el importador",
     ),
 ];
 

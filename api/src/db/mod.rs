@@ -1,6 +1,11 @@
 //! INFRASTRUCTURE: acceso a PostgreSQL con SQLx.
 
+pub mod accesos;
+pub mod clientes;
 pub mod salud;
+pub mod sesion;
+pub mod usuarios;
+pub mod vinculos;
 
 use sqlx::migrate::Migrator;
 

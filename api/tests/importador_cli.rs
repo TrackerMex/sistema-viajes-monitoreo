@@ -189,9 +189,14 @@ fn r2_el_servidor_sin_subcomando_no_pide_legacy_database_url() {
         libre.local_addr().unwrap().port()
     };
     let direccion = format!("127.0.0.1:{puerto}");
+    // Desde migracion-auth-roles (R5) el servidor no arranca sin las dos
+    // variables de Clerk; el JWKS no se pide al arrancar, así que el emisor
+    // no tiene que existir.
     let mut servidor = std::process::Command::new(env!("CARGO_BIN_EXE_tracker-api"))
         .env_clear()
         .env("DATABASE_URL", std::env::var("DATABASE_URL").unwrap())
+        .env("CLERK_ISSUER", "https://clerk.example.com")
+        .env("CLERK_AUTHORIZED_PARTIES", "http://localhost:5173")
         .env("API_ADDR", &direccion)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

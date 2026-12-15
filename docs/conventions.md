@@ -96,12 +96,15 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 |---|---|---|
 | Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` | 404 |
 | Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
-| Sin sesión o sesión vencida | `AppError::SinSesion` | 401 |
-| Rol sin permiso (p. ej. un cliente escribiendo reales) | `AppError::SinPermiso` | 403 |
+| Sin sesión o sesión vencida: token de Clerk ausente o que no pasa la verificación (el motivo va a la traza, no a la respuesta) | `AppError::SinSesion` (`sin_sesion`) | 401 |
+| Sesión de Clerk válida sin vínculo, con usuario inactivo o sin rol efectivo | `AppError::SinAcceso` (`sin_acceso`) | 403 |
+| `admin` o `monitorista` sin segundo factor en la sesión | `AppError::DobleFactorRequerido` (`doble_factor_requerido`) | 403 |
+| Rol sin permiso (p. ej. un cliente en una ruta de monitoreo, o escribiendo reales) | `AppError::SinPermiso` (`sin_permiso`) | 403 |
+| No se pueden verificar tokens: JWKS de Clerk inalcanzable y sin llaves de menos de 24 h | `AppError::AutenticacionNoDisponible` (`autenticacion_no_disponible`) | 503 |
 | Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
 | PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
-| Error interno | `AppError::Interno` (se reporta a Sentry; el mensaje no trae detalles) | 500 |
+| Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
 Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.
 
@@ -169,6 +172,12 @@ En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
 | `DATABASE_URL` | Conexión a PostgreSQL de la API. Obligatoria: sin ella la API no arranca. Las pruebas `#[sqlx::test]` crean sus bases de prueba en ese mismo servidor | `migracion-preparacion` |
 | `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy (`mysql://` o `mariadb://`): pruebas de paridad del esquema y origen de `tracker-api importar`. Obligatoria solo para el importador: el servidor no la lee. Basta una cuenta con solo `SELECT` | `migracion-preparacion` (importador: `migracion-importador`) |
 | `LEGACY_ADMIN_DATABASE_URL` | Solo pruebas: cuenta root de `legacy-db` con la que cada prueba del importador crea su propia base MariaDB y un usuario con solo `SELECT`. Ni la API ni el importador la leen | `migracion-importador` |
+| `CLERK_ISSUER` | URL de la Frontend API de la instancia de Clerk (desarrollo: `https://<slug>.clerk.accounts.dev`; producción: `https://clerk.<dominio>`): el `iss` esperado del token y la base del JWKS (`<CLERK_ISSUER>/.well-known/jwks.json`). Obligatoria para el servidor: sin ella no arranca. `https://` sin ruta, consulta ni fragmento (se quita una `/` final); `http://` solo hacia `127.0.0.1`, `[::1]` o `localhost` (las pruebas). No es secreta | `migracion-auth-roles` |
+| `CLERK_AUTHORIZED_PARTIES` | Orígenes de la web aceptados en el `azp` del token, separados por comas, cada uno `esquema://servidor[:puerto]` sin ruta ni `/` final (desarrollo: `http://localhost:5173`, en `.cargo/config.toml`). Obligatoria para el servidor | `migracion-auth-roles` |
+| `CLERK_SECRET_KEY` | **Secreta.** Secret key de la Backend API de Clerk, solo para `tracker-api clerk importar\|sincronizar` (el servidor no la lee). Debe empezar con `sk_test_` (desarrollo) o `sk_live_` (producción); los mensajes de error nunca repiten su valor. Va en el entorno de quien corre el comando, nunca en un archivo del repo | `migracion-auth-roles` |
+| `CLERK_API_URL` | URL de la Backend API de Clerk para `tracker-api clerk`. Opcional: por defecto `https://api.clerk.com`. Mismas reglas que `CLERK_ISSUER` (`http://` solo hacia el equipo local: las pruebas usan un Clerk falso) | `migracion-auth-roles` |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Web, al construir y en `pnpm dev`: clave publicable de Clerk (`pk_test_…` / `pk_live_…`). Llega al navegador, no es secreta. Es la única variable que Vite deja pasar (`envPrefix` en `web/vite.config.ts`; una prueba de R35 lo comprueba). En local, en el entorno o en `web/.env.local` (ignorado por git). Sin ella, la web muestra que no pudo conectar con el inicio de sesión | `migracion-auth-roles` |
+| `TRACKER_PRUEBA_CORREO` | Solo `scripts/clerk-prueba-real` (la prueba `#[ignore]` contra la instancia de desarrollo de Clerk): un buzón real que se le pone al usuario de prueba, porque Clerk no acepta correos `.local` | `migracion-auth-roles` |
 | `API_ADDR` | Dirección IP:puerto donde escucha la API. Opcional: por defecto `127.0.0.1:8080`; en un contenedor, `0.0.0.0:8080` | `migracion-preparacion` |
 | `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
 | `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |

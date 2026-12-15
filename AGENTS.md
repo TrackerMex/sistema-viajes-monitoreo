@@ -244,7 +244,7 @@ Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · prod
 | API | Rust estable (fijado en `api/rust-toolchain.toml`), Axum 0.8, Tokio, SQLx 0.9 con PostgreSQL (consultas verificadas en compilación, `sqlx migrate`) |
 | Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 12.3 legacy solo como origen del importador hasta `migracion-limpieza` |
 | Autenticación | Clerk plan Pro (decisiones del 2026-12-14/15): `@clerk/react` en la web, doble factor obligatorio para monitoreo; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
-| Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas), RLS por cliente |
+| Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas); sesión de Clerk: el token solo en `Authorization: Bearer`, verificado con el JWKS en caché (sin cookie propia ni CSRF); contraseñas en Clerk (los bcrypt del PHP se importan con `tracker-api clerk`); RLS por cliente con `SET LOCAL ROLE tracker_app` en cada petición con sesión |
 | Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, TanStack Table y Form + Zod |
 | Mapa | MapLibre GL JS + tiles de OpenFreeMap (sin API key); marcadores fuera del estado de React |
 | Tiempo real | Server-Sent Events desde Axum; invalidan queries de TanStack Query |
@@ -264,6 +264,8 @@ api/                 Rust (crate binario); capas en docs/architecture.md
   src/casos/         casos de uso, uno por archivo
   src/db/            consultas SQLx por recurso
   src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico
+  src/clerk/         verificador del token de Clerk (JWKS) y cliente de su Backend API
+  src/cli/           argumentos y salida de los comandos de operador (accesos, clerk)
   src/importador/    MariaDB → Postgres (se retira en migracion-limpieza)
   tests/             integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
 web/                 React + Vite
@@ -272,6 +274,8 @@ web/                 React + Vite
   src/routes/s.$token.tsx  enlace público de seguimiento
   src/lib/ui/        componentes del sistema visual
   src/lib/api/       tipos generados y cliente
+  src/lib/auth/      Clerk, cliente de /api/v2 con el token, sesión (GET /api/v2/auth/yo) y guardas
+  src/routes/entrar.tsx, sin-acceso.tsx, doble-factor.tsx   inicio de sesión de Clerk y sus avisos
 db/migrations/       SQL numerado para PostgreSQL; 0001_base.sql = esquema de legacy/bitacora traducido + operadores del Planificador
 legacy/              los dos repos viejos, SOLO lectura (submódulos). No se editan.
 docs/
@@ -284,11 +288,16 @@ Existen a partir de `migracion-preparacion`:
 ```bash
 docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres (con las migraciones aplicadas) + MariaDB con el seed de legacy/bitacora/docker/db/02_seed.sql
 docker compose -f compose.dev.yml down -v                    # borra las bases; hazlo si cambiaste una migración en tu rama o la imagen de legacy-db (hoy mariadb:12.3.4)
-cd api && cargo run                                     # API en :8080
+cd api && cargo run                                     # API en :8080; necesita CLERK_ISSUER en el entorno (CLERK_AUTHORIZED_PARTIES la pone .cargo/config.toml)
 cd api && cargo test                                    # pruebas (necesita las bases de dev arriba)
 cd api && cargo clippy -- -D warnings && cargo fmt --check
 cd api && cargo sqlx prepare                            # después de cambiar consultas; commitea .sqlx/
 cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
+cd api && cargo run -- accesos lista [--pendientes]     # usuarios con su rol legacy, rol efectivo y origen (los pendientes de revisión)
+cd api && cargo run -- accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]   # decisión humana de rol (los clientes salen de usuario_clientes)
+cd api && cargo run -- clerk importar --usuario <id> [--simular]   # un usuario a Clerk con su bcrypt (necesita CLERK_SECRET_KEY en el entorno)
+cd api && cargo run -- clerk sincronizar [--simular]   # altas, bajas, correos y contraseñas de usuarios → Clerk, hasta el corte
+bash scripts/clerk-prueba-real                          # prueba #[ignore] contra la instancia de desarrollo de Clerk (--help)
 bash scripts/estructura-produccion <volcado.sql>        # regenera db/dev/produccion/estructura.sql (solo CREATE/ALTER TABLE); el volcado de producción nunca entra al repo
 bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
 docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador   # PHP legacy sobre el volumen (127.0.0.1:8081 y :8082)

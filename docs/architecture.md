@@ -37,19 +37,30 @@ las capas externas.
 
 ```
 api/src/
-├── main.rs              ← arranque: config, pool, router, job de reglas, sync
+├── main.rs              ← arranque: config, pool, router, job de reglas, sync; subcomandos
+│                           de operador (importar, accesos, clerk)
 ├── config.rs            ← variables de entorno tipadas (falla al arrancar si falta una)
+├── clerk/               ← INFRASTRUCTURE: Clerk (migracion-auth-roles). Solo autentica:
+│   ├── verificador.rs   ←   token de sesión (RS256) con el JWKS en caché → SesionClerk
+│   ├── backend.rs       ←   Backend API para tracker-api clerk (importar y sincronizar usuarios)
+│   ├── digest.rs        ←   bcrypt del PHP → password_digest de Clerk; huella del hash
+│   └── http.rs          ←   cliente HTTPS (hyper + rustls) con límite de tiempo y de tamaño
+├── cli/                 ← argumentos y salida de los subcomandos de operador (accesos, clerk)
 ├── error.rs             ← AppError → JSON { error: { code, message } }
 ├── domain/              ← DOMAIN: reglas puras, sin sqlx ni axum
-│   ├── roles.rs         ←   Rol, qué columnas puede escribir cada rol (regla de oro)
+│   ├── roles.rs         ←   Rol (admin, monitorista, cliente_editor, cliente_lector), Usuario;
+│   │                        qué columnas puede escribir cada rol (regla de oro)
 │   ├── estados.rs       ←   estados de viaje y tramo, transiciones válidas
 │   ├── horarios.rs      ←   orden de horarios programados, empalme de unidad
 │   └── reglas/          ←   motor de reglas: evaluar(entrada) → Vec<Disparo>
 ├── casos/               ← APPLICATION: un archivo por caso de uso
+│   ├── auth/, accesos/, clerk/    (sesión actual, revisión de roles, sincronización con Clerk)
 │   └── viajes/registrar_real.rs   (valida con domain, escribe con db, registra evento)
 ├── db/                  ← INFRASTRUCTURE: consultas SQLx por recurso
-│   └── viajes.rs, tramos.rs, eventos.rs, …
-├── routes/              ← INFRASTRUCTURE: handlers Axum, extractor Usuario, DTO serde + utoipa
+│   ├── sesion.rs        ←   transacción de usuario: SET LOCAL ROLE tracker_app + tracker.usuario_id (RLS)
+│   └── viajes.rs, tramos.rs, eventos.rs, accesos.rs, vinculos.rs, …
+├── routes/              ← INFRASTRUCTURE: handlers Axum, extractor Usuario y guardas
+│                           (UsuarioMonitoreo, UsuarioAdmin, UsuarioCliente), DTO serde + utoipa
 │   └── auth.rs, viajes.rs, tramos.rs, incidencias.rs, unidades.rs, operadores.rs,
 │       contactos.rs, kpis.rs, reglas.rs, seguimiento_publico.rs, salud.rs
 └── importador/          ← INFRASTRUCTURE: MariaDB → Postgres (solo hasta migracion-limpieza)
@@ -60,13 +71,22 @@ db/migrations/           ← SQL numerado para `sqlx migrate` (0001_base.sql = e
 Regla de dependencia: `routes` → `casos` → `domain`, y `casos` → `db`.
 `domain` no importa `sqlx`, `axum` ni `tokio`. `routes` no escribe SQL.
 
+Autenticación (`migracion-auth-roles`): Clerk da la sesión; la API verifica su
+token (`clerk/verificador.rs`) y el extractor `Usuario` busca el vínculo en
+`vinculos_clerk` y el rol efectivo en PostgreSQL (vista `accesos_efectivos`).
+Toda consulta de una ruta con sesión corre en la transacción de
+`db/sesion.rs`, así RLS filtra por los clientes del usuario aunque la
+consulta lo olvide.
+
 ### Web (`web/`, SPA estática)
 
 ```
 web/src/
 ├── routes/                       ← TanStack Router por archivo (rutas delgadas: datos + composición)
-│   ├── __root.tsx
-│   ├── login.tsx
+│   ├── __root.tsx                ← sin sesión de Clerk, todo lleva a /entrar (salvo /entrar)
+│   ├── entrar.tsx                ← <SignIn /> de Clerk
+│   ├── sin-acceso.tsx, doble-factor.tsx  ← sesión sin rol en Tracker; monitoreo sin doble factor
+│   ├── index.tsx                 ← / lleva a /inicio o /mis-viajes según el rol de la API
 │   ├── _monitoreo.tsx            ← layout y guarda de rol (admin, monitorista)
 │   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.$folio.tsx,
 │   │   incidencias.tsx, kpis.tsx, informes.tsx, importar.tsx, papelera.tsx, admin/…
@@ -75,6 +95,9 @@ web/src/
 │   └── s.$token.tsx              ← enlace público de seguimiento (sin sesión)
 ├── lib/
 │   ├── ui/                       ← componentes del sistema visual; solo tokens
+│   ├── auth/                     ← Aplicacion (ClerkProvider + caché + router), cliente de /api/v2 con el
+│   │                               token de Clerk, consulta de la sesión (GET /api/v2/auth/yo), guardas
+│   │                               de los layouts y pantallas de carga y falla
 │   ├── api/                      ← tipos generados (openapi-typescript), cliente y queries de TanStack Query
 │   ├── dominio/                  ← formato de fechas (America/Mexico_City), estado → etiqueta + tono
 │   └── tiempo-real/              ← suscripción SSE que invalida queries
@@ -103,8 +126,12 @@ existe un proveedor intercambiable: posiciones GPS, envío de avisos y el reloj
 evento en `bitacora_eventos` y es fácil de encontrar desde la ruta.
 
 **Por qué un solo binario sirve la API y la web:** un despliegue, misma
-política de seguridad (CSP, cookies SameSite=Strict) y sin CORS entre la web y
-la API.
+política de seguridad (CSP) y sin CORS entre la web y la API.
+
+**Por qué el token de Clerk viaja en la cabecera y no en cookie:** la API solo
+acepta `Authorization: Bearer` e ignora las cookies, así que una petición que
+arma otro sitio no lleva sesión y no hace falta token CSRF. El rol nunca viaja
+en el token: lo da PostgreSQL (`docs/maps/secuencia-login.md`).
 
 **Por qué el importador vive en la API:** comparte tipos y conversiones con
 `db/`. Se elimina en `migracion-limpieza`.

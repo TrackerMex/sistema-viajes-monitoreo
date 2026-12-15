@@ -1,5 +1,7 @@
 //! R11: si falta una variable de entorno obligatoria al arrancar, la API
 //! termina con código distinto de cero y un mensaje que nombra la variable.
+//! Desde migracion-auth-roles (R5) también son obligatorias CLERK_ISSUER y
+//! CLERK_AUTHORIZED_PARTIES: las configuraciones completas las llevan.
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -83,10 +85,14 @@ fn r11_config_api_addr_invalida_nombra_la_variable() {
 
 #[test]
 fn r11_config_completa_usa_127_0_0_1_8080_si_no_hay_api_addr() {
-    let config = Config::desde(entorno(&[(
-        "DATABASE_URL",
-        "postgres://tracker:tracker@localhost:5433/tracker",
-    )]))
+    let config = Config::desde(entorno(&[
+        (
+            "DATABASE_URL",
+            "postgres://tracker:tracker@localhost:5433/tracker",
+        ),
+        ("CLERK_ISSUER", "https://clerk.example.com"),
+        ("CLERK_AUTHORIZED_PARTIES", "http://localhost:5173"),
+    ]))
     .expect("configuración válida");
 
     assert_eq!(config.direccion.to_string(), "127.0.0.1:8080");

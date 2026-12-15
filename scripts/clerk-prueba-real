@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# clerk-prueba-real — Prueba `tracker-api clerk importar` contra la instancia
+# de DESARROLLO de Clerk (specs/migracion-auth-roles, R19; la prueba
+# `r19_real_importa_un_usuario_y_su_contrasena_entra` de api/tests/clerk_cli.rs,
+# que el CI no corre).
+#
+# Qué hace la prueba:
+#   1. Importa el escenario de legacy/bitacora a una base PostgreSQL de prueba.
+#   2. Cambia el correo del usuario 4 (lector.bajio, contraseña lector123 del
+#      seed) por TRACKER_PRUEBA_CORREO: Clerk no acepta correos .local.
+#   3. Corre `tracker-api clerk importar --usuario 4` contra Clerk.
+#   4. Pregunta a Clerk (POST /v1/users/<id>/verify_password) si lector123
+#      entra con el hash que se le envió, y borra ese usuario de Clerk.
+#
+# Uso:
+#   export CLERK_SECRET_KEY=...           # Secret key de DESARROLLO (sk_test_...)
+#   export TRACKER_PRUEBA_CORREO=...      # un buzón tuyo; Clerk lo verá
+#   docker compose -f compose.dev.yml up -d --wait db legacy-db
+#   bash scripts/clerk-prueba-real
+#
+# Opcional: CLERK_API_URL (por omisión https://api.clerk.com).
+# La clave se lee solo del entorno: no la guardes en un archivo del repo.
+# Se niega a correr con una clave sk_live_ (producción).
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+fi
+
+falta=0
+if [[ -z "${CLERK_SECRET_KEY:-}" ]]; then
+    echo "clerk-prueba-real: falta CLERK_SECRET_KEY (Secret key de desarrollo)" >&2
+    falta=1
+elif [[ "$CLERK_SECRET_KEY" != sk_test_* ]]; then
+    echo "clerk-prueba-real: CLERK_SECRET_KEY debe ser de desarrollo (sk_test_...)" >&2
+    falta=1
+fi
+if [[ -z "${TRACKER_PRUEBA_CORREO:-}" ]]; then
+    echo "clerk-prueba-real: falta TRACKER_PRUEBA_CORREO (un buzón real)" >&2
+    falta=1
+fi
+if [[ "$falta" -ne 0 ]]; then
+    echo "uso: ver bash scripts/clerk-prueba-real --help" >&2
+    exit 1
+fi
+
+raiz="$(cd "$(dirname "$0")/.." && pwd)"
+exec cargo test --manifest-path "$raiz/api/Cargo.toml" --test clerk_cli \
+    r19_real_importa_un_usuario_y_su_contrasena_entra -- --ignored --nocapture

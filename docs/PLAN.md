@@ -108,7 +108,7 @@ Cada fase es una feature de `feature_list.json` con su spec aprobada (detalle, e
 - `migracion-inventario-legacy`: el contrato de cada endpoint PHP en `docs/api-legacy.md` y las fotografías de respuestas sobre el seed para las pruebas de paridad (como hicieron con `validar_paralelo.php`).
 
 ### Fase 1 · Login, roles y aislamiento por cliente
-- `migracion-auth-roles`: `POST /api/v2/auth/login`, cookie httpOnly + Secure + SameSite=Strict, CSRF, límite de intentos, roles nuevos (sección 2), extractor `Usuario { id, rol, clientes }` y RLS. El rehash a argon2 va en una columna aparte hasta el corte, para que la sincronización no lo pise.
+- `migracion-auth-roles`: login con **Clerk** (plan Pro, doble factor obligatorio para `admin` y `monitorista`): la API verifica el token de sesión de Clerk con su JWKS, sin `POST /api/v2/auth/login`, cookie propia, CSRF ni `password_hash_v2`. Los usuarios del PHP se importan a Clerk con su bcrypt y se sincronizan hasta el corte (`tracker-api clerk`). Roles nuevos (sección 2) con rol efectivo y revisión humana (`tracker-api accesos`), extractor `Usuario { id, rol, clientes }`, `GET /api/v2/auth/yo` y RLS de lectura en las 26 tablas.
 
 ### Fase 2 · Lectura, pantallas y convivencia
 - `migracion-lectura-viajes`: GET de viajes (paginado), tramos, incidencias, unidades, KPIs y catálogo de tramos, con paridad.

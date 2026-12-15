@@ -6,6 +6,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // El plugin del router va antes que el de React: genera src/routeTree.gen.ts.
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  // Al navegador solo llega VITE_CLERK_PUBLISHABLE_KEY (migracion-auth-roles,
+  // R35): con este prefijo, Vite no expone ninguna otra variable del entorno.
+  // Una variable nueva para la web se agrega aquí a propósito.
+  envPrefix: "VITE_CLERK_PUBLISHABLE_KEY",
   server: {
     port: 5173,
     strictPort: true,

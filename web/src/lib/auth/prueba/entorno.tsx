@@ -1,0 +1,78 @@
+// Solo pruebas (migracion-auth-roles, R26–R34): la API falsa, el montaje de la
+// aplicación con un router en memoria y la limpieza entre pruebas.
+import { QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, vi } from "vitest";
+
+import { crearRouter } from "../../../router";
+import { Aplicacion } from "../aplicacion";
+import { falso } from "./clerk-falso";
+
+export const YO = "/api/v2/auth/yo";
+
+export type Respuesta = { estado: number; cuerpo: unknown } | "red" | "pendiente";
+
+/** Lo que responde la API falsa, por ruta. Fuera de aquí: 404. */
+export const respuestas = new Map<string, Respuesta>();
+
+export const fetchFalso = vi.fn(async (entrada: RequestInfo | URL): Promise<Response> => {
+  const respuesta = respuestas.get(String(entrada)) ?? { estado: 404, cuerpo: {} };
+  if (respuesta === "red") throw new TypeError("Failed to fetch");
+  if (respuesta === "pendiente") return new Promise<Response>(() => {});
+  return new Response(JSON.stringify(respuesta.cuerpo), {
+    status: respuesta.estado,
+    headers: { "Content-Type": "application/json" },
+  });
+});
+
+/** Rutas pedidas a la API falsa, en orden. */
+export function rutasPedidas(): string[] {
+  return fetchFalso.mock.calls.map(([entrada]) => String(entrada));
+}
+
+export type Rol = "admin" | "monitorista" | "cliente_editor" | "cliente_lector";
+
+export function yo(rol: Rol, nombre = "Ana Pérez"): Respuesta {
+  const clientes = rol.startsWith("cliente") ? [{ id: 1, nombre: "Transportes Uno" }] : [];
+  return {
+    estado: 200,
+    cuerpo: { usuario: { nombre, correo: "ana@example.com", rol, clientes } },
+  };
+}
+
+export function error(estado: number, code: string): Respuesta {
+  return { estado, cuerpo: { error: { code, message: "mensaje de la API" } } };
+}
+
+export function montar(ruta: string, clavePublicable = "clave-publicable-de-prueba") {
+  const queryClient = new QueryClient();
+  const router = crearRouter(queryClient, createMemoryHistory({ initialEntries: [ruta] }));
+  const recargar = vi.fn();
+  render(
+    <Aplicacion
+      clavePublicable={clavePublicable}
+      router={router}
+      queryClient={queryClient}
+      recargar={recargar}
+    />,
+  );
+  return { router, queryClient, recargar };
+}
+
+/** Clerk con sesión, API vacía y fetch falso antes de cada prueba. */
+export function usarEntornoDePrueba() {
+  beforeEach(() => {
+    falso.reiniciar();
+    falso.proveedor = null;
+    falso.signIn = null;
+    respuestas.clear();
+    vi.stubGlobal("fetch", fetchFalso);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+}

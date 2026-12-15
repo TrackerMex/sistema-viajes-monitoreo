@@ -1,0 +1,80 @@
+//! La transacción de usuario (specs/migracion-auth-roles, R15): toda
+//! consulta de una petición con sesión pasa por aquí.
+//!
+//! `SET LOCAL ROLE tracker_app` hace que RLS aplique (R16), y
+//! `tracker.usuario_id` le dice a las políticas quién consulta. Los dos son
+//! locales a la transacción: al terminarla, con commit, rollback o al
+//! soltarla, la conexión vuelve al pool con su rol y sin usuario.
+//!
+//! Las consultas de `db/` para rutas con sesión reciben
+//! `&mut TransaccionDeUsuario`, no un `PgPool`: una consulta sin usuario no
+//! compila.
+
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+
+use crate::domain::roles::{Rol, Usuario};
+
+/// El acceso de un usuario de Clerk (R6, R7): el usuario de PostgreSQL de su
+/// vínculo, su rol efectivo y sus clientes activos (vacío para monitoreo).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccesoClerk {
+    pub usuario_id: i64,
+    /// `None` si el usuario no existe, está inactivo o no tiene rol efectivo.
+    pub rol: Option<Rol>,
+    pub clientes: Vec<i64>,
+}
+
+/// Busca el vínculo de `clerk_user_id` con `tracker_acceso_por_clerk` (el
+/// rol efectivo de la vista `accesos_efectivos`, R8). `None` si no hay
+/// vínculo. Corre con el rol de la conexión: todavía no hay usuario.
+pub async fn acceso_por_clerk(
+    pool: &PgPool,
+    clerk_user_id: &str,
+) -> Result<Option<AccesoClerk>, sqlx::Error> {
+    let fila: Option<(i64, Option<String>, Vec<i64>)> =
+        sqlx::query_as("SELECT usuario_id, rol::text, clientes FROM tracker_acceso_por_clerk($1)")
+            .bind(clerk_user_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(fila.map(|(usuario_id, rol, clientes)| AccesoClerk {
+        usuario_id,
+        rol: rol.and_then(|rol| rol.parse().ok()),
+        clientes,
+    }))
+}
+
+pub struct TransaccionDeUsuario {
+    tx: Transaction<'static, Postgres>,
+}
+
+/// Abre la transacción de `usuario`: `BEGIN`, `SET LOCAL ROLE tracker_app` y
+/// `tracker.usuario_id`.
+pub async fn transaccion_de_usuario(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SET LOCAL ROLE tracker_app")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT set_config('tracker.usuario_id', $1, true)")
+        .bind(usuario.id.to_string())
+        .execute(&mut *tx)
+        .await?;
+    Ok(TransaccionDeUsuario { tx })
+}
+
+impl TransaccionDeUsuario {
+    /// La conexión, para las consultas de `db/`.
+    pub fn conexion(&mut self) -> &mut PgConnection {
+        &mut self.tx
+    }
+
+    pub async fn commit(self) -> Result<(), sqlx::Error> {
+        self.tx.commit().await
+    }
+
+    pub async fn rollback(self) -> Result<(), sqlx::Error> {
+        self.tx.rollback().await
+    }
+}

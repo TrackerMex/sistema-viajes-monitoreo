@@ -1,19 +1,13 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider, createRouter } from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { routeTree } from "./routeTree.gen";
+import { Aplicacion } from "./lib/auth/aplicacion";
+import { crearRouter } from "./router";
 import "./styles.css";
 
 const queryClient = new QueryClient();
-const router = createRouter({ routeTree, context: { queryClient } });
-
-declare module "@tanstack/react-router" {
-  interface Register {
-    router: typeof router;
-  }
-}
+const router = crearRouter(queryClient);
 
 const raiz = document.getElementById("app");
 if (!raiz) {
@@ -22,8 +16,10 @@ if (!raiz) {
 
 createRoot(raiz).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <Aplicacion
+      clavePublicable={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? ""}
+      router={router}
+      queryClient={queryClient}
+    />
   </StrictMode>,
 );

@@ -10,33 +10,116 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClienteRouteImport } from './routes/_cliente'
+import { Route as MonitoreoRouteImport } from './routes/_monitoreo'
+import { Route as DobleFactorRouteImport } from './routes/doble-factor'
+import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
+import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
+import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClienteRoute = ClienteRouteImport.update({
+  id: '/_cliente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MonitoreoRoute = MonitoreoRouteImport.update({
+  id: '/_monitoreo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DobleFactorRoute = DobleFactorRouteImport.update({
+  id: '/doble-factor',
+  path: '/doble-factor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarRoute = EntrarRouteImport.update({
+  id: '/entrar',
+  path: '/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SinAccesoRoute = SinAccesoRouteImport.update({
+  id: '/sin-acceso',
+  path: '/sin-acceso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
+  id: '/mis-viajes',
+  path: '/mis-viajes',
+  getParentRoute: () => ClienteRoute,
+} as any)
+const MonitoreoInicioRoute = MonitoreoInicioRouteImport.update({
+  id: '/inicio',
+  path: '/inicio',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/doble-factor': typeof DobleFactorRoute
+  '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
+  '/mis-viajes': typeof ClienteMisViajesRoute
+  '/inicio': typeof MonitoreoInicioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/doble-factor': typeof DobleFactorRoute
+  '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
+  '/mis-viajes': typeof ClienteMisViajesRoute
+  '/inicio': typeof MonitoreoInicioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_cliente': typeof ClienteRouteWithChildren
+  '/_monitoreo': typeof MonitoreoRouteWithChildren
+  '/doble-factor': typeof DobleFactorRoute
+  '/entrar': typeof EntrarRoute
+  '/sin-acceso': typeof SinAccesoRoute
+  '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
+  '/_monitoreo/inicio': typeof MonitoreoInicioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/doble-factor'
+    | '/entrar'
+    | '/sin-acceso'
+    | '/mis-viajes'
+    | '/inicio'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/doble-factor'
+    | '/entrar'
+    | '/sin-acceso'
+    | '/mis-viajes'
+    | '/inicio'
+  id:
+    | '__root__'
+    | '/'
+    | '/_cliente'
+    | '/_monitoreo'
+    | '/doble-factor'
+    | '/entrar'
+    | '/sin-acceso'
+    | '/_cliente/mis-viajes'
+    | '/_monitoreo/inicio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClienteRoute: typeof ClienteRouteWithChildren
+  MonitoreoRoute: typeof MonitoreoRouteWithChildren
+  DobleFactorRoute: typeof DobleFactorRoute
+  EntrarRoute: typeof EntrarRoute
+  SinAccesoRoute: typeof SinAccesoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +131,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_cliente': {
+      id: '/_cliente'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof ClienteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_monitoreo': {
+      id: '/_monitoreo'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof MonitoreoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/doble-factor': {
+      id: '/doble-factor'
+      path: '/doble-factor'
+      fullPath: '/doble-factor'
+      preLoaderRoute: typeof DobleFactorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar': {
+      id: '/entrar'
+      path: '/entrar'
+      fullPath: '/entrar'
+      preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sin-acceso': {
+      id: '/sin-acceso'
+      path: '/sin-acceso'
+      fullPath: '/sin-acceso'
+      preLoaderRoute: typeof SinAccesoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_cliente/mis-viajes': {
+      id: '/_cliente/mis-viajes'
+      path: '/mis-viajes'
+      fullPath: '/mis-viajes'
+      preLoaderRoute: typeof ClienteMisViajesRouteImport
+      parentRoute: typeof ClienteRoute
+    }
+    '/_monitoreo/inicio': {
+      id: '/_monitoreo/inicio'
+      path: '/inicio'
+      fullPath: '/inicio'
+      preLoaderRoute: typeof MonitoreoInicioRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
   }
 }
 
+interface ClienteRouteChildren {
+  ClienteMisViajesRoute: typeof ClienteMisViajesRoute
+}
+
+const ClienteRouteChildren: ClienteRouteChildren = {
+  ClienteMisViajesRoute: ClienteMisViajesRoute,
+}
+
+const ClienteRouteWithChildren =
+  ClienteRoute._addFileChildren(ClienteRouteChildren)
+
+interface MonitoreoRouteChildren {
+  MonitoreoInicioRoute: typeof MonitoreoInicioRoute
+}
+
+const MonitoreoRouteChildren: MonitoreoRouteChildren = {
+  MonitoreoInicioRoute: MonitoreoInicioRoute,
+}
+
+const MonitoreoRouteWithChildren = MonitoreoRoute._addFileChildren(
+  MonitoreoRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClienteRoute: ClienteRouteWithChildren,
+  MonitoreoRoute: MonitoreoRouteWithChildren,
+  DobleFactorRoute: DobleFactorRoute,
+  EntrarRoute: EntrarRoute,
+  SinAccesoRoute: SinAccesoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
