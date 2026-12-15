@@ -74,8 +74,8 @@ Pendientes fuera de este repo:
 - **Clerk:** crear la aplicación (plan Pro) con la «Configuración de Clerk» de `docs/security.md`, poner las variables en el entorno local (la clave secreta nunca en el chat ni en el repo) y correr `bash scripts/clerk-prueba-real` con un usuario. Confirmar que los 27 correos de producción son buzones reales. Revisar a mano foco y teclado en `/entrar`, `/sin-acceso` y `/doble-factor`.
 - **Revisión de cuentas:** con `tracker-api accesos lista --pendientes`, asignar su rol nuevo a los `admin`, `editor` y `lector` sin clientes.
 - PHP 8.2 deja de recibir parches de seguridad el 31-12-2026. Subir los legacy a 8.2.36 y planear 8.3/8.4.
-- **Avisar a los dueños de los repos legacy** de 7 fallas en producción (detalle en `docs/security.md` §«Fallas encontradas en el PHP de producción»): cualquier sesión del Planificador puede hacerse admin y escribir logística sin rol; los informes de la Bitácora se ven sin sesión y su título permite XSS; `guardar_seguimiento.php` cruza clientes si comparten `JWT_SECRET`; la raíz web del Planificador podría servir logs y credenciales; `test.php` expone configuración.
-- Borrar o guardar en un lugar seguro el volcado de producción de `~/Descargas` (tiene datos personales).
+- Las 7 fallas del PHP de producción (`docs/security.md` §«Fallas encontradas en el PHP de producción») las resuelve tracker por diseño: roles en el servidor, filtro por cliente, RLS y pruebas. `legacy/` no se toca. Mientras el PHP siga en producción hasta el corte, parchear en el PHP la escalada a admin del Planificador (la más grave) es decisión del equipo.
+- El volcado de `~/Descargas` es una copia de la base real (con datos personales): se usa como referencia fuera del repo; en el repo solo está su estructura (`db/dev/produccion/estructura.sql`).
 - Cerrar el CORS `*` de la Bitácora.
 - Confirmar que `api/test.php` del Planificador ya no está expuesto en producción (el arreglo está en `dev`, no en `main`).
 - Pedir al proveedor GPS acceso a las posiciones.
