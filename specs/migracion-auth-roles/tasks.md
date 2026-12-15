@@ -30,9 +30,9 @@ tags: [harness, spec]
 
 ## R1 — `GET /api/v2/auth/yo` devuelve nombre, correo, rol efectivo y clientes
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R2 — Todo token que no cumple las condiciones recibe 401 `sin_sesion`, con el motivo en la traza y sin el token
 
@@ -60,15 +60,15 @@ tags: [harness, spec]
 
 ## R6 — Sin vínculo, sin usuario, inactivo o sin rol efectivo: 403 `sin_acceso`
 
-- [ ] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R6
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R7 — El extractor `Usuario { id, rol, clientes }`
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — Rol efectivo: decisión vigente, `lector` con clientes, o pendiente con su motivo
 
@@ -90,21 +90,21 @@ tags: [harness, spec]
 
 ## R11 — Monitoreo sin segundo factor en `fva`: 403 `doble_factor_requerido`
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Guardas de monitoreo, administración y cliente: 403 `sin_permiso`
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — Paridad de `GET /api/v2/auth/yo` con los usuarios del escenario
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R14 — Roles `tracker_app` y `tracker_importador` con solo los permisos de la lista
 
