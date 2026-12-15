@@ -305,7 +305,7 @@ async fn rol_y_usuario(conn: &mut PgConnection) -> (String, Option<String>) {
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r15_la_transaccion_de_usuario_usa_tracker_app_y_fija_el_usuario(pool: PgPool) {
     let unico = pool_de_una_conexion(&pool).await;
-    let (rol_de_conexion, _) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let (rol_de_conexion, _) = rol_y_usuario(&mut unico.acquire().await.unwrap()).await;
     assert_ne!(rol_de_conexion, "tracker_app");
     let usuario = Usuario {
         id: 42,
@@ -319,7 +319,7 @@ async fn r15_la_transaccion_de_usuario_usa_tracker_app_y_fija_el_usuario(pool: P
     assert_eq!(id.as_deref(), Some("42"));
     tx.commit().await.unwrap();
 
-    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let (rol, id) = rol_y_usuario(&mut unico.acquire().await.unwrap()).await;
     assert_eq!(rol, rol_de_conexion, "el rol no volvió al de la conexión");
     assert!(
         id.unwrap_or_default().is_empty(),
@@ -330,7 +330,7 @@ async fn r15_la_transaccion_de_usuario_usa_tracker_app_y_fija_el_usuario(pool: P
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven(pool: PgPool) {
     let unico = pool_de_una_conexion(&pool).await;
-    let (rol_de_conexion, _) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let (rol_de_conexion, _) = rol_y_usuario(&mut unico.acquire().await.unwrap()).await;
     let usuario = Usuario {
         id: 7,
         rol: Rol::Monitorista,
@@ -339,7 +339,7 @@ async fn r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven(pool: PgPool
 
     let tx = transaccion_de_usuario(&unico, &usuario).await.unwrap();
     tx.rollback().await.unwrap();
-    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let (rol, id) = rol_y_usuario(&mut unico.acquire().await.unwrap()).await;
     assert_eq!(rol, rol_de_conexion);
     assert!(id.unwrap_or_default().is_empty());
 
@@ -349,7 +349,7 @@ async fn r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven(pool: PgPool
         let (rol, _) = rol_y_usuario(tx.conexion()).await;
         assert_eq!(rol, "tracker_app");
     }
-    let (rol, id) = rol_y_usuario(&mut *unico.acquire().await.unwrap()).await;
+    let (rol, id) = rol_y_usuario(&mut unico.acquire().await.unwrap()).await;
     assert_eq!(rol, rol_de_conexion);
     assert!(id.unwrap_or_default().is_empty());
 }

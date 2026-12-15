@@ -142,6 +142,15 @@ impl ConfigImportador {
     }
 }
 
+/// `DATABASE_URL` de los comandos de operador (`tracker-api accesos`), sin
+/// registrar sentencias. No se conecta.
+pub fn base_de_operador(
+    leer: impl Fn(&str) -> Option<String>,
+) -> Result<PgConnectOptions, ErrorConfig> {
+    let database_url = valor(&leer, "DATABASE_URL").ok_or(ErrorConfig::Falta("DATABASE_URL"))?;
+    Ok(conexion_postgres(&database_url)?.disable_statement_logging())
+}
+
 /// La contraseña de `esquema://usuario:clave@servidor/…`, si la hay.
 fn clave_de_url(url: &str) -> Option<String> {
     let (_, resto) = url.split_once("://")?;

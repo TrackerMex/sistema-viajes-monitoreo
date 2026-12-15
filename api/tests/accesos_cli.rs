@@ -146,3 +146,169 @@ async fn r8_rls_y_la_busqueda_por_clerk_usan_el_mismo_rol_efectivo(pool: PgPool)
         );
     }
 }
+
+// ── R9 y R10: `tracker-api accesos` ─────────────────────────────────────
+
+use std::time::Duration;
+
+use comun::importador::{binario, todo};
+
+/// Hash que no debe salir nunca en la salida (R9).
+const HASH_MARCADOR: &str = "hash-marcador-que-nunca-se-imprime";
+
+/// Usuarios de las pruebas de la línea de comandos.
+const USUARIOS_CLI: &str = "
+INSERT INTO clientes (id, nombre, slug, activo) VALUES
+  (1, 'Transportes del Norte', 'tn', true),
+  (2, 'Logística Bajío', 'lb', true),
+  (3, 'Sierra Gorda', 'sg', false);
+INSERT INTO usuarios (id, email, password_hash, nombre, role, activo) VALUES
+  (1, 'admin@example.com',   'hash-marcador-que-nunca-se-imprime', 'Administrador',  'admin',  true),
+  (2, 'editor@example.com',  'hash-marcador-que-nunca-se-imprime', 'Editor Norte',   'editor', true),
+  (3, 'lector@example.com',  'hash-marcador-que-nunca-se-imprime', 'Lector Dos',     'lector', true),
+  (4, 'baja@example.com',    'hash-marcador-que-nunca-se-imprime', 'Dado de Baja',   'lector', false),
+  (5, 'sinclie@example.com', 'hash-marcador-que-nunca-se-imprime', 'Sin Clientes',   'lector', true),
+  (6, 'sierra@example.com',  'hash-marcador-que-nunca-se-imprime', 'Solo Inactivo',  'editor', true);
+INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES
+  (2, 1), (3, 2), (3, 1), (4, 1), (6, 3);
+INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por, decidido_at)
+VALUES (1, 'admin', 'admin', 'Ana Revisora', '2026-12-15 18:00:00+00');
+";
+
+fn accesos(pool: &PgPool, argumentos: &[&str]) -> std::process::Output {
+    let url = comun::url_postgres_de(pool);
+    let mut todos = vec!["accesos"];
+    todos.extend_from_slice(argumentos);
+    binario(&todos, &[("DATABASE_URL", &url)], Duration::from_secs(30))
+}
+
+fn salida(output: &std::process::Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// Las filas de `accesos lista` sin el encabezado, como columnas.
+fn filas_de(output: &std::process::Output) -> Vec<Vec<String>> {
+    salida(output)
+        .lines()
+        .skip(1)
+        .map(|linea| linea.split('\t').map(str::to_owned).collect())
+        .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_lista_una_fila_por_usuario_ordenada_por_id(pool: PgPool) {
+    sqlx::raw_sql(USUARIOS_CLI).execute(&pool).await.unwrap();
+
+    let output = accesos(&pool, &["lista"]);
+
+    assert!(output.status.success(), "{}", todo(&output));
+    let encabezado = salida(&output)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    assert_eq!(
+        encabezado,
+        "id\tnombre\tcorreo\trol_legacy\trol\torigen\tclientes"
+    );
+    let esperado: Vec<Vec<&str>> = vec![
+        vec![
+            "1",
+            "Administrador",
+            "admin@example.com",
+            "admin",
+            "admin",
+            "decision 2026-12-15 Ana Revisora",
+            "-",
+        ],
+        vec![
+            "2",
+            "Editor Norte",
+            "editor@example.com",
+            "editor",
+            "pendiente",
+            "editor_legacy",
+            "Transportes del Norte",
+        ],
+        vec![
+            "3",
+            "Lector Dos",
+            "lector@example.com",
+            "lector",
+            "cliente_lector",
+            "automatico",
+            "Logística Bajío, Transportes del Norte",
+        ],
+        vec![
+            "4",
+            "Dado de Baja",
+            "baja@example.com",
+            "lector",
+            "inactivo",
+            "-",
+            "Transportes del Norte",
+        ],
+        vec![
+            "5",
+            "Sin Clientes",
+            "sinclie@example.com",
+            "lector",
+            "pendiente",
+            "lector_sin_clientes",
+            "-",
+        ],
+        vec![
+            "6",
+            "Solo Inactivo",
+            "sierra@example.com",
+            "editor",
+            "pendiente",
+            "editor_legacy",
+            "-",
+        ],
+    ];
+    assert_eq!(filas_de(&output), esperado);
+    assert!(
+        !todo(&output).contains(HASH_MARCADOR),
+        "se imprimió el hash"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_con_pendientes_solo_salen_los_pendientes_de_revision(pool: PgPool) {
+    sqlx::raw_sql(USUARIOS_CLI).execute(&pool).await.unwrap();
+
+    let output = accesos(&pool, &["lista", "--pendientes"]);
+
+    assert!(output.status.success(), "{}", todo(&output));
+    let ids: Vec<String> = filas_de(&output)
+        .into_iter()
+        .map(|f| f[0].clone())
+        .collect();
+    assert_eq!(ids, ["2", "5", "6"]);
+    assert!(!todo(&output).contains(HASH_MARCADOR));
+}
+
+#[test]
+fn r9_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse() {
+    for argumentos in [
+        vec!["accesos"],
+        vec!["accesos", "lista", "--pendiente"],
+        vec!["accesos", "lista", "--pendientes", "--pendientes"],
+        vec!["accesos", "lista", "extra"],
+        vec!["accesos", "borrar"],
+    ] {
+        // Sin DATABASE_URL: si leyera el entorno o se conectara, el mensaje
+        // hablaría de la variable.
+        let output = binario(&argumentos, &[], Duration::from_secs(10));
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{argumentos:?}: {}",
+            todo(&output)
+        );
+        let texto = todo(&output);
+        assert!(texto.contains("uso:"), "{argumentos:?}: {texto}");
+        assert!(!texto.contains("DATABASE_URL"), "{argumentos:?}: {texto}");
+    }
+}

@@ -1,5 +1,6 @@
 //! INFRASTRUCTURE: acceso a PostgreSQL con SQLx.
 
+pub mod accesos;
 pub mod salud;
 pub mod sesion;
 

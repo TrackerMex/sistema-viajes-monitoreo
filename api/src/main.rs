@@ -1,6 +1,7 @@
 //! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor
-//! HTTP. Con `importar` como primer argumento, en vez del servidor hace una
-//! corrida del importador (`tracker_api::importador`).
+//! HTTP. Con un subcomando como primer argumento, en vez del servidor corre
+//! un comando de operador: `importar` (`tracker_api::importador`) o
+//! `accesos` (`tracker_api::cli::accesos`).
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -8,7 +9,8 @@ use std::time::Duration;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
-use tracker_api::config::{Config, ConfigImportador};
+use tracker_api::cli::accesos;
+use tracker_api::config::{Config, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::{AppState, router};
 
@@ -18,11 +20,45 @@ async fn main() -> ExitCode {
     match argumentos.split_first() {
         None => servidor().await,
         Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
+        Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some(_) => {
-            eprintln!("tracker-api: argumento no válido\nuso: tracker-api | {USO}");
+            eprintln!(
+                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}",
+                accesos::USO
+            );
             ExitCode::FAILURE
         }
     }
+}
+
+/// `tracker-api accesos …` (R9, R10): primero los argumentos, luego el
+/// entorno y al final la base.
+async fn accesos(argumentos: &[String]) -> ExitCode {
+    let orden = match accesos::leer_argumentos(argumentos) {
+        Ok(orden) => orden,
+        Err(error) => {
+            eprintln!("tracker-api accesos: {error}\nuso: {}", accesos::USO);
+            return ExitCode::FAILURE;
+        }
+    };
+    let opciones = match base_de_operador(|variable| std::env::var(variable).ok()) {
+        Ok(opciones) => opciones,
+        Err(error) => {
+            eprintln!("tracker-api accesos: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(10))
+        .connect_lazy_with(opciones);
+    let resultado = accesos::correr(orden, &pool).await;
+    print!("{}", resultado.salida);
+    if !resultado.error.is_empty() {
+        eprintln!("tracker-api accesos: {}", resultado.error);
+    }
+    pool.close().await;
+    ExitCode::from(resultado.codigo)
 }
 
 /// `tracker-api importar …`: una corrida del importador (R1–R3). La salida
