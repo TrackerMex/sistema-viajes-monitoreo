@@ -1,0 +1,200 @@
+---
+feature: "migracion-lectura-viajes"
+status: draft # draft | approved
+tags: [harness, spec]
+---
+
+# Tareas — [[migracion-lectura-viajes]]
+
+> Disciplina TDD. Cada tarea corresponde a un requisito de [[requirements]] y
+> tiene siempre los mismos 3 sub-items, en este orden.
+>
+> **Antes de R1:**
+>
+> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas en la spec aprobada.
+> - `docker compose -f compose.dev.yml down -v` y volver a levantar las bases cuando llegue la migración `0005`.
+> - Para R25: `bash scripts/volumen-sintetico --crear` y `bash scripts/linea-base-php importador` (deja el volumen en `tracker_volumen`).
+>
+> **Orden sugerido:**
+>
+> 1. R24 y R21: la migración `0005` (índices y políticas).
+> 2. R2, R3, R4 y R1: parámetros, errores, fechas y el esqueleto de las rutas con el reloj en `AppState`.
+> 3. R6, R10, R7, R8, R9, R5, R11 y R12: el listado.
+> 4. R13, R14 y R15: detalle, unidades y KPI.
+> 5. R16, R17 y R18: despachos, seguimiento y origen-destino.
+> 6. R19 y R20: aislamiento.
+> 7. R22 y R23: paridad.
+> 8. R26, R27 y R28: OpenAPI, tipos y cliente de la web.
+> 9. R25: medición con el volumen; los índices que pida van a `0005` antes de fusionar.
+> 10. Entregables: `docs/api-v2.md` y los demás documentos de [[requirements]].
+>
+> Cada prueba aprobada que cambia de expectativa se anota con su motivo en
+> `progress/impl_migracion-lectura-viajes.md` (lista de partida en [[design]]).
+
+## R1 — Rutas de lectura: sesión del extractor, cuatro roles, `no-store` y 405
+
+- [ ] (1) Escribir test que falla para R1
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R2 — Parámetros desconocidos, repetidos, vacíos o fuera de formato: 400 `datos_invalidos`
+
+- [ ] (1) Escribir test que falla para R2
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R3 — Errores de la base: 503 o 500 sin texto de la base
+
+- [ ] (1) Escribir test que falla para R3
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R4 — Instantes en RFC 3339 con el desfase de `America/Mexico_City`, fechas, booleanos y nulos
+
+- [ ] (1) Escribir test que falla para R4
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R5 — `GET /api/v2/viajes`: forma de la respuesta y campos de cada viaje
+
+- [ ] (1) Escribir test que falla para R5
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R6 — Solo viajes y tramos visibles en listado, conteos y KPI
+
+- [ ] (1) Escribir test que falla para R6
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R7 — Filtros del listado, con `q` sin mayúsculas ni acentos y sin comodines
+
+- [ ] (1) Escribir test que falla para R7
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R8 — Cinco órdenes con el `id` como último criterio
+
+- [ ] (1) Escribir test que falla para R8
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R9 — Paginación por `limite` y `pagina`, con `total` y sin repetir ni perder viajes
+
+- [ ] (1) Escribir test que falla para R9
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R10 — Retraso e incidencias con el reloj de la API, en un solo lugar
+
+- [ ] (1) Escribir test que falla para R10
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R11 — `incluir_resumen`: resumen y facetas de unidades sobre todo lo filtrado
+
+- [ ] (1) Escribir test que falla para R11
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R12 — Tramo: campos, `despacho_id`, catálogo de tramos e incidencias
+
+- [ ] (1) Escribir test que falla para R12
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R13 — `GET /api/v2/viajes/{id}`: detalle con todos los tramos, o 404 igual para todo lo demás
+
+- [ ] (1) Escribir test que falla para R13
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R14 — `GET /api/v2/unidades?cliente=`: unidades activas del cliente
+
+- [ ] (1) Escribir test que falla para R14
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R15 — `GET /api/v2/kpis/hoy`: resumen del día, tramos en curso e incidencias por severidad
+
+- [ ] (1) Escribir test que falla para R15
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R16 — `GET /api/v2/despachos`: paginado, sin papelera y con lectores
+
+- [ ] (1) Escribir test que falla para R16
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R17 — `GET /api/v2/seguimiento`: cliente por la fila o por su despacho, con incidencias
+
+- [ ] (1) Escribir test que falla para R17
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R18 — `GET /api/v2/origen-destino`: paginado; un cliente solo con despacho suyo
+
+- [ ] (1) Escribir test que falla para R18
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R19 — Filtro explícito de cliente en cada ruta para los roles cliente
+
+- [ ] (1) Escribir test que falla para R19
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R20 — RLS devuelve solo filas del cliente aunque falte el filtro
+
+- [ ] (1) Escribir test que falla para R20
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R21 — RLS de seguimiento y origen-destino por el despacho visible
+
+- [ ] (1) Escribir test que falla para R21
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R22 — Paridad con las fotografías de los 7 endpoints PHP
+
+- [ ] (1) Escribir test que falla para R22
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R23 — Diferencias intencionales con el PHP, probadas como transformaciones
+
+- [ ] (1) Escribir test que falla para R23
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R24 — Migración `0005`: índice en toda clave foránea, sin el índice repetido
+
+- [ ] (1) Escribir test que falla para R24
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R25 — p95 por debajo de la línea base del PHP con el volumen sintético
+
+- [ ] (1) Escribir test que falla para R25
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R26 — Documento OpenAPI 3.1: `tracker-api openapi` y `GET /api/v2/openapi.json`
+
+- [ ] (1) Escribir test que falla para R26
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R27 — `openapi.json` y `tipos.ts` versionados y al día
+
+- [ ] (1) Escribir test que falla para R27
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R28 — Cliente openapi-fetch con el middleware de la sesión
+
+- [ ] (1) Escribir test que falla para R28
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes

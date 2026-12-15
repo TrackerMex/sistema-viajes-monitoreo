@@ -31,8 +31,10 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 
 ## Estado actual
 
-- Monorepo creado (solo local, sin remoto) con los dos repos viejos como
+- Monorepo creado con los dos repos viejos como
   submódulos y el harness SDD aplicado (`AlexisSM377/harness-ssd-template` @ `fc0e258`).
+  Remoto desde el 2026-12-15: `TrackerMex/sistema-viajes-monitoreo` (público; ver el riesgo
+  aceptado en `docs/security.md`).
 - `docs/product.md` y `docs/visual-direction.md` aprobados; `docs/stack.md`
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
 - 22 features en `feature_list.json`; `migracion-preparacion` **done** (2026-12-11),
