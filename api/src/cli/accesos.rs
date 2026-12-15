@@ -5,21 +5,30 @@
 
 use sqlx::PgPool;
 
+use crate::casos::accesos::asignar_rol::{Asignacion, ErrorAsignar, asignar_rol};
 use crate::casos::accesos::listar_accesos::listar_accesos;
-use crate::db::accesos::FilaAcceso;
+use crate::db::accesos::{EstadoDeAcceso, FilaAcceso};
+use crate::domain::roles::Rol;
 
-pub const USO: &str = "tracker-api accesos lista [--pendientes]";
+pub const USO: &str = "tracker-api accesos lista [--pendientes]
+       tracker-api accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]
+       (rol: admin, monitorista, cliente_editor o cliente_lector)";
+
+/// Largo máximo de `--por` y de `--nota`, en caracteres (R10).
+const MAXIMO_POR: usize = 100;
+const MAXIMO_NOTA: usize = 500;
 
 /// Lo que pidió el operador.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Orden {
     Lista { solo_pendientes: bool },
+    Asignar(Asignacion),
 }
 
 /// Lee los argumentos que siguen a `accesos`. No lee el entorno.
 pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
     let Some((subcomando, resto)) = argumentos.split_first() else {
-        return Err("falta el subcomando (lista)".to_owned());
+        return Err("falta el subcomando (lista o asignar)".to_owned());
     };
     match subcomando.as_str() {
         "lista" => match resto {
@@ -31,8 +40,61 @@ pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
             }),
             _ => Err("lista solo acepta --pendientes, una vez".to_owned()),
         },
+        "asignar" => leer_asignacion(resto).map(Orden::Asignar),
         otro => Err(format!("subcomando desconocido: {otro}")),
     }
+}
+
+/// `<usuario_id> <rol> --por <nombre> [--nota <texto>]`, con las opciones en
+/// cualquier orden y cada una una vez.
+fn leer_asignacion(argumentos: &[String]) -> Result<Asignacion, String> {
+    let [usuario, rol, opciones @ ..] = argumentos else {
+        return Err("faltan el usuario y el rol".to_owned());
+    };
+    let usuario_id = usuario
+        .parse::<i64>()
+        .ok()
+        .filter(|id| *id > 0)
+        .ok_or_else(|| format!("«{}» no es un id de usuario", una_linea(usuario)))?;
+    let rol: Rol = rol
+        .parse()
+        .map_err(|_| format!("«{}» no es un rol", una_linea(rol)))?;
+    let mut por = None;
+    let mut nota = None;
+    let mut resto = opciones.iter();
+    while let Some(opcion) = resto.next() {
+        let destino = match opcion.as_str() {
+            "--por" => &mut por,
+            "--nota" => &mut nota,
+            _ => return Err(format!("argumento de más: «{}»", una_linea(opcion))),
+        };
+        if destino.is_some() {
+            return Err(format!("{opcion} va una sola vez"));
+        }
+        let valor = resto
+            .next()
+            .ok_or_else(|| format!("falta el valor de {opcion}"))?;
+        *destino = Some(valor.trim().to_owned());
+    }
+    let por = por
+        .filter(|por| !por.is_empty())
+        .ok_or("falta --por <nombre>, quién decide")?;
+    if por.chars().count() > MAXIMO_POR {
+        return Err(format!("--por pasa de {MAXIMO_POR} caracteres"));
+    }
+    let nota = nota.filter(|nota| !nota.is_empty());
+    if nota
+        .as_ref()
+        .is_some_and(|nota| nota.chars().count() > MAXIMO_NOTA)
+    {
+        return Err(format!("--nota pasa de {MAXIMO_NOTA} caracteres"));
+    }
+    Ok(Asignacion {
+        usuario_id,
+        rol,
+        por,
+        nota,
+    })
 }
 
 /// Resultado de una orden: código de salida y texto para la salida estándar
@@ -53,6 +115,50 @@ pub async fn correr(orden: Orden, pool: &PgPool) -> Resultado {
             },
             Err(error) => error_de_base(&error),
         },
+        Orden::Asignar(asignacion) => match asignar_rol(pool, &asignacion).await {
+            Ok(cambio) => Resultado {
+                codigo: 0,
+                salida: format!(
+                    "usuario {} ({})\nantes: {}\ndespués: {}\n",
+                    asignacion.usuario_id,
+                    una_linea(&cambio.nombre),
+                    describir(&cambio.antes),
+                    describir(&cambio.despues)
+                ),
+                error: String::new(),
+            },
+            Err(ErrorAsignar::Base(error)) => error_de_base(&error),
+            Err(error) => {
+                let id = asignacion.usuario_id;
+                let motivo = match error {
+                    ErrorAsignar::NoExiste => format!("el usuario {id} no existe"),
+                    ErrorAsignar::Inactivo => format!("el usuario {id} está inactivo"),
+                    ErrorAsignar::SinClientes => format!(
+                        "el usuario {id} no tiene clientes activos: no puede tener el rol {}",
+                        asignacion.rol
+                    ),
+                    ErrorAsignar::Base(_) => String::new(),
+                };
+                Resultado {
+                    codigo: 2,
+                    salida: String::new(),
+                    error: format!("{motivo}. No se cambió nada."),
+                }
+            }
+        },
+    }
+}
+
+/// `admin (decision)`, `cliente_lector (automatico)` o `pendiente (motivo)`.
+fn describir(estado: &EstadoDeAcceso) -> String {
+    match (&estado.rol_efectivo, &estado.origen) {
+        (Some(rol), Some(origen)) => format!("{rol} ({origen})"),
+        (Some(rol), None) => rol.clone(),
+        (None, _) if !estado.activo => "inactivo".to_owned(),
+        (None, _) => format!(
+            "pendiente ({})",
+            estado.motivo.as_deref().unwrap_or("sin motivo")
+        ),
     }
 }
 

@@ -312,3 +312,194 @@ fn r9_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse() {
         assert!(!texto.contains("DATABASE_URL"), "{argumentos:?}: {texto}");
     }
 }
+
+/// (rol, rol legacy al decidir, por, nota, decidido hace menos de 1 min)
+type Decision = (String, String, String, Option<String>, bool);
+
+async fn decisiones(pool: &PgPool) -> Vec<(i64, Decision)> {
+    let filas: Vec<(i64, String, String, String, Option<String>, bool)> = sqlx::query_as(
+        "SELECT usuario_id, rol::text, rol_legacy_al_decidir::text, decidido_por::text, \
+                nota::text, decidido_at > now() - interval '1 minute' \
+           FROM decisiones_rol ORDER BY usuario_id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    filas
+        .into_iter()
+        .map(|(id, rol, legacy, por, nota, reciente)| (id, (rol, legacy, por, nota, reciente)))
+        .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_asignar_guarda_la_decision_con_el_rol_legacy_de_hoy(pool: PgPool) {
+    sqlx::raw_sql(USUARIOS_CLI).execute(&pool).await.unwrap();
+
+    let output = accesos(
+        &pool,
+        &[
+            "asignar",
+            "2",
+            "cliente_editor",
+            "--por",
+            "Ana Revisora",
+            "--nota",
+            "Captura viajes en el Planificador",
+        ],
+    );
+
+    assert!(output.status.success(), "{}", todo(&output));
+    let texto = salida(&output);
+    assert!(
+        texto.contains("antes: pendiente (editor_legacy)"),
+        "{texto}"
+    );
+    assert!(texto.contains("después: cliente_editor"), "{texto}");
+    let guardadas = decisiones(&pool).await;
+    let de_2 = guardadas
+        .iter()
+        .find(|(id, _)| *id == 2)
+        .map(|(_, d)| d.clone());
+    assert_eq!(
+        de_2,
+        Some((
+            "cliente_editor".to_owned(),
+            "editor".to_owned(),
+            "Ana Revisora".to_owned(),
+            Some("Captura viajes en el Planificador".to_owned()),
+            true
+        ))
+    );
+    assert!(!todo(&output).contains(HASH_MARCADOR));
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_asignar_reemplaza_la_decision_anterior(pool: PgPool) {
+    sqlx::raw_sql(USUARIOS_CLI).execute(&pool).await.unwrap();
+    let por = "x".repeat(100);
+    let nota = "n".repeat(500);
+
+    let output = accesos(
+        &pool,
+        &[
+            "asignar",
+            "1",
+            "monitorista",
+            "--nota",
+            &nota,
+            "--por",
+            &por,
+        ],
+    );
+
+    assert!(output.status.success(), "{}", todo(&output));
+    let texto = salida(&output);
+    assert!(texto.contains("antes: admin"), "{texto}");
+    assert!(texto.contains("después: monitorista"), "{texto}");
+    let guardadas = decisiones(&pool).await;
+    assert_eq!(
+        guardadas,
+        vec![(
+            1,
+            (
+                "monitorista".to_owned(),
+                "admin".to_owned(),
+                por,
+                Some(nota),
+                true
+            )
+        )]
+    );
+}
+
+#[test]
+fn r10_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse() {
+    let por_largo = "x".repeat(101);
+    let nota_larga = "n".repeat(501);
+    for argumentos in [
+        vec!["accesos", "asignar", "2", "supervisor", "--por", "Ana"],
+        vec!["accesos", "asignar", "2", "cliente_editor"],
+        vec!["accesos", "asignar", "2", "cliente_editor", "--por", "  "],
+        vec![
+            "accesos",
+            "asignar",
+            "2",
+            "cliente_editor",
+            "--por",
+            &por_largo,
+        ],
+        vec![
+            "accesos",
+            "asignar",
+            "2",
+            "cliente_editor",
+            "--por",
+            "Ana",
+            "--nota",
+            &nota_larga,
+        ],
+        vec![
+            "accesos",
+            "asignar",
+            "2",
+            "cliente_editor",
+            "--por",
+            "Ana",
+            "sobra",
+        ],
+        vec![
+            "accesos",
+            "asignar",
+            "dos",
+            "cliente_editor",
+            "--por",
+            "Ana",
+        ],
+        vec![
+            "accesos",
+            "asignar",
+            "2",
+            "cliente_editor",
+            "--por",
+            "Ana",
+            "--por",
+            "Bea",
+        ],
+        vec!["accesos", "asignar", "2", "cliente_editor", "--por"],
+        vec!["accesos", "asignar", "2"],
+    ] {
+        let output = binario(&argumentos, &[], Duration::from_secs(10));
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{argumentos:?}: {}",
+            todo(&output)
+        );
+        let texto = todo(&output);
+        assert!(texto.contains("uso:"), "{argumentos:?}: {texto}");
+        assert!(!texto.contains("DATABASE_URL"), "{argumentos:?}: {texto}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_usuario_inexistente_inactivo_o_cliente_sin_clientes_termina_con_2(pool: PgPool) {
+    sqlx::raw_sql(USUARIOS_CLI).execute(&pool).await.unwrap();
+    let antes = decisiones(&pool).await;
+
+    for (id, rol, se_espera) in [
+        ("99", "monitorista", "no existe"),
+        ("4", "cliente_lector", "inactivo"),
+        // Solo tiene un cliente inactivo.
+        ("6", "cliente_lector", "clientes"),
+        ("5", "cliente_editor", "clientes"),
+    ] {
+        let output = accesos(&pool, &["asignar", id, rol, "--por", "Ana"]);
+        assert_eq!(output.status.code(), Some(2), "{id}: {}", todo(&output));
+        assert!(todo(&output).contains(se_espera), "{id}: {}", todo(&output));
+    }
+    assert_eq!(decisiones(&pool).await, antes, "la base cambió");
+
+    // Un rol de monitoreo no pide clientes.
+    let output = accesos(&pool, &["asignar", "5", "monitorista", "--por", "Ana"]);
+    assert!(output.status.success(), "{}", todo(&output));
+}
