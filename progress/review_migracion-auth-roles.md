@@ -1,12 +1,115 @@
-veredicto: rechazado
+veredicto: aprobado
 
 # review: migracion-auth-roles
 
-Fecha: 2026-12-15 09:55 -0600
-Veredicto: RECHAZADO
-Versión revisada: `feat/migracion-auth-roles` en `c29a558` (35 commits desde `acea9b8`)
+Fecha: 2026-12-15 10:03 -0600 (revisión 2, en `a8d429f`). La revisión 1 fue a las 09:55, en
+`c29a558`.
+Veredicto: APROBADO (revisión 2). La revisión 1 rechazó.
 
-## Resumen
+## Revisión 2
+
+Revisé los commits que llegaron después de `e1079b1`:
+
+- `ce784c4`, del leader: formato de la spec;
+- `b535f31`: C10;
+- `5ce373d`: C11;
+- `c595402`: `docs/security.md`;
+- `a8d429f`: el informe del implementer.
+
+Solo cambian 10 archivos, todos dentro de la feature. Las cuatro correcciones están
+resueltas, y no hay regresiones.
+
+### Corrección 1 (C10, `0004_auth_roles.sql`): resuelta
+
+- **Cambio:** los tres `COMMENT ON` se partieron en dos constantes contiguas, separadas por
+  un salto de línea; PostgreSQL las une. Ya ninguna línea de la `0004` pasa de 100
+  caracteres.
+- **Mismo texto, comprobado en la base de desarrollo recreada:** `obj_description` de
+  `vinculos_clerk`, `decisiones_rol` y `accesos_efectivos` es igual, carácter por carácter,
+  al literal de antes (`t|t|t`).
+- **El resto del archivo no cambia:** comparé las dos versiones sin las líneas de comentario
+  y son idénticas.
+- **La base usa la versión nueva:** el checksum de la versión 4 en `_sqlx_migrations`
+  (`b1937189…`) es el sha384 del archivo nuevo. Las bases siguen arriba.
+
+### Corrección 2 (C11, títulos en negrita): resuelta
+
+- **Cambio:** los `h1` de `/sin-acceso` y `/doble-factor`, y también los de `/inicio` y
+  `/mis-viajes`, que nacieron en esta feature, usan `text-titulo-pagina font-normal`.
+- **El token coincide con la dirección visual:**
+  - `--text-titulo-pagina: 2.5rem` (40px) y `--text-titulo-pagina--letter-spacing: -0.02em`,
+    con peso 400 (`font-normal`);
+  - es exactamente el «Título de página» de `docs/visual-direction.md` §3 y de
+    `docs/DISENO.md` («Inter · 400 · 40px, tracking −0.02em»);
+  - el nombre sigue la regla de §3: el nombre de DISENO.md con el prefijo de Tailwind
+    (`--text-`).
+- **Lugar canónico:** el token vive en `web/src/styles/tokens.css`, dentro de `@theme`. Es
+  el archivo que nombra §3, importado desde `web/src/styles.css`.
+  - No hay otro `@theme` ni otra definición de tipografía en `web/src`, así que no duplica
+    ni contradice nada.
+  - El build genera `.text-titulo-pagina{font-size:var(--text-titulo-pagina);letter-spacing:…}`
+    con `2.5rem` y `-.02em`.
+- **El grep de C11** sobre el diff de `web/src`, sin `tokens.css`, no encuentra nada. El
+  único `font-semibold` que queda es el del botón «Activar doble factor», que no es un
+  título.
+- **Observación para `sistema-de-diseno`, no bloquea:**
+  - `COLOR_ACENTO = "#5B41F2"` en `web/src/lib/auth/aplicacion.tsx`, que R26 pide para la
+    apariencia de Clerk, será una segunda fuente del acento cuando `tokens.css` tenga
+    `--color-acento`. Conviene derivarlo de ahí o anotarlo junto al token.
+  - El token no fija la altura de línea: hereda 1.5. §3 no la pide.
+
+### Corrección 3 (C8, `docs/security.md`): resuelta
+
+- **Línea 33:** ahora dice que `azp`, si viene, va en `CLERK_AUTHORIZED_PARTIES`; que `sub`
+  y `sid` están presentes y no vacíos; y que `sts`, si viene, es igual a `active`. Es lo que
+  hace `verificador.rs` y lo que pide R2.
+- **Línea 87:** la fila de cargo-deny lista ISC, con las crates que la traen y la
+  aceptación del 2026-12-15, igual que `api/deny.toml`.
+
+### Corrección 4 (C5, el gate de cierre): resuelta por el leader
+
+- **Cambio en `ce784c4`:** en R8, R11, R20 y R31, la marca `**(pregunta N)**` pasa detrás
+  de los dos puntos.
+- **Solo es formato:** si se normaliza la versión anterior moviendo la marca, el archivo
+  queda idéntico al actual. El texto de los requisitos, el `status: approved` y la casilla
+  del humano no cambian (C6).
+- **`bash scripts/validate-feature-gates migracion-auth-roles done`:** exit 0.
+
+### Verificación independiente (revisión 2)
+
+- **`./init.sh` completo** fuera del sandbox, con las bases arriba: **exit 0, «Todo verde.
+  Listo para trabajar.»**
+  - **API:** 256 pruebas pasan, 0 fallan y 5 ignoradas (Clerk real y las 4 de siempre de
+    `legacy_inventario`).
+  - **Web:** Vitest con 41 pruebas en 11 archivos.
+  - **Formato:** «OK formato al día» (oxfmt 249, rustfmt 75).
+  - **Auditoría y gates:** `cargo audit` sin vulnerabilidades en 247 crates; nada sobre el
+    umbral; los gates de las 5 features en orden; STATUS sincronizado; stack sin avisos.
+  - **Los mismos avisos que no bloquean:** feature en progreso, mapas desactualizados, SQL y
+    Dockerfile sin formateador, y el chunk de más de 500 kB.
+- **Sin regresiones en R1–R35:** el mismo total que en la revisión 1 (256 de Rust y 41 web),
+  sin fallos. Ninguna prueba cambió en estos commits.
+- **gitleaks** 8.30.1, el mismo binario: su tarball tiene sha256 `551f6fc8…f2470eb`, igual a
+  `GITLEAKS_SHA256` del workflow.
+  - `gitleaks git --no-banner --config .gitleaks.toml --redact --exit-code 1 .`: «183
+    commits scanned», «no leaks found», exit 0.
+  - `.gitleaks.toml` y `.github/` no cambian.
+- **`git status`:** sin cambios rastreados tras la revisión.
+
+### Checklists tras la revisión 2
+
+- **C5:** [x] `validate-feature-gates … done` pasa.
+- **C10:** [x] Ninguna línea de más de 100 en la `0004`; `format --check` al día.
+- **C11:** [x] Títulos en peso 400 con el token de §3, sin patrones de §9.
+- **C2, C3, C4, C6, C7, C8 y C9:** igual que en la revisión 1, todos en orden.
+- **C8:** `docs/security.md` ya dice lo que hace el código.
+
+Las observaciones de la revisión 1 siguen como estaban; ninguna bloquea. Para el humano
+queda la verificación manual de foco y teclado en `/entrar`, `/sin-acceso` y
+`/doble-factor`. **Al cerrar:** `scripts/project-maps` y decidir los «packages awaiting
+approval» de pnpm.
+
+## Revisión 1: resumen
 
 La implementación es sólida: `./init.sh` está en verde, gitleaks no encuentra fugas, los 35
 requisitos tienen pruebas que piden lo que dice la spec, y las 15 mutaciones que apliqué
