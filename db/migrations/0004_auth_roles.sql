@@ -20,6 +20,9 @@
 --    tracker_app: monitoreo ve todo; un rol cliente, lo de sus clientes
 --    activos; sin usuario o sin rol efectivo, nada. Sin FORCE: el dueño de
 --    las tablas (quien migra e importa) no pasa por RLS.
+-- 6. tocar_updated_at(): tracker.importando solo la puede usar un rol
+--    miembro de tracker_importador (R18). Cierra el riesgo aceptado de
+--    0002_importador.sql (docs/security.md).
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -341,3 +344,32 @@ CREATE POLICY lectura_tracker_app ON usuario_tabs FOR SELECT TO tracker_app
     USING ((SELECT tracker_es_monitoreo())
            OR (usuario_id = (SELECT tracker_usuario_actual())
                AND (SELECT tracker_rol_actual()) IS NOT NULL));
+
+-- ----------------------------------------------------------------------------
+-- 6. tracker.importando, solo para el importador (R18)
+-- ----------------------------------------------------------------------------
+-- Igual que en 0002_importador.sql, salvo que quien fija la variable sin ser
+-- miembro de tracker_importador recibe 42501 en vez de pasar en silencio.
+-- PostgreSQL no limita quién fija una variable propia: se limita quién la
+-- usa. El importador corre con el rol de su conexión, que aplicó las
+-- migraciones (o es superusuario): es miembro y conserva el updated_at del
+-- origen como antes (R11 de migracion-importador).
+CREATE OR REPLACE FUNCTION tocar_updated_at() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF current_setting('tracker.importando', true) = 'si' THEN
+        IF NOT pg_has_role(current_user, 'tracker_importador', 'MEMBER') THEN
+            RAISE EXCEPTION 'tracker.importando solo lo puede usar el importador'
+                USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW::text IS DISTINCT FROM OLD::text
+        AND NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at
+    THEN
+        NEW.updated_at := now();
+    END IF;
+    RETURN NEW;
+END;
+$$;

@@ -756,3 +756,121 @@ async fn r17_una_consulta_sin_filtro_solo_devuelve_lo_que_el_usuario_puede_ver(p
     }
     let _ = CLIENTE_INACTIVO;
 }
+
+// ── R18 ─────────────────────────────────────────────────────────────────
+
+/// `UPDATE` del nombre del cliente 1 con `tracker.importando = 'si'`, con el
+/// rol actual `rol` (o el de la conexión si es `None`).
+async fn actualizar_importando(pool: &PgPool, rol: Option<&str>) -> Result<u64, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    if let Some(rol) = rol {
+        sqlx::query(AssertSqlSafe(format!("SET LOCAL ROLE \"{rol}\"")))
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("SELECT set_config('tracker.importando', 'si', true)")
+        .execute(&mut *tx)
+        .await?;
+    let filas = sqlx::query("UPDATE clientes SET nombre = 'Cambiado a escondidas' WHERE id = 1")
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    tx.commit().await?;
+    Ok(filas)
+}
+
+/// El nombre y el `updated_at` del cliente 1.
+async fn cliente_1(pool: &PgPool) -> (String, String) {
+    sqlx::query_as("SELECT nombre::text, updated_at::text FROM clientes WHERE id = 1")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn codigo(error: &sqlx::Error) -> Option<String> {
+    error
+        .as_database_error()
+        .and_then(|e| e.code())
+        .map(|c| c.into_owned())
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_quien_no_es_importador_no_puede_usar_tracker_importando(pool: PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO clientes (id, nombre, slug, updated_at) \
+         VALUES (1, 'Transportes del Norte', 'tn', '2026-01-01 00:00:00+00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let antes = cliente_1(&pool).await;
+
+    // tracker_app no tiene UPDATE: 42501 antes de llegar al trigger.
+    let error = actualizar_importando(&pool, Some("tracker_app"))
+        .await
+        .expect_err("tracker_app no debía poder actualizar");
+    assert_eq!(codigo(&error).as_deref(), Some("42501"), "{error}");
+    assert_eq!(cliente_1(&pool).await, antes);
+
+    // Un rol con UPDATE y una política que le deja ver la fila: lo detiene
+    // el trigger.
+    let rol = format!("prueba_r18_{}", std::process::id());
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "DROP ROLE IF EXISTS \"{rol}\"; CREATE ROLE \"{rol}\" NOLOGIN; \
+         GRANT SELECT, UPDATE ON clientes TO \"{rol}\"; \
+         CREATE POLICY prueba_r18 ON clientes FOR ALL TO \"{rol}\" USING (true) WITH CHECK (true);"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let resultado = actualizar_importando(&pool, Some(&rol)).await;
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "DROP POLICY prueba_r18 ON clientes; DROP OWNED BY \"{rol}\"; DROP ROLE \"{rol}\";"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let error = resultado.expect_err("el rol de prueba no debía poder usar tracker.importando");
+    assert_eq!(codigo(&error).as_deref(), Some("42501"), "{error}");
+    assert!(
+        error.to_string().contains("tracker.importando"),
+        "el error no nombra la variable: {error}"
+    );
+    assert_eq!(cliente_1(&pool).await, antes, "la fila cambió");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_el_importador_conserva_el_updated_at_con_tracker_importando(pool: PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO clientes (id, nombre, slug, updated_at) \
+         VALUES (1, 'Transportes del Norte', 'tn', '2026-01-01 00:00:00+00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, updated_at) = cliente_1(&pool).await;
+
+    // El rol de la conexión aplicó las migraciones: es miembro de
+    // tracker_importador.
+    assert_eq!(actualizar_importando(&pool, None).await.unwrap(), 1);
+    assert_eq!(
+        cliente_1(&pool).await,
+        ("Cambiado a escondidas".to_owned(), updated_at)
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_el_importador_termina_con_codigo_0_con_rls_activado(pool: PgPool) {
+    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
+    // correr_bien exige código 0: las huellas cuadraron.
+    correr_bien(Modo::Completo, &pool, &base).await;
+    base.ejecutar("UPDATE clientes SET nombre = 'Logística del Bajío' WHERE id = 2")
+        .await;
+    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
+    assert!(reporte.texto().contains("clientes"), "{}", reporte.texto());
+    let nombre: String = sqlx::query_scalar("SELECT nombre::text FROM clientes WHERE id = 2")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(nombre, "Logística del Bajío");
+}
