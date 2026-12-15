@@ -15,17 +15,17 @@ tags: [harness, spec]
 | R5 | pendiente | pendiente |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
+| R8 | `api/tests/accesos_cli.rs::r8_el_rol_efectivo_sigue_las_tres_reglas_en_orden`, `::r8_rls_y_la_busqueda_por_clerk_usan_el_mismo_rol_efectivo` | `2dfde41` feat(migracion-auth-roles): rol efectivo en la vista accesos_efectivos, vínculos y decisiones (R8) |
 | R9 | pendiente | pendiente |
 | R10 | pendiente | pendiente |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
-| R14 | pendiente | pendiente |
-| R15 | pendiente | pendiente |
-| R16 | pendiente | pendiente |
-| R17 | pendiente | pendiente |
-| R18 | pendiente | pendiente |
+| R14 | `api/tests/auth_rls.rs::r14_los_roles_existen_sin_login_y_tracker_app_sin_privilegios_especiales`, `::r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias`, `::r14_el_rol_que_migra_es_miembro_de_los_dos`, `::r14_migrar_varias_bases_en_paralelo_no_falla_por_los_roles` | `288249a` feat(migracion-auth-roles): roles tracker_app y tracker_importador con solo lectura (R14) |
+| R15 | `api/tests/auth_rls.rs::r15_la_transaccion_de_usuario_usa_tracker_app_y_fija_el_usuario`, `::r15_al_revertir_o_soltar_la_transaccion_tampoco_sobreviven` | `a1765e0` feat(migracion-auth-roles): transacción de usuario con SET LOCAL ROLE y tracker.usuario_id (R15) |
+| R16 | `api/tests/auth_rls.rs::r16_las_26_tablas_tienen_rls_y_una_politica_de_lectura_para_tracker_app`, `::r16_ninguna_tabla_con_cliente_o_legible_por_tracker_app_queda_fuera_de_la_lista`, `::r16_sin_usuario_o_con_uno_inactivo_o_sin_rol_no_se_ve_ninguna_fila`, `::r16_una_fila_sin_cliente_solo_la_ve_monitoreo` | `b443329` feat(migracion-auth-roles): RLS de lectura en las 26 tablas para tracker_app (R16,R17) |
+| R17 | `api/tests/auth_rls.rs::r17_una_consulta_sin_filtro_solo_devuelve_lo_que_el_usuario_puede_ver` | `b443329` feat(migracion-auth-roles): RLS de lectura en las 26 tablas para tracker_app (R16,R17) |
+| R18 | `api/tests/auth_rls.rs::r18_quien_no_es_importador_no_puede_usar_tracker_importando`, `::r18_el_importador_conserva_el_updated_at_con_tracker_importando`, `::r18_el_importador_termina_con_codigo_0_con_rls_activado` | `745bc3a` feat(migracion-auth-roles): tracker.importando solo para miembros de tracker_importador (R18) |
 | R19 | pendiente | pendiente |
 | R20 | pendiente | pendiente |
 | R21 | pendiente | pendiente |
