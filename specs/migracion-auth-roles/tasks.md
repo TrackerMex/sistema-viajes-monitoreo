@@ -138,45 +138,45 @@ tags: [harness, spec]
 
 ## R19 — `tracker-api clerk importar --usuario <id>` crea o vincula un usuario
 
-- [ ] (1) Escribir test que falla para R19
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R19
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R20 — `tracker-api clerk sincronizar`: altas, reactivaciones, correos, claves y bajas
 
-- [ ] (1) Escribir test que falla para R20
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R20
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R21 — Solo bcrypt `$2y$`/`$2a$`/`$2b$` de coste 04–15, enviado como `$2b$`
 
-- [ ] (1) Escribir test que falla para R21
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R21
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R22 — Sincronizar dos veces no cambia nada en Clerk la segunda vez
 
-- [ ] (1) Escribir test que falla para R22
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R22
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R23 — Ningún hash, correo, secreto ni cuerpo de Clerk en las salidas
 
-- [ ] (1) Escribir test que falla para R23
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R23
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R24 — 429 con reintento, error por usuario con código 2, Clerk caído con código 1, otra corrida con código 4
 
-- [ ] (1) Escribir test que falla para R24
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R24
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R25 — Variables y argumentos de `tracker-api clerk` validados antes de conectarse
 
-- [ ] (1) Escribir test que falla para R25
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R25
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R26 — Sin sesión, cualquier ruta lleva a `/entrar` con el inicio de sesión de Clerk en `es-MX`
 
