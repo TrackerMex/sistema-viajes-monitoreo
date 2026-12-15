@@ -325,3 +325,356 @@ pub fn capturar_trazas() -> (Trazas, tracing::subscriber::DefaultGuard) {
         .finish();
     (trazas, tracing::subscriber::set_default(suscriptor))
 }
+
+// ── Clerk falso de la Backend API ───────────────────────────────────────
+
+/// Texto que llevan todas las respuestas del Clerk falso: nunca debe salir
+/// en la salida ni en las trazas de `tracker-api clerk` (R23).
+pub const MARCADOR_CLERK: &str = "MARCADOR-RESPUESTA-CLERK";
+
+/// La clave de la Backend API de las pruebas: no es una clave.
+pub fn clave_secreta_de_prueba() -> String {
+    ["sk", "test", "no", "es", "una", "clave", "real"].join("_")
+}
+
+/// Una petición que recibió el Clerk falso.
+#[derive(Debug, Clone)]
+pub struct PeticionClerk {
+    pub metodo: String,
+    /// Ruta con la consulta (`/v1/users?external_id=4`).
+    pub ruta: String,
+    pub cuerpo: Option<Value>,
+}
+
+impl PeticionClerk {
+    /// Si cambia algo en Clerk (todo lo que no es GET).
+    pub fn cambia(&self) -> bool {
+        self.metodo != "GET"
+    }
+
+    /// Las claves del cuerpo JSON, ordenadas.
+    pub fn campos(&self) -> Vec<String> {
+        let mut campos: Vec<String> = self
+            .cuerpo
+            .as_ref()
+            .and_then(Value::as_object)
+            .map(|objeto| objeto.keys().cloned().collect())
+            .unwrap_or_default();
+        campos.sort();
+        campos
+    }
+}
+
+/// Un usuario del Clerk falso.
+#[derive(Debug, Clone)]
+pub struct UsuarioFalso {
+    pub id: String,
+    pub external_id: Option<String>,
+    /// (id, dirección)
+    pub correos: Vec<(String, String)>,
+    pub correo_principal: Option<String>,
+    pub baneado: bool,
+    pub digest: Option<String>,
+}
+
+/// Una respuesta forzada para las peticiones cuyo `METODO ruta` contiene
+/// `patron`, las siguientes `veces`.
+#[derive(Debug, Clone)]
+struct Falla {
+    patron: String,
+    estado: u16,
+    code: String,
+    retry_after: Option<u64>,
+    espera: Option<Duration>,
+    veces: usize,
+}
+
+#[derive(Default)]
+struct DatosClerk {
+    usuarios: Vec<UsuarioFalso>,
+    peticiones: Vec<PeticionClerk>,
+    fallas: Vec<Falla>,
+    siguiente: usize,
+}
+
+/// Un Clerk falso en `127.0.0.1:0`, con sus usuarios en memoria.
+#[derive(Clone)]
+pub struct ClerkFalso {
+    pub url: String,
+    datos: Arc<Mutex<DatosClerk>>,
+}
+
+impl ClerkFalso {
+    pub async fn iniciar() -> Self {
+        let escucha = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://127.0.0.1:{}", escucha.local_addr().unwrap().port());
+        let falso = Self {
+            url,
+            datos: Arc::new(Mutex::new(DatosClerk::default())),
+        };
+        let app = Router::new().fallback(atender).with_state(falso.clone());
+        tokio::spawn(async move { axum::serve(escucha, app).await });
+        falso
+    }
+
+    /// Un usuario que ya existe en Clerk (creado por otra corrida).
+    pub fn con_usuario(&self, external_id: &str, correo: &str) -> String {
+        let mut datos = self.datos.lock().unwrap();
+        datos.siguiente += 1;
+        let id = format!("user_existente{}", datos.siguiente);
+        let correo_id = format!("idn_existente{}", datos.siguiente);
+        datos.usuarios.push(UsuarioFalso {
+            id: id.clone(),
+            external_id: Some(external_id.to_owned()),
+            correos: vec![(correo_id.clone(), correo.to_owned())],
+            correo_principal: Some(correo_id),
+            baneado: false,
+            digest: None,
+        });
+        id
+    }
+
+    /// Marca baneado a un usuario del Clerk falso.
+    pub fn marcar_baneado(&self, id: &str) {
+        let mut datos = self.datos.lock().unwrap();
+        if let Some(usuario) = datos.usuarios.iter_mut().find(|u| u.id == id) {
+            usuario.baneado = true;
+        }
+    }
+
+    /// Las siguientes `veces` peticiones que contienen `patron` (`"POST
+    /// /v1/users"`, `"/ban"`…) responden `estado` con `code`.
+    pub fn fallar(&self, patron: &str, estado: u16, code: &str, veces: usize) {
+        self.agregar_falla(patron, estado, code, None, None, veces);
+    }
+
+    /// Como `fallar`, con 429 y `Retry-After`.
+    pub fn limitar(&self, patron: &str, retry_after: u64, veces: usize) {
+        self.agregar_falla(
+            patron,
+            429,
+            "too_many_requests",
+            Some(retry_after),
+            None,
+            veces,
+        );
+    }
+
+    /// Las siguientes `veces` peticiones con `patron` tardan `espera`.
+    pub fn demorar(&self, patron: &str, espera: Duration, veces: usize) {
+        self.agregar_falla(patron, 200, "", None, Some(espera), veces);
+    }
+
+    fn agregar_falla(
+        &self,
+        patron: &str,
+        estado: u16,
+        code: &str,
+        retry_after: Option<u64>,
+        espera: Option<Duration>,
+        veces: usize,
+    ) {
+        self.datos.lock().unwrap().fallas.push(Falla {
+            patron: patron.to_owned(),
+            estado,
+            code: code.to_owned(),
+            retry_after,
+            espera,
+            veces,
+        });
+    }
+
+    pub fn peticiones(&self) -> Vec<PeticionClerk> {
+        self.datos.lock().unwrap().peticiones.clone()
+    }
+
+    pub fn usuarios(&self) -> Vec<UsuarioFalso> {
+        self.datos.lock().unwrap().usuarios.clone()
+    }
+
+    pub fn usuario(&self, id: &str) -> Option<UsuarioFalso> {
+        self.usuarios().into_iter().find(|usuario| usuario.id == id)
+    }
+
+    pub fn olvidar_peticiones(&self) {
+        self.datos.lock().unwrap().peticiones.clear();
+    }
+
+    /// Variables de `tracker-api clerk` hacia este Clerk.
+    pub fn variables(&self, database_url: &str) -> Vec<(String, String)> {
+        vec![
+            ("DATABASE_URL".to_owned(), database_url.to_owned()),
+            ("CLERK_SECRET_KEY".to_owned(), clave_secreta_de_prueba()),
+            ("CLERK_API_URL".to_owned(), self.url.clone()),
+        ]
+    }
+}
+
+fn json_de_usuario(usuario: &UsuarioFalso) -> Value {
+    json!({
+        "object": "user",
+        "id": usuario.id,
+        "external_id": usuario.external_id,
+        "banned": usuario.baneado,
+        "primary_email_address_id": usuario.correo_principal,
+        "email_addresses": usuario.correos.iter().map(|(id, correo)| json!({
+            "object": "email_address",
+            "id": id,
+            "email_address": correo,
+            "verification": {"status": "verified", "strategy": "admin"},
+        })).collect::<Vec<_>>(),
+        "first_name": MARCADOR_CLERK,
+        "private_metadata": {"nota": MARCADOR_CLERK},
+    })
+}
+
+fn error_clerk(estado: u16, code: &str) -> Response {
+    let cuerpo = json!({
+        "errors": [{"code": code, "message": MARCADOR_CLERK, "long_message": MARCADOR_CLERK}],
+        "clerk_trace_id": MARCADOR_CLERK,
+    });
+    (StatusCode::from_u16(estado).unwrap(), axum::Json(cuerpo)).into_response()
+}
+
+async fn atender(State(falso): State<ClerkFalso>, peticion: axum::extract::Request) -> Response {
+    let metodo = peticion.method().to_string();
+    let ruta = peticion
+        .uri()
+        .path_and_query()
+        .map(|ruta| ruta.to_string())
+        .unwrap_or_default();
+    let autorizado = peticion
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|valor| valor.to_str().ok())
+        == Some(format!("Bearer {}", clave_secreta_de_prueba()).as_str());
+    let bytes = axum::body::to_bytes(peticion.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let cuerpo: Option<Value> = serde_json::from_slice(&bytes).ok();
+    let firma = format!("{metodo} {ruta}");
+
+    let falla = {
+        let mut datos = falso.datos.lock().unwrap();
+        datos.peticiones.push(PeticionClerk {
+            metodo: metodo.clone(),
+            ruta: ruta.clone(),
+            cuerpo: cuerpo.clone(),
+        });
+        let indice = datos
+            .fallas
+            .iter()
+            .position(|falla| falla.veces > 0 && firma.contains(&falla.patron));
+        indice.map(|indice| {
+            datos.fallas[indice].veces -= 1;
+            datos.fallas[indice].clone()
+        })
+    };
+    if !autorizado {
+        return error_clerk(401, "authentication_invalid");
+    }
+    if let Some(falla) = falla {
+        if let Some(espera) = falla.espera {
+            tokio::time::sleep(espera).await;
+        } else {
+            let mut respuesta = error_clerk(falla.estado, &falla.code);
+            if let Some(segundos) = falla.retry_after {
+                respuesta
+                    .headers_mut()
+                    .insert(header::RETRY_AFTER, segundos.to_string().parse().unwrap());
+            }
+            return respuesta;
+        }
+    }
+
+    let mut datos = falso.datos.lock().unwrap();
+    let partes: Vec<&str> = ruta.split('?').next().unwrap().split('/').collect();
+    match (metodo.as_str(), partes.as_slice()) {
+        ("GET", ["", "v1", "users"]) => {
+            let external_id = ruta.split("external_id=").nth(1).map(|id| id.to_owned());
+            let lista: Vec<Value> = datos
+                .usuarios
+                .iter()
+                .filter(|usuario| usuario.external_id == external_id)
+                .map(json_de_usuario)
+                .collect();
+            axum::Json(Value::Array(lista)).into_response()
+        }
+        ("POST", ["", "v1", "users"]) => {
+            let cuerpo = cuerpo.unwrap_or_default();
+            datos.siguiente += 1;
+            let n = datos.siguiente;
+            let correo = cuerpo["email_address"][0]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let usuario = UsuarioFalso {
+                id: format!("user_falso{n}"),
+                external_id: cuerpo["external_id"].as_str().map(str::to_owned),
+                correos: vec![(format!("idn_falso{n}"), correo)],
+                correo_principal: Some(format!("idn_falso{n}")),
+                baneado: false,
+                digest: cuerpo["password_digest"].as_str().map(str::to_owned),
+            };
+            let json = json_de_usuario(&usuario);
+            datos.usuarios.push(usuario);
+            axum::Json(json).into_response()
+        }
+        ("GET" | "PATCH", ["", "v1", "users", id]) => {
+            let Some(usuario) = datos.usuarios.iter_mut().find(|u| u.id == *id) else {
+                return error_clerk(404, "resource_not_found");
+            };
+            if metodo == "PATCH" {
+                let cuerpo = cuerpo.unwrap_or_default();
+                if let Some(digest) = cuerpo["password_digest"].as_str() {
+                    usuario.digest = Some(digest.to_owned());
+                }
+            }
+            axum::Json(json_de_usuario(usuario)).into_response()
+        }
+        ("POST", ["", "v1", "users", id, accion @ ("ban" | "unban")]) => {
+            let Some(usuario) = datos.usuarios.iter_mut().find(|u| u.id == *id) else {
+                return error_clerk(404, "resource_not_found");
+            };
+            usuario.baneado = *accion == "ban";
+            axum::Json(json_de_usuario(usuario)).into_response()
+        }
+        ("POST", ["", "v1", "email_addresses"]) => {
+            let cuerpo = cuerpo.unwrap_or_default();
+            let usuario_id = cuerpo["user_id"].as_str().unwrap_or_default().to_owned();
+            datos.siguiente += 1;
+            let correo_id = format!("idn_falso{}", datos.siguiente);
+            let Some(usuario) = datos.usuarios.iter_mut().find(|u| u.id == usuario_id) else {
+                return error_clerk(404, "resource_not_found");
+            };
+            let correo = cuerpo["email_address"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            usuario.correos.push((correo_id.clone(), correo.clone()));
+            if cuerpo["primary"] == json!(true) {
+                usuario.correo_principal = Some(correo_id.clone());
+            }
+            axum::Json(json!({
+                "object": "email_address",
+                "id": correo_id,
+                "email_address": correo,
+                "nota": MARCADOR_CLERK,
+            }))
+            .into_response()
+        }
+        ("DELETE", ["", "v1", "email_addresses", id]) => {
+            let Some(usuario) = datos
+                .usuarios
+                .iter_mut()
+                .find(|u| u.correos.iter().any(|(correo_id, _)| correo_id == id))
+            else {
+                return error_clerk(404, "resource_not_found");
+            };
+            usuario.correos.retain(|(correo_id, _)| correo_id != id);
+            axum::Json(json!({"object": "email_address", "id": id, "deleted": true}))
+                .into_response()
+        }
+        _ => error_clerk(404, "resource_not_found"),
+    }
+}

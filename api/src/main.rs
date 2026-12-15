@@ -1,7 +1,8 @@
 //! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor
 //! HTTP. Con un subcomando como primer argumento, en vez del servidor corre
-//! un comando de operador: `importar` (`tracker_api::importador`) o
-//! `accesos` (`tracker_api::cli::accesos`).
+//! un comando de operador: `importar` (`tracker_api::importador`),
+//! `accesos` (`tracker_api::cli::accesos`) o `clerk`
+//! (`tracker_api::cli::clerk`).
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -11,10 +12,11 @@ use std::sync::Arc;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use tracker_api::clerk::backend::ClienteClerk;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::cli::accesos;
-use tracker_api::config::{Config, ConfigImportador, base_de_operador};
+use tracker_api::cli::{accesos, clerk};
+use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::{AppState, router};
 
@@ -25,14 +27,67 @@ async fn main() -> ExitCode {
         None => servidor().await,
         Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
+        Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
         Some(_) => {
             eprintln!(
-                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}",
-                accesos::USO
+                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       {}",
+                accesos::USO,
+                clerk::USO
             );
             ExitCode::FAILURE
         }
     }
+}
+
+/// `tracker-api clerk …` (R19–R25): argumentos, entorno, y solo entonces la
+/// base y Clerk. Las trazas van a la salida de error, sin las de hyper,
+/// rustls ni sqlx por debajo de warn: nada de cabeceras ni sentencias (R23).
+async fn clerk(argumentos: &[String]) -> ExitCode {
+    let orden = match clerk::leer_argumentos(argumentos) {
+        Ok(orden) => orden,
+        Err(error) => {
+            eprintln!("tracker-api clerk: {error}\nuso: {}", clerk::USO);
+            return ExitCode::FAILURE;
+        }
+    };
+    let config = match ConfigClerkCli::desde(|variable| std::env::var(variable).ok()) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("tracker-api clerk: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut filtro = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    for directiva in [
+        "hyper=warn",
+        "hyper_util=warn",
+        "rustls=warn",
+        "sqlx=warn",
+        "h2=warn",
+    ] {
+        if let Ok(directiva) = directiva.parse() {
+            filtro = filtro.add_directive(directiva);
+        }
+    }
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_env_filter(filtro)
+        .init();
+
+    let http = match ClienteHttp::nuevo() {
+        Ok(http) => http,
+        Err(error) => {
+            eprintln!("tracker-api clerk: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let backend = ClienteClerk::nuevo(config.url_api.clone(), config.clave_secreta.clone(), http);
+    let resultado = clerk::correr(orden, &config, &backend).await;
+    if !resultado.error.is_empty() {
+        eprintln!("tracker-api clerk: {}", resultado.error);
+    }
+    ExitCode::from(resultado.codigo)
 }
 
 /// `tracker-api accesos …` (R9, R10): primero los argumentos, luego el

@@ -3,4 +3,5 @@
 
 pub mod accesos;
 pub mod auth;
+pub mod clerk;
 pub mod salud;

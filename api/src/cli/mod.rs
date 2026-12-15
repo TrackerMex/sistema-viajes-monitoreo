@@ -3,3 +3,4 @@
 //! `casos`.
 
 pub mod accesos;
+pub mod clerk;

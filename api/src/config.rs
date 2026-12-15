@@ -227,8 +227,64 @@ impl ConfigImportador {
     }
 }
 
-/// `DATABASE_URL` de los comandos de operador (`tracker-api accesos`), sin
-/// registrar sentencias. No se conecta.
+/// Configuración de `tracker-api clerk` (migracion-auth-roles, R25). El
+/// servidor no la lee.
+pub struct ConfigClerkCli {
+    /// PostgreSQL, de `DATABASE_URL`, sin registrar sentencias.
+    pub base: PgConnectOptions,
+    /// `CLERK_SECRET_KEY`: secreta, nunca va a un log ni a un mensaje.
+    pub clave_secreta: String,
+    /// `CLERK_API_URL` sin `/` final; por omisión, `https://api.clerk.com`.
+    pub url_api: String,
+}
+
+// A mano: ni la clave ni la URL de la base llegan a un log.
+impl fmt::Debug for ConfigClerkCli {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConfigClerkCli")
+            .field("url_api", &self.url_api)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Backend API de Clerk por omisión.
+pub const URL_API_DE_CLERK: &str = "https://api.clerk.com";
+
+impl ConfigClerkCli {
+    /// Lee `DATABASE_URL`, `CLERK_SECRET_KEY` y `CLERK_API_URL` con `leer`.
+    /// No se conecta a nada. Los mensajes no repiten valores.
+    pub fn desde(leer: impl Fn(&str) -> Option<String>) -> Result<Self, ErrorConfig> {
+        let base = base_de_operador(&leer)?;
+        let clave_secreta =
+            valor(&leer, "CLERK_SECRET_KEY").ok_or(ErrorConfig::Falta("CLERK_SECRET_KEY"))?;
+        let con_prefijo = ["sk_test_", "sk_live_"].iter().any(|prefijo| {
+            clave_secreta.len() > prefijo.len() && clave_secreta.starts_with(prefijo)
+        });
+        if !con_prefijo {
+            return Err(ErrorConfig::Invalida {
+                variable: "CLERK_SECRET_KEY",
+                motivo: "debe empezar con sk_test_ o sk_live_ (la Secret key del panel de \
+                         Clerk, no la Publishable key)"
+                    .to_owned(),
+            });
+        }
+        let url_api = match valor(&leer, "CLERK_API_URL") {
+            None => URL_API_DE_CLERK.to_owned(),
+            Some(texto) => url_de_clerk(&texto).ok_or(ErrorConfig::Invalida {
+                variable: "CLERK_API_URL",
+                motivo: MOTIVO_URL_DE_CLERK.to_owned(),
+            })?,
+        };
+        Ok(Self {
+            base,
+            clave_secreta,
+            url_api,
+        })
+    }
+}
+
+/// `DATABASE_URL` de los comandos de operador (`tracker-api accesos` y
+/// `tracker-api clerk`), sin registrar sentencias. No se conecta.
 pub fn base_de_operador(
     leer: impl Fn(&str) -> Option<String>,
 ) -> Result<PgConnectOptions, ErrorConfig> {
