@@ -1,3 +1,5 @@
+import { esMX } from "@clerk/localizations";
+import { ClerkProvider } from "@clerk/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -20,10 +22,18 @@ if (!raiz) {
   throw new Error("index.html no tiene el elemento #app");
 }
 
+const clavePublicable = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? "";
+
 createRoot(raiz).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <ClerkProvider
+      publishableKey={clavePublicable}
+      localization={esMX}
+      appearance={{ variables: { colorPrimary: "#5B41F2" } }}
+    >
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ClerkProvider>
   </StrictMode>,
 );
