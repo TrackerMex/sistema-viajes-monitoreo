@@ -8,6 +8,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
 
 import type { crearRouter } from "../../router";
+import { crearClienteApi } from "./api";
 import type { EstadoDeAuth } from "./estado";
 
 type Router = ReturnType<typeof crearRouter>;
@@ -43,11 +44,27 @@ export function Aplicacion({ clavePublicable, router, queryClient }: PropsDeApli
 }
 
 function ConSesion({ router, queryClient }: { router: Router; queryClient: QueryClient }) {
-  const { isLoaded, isSignedIn, sessionId } = useAuth();
-  const auth = useMemo<EstadoDeAuth>(
-    () => ({ conSesion: isSignedIn === true && sessionId !== null }),
-    [isSignedIn, sessionId],
-  );
+  const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useAuth();
+  // Un estado por sesión de Clerk: al cerrar o al entrar de nuevo se crea otro.
+  const auth = useMemo<EstadoDeAuth>(() => {
+    let cerrada = false;
+    const cerrar = async (aviso?: "sesion_vencida") => {
+      cerrada = true;
+      queryClient.clear();
+      await signOut();
+      void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+    };
+    return {
+      get conSesion() {
+        return !cerrada && isSignedIn === true && sessionId !== null;
+      },
+      api: crearClienteApi({
+        obtenerToken: () => getToken(),
+        alPerderLaSesion: () => cerrar("sesion_vencida"),
+      }),
+      cerrarSesion: () => cerrar(),
+    };
+  }, [isSignedIn, sessionId, getToken, signOut, queryClient, router]);
   // Al entrar o salir, las rutas vuelven a decidir con la sesión nueva.
   useEffect(() => {
     void router.invalidate();

@@ -1,0 +1,43 @@
+// La sesión de Tracker (migracion-auth-roles): GET /api/v2/auth/yo. El rol
+// sale solo de aquí, nunca de Clerk (R28).
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { redirect } from "@tanstack/react-router";
+
+import { ErrorDeApi, type ClienteApi } from "./api";
+import type { EstadoDeAuth } from "./estado";
+
+export type Rol = "admin" | "monitorista" | "cliente_editor" | "cliente_lector";
+
+export interface Sesion {
+  nombre: string;
+  correo: string;
+  rol: Rol;
+  clientes: { id: number; nombre: string }[];
+}
+
+export function consultaDeSesion(api: ClienteApi) {
+  return queryOptions({
+    queryKey: ["sesion"],
+    queryFn: async () => (await api<{ usuario: Sesion }>("/api/v2/auth/yo")).usuario,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Para el `beforeLoad` de las rutas con sesión: la sesión de la caché o de la
+ * API. Un 401 ya cerró la sesión (cliente de la API): lleva a /entrar.
+ */
+export async function cargarSesion(context: {
+  queryClient: QueryClient;
+  auth: EstadoDeAuth;
+}): Promise<Sesion> {
+  try {
+    return await context.queryClient.ensureQueryData(consultaDeSesion(context.auth.api));
+  } catch (error) {
+    if (error instanceof ErrorDeApi && error.estado === 401) {
+      throw redirect({ to: "/entrar", search: { aviso: "sesion_vencida" }, replace: true });
+    }
+    throw error;
+  }
+}
