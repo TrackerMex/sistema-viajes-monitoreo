@@ -119,7 +119,8 @@ CREATE TABLE vinculos_clerk (
 );
 
 COMMENT ON TABLE vinculos_clerk IS
-    'Usuario de Clerk de cada usuarios.id (migracion-auth-roles). Sin FK hacia usuarios hasta el corte.';
+    'Usuario de Clerk de cada usuarios.id (migracion-auth-roles). '
+    'Sin FK hacia usuarios hasta el corte.';
 
 CREATE TABLE decisiones_rol (
     usuario_id             bigint        NOT NULL,
@@ -135,7 +136,8 @@ CREATE TABLE decisiones_rol (
 );
 
 COMMENT ON TABLE decisiones_rol IS
-    'Rol nuevo que una persona asignó (tracker-api accesos asignar). Sin FK hacia usuarios hasta el corte.';
+    'Rol nuevo que una persona asignó (tracker-api accesos asignar). '
+    'Sin FK hacia usuarios hasta el corte.';
 
 -- Reglas de R8, en orden, para cada usuario:
 --   1. decisión cuyo rol legacy al decidir es el de hoy → el de la decisión;
@@ -179,7 +181,8 @@ SELECT id AS usuario_id,
   FROM base;
 
 COMMENT ON VIEW accesos_efectivos IS
-    'Rol efectivo de cada usuario (R8 de migracion-auth-roles). La usan RLS, la API y tracker-api accesos.';
+    'Rol efectivo de cada usuario (R8 de migracion-auth-roles). '
+    'La usan RLS, la API y tracker-api accesos.';
 
 -- ----------------------------------------------------------------------------
 -- 4. Funciones del rol efectivo
