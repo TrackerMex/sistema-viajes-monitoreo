@@ -11,3 +11,7 @@ LEGACY_DATABASE_URL = "mysql://bitacora:bitacora@localhost:3307/bitacora"
 # cada prueba crea su propia base MariaDB y un usuario con solo SELECT. La
 # aplicación nunca la lee.
 LEGACY_ADMIN_DATABASE_URL = "mysql://root:root@localhost:3307/"
+# Origen de la web de desarrollo (pnpm dev), aceptado en el `azp` del token de
+# Clerk (migracion-auth-roles, R5). CLERK_ISSUER no va aquí: depende de la
+# instancia de Clerk de cada quien y se define en el entorno.
+CLERK_AUTHORIZED_PARTIES = "http://localhost:5173"

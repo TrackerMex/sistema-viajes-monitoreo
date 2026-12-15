@@ -10,10 +10,36 @@ description = "API de Tracker: bitácora y planificador de flotas unificados"
 # dependencias transitivas). Subir una minor es una feature propia.
 [dependencies]
 axum = "=0.8.9"
+# migracion-auth-roles: leer la cabecera del token de Clerk antes de verificarlo
+# (alg y kid; `alg: none` no lo acepta el tipo de jsonwebtoken). La misma
+# versión que usa jsonwebtoken: no agrega crates.
+base64 = "=0.22.1"
+# migracion-auth-roles: HTTPS hacia Clerk (JWKS y Backend API). El cliente
+# de hyper (hyper-util, ya en Cargo.lock por axum) con rustls, el proveedor
+# ring y los certificados del sistema (rustls-native-certs; la imagen
+# necesita ca-certificates). No sigue redirecciones. En vez de reqwest: su
+# rustls-platform-verifier trae webpki-root-certs (CDLA-Permissive-2.0) para
+# wasm32 (ver progress/impl_migracion-auth-roles.md, desviaciones).
+http-body-util = "=0.1.5"
+hyper-rustls = { version = "=0.27.10", default-features = false, features = [
+  "http1",
+  "native-tokio",
+  "ring",
+  "tls12",
+] }
+hyper-util = { version = "=0.1.22", features = ["client-legacy", "http1", "tokio"] }
+# migracion-auth-roles: verificar a mano el token de sesión de Clerk (RS256)
+# con las llaves públicas de su JWKS. Sin `use_pem` (trae simple_asn1, ISC) y
+# con el proveedor de RustCrypto (rsa 0.10, sin RUSTSEC-2023-0071).
+jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["rust_crypto"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 # Reporte JSON del importador y comparación de columnas JSON. Ya estaba en
 # Cargo.lock por axum y sqlx: no agrega crates.
 serde_json = "=1.0.157"
+# Huella sha256 del hash de contraseña que se manda a Clerk (migracion-auth-roles).
+# Sin la función `oid` (por defecto), que agregaría const-oid.
+sha2 = { version = "=0.11.3", default-features = false }
 # postgres: la base de la API. mysql: el importador lee la MariaDB legacy
 # (migracion-importador) con consultas en tiempo de ejecución, sin macros.
 sqlx = { version = "=0.9.1", default-features = false, features = [
@@ -27,17 +53,22 @@ tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "
 tracing = "=0.1.44"
 # Salida de las trazas de `tracing` (nivel con RUST_LOG); del mismo proyecto tokio-rs.
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+# migracion-auth-roles: validar CLERK_ISSUER y CLERK_AUTHORIZED_PARTIES (R5).
+# Ya estaba en Cargo.lock por sqlx: no agrega crates.
+url = "=2.5.9"
 
 [dev-dependencies]
 # Para llamar al Router en las pruebas sin abrir un puerto (oneshot). Ya es
 # dependencia de axum: no agrega crates al Cargo.lock.
 tower = { version = "=0.5.3", features = ["util"] }
-# Inventario legacy (migracion-inventario-legacy): huellas sha256 de los
-# archivos PHP y expresiones regulares sobre su texto (API meta::Regex). Ya
-# estaban en Cargo.lock (por sqlx-postgres y tracing-subscriber): no agregan crates.
-# Sin la función `oid` (por defecto), que agregaría const-oid.
-sha2 = { version = "=0.11.3", default-features = false }
+# Inventario legacy (migracion-inventario-legacy): expresiones regulares sobre
+# el texto de los PHP (API meta::Regex). Ya estaba en Cargo.lock (por
+# tracing-subscriber): no agrega crates. sha2 pasó a dependencia normal.
 regex-automata = "=0.4.19"
+# migracion-auth-roles: llaves RSA generadas al empezar cada prueba (ninguna
+# llave privada se versiona). Ya llega por jsonwebtoken; con sus features por
+# defecto suma pkcs1, pkcs8 y spki para pasar la llave a jsonwebtoken (DER).
+rsa = "=0.10.0"
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -47,3 +78,14 @@ unsafe_code = "forbid"
 # Las pruebas (api/tests/) los permiten al inicio de cada archivo.
 unwrap_used = "deny"
 expect_used = "deny"
+
+# Generar las llaves RSA de las pruebas (migracion-auth-roles) sin optimizar
+# tarda decenas de segundos: se optimizan solo esos crates.
+[profile.dev.package.rsa]
+opt-level = 3
+
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+
+[profile.dev.package.crypto-primes]
+opt-level = 3

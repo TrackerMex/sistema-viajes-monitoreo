@@ -22,6 +22,8 @@ pub struct Config {
     pub base: PgConnectOptions,
     /// Dónde escucha el servidor HTTP, de `API_ADDR` (opcional).
     pub direccion: SocketAddr,
+    /// La instancia de Clerk que emite los tokens (migracion-auth-roles, R5).
+    pub clerk: ConfigClerk,
 }
 
 // A mano para que la contraseña de DATABASE_URL nunca llegue a un log.
@@ -29,8 +31,85 @@ impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
             .field("direccion", &self.direccion)
+            .field("clerk", &self.clerk)
             .finish_non_exhaustive()
     }
+}
+
+/// Lo que el servidor necesita de Clerk para verificar tokens: solo datos
+/// públicos. El servidor no lee `CLERK_SECRET_KEY` (R5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigClerk {
+    /// `CLERK_ISSUER` sin la `/` final: el `iss` esperado y la base del JWKS.
+    pub emisor: String,
+    /// `CLERK_AUTHORIZED_PARTIES`: los orígenes aceptados en `azp`.
+    pub partes_autorizadas: Vec<String>,
+}
+
+impl ConfigClerk {
+    /// Lee `CLERK_ISSUER` y `CLERK_AUTHORIZED_PARTIES`.
+    pub fn desde(leer: impl Fn(&str) -> Option<String>) -> Result<Self, ErrorConfig> {
+        let emisor = valor(&leer, "CLERK_ISSUER").ok_or(ErrorConfig::Falta("CLERK_ISSUER"))?;
+        let emisor = url_de_clerk(&emisor).ok_or(ErrorConfig::Invalida {
+            variable: "CLERK_ISSUER",
+            motivo: MOTIVO_URL_DE_CLERK.to_owned(),
+        })?;
+        let partes = valor(&leer, "CLERK_AUTHORIZED_PARTIES")
+            .ok_or(ErrorConfig::Falta("CLERK_AUTHORIZED_PARTIES"))?;
+        let partes_autorizadas = partes
+            .split(',')
+            .map(|parte| origen(parte.trim()))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(ErrorConfig::Invalida {
+                variable: "CLERK_AUTHORIZED_PARTIES",
+                motivo: "deben ser uno o más orígenes separados por comas, cada uno \
+                         esquema://servidor[:puerto] (http o https) sin ruta ni / final"
+                    .to_owned(),
+            })?;
+        Ok(Self {
+            emisor,
+            partes_autorizadas,
+        })
+    }
+}
+
+/// Por qué no sirve una URL de Clerk (`CLERK_ISSUER`, `CLERK_API_URL`). No
+/// repite el valor.
+pub const MOTIVO_URL_DE_CLERK: &str = "debe ser una URL https:// sin ruta, consulta ni \
+     fragmento (http:// solo con 127.0.0.1, [::1] o localhost)";
+
+/// Una URL `https://servidor[:puerto]` sin ruta, consulta, fragmento ni
+/// usuario, con o sin `/` final; `http://` solo hacia la máquina local (las
+/// pruebas). Devuelve el origen, sin `/` final.
+pub fn url_de_clerk(texto: &str) -> Option<String> {
+    let url = url::Url::parse(texto).ok()?;
+    let local = matches!(
+        url.host(),
+        Some(url::Host::Domain("localhost"))
+            | Some(url::Host::Ipv4(Ipv4Addr::LOCALHOST))
+            | Some(url::Host::Ipv6(std::net::Ipv6Addr::LOCALHOST))
+    );
+    let esquema_valido = url.scheme() == "https" || (url.scheme() == "http" && local);
+    (esquema_valido && sin_ruta_ni_extras(&url)).then(|| url.origin().ascii_serialization())
+}
+
+/// `esquema://servidor[:puerto]`, http o https, sin ruta ni `/` final.
+fn origen(texto: &str) -> Option<String> {
+    if texto.ends_with('/') {
+        return None;
+    }
+    let url = url::Url::parse(texto).ok()?;
+    (matches!(url.scheme(), "http" | "https") && sin_ruta_ni_extras(&url))
+        .then(|| url.origin().ascii_serialization())
+}
+
+fn sin_ruta_ni_extras(url: &url::Url) -> bool {
+    url.has_host()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -84,7 +163,13 @@ impl Config {
             })?,
         };
 
-        Ok(Self { base, direccion })
+        let clerk = ConfigClerk::desde(&leer)?;
+
+        Ok(Self {
+            base,
+            direccion,
+            clerk,
+        })
     }
 }
 

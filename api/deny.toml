@@ -32,11 +32,14 @@ ignore = []
 # Apache-2.0 WITH LLVM-exception (wasi), que siempre ofrecen MIT o Apache-2.0.
 # - Apache-2.0 y MIT: casi todo el ecosistema.
 # - BSD-3-Clause: matchit (el router de axum), «MIT AND BSD-3-Clause».
+# - ISC: rustls-webpki y untrusted (solo ISC) y ring («Apache-2.0 AND ISC»),
+#   del HTTPS hacia Clerk (migracion-auth-roles). Aceptada por el humano el
+#   2026-12-15 (respuestas de specs/migracion-auth-roles/requirements.md).
 # - Unicode-3.0: icu_* (los usa url) y unicode-ident.
 # - Zlib: foldhash (lo usa hashbrown).
 # Una dependencia nueva con otra licencia hace fallar el CI: se decide y, si
 # se acepta, se añade aquí.
-allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
+allow = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.93
 
 [licenses.private]

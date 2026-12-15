@@ -163,6 +163,9 @@ async fn r9_el_binario_sirve_la_salud_en_api_addr() {
             .env_clear()
             .env("DATABASE_URL", std::env::var("DATABASE_URL").unwrap())
             .env("API_ADDR", &direccion)
+            // Obligatorias desde migracion-auth-roles (R5); /salud no las usa.
+            .env("CLERK_ISSUER", "https://clerk.example.com")
+            .env("CLERK_AUTHORIZED_PARTIES", "http://localhost:5173")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
