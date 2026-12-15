@@ -2,7 +2,55 @@ veredicto: aprobado
 
 # review: migracion-inventario-legacy
 
-Pendiente único antes de cerrar: correr `--verificar` (prueba `#[ignore]` de R23) otro día que el de la grabación, el 2026-12-15 o después.
+Pendiente único antes de cerrar: correr `--verificar` (prueba `#[ignore]` de R23) otro día que el de la grabación, el 2026-12-15 o después. **Hecho el 2026-12-15: sin diferencias** (ver «Verificación en otro día (2026-12-15)»).
+
+## Verificación en otro día (2026-12-15)
+
+- **Cuándo:** 2026-12-15, de 08:14 a 08:16 (America/Mexico_City). Las fotografías se grabaron el 2026-12-14 (`034da57`).
+- **Dónde:** el worktree de `main` en `/tmp/claude-1000/wt-r23`, en `19f47ee`. La carpeta principal y las bases de `compose.dev.yml` quedaron sin tocar.
+
+### Comando
+
+Lo corrí fuera del sandbox:
+
+```
+cargo test --manifest-path /tmp/claude-1000/wt-r23/api/Cargo.toml --test legacy_grabacion r23_verificar -- --ignored --nocapture
+```
+
+La prueba `r23_verificar_regraba_aparte_y_sale_con_0_solo_si_todo_es_igual` hace dos cosas:
+
+1. Corre `scripts/grabar-fixtures --verificar` completo. Este comando regraba todos los casos de `casos.json` en una carpeta temporal y los compara con las 190 fotografías de `api/tests/fixtures/paridad`.
+2. Repite la verificación con una fotografía alterada.
+
+### Resultado
+
+`1 passed; 0 failed`, en 116.4 s.
+
+- `--verificar` salió con código 0, **sin diferencias**.
+- Las fotografías versionadas no cambiaron. La prueba compara su sha256 antes y después.
+- La fotografía alterada salió con código 1 y nombró el archivo y la ruta JSON. Eso muestra que el comparador sigue detectando diferencias.
+
+### MariaDB 12.3.4
+
+- La grabación del 2026-12-14 usó `mariadb:11.8.6`. La regrabación de hoy usó `mariadb:12.3.4`, que `compose.fixtures.yml` trae desde `0246794` (feature 22).
+- El cambio de versión no altera ninguna fotografía.
+- Como hoy cambiaron a la vez el día y la versión, el cero diferencias cubre las dos cosas. Si hubiera salido alguna diferencia, habría que separar las dos causas antes de atribuírsela al día.
+
+### Preparación del worktree
+
+- En el worktree, los submódulos `legacy/bitacora` y `legacy/planificador` estaban sin inicializar: sus carpetas estaban vacías. Sus URL son SSH y el sandbox oculta las llaves.
+- Los llené con `git archive` de los commits fijados, `e642ebd` y `9589aa6`. Los tomé de los submódulos de la carpeta principal, que están en esos mismos commits y limpios. `diff -r` salió idéntico.
+- No toqué metadatos de git.
+- Al terminar volví a vaciar las dos carpetas. `git status` del worktree quedó limpio.
+
+### Al terminar
+
+- No quedan contenedores ni volúmenes del proyecto `tracker-fixtures`: `docker compose … ps -a` y `docker compose … volumes` salen vacíos.
+- `tracker-db-1` y `tracker-legacy-db-1` siguen arriba y sanos.
+
+### Conclusión
+
+R23 también se cumple en otro día. El pendiente único queda cerrado, el veredicto `aprobado` se mantiene y no hace falta abrir una corrección.
 
 ## Revisión 2
 
