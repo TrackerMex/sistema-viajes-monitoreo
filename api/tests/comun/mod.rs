@@ -18,6 +18,19 @@ use sqlx::{Connection, MySqlConnection, PgPool};
 pub const TABLAS_DE_INFRAESTRUCTURA: &[&str] =
     &["spatial_ref_sys", "_sqlx_migrations", "importador_corridas"];
 
+/// Tablas de la app nueva que el legacy no tiene, con su motivo: no entran
+/// en la paridad de esquema ni en el catálogo del importador.
+pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
+    (
+        "vinculos_clerk",
+        "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
+    ),
+    (
+        "decisiones_rol",
+        "rol nuevo decidido por una persona (migracion-auth-roles, 0004_auth_roles.sql)",
+    ),
+];
+
 pub fn variable(nombre: &str) -> String {
     std::env::var(nombre)
         .unwrap_or_else(|_| panic!("falta {nombre}: ver .env.example y .cargo/config.toml"))
@@ -47,6 +60,7 @@ pub fn url_postgres_de(pool: &PgPool) -> String {
 
 fn es_de_infraestructura(tabla: &str) -> bool {
     TABLAS_DE_INFRAESTRUCTURA.contains(&tabla)
+        || TABLAS_SOLO_DE_POSTGRES.iter().any(|(t, _)| *t == tabla)
 }
 
 // ── Tablas ──────────────────────────────────────────────────────────────
