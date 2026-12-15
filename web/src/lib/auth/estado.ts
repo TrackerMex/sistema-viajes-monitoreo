@@ -9,6 +9,8 @@ export interface EstadoDeAuth {
   readonly api: ClienteApi;
   /** Cierra la sesión de Clerk, vacía la caché y lleva a /entrar. */
   readonly cerrarSesion: () => Promise<void>;
+  /** Abre la cuenta de Clerk en su sección de seguridad (doble factor). */
+  readonly abrirSeguridad: () => void;
 }
 
 /** El contexto antes de montar `Aplicacion`: sin sesión. */
@@ -16,4 +18,5 @@ export const SIN_SESION: EstadoDeAuth = {
   conSesion: false,
   api: () => Promise.reject(new ErrorDeApi(401, "sin_sesion", "Sin sesión.")),
   cerrarSesion: () => Promise.resolve(),
+  abrirSeguridad: () => {},
 };

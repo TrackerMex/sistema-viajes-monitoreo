@@ -2,7 +2,7 @@
 // caché de TanStack Query y el router, con el estado de la sesión en el
 // contexto del router.
 import { esMX } from "@clerk/localizations";
-import { ClerkProvider, useAuth } from "@clerk/react";
+import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
@@ -45,6 +45,7 @@ export function Aplicacion({ clavePublicable, router, queryClient }: PropsDeApli
 
 function ConSesion({ router, queryClient }: { router: Router; queryClient: QueryClient }) {
   const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useAuth();
+  const clerk = useClerk();
   // Un estado por sesión de Clerk: al cerrar o al entrar de nuevo se crea otro.
   const auth = useMemo<EstadoDeAuth>(() => {
     let cerrada = false;
@@ -63,8 +64,9 @@ function ConSesion({ router, queryClient }: { router: Router; queryClient: Query
         alPerderLaSesion: () => cerrar("sesion_vencida"),
       }),
       cerrarSesion: () => cerrar(),
+      abrirSeguridad: () => clerk.openUserProfile({ __experimental_startPath: "/security" }),
     };
-  }, [isSignedIn, sessionId, getToken, signOut, queryClient, router]);
+  }, [isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);
   // Al entrar o salir, las rutas vuelven a decidir con la sesión nueva.
   useEffect(() => {
     void router.invalidate();
