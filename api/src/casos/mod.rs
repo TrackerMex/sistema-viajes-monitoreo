@@ -2,4 +2,5 @@
 //! Validan con `domain`, leen y escriben con `db`.
 
 pub mod accesos;
+pub mod auth;
 pub mod salud;

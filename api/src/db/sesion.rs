@@ -12,7 +12,36 @@
 
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
-use crate::domain::roles::Usuario;
+use crate::domain::roles::{Rol, Usuario};
+
+/// El acceso de un usuario de Clerk (R6, R7): el usuario de PostgreSQL de su
+/// vínculo, su rol efectivo y sus clientes activos (vacío para monitoreo).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccesoClerk {
+    pub usuario_id: i64,
+    /// `None` si el usuario no existe, está inactivo o no tiene rol efectivo.
+    pub rol: Option<Rol>,
+    pub clientes: Vec<i64>,
+}
+
+/// Busca el vínculo de `clerk_user_id` con `tracker_acceso_por_clerk` (el
+/// rol efectivo de la vista `accesos_efectivos`, R8). `None` si no hay
+/// vínculo. Corre con el rol de la conexión: todavía no hay usuario.
+pub async fn acceso_por_clerk(
+    pool: &PgPool,
+    clerk_user_id: &str,
+) -> Result<Option<AccesoClerk>, sqlx::Error> {
+    let fila: Option<(i64, Option<String>, Vec<i64>)> =
+        sqlx::query_as("SELECT usuario_id, rol::text, clientes FROM tracker_acceso_por_clerk($1)")
+            .bind(clerk_user_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(fila.map(|(usuario_id, rol, clientes)| AccesoClerk {
+        usuario_id,
+        rol: rol.and_then(|rol| rol.parse().ok()),
+        clientes,
+    }))
+}
 
 pub struct TransaccionDeUsuario {
     tx: Transaction<'static, Postgres>,

@@ -24,5 +24,6 @@ pub struct AppState {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/v2/salud", get(salud::salud))
+        .route("/api/v2/auth/yo", get(auth::yo))
         .with_state(state)
 }
