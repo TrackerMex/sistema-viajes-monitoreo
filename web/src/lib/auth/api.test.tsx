@@ -4,6 +4,7 @@
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { ErrorDeApi, crearClienteApi } from "./api";
 import { falso } from "./prueba/clerk-falso";
 import {
   YO,
@@ -45,5 +46,29 @@ describe("R27: el token viaja en la cabecera", () => {
     await act(() => new Promise((listo) => setTimeout(listo, 100)));
     expect(rutasPedidas()).toEqual([YO]);
     expect(falso.signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("R27: el cliente de la API tras un 401", () => {
+  it("R27: tras un 401 no vuelve a llamar a la API y avisa una sola vez", async () => {
+    respuestas.set(YO, error(401, "sin_sesion"));
+    const alPerderLaSesion = vi.fn();
+    const api = crearClienteApi({
+      obtenerToken: async () => "token-de-prueba-1",
+      alPerderLaSesion,
+    });
+    for (let vez = 0; vez < 3; vez++) {
+      await expect(api(YO)).rejects.toMatchObject({ estado: 401, codigo: "sin_sesion" });
+    }
+    expect(rutasPedidas()).toEqual([YO]);
+    expect(alPerderLaSesion).toHaveBeenCalledTimes(1);
+  });
+
+  it("R27: sin token de Clerk no llama a la API y cierra la sesión", async () => {
+    const alPerderLaSesion = vi.fn();
+    const api = crearClienteApi({ obtenerToken: async () => null, alPerderLaSesion });
+    await expect(api(YO)).rejects.toBeInstanceOf(ErrorDeApi);
+    expect(rutasPedidas()).toEqual([]);
+    expect(alPerderLaSesion).toHaveBeenCalledTimes(1);
   });
 });
