@@ -30,6 +30,10 @@
 # usuario puede ser null. consulta, cuerpo, normalizar y orden_libre son opcionales.
 # La foto incluye antes y despues por tabla en orden de clave primaria. efectos
 # enumera las tablas modificadas. Si falta alguna en tablas, la grabación falla.
+# capturado_hoy (opcional) es el id de un despacho que se marca como capturado
+# hoy antes de la primera imagen: actualizar_despacho compara con el reloj de
+# PHP, no con la fecha ancla. La marca queda como <hora-php> en la foto. El
+# uniqid() de la etiqueta de una ruta oculta queda como <uniqid>.
 # El reloj fijo es el de MariaDB. Cuando el Planificador usa su reloj PHP
 # en guardar_gps se verifica la hora persistida antes de normalizarla.
 # Ejecuta una sola grabación a la vez, ya que cada caso restaura la misma base.

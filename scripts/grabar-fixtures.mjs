@@ -578,15 +578,60 @@ function normalizarHoraGps(id, cuerpo, foto) {
   );
 }
 
+// R45 del portal. `actualizar_despacho` solo corrige lo capturado «hoy» según
+// el reloj de PHP, que no es la fecha ancla. El caso nombra el despacho que se
+// marca como capturado hoy antes de la primera imagen, sin tocar otra columna.
+export function marcarCapturadoHoy(despacho, ahora = new Date(), ejecutar = sql) {
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(ahora);
+  ejecutar(
+    `UPDATE despachos SET planificador_creado_at = '${hoy} 10:00:00', updated_at = updated_at ` +
+      `WHERE id = ${Number(despacho)};`,
+    BASE,
+  );
+}
+
+// R45 del portal. La marca anterior cambia cada día: se sustituye en las dos
+// imágenes, y solo en ese despacho.
+function normalizarCapturadoHoy(despacho, foto) {
+  if (despacho === undefined) return;
+  for (const imagen of ["antes", "despues"]) {
+    const indice = foto[imagen].despachos.findIndex((fila) => fila.id === despacho);
+    if (indice < 0) throw new Error(`R45: no existe el despacho ${despacho} de capturado_hoy`);
+    foto[imagen].despachos[indice].planificador_creado_at = "<hora-php>";
+    foto.normalizado.push({
+      ruta: `$.${imagen}.despachos[${indice}].planificador_creado_at`,
+      regla: "hora-php",
+    });
+  }
+}
+
+// R45 del portal. Al ocultar una ruta que no está en el catálogo, PHP agrega
+// uniqid() a la etiqueta: es distinto en cada grabación.
+function normalizarEtiquetaOculta(id, foto) {
+  if (!id.endsWith("?action=ocultar_ruta_historial")) return;
+  const previas = new Set((foto.antes.tramos_catalogo ?? []).map((fila) => fila.id));
+  for (const [indice, fila] of (foto.despues.tramos_catalogo ?? []).entries()) {
+    if (previas.has(fila.id)) continue;
+    const limpia = fila.etiqueta.replace(/ \(oculta [0-9a-f]{13}\)$/, " (oculta <uniqid>)");
+    if (limpia === fila.etiqueta) throw new Error("R45: etiqueta oculta sin uniqid()");
+    fila.etiqueta = limpia;
+    foto.normalizado.push({
+      ruta: `$.despues.tramos_catalogo[${indice}].etiqueta`,
+      regla: "uniqid",
+    });
+  }
+}
+
 // R43. Iniciar la sesión también forma parte de la preparación: ni su token
 // ni sus posibles efectos se heredan de la acción anterior o se le atribuyen.
 export async function grabarEscritura(
   endpoint,
   caso,
   usuarios,
-  db = { restaurar, iniciarSesion, sumas, filas, grabarCaso },
+  db = { restaurar, marcarCapturadoHoy, iniciarSesion, sumas, filas, grabarCaso },
 ) {
   db.restaurar();
+  if (caso.capturado_hoy !== undefined) db.marcarCapturadoHoy(caso.capturado_hoy);
   const tokens = {};
   if (caso.usuario) tokens[caso.usuario] = await db.iniciarSesion(usuarios, caso.usuario);
   const inicial = comprobarSumas(db.sumas(), caso.tablas);
@@ -602,6 +647,8 @@ export async function grabarEscritura(
   }
   const resultado = { ...foto, efectos, antes, despues };
   normalizarHoraGps(endpoint.id, caso.cuerpo, resultado);
+  normalizarCapturadoHoy(caso.capturado_hoy, resultado);
+  normalizarEtiquetaOculta(endpoint.id, resultado);
   if (JSON.stringify(resultado).match(JWT)) {
     throw new Error(`R43: ${endpoint.id} ${caso.caso}: token en la fotografía`);
   }
@@ -837,6 +884,13 @@ function validarEscritura(id, caso, usuarios) {
     throw error("usuario desconocido, usa null para una petición sin sesión");
   }
   validarTablas(caso.tablas);
+  const capturado = caso.capturado_hoy;
+  if (
+    capturado !== undefined &&
+    (!Number.isSafeInteger(capturado) || capturado < 1 || !caso.tablas.includes("despachos"))
+  ) {
+    throw error("capturado_hoy necesita el id de un despacho y la tabla despachos");
+  }
   const consulta = caso.consulta ?? {};
   if (
     typeof consulta !== "object" ||
