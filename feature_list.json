@@ -159,7 +159,11 @@
       "Capturas comparadas con la referencia"
     ],
     "files_affected": [
-      "web/src/routes/_monitoreo/viajes.$folio.tsx"
+      "web/src/routes/_monitoreo/viajes.$viajeId.tsx",
+      "web/src/routes/_monitoreo/viajes.index.tsx",
+      "web/src/lib/ui/TablaProgramadoVsReal.tsx",
+      "web/src/lib/ui/BitacoraViaje.tsx",
+      "web/src/lib/ui/Segmentado.tsx"
     ]
   },
   {

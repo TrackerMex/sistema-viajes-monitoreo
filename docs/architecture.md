@@ -88,7 +88,7 @@ web/src/
 │   ├── sin-acceso.tsx, doble-factor.tsx  ← sesión sin rol en Tracker; monitoreo sin doble factor
 │   ├── index.tsx                 ← / lleva a /inicio o /mis-viajes según el rol de la API
 │   ├── _monitoreo.tsx            ← layout y guarda de rol (admin, monitorista)
-│   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.$viajeId.tsx,
+│   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.index.tsx, viajes.$viajeId.tsx,
 │   │   incidencias.tsx, kpis.tsx, informes.tsx, importar.tsx, papelera.tsx, admin/…
 │   ├── _cliente.tsx              ← layout y guarda de rol (cliente_editor, cliente_lector)
 │   ├── _cliente/mis-viajes.tsx, planificar.tsx, unidades.tsx, contactos.tsx, informes.tsx
@@ -110,6 +110,13 @@ web/src/
 
 `web/components.json` configura el CLI de shadcn (alias `@/` → `web/src/`). El detalle está en
 `specs/sistema-de-diseno/design.md`. El logo y favicon se sirven desde `web/public/marca/tracker.svg`.
+
+El listado `/viajes` y el detalle `/viajes/$viajeId` son rutas hermanas.
+Abrir un detalle no monta el listado ni solicita su página. El identificador
+positivo selecciona la consulta y `?tramo` solo cambia la vista de sus datos.
+`TablaProgramadoVsReal` usa `Segmentado` para elegir tramo. `BitacoraViaje`
+agrupa incidencias por tramo. Ambos componentes reciben el alcance de vista
+para ocultar al cliente la información interna que la API ya excluye.
 
 La web no decide permisos: oculta lo que el rol no puede hacer, pero la regla
 la aplica la API.

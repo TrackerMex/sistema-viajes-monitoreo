@@ -9,7 +9,9 @@
 
 Inicio 11:51 CDMX. En curso, con spec aprobada.
 Codex integra la ruta, la consulta y sus estados. Herdr reparte el segmentado, la tabla, la bitácora y las pruebas de navegador. Verificación en cuatro anchos con datos sintéticos.
-Revisión independiente pendiente.
+Primera pasada de Chromium con 136 casos correctos. En la revisión se reprodujeron
+tres fallas en el tratamiento de incidencias y de tramos con huecos o cancelaciones.
+Corregidas en 4f1cee1. En curso la segunda pasada y la revisión independiente.
 
 ## Plantilla (sesión sin iniciar)
 
