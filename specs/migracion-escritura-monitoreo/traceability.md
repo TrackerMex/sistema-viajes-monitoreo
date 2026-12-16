@@ -8,50 +8,50 @@ tags: [harness, spec]
 
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
-| R1 | pendiente | pendiente |
-| R2 | pendiente | pendiente |
-| R3 | pendiente | pendiente |
-| R4 | pendiente | pendiente |
-| R5 | pendiente | pendiente |
-| R6 | pendiente | pendiente |
-| R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
-| R9 | pendiente | pendiente |
-| R10 | pendiente | pendiente |
-| R11 | pendiente | pendiente |
-| R12 | pendiente | pendiente |
-| R13 | pendiente | pendiente |
-| R14 | pendiente | pendiente |
-| R15 | pendiente | pendiente |
-| R16 | pendiente | pendiente |
-| R17 | pendiente | pendiente |
-| R18 | pendiente | pendiente |
-| R19 | pendiente | pendiente |
-| R20 | pendiente | pendiente |
-| R21 | pendiente | pendiente |
-| R22 | pendiente | pendiente |
-| R23 | pendiente | pendiente |
-| R24 | pendiente | pendiente |
-| R25 | pendiente | pendiente |
-| R26 | pendiente | pendiente |
-| R27 | pendiente | pendiente |
-| R28 | pendiente | pendiente |
-| R29 | pendiente | pendiente |
-| R30 | pendiente | pendiente |
-| R31 | pendiente | pendiente |
-| R32 | pendiente | pendiente |
-| R33 | pendiente | pendiente |
-| R34 | pendiente | pendiente |
-| R35 | pendiente | pendiente |
-| R36 | pendiente | pendiente |
-| R37 | pendiente | pendiente |
-| R38 | pendiente | pendiente |
-| R39 | pendiente | pendiente |
-| R40 | pendiente | pendiente |
-| R41 | pendiente | pendiente |
-| R42 | pendiente | pendiente |
-| R43 | pendiente | pendiente |
-| R44 | pendiente | pendiente |
+| R1 | `api/tests/monitoreo_escritura.rs::r1_r2_r3_autoriza_antes_de_fase_y_cuerpo_incluso_para_el_propio_cliente`<br>`api/tests/monitoreo_escritura.rs::r1_no_escribe_si_clerk_no_esta_disponible` | 41cfd4c · Escrituras de monitoreo |
+| R2 | `api/tests/monitoreo_escritura.rs::r1_r2_r3_autoriza_antes_de_fase_y_cuerpo_incluso_para_el_propio_cliente`<br>`api/tests/monitoreo_solicitudes.rs::r2_r5_campos_de_monitoreo_prevalecen_sobre_otros_errores_del_editor`<br>`api/tests/monitoreo_incidencias.rs::r2_r3_r21_acceso_solo_monitoreo_y_papelera` | 41cfd4c · Escrituras de monitoreo |
+| R3 | `api/tests/convivencia_escritura.rs::r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas`<br>`api/tests/monitoreo_escritura.rs::r3_si_la_fase_cambia_durante_la_peticion_no_hay_recibo_ni_evento`<br>`api/tests/monitoreo_eventos.rs::r3_r4_r6_fase_y_rol_impiden_escritura_directa_incluso_sobre_viaje_propio` | 41cfd4c · Escrituras de monitoreo |
+| R4 | `api/tests/monitoreo_escritura.rs::r4_recurso_ausente_ajeno_al_viaje_o_en_papelera_da_el_mismo_error`<br>`api/tests/monitoreo_eventos.rs::r4_r6_rechaza_por_sql_actor_cliente_viaje_tramo_y_accion_falsos`<br>`api/tests/monitoreo_solicitudes.rs::r25_r26_r28_sql_sin_permiso_directo_ni_acceso_a_solicitudes_de_otro` | 41cfd4c · Escrituras de monitoreo |
+| R5 | `api/tests/monitoreo_escritura.rs::r2_r5_r7_exige_json_limitado_y_cabeceras_unicas_y_validas`<br>`api/tests/monitoreo_escritura.rs::r5_r10_r43_fecha_invalida_no_borra_reales_ni_admite_programacion`<br>`api/tests/monitoreo_solicitudes.rs::r2_r5_campos_de_monitoreo_prevalecen_sobre_otros_errores_del_editor` | 41cfd4c · Escrituras de monitoreo |
+| R6 | `api/tests/monitoreo_eventos.rs::r6_r7_ultimo_evento_fallido_revierte_cambios_historial_y_recibo`<br>`api/tests/monitoreo_eventos.rs::r4_r6_rechaza_por_sql_actor_cliente_viaje_tramo_y_accion_falsos`<br>`api/tests/monitoreo_solicitudes.rs::r25_r28_manipulacion_conflicto_y_rollback_del_ultimo_evento` | 41cfd4c · Escrituras de monitoreo |
+| R7 | `api/tests/monitoreo_escritura.rs::r6_r7_dos_actores_con_la_misma_version_solo_confirman_un_cambio`<br>`api/tests/monitoreo_escritura.rs::r2_r6_r7_doble_envio_revalida_permisos_y_huella_sin_duplicar_ni_copiar_notas`<br>`api/tests/monitoreo_eventos.rs::r4_r7_r9_no_entrega_recibos_del_rol_anterior_ni_de_un_cliente_revocado` | 41cfd4c · Escrituras de monitoreo |
+| R8 | `api/tests/monitoreo_escritura.rs::r5_r8_r9_nota_inmutable_aun_en_cierre_paginacion_y_privacidad`<br>`api/tests/monitoreo_eventos.rs::r4_r5_r8_solo_columnas_de_monitoreo_y_sin_editar_ni_borrar_notas` | 41cfd4c · Escrituras de monitoreo |
+| R9 | `api/tests/lectura_recursos.rs::r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate`<br>`api/tests/lectura_campos_internos.rs::r5_r12_r13_r17_e3_los_roles_cliente_no_reciben_campos_internos`<br>`api/tests/lectura_campos_internos.rs::r7_e3_el_filtro_monitorista_es_403_para_los_roles_cliente` | 41cfd4c · Escrituras de monitoreo |
+| R10 | `api/tests/monitoreo_escritura.rs::r6_r10_r11_r14_r43_captura_parcial_conserva_omitidos_y_limpia_con_null`<br>`api/tests/monitoreo_escritura.rs::r5_r10_r43_fecha_invalida_no_borra_reales_ni_admite_programacion` | 41cfd4c · Escrituras de monitoreo |
+| R11 | `api/tests/monitoreo_escritura.rs::r10_r11_r14_seis_reales_en_varios_dias_avanzan_sin_completar`<br>`api/src/domain/estados.rs::r11_solo_cambiar_reales_recalcula_el_tramo` | 41cfd4c · Escrituras de monitoreo |
+| R12 | `api/tests/monitoreo_escritura.rs::r5_r11_r12_r43_gps_seis_estados_con_sello_de_servidor_y_sin_avance`<br>`api/tests/monitoreo_escrituras_php.rs::r43_r12_gps_del_servidor_mismos_seis_estados` | 41cfd4c · Escrituras de monitoreo y aa9ee02 · GPS y avisos de cierre |
+| R13 | `api/tests/monitoreo_escritura.rs::r13_r14_r43_iniciar_regresar_cancelar_ultimo_y_rechazar_edicion_de_cerrados`<br>`api/tests/monitoreo_escritura.rs::r13_r14_r15_r16_r43_siguiente_una_vez_y_reabrir_completado_en_viaje_abierto`<br>`api/tests/monitoreo_programacion.rs::r13_r15_cierres_de_rutas_en_orden_inverso_no_se_interbloquean` | 41cfd4c · Escrituras de monitoreo |
+| R14 | `api/src/domain/estados.rs::r14_estado_agregado_omite_cancelados_y_distingue_avance`<br>`api/tests/monitoreo_escritura.rs::r13_r14_r43_omite_papelera_activas_y_rutas_ocultas`<br>`api/tests/monitoreo_papelera.rs::r14_r22_r24_r43_ultimo_tramo_arrastra_padre_sin_absorber_eliminacion_anterior` | 41cfd4c · Escrituras de monitoreo |
+| R15 | `api/tests/monitoreo_escritura.rs::r14_r15_r43_cascada_solo_sobre_abiertos_sin_inventar_reales`<br>`api/tests/monitoreo_escritura.rs::r14_r15_viaje_aun_abierto_con_todo_completado_no_admite_cancelacion`<br>`api/src/domain/estados.rs::r15_cierre_en_bloque_conserva_cerrados_y_repetir_es_inocuo` | 41cfd4c · Escrituras de monitoreo |
+| R16 | `api/tests/monitoreo_escritura.rs::r5_r6_r14_r16_r43_reabre_cancelados_con_y_sin_reales_y_deja_historial`<br>`api/tests/monitoreo_escritura.rs::r13_r14_r15_r16_r43_siguiente_una_vez_y_reabrir_completado_en_viaje_abierto`<br>`api/tests/monitoreo_escritura.rs::r14_r16_sin_seleccion_solo_si_cancelado_conserva_tramos_no_cancelados` | 41cfd4c · Escrituras de monitoreo |
+| R17 | `api/tests/monitoreo_incidencias.rs::r17_importar_dos_veces_sin_materializar_ni_inventar_historial`<br>`api/tests/monitoreo_incidencias.rs::r2_r4_r17_rls_mismo_id_respeta_cliente_del_origen_y_prohibe_escritura` | 41cfd4c · Escrituras de monitoreo |
+| R18 | `api/tests/monitoreo_incidencias.rs::r18_alta_valida_fecha_autor_y_tramo_abierto_sin_duplicar`<br>`api/tests/monitoreo_incidencias.rs::r18_un_tramo_heredado_abierto_no_admite_altas_si_cerro_el_viaje` | 41cfd4c · Escrituras de monitoreo |
+| R19 | `api/tests/monitoreo_incidencias.rs::r19_r21_separar_origenes_con_el_mismo_id_y_avanzar_aun_cerrado` | 41cfd4c · Escrituras de monitoreo |
+| R20 | `api/tests/monitoreo_incidencias.rs::r20_r21_anular_con_motivo_conserva_original_y_quita_de_lecturas`<br>`api/tests/monitoreo_incidencias.rs::r7_r20_r21_reintentos_simultaneos_de_anulacion_en_seguimiento` | 41cfd4c · Escrituras de monitoreo |
+| R21 | `api/tests/monitoreo_incidencias.rs::r5_r21_orden_por_instante_y_desempate_estable_en_todas_las_paginas`<br>`api/tests/monitoreo_incidencias.rs::r19_r21_separar_origenes_con_el_mismo_id_y_avanzar_aun_cerrado`<br>`web/src/lib/ui/ColaIncidencias.test.tsx::R21: muestra el contador de activas y cambia origen y filtro` | 41cfd4c · Escrituras de monitoreo |
+| R22 | `api/tests/monitoreo_papelera.rs::r14_r22_r24_r43_ultimo_tramo_arrastra_padre_sin_absorber_eliminacion_anterior`<br>`api/tests/monitoreo_papelera.rs::r22_r24_marca_contradictoria_o_despacho_compartido_no_se_propagan`<br>`api/tests/monitoreo_papelera.rs::r2_r6_r7_r22_r43_misma_marca_sin_eliminar_otro_viaje_del_mismo_folio` | 41cfd4c · Escrituras de monitoreo |
+| R23 | `api/tests/monitoreo_papelera.rs::r1_r2_r23_r43_cuatro_fotos_de_obtener_papelera_mas_tramos_sin_correos`<br>`api/tests/monitoreo_paridad.rs::r43_obtener_papelera_contra_cuatro_fotos` | 41cfd4c · Escrituras de monitoreo |
+| R24 | `api/tests/monitoreo_papelera.rs::r4_r6_r7_r8_r22_r23_r24_r43_ciclo_viaje_con_nota_y_doble_envio`<br>`api/tests/monitoreo_papelera.rs::r6_r7_r22_r24_folio_ocupado_otra_unidad_y_huella_rota_no_restauran_en_parte`<br>`api/tests/monitoreo_papelera.rs::r7_r24_r29_dos_restauraciones_en_paralelo_validan_ocupacion_bajo_bloqueo` | 41cfd4c · Escrituras de monitoreo |
+| R25 | `api/tests/monitoreo_solicitudes.rs::r25_cliente_editor_ventana_cdmx_validaciones_y_altas_concurrentes`<br>`api/tests/monitoreo_solicitudes.rs::r25_r28_origen_destino_obligatorios_tambien_en_los_demas_tramos_vigentes`<br>`api/tests/monitoreo_solicitudes.rs::r25_r26_r28_sql_sin_permiso_directo_ni_acceso_a_solicitudes_de_otro` | 41cfd4c · Escrituras de monitoreo |
+| R26 | `api/tests/monitoreo_solicitudes.rs::r26_historial_propio_filtro_y_resumen_independiente`<br>`api/tests/monitoreo_solicitudes.rs::r26_historial_conserva_la_propuesta_sin_metadatos_del_destino_que_dejo_de_ser_visible`<br>`api/tests/monitoreo_paridad.rs::r43_propias_contra_cuatro_fotos` | 41cfd4c · Escrituras de monitoreo |
+| R27 | `api/tests/monitoreo_solicitudes.rs::r27_solo_admin_rechaza_con_motivo_y_no_reabre_terminales`<br>`api/tests/monitoreo_escrituras_php.rs::r43_r25_r27_r28_solicitud_duplicada_revision_y_aplicacion_sobre_cerrado` | 41cfd4c · Escrituras de monitoreo |
+| R28 | `api/tests/monitoreo_solicitudes.rs::r28_diez_campos_sin_sustitucion_folio_del_viaje_y_original_vigente`<br>`api/tests/monitoreo_solicitudes.rs::r25_r28_manipulacion_conflicto_y_rollback_del_ultimo_evento`<br>`api/tests/monitoreo_solicitudes.rs::r28_no_reescribe_folio_equivalente_al_aplicar_solo_horarios` | 41cfd4c · Escrituras de monitoreo |
+| R29 | `api/src/db/programacion.rs::r29_exige_operador_activo_y_valida_el_viaje_completo_con_regreso`<br>`api/src/domain/horarios.rs::r29_el_siguiente_arranca_tras_la_descarga_anterior`<br>`api/tests/monitoreo_papelera.rs::r7_r24_r29_dos_restauraciones_en_paralelo_validan_ocupacion_bajo_bloqueo` | 41cfd4c · Escrituras de monitoreo |
+| R30 | `web/src/lib/ui/AccionesEstadoViaje.test.tsx::R30: el cierre del viaje muestra todos los faltantes de cada tramo abierto sin anunciar activaciones`<br>`web/src/lib/ui/CapturaSeguimiento.test.tsx::R30: muestra folio y tramo, y «Guardar seguimiento» y «Guardar GPS»`<br>`web/src/lib/ui/AccionesEstadoViaje.test.tsx::R13 y R30: en tramo en_curso sin reales ofrece devolver a pendiente, completar (con advertencias de cierre) y cancelar; cancelar diálogo no envía`<br>`web/src/lib/ui/EnviarPapelera.test.tsx::valida motivo de 1 a 255 caracteres y envía el tramo a la papelera con POST` | 41cfd4c · Escrituras de monitoreo y aa9ee02 · GPS y avisos de cierre |
+| R31 | `web/e2e/elegir-incidencia.spec.ts::R31 R40 R42: elegir viaje y tramo desde Incidencias con teclado y devolver el foco en cada Escape`<br>`web/src/lib/ui/RegistrarIncidencia.test.tsx::R31: el botón abre el diálogo con folio, ruta y tramo identificados`<br>`web/src/lib/ui/BitacoraViaje.test.tsx::R31: muestra folio y la advertencia exacta, pide la nota y guarda con su texto`<br>`web/local/verificar-incidencias.mjs::verificarMonitoreo` | 41cfd4c · Escrituras de monitoreo |
+| R32 | `web/e2e/cola-monitoreo.spec.ts::R32 R40 R42: /incidencias con filtros, Escape que devuelve foco, anular, axe AA y 4 anchos`<br>`web/src/lib/ui/ColaIncidencias.test.tsx::R32: folio enlazado al viaje, tipo, severidad neutra, tramo, unidad, fecha y hora, notas y estado con ícono`<br>`web/src/lib/ui/ColaIncidencias.test.tsx::R32: «Dar seguimiento» solo en abiertas y «Resolver» solo en seguimiento`<br>`web/src/lib/ui/ColaIncidencias.test.tsx::R32: pide el motivo, no guarda sin él, y al confirmar delega y cierra` | 41cfd4c · Escrituras de monitoreo |
+| R33 | `web/e2e/solicitudes.spec.ts::R26 R33: el historial permite recuperar la solicitud 51 sin mover la lista de despachos`<br>`web/src/lib/ui/papelera.test.tsx::R23 R24 R37: tras actualizar usa la versión vigente, lista elementos, muestra bloqueo si no puede restaurar y confirma restauración por conjunto`<br>`web/local/verificar-solicitudes.mjs::verificarConEditor`<br>`web/local/verificar-solicitudes.mjs::verificarConAdministracion` | 41cfd4c · Escrituras de monitoreo |
+| R34 | `web/src/lib/auth/marco-fase.test.tsx::R34: un 503 bloquea antes del GET de fase y conserva el borrador solo para esa sesión`<br>`web/src/lib/api/operacion.test.tsx::R7 R34 R36 R37: bloquea sin fase, reintenta el mismo envío tras fallo de red y evita el doble clic`<br>`web/src/lib/api/guardarMonitoreo.test.tsx::R34: un 503 solo_lectura es definitivo en este hook (el padre deshabilita por fase)`<br>`web/src/lib/ui/CapturaSeguimiento.test.tsx::R34: con la escritura apagada todo queda deshabilitado y el envío no ocurre` | 41cfd4c · Escrituras de monitoreo |
+| R35 | `web/src/lib/ui/ColaIncidencias.test.tsx::R35: sin incidencias muestra el texto de la spec y «Ver todas»`<br>`web/src/lib/ui/papelera.test.tsx::R35: muestra «La papelera está vacía.» y «Volver a Viajes» cuando no hay elementos`<br>`web/src/lib/ui/RevisarSolicitudes.test.tsx::R35: sin solicitudes muestra el texto de la spec y «Volver»` | 41cfd4c · Escrituras de monitoreo |
+| R36 | `web/src/lib/ui/CapturaSeguimiento.test.tsx::R36: mientras guarda, el botón conserva el foco en espera y no reenvía`<br>`web/src/lib/ui/BitacoraViaje.test.tsx::R36: guardando deshabilita el envío sin perder el foco ni repetir`<br>`web/src/lib/api/guardarMonitoreo.test.tsx::R36: guardando va en true durante el envío y una segunda llamada no repite la petición` | 41cfd4c · Escrituras de monitoreo |
+| R37 | `web/src/lib/ui/CapturaSeguimiento.test.tsx::R37: actualizar tras conflicto conserva el borrador y recoge los cambios ajenos`<br>`web/src/lib/ui/papelera.test.tsx::R37: muestra «No se pudo cargar la lista.» y botón Reintentar si falla GET /api/v2/papelera`<br>`web/src/lib/api/guardarMonitoreo.test.tsx::R37: un 409 marca conflicto, avisa recargar y no ofrece reintentar el envío`<br>`web/src/lib/api/guardarMonitoreo.test.tsx::R7/R37: tras un fallo de red el reintento reutiliza la misma Idempotency-Key y el mismo cuerpo` | 41cfd4c · Escrituras de monitoreo |
+| R38 | `web/src/lib/api/guardarMonitoreo.test.tsx::R7 R31 R37 R38: al recuperar el 201 de una nota se cierra el diálogo y no queda un borrador duplicable`<br>`web/src/lib/api/guardarMonitoreo.test.tsx::R38: si la actualización posterior falla no repite el envío y deja actualizar para reintentar solo la consulta`<br>`web/e2e/detalle-viaje.spec.ts::Monitoreo R7 R8 R30 R31 R34 R38 R40 R42: nota con versión y tramo seleccionado`<br>`web/local/verificar-monitoreo.mjs::verificarMonitoreo` | 41cfd4c · Escrituras de monitoreo |
+| R39 | `web/local/verificar-incidencias.mjs::verificarCliente`<br>`web/local/verificar-monitoreo.mjs::verificarCliente`<br>`web/e2e/detalle-viaje.spec.ts::R16: rol cliente en ruta de monitoreo ve aviso de sin permiso y no pide el detalle` | 41cfd4c · Escrituras de monitoreo |
+| R40 | `web/src/lib/ui/BitacoraViaje.test.tsx::R40: folio, autor, motivo y nota largos se parten sin truncarse`<br>`web/e2e/detalle-viaje.spec.ts::R17 R18: textos largos se parten sin truncar ni desbordar la página`<br>`web/e2e/detalle-viaje.spec.ts::Monitoreo R7 R8 R30 R31 R34 R38 R40 R42: nota con versión y tramo seleccionado` | 41cfd4c · Escrituras de monitoreo |
+| R41 | `web/src/lib/ui/CapturaSeguimiento.test.tsx::R41: calcula la antigüedad desde la hora del servidor`<br>`web/src/lib/ui/CapturaSeguimiento.test.tsx::R12/R41: sin validación GPS previa se indica «Sin validación GPS»; con marca, la última`<br>`web/src/lib/ui/CapturaSeguimiento.test.tsx::R41: informa si la validación importada carece de hora` | 41cfd4c · Escrituras de monitoreo y aa9ee02 · GPS y avisos de cierre |
+| R42 | `web/e2e/cola-monitoreo.spec.ts::R33 R40 R42: /papelera con bloqueo, Escape que devuelve foco, restauración, axe AA y 4 anchos`<br>`web/e2e/solicitudes.spec.ts::R26 R33 R39 R40 R42: bandeja de admin con filtros, diálogo por teclado, axe y sin desborde`<br>`web/e2e/detalle-viaje.spec.ts::Monitoreo R7 R8 R30 R31 R34 R38 R40 R42: nota con versión y tramo seleccionado`<br>`web/src/lib/ui/BitacoraViaje.test.tsx::R42: Escape cierra el diálogo y el foco vuelve a «Añadir nota»`<br>`web/src/lib/ui/BitacoraViaje.test.tsx::R42: los botones de paginación y de nota miden al menos 44 px con foco visible` | 41cfd4c · Escrituras de monitoreo |
+| R43 | `api/tests/monitoreo_escrituras_php.rs::r43_inventario_completo_y_efectos_exactos_en_escenarios_aislados`<br>`api/tests/monitoreo_paridad.rs::r43_bandeja_admin_contra_siete_fotos`<br>`api/tests/monitoreo_paridad.rs::r43_contar_solicitudes_contra_cuatro_fotos_via_resumen` | 41cfd4c · Escrituras de monitoreo |
+| R44 | `api/tests/lectura_openapi.rs::r44_monitoreo_publica_cada_mutacion_con_cabeceras_cuerpo_y_errores`<br>`api/tests/lectura_openapi.rs::r27_el_contrato_de_la_web_esta_al_dia`<br>`web/src/lib/api/tipos.test.ts::R27: tipos.ts coincide byte a byte con el contrato de la API` | 41cfd4c · Escrituras de monitoreo |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(<scope>): <desc> (R1,R2)`.

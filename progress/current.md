@@ -15,6 +15,8 @@ Inicio 12:32 CDMX en rama propia. Trabajar primero las protecciones de escritura
 
 13:19 CDMX · Primer init completo verde con 486 pruebas Rust y 571 de la web. El ensayo PHP reprodujo las 22 fotografías. Pasaron los cuatro recorridos locales y la repetición del selector de viaje en las cuatro anchuras tras corregir el foco. Se cierra la revisión de avisos de faltantes antes de la comprobación independiente.
 
+13:20 CDMX · Versión funcional 41cfd4c con corrección de cierre aa9ee02. Se comparte la interpretación del GPS entre el formulario y los avisos al cerrar. Pruebas de ambos componentes 30/30, selector desde Incidencias 4/4. Trazabilidad disponible para los 44 requisitos. En curso la segunda comprobación del implementer y revisión independiente.
+
 ## Plantilla (sesión sin iniciar)
 
 ```
