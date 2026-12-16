@@ -31,8 +31,16 @@ async fn main() -> ExitCode {
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
         Some((subcomando, resto)) if subcomando == "openapi" && resto.is_empty() => {
-            print!("{}", documento_en_json());
-            ExitCode::SUCCESS
+            match documento_en_json() {
+                Ok(documento) => {
+                    print!("{documento}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("tracker-api openapi: {}", error.mensaje());
+                    ExitCode::FAILURE
+                }
+            }
         }
         Some(_) => {
             eprintln!(

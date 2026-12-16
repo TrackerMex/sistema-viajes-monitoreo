@@ -3,14 +3,16 @@
 //! igual por `tracker-api openapi` (sin entorno ni red) y por
 //! `GET /api/v2/openapi.json` (con sesión).
 
-use axum::extract::RawQuery;
+use axum::extract::{RawQuery, State};
 use axum::http::header;
 use axum::response::IntoResponse;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityRequirement, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
-use crate::domain::roles::Usuario;
+use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
+use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{auth, despachos, kpis, origen_destino, salud, seguimiento, unidades, viajes};
@@ -59,28 +61,35 @@ impl Modify for SesionDeClerk {
                     .build(),
             ),
         );
-        for (ruta, item) in &mut openapi.paths.paths {
-            if ruta == "/api/v2/salud" {
-                continue;
-            }
-            if let Some(operacion) = item.get.as_mut() {
-                operacion.security = Some(vec![SecurityRequirement::new(
-                    SEGURIDAD,
-                    Vec::<String>::new(),
-                )]);
-            }
+        // La seguridad global cubre también las futuras operaciones de escritura.
+        openapi.security = Some(vec![SecurityRequirement::new(
+            SEGURIDAD,
+            Vec::<String>::new(),
+        )]);
+        if let Some(salud) = openapi
+            .paths
+            .paths
+            .get_mut("/api/v2/salud")
+            .and_then(|ruta| ruta.get.as_mut())
+        {
+            salud.security = Some(Vec::new());
         }
     }
 }
 
 /// El documento en JSON con sangría y un salto de línea al final: la misma
 /// cadena que `web/src/lib/api/openapi.json` (R27).
-pub fn documento_en_json() -> String {
-    let mut texto = ApiDoc::openapi()
-        .to_pretty_json()
-        .unwrap_or_else(|error| format!("{{\"error\": \"{error}\"}}"));
+pub fn documento_en_json() -> Result<String, AppError> {
+    serializar(&ApiDoc::openapi())
+}
+
+fn serializar(documento: &impl serde::Serialize) -> Result<String, AppError> {
+    let mut texto = serde_json::to_string_pretty(documento).map_err(|error| {
+        tracing::error!(%error, "no se pudo serializar el contrato OpenAPI");
+        AppError::Interno
+    })?;
     texto.push('\n');
-    texto
+    Ok(texto)
 }
 
 /// `GET /api/v2/openapi.json`: el contrato, con sesión (R26).
@@ -95,12 +104,27 @@ pub fn documento_en_json() -> String {
     ),
 )]
 pub async fn documento(
-    _usuario: Usuario,
+    State(estado): State<AppState>,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<impl IntoResponse, AppError> {
     parametros::leer(cruda.as_deref(), &[])?;
+    usuario_de_la_sesion(&estado, sesion).await?;
     Ok((
         [(header::CONTENT_TYPE, "application/json")],
-        documento_en_json(),
+        documento_en_json()?,
     ))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn r26_si_falla_la_serializacion_no_sale_un_documento_de_error_como_exito() {
+        // Las claves compuestas no son claves de objeto JSON.
+        let invalido = BTreeMap::from([((1, 2), "detalle interno")]);
+        assert_eq!(serializar(&invalido), Err(AppError::Interno));
+    }
 }
