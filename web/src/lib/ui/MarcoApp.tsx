@@ -34,6 +34,8 @@ export interface PropsDeMarcoApp {
   destinos: Destino[][];
   alAbrirMiCuenta: () => void;
   alCerrarSesion: () => void;
+  /** Aviso de toda la app (p. ej. el estado de los datos): al principio del main, antes de los hijos. */
+  aviso?: ReactNode;
   children: ReactNode;
 }
 
@@ -92,8 +94,13 @@ function MenuMas({ destinos }: { destinos: Destino[] }) {
         {destinos.map((destino) => {
           const Icono = destino.icono;
           return (
-            <DropdownMenuLinkItem key={destino.a} closeOnClick render={<Link to={destino.a} />}>
-              <Icono aria-hidden="true" />
+            <DropdownMenuLinkItem
+              key={destino.a}
+              closeOnClick
+              aria-label={nombreDe(destino)}
+              render={<Link to={destino.a} />}
+            >
+              <Icono aria-hidden="true" className="size-4" />
               <span className="min-w-0 flex-1">{destino.nombre}</span>
               {destino.contador ? (
                 <span className="text-texto-tenue">{destino.contador.texto}</span>
@@ -111,6 +118,7 @@ export function MarcoApp({
   destinos,
   alAbrirMiCuenta,
   alCerrarSesion,
+  aviso,
   children,
 }: PropsDeMarcoApp) {
   const todos = destinos.flat();
@@ -172,7 +180,10 @@ export function MarcoApp({
           />
         </nav>
         <main id="contenido" tabIndex={-1} className="relleno-barra-inferior md:pb-0 md:pl-riel">
-          <div className="mx-auto max-w-pagina px-4 py-5 md:px-6 md:py-6 xl:px-8">{children}</div>
+          <div className="mx-auto max-w-pagina px-4 py-5 md:px-6 md:py-6 xl:px-8">
+            {aviso ? <div className="mb-6">{aviso}</div> : null}
+            {children}
+          </div>
         </main>
       </div>
     </TooltipProvider>

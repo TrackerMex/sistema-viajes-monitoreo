@@ -67,7 +67,7 @@ function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Pro
 }
 
 const itemClasses =
-  "group/dropdown-menu-item relative flex min-h-11 cursor-default items-center gap-3 rounded-campo px-3 py-2 text-cuerpo-chico text-texto wrap-break-word outline-none select-none data-highlighted:bg-control data-highlighted:foco-dentro data-disabled:pointer-events-none data-disabled:text-texto-tenue [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5";
+  "group/dropdown-menu-item relative flex min-h-11 cursor-default items-center gap-3 rounded-campo px-3 py-2 text-cuerpo-chico text-texto wrap-break-word outline-none select-none data-highlighted:bg-control data-highlighted:foco-dentro data-disabled:pointer-events-none data-disabled:text-texto-tenue [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return (

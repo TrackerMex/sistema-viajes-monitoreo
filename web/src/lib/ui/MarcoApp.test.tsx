@@ -16,6 +16,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MarcoApp, type Destino } from "./MarcoApp";
+import { valorDeToken } from "./tokens";
 import { PantallaDePaso } from "./PantallaDePaso";
 import { montarConRouter } from "./prueba/router";
 
@@ -111,6 +112,39 @@ describe("R24: MarcoApp y PantallaDePaso", () => {
     expect(within(main).getByRole("heading", { name: "Contenido de la página" })).toBeTruthy();
   });
 
+  it("R24: el aviso opcional va al principio del main, antes de los hijos", async () => {
+    await montarConRouter(
+      () => (
+        <MarcoApp
+          usuario={{ nombre: "Ana Pérez" }}
+          destinos={SIETE}
+          alAbrirMiCuenta={() => {}}
+          alCerrarSesion={() => {}}
+          aviso={<p>Datos de prueba: la copia se importó ayer.</p>}
+        >
+          <h1>Contenido de la página</h1>
+        </MarcoApp>
+      ),
+      "/inicio",
+    );
+    const main = screen.getByRole("main");
+    const aviso = within(main).getByText("Datos de prueba: la copia se importó ayer.");
+    const titulo = within(main).getByRole("heading", { name: "Contenido de la página" });
+    expect(aviso.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // El primer hijo del contenedor de la página, con su espacio debajo.
+    const contenedor = titulo.parentElement;
+    expect(contenedor?.firstElementChild?.contains(aviso)).toBe(true);
+    expect(clases(contenedor?.firstElementChild)).toContain("mb-6");
+  });
+
+  it("R24: sin aviso, el main solo tiene a los hijos", async () => {
+    await montarMarco();
+    const contenedor = screen.getByRole("heading", {
+      name: "Contenido de la página",
+    }).parentElement;
+    expect(contenedor?.children).toHaveLength(1);
+  });
+
   it("R24: «Ir al contenido» es el primer elemento enfocable y solo se ve con el foco", async () => {
     await montarMarco();
     await userEvent.setup().tab();
@@ -191,6 +225,34 @@ describe("R39: destinos del marco", () => {
     }
   });
 
+  it("R39: el indicador cae justo en el borde izquierdo del riel y en el borde de arriba de la barra", async () => {
+    await montarMarco(SIETE, "/viajes");
+    const enlace = screen.getByRole("link", { name: "Viajes" });
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    // El nav centra sus hijos sin relleno lateral en el riel y sin relleno
+    // vertical en la barra; ni el ul ni el li tienen ancho ni alto propios.
+    expect(clases(nav)).toEqual(expect.arrayContaining(["items-center", "md:px-0"]));
+    expect(clases(nav).filter((c) => /^(?:md:)?py-/.test(c))).toEqual(["md:py-4"]);
+    for (const contenedor of [enlace.closest("li"), enlace.closest("ul")]) {
+      expect(clases(contenedor).filter((c) => /(?:^|:)(?:w|h|size|p[xy]?)-/.test(c))).toEqual([]);
+    }
+    expect(clases(enlace)).toContain("size-11");
+    // El enlace (44 px) queda centrado: su borde está a (riel − 44) / 2 del
+    // borde del riel y a (barra − 44) / 2 del borde de la barra. El indicador
+    // se corre lo mismo hacia afuera.
+    const rem = (token: string) => Number.parseFloat(valorDeToken(token));
+    const paso = rem("--spacing");
+    const enlaceRem = 11 * paso;
+    const izquierda = (rem("--spacing-riel") - enlaceRem) / 2 / paso;
+    const arriba = (rem("--spacing-barra-inferior") - enlaceRem) / 2 / paso;
+    expect(clases(enlace)).toEqual(
+      expect.arrayContaining([
+        `md:aria-[current=page]:before:-left-${izquierda}`,
+        `max-md:aria-[current=page]:before:-top-${arriba}`,
+      ]),
+    );
+  });
+
   it("R39: el tooltip con el nombre aparece con el foco y al pasar el ratón, en negro y blanco, solo en el riel", async () => {
     await montarMarco();
     const usuario = userEvent.setup();
@@ -252,12 +314,16 @@ describe("R40: «Más» en la barra inferior", () => {
     await usuario.click(mas);
     const menu = await screen.findByRole("menu");
     const elementos = within(menu).getAllByRole("menuitem");
-    expect(elementos.map((e) => e.textContent)).toEqual([
-      "Incidencias9 sin cerrar",
+    expect(elementos.map((e) => e.getAttribute("aria-label") ?? e.textContent)).toEqual([
+      "Incidencias, 9 sin cerrar",
       "Bitácora",
       "KPIs",
     ]);
-    for (const elemento of elementos) expect(clases(elemento)).toContain("min-h-11");
+    expect(within(menu).getByRole("menuitem", { name: "Incidencias, 9 sin cerrar" })).toBeTruthy();
+    for (const elemento of elementos) {
+      expect(clases(elemento)).toContain("min-h-11");
+      expect(clases(elemento.querySelector("svg"))).toContain("size-4");
+    }
     await usuario.click(within(menu).getByRole("menuitem", { name: /KPIs/ }));
     expect(router.state.location.pathname).toBe("/kpis");
   });
@@ -308,6 +374,8 @@ describe("R41: menú de la cuenta", () => {
             "data-highlighted:foco-dentro",
           ]),
         );
+        // Íconos de 16 px en los menús (visual-direction §3).
+        expect(clases(elemento.querySelector("svg"))).toContain("size-4");
       }
       await usuario.keyboard("{Escape}");
       expect(screen.queryByRole("menu")).toBeNull();

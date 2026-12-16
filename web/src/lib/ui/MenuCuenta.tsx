@@ -42,11 +42,11 @@ export function MenuCuenta({
         <DropdownMenuGroup>
           <DropdownMenuLabel>{nombre}</DropdownMenuLabel>
           <DropdownMenuItem onClick={alAbrirMiCuenta}>
-            <UserRound aria-hidden="true" />
+            <UserRound aria-hidden="true" className="size-4" />
             Mi cuenta
           </DropdownMenuItem>
           <DropdownMenuItem onClick={alCerrarSesion}>
-            <LogOut aria-hidden="true" />
+            <LogOut aria-hidden="true" className="size-4" />
             Cerrar sesión
           </DropdownMenuItem>
         </DropdownMenuGroup>
