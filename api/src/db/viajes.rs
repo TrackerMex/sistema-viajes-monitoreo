@@ -495,13 +495,19 @@ pub async fn viajes_por_id(
            count(*) FILTER (WHERE vt.estado = 'completado') AS tramos_completados, \
            min(vt.salida_patio) AS primera_salida, \
            max(vt.descarga_programada) AS ultima_descarga \
-           FROM viaje_tramos vt WHERE {}) t \
-         WHERE v.id = ANY(",
+           FROM viaje_tramos vt WHERE {}) t ",
         tramo_visible("vt", agregados_con_cancelados)
     ));
+    // El detalle no pasa por ids_de_pagina. Resolver la visibilidad y los
+    // datos en la misma consulta evita una ida adicional a PostgreSQL.
+    let filtros = FiltrosDeViajes {
+        incluir_cancelados: con_cancelados,
+        ..FiltrosDeViajes::default()
+    };
+    filtrar(&mut sql, &filtros, clientes, false);
+    sql.push(" AND v.id = ANY(");
     sql.push_bind(ids.to_vec());
     sql.push(")");
-    de_los_clientes(&mut sql, clientes);
     sql.build_query_as::<FilaViaje>()
         .fetch_all(tx.conexion())
         .await
@@ -597,30 +603,6 @@ pub async fn incidencias_de(
 }
 
 // ── Detalle y KPI ───────────────────────────────────────────────────────
-
-/// El viaje `id` es visible con `incluir_cancelados` y de los clientes de
-/// `clientes` (R13).
-pub async fn visible(
-    tx: &mut TransaccionDeUsuario,
-    ahora: f64,
-    id: i64,
-    clientes: &FiltroDeCliente,
-) -> Result<bool, sqlx::Error> {
-    let filtros = FiltrosDeViajes {
-        incluir_cancelados: true,
-        ..FiltrosDeViajes::default()
-    };
-    let mut sql = con_reloj(ahora);
-    sql.push("SELECT EXISTS (SELECT 1");
-    sql.push(DESDE_VIAJES);
-    filtrar(&mut sql, &filtros, clientes, false);
-    sql.push(" AND v.id = ");
-    sql.push_bind(id);
-    sql.push(")");
-    sql.build_query_scalar::<bool>()
-        .fetch_one(tx.conexion())
-        .await
-}
 
 /// «Hoy» en `America/Mexico_City` según el reloj de la API (R15).
 pub async fn hoy(tx: &mut TransaccionDeUsuario, ahora: f64) -> Result<String, sqlx::Error> {

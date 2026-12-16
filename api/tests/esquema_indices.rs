@@ -85,3 +85,18 @@ async fn r24_no_queda_el_indice_que_repite_a_uq_viaje_tramo(pool: PgPool) {
     .unwrap();
     assert!(unica, "uq_viaje_tramo debe seguir");
 }
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r24_r25_el_intervalo_del_dia_usa_el_fin_de_viajes_vigentes(pool: PgPool) {
+    let definicion: String = sqlx::query_scalar(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'viajes'
+         AND indexname = 'idx_viajes_fin'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        definicion.contains("(fecha_fin) WHERE (eliminado_at IS NULL)"),
+        "{definicion}"
+    );
+}

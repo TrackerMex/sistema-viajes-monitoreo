@@ -76,12 +76,32 @@ pub async fn transaccion_de_lectura(
     pool: &PgPool,
     usuario: &Usuario,
 ) -> Result<TransaccionDeUsuario, sqlx::Error> {
-    let mut tx = pool
-        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        .await?;
-    sqlx::query("SET LOCAL ROLE tracker_app")
-        .execute(&mut *tx)
-        .await?;
+    iniciar_lectura(pool, usuario, false).await
+}
+
+/// El detalle de un viaje siempre pide un único id. Su plan no depende del
+/// ancho del intervalo de fechas ni de la página como sucede en el listado.
+pub async fn transaccion_de_detalle(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    iniciar_lectura(pool, usuario, true).await
+}
+
+async fn iniciar_lectura(
+    pool: &PgPool,
+    usuario: &Usuario,
+    detalle: bool,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    // Instrucciones constantes en un único mensaje. SET LOCAL no modifica
+    // las siguientes peticiones que reutilicen esta conexión.
+    let inicio = if detalle {
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL ROLE tracker_app; \
+         SET LOCAL plan_cache_mode = force_generic_plan"
+    } else {
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL ROLE tracker_app"
+    };
+    let mut tx = pool.begin_with(inicio).await?;
     sqlx::query(
         "SELECT set_config('tracker.usuario_id', $1, true), set_config('TimeZone', $2, true)",
     )

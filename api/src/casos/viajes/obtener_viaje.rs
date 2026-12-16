@@ -6,9 +6,8 @@ use std::time::SystemTime;
 use sqlx::PgPool;
 
 use super::{ViajeLeido, armar};
-use crate::db;
 use crate::db::formato::segundos;
-use crate::db::sesion::transaccion_de_lectura;
+use crate::db::sesion::transaccion_de_detalle;
 use crate::domain::roles::Usuario;
 use crate::domain::viajes::FiltroDeCliente;
 
@@ -25,11 +24,7 @@ pub async fn obtener_viaje(
 ) -> Result<Option<ViajeLeido>, sqlx::Error> {
     let clientes = FiltroDeCliente::para(usuario, None);
     let ahora = segundos(ahora);
-    let mut tx = transaccion_de_lectura(pool, usuario).await?;
-    if !db::viajes::visible(&mut tx, ahora, id, &clientes).await? {
-        tx.commit().await?;
-        return Ok(None);
-    }
+    let mut tx = transaccion_de_detalle(pool, usuario).await?;
     let viaje = armar(&mut tx, ahora, &[id], false, true, true, &clientes)
         .await?
         .into_iter()

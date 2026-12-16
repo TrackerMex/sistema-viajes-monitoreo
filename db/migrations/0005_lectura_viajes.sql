@@ -22,6 +22,10 @@ CREATE INDEX idx_informes_cliente ON informes_guardados (cliente_id);
 
 DROP INDEX idx_viaje_tramos_viaje_numero;
 
+-- R25: el día consultado se cruza con el intervalo del viaje. Los dos
+-- brazos del filtro «desde» usan este índice, incluido fecha_fin IS NULL.
+CREATE INDEX idx_viajes_fin ON viajes (fecha_fin) WHERE eliminado_at IS NULL;
+
 -- ----------------------------------------------------------------------------
 -- 2. RLS por el despacho visible (R21)
 -- ----------------------------------------------------------------------------

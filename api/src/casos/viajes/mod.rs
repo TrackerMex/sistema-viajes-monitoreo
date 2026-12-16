@@ -52,6 +52,9 @@ pub(crate) async fn armar(
     .map(|viaje| (viaje.id, viaje))
     .collect();
 
+    if viajes.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut tramos_por_viaje: HashMap<i64, Vec<TramoLeido>> = HashMap::new();
     if con_tramos {
         let tramos = db::viajes::tramos_de(tx, ahora, ids, con_cancelados, clientes).await?;

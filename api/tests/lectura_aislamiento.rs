@@ -442,12 +442,15 @@ async fn r20_cada_funcion_de_db_con_todos_bajo_un_lector_solo_da_sus_filas(pool:
     let de_tramos = viajes::tramos_de(&mut tx, AHORA, &ids, true, &todos)
         .await
         .unwrap();
-    assert!(
-        de_tramos
-            .iter()
-            .all(|t| de_viajes.iter().any(|v| v.id == t.viaje_id)),
-        "tramos_de: {de_tramos:?}"
-    );
+    // La carga directa de tramos recibe todos los ids, incluso el de un
+    // viaje eliminado y el de la unidad inactiva. La carga del detalle ya
+    // filtra la visibilidad del viaje en la propia consulta (R13).
+    let mut viajes_de_tramos: Vec<i64> = de_tramos.iter().map(|t| t.viaje_id).collect();
+    viajes_de_tramos.dedup();
+    assert_eq!(viajes_de_tramos, [3, 5, 6, 7, 11]);
+    let mut visibles: Vec<i64> = de_viajes.iter().map(|v| v.id).collect();
+    visibles.sort_unstable();
+    assert_eq!(visibles, [3, 5, 6]);
     let tramos: Vec<i64> = viajes::incidencias_de(&mut tx, &ids, &todos)
         .await
         .unwrap()
@@ -456,8 +459,11 @@ async fn r20_cada_funcion_de_db_con_todos_bajo_un_lector_solo_da_sus_filas(pool:
         .collect();
     assert_eq!(tramos, [7, 12], "incidencias_de");
     assert!(
-        !viajes::visible(&mut tx, AHORA, 2, &todos).await.unwrap(),
-        "visible: el viaje 2 es del cliente 1"
+        viajes::viajes_por_id(&mut tx, AHORA, &[2], false, true, &todos)
+            .await
+            .unwrap()
+            .is_empty(),
+        "viajes_por_id: el viaje 2 es del cliente 1"
     );
     let hoy = FiltrosDeViajes {
         desde: tracker_api::domain::fechas::Fecha::desde_texto("2026-12-11"),
