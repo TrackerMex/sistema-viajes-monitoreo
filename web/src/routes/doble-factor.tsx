@@ -18,14 +18,14 @@ function DobleFactor() {
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          className="min-h-11 rounded-full border px-4 font-semibold"
+          className="min-h-11 rounded-pildora border px-4 font-semibold"
           onClick={() => auth.abrirSeguridad()}
         >
           Activar doble factor
         </button>
         <button
           type="button"
-          className="min-h-11 rounded-full border px-4"
+          className="min-h-11 rounded-pildora border px-4"
           onClick={() => void auth.cerrarSesion()}
         >
           Volver a entrar

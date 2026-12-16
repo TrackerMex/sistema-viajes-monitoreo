@@ -13,7 +13,7 @@ export function CargandoSesion() {
   );
 }
 
-const BOTON = "mt-4 min-h-11 rounded-full border px-4";
+const BOTON = "mt-4 min-h-11 rounded-pildora border px-4";
 
 /** Clerk no cargó: falta la clave publicable, su script falló o tardó (R33). */
 export function FallaDeClerk({ alReintentar }: { alReintentar: () => void }) {

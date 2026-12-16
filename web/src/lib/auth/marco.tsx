@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import type { EstadoDeAuth } from "./estado";
 
-const BOTON = "min-h-11 rounded-full border px-4";
+const BOTON = "min-h-11 rounded-pildora border px-4";
 
 export function MarcoDeUsuario({
   nombre,

@@ -16,7 +16,7 @@ function SinAcceso() {
       </p>
       <button
         type="button"
-        className="mt-4 min-h-11 rounded-full border px-4"
+        className="mt-4 min-h-11 rounded-pildora border px-4"
         onClick={() => void auth.cerrarSesion()}
       >
         Cerrar sesión
