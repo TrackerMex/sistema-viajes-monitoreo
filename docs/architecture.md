@@ -98,17 +98,18 @@ web/src/
 │   │   └── shadcn/               ← código generado por el CLI de shadcn/ui (Base UI), tematizado con los
 │   │                               tokens; solo lo importa lib/ui/ (specs/sistema-de-diseno R37)
 │   ├── utils.ts                  ← cn() (clsx + tailwind-merge configurado con los tokens)
-│   ├── auth/                     ← Aplicacion (ClerkProvider + caché + router), cliente de /api/v2 con el
-│   │                               token de Clerk, consulta de la sesión (GET /api/v2/auth/yo), guardas
-│   │                               de los layouts y pantallas de carga y falla
+│   ├── auth/                     ← aplicacion.tsx carga con import() el módulo con-clerk.tsx (ClerkProvider,
+│   │                               caché y router). Aquí viven el cliente con el token, la consulta de la
+│   │                               sesión (GET /api/v2/auth/yo), las guardas y las pantallas de carga y falla
 │   ├── api/                      ← tipos generados (openapi-typescript), cliente y queries de TanStack Query
 │   ├── dominio/                  ← formato de fechas (America/Mexico_City), estado → etiqueta + tono
 │   └── tiempo-real/              ← suscripción SSE que invalida queries
+├── muestra/                     ← componentes y estados para web/muestra.html, solo en desarrollo
 └── styles/tokens.css             ← @theme de Tailwind 4 (docs/visual-direction.md §3) y alias de shadcn
 ```
 
 `web/components.json` configura el CLI de shadcn (alias `@/` → `web/src/`). El detalle está en
-`specs/sistema-de-diseno/design.md`.
+`specs/sistema-de-diseno/design.md`. El logo y favicon se sirven desde `web/public/marca/tracker.svg`.
 
 La web no decide permisos: oculta lo que el rol no puede hacer, pero la regla
 la aplica la API.

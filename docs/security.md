@@ -73,6 +73,9 @@ Controles propios de este proyecto (de `docs/PLAN.md` §7), todos obligatorios:
 - [ ] Enlace público: token de 128 bits o más, vencimiento, revocable, sin IDs internos ni datos del operador por defecto.
 - [ ] Secretos solo en variables de entorno de Dokploy; `cargo audit` y `pnpm audit` en CI.
 - [ ] Cabeceras: CSP estricta, HSTS, X-Content-Type-Options, Referrer-Policy.
+  Inter se sirve del propio origen y admite `font-src 'self'`. Para los estilos en línea
+  de Base UI se puede pasar el `nonce` de cada respuesta a `CSPProvider` de
+  `@base-ui/react/csp-provider` al configurar la política.
 
 ### Controles en el CI
 
