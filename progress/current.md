@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-16 · migracion-convivencia-lectura (11)
+
+Inicio a las 10:54 CDMX. Coordinación desde Codex mediante Herdr.
+Estado en implementación en rama propia. Separar el rol de API, proteger el corte con una fase, servir la web y verificar el refresco en local. Sin despliegue real.
+La 11 coordina Docker. La 7 trabaja con la web y evita tocar las bases.
+
+---
+
 ## Plantilla (sesión sin iniciar)
 
 ```

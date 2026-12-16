@@ -179,7 +179,7 @@
   {
     "id": 11,
     "name": "migracion-convivencia-lectura",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P2",
     "description": "La app nueva en producción (Dokploy) en solo lectura, con sincronización incremental periódica desde MariaDB y proxy de /api/v2 a Rust.",
     "acceptance_criteria": [
