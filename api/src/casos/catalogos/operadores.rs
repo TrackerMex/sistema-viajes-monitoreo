@@ -5,6 +5,7 @@ use sqlx::PgPool;
 use super::{Cambio, Diferencias, Envio};
 use crate::db;
 use crate::db::operadores::FilaOperador;
+use crate::db::programacion::bloquear_texto;
 use crate::db::sesion::{TransaccionDeUsuario, transaccion_de_lectura};
 use crate::domain::roles::Usuario;
 use crate::domain::viajes::FiltroDeCliente;
@@ -23,6 +24,19 @@ pub struct CambioDeOperador {
 }
 
 pub const NO_ENCONTRADO: AppError = AppError::NoEncontradoDe(Recurso::Operador);
+
+/// Serializa a quienes dejan un nombre en el catálogo del cliente, comparado
+/// como en R32 (R10). Va justo después del recibo y antes de los de unidad y
+/// operador: nadie más lo toma, así que no se cruza con ellos. Una baja no lo
+/// necesita, porque solo libera el nombre, y ninguna ruta reactiva operadores.
+async fn bloquear_nombre(
+    tx: &mut TransaccionDeUsuario,
+    cliente: i64,
+    actual: &str,
+    nuevo: Option<&str>,
+) -> Result<(), AppError> {
+    bloquear_texto(tx, "nombre_de_operador", cliente, actual, nuevo).await
+}
 
 /// Vacío si el usuario no puede ver el cliente (R31).
 pub async fn listar(
@@ -67,6 +81,7 @@ pub async fn crear(
     if let Some(id) = anterior {
         return leer(&mut tx, usuario, id).await;
     }
+    bloquear_nombre(&mut tx, datos.cliente_id, &datos.nombre, None).await?;
     if db::operadores::nombre_en_uso(&mut tx, datos.cliente_id, &datos.nombre, None).await? {
         return Err(AppError::OperadorRepetido);
     }
@@ -107,7 +122,8 @@ pub async fn cambiar(
 ) -> Result<FilaOperador, AppError> {
     let clientes = super::sus_clientes(usuario);
     let mut tx = super::abrir(pool, usuario).await?;
-    let cliente = leer(&mut tx, usuario, id).await?.cliente_id;
+    let previo = leer(&mut tx, usuario, id).await?;
+    let cliente = previo.cliente_id;
     let version = envio.version.clone();
     let operacion = format!("PATCH /operadores/{id}");
     let (recibo, anterior) = super::reservar(&mut tx, usuario, envio, &operacion, cliente).await?;
@@ -115,6 +131,9 @@ pub async fn cambiar(
         return leer(&mut tx, usuario, id).await;
     }
 
+    if let Some(nombre) = &cambio.nombre {
+        bloquear_nombre(&mut tx, cliente, &previo.nombre, Some(nombre)).await?;
+    }
     // Las unidades van antes que su operador, como en los demás escritores.
     let ids = |unidades: &[db::unidades::FilaUnidad]| -> Vec<i64> {
         unidades.iter().map(|unidad| unidad.id).collect()

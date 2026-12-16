@@ -11,6 +11,9 @@ use comun::portal::{
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tracker_api::casos::catalogos;
+use tracker_api::domain::roles::{Rol, Usuario};
+use tracker_api::error::AppError;
 
 const NO_ES_SUYO: &str = "no_encontrado";
 
@@ -842,4 +845,161 @@ async fn r4_r5_r6_el_cuerpo_se_rechaza_sin_repetir_lo_recibido(pool: PgPool) {
         assert!(!mensaje.contains("dato-privado"));
     }
     assert!(eventos(&pool).await.is_empty());
+}
+
+/// Espera a que `cuantas` sesiones de esta base estén detenidas por un bloqueo
+/// y da el tipo de cada uno, en orden.
+async fn esperando(pool: &PgPool, cuantas: usize) -> Vec<String> {
+    for _ in 0..400 {
+        let tipos: Vec<String> = sqlx::query_scalar(
+            "SELECT l.locktype FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid \
+             WHERE NOT l.granted AND a.datname = current_database() ORDER BY 1",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        if tipos.len() == cuantas {
+            return tipos;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("no llegaron a esperar {cuantas} sesiones");
+}
+
+/// Dos escrituras a la vez que dejarían el mismo nombre escrito distinto. La
+/// primera ya comprobó y escribió, y se queda detenida en su evento con el
+/// bloqueo del nombre tomado: la segunda tiene que esperarla antes de
+/// comprobar. Da las dos respuestas, en orden.
+async fn intercalar<T>(
+    pool: &PgPool,
+    primera: impl Future<Output = T>,
+    segunda: impl Future<Output = T>,
+) -> [T; 2] {
+    let mut freno = pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE bitacora_eventos IN SHARE MODE")
+        .execute(&mut *freno)
+        .await
+        .unwrap();
+    let despues = async {
+        assert_eq!(esperando(pool, 1).await, ["relation"]);
+        segunda.await
+    };
+    let control = async {
+        let tipos = esperando(pool, 2).await;
+        freno.commit().await.unwrap();
+        tipos
+    };
+    let (primera, segunda, tipos) = tokio::join!(primera, despues, control);
+    // Sin el bloqueo esperaría un índice o un evento, ya con su comprobación hecha.
+    assert_eq!(
+        tipos,
+        ["advisory", "relation"],
+        "la segunda escritura no esperó el bloqueo del nombre"
+    );
+    [primera, segunda]
+}
+
+/// Cuántos operadores activos de Bajío se llaman así, como compara R32.
+async fn con_el_nombre(pool: &PgPool, nombre: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM operadores WHERE activo AND cliente_id = $1 \
+           AND btrim(nombre) COLLATE ci_ai = btrim($2::text)",
+    )
+    .bind(BAJIO)
+    .bind(nombre)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_r32_dos_altas_a_la_vez_no_repiten_el_nombre(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let alta =
+        |nombre: &str| Envio::alta("operadores", json!({"cliente_id": BAJIO, "nombre": nombre}));
+    let [primera, segunda] = intercalar(
+        &pool,
+        mandar(&api, alta("Repetido")),
+        mandar(&api, alta("  REPETÍDO ")),
+    )
+    .await;
+    assert_eq!(primera.estado, 201, "{}", primera.texto);
+    assert_eq!(segunda.estado, 409, "{}", segunda.texto);
+    assert_eq!(segunda.error().0, "operador_repetido");
+    assert_eq!(con_el_nombre(&pool, "repetido").await, 1);
+    assert_eq!(eventos(&pool).await.len(), 1);
+}
+
+/// La ruta recorta los espacios y el índice único iguala mayúsculas y acentos;
+/// con los espacios puestos, al caso de uso solo lo protege el bloqueo.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_r32_el_bloqueo_compara_el_nombre_sin_espacios(pool: PgPool) {
+    preparar(&pool).await;
+    let editor = Usuario {
+        id: EDITOR_BAJIO,
+        rol: Rol::ClienteEditor,
+        clientes: vec![BAJIO],
+    };
+    let alta = |nombre: &str| {
+        catalogos::operadores::crear(
+            &pool,
+            &editor,
+            catalogos::Envio {
+                clave: clave_nueva(),
+                version: String::new(),
+                cuerpo: json!({"nombre": nombre}),
+            },
+            catalogos::operadores::AltaDeOperador {
+                cliente_id: BAJIO,
+                nombre: nombre.to_owned(),
+                telefonos: None,
+            },
+        )
+    };
+    let [primera, segunda] = intercalar(&pool, alta("Repetido"), alta("  REPETIDO ")).await;
+    assert!(primera.is_ok());
+    assert!(matches!(segunda, Err(AppError::OperadorRepetido)));
+    assert_eq!(con_el_nombre(&pool, "repetido").await, 1);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_r33_cambiar_dos_nombres_a_la_vez_no_los_repite(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let antes = operadores(&api).await;
+    let (carlos, alberto) = (version(&con_id(&antes, 2)), version(&con_id(&antes, 3)));
+
+    // Dos operadores de unidades distintas toman el mismo nombre.
+    let cambio = |ruta, version, nombre: &str| {
+        mandar(
+            &api,
+            Envio::cambio(ruta, version, json!({"nombre": nombre})),
+        )
+    };
+    let [primero, segundo] = intercalar(
+        &pool,
+        cambio("operadores/2", &carlos, "Repetido"),
+        cambio("operadores/3", &alberto, " REPETIDO "),
+    )
+    .await;
+    assert_eq!(primero.estado, 200, "{}", primero.texto);
+    assert_eq!(segundo.estado, 409, "{}", segundo.texto);
+    assert_eq!(segundo.error().0, "operador_repetido");
+    assert_eq!(con_el_nombre(&pool, "repetido").await, 1);
+
+    // Un alta contra el cambio de otro.
+    let [cambiado, alta] = intercalar(
+        &pool,
+        cambio("operadores/3", &alberto, "Ana Peña"),
+        mandar(
+            &api,
+            Envio::alta(
+                "operadores",
+                json!({"cliente_id": BAJIO, "nombre": "ANA PENA"}),
+            ),
+        ),
+    )
+    .await;
+    assert_eq!(cambiado.estado, 200, "{}", cambiado.texto);
+    assert_eq!(alta.estado, 409, "{}", alta.texto);
+    assert_eq!(con_el_nombre(&pool, "ana peña").await, 1);
 }
