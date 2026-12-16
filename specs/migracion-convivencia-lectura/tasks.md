@@ -35,18 +35,14 @@ La [trazabilidad](traceability.md) identifica la prueba y el commit de cada requ
 Las casillas reflejan el último resultado local disponible para cada bloque. Las que
 siguen abiertas requieren la comprobación indicada antes de dar por verificada la entrega.
 
-- La ejecución de Rust anterior a la integración de Inicio registró 366 pruebas aprobadas,
-  cinco ignoradas y una excluida. Se excluyó únicamente la comprobación de migraciones de
-  `api/tests/entorno_dev.rs`. Las 30 pruebas de los siete archivos `convivencia_*.rs`
-  pasaron, incluida la de cabeceras de R8.
-- En el volumen sintético, el incremental terminó con código 0 en 11.2 s y un máximo de
-  14 MiB. El ensayo aislado previo a Inicio pasó 30 comprobaciones según el registro
-  de coordinación. La imagen de ese ensayo pesó 72 891 162 bytes. Los ocho casos con
-  dobles de `scripts/prueba-convivencia` pasaron. Zizmor informó cero hallazgos y una
-  supresión.
-- Falta repetir la entrega integrada sin excluir migraciones, verificar los cambios de
-  bloqueo, alertas y permisos, pasar Vitest y Playwright con Inicio, revisar la línea de
-  datos a 390 y 1440 px y repetir la construcción y el ensayo con la misma versión.
+- La versión integrada pasó 28 casos de Inicio y otros 14 en Chromium con el
+  binario Rust, incluidos los dos perfiles, los reintentos y el aviso largo
+  a 390 px. El [informe](../../progress/impl_migracion-convivencia-lectura.md)
+  incluye las capturas y la verificación de la rama.
+- Con los cambios de R19, el incremental de 73 154 viajes sintéticos terminó
+  con código 0 en 11.2 s y 14 MiB de pico. La imagen final ocupó 73 091 525
+  bytes. El ensayo completo comprobó el segundo refresco y las huellas
+  del origen y se retiraron sus contenedores, volúmenes y red.
 - La prueba real se realiza por separado, con autorización y los datos de DNS, Hostinger,
   Dokploy, Clerk y Sentry. Se documentarán las verificaciones HTTPS con límite, diez ciclos
   de refresco, consumo en reposo, CSP con Clerk real, vuelta atrás y reactivación.
@@ -56,13 +52,13 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R1
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R2 — Contexto de construcción por lista blanca, sin secretos en la imagen
 
 - [x] (1) Escribir test que falla para R2
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R3 — `tracker-api salud` como chequeo del servidor
 
@@ -74,7 +70,7 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R4
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R5 — Servir `web/dist`: archivos, `index.html`, 404 y rutas que salen de `WEB_DIR`
 
@@ -109,8 +105,8 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 ## R10 — La web pasa el nonce a Clerk y a Base UI, sin violaciones de CSP (Playwright)
 
 - [x] (1) Escribir test que falla para R10
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R11 — Capacidad de escritura nativa apagada, `tracker_cambiar_fase` y bloqueo de fase
 
@@ -128,7 +124,7 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R13
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R14 — `tracker-api refrescar`: argumentos, entorno y TLS
 
@@ -146,25 +142,25 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R16
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R17 — Alertas del ciclo, sin datos personales
 
 - [x] (1) Escribir test que falla para R17
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R18 — SIGTERM: lo confirmado queda, Clerk no se deshace y se concilia
 
 - [x] (1) Escribir test que falla para R18
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R19 — `despachos` y `unidades` por `updated_at`
 
 - [x] (1) Escribir test que falla para R19
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R20 — `GET /api/v2/fase`
 
@@ -176,37 +172,37 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R21
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R22 — Línea de solo lectura con la hora de los datos
 
 - [x] (1) Escribir test que falla para R22
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R23 — Estados de la línea: atrasado, sin copia, cargando, error y contenido largo
 
 - [x] (1) Escribir test que falla para R23
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R24 — `useFase()`: una sola consulta, invalidación y 503
 
 - [x] (1) Escribir test que falla para R24
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R25 — Rol de la API y `tracker_servicio`: identidad dentro y fuera de sesión
 
 - [x] (1) Escribir test que falla para R25
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R26 — `scripts/ensayo-convivencia`
 
 - [x] (1) Escribir test que falla para R26
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R27 — `scripts/convivencia-verificar`
 
@@ -224,4 +220,4 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R29
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes

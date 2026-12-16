@@ -27,6 +27,11 @@ conexión. Pasaron los tres comandos y las tres interrupciones de R18.
 El ensayo de la rama usa tracker_dev_11 en el PostgreSQL local, sin aplicar
 0006 a la base de desarrollo compartida.
 
+A las 11:22 quedó integrada Inicio. Pasaron el ensayo de Docker, la batería
+del proyecto, 28 pruebas de Inicio y 14 del binario con CSP. Se midieron
+388 079 bytes de recursos en la carga fría local. La revisión independiente
+está en curso. Ver el informe de implementación para el alcance comprobado.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

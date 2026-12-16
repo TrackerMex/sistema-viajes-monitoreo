@@ -202,7 +202,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 |---|---|---|
 | Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | 35.49 ms (nota 4) |
 | Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | 2.99 ms (nota 4) |
-| Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | |
+| Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | 388.1 KB en la prueba local del 16 de diciembre de 2026. Carga fría de `/inicio` en Chromium a 1440 px con la web de Playwright servida por Rust. Se sumaron los `encodedBodySize` de 16 recursos locales (816.0 KB descomprimidos), sin respuestas de la API y con Clerk simulado. Pendiente medir con Clerk real. |
 | Memoria en reposo del servidor | Bitácora 24.5 MiB, Planificador 17.7 MiB (contenedor PHP + Apache tras 5 min sin tráfico; nota 2) | |
 | Importador con el volumen (no es del PHP: para `migracion-convivencia-lectura`) | `completo` 22.0 s y 21.6 s, pico 30 MiB; `incremental` sin cambios 10.7 s y 10.4 s, pico 27 MiB (nota 3) | El 2026-12-16, con la ventana nueva de despachos y unidades, el incremental sin cambios tardó 11.2 s con 14 MiB de pico y código 0. Medición local con el mismo volumen sintético mientras corrían otras pruebas. Pendiente medir en producción. |
 
