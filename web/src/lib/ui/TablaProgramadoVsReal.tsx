@@ -104,7 +104,7 @@ export function TablaProgramadoVsReal({
       </div>
       <div className="min-w-0 overflow-hidden rounded-tarjeta border border-borde">
         <Table aria-label="Horarios por hito" className="min-w-128">
-          <TableHeader className="whitespace-nowrap">
+          <TableHeader>
             <TableRow className="hover:bg-tarjeta">
               <TableHead scope="col">Hito</TableHead>
               <TableHead scope="col" className="text-right">
@@ -127,10 +127,10 @@ export function TablaProgramadoVsReal({
                     {lugar?.trim() || "—"}
                   </span>
                 </TableHead>
-                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                <TableCell className="min-w-28 text-right tabular-nums">
                   <HoraConFecha valor={programado} />
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                <TableCell className="min-w-28 text-right tabular-nums">
                   <HoraConFecha valor={real} />
                 </TableCell>
                 <Diferencia programado={programado} real={real} />

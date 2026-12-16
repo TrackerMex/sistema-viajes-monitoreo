@@ -24,9 +24,9 @@ export const Route = createFileRoute("/_monitoreo/viajes/$viajeId")({
 
 function Distribucion({ principal, lateral }: { principal: ReactNode; lateral: ReactNode }) {
   return (
-    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-5">{principal}</div>
-      <aside className="min-w-0">{lateral}</aside>
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-14">
+      <div className="flex min-w-0 flex-col gap-5 lg:col-span-9">{principal}</div>
+      <aside className="min-w-0 lg:col-span-5">{lateral}</aside>
     </div>
   );
 }

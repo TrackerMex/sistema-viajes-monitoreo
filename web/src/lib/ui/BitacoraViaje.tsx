@@ -43,10 +43,7 @@ export function BitacoraViaje({ tramos, ocultarMonitorista }: PropsDeBitacoraVia
               <ul className="mt-2 flex flex-col divide-y divide-separador">
                 {tramo.incidencias.map((incidencia, indice) => (
                   <li key={incidencia.id ?? `${tramo.id}-${indice}`} className="flex gap-3 py-3">
-                    <CircleAlert
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-texto-2"
-                    />
+                    <CircleAlert aria-hidden="true" className="mt-1 size-4 shrink-0 text-texto-2" />
                     <div className="flex min-w-0 flex-col gap-1">
                       <p className="text-cuerpo text-texto">
                         <strong>{incidencia.tipo}</strong>
