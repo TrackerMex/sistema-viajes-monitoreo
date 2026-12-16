@@ -25,4 +25,8 @@ Las demás están en `informe-api.md` e `informe-operador.md`.
 
 ## Verificación integral
 
-Pendiente de anotar.
+`./init.sh` completo sobre `e106ce6`, con la base `tracker_dev_14`: código de salida 0. 575 pruebas de Rust y 647 de la web, todas pasan.
+
+La primera corrida falló en tres pruebas de la web. Dos eran de esta feature: el paquete principal pesaba 534 724 bytes, sobre un límite de 500 000, y la lista esperada del menú no incluía «Administración». La tercera era una espera de un segundo con la máquina ocupada. Está en `informe-web-final.md`.
+
+Después, el ensayo de unión con la 24 mostró que la `0012` ocultaba los eventos administrativos a `monitorista`, contra la decisión N5 de `pantalla-bitacora`. Se corrigió en `a1cf722`.
