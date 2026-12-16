@@ -5,6 +5,8 @@
 
 ---
 
+## 2026-12-16 · migracion-escritura-monitoreo (13)
+Inicio 12:32 CDMX en rama propia. Trabajar primero las protecciones de escritura, permisos, versiones, auditoría y los flujos de viaje, después integrar las pantallas. Solo datos sintéticos. El servidor de lectura permanece aislado.
 ## Plantilla (sesión sin iniciar)
 
 ```
