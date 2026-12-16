@@ -415,7 +415,7 @@
   {
     "id": 24,
     "name": "pantalla-bitacora",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P3",
     "description": "Página Bitácora de monitoreo (admin y monitorista): eventos de todos los viajes con filtros por fecha, folio, cliente, usuario y tipo, paginada, según docs/referencia/capturas/11-bitacora.webp (decisión del humano del 2026-12-15).",
     "acceptance_criteria": [

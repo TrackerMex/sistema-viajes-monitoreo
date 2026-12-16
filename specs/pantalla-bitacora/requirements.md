@@ -35,7 +35,7 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
 
 - **R1**: WHEN llega una petición a `GET /api/v2/bitacora` THE SYSTEM SHALL:
   - validar la sesión con el extractor `Usuario` (`migracion-auth-roles`), respondiendo `401 sin_sesion` o `403 doble_factor_requerido` cuando falte;
-  - rechazar con `403 sin_acceso` a cualquier rol cliente (`cliente_editor`, `cliente_lector`) sin consultar `bitacora_eventos`;
+  - rechazar con `403 sin_permiso` a cualquier rol cliente (`cliente_editor`, `cliente_lector`) sin consultar `bitacora_eventos` (enmienda técnica del 2026-12-16: es el código de la guarda común `UsuarioMonitoreo`; `sin_acceso` queda para cuentas sin vínculo o sin rol);
   - permitir el acceso únicamente a `admin` y `monitorista`, ejecutando la consulta dentro de la transacción de usuario (`SET LOCAL ROLE tracker_app`) donde RLS de `bitacora_eventos` (`tracker_es_monitoreo()`) refuerza el aislamiento;
   - responder con `Content-Type: application/json` y `Cache-Control: no-store`, y `405` ante métodos distintos de `GET`.
 - **R2**: IF `GET /api/v2/bitacora` recibe un parámetro de URL desconocido, repetido, vacío o fuera de formato THEN THE SYSTEM SHALL responder `400 datos_invalidos` con el formato de `migracion-lectura-viajes` R2 sin consultar la base. Los parámetros válidos son:
@@ -90,3 +90,4 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
 ## Aprobación
 
 - [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`
+- [x] Enmienda técnica del 2026-12-16 (código `sin_permiso` de R1) aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3)

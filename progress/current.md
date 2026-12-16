@@ -5,13 +5,20 @@
 
 ---
 
-## Plantilla (sesión sin iniciar)
+## Sesión en curso
 
 ```
-feature: —
-inicio: —
-agentes lanzados: —
-estado: sin sesión activa
+feature: pantalla-bitacora
+id: 24
+inicio: 2026-12-16 13:50 CDMX
+plan:
+  - API, índices y contrato (tracker-codex)
+  - Pantalla, filtros y Playwright (tracker-agy)
+  - Integración después de la 14 (su migración es la 0012) y revisión independiente
+estado: in_progress
+bloqueos: —
+implementer: en curso
+reviewer: pendiente
 ```
 
 ---
