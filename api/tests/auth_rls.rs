@@ -60,10 +60,16 @@ const TABLAS_DE_USUARIO: &[(&str, &str)] = &[
 ];
 
 /// Tablas que `tracker_app` puede leer sin RLS, con su motivo (R16).
-const EXCEPCIONES: &[(&str, &str)] = &[(
-    "numeros_emergencia_estado",
-    "catálogo de números de emergencia por estado, sin cliente",
-)];
+const EXCEPCIONES: &[(&str, &str)] = &[
+    (
+        "capacidad_escritura",
+        "estado global del corte, legible por todos los roles, sin datos de clientes",
+    ),
+    (
+        "numeros_emergencia_estado",
+        "catálogo de números de emergencia por estado, sin cliente",
+    ),
+];
 
 /// Las 26 tablas de R16.
 fn tablas_con_rls() -> BTreeSet<&'static str> {

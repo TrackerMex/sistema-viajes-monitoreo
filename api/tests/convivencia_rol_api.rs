@@ -1,0 +1,239 @@
+//! migracion-convivencia-lectura, R25. Solo PostgreSQL efímero de sqlx::test.
+//! Los roles son globales: nunca se cambia la cuenta de otra base. El ensayo
+//! de R26 prueba además la migración como tracker_owner en un clúster nuevo.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod comun;
+
+use comun::lectura::{ADMIN, Api, EDITOR_BAJIO};
+use sqlx::postgres::PgPoolOptions;
+use sqlx::{AssertSqlSafe, Executor, PgPool};
+use tracker_api::importador::catalogo::TABLAS;
+
+const ARRANQUE: &str = include_str!("../../db/produccion/arranque.sql");
+const ROL_API: &str = include_str!("../../db/produccion/rol-api.sql");
+const PRIVADAS: [&str; 3] = ["importador_corridas", "vinculos_clerk", "decisiones_rol"];
+
+async fn probar_arranque(pool: &PgPool) {
+    // El cambio de dueño solo dura en esta transacción de la base de prueba.
+    let mut tx = pool.begin().await.unwrap();
+    for _ in 0..2 {
+        sqlx::raw_sql(ARRANQUE).execute(&mut *tx).await.unwrap();
+    }
+    let correcto: bool = sqlx::query_scalar(
+        "SELECT rolname = 'tracker_owner' AND rolcanlogin AND rolcreaterole
+            AND NOT (rolsuper OR rolcreatedb OR rolreplication OR rolbypassrls)
+            AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')
+         FROM pg_database JOIN pg_roles ON pg_roles.oid = datdba
+         WHERE datname = current_database()",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    tx.rollback().await.unwrap();
+    assert!(correcto);
+}
+
+async fn conectar_como_api(pool: &PgPool) -> (PgPool, String) {
+    // Solo se sustituye el identificador del login por uno exclusivo de esta
+    // prueba. Los dos UUID se generan en esta base y no se imprimen.
+    let (nombre, temporal): (String, String) = sqlx::query_as(
+        "SELECT 'tracker_api_' || replace(gen_random_uuid()::text, '-', ''), gen_random_uuid()::text",
+    ).fetch_one(pool).await.unwrap();
+    let script = ROL_API.replace("tracker_api", &nombre);
+    let mut tx = pool.begin().await.unwrap();
+    for _ in 0..2 {
+        sqlx::raw_sql(AssertSqlSafe(script.as_str()))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    // ALTER ROLE no admite parámetros. Solo entran el identificador y el UUID generados arriba.
+    sqlx::query(AssertSqlSafe(format!(
+        "ALTER ROLE {nombre} PASSWORD '{temporal}'"
+    )))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let opciones = pool
+        .connect_options()
+        .as_ref()
+        .clone()
+        .username(&nombre)
+        .password(&temporal);
+    let api = PgPoolOptions::new()
+        .max_connections(2)
+        .connect_with(opciones)
+        .await
+        .unwrap();
+    (api, nombre)
+}
+
+async fn sin_permiso(api: &PgPool, en_sesion: bool, sql: String) {
+    let mut tx = api.begin().await.unwrap();
+    if en_sesion {
+        tx.execute("SET LOCAL ROLE tracker_app").await.unwrap();
+    }
+    // Solo sentencias fijas o nombres de TABLAS y PRIVADAS.
+    let error = tx
+        .execute(AssertSqlSafe(sql.as_str()))
+        .await
+        .expect_err("se concedió acceso");
+    tx.rollback().await.unwrap();
+    assert_eq!(
+        error.as_database_error().unwrap().code().as_deref(),
+        Some("42501"),
+        "{sql}, en sesión = {en_sesion}: {error}"
+    );
+}
+
+async fn comprobar_permisos(api: &PgPool, nombre: &str) {
+    let correcto: bool = sqlx::query_scalar(
+        "SELECT current_user = $1 AND rolcanlogin AND rolinherit
+           AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+           AND pg_has_role(current_user, 'tracker_servicio', 'USAGE')
+           AND NOT pg_has_role(current_user, 'tracker_app', 'USAGE')
+           AND pg_has_role(current_user, 'tracker_app', 'SET')
+           AND NOT pg_has_role(current_user, 'tracker_importador', 'MEMBER')
+           AND current_setting('statement_timeout') = '15s'
+           AND current_setting('idle_in_transaction_session_timeout') = '30s'
+         FROM pg_roles WHERE rolname = current_user",
+    )
+    .bind(nombre)
+    .fetch_one(api)
+    .await
+    .unwrap();
+    assert!(correcto);
+    for en_sesion in [false, true] {
+        let mut tx = api.begin().await.unwrap();
+        if en_sesion {
+            tx.execute("SET LOCAL ROLE tracker_app").await.unwrap();
+            tx.execute("SET LOCAL tracker.usuario_id = '5'")
+                .await
+                .unwrap();
+            // Sin filtro explícito: la segunda barrera es RLS.
+            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM clientes ORDER BY id")
+                .fetch_all(&mut *tx)
+                .await
+                .unwrap();
+            assert_eq!(ids, [2]);
+        }
+        let estado: (bool, bool, i64) = sqlx::query_as(
+            "SELECT encendida, tracker_ultimo_refresco() IS NULL,
+                    (SELECT usuario_id FROM tracker_acceso_por_clerk('user_escenario1'))
+               FROM capacidad_escritura",
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(estado, (false, true, ADMIN));
+        tx.commit().await.unwrap();
+        for sql in [
+            "UPDATE capacidad_escritura SET encendida = true",
+            "SELECT tracker_cambiar_fase(true, 'sin permiso')",
+        ] {
+            sin_permiso(api, en_sesion, sql.into()).await;
+        }
+        for tabla in PRIVADAS.into_iter().chain(TABLAS) {
+            if !en_sesion || PRIVADAS.contains(&tabla) {
+                sin_permiso(api, en_sesion, format!("SELECT * FROM {tabla} LIMIT 0")).await;
+                sin_permiso(
+                    api,
+                    en_sesion,
+                    format!("INSERT INTO {tabla} DEFAULT VALUES"),
+                )
+                .await;
+                sin_permiso(api, en_sesion, format!("DELETE FROM {tabla} WHERE false")).await;
+                let escritura: bool = sqlx::query_scalar(
+                    "SELECT has_any_column_privilege(current_user, $1, 'UPDATE, INSERT, SELECT')
+                         OR has_table_privilege(current_user, $1, 'TRUNCATE, DELETE')",
+                )
+                .bind(tabla)
+                .fetch_one(api)
+                .await
+                .unwrap();
+                assert!(!escritura, "{tabla}, en sesión = {en_sesion}");
+            }
+        }
+    }
+}
+
+async fn comprobar_rutas(pool: PgPool, limitada: PgPool) {
+    let referencia = Api::nueva(pool).await;
+    let api = Api::nueva(limitada).await;
+    for recurso in [
+        "salud",
+        "auth/yo",
+        "viajes",
+        "viajes/1",
+        "unidades?cliente=2",
+        "kpis/hoy",
+        "despachos",
+        "seguimiento",
+        "origen-destino",
+        "openapi.json",
+        "fase",
+    ] {
+        let ruta = format!("/api/v2/{recurso}");
+        assert_eq!(
+            api.ok(&ruta, ADMIN).await,
+            referencia.ok(&ruta, ADMIN).await,
+            "{ruta}"
+        );
+    }
+    for recurso in ["auth/yo", "viajes", "fase"] {
+        let ruta = format!("/api/v2/{recurso}");
+        assert_eq!(
+            api.ok(&ruta, EDITOR_BAJIO).await,
+            referencia.ok(&ruta, EDITOR_BAJIO).await,
+            "{ruta}"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r25_r11_dos_aplicaciones_router_real_y_permisos_con_y_sin_sesion(pool: PgPool) {
+    let mut guarda = pool.acquire().await.unwrap();
+    guarda
+        .execute("SELECT pg_advisory_lock(0x7472_6163_6b72_6f6c)")
+        .await
+        .unwrap();
+    probar_arranque(&pool).await;
+    pool.execute(
+        "INSERT INTO clientes(id, nombre, slug) VALUES (1,'Norte','norte'), (2,'Bajío','bajio');
+         INSERT INTO usuarios(id, email, password_hash, nombre, role) VALUES
+            (1,'admin@example.com','x','Admin','admin'), (5,'editor@example.com','x','Editor','editor');
+         INSERT INTO decisiones_rol(usuario_id, rol, rol_legacy_al_decidir, decidido_por) VALUES
+            (1,'admin','admin','Prueba'), (5,'cliente_editor','editor','Prueba');
+         INSERT INTO usuario_clientes(usuario_id, cliente_id) VALUES (5,2);
+         INSERT INTO vinculos_clerk(usuario_id, clerk_user_id) VALUES
+            (1,'user_escenario1'), (5,'user_escenario5');
+         INSERT INTO unidades(id, cliente_id, economico) VALUES (1,1,'N1'), (2,2,'B2');
+         INSERT INTO viajes(id, cliente_id, unidad_id, folio, fecha_inicio) VALUES
+            (1,1,1,'N-1','2026-12-10'), (2,2,2,'B-2','2026-12-10');
+         INSERT INTO viaje_tramos(viaje_id, tramo_numero) VALUES (1,1), (2,1);",
+    ).await.unwrap();
+
+    let (api, nombre) = conectar_como_api(&pool).await;
+    // Se recoge el resultado después de cerrar el login efímero, incluso si falla un assert.
+    let limitada = api.clone();
+    let referencia = pool.clone();
+    let login = nombre.clone();
+    let resultado = tokio::spawn(async move {
+        comprobar_permisos(&limitada, &login).await;
+        comprobar_rutas(referencia, limitada).await;
+    })
+    .await;
+    api.close().await;
+    guarda
+        .execute(AssertSqlSafe(format!("DROP ROLE {nombre}")))
+        .await
+        .unwrap();
+    guarda
+        .execute("SELECT pg_advisory_unlock(0x7472_6163_6b72_6f6c)")
+        .await
+        .unwrap();
+    resultado.unwrap();
+}
