@@ -29,6 +29,29 @@ const RUTAS: &[&str] = &[
     "/api/v2/openapi.json",
 ];
 
+/// Los métodos que declara cada ruta. Las del portal del cliente también
+/// escriben (migracion-portal-cliente); ninguna admite HEAD.
+const METODOS: &[(&str, &str)] = &[
+    ("/api/v2/viajes", "GET, POST"),
+    ("/api/v2/viajes/5", "GET, PATCH"),
+    ("/api/v2/viajes/5/tramos", "POST"),
+    ("/api/v2/unidades?cliente=2", "GET, POST"),
+    ("/api/v2/unidades/5", "PATCH"),
+    ("/api/v2/operadores", "GET, POST"),
+    ("/api/v2/operadores/5", "PATCH, DELETE"),
+    ("/api/v2/contactos", "GET, POST"),
+    ("/api/v2/contactos/5", "PATCH, DELETE"),
+    ("/api/v2/rutas-frecuentes", "GET"),
+    ("/api/v2/rutas-frecuentes/ocultar", "POST"),
+    ("/api/v2/empalmes", "GET"),
+    ("/api/v2/numeros-emergencia", "GET"),
+    ("/api/v2/kpis/hoy", "GET"),
+    ("/api/v2/despachos", "GET"),
+    ("/api/v2/seguimiento", "GET"),
+    ("/api/v2/origen-destino", "GET"),
+    ("/api/v2/openapi.json", "GET"),
+];
+
 fn assert_error(respuesta: &Respuesta, estado: StatusCode, codigo: &str, contexto: &str) {
     assert_eq!(respuesta.estado, estado, "{contexto}: {}", respuesta.texto);
     assert_eq!(
@@ -146,7 +169,7 @@ async fn r1_otro_metodo_es_405_sin_consultar_la_base() {
     ));
     let api = Api::con_router(app, jwks);
     let token = api.token_de(ADMIN, true);
-    for ruta in RUTAS {
+    for (ruta, permitidos) in METODOS {
         for metodo in [
             Method::HEAD,
             Method::OPTIONS,
@@ -155,6 +178,11 @@ async fn r1_otro_metodo_es_405_sin_consultar_la_base() {
             Method::PATCH,
             Method::DELETE,
         ] {
+            if permitidos.split(", ").any(|m| m == metodo.as_str()) {
+                let respuesta = api.pedir(metodo.clone(), ruta, None).await;
+                assert_error(&respuesta, StatusCode::UNAUTHORIZED, "sin_sesion", ruta);
+                continue;
+            }
             for token in [Some(token.as_str()), None] {
                 let respuesta = api.pedir(metodo.clone(), ruta, token).await;
                 assert_eq!(
@@ -163,7 +191,11 @@ async fn r1_otro_metodo_es_405_sin_consultar_la_base() {
                     "{metodo} {ruta}: {}",
                     respuesta.texto
                 );
-                assert_eq!(respuesta.cabecera(header::ALLOW), "GET", "{metodo} {ruta}");
+                assert_eq!(
+                    respuesta.cabecera(header::ALLOW),
+                    *permitidos,
+                    "{metodo} {ruta}"
+                );
                 assert_eq!(
                     respuesta.cabecera(header::CACHE_CONTROL),
                     "no-store",

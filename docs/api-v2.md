@@ -37,7 +37,7 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 | 400 | `datos_invalidos` por un parámetro de consulta desconocido, repetido, vacío, con caracteres de control o de formato inválido. Nombra el primer parámetro inválido y la regla |
 | 401 | `sin_sesion` por sesión ausente o inválida |
 | 403 | `sin_acceso` para una cuenta sin acceso efectivo, `doble_factor_requerido` para monitoreo sin segundo factor. El filtro de monitorista añade el caso indicado abajo |
-| 405 | `metodo_no_permitido` antes de autenticar, con `Allow: GET`. HEAD no lleva cuerpo |
+| 405 | `metodo_no_permitido` antes de autenticar, con los métodos de la ruta en `Allow` (`GET` en las de solo lectura). Ninguna admite HEAD, que responde sin cuerpo |
 | 500 | `error_interno` sin detalles del motor de base de datos |
 | 503 | `autenticacion_no_disponible` al no poder verificar la sesión o `base_no_disponible` por falta de conexión |
 

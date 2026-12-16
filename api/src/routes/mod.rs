@@ -36,8 +36,8 @@ use axum::middleware;
 use axum::routing::{get, patch, post};
 use sqlx::PgPool;
 
+use self::respuestas::solo;
 use crate::clerk::verificador::{Reloj, Verificador};
-use crate::error::AppError;
 
 /// Estado compartido que Axum entrega a los handlers con `State<AppState>`.
 #[derive(Clone)]
@@ -82,46 +82,62 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-/// Viajes y catálogos del portal del cliente (migracion-portal-cliente): las
-/// lecturas conservan el 405 a HEAD y a todo método que la ruta no declara, y
-/// todas las respuestas llevan `Cache-Control: no-store`.
+/// Viajes y catálogos del portal del cliente (migracion-portal-cliente): 405
+/// con `Allow` a todo método que la ruta no declara, y todas las respuestas
+/// llevan `Cache-Control: no-store`.
 fn portal() -> Router<AppState> {
     Router::new()
         .route(
             "/api/v2/viajes",
-            get(viajes::listar).post(programacion::programar),
+            solo(
+                "GET, POST",
+                get(viajes::listar).post(programacion::programar),
+            ),
         )
         .route(
             "/api/v2/viajes/{id}",
-            get(viajes::obtener).patch(programacion::corregir),
+            solo(
+                "GET, PATCH",
+                get(viajes::obtener).patch(programacion::corregir),
+            ),
         )
-        .route("/api/v2/viajes/{id}/tramos", post(programacion::agregar))
+        .route(
+            "/api/v2/viajes/{id}/tramos",
+            solo("POST", post(programacion::agregar)),
+        )
         .route(
             "/api/v2/unidades",
-            get(unidades::listar).post(unidades::crear),
+            solo("GET, POST", get(unidades::listar).post(unidades::crear)),
         )
-        .route("/api/v2/unidades/{id}", patch(unidades::cambiar))
+        .route(
+            "/api/v2/unidades/{id}",
+            solo("PATCH", patch(unidades::cambiar)),
+        )
         .route(
             "/api/v2/operadores",
-            get(operadores::listar).post(operadores::crear),
+            solo("GET, POST", get(operadores::listar).post(operadores::crear)),
         )
         .route(
             "/api/v2/operadores/{id}",
-            patch(operadores::cambiar).delete(operadores::dar_de_baja),
+            solo(
+                "PATCH, DELETE",
+                patch(operadores::cambiar).delete(operadores::dar_de_baja),
+            ),
         )
         .route(
             "/api/v2/contactos",
-            get(contactos::listar).post(contactos::crear),
+            solo("GET, POST", get(contactos::listar).post(contactos::crear)),
         )
         .route(
             "/api/v2/contactos/{id}",
-            patch(contactos::cambiar).delete(contactos::dar_de_baja),
+            solo(
+                "PATCH, DELETE",
+                patch(contactos::cambiar).delete(contactos::dar_de_baja),
+            ),
         )
         .route(
             "/api/v2/rutas-frecuentes/ocultar",
-            post(rutas_frecuentes::ocultar),
+            solo("POST", post(rutas_frecuentes::ocultar)),
         )
-        .method_not_allowed_fallback(|| async { AppError::MetodoNoPermitido })
-        .layer(middleware::from_fn(respuestas::sin_head))
         .layer(middleware::map_response(respuestas::sin_cache))
 }

@@ -6,8 +6,8 @@ use crate::error::AppError;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::Next;
-use axum::response::IntoResponse;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
+use axum::routing::MethodRouter;
 use serde::Serialize;
 use utoipa::{IntoResponses, ToSchema};
 
@@ -20,13 +20,16 @@ pub async fn solo_get(peticion: Request, siguiente: Next) -> Response {
     siguiente.run(peticion).await
 }
 
-/// En las rutas que leen y escriben, HEAD tampoco llega al handler de GET:
-/// 405 antes de extraer la sesión, como en `solo_get`.
-pub async fn sin_head(peticion: Request, siguiente: Next) -> Response {
-    if peticion.method() == Method::HEAD {
-        return AppError::MetodoNoPermitido.into_response();
-    }
-    siguiente.run(peticion).await
+/// Una ruta que lee y escribe. Todo método que no está en `permitidos`, también
+/// HEAD, que Axum mandaría al handler de GET, recibe 405 antes de extraer la
+/// sesión, como en `solo_get`.
+pub fn solo<S>(permitidos: &'static str, metodos: MethodRouter<S>) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    let rechazo =
+        move || async move { ([(header::ALLOW, permitidos)], AppError::MetodoNoPermitido) };
+    metodos.head(rechazo).fallback(rechazo)
 }
 
 /// Toda respuesta de una ruta de lectura, también los errores y el 405, sale
