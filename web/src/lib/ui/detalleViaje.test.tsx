@@ -156,3 +156,25 @@ it("R9 el tramo inválido usa el activo y cambiarlo conserva el viaje en caché"
   expect(router.state.location.searchStr).toBe("?tramo=1");
   expect(rutasPedidas()).toEqual([YO, detalle]);
 });
+
+it.each([
+  [2, "Tramo 2 de 2"],
+  [4, "Tramo 4 · 2 tramos visibles"],
+] as const)(
+  "R7 R11 el tramo %s cuenta los cancelados y conserva su número si hay huecos",
+  async (numero, leyenda) => {
+    const tramos =
+      viaje.tramos?.map((t) =>
+        t.tramo_numero === 1
+          ? { ...t, estado: "cancelado" as const }
+          : { ...t, tramo_numero: numero },
+      ) ?? [];
+    respuestas.set(detalle, {
+      estado: 200,
+      cuerpo: { viaje: { ...viaje, total_tramos: 1, tramos } },
+    });
+    montar(ruta);
+    const ficha = await screen.findByRole("region", { name: "Viaje destacado" });
+    expect(ficha.textContent).toContain(leyenda);
+  },
+);

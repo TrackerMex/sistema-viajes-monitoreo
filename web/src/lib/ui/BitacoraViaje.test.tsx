@@ -94,7 +94,7 @@ describe("R12: BitacoraViaje", () => {
     expect(screen.getByText("La unidad salió 52 minutos después de lo previsto.")).toBeTruthy();
   });
 
-  it("R8: al cliente se ocultan el monitorista y las notas internas aunque lleguen", () => {
+  it("R8: al cliente se ocultan el monitorista, la dirección y las notas aunque lleguen", () => {
     render(
       <BitacoraViaje
         tramos={[crearTramo({ incidencias: [INCIDENCIA] })]}
@@ -104,9 +104,9 @@ describe("R12: BitacoraViaje", () => {
 
     expect(screen.queryByText(/GEO-02/)).toBeNull();
     expect(screen.queryByText("La unidad salió 52 minutos después de lo previsto.")).toBeNull();
-    // El resto de la fila sí se ve.
+    // E3 solo permite tipo, severidad y fecha.
     expect(screen.getByText("Demora en carga")).toBeTruthy();
-    expect(screen.getByText(/Planta Silao, andén 2/)).toBeTruthy();
+    expect(screen.queryByText(/Planta Silao, andén 2/)).toBeNull();
   });
 });
 
