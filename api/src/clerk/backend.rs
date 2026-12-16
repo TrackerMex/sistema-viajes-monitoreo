@@ -1,10 +1,13 @@
 //! Cliente de la Backend API de Clerk para `tracker-api clerk`
-//! (migracion-auth-roles, R19–R24).
+//! (migracion-auth-roles, R19–R24, y los trámites de operador de
+//! migracion-administracion, R8 y R12).
 //!
-//! Solo envía lo de R19 y R20: `external_id`, el correo y el hash. De una
-//! respuesta lee solo los campos que usa; de un error, solo el estado y el
-//! `code` del primero. Con 429 espera `Retry-After` (a lo más 30 s) y
-//! reintenta hasta 3 veces. 10 s por petición, sin redirecciones.
+//! Los comandos heredados solo envían lo de R19 y R20: `external_id`, el
+//! correo y el hash. Una invitación solo envía el correo. De una respuesta
+//! lee solo los campos que usa (nunca el enlace de una invitación); de un
+//! error, solo el estado y el `code` del primero. Con 429 espera
+//! `Retry-After` (a lo más 30 s) y reintenta hasta 3 veces. 10 s por
+//! petición, sin redirecciones.
 
 use std::time::Duration;
 
@@ -31,13 +34,25 @@ pub fn espera_de_retry_after(valor: Option<&str>) -> Duration {
     Duration::from_secs(segundos)
 }
 
+/// Si `texto` tiene la forma de un id de usuario de Clerk (la misma del
+/// CHECK de `vinculos_clerk`): puede ir en una ruta sin escaparse.
+pub fn es_id_de_usuario(texto: &str) -> bool {
+    texto.strip_prefix("user_").is_some_and(|resto| {
+        (1..=100).contains(&resto.len()) && resto.bytes().all(|b| b.is_ascii_alphanumeric())
+    })
+}
+
 /// Un usuario de Clerk: solo lo que se usa.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsuarioClerk {
     pub id: String,
+    /// `usuarios.id` de quien lo creó con `clerk importar`, si lo tiene.
+    pub external_id: Option<String>,
     pub baneado: bool,
     /// La dirección principal, si la hay.
     pub correo_principal: Option<String>,
+    /// Si Clerk verificó esa dirección principal.
+    pub principal_verificado: bool,
     /// Ids de todas sus direcciones.
     pub correos: Vec<(String, String)>,
 }
@@ -55,11 +70,17 @@ impl ErrorClerk {
     pub fn es_404(&self) -> bool {
         matches!(self, Self::Respuesta { estado: 404, .. })
     }
+
+    /// Si es una respuesta de error con ese `code`.
+    pub fn tiene_code(&self, esperado: &str) -> bool {
+        matches!(self, Self::Respuesta { code, .. } if code == esperado)
+    }
 }
 
 #[derive(Deserialize)]
 struct UsuarioJson {
     id: String,
+    external_id: Option<String>,
     #[serde(default)]
     banned: bool,
     primary_email_address_id: Option<String>,
@@ -71,20 +92,45 @@ struct UsuarioJson {
 struct CorreoJson {
     id: String,
     email_address: String,
+    verification: Option<VerificacionJson>,
+}
+
+#[derive(Deserialize)]
+struct VerificacionJson {
+    status: Option<String>,
+}
+
+impl CorreoJson {
+    fn verificado(&self) -> bool {
+        self.verification
+            .as_ref()
+            .is_some_and(|verificacion| verificacion.status.as_deref() == Some("verified"))
+    }
+}
+
+/// Una invitación de la lista: su dirección y su estado. El enlace (`url`)
+/// no se lee.
+#[derive(Deserialize)]
+struct InvitacionJson {
+    email_address: String,
+    status: String,
 }
 
 impl From<UsuarioJson> for UsuarioClerk {
     fn from(json: UsuarioJson) -> Self {
-        let correo_principal = json.primary_email_address_id.and_then(|principal| {
+        let principal = json.primary_email_address_id.and_then(|principal| {
             json.email_addresses
                 .iter()
                 .find(|correo| correo.id == principal)
-                .map(|correo| correo.email_address.clone())
         });
+        let correo_principal = principal.map(|correo| correo.email_address.clone());
+        let principal_verificado = principal.is_some_and(CorreoJson::verificado);
         Self {
             id: json.id,
+            external_id: json.external_id,
             baneado: json.banned,
             correo_principal,
+            principal_verificado,
             correos: json
                 .email_addresses
                 .into_iter()
@@ -188,6 +234,27 @@ impl ClienteClerk {
 
     pub async fn quitar_baneo(&self, clerk_id: &str) -> Result<(), ErrorClerk> {
         self.pedir(Method::POST, &format!("/v1/users/{clerk_id}/unban"), None)
+            .await
+            .map(|_| ())
+    }
+
+    /// Si `correo` (en minúsculas) tiene una invitación pendiente. Las
+    /// vencidas, revocadas y aceptadas no cuentan: se puede volver a invitar.
+    pub async fn hay_invitacion_pendiente(&self, correo: &str) -> Result<bool, ErrorClerk> {
+        let busqueda: String = url::form_urlencoded::byte_serialize(correo.as_bytes()).collect();
+        let ruta = format!("/v1/invitations?status=pending&query={busqueda}");
+        let invitaciones: Vec<InvitacionJson> = self.json(Method::GET, &ruta, None).await?;
+        // `query` busca por parecido: solo cuenta la dirección exacta.
+        Ok(invitaciones.iter().any(|invitacion| {
+            invitacion.status == "pending" && invitacion.email_address.to_lowercase() == correo
+        }))
+    }
+
+    /// Pide a Clerk que invite a `correo`: él manda el correo y aloja el
+    /// registro. La respuesta trae el enlace, así que no se lee.
+    pub async fn invitar(&self, correo: &str) -> Result<(), ErrorClerk> {
+        let cuerpo = json!({ "email_address": correo });
+        self.pedir(Method::POST, "/v1/invitations", Some(cuerpo))
             .await
             .map(|_| ())
     }
