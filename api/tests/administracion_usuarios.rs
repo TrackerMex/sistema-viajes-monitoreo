@@ -10,6 +10,7 @@ use comun::administracion::{
     CLIENTES, COMBINADA, Con, USUARIOS, asignar, cambiar, comprobar, contar, enviar, eventos,
     ficha, preparar, rechazada, sql,
 };
+use comun::clerk::capturar_trazas;
 use comun::lectura::{
     ADMIN, Api, EDITOR_BAJIO, LECTOR_BAJIO, LECTOR_DOS_CLIENTES, LECTOR_NORTE, MONITORISTA,
     SIN_CLIENTES,
@@ -219,6 +220,13 @@ async fn r9_r16_cambiar_nombre_y_rol_es_atomico_y_vale_desde_la_siguiente_petici
         .pedir(Method::GET, "/api/v2/auth/yo", Some(&token))
         .await;
     assert_eq!(r.json()["usuario"]["rol"], "cliente_editor", "{}", r.texto);
+    // La vista que lista `tracker-api accesos lista`.
+    let en_la_lista: String =
+        sqlx::query_scalar("SELECT rol_efectivo::text FROM accesos_efectivos WHERE usuario_id = 2")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(en_la_lista, "cliente_editor");
     let (rol, legacy, por): (String, String, String) = sqlx::query_as(
         "SELECT rol::text, rol_legacy_al_decidir::text, decidido_por FROM decisiones_rol \
           WHERE usuario_id = 2",
@@ -449,6 +457,55 @@ async fn r10_un_rechazo_revierte_tambien_el_cliente_nuevo(pool: PgPool) {
     assert!(eventos(&pool).await.is_empty());
 }
 
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_r15_r16_un_fallo_a_la_mitad_revierte_todo_y_no_expone_lo_capturado(pool: PgPool) {
+    let api = preparar(&pool).await;
+    sql(
+        &pool,
+        "CREATE FUNCTION fallar() RETURNS trigger LANGUAGE plpgsql AS \
+         $$ BEGIN RAISE EXCEPTION 'fallo de prueba' USING DETAIL = NEW::text; END $$;",
+    )
+    .await;
+    let cuerpo = json!({"cliente_nombre": "Cliente Nuevo", "nombre": "Nueva Cuenta",
+                        "correo": "marcador.privado@bitacora.local", "rol": "cliente_lector"});
+    for (crear, quitar) in [
+        (
+            "CREATE TRIGGER fallar BEFORE INSERT ON usuarios FOR EACH ROW EXECUTE FUNCTION fallar()",
+            "DROP TRIGGER fallar ON usuarios",
+        ),
+        // El evento del cliente se guarda y falla el de la cuenta.
+        (
+            "CREATE TRIGGER fallar BEFORE INSERT ON bitacora_eventos FOR EACH ROW \
+             WHEN (NEW.entidad = 'usuario') EXECUTE FUNCTION fallar()",
+            "DROP TRIGGER fallar ON bitacora_eventos",
+        ),
+    ] {
+        sql(&pool, crear).await;
+        let (trazas, guarda) = capturar_trazas();
+        let r = enviar(&api, Method::POST, COMBINADA, Con::Clave(1), cuerpo.clone()).await;
+        drop(guarda);
+        rechazada(&r, 500, "error_interno");
+        assert!(
+            trazas.texto().contains("fallo de prueba"),
+            "el motivo va a la traza"
+        );
+        for texto in [&r.texto, &trazas.texto()] {
+            assert!(!texto.contains("marcador.privado"), "{texto}");
+        }
+        assert_eq!(contar(&pool, "SELECT count(*) FROM clientes").await, 3);
+        assert_eq!(contar(&pool, "SELECT count(*) FROM usuarios").await, 8);
+        assert_eq!(
+            contar(&pool, "SELECT count(*) FROM recibos_escritura").await,
+            0
+        );
+        assert!(eventos(&pool).await.is_empty());
+        sql(&pool, quitar).await;
+    }
+    // Sin el fallo, la misma clave sirve.
+    let r = enviar(&api, Method::POST, COMBINADA, Con::Clave(1), cuerpo).await;
+    comprobar(&r, 201);
+}
+
 // ── R11 ─────────────────────────────────────────────────────────────────
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -569,6 +626,38 @@ async fn r11_un_conjunto_invalido_no_deja_cambios_y_un_inactivo_se_conserva_o_re
         409,
         "reservado_al_operador",
     );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r11_de_dos_reemplazos_con_la_misma_version_gana_uno(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let version = ficha(&api, USUARIOS, LECTOR_DOS_CLIENTES).await["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let ruta = format!("{USUARIOS}/{LECTOR_DOS_CLIENTES}/clientes");
+    let reemplazar = |id: i64| {
+        enviar(
+            &api,
+            Method::PUT,
+            &ruta,
+            Con::Version(&version),
+            json!({ "cliente_ids": [id] }),
+        )
+    };
+    let (a, b) = tokio::join!(reemplazar(1), reemplazar(2));
+    let mut estados = [a.estado.as_u16(), b.estado.as_u16()];
+    estados.sort_unstable();
+    assert_eq!(estados, [200, 412]);
+    assert_eq!(
+        contar(
+            &pool,
+            "SELECT count(*) FROM usuario_clientes WHERE usuario_id = 3"
+        )
+        .await,
+        1
+    );
+    assert_eq!(eventos(&pool).await.len(), 1);
 }
 
 /// Enmienda técnica de R11 del 2026-12-16.

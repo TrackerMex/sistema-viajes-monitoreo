@@ -218,7 +218,8 @@ END
 $$;
 
 -- El nombre se compara como en MariaDB: sin mayúsculas, acentos ni espacios
--- al final. El slug sigue la regla del PHP, con sufijos -2, -3 en colisión.
+-- al final. El slug sigue la regla del PHP, con sufijos -2, -3 en colisión:
+-- bajo el bloqueo nadie más lo toma, y uq_clientes_slug lo garantiza.
 CREATE FUNCTION tracker_admin_crear_cliente(p_nombre text, p_operacion uuid) RETURNS bigint
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
     SET search_path = pg_catalog, public, pg_temp
@@ -226,7 +227,7 @@ AS $$
 DECLARE
     v_nombre text := btrim(p_nombre);
     v_base   text;
-    v_sufijo text := '';
+    v_slug   text;
     v_numero integer := 1;
     v_id     bigint;
 BEGIN
@@ -239,15 +240,12 @@ BEGIN
     END IF;
     v_base := coalesce(nullif(btrim(regexp_replace(
         lower(v_nombre COLLATE "C"), '[^a-z0-9]+', '-', 'g'), '-'), ''), 'cliente');
-    LOOP
-        INSERT INTO clientes (nombre, slug)
-        VALUES (v_nombre, left(v_base, 150 - length(v_sufijo)) || v_sufijo)
-        ON CONFLICT (slug) DO NOTHING
-        RETURNING id INTO v_id;
-        EXIT WHEN v_id IS NOT NULL;
+    v_slug := v_base;
+    WHILE EXISTS (SELECT FROM clientes c WHERE c.slug = v_slug) LOOP
         v_numero := v_numero + 1;
-        v_sufijo := '-' || v_numero;
+        v_slug := left(v_base, 149 - length(v_numero::text)) || '-' || v_numero;
     END LOOP;
+    INSERT INTO clientes (nombre, slug) VALUES (v_nombre, v_slug) RETURNING id INTO v_id;
     PERFORM tracker_admin_evento(p_operacion, 'cliente_creado', 'cliente', v_id, NULL,
         jsonb_build_object('nombre', v_nombre, 'activo', true));
     RETURN v_id;

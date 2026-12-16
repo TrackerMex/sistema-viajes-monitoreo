@@ -208,6 +208,23 @@ async fn r3_el_catalogo_de_cuentas_distingue_rol_origen_revision_y_vinculo(pool:
         acceso(7),
         (nulo.clone(), nulo.clone(), nulo, json!(false), json!(false))
     );
+    // Los otros motivos de revisión de la vista compartida (feature 4).
+    sql(
+        &pool,
+        "DELETE FROM decisiones_rol WHERE usuario_id = 2; \
+         UPDATE usuarios SET role = 'admin' WHERE id = 5; \
+         INSERT INTO usuarios (id, email, password_hash, nombre, role) \
+              VALUES (20, 'otro.admin@bitacora.local', 'x', 'Otro', 'admin');",
+    )
+    .await;
+    for (id, motivo) in [
+        (2, "editor_legacy"),
+        (5, "rol_legacy_cambio"),
+        (20, "admin_legacy"),
+    ] {
+        let c = ficha(&api, USUARIOS, id).await;
+        assert_eq!((&c["rol"], &c["motivo"]), (&Value::Null, &json!(motivo)));
+    }
     let tres = cuentas.iter().find(|c| c["id"] == 3).unwrap();
     assert_eq!(
         tres["clientes"],
