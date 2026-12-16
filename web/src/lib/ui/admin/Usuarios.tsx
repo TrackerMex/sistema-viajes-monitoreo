@@ -383,7 +383,7 @@ export function Usuarios({
         <>
           {avisoErrorConsulta}
           <div className="w-full min-w-0 overflow-hidden rounded-tarjeta border border-borde bg-fondo">
-            <Table aria-label="Usuarios">
+            <Table aria-label="Tabla de usuarios">
               <TableHeader className="max-md:hidden">
                 <TableRow className="hover:bg-tarjeta">
                   <TableHead scope="col">Nombre</TableHead>

@@ -125,17 +125,30 @@ async function responder(route: Route, estado: number, cuerpo: unknown): Promise
 
 async function instalarAdministracion(
   page: Page,
-  opciones: { rol?: "admin" | "monitorista"; escritura?: boolean } = {},
+  opciones: {
+    rol?: "admin" | "monitorista";
+    escritura?: boolean;
+    /** Las escrituras responden 503 solo_lectura aunque la fase diga que escribe. */
+    escritura503?: boolean;
+    /** El primer PATCH a un cliente responde 412 y sube su versión, como otra persona. */
+    conflicto412?: boolean;
+    /** El primer POST a clientes se aborta en la red (sin respuesta). */
+    abortarPrimerPost?: boolean;
+  } = {},
 ): Promise<EstadoAdmin> {
   const estado = estadoInicial();
   const escritura = opciones.escritura ?? true;
+  let yaConflicto = false;
+  let yaAbortado = false;
   await instalarApiSintetica(page, { rol: opciones.rol ?? "admin" });
   // La sintética declara solo lectura; aquí la fase se controla por escenario.
   await page.route("**/api/v2/fase**", async (route) => {
     await responder(route, 200, {
       escritura_nativa: escritura,
       solo_lectura: !escritura,
-      ultimo_refresco: new Date().toISOString(),
+      // Constante: si cambiara en cada respuesta, la app lo tomaría por una
+      // copia nueva y desmontaría la vista (y el diálogo abierto) al refetchear.
+      ultimo_refresco: "2026-12-16T12:00:00.000Z",
       atrasado: false,
     });
   });
@@ -182,6 +195,17 @@ async function instalarAdministracion(
     if (metodo === "POST" && ruta === "/api/v2/admin/clientes") {
       const cuerpo = req.postDataJSON() as Record<string, unknown>;
       estado.escrituras.push({ metodo, ruta, headers: req.headers(), cuerpo });
+      if (opciones.abortarPrimerPost && !yaAbortado) {
+        yaAbortado = true;
+        await route.abort("failed");
+        return;
+      }
+      if (opciones.escritura503) {
+        await responder(route, 503, {
+          error: { code: "solo_lectura", message: "La aplicación está en modo de solo lectura." },
+        });
+        return;
+      }
       const nombre = String(cuerpo.nombre ?? "");
       if (estado.clientes.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) {
         await responder(route, 409, {
@@ -211,6 +235,23 @@ async function instalarAdministracion(
       if (!cliente) {
         await responder(route, 404, {
           error: { code: "no_encontrado", message: "No encontramos ese cliente." },
+        });
+        return;
+      }
+      if (opciones.escritura503) {
+        await responder(route, 503, {
+          error: { code: "solo_lectura", message: "La aplicación está en modo de solo lectura." },
+        });
+        return;
+      }
+      if (opciones.conflicto412 && !yaConflicto) {
+        yaConflicto = true;
+        cliente.version = "f".repeat(64);
+        await responder(route, 412, {
+          error: {
+            code: "ficha_actualizada",
+            message: "Esta ficha cambió. Vuelve a cargarla antes de guardar.",
+          },
         });
         return;
       }
@@ -260,6 +301,15 @@ async function instalarAdministracion(
 
 async function axeSinViolaciones(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => true));
+  // Sin esperar las transiciones, axe mide colores a mitad de camino y
+  // reporta contrastes falsos (p. ej. el botón principal entrando).
+  await page.evaluate(async () => {
+    const animaciones = document.getAnimations();
+    await Promise.race([
+      Promise.all(animaciones.map((animacion) => animacion.finished.catch(() => undefined))),
+      new Promise((resolver) => setTimeout(resolver, 1000)),
+    ]);
+  });
   // axe completo, sin recortar reglas. Solo se excluye el botón del menú de
   // la cuenta del marco (sistema-de-diseno, ajeno a esta pantalla): sus
   // iniciales visibles no están en su nombre accesible
@@ -318,6 +368,7 @@ test("R19 R24: admin recorre Resumen, Clientes y Usuarios por las pestañas, con
   await expect(page.getByText("Usuarios activos")).toBeVisible();
   await expect(page.getByText(NOMBRE_LARGO)).toBeVisible();
   await expect(page.getByText("maria@example.com")).toBeVisible();
+  await axeSinViolaciones(page);
   await sinDesbordeHorizontal(page);
   await captura(page, testInfo, "resumen");
 
@@ -335,8 +386,35 @@ test("R19 R24: admin recorre Resumen, Clientes y Usuarios por las pestañas, con
   await expect(page).toHaveURL(/\/admin\/usuarios$/);
   await expect(page.getByText("maria@example.com").first()).toBeVisible();
   await expect(page.getByText("ana@example.com").first()).toBeVisible();
-  // Sin axe aquí: el axe completo de esta página marca landmark-is-unique
-  // en Usuarios.tsx (ajeno); queda anotado en el informe.
+  await axeSinViolaciones(page);
+
+  // axe completo también con cada diálogo de Usuarios abierto.
+  const dialogoUsuarios = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Agregar usuario" }).click();
+  await expect(dialogoUsuarios).toBeVisible();
+  await axeSinViolaciones(page);
+  await page.keyboard.press("Escape");
+  await expect(dialogoUsuarios).toBeHidden();
+
+  const filaMaria = page.locator("tr", { hasText: "maria@example.com" });
+  await filaMaria.getByRole("button", { name: "Editar" }).click();
+  await expect(dialogoUsuarios).toBeVisible();
+  await axeSinViolaciones(page);
+  await page.keyboard.press("Escape");
+  await expect(dialogoUsuarios).toBeHidden();
+
+  await filaMaria.getByRole("button", { name: "Asignar clientes" }).click();
+  await expect(dialogoUsuarios).toBeVisible();
+  await axeSinViolaciones(page);
+  await page.keyboard.press("Escape");
+  await expect(dialogoUsuarios).toBeHidden();
+
+  await filaMaria.getByRole("button", { name: "Dar de baja" }).click();
+  await expect(dialogoUsuarios).toBeVisible();
+  await axeSinViolaciones(page);
+  await dialogoUsuarios.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialogoUsuarios).toBeHidden();
+
   await sinDesbordeHorizontal(page);
   await captura(page, testInfo, "usuarios");
 });
@@ -471,6 +549,96 @@ test("R21: en solo lectura se muestra el aviso y se omiten las acciones de escri
   await expect(page.getByText(NOMBRE_LARGO).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Agregar cliente", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Renombrar" })).toHaveCount(0);
+  await sinDesbordeHorizontal(page);
+  await axeSinViolaciones(page);
+});
+
+test("R17 R22: una escritura que responde 503 solo_lectura muestra el mensaje y conserva la captura", async ({
+  page,
+}) => {
+  const estado = await instalarAdministracion(page, { escritura503: true });
+  await page.goto("/admin/clientes");
+  await expect(page.getByText(NOMBRE_LARGO).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Agregar cliente", exact: true }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel(/Nombre del cliente/).fill("Cliente Sin Escritura");
+  await dialogo.getByRole("button", { name: "Guardar cliente", exact: true }).click();
+
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByText("La aplicación está en modo de solo lectura.")).toBeVisible();
+  await expect(dialogo.getByLabel(/Nombre del cliente/)).toHaveValue("Cliente Sin Escritura");
+  expect(estado.escrituras).toHaveLength(1);
+  await axeSinViolaciones(page);
+});
+
+test("R22: un conflicto 412 conserva la captura, «Recargar» trae la versión vigente y el guardado prospera", async ({
+  page,
+}) => {
+  const estado = await instalarAdministracion(page, { conflicto412: true });
+  await page.goto("/admin/clientes");
+  await expect(page.getByText("Logística Bajío")).toBeVisible();
+
+  const tarjeta = page.locator("article", { hasText: "Logística Bajío" });
+  await tarjeta.getByRole("button", { name: "Renombrar" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel(/Nuevo nombre del cliente/).fill("Logística Bajío SA");
+  await dialogo.getByRole("button", { name: "Guardar cliente", exact: true }).click();
+
+  await expect(dialogo).toBeVisible();
+  await expect(
+    dialogo.getByText("Esta ficha cambió. Vuelve a cargarla antes de guardar."),
+  ).toBeVisible();
+  await expect(dialogo.getByLabel(/Nuevo nombre del cliente/)).toHaveValue("Logística Bajío SA");
+  expect(estado.escrituras).toHaveLength(1);
+  expect(estado.escrituras[0]!.headers["if-match"]).toBe(`"${VERSION_B}"`);
+
+  await dialogo.getByRole("button", { name: "Recargar" }).click();
+  await expect(
+    dialogo.getByText("Esta ficha cambió. Vuelve a cargarla antes de guardar."),
+  ).toBeHidden();
+  await expect(dialogo.getByLabel(/Nuevo nombre del cliente/)).toHaveValue("Logística Bajío SA");
+
+  await dialogo.getByRole("button", { name: "Guardar cliente", exact: true }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.getByText("Logística Bajío SA", { exact: true })).toBeVisible();
+  expect(estado.escrituras).toHaveLength(2);
+  expect(estado.escrituras[1]!.cuerpo).toEqual({ nombre: "Logística Bajío SA" });
+  expect(estado.escrituras[1]!.headers["if-match"]).toBe(`"${"f".repeat(64)}"`);
+  await sinDesbordeHorizontal(page);
+  await axeSinViolaciones(page);
+});
+
+test("R22: la red cae al guardar; el diálogo se puede cancelar y «Reintentar» reusa la misma clave", async ({
+  page,
+}) => {
+  const estado = await instalarAdministracion(page, { abortarPrimerPost: true });
+  await page.goto("/admin/clientes");
+  await expect(page.getByText(NOMBRE_LARGO).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Agregar cliente", exact: true }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel(/Nombre del cliente/).fill("Cliente Por Reintentar");
+  await page.keyboard.press("Enter");
+
+  // Sin respuesta: el diálogo sigue abierto con la captura y «Reintentar».
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(dialogo.getByLabel(/Nombre del cliente/)).toHaveValue("Cliente Por Reintentar");
+  await axeSinViolaciones(page);
+
+  // Se puede cancelar; el envío queda pendiente y «Reintentar» reusa clave y cuerpo.
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialogo).toBeHidden();
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Cliente Por Reintentar", { exact: true })).toBeVisible();
+
+  expect(estado.escrituras).toHaveLength(2);
+  expect(estado.escrituras[0]!.cuerpo).toEqual({ nombre: "Cliente Por Reintentar" });
+  expect(estado.escrituras[1]!.cuerpo).toEqual(estado.escrituras[0]!.cuerpo);
+  expect(estado.escrituras[1]!.headers["idempotency-key"]).toBe(
+    estado.escrituras[0]!.headers["idempotency-key"],
+  );
   await sinDesbordeHorizontal(page);
   await axeSinViolaciones(page);
 });

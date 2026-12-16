@@ -132,6 +132,16 @@ describe("R3: catálogo de usuarios", () => {
     expect(screen.getByText(/Transportes del Norte, S\.A\. de C\.V\./)).toBeTruthy();
   });
 
+  it("la sección y la tabla tienen nombres de región distintos y útiles (sin landmark duplicado)", () => {
+    montar();
+    const nombres = screen
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-label"));
+    expect(nombres).toContain("Usuarios");
+    expect(nombres).toContain("Tabla de usuarios");
+    expect(new Set(nombres).size).toBe(nombres.length);
+  });
+
   it("apila las filas en móvil: la fila y las celdas son bloque bajo md y tabla desde md", () => {
     montar();
     const fila = filaDe("María Fernanda Hernández Villalobos");
