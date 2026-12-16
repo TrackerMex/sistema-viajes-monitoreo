@@ -1,0 +1,249 @@
+#!/usr/bin/env bash
+# Comprobaciones de convivencia contra un servidor ya desplegado
+# (migracion-convivencia-lectura, R27). Solo hace peticiones GET, HEAD,
+# OPTIONS y el POST /api/v2/salud de la comprobación de método; no usa
+# credenciales ni lee archivos de entorno.
+set -u
+set -o pipefail
+
+USO="Uso: bash scripts/convivencia-verificar <url-base> [--limite]"
+
+base=""
+limite=0
+for argumento in "$@"; do
+  case "$argumento" in
+  --limite)
+    limite=1
+    ;;
+  -h | --help)
+    printf '%s\n' "$USO"
+    exit 0
+    ;;
+  -*)
+    printf '%s\n' "$USO" >&2
+    exit 2
+    ;;
+  *)
+    if [[ -n "$base" ]]; then
+      printf '%s\n' "$USO" >&2
+      exit 2
+    fi
+    base="$argumento"
+    ;;
+  esac
+done
+
+if [[ -z "$base" ]]; then
+  printf '%s\n' "$USO" >&2
+  exit 2
+fi
+while [[ "$base" == */ ]]; do
+  base="${base%/}"
+done
+if ! [[ "$base" =~ ^https?://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+  printf '%s\n' "$USO" >&2
+  exit 2
+fi
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/convivencia-verificar.XXXXXX")"
+CAB="$TMP/cabeceras"
+CUERPO="$TMP/cuerpo"
+trap 'rm -rf "$TMP"' EXIT
+
+fallas=0
+ok() {
+  printf 'ok: %s\n' "$1"
+}
+falla() {
+  printf 'FALLA: %s — %s\n' "$1" "${2:-}"
+  fallas=$((fallas + 1))
+}
+
+peticion() { # metodo ruta [args curl...]
+  local metodo="$1" ruta="$2"
+  shift 2
+  : >"$CAB"
+  : >"$CUERPO"
+  ESTADO="$(curl -q -sS --max-time 10 -o "$CUERPO" -D "$CAB" -w '%{http_code}' -X "$metodo" "$@" "$base$ruta" 2>/dev/null)" || true
+  [[ -n "${ESTADO:-}" ]] || ESTADO=000
+  [[ -f "$CAB" ]] || : >"$CAB"
+  [[ -f "$CUERPO" ]] || : >"$CUERPO"
+}
+
+cabecera() { # nombre -> valor (primera), sin espacios extremos ni CR
+  local valor
+  valor="$(grep -i "^$1:" "$CAB" 2>/dev/null | head -n 1 | cut -d: -f2- | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r')"
+  printf '%s' "$valor"
+}
+
+faltan_cabeceras_r8() {
+  local faltan=""
+  [[ "$(cabecera 'Strict-Transport-Security')" == "max-age=31536000" ]] || faltan="$faltan STS"
+  [[ "$(cabecera 'X-Content-Type-Options')" == "nosniff" ]] || faltan="$faltan XCTO"
+  [[ "$(cabecera 'Referrer-Policy')" == "strict-origin-when-cross-origin" ]] || faltan="$faltan Referrer-Policy"
+  [[ "$(cabecera 'X-Frame-Options')" == "DENY" ]] || faltan="$faltan X-Frame-Options"
+  [[ "$(cabecera 'Permissions-Policy')" == "camera=(), microphone=(), geolocation=(), payment=(), usb=()" ]] || faltan="$faltan Permissions-Policy"
+  [[ "$(cabecera 'Cross-Origin-Opener-Policy')" == "same-origin" ]] || faltan="$faltan COOP"
+  printf '%s' "$faltan"
+}
+
+nonce_de_cabecera() {
+  grep -oE "nonce-[A-Za-z0-9+/=_-]+" "$CAB" 2>/dev/null | head -n 1 | sed 's/^nonce-//'
+}
+
+nonce_de_meta() {
+  grep -o '<meta[^>]*csp-nonce[^>]*>' "$CUERPO" 2>/dev/null | head -n 1 |
+    grep -o 'nonce="[^"]*"' | head -n 1 | sed 's/^nonce="//; s/"$//'
+}
+
+comprobar_indice() { # ruta nombre
+  local ruta="$1" nombre="$2"
+  peticion GET "$ruta"
+  local faltan csp nonce_cab nonce_meta
+  faltan="$(faltan_cabeceras_r8)"
+  csp="$(cabecera 'Content-Security-Policy')"
+  nonce_cab="$(nonce_de_cabecera)"
+  nonce_meta="$(nonce_de_meta)"
+  if [[ "$ESTADO" == 200 && -z "$faltan" ]] &&
+    [[ "$csp" == *"default-src 'self';"* ]] &&
+    [[ "$csp" == *"script-src 'nonce-$nonce_cab' 'strict-dynamic'"* ]] &&
+    [[ "$csp" == *"style-src 'self' 'nonce-$nonce_cab'"* ]] &&
+    [[ "$nonce_cab" =~ ^[A-Za-z0-9+/]{22}==$ && "$nonce_meta" == "$nonce_cab" ]] &&
+    [[ "$csp" == *"img-src 'self' data: https://img.clerk.com; font-src 'self'; connect-src 'self' "* ]] &&
+    [[ "$csp" == *"; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" ]] &&
+    ! grep -q '__TRACKER_CSP_NONCE__' "$CUERPO"; then
+    ok "$nombre"
+  else
+    falla "$nombre cabeceras R7/R8" "faltan:$faltan nonce_cabecera=$nonce_cab nonce_meta=$nonce_meta"
+  fi
+  if [[ "$ruta" == "/" ]]; then
+    NONCE_UNO="$nonce_cab"
+    ASSET="$(grep -oE '(src|href)="/assets/[^"]+"' "$CUERPO" 2>/dev/null | head -n 1 | sed 's/.*="//; s/"$//')"
+  fi
+}
+
+# 1. Salud: 200 con su JSON fijo.
+peticion GET /api/v2/salud
+cuerpo_salud="$(cat "$CUERPO")"
+if [[ "$ESTADO" == "200" && "$cuerpo_salud" == '{"estado":"ok","base":"ok"}' ]]; then
+  ok "salud responde 200 con su JSON fijo"
+else
+  falla "salud responde 200 con su JSON fijo" "estado=$ESTADO"
+fi
+
+# 2. Cabeceras de seguridad en la API (respuesta que no es index.html).
+faltan="$(faltan_cabeceras_r8)"
+csp_api="$(cabecera 'Content-Security-Policy')"
+if [[ -z "$faltan" && "$csp_api" == "default-src 'none'; frame-ancestors 'none'; base-uri 'none'" ]]; then
+  ok "cabeceras R8 y CSP de /api/v2/salud"
+else
+  falla "cabeceras R8 y CSP de /api/v2/salud" "faltan:$faltan csp=$csp_api"
+fi
+
+# 3. Cabeceras del índice en / e /inicio, con nonce en cabecera y en el meta.
+NONCE_UNO=""
+ASSET=""
+comprobar_indice "/" "cabeceras R7/R8 de /"
+comprobar_indice "/inicio" "cabeceras R7/R8 de /inicio"
+
+# 4. Dos peticiones a / traen nonces distintos.
+peticion GET /
+nonce_dos="$(nonce_de_cabecera)"
+nonce_meta_dos="$(nonce_de_meta)"
+if [[ -n "$NONCE_UNO" && -n "$nonce_dos" && "$NONCE_UNO" != "$nonce_dos" && "$nonce_meta_dos" == "$nonce_dos" ]]; then
+  ok "nonces distintos en dos peticiones a /"
+else
+  falla "nonces distintos en dos peticiones a /" "uno=$NONCE_UNO dos=$nonce_dos"
+fi
+# El primer índice puede no haberse guardado si la primera petición falló:
+# se reextrae el asset de la última respuesta válida.
+if [[ -z "${ASSET:-}" ]]; then
+  ASSET="$(grep -oE '(src|href)="/assets/[^"]+"' "$CUERPO" 2>/dev/null | head -n 1 | sed 's/.*="//; s/"$//')"
+fi
+
+# 5. Un archivo de /assets/: caché inmutable y comprimido.
+if [[ -z "${ASSET:-}" ]]; then
+  falla "asset de /assets/ con cache immutable" "no se encontro asset en /"
+  falla "asset de /assets/ comprimido" "no se encontro asset en /"
+else
+  peticion GET "$ASSET" -H 'Accept-Encoding: gzip, br'
+  cache="$(cabecera 'Cache-Control')"
+  if [[ "$ESTADO" == 200 && "$cache" == *"public, max-age=31536000, immutable"* ]]; then
+    ok "asset de /assets/ con cache immutable"
+  else
+    falla "asset de /assets/ con cache immutable" "cache-control=$cache"
+  fi
+  codificacion="$(cabecera 'Content-Encoding')"
+  if [[ "$codificacion" == "br" || "$codificacion" == "gzip" ]] && grep -Eiq "^vary:.*accept-encoding" "$CAB"; then
+    ok "asset de /assets/ comprimido"
+  else
+    falla "asset de /assets/ comprimido" "content-encoding=$codificacion"
+  fi
+fi
+
+# 6. Sin token: 401 sin_sesion en viajes y fase; POST a salud, 405.
+for ruta_api in /api/v2/viajes /api/v2/fase; do
+  peticion GET "$ruta_api"
+  if [[ "$ESTADO" == "401" ]] && grep -Eq '"code"[[:space:]]*:[[:space:]]*"sin_sesion"' "$CUERPO"; then
+    ok "$ruta_api sin token responde 401 sin_sesion"
+  else
+    falla "$ruta_api sin token responde 401 sin_sesion" "estado=$ESTADO"
+  fi
+done
+
+peticion POST /api/v2/salud
+if [[ "$ESTADO" == "405" ]]; then
+  ok "POST /api/v2/salud responde 405"
+else
+  falla "POST /api/v2/salud responde 405" "estado=$ESTADO"
+fi
+
+# 7. Un Origin ajeno no recibe Access-Control-Allow-Origin.
+peticion GET /api/v2/salud -H 'Origin: https://otro.example'
+if [[ "$ESTADO" == 000 ]] || grep -qi '^Access-Control-' "$CAB"; then
+  falla "Origin ajeno sin Access-Control-Allow-Origin (GET)" ""
+else
+  ok "Origin ajeno sin Access-Control-Allow-Origin (GET)"
+fi
+
+peticion OPTIONS /api/v2/salud -H 'Origin: https://otro.example' -H 'Access-Control-Request-Method: GET'
+if [[ "$ESTADO" == 000 ]] || grep -qi '^Access-Control-' "$CAB"; then
+  falla "Origin ajeno sin Access-Control-Allow-Origin (OPTIONS)" ""
+else
+  ok "Origin ajeno sin Access-Control-Allow-Origin (OPTIONS)"
+fi
+
+# 8. Solo con https://: redirección desde http:// y puerto 5432 cerrado.
+if [[ "$base" == https://* ]]; then
+  url_http="http://${base#https://}"
+  estado_http="$(curl -q -sS --max-time 10 -D "$CAB" -o /dev/null -w '%{http_code}' "$url_http/" 2>/dev/null)" || true
+  if [[ "$estado_http" == "301" || "$estado_http" == "308" ]] && [[ "$(cabecera Location)" == "$base/" ]]; then
+    ok "redireccion http a https (301/308)"
+  else
+    falla "redireccion http a https (301/308)" "estado=${estado_http:-000}"
+  fi
+
+  host="${base#*://}"
+  host="${host%%/*}"
+  host="${host%%:*}"
+  if [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] && timeout 3 bash -c "exec 3<>/dev/tcp/${host}/5432" 2>/dev/null; then
+    falla "puerto 5432 cerrado en el host" "5432 acepta conexiones en $host"
+  else
+    ok "puerto 5432 cerrado en el host"
+  fi
+fi
+
+# 9. Solo con --limite: la ráfaga de 300 recibe al menos un 429.
+if [[ "$limite" -eq 1 ]]; then
+  export VERIF_BASE="$base"
+  conteo_429="$(seq 1 300 | xargs -P 50 -I{} sh -c 'curl -q -s --max-time 10 -o /dev/null -w "%{http_code}\n" "$VERIF_BASE/api/v2/salud"' 2>/dev/null | grep -c '^429$' || true)"
+  if [[ "${conteo_429:-0}" -ge 1 ]]; then
+    ok "limite: la rafaga de 300 a /api/v2/salud recibe 429"
+  else
+    falla "limite: la rafaga de 300 a /api/v2/salud recibe 429" "429 recibidos: ${conteo_429:-0}"
+  fi
+fi
+
+if [[ $fallas -gt 100 ]]; then
+  fallas=100
+fi
+exit "$fallas"

@@ -1,0 +1,113 @@
+# Ensayo local de migracion-convivencia-lectura (R26): se monta encima de
+# compose.produccion.yml y agrega las dos bases propias del ensayo.
+#
+#   docker compose -p tracker-ensayo --env-file <env del ensayo> \
+#     -f compose.produccion.yml -f compose.ensayo.yml up -d servidor refresco
+#
+# Nunca toca compose.dev.yml ni producción: el script ensayo-convivencia crea
+# las contraseñas al azar en un archivo temporal (0600) que borra al salir, y
+# publica servidor solo en 127.0.0.1 y convierte la red externa de Dokploy en
+# una red puente propia de este proyecto. Este archivo no redefine read_only,
+# cap_drop, mem_limit ni las variables de servidor/refresco: lo que se
+# comprueba es compose.produccion.yml tal cual.
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.7
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${ENSAYO_POSTGRES_PASSWORD:?falta ENSAYO_POSTGRES_PASSWORD}
+      POSTGRES_DB: tracker
+    volumes:
+      - ensayo_datos_pg:/var/lib/postgresql
+    networks:
+      - dokploy-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  mariadb:
+    image: mariadb:12.3.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ENSAYO_MARIADB_ROOT_PASSWORD:?falta ENSAYO_MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: bitacora
+      MARIADB_USER: ensayo_app
+      MARIADB_PASSWORD: ${ENSAYO_MARIADB_PASSWORD:?falta ENSAYO_MARIADB_PASSWORD}
+      TZ: America/Mexico_City
+    volumes:
+      - ensayo_datos_mariadb:/var/lib/mysql
+      - ./legacy/bitacora/docker/db:/docker-entrypoint-initdb.d:ro
+    networks:
+      - dokploy-network
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  servidor:
+    labels:
+      - traefik.enable=false
+    ports:
+      - "127.0.0.1:${ENSAYO_PUERTO:?falta ENSAYO_PUERTO}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # La verificación R27 pide el JWKS incluso cuando falta el token (auth R4).
+  # El doble escucha únicamente en el loopback del contenedor del servidor.
+  jwks:
+    image: node:26.14.0-trixie-slim
+    network_mode: service:servidor
+    user: node
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - node
+      - -e
+      - |
+        const { publicKey } = require("node:crypto").generateKeyPairSync("rsa", { modulusLength: 2048 });
+        const keys = [{ ...publicKey.export({ format: "jwk" }), kid: "local", alg: "RS256", use: "sig" }];
+        require("node:http").createServer((req, res) => {
+          if (req.url !== "/.well-known/jwks.json") {
+            res.writeHead(404).end();
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ keys }));
+        }).listen(9081, "127.0.0.1");
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:9081/.well-known/jwks.json').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 2s
+      retries: 15
+
+  refresco:
+    # No hay usuarios vinculados y no debe haber conexión a Clerk real.
+    extra_hosts:
+      - "api.clerk.com:127.0.0.1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mariadb:
+        condition: service_healthy
+
+networks:
+  # La red de producción es externa (Dokploy); en el ensayo la crea este
+  # proyecto (prefijada tracker-ensayo_) y se borra con `down -v`.
+  dokploy-network:
+    external: false
+    driver: bridge
+
+volumes:
+  ensayo_datos_pg:
+  ensayo_datos_mariadb:

@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# prueba-imagen — Comprueba los artefactos de despliegue de
+# `migracion-convivencia-lectura` (R1, R2, R4 y R29) sin Docker: lee el
+# Dockerfile, .dockerignore, compose.produccion.yml y el job `imagen` del
+# workflow, y falla nombrando cada requisito que no se cumple. La construcción
+# real de la imagen y el ensayo los hace el coordinador con Docker.
+set -euo pipefail
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$raiz"
+
+fallas=0
+ok() { printf 'ok %s\n' "$1"; }
+falla() {
+  printf 'FALLA %s\n' "$1"
+  fallas=$((fallas + 1))
+}
+
+# comprueba <descripcion> <comando...>
+comprueba() {
+  local descripcion="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then
+    ok "$descripcion"
+  else
+    falla "$descripcion"
+  fi
+}
+
+existe() { test -f "$1"; }
+contiene() { grep -Eq "$2" "$1"; }
+no_contiene() { ! grep -Eq "$2" "$1"; }
+
+# Como contiene/no_contiene pero sobre un texto ya extraído (un bloque de
+# servicio o del job). Se cuenta con grep -c para no cerrar el tubo antes de
+# tiempo (con pipefail, el SIGPIPE mataría la prueba).
+contiene_texto() { test "$(printf '%s' "$1" | grep -Ec "$2")" -gt 0; }
+no_contiene_texto() { test "$(printf '%s' "$1" | grep -Ec "$2")" -eq 0; }
+
+# ── R1: la imagen ────────────────────────────────────────────────────────
+dockerfile="Dockerfile"
+comprueba "R1: existe el Dockerfile en la raíz" existe "$dockerfile"
+if existe "$dockerfile"; then
+  comprueba "R1: la etapa final es distroless cc fijada por digest" \
+    contiene "$dockerfile" '^FROM gcr\.io/distroless/cc-debian13:nonroot@sha256:[0-9a-f]{64}$'
+  comprueba "R1: la etapa web parte de node con versión exacta" \
+    contiene "$dockerfile" '^FROM node:[0-9]+\.[0-9]+\.[0-9]+-trixie-slim AS web$'
+  comprueba "R1: la etapa api parte de rust con versión exacta" \
+    contiene "$dockerfile" '^FROM rust:[0-9]+\.[0-9]+\.[0-9]+-slim-trixie AS api$'
+  comprueba "R1: compila con SQLX_OFFLINE y --locked" \
+    contiene "$dockerfile" 'SQLX_OFFLINE=true.*|cargo build --release --locked'
+  comprueba "R1: instala dependencias de web con --frozen-lockfile" \
+    contiene "$dockerfile" 'pnpm install --frozen-lockfile'
+  comprueba "R1: la etapa final corre como usuario distinto de root" \
+    contiene "$dockerfile" '^USER [1-9][0-9]*:[1-9][0-9]*$'
+  comprueba "R1: define API_ADDR, WEB_DIR y TRACKER_VERSION" \
+    contiene "$dockerfile" 'ENV API_ADDR=0\.0\.0\.0:8080 WEB_DIR=/app/web TRACKER_VERSION='
+  comprueba "R1: expone el puerto 8080" contiene "$dockerfile" '^EXPOSE 8080$'
+  comprueba "R1: sin argumentos arranca el servidor" \
+    contiene "$dockerfile" 'ENTRYPOINT \["/app/tracker-api"\]'
+  r1_copias() {
+    contiene "$dockerfile" 'COPY --from=api .* /app/tracker-api' &&
+      contiene "$dockerfile" 'COPY --from=web .* /app/web'
+  }
+  comprueba "R1: copia solo el binario y la salida de la web" r1_copias
+  comprueba "R1: la imagen no declara HEALTHCHECK (lo hereda el refresco)" \
+    no_contiene "$dockerfile" '^HEALTHCHECK'
+  comprueba "R1: ningún ARG secreto entra a la construcción" \
+    no_contiene "$dockerfile" '^ARG .*(SECRET|PASSWORD|TOKEN|PRIVATE)'
+  comprueba "R1: los únicos ARG son la clave pública y la versión" \
+    test "$(grep -E '^ARG ' "$dockerfile" | grep -Ev 'VITE_CLERK_PUBLISHABLE_KEY|TRACKER_VERSION' | wc -l)" -eq 0
+fi
+
+# ── R2: el contexto es una lista blanca ──────────────────────────────────
+ignore=".dockerignore"
+comprueba "R2: existe .dockerignore en la raíz" existe "$ignore"
+if existe "$ignore"; then
+  primero="$(grep -Ev '^[[:space:]]*(#|$)' "$ignore" | head -n 1)"
+  comprueba "R2: la lista blanca empieza ignorando todo" \
+    test "$primero" = "*"
+  for linea in '!api/' '!api/**' '!web/' '!web/**' '!db/migrations/' \
+    '!package.json' '!pnpm-lock.yaml' '!pnpm-workspace.yaml' '!.nvmrc'; do
+    comprueba "R2: admite $linea" \
+      grep -Fxq "$linea" "$ignore"
+  done
+  for linea in 'api/target/' 'web/node_modules/' 'web/dist/' 'web/test-results/'; do
+    comprueba "R2: excluye $linea" grep -Fxq "$linea" "$ignore"
+  done
+  ultima_env="$(grep -n 'env' "$ignore" | tail -n 1 | cut -d: -f1)"
+  primer_reinclude="$(grep -n '^!' "$ignore" | head -n 1 | cut -d: -f1)"
+  comprueba "R2: .env* se excluye al final, tras las readmisiones" \
+    test -n "$ultima_env" && test "$ultima_env" -gt "$primer_reinclude"
+  comprueba "R2: también excluye claves PEM" \
+    grep -Fq '**/*.pem' "$ignore"
+  comprueba "R2: también excluye claves privadas" \
+    grep -Fq '**/*.key' "$ignore"
+  comprueba "R2: ni legacy/ ni .git/ se readmiten" \
+    no_contiene "$ignore" '^!(legacy|\.git)'
+  comprueba "R2: .cargo/config.toml no se readmite (variables de desarrollo)" \
+    no_contiene "$ignore" 'cargo'
+fi
+
+# ── R4: el compose de producción ─────────────────────────────────────────
+compose="compose.produccion.yml"
+comprueba "R4: existe compose.produccion.yml" existe "$compose"
+if existe "$compose"; then
+  servicios="$(awk '/^services:/{s=1; next} /^[^ ]/{s=0} s && /^  [a-z]/{print $1}' "$compose")"
+  comprueba "R4: solo hay dos servicios (servidor y refresco)" \
+    test "$servicios" = "$(printf 'servidor:\nrefresco:')"
+  comprueba "R4: los dos usan la misma imagen TRACKER_IMAGEN" \
+    test "$(grep -c 'image: ${TRACKER_IMAGEN}' "$compose")" -eq 2
+  comprueba "R4: ninguno publica puertos" \
+    no_contiene "$compose" '^[[:space:]]+ports:'
+  r4_endurecimiento() {
+    test "$(grep -c 'read_only: true' "$compose")" -eq 2 &&
+      test "$(grep -c 'cap_drop:' "$compose")" -eq 2 &&
+      contiene "$compose" 'no-new-privileges:true'
+  }
+  comprueba "R4: los dos con read_only, sin capacidades y sin privilegios nuevos" \
+    r4_endurecimiento
+  r4_limites() {
+    test "$(grep -c 'mem_limit:' "$compose")" -eq 2 &&
+      test "$(grep -c 'restart: unless-stopped' "$compose")" -eq 2
+  }
+  comprueba "R4: los dos con límite de memoria y restart unless-stopped" \
+    r4_limites
+  comprueba "R4: el refresco corre cada REFRESCO_CADA_MINUTOS (5 por omisión)" \
+    contiene "$compose" 'refrescar.*--cada.*\$\{REFRESCO_CADA_MINUTOS:-5\}'
+
+  servidor="$(awk '/^  servidor:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
+  refresco="$(awk '/^  refresco:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
+  servidor_variables() {
+    contiene_texto "$servidor" 'SERVIDOR_DATABASE_URL' &&
+      contiene_texto "$servidor" 'CLERK_ISSUER' &&
+      contiene_texto "$servidor" 'CLERK_AUTHORIZED_PARTIES: https://' &&
+      no_contiene_texto "$servidor" 'LEGACY_DATABASE_URL|CLERK_SECRET_KEY'
+  }
+  comprueba "R4: servidor recibe solo sus variables (sin LEGACY ni CLERK_SECRET_KEY)" \
+    servidor_variables
+  refresco_variables() {
+    contiene_texto "$refresco" 'REFRESCO_DATABASE_URL' &&
+      contiene_texto "$refresco" 'LEGACY_DATABASE_URL' &&
+      contiene_texto "$refresco" 'CLERK_SECRET_KEY'
+  }
+  comprueba "R4: refresco recibe solo sus variables (con LEGACY y CLERK_SECRET_KEY)" \
+    refresco_variables
+  comprueba "R4: servidor tiene chequeo de salud tracker-api salud" \
+    contiene_texto "$servidor" 'test: \["CMD", "/app/tracker-api", "salud"\]'
+  comprueba "R4: refresco no tiene chequeo de salud" \
+    no_contiene_texto "$refresco" 'healthcheck:'
+  traefik_ok() {
+    contiene "$compose" 'entrypoints=websecure' &&
+      contiene "$compose" 'tls.certresolver=letsencrypt' &&
+      contiene "$compose" 'ratelimit.average=50' &&
+      contiene "$compose" 'ratelimit.burst=100' &&
+      contiene "$compose" 'loadbalancer.server.port=8080'
+  }
+  comprueba "R4: Traefik publica https con certificado y límite por IP" \
+    traefik_ok
+  comprueba "R4: http redirige a https" \
+    contiene "$compose" 'redirectscheme.scheme=https'
+  red_externa() {
+    contiene "$compose" 'dokploy-network:' && contiene "$compose" 'external: true'
+  }
+  comprueba "R4: la red dokploy-network es externa (definición)" red_externa
+fi
+
+# ── R29: el job imagen en el CI ──────────────────────────────────────────
+workflow=".github/workflows/harness.yml"
+comprueba "R29: existe el workflow del harness" existe "$workflow"
+if existe "$workflow"; then
+  imagen="$(awk '/^  imagen:/{s=1; next} /^  [a-z]/{s=0} s' "$workflow")"
+  comprueba "R29: el job imagen necesita al job harness (init.sh)" \
+    contiene_texto "$imagen" 'needs: harness'
+  comprueba "R29: el job solo corre en push o lanzado a mano" \
+    contiene_texto "$imagen" "if: github.event_name == 'push' \\|\\| github.event_name == 'workflow_dispatch'"
+  r29_permisos() {
+    contiene_texto "$imagen" 'packages: write' &&
+      contiene_texto "$imagen" 'contents: read'
+  }
+  comprueba "R29: permisos mínimos solo para ese job" r29_permisos
+  r29_checkout() {
+    contiene_texto "$imagen" 'actions/checkout@[0-9a-f]{40}' &&
+      contiene_texto "$imagen" 'persist-credentials: false'
+  }
+  comprueba "R29: el checkout va fijado por SHA y sin guardar credenciales" \
+    r29_checkout
+  r29_sin_expresiones() {
+    test "$(printf '%s' "$imagen" | awk '/run: \|/{r=1; next} /^      - name:/{r=0} r && /\$\{\{/{print}' | wc -l)" -eq 0
+  }
+  comprueba "R29: ninguna expresión entra en un run: (zizmor)" \
+    r29_sin_expresiones
+  r29_variables() {
+    contiene_texto "$imagen" 'VITE_CLERK_PUBLISHABLE_KEY: \$\{\{ vars\.VITE_CLERK_PUBLISHABLE_KEY \}\}' &&
+      contiene_texto "$imagen" 'TRACKER_VERSION: \$\{\{ github\.sha \}\}'
+  }
+  comprueba "R29: variables por env:, nunca pegadas en el run" \
+    r29_variables
+  r29_build() {
+    contiene_texto "$imagen" 'scripts/construir-convivencia' &&
+      contiene scripts/construir-convivencia 'docker build' &&
+      contiene_texto "$imagen" 'scripts/ensayo-convivencia.*--imagen' &&
+      contiene_texto "$imagen" 'docker push'
+  }
+  comprueba "R29: construye la imagen, corre el ensayo y publica en GHCR" \
+    r29_build
+  r29_etiqueta() {
+    contiene_texto "$imagen" 'ghcr\.io/' &&
+      contiene_texto "$imagen" 'sha-\$TRACKER_VERSION'
+  }
+  comprueba "R29: etiqueta sha-<commit> en ghcr.io con el repo en minúsculas" \
+    r29_etiqueta
+  r29_login() {
+    contiene_texto "$imagen" 'docker login ghcr\.io --username "\$USUARIO" --password-stdin' &&
+      contiene_texto "$imagen" 'GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}'
+  }
+  comprueba "R29: el login usa GITHUB_TOKEN por stdin, no en la línea" \
+    r29_login
+fi
+
+if [ "$fallas" -gt 0 ]; then
+  printf 'prueba-imagen: %s comprobación(es) fallaron\n' "$fallas" >&2
+  exit 1
+fi
+printf 'prueba-imagen: todo bien\n'

@@ -1,0 +1,27 @@
+# Contexto de construcción de la imagen (R2): lista blanca. Solo entra lo que
+# se readmite abajo; afuera quedan legacy/, .git/, docs/, progress/ y todo
+# archivo de entorno, además de lo que excluye cada sección.
+*
+!api/
+!api/**
+api/target/
+!web/
+!web/**
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+**/node_modules/
+**/.npmrc
+**/.netrc
+**/.git/
+!db/migrations/
+!db/migrations/**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.nvmrc
+.env*
+**/.env*
+**/*.pem
+**/*.key
