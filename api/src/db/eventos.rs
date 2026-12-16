@@ -2,6 +2,9 @@
 //! de la misma transacción que la mutación y su recibo de idempotencia.
 
 use serde_json::Value;
+use sqlx::Arguments;
+use sqlx::error::BoxDynError;
+use sqlx::postgres::PgArguments;
 
 use crate::db::sesion::TransaccionDeUsuario;
 
@@ -48,23 +51,9 @@ fn contiene_datos_reservados(valor: &Value) -> bool {
     }
 }
 
-/// El llamador ya confirmó la fase y bloqueó el viaje. Un error, incluida
-/// la ausencia del viaje o del actor, obliga al llamador a descartar la tx.
-pub async fn registrar(
-    tx: &mut TransaccionDeUsuario,
-    operacion: &str,
-    evento: &Evento,
-) -> Result<i64, sqlx::Error> {
-    if evento.antes.as_ref().is_some_and(contiene_datos_reservados)
-        || evento
-            .despues
-            .as_ref()
-            .is_some_and(contiene_datos_reservados)
-    {
-        return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
-    }
-
-    sqlx::query_scalar(
+/// El `INSERT` de un evento de un viaje, con los datos del propio viaje.
+macro_rules! insertar_evento {
+    () => {
         "INSERT INTO bitacora_eventos
             (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id,
              cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo)
@@ -73,20 +62,65 @@ pub async fn registrar(
            FROM viajes v
            JOIN usuarios u ON u.id = tracker_usuario_actual()
           WHERE v.id = $5 AND (tracker_es_monitoreo()
-                OR v.cliente_id = ANY(tracker_clientes_del_usuario()))
-         RETURNING id",
+                OR v.cliente_id = ANY(tracker_clientes_del_usuario()))"
+    };
+}
+
+fn argumentos(operacion: &str, evento: &Evento) -> Result<PgArguments, sqlx::Error> {
+    if [&evento.antes, &evento.despues]
+        .into_iter()
+        .flatten()
+        .any(contiene_datos_reservados)
+    {
+        return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
+    }
+    let mut argumentos = PgArguments::default();
+    let mut agregar = || -> Result<(), BoxDynError> {
+        argumentos.add(operacion)?;
+        argumentos.add(&evento.accion)?;
+        argumentos.add(&evento.entidad)?;
+        argumentos.add(evento.entidad_id)?;
+        argumentos.add(evento.viaje_id)?;
+        argumentos.add(evento.tramo_numero)?;
+        argumentos.add(evento.antes.as_ref().map(Value::to_string))?;
+        argumentos.add(evento.despues.as_ref().map(Value::to_string))?;
+        argumentos.add(&evento.motivo)
+    };
+    agregar().map_err(sqlx::Error::Encode)?;
+    Ok(argumentos)
+}
+
+/// El llamador ya confirmó la fase y bloqueó el viaje. Un error, incluida
+/// la ausencia del viaje o del actor, obliga al llamador a descartar la tx.
+pub async fn registrar(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &Evento,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar_with(
+        concat!(insertar_evento!(), " RETURNING id"),
+        argumentos(operacion, evento)?,
     )
-    .bind(operacion)
-    .bind(&evento.accion)
-    .bind(&evento.entidad)
-    .bind(evento.entidad_id)
-    .bind(evento.viaje_id)
-    .bind(evento.tramo_numero)
-    .bind(evento.antes.as_ref().map(Value::to_string))
-    .bind(evento.despues.as_ref().map(Value::to_string))
-    .bind(&evento.motivo)
     .fetch_one(tx.conexion())
     .await
+}
+
+/// Como `registrar`, para un `cliente_editor` (migracion-portal-cliente, R7):
+/// sin `RETURNING`, porque escribe eventos pero no los lee.
+pub async fn registrar_del_editor(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &Evento,
+) -> Result<(), sqlx::Error> {
+    let filas = sqlx::query_with(insertar_evento!(), argumentos(operacion, evento)?)
+        .execute(tx.conexion())
+        .await?
+        .rows_affected();
+    if filas == 1 {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
 }
 
 /// Un evento de los catálogos del cliente: unidad, operador, contacto o ruta

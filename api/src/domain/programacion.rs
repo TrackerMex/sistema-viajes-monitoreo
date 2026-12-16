@@ -9,7 +9,7 @@
 //! `api/tests/fixtures/programacion/casos.json`.
 
 use crate::domain::fechas::Fecha;
-use crate::domain::horarios::{Instante, fecha_local_cdmx, inicio_del_dia_cdmx};
+use crate::domain::horarios::{Instante, TramoProgramado, fecha_local_cdmx, inicio_del_dia_cdmx};
 
 /// Tramos de un viaje, también contando los que se agregan (R11 y R23).
 pub const MAXIMO_DE_TRAMOS: usize = 20;
@@ -23,24 +23,36 @@ const REGRESO_ANTES: &str = "debe ser posterior a la descarga del tramo";
 const REGRESO_SIN_PEDIR: &str = "solo se captura si el tramo requiere regreso a origen";
 const FECHA_PASADA: &str = "no puede ser de un día anterior a hoy";
 
-/// Un horario y si su valor es nuevo: solo entonces se compara con hoy (R16).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Horario {
-    pub valor: Option<Instante>,
-    pub nuevo: bool,
+/// Lo que el cliente programa de un tramo, ya recortado: un texto vacío es
+/// `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DatosDeTramo {
+    pub ruta: Option<String>,
+    pub origen: Option<String>,
+    pub lugar_carga: Option<String>,
+    pub destino: Option<String>,
+    pub instrucciones: Option<String>,
+    pub salida_patio: Option<Instante>,
+    pub cita_carga: Option<Instante>,
+    pub salida_carga: Option<Instante>,
+    pub descarga: Option<Instante>,
+    pub requiere_regreso: bool,
+    pub regreso: Option<Instante>,
 }
 
-/// Lo que se revisa de un tramo tal como quedaría guardado.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TramoPorRevisar {
-    pub con_origen: bool,
-    pub con_destino: bool,
-    pub salida_patio: Horario,
-    pub cita_carga: Horario,
-    pub salida_carga: Horario,
-    pub descarga: Horario,
-    pub requiere_regreso: bool,
-    pub regreso: Horario,
+impl DatosDeTramo {
+    /// Para la ocupación y las fechas del viaje.
+    pub fn programado(&self, numero: i64, cancelado: bool) -> TramoProgramado {
+        TramoProgramado {
+            numero,
+            cancelado,
+            salida_patio: self.salida_patio,
+            cita_carga: self.cita_carga,
+            salida_carga: self.salida_carga,
+            descarga: self.descarga,
+            regreso: self.regreso,
+        }
+    }
 }
 
 /// El primer campo del tramo que no cumple y su regla.
@@ -54,30 +66,32 @@ fn falla(campo: &'static str, regla: &'static str) -> Result<(), Falla> {
     Err(Falla { campo, regla })
 }
 
-/// R12–R16 para un tramo nuevo o que cambia. `anterior` es la descarga del
-/// tramo vigente anterior ([`limite_anterior`]) y `hoy`, la fecha en Ciudad
-/// de México.
+/// R12–R16 para un tramo nuevo, o para uno que cambia respecto de `guardado`:
+/// entonces solo los horarios con otro valor se comparan con hoy. `anterior`
+/// es la descarga del tramo vigente anterior ([`limite_anterior`]) y `hoy`, la
+/// fecha en Ciudad de México.
 pub fn revisar_tramo(
-    tramo: &TramoPorRevisar,
+    tramo: &DatosDeTramo,
+    guardado: Option<&DatosDeTramo>,
     anterior: Option<Instante>,
     hoy: Fecha,
 ) -> Result<(), Falla> {
-    if !tramo.con_origen {
+    if tramo.origen.is_none() {
         return falla("origen", OBLIGATORIO);
     }
-    if !tramo.con_destino {
+    if tramo.destino.is_none() {
         return falla("destino", OBLIGATORIO);
     }
-    let Some(salida) = tramo.salida_patio.valor else {
+    let Some(salida) = tramo.salida_patio else {
         return falla("salida_patio", OBLIGATORIO);
     };
-    let Some(cita) = tramo.cita_carga.valor else {
+    let Some(cita) = tramo.cita_carga else {
         return falla("cita_carga", OBLIGATORIO);
     };
-    let Some(salida_carga) = tramo.salida_carga.valor else {
+    let Some(salida_carga) = tramo.salida_carga else {
         return falla("salida_carga", OBLIGATORIO);
     };
-    let Some(descarga) = tramo.descarga.valor else {
+    let Some(descarga) = tramo.descarga else {
         return falla("descarga_programada", OBLIGATORIO);
     };
     if cita <= salida {
@@ -90,7 +104,7 @@ pub fn revisar_tramo(
         return falla("descarga_programada", DESCARGA_ANTES);
     }
     revisar_enlace(Some(salida), anterior)?;
-    if let Some(regreso) = tramo.regreso.valor {
+    if let Some(regreso) = tramo.regreso {
         if !tramo.requiere_regreso {
             return falla("regreso_origen_programado", REGRESO_SIN_PEDIR);
         }
@@ -98,19 +112,34 @@ pub fn revisar_tramo(
             return falla("regreso_origen_programado", REGRESO_ANTES);
         }
     }
-    for (campo, horario) in [
-        ("salida_patio", tramo.salida_patio),
-        ("cita_carga", tramo.cita_carga),
-        ("salida_carga", tramo.salida_carga),
-        ("descarga_programada", tramo.descarga),
-        ("regreso_origen_programado", tramo.regreso),
+    let previo = |horario: fn(&DatosDeTramo) -> Option<Instante>| guardado.and_then(horario);
+    for (campo, horario, previo) in [
+        (
+            "salida_patio",
+            tramo.salida_patio,
+            previo(|t| t.salida_patio),
+        ),
+        ("cita_carga", tramo.cita_carga, previo(|t| t.cita_carga)),
+        (
+            "salida_carga",
+            tramo.salida_carga,
+            previo(|t| t.salida_carga),
+        ),
+        (
+            "descarga_programada",
+            tramo.descarga,
+            previo(|t| t.descarga),
+        ),
+        (
+            "regreso_origen_programado",
+            tramo.regreso,
+            previo(|t| t.regreso),
+        ),
     ] {
-        let pasada = horario.nuevo
-            && horario
-                .valor
-                .and_then(fecha_local_cdmx)
-                .is_some_and(|fecha| fecha < hoy);
-        if pasada {
+        let fecha = horario
+            .filter(|_| horario != previo)
+            .and_then(fecha_local_cdmx);
+        if fecha.is_some_and(|fecha| fecha < hoy) {
             return falla(campo, FECHA_PASADA);
         }
     }
@@ -167,25 +196,18 @@ mod pruebas {
         Fecha::desde_texto(texto).unwrap()
     }
 
-    fn texto<'a>(tramo: &'a Value, campo: &str) -> Option<&'a str> {
-        tramo[campo].as_str().filter(|t| !t.trim().is_empty())
-    }
-
-    /// Un tramo del caso; `previo` es como está guardado, si se corrige.
-    fn tramo(valor: &Value, previo: Option<&Value>) -> TramoPorRevisar {
-        let horario = |campo: &str| {
-            let valor = texto(valor, campo).map(|t| segundos_de(t).unwrap());
-            let guardado = previo
-                .and_then(|p| texto(p, campo))
-                .map(|t| segundos_de(t).unwrap());
-            Horario {
-                valor,
-                nuevo: valor != guardado,
-            }
+    fn tramo(valor: &Value) -> DatosDeTramo {
+        let texto = |campo: &str| {
+            let texto = valor[campo].as_str().map(str::trim)?;
+            (!texto.is_empty()).then(|| texto.to_owned())
         };
-        TramoPorRevisar {
-            con_origen: texto(valor, "origen").is_some(),
-            con_destino: texto(valor, "destino").is_some(),
+        let horario = |campo: &str| texto(campo).map(|t| segundos_de(&t).unwrap());
+        DatosDeTramo {
+            ruta: None,
+            origen: texto("origen"),
+            lugar_carga: None,
+            destino: texto("destino"),
+            instrucciones: None,
             salida_patio: horario("salida_patio"),
             cita_carga: horario("cita_carga"),
             salida_carga: horario("salida_carga"),
@@ -210,18 +232,18 @@ mod pruebas {
             let mut anterior = None;
             let mut error = None;
             for (i, propuesto) in caso["tramos"].as_array().unwrap().iter().enumerate() {
-                let previo = guardados.and_then(|g| g.get(i));
-                let revisado = tramo(propuesto, previo);
-                let resultado = if previo == Some(propuesto) {
-                    revisar_enlace(revisado.salida_patio.valor, anterior)
+                let guardado = guardados.and_then(|g| g.get(i)).map(tramo);
+                let revisado = tramo(propuesto);
+                let resultado = if guardado.as_ref() == Some(&revisado) {
+                    revisar_enlace(revisado.salida_patio, anterior)
                 } else {
-                    revisar_tramo(&revisado, anterior, hoy)
+                    revisar_tramo(&revisado, guardado.as_ref(), anterior, hoy)
                 };
                 if let Err(falla) = resultado {
                     error = Some((format!("tramos[{}].{}", i + 1, falla.campo), falla.regla));
                     break;
                 }
-                anterior = revisado.descarga.valor;
+                anterior = revisado.descarga;
             }
             let esperado = caso["error"].as_object().map(|e| {
                 (
@@ -246,41 +268,37 @@ mod pruebas {
     fn r12_a_r16_se_informan_en_orden() {
         let hoy = fecha("2026-12-16");
         let ayer = segundos_de("2026-12-15T08:00:00-06:00").unwrap();
-        let horario = |valor| Horario {
-            valor: Some(valor),
-            nuevo: true,
-        };
         // Falta todo, fuera de orden, encadenado mal, regreso mal y pasado:
         // cada corrección deja ver la causa siguiente.
-        let mut t = TramoPorRevisar {
-            cita_carga: horario(ayer),
-            salida_carga: horario(ayer),
-            descarga: horario(ayer),
-            regreso: horario(ayer),
-            ..TramoPorRevisar::default()
+        let mut t = DatosDeTramo {
+            cita_carga: Some(ayer),
+            salida_carga: Some(ayer),
+            descarga: Some(ayer),
+            regreso: Some(ayer),
+            ..DatosDeTramo::default()
         };
-        let campo = |t: &TramoPorRevisar| {
-            revisar_tramo(t, Some(ayer), hoy)
+        let campo = |t: &DatosDeTramo| {
+            revisar_tramo(t, None, Some(ayer), hoy)
                 .err()
                 .map(|f| (f.campo, f.regla))
         };
         assert_eq!(campo(&t), Some(("origen", OBLIGATORIO)));
-        t.con_origen = true;
+        t.origen = Some("León".to_owned());
         assert_eq!(campo(&t), Some(("destino", OBLIGATORIO)));
-        t.con_destino = true;
+        t.destino = Some("Celaya".to_owned());
         assert_eq!(campo(&t), Some(("salida_patio", OBLIGATORIO)));
-        t.salida_patio = horario(ayer);
+        t.salida_patio = Some(ayer);
         assert_eq!(campo(&t), Some(("cita_carga", CITA_ANTES)));
-        t.cita_carga = horario(ayer + 1);
+        t.cita_carga = Some(ayer + 1);
         assert_eq!(campo(&t), Some(("salida_carga", SALIDA_CARGA_ANTES)));
-        t.salida_carga = horario(ayer + 2);
+        t.salida_carga = Some(ayer + 2);
         assert_eq!(campo(&t), Some(("descarga_programada", DESCARGA_ANTES)));
-        t.descarga = horario(ayer + 3);
+        t.descarga = Some(ayer + 3);
         assert_eq!(campo(&t), Some(("salida_patio", TRAMO_ANTERIOR)));
-        t.salida_patio = horario(ayer + 1);
-        t.cita_carga = horario(ayer + 2);
-        t.salida_carga = horario(ayer + 3);
-        t.descarga = horario(ayer + 4);
+        t.salida_patio = Some(ayer + 1);
+        t.cita_carga = Some(ayer + 2);
+        t.salida_carga = Some(ayer + 3);
+        t.descarga = Some(ayer + 4);
         assert_eq!(
             campo(&t),
             Some(("regreso_origen_programado", REGRESO_SIN_PEDIR))
@@ -290,7 +308,7 @@ mod pruebas {
             campo(&t),
             Some(("regreso_origen_programado", REGRESO_ANTES))
         );
-        t.regreso = horario(ayer + 5);
+        t.regreso = Some(ayer + 5);
         assert_eq!(campo(&t), Some(("salida_patio", FECHA_PASADA)));
     }
 
