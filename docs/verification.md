@@ -89,8 +89,26 @@ Las respuestas del PHP a sus lecturas están grabadas como fotografías en
   (`sin-filtro-cliente`, `regla-de-oro`, `sin-sesion`, `escala-privilegios`) no
   se porta tal cual: la prueba de ese caso espera la respuesta corregida, y la
   feature lo anota en su spec.
-- Las escrituras no tienen fotografías. Cada feature que porta una escritura
-  suma sus casos a `casos.json` y las graba con el mismo script y escenario.
+- Las escrituras de monitoreo usan los casos de `casos.json` y la misma
+  base sintética restaurada para cada caso. Se guardan en
+  `api/tests/fixtures/escrituras/` con el estado anterior y posterior.
+  Para repetir la comparación usa `bash scripts/grabar-fixtures --escrituras --verificar`.
+  Las pruebas de `api/tests/monitoreo_escrituras_php.rs` contrastan los efectos
+  con la API nueva. Las diferencias intencionales se explican en [API v2](api-v2.md).
+
+**Ensayo local de monitoreo (13).** Con la instancia sintética de
+[Monitoreo local](../README.md) en 5175, ejecuta en orden desde la raíz
+
+```bash
+for caso in monitoreo incidencias solicitudes papelera; do
+  pnpm --dir web exec node "local/verificar-$caso.mjs" || break
+done
+```
+
+Estos recorridos escriben en la copia temporal. Incluyen la recarga de nota y
+GPS, el ciclo de una incidencia, la solicitud del editor aplicada por
+administración y la restauración de un tramo. Usa una copia recién iniciada
+para que una solicitud anterior sin resolver no se confunda con la del ensayo.
 
 **Lectura de viajes (5).** `api/tests/comun/lectura.rs::escenario` importa las
 fotografías en una base por prueba y vincula los usuarios al JWKS simulado.
@@ -110,6 +128,14 @@ bash scripts/grabar-fixtures --solo '<ID>'    # solo un endpoint del inventario
 bash scripts/grabar-fixtures --verificar      # regraba aparte y compara: 0 si todo es igual
 cd api && cargo test --test legacy_grabacion -- --ignored   # R15, R20, R23 y R25
 ```
+
+Ejecuta la grabación de PHP por separado de la suite normal y de Playwright.
+R16 sustituye Docker por un doble y comprueba que el PHP queda inaccesible.
+Si ya hay una grabación escuchando en 8083 y 8084, el doble puede recibir
+una respuesta del PHP real de la prueba. Además, al crear o retirar la red
+de Docker, Chromium puede interrumpir la descarga de módulos locales con
+`ERR_NETWORK_CHANGED`. Espera al cierre de los contenedores de
+`compose.fixtures.yml` antes de repetir esos casos.
 
 Si cambia un PHP de `legacy/` o el escenario,
 `cargo test --test legacy_fotografias` nombra las fotografías con huellas viejas

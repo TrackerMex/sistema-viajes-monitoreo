@@ -24,6 +24,26 @@ pub const TABLAS_DE_INFRAESTRUCTURA: &[&str] =
 /// en la paridad de esquema ni en el catálogo del importador.
 pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
     (
+        "bitacora_eventos",
+        "historial inmutable por operación de la app nueva (0007)",
+    ),
+    (
+        "recibos_escritura",
+        "control de reintentos por actor de la app nueva (0007)",
+    ),
+    (
+        "cierres_de_tramo",
+        "primer cierre nativo para no duplicar usos de ruta (0008)",
+    ),
+    (
+        "estados_incidencia",
+        "estado y anulación nativos de cada incidencia (0009)",
+    ),
+    (
+        "papelera_operaciones",
+        "conjuntos y huellas para restauración nativa (0010)",
+    ),
+    (
         "capacidad_escritura",
         "fase local de convivencia (0006). No se importa del PHP",
     ),

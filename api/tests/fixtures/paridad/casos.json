@@ -1711,5 +1711,398 @@
       "archivo": "planificador/src/db.php",
       "clase": "biblioteca"
     }
+  ],
+  "escrituras": [
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=aplicar_solicitud_edicion",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "solicitud_id": 3,
+            "comentario_admin": "Autorizado"
+          },
+          "tablas": ["solicitudes_edicion_tramo", "despachos", "viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=cambiar_estado_solicitud_edicion",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "solicitud_id": 1,
+            "estado": "en_revision",
+            "comentario_admin": "Revisando"
+          },
+          "tablas": ["solicitudes_edicion_tramo"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=agregar_incidencia",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "tipo": "Demora",
+            "fecha": "2026-12-11 09:15:00",
+            "severidad": "media",
+            "notas": "Retén"
+          },
+          "tablas": ["viaje_incidencias"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=eliminar_incidencia",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "incidencia_id": 3
+          },
+          "tablas": ["viaje_incidencias"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=guardar_gps",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "gps_estado": [
+              {
+                "key": "desactivar_puerta",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "paro_motor",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "boton_panico",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "motor_puerta",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "camara",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "ubicacion_correcta",
+                "status": "ok",
+                "ok": true
+              }
+            ]
+          },
+          "tablas": ["viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=actualizar_tramo",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "operador_monitoreo": "GEO-05",
+            "salida_carga_real": "2026-12-11 09:10:00"
+          },
+          "tablas": ["viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/api/viajes.php?action=completar_tramo",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12
+          },
+          "tablas": ["viajes", "viaje_tramos", "tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/despachos/cambiar_estado_viaje.php",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "viaje_id": 5,
+            "estado": "cancelado"
+          },
+          "tablas": ["viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/despachos/reabrir_viaje.php",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "viaje_id": 10,
+            "tramo_ids": [20],
+            "motivo": "Corregir el horario de descarga"
+          },
+          "tablas": ["viajes", "viaje_tramos", "viaje_reaperturas"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/origen_destino/actualizar_origen_destino.php",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "folio": "LB-0202",
+            "unidad": "LB-201",
+            "fechaProgramada": "2026-12-11",
+            "origen": "Patio León",
+            "lugarCarga": "Silao",
+            "destino": "Celaya"
+          },
+          "tablas": ["despacho_origen_destino"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/seguimiento/actualizar_fecha_programada.php",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "folio": "LB-0202",
+            "unidad": "LB-201",
+            "fechaProgramadaActual": "2026-12-11",
+            "fechaProgramadaNueva": "2026-12-13"
+          },
+          "tablas": ["seguimiento_despacho"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/seguimiento/guardar_seguimiento.php",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "folio": "LB-0202",
+            "unidad": "LB-201",
+            "fechaProgramada": "2026-12-11",
+            "despachoId": 12,
+            "clienteId": 2,
+            "unidadId": 3,
+            "tramoNumero": 1,
+            "operadorMonitoreoId": "GEO-05"
+          },
+          "tablas": ["seguimiento_despacho", "seguimiento_incidencias"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/viajes.php?action=crear_solicitud_edicion",
+      "casos": [
+        {
+          "caso": "editor-un-cliente",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "despacho_id": 14,
+            "motivo": "Cambió el patio de destino",
+            "cambios": {
+              "destino": "Patio nuevo"
+            }
+          },
+          "tablas": ["solicitudes_edicion_tramo"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_despacho",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "despacho_id": 12,
+            "motivo": "Captura duplicada por error"
+          },
+          "tablas": ["despachos", "viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_registro",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "cliente_id": 2,
+            "unidad_id": 3,
+            "folio": "LB-0202",
+            "motivo": "Captura duplicada por error"
+          },
+          "tablas": ["despachos", "viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=actualizar_tramo",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "operador_monitoreo": "GEO-05",
+            "salida_carga_real": "2026-12-11 09:10:00"
+          },
+          "tablas": ["viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=completar_tramo",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12
+          },
+          "tablas": ["viajes", "viaje_tramos", "tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=guardar_gps",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "gps_estado": [
+              {
+                "key": "desactivar_puerta",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "paro_motor",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "boton_panico",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "motor_puerta",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "camara",
+                "status": "ok",
+                "ok": true
+              },
+              {
+                "key": "ubicacion_correcta",
+                "status": "ok",
+                "ok": true
+              }
+            ]
+          },
+          "tablas": ["viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/viajes.php?action=agregar_incidencia",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12,
+            "tipo": "Demora",
+            "fecha": "2026-12-11 09:15:00",
+            "severidad": "media",
+            "notas": "Retén"
+          },
+          "tablas": ["viaje_incidencias"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_incidencia",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "incidencia_id": 3
+          },
+          "tablas": ["viaje_incidencias"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_tramo",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "tramo_id": 12
+          },
+          "tablas": ["viajes", "viaje_tramos"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_viaje",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "viaje_id": 5
+          },
+          "tablas": ["viajes", "viaje_tramos"]
+        }
+      ]
+    }
   ]
 }

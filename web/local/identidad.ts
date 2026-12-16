@@ -4,8 +4,6 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
-const host = "127.0.0.1:5174";
-const origen = "http://" + host;
 const jwks = "/.well-known/jwks.json";
 const emitir = "/__local/token";
 
@@ -13,7 +11,7 @@ function codificar(valor: object) {
   return Buffer.from(JSON.stringify(valor)).toString("base64url");
 }
 
-function crearEmisor() {
+function crearEmisor(origen: string) {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const kid = randomUUID();
   const cabecera = codificar({ alg: "RS256", typ: "JWT", kid });
@@ -66,13 +64,15 @@ async function leerPerfil(req: IncomingMessage) {
   }
 }
 
-export function identidadLocal(): Plugin {
+export function identidadLocal(puerto: 5174 | 5175 = 5174): Plugin {
+  const host = "127.0.0.1:" + puerto;
+  const origen = "http://" + host;
   return {
     name: "tracker-identidad-local",
     apply: "serve",
     enforce: "pre",
     configureServer(servidor) {
-      const emisor = crearEmisor();
+      const emisor = crearEmisor(origen);
       servidor.middlewares.use(async (req, res, siguiente) => {
         if (req.url !== jwks && req.url !== emitir) return siguiente();
         if (req.headers.host !== host) return responder(res, 403, { error: "Host no permitido" });
@@ -86,10 +86,12 @@ export function identidadLocal(): Plugin {
         if (tipo !== "application/json") return responder(res, 415, { error: "Se requiere JSON" });
 
         const perfil = await leerPerfil(req).catch(() => undefined);
-        if (perfil !== "monitoreo" && perfil !== "cliente") {
-          return responder(res, 400, { error: "Perfil inválido" });
-        }
-        const usuario = perfil === "monitoreo" ? "user_escenario2" : "user_escenario4";
+        let usuario: string;
+        if (perfil === "monitoreo") usuario = "user_escenario2";
+        else if (perfil === "cliente") usuario = "user_escenario4";
+        else if (puerto === 5175 && perfil === "administracion") usuario = "user_escenario1";
+        else if (puerto === 5175 && perfil === "edicion") usuario = "user_escenario5";
+        else return responder(res, 400, { error: "Perfil inválido" });
         responder(res, 200, { token: emisor.firmar(usuario) });
       });
     },

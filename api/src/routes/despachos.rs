@@ -45,6 +45,8 @@ pub struct Despacho {
     pub descarga_programada: Option<String>,
     /// Correos de sus lectores, ordenados. Un rol cliente solo ve el suyo.
     pub lectores: Vec<String>,
+    #[serde(flatten)]
+    pub edicion: Option<crate::casos::solicitudes::EdicionDisponible>,
 }
 
 impl From<FilaDespacho> for Despacho {
@@ -72,6 +74,7 @@ impl From<FilaDespacho> for Despacho {
             salida_carga_programada: d.salida_carga_programada,
             descarga_programada: d.descarga_programada,
             lectores: d.lectores,
+            edicion: None,
         }
     }
 }
@@ -142,11 +145,22 @@ pub async fn listar(
         lector: p.texto("lector"),
         paginacion: p.paginacion(),
     };
-    let (despachos, total) = listar_despachos(&estado.pool, &usuario, &peticion)
-        .await
-        .map_err(|error| AppError::de_la_base(&error))?;
+    let (despachos, total, edicion) =
+        listar_despachos(&estado.pool, &usuario, &peticion, estado.reloj.ahora())
+            .await
+            .map_err(|error| AppError::de_la_base(&error))?;
     Ok(Json(ListadoDeDespachos {
-        despachos: despachos.into_iter().map(Despacho::from).collect(),
+        despachos: despachos
+            .into_iter()
+            .map(|d| {
+                let mut dto = Despacho::from(d);
+                dto.edicion = edicion
+                    .iter()
+                    .find(|e| e.id == dto.id)
+                    .map(crate::casos::solicitudes::disponibilidad);
+                dto
+            })
+            .collect(),
         total,
         pagina: peticion.paginacion.pagina,
         limite: peticion.paginacion.limite,

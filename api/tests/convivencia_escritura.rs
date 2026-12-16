@@ -175,7 +175,7 @@ async fn r12_sesion_rol_fase_json_y_relectura_antes_de_escribir(pool: PgPool) {
     // Tanto una lectura sin fila como una consulta fallida cierran la guarda.
     for sql in [
         "DELETE FROM capacidad_escritura",
-        "DROP TABLE capacidad_escritura",
+        "ALTER TABLE capacidad_escritura RENAME TO capacidad_no_disponible",
     ] {
         pool.execute(sql).await.unwrap();
         let (trazas, guarda) = capturar_trazas();

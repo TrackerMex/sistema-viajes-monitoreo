@@ -10,7 +10,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { crearRouter } from "../../router";
-import { CLAVE_FASE, ProveedorDeApi } from "../api/fase";
+import { bloquearEscritura, CLAVE_FASE, ProveedorDeApi } from "../api/fase";
 import { leerNonce } from "../csp";
 import { crearClienteApi } from "./api";
 import { aparienciaDeClerk } from "./apariencia";
@@ -105,7 +105,8 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
           });
         },
         alResponderSoloLectura: () => {
-          void queryClient.invalidateQueries({ queryKey: CLAVE_FASE });
+          if (anterior.current !== idSesion || cerrada) return;
+          bloquearEscritura(queryClient);
         },
       }),
       cerrarSesion: () => cerrar(),

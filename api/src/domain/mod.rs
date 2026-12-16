@@ -2,7 +2,10 @@
 //! reglas). Sin `sqlx`, `axum` ni `tokio`: se prueban sin base de datos.
 
 pub mod ciclo;
+pub mod estados;
 pub mod fechas;
+pub mod horarios;
+pub mod incidencias;
 pub mod paginacion;
 pub mod refresco;
 pub mod roles;

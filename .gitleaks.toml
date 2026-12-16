@@ -56,6 +56,18 @@ regexTarget = "match"
 regexes = ['''^informe_auth\.php": "[0-9a-f]{64}"$''']
 
 [[allowlists]]
+description = "Huella verificada del archivo informe_auth.php en las tres fotografías de escritura de Bitácora"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^api/tests/fixtures/escrituras/bitacora/src/(origen_destino/actualizar_origen_destino|seguimiento/(guardar_seguimiento|actualizar_fecha_programada))/POST/admin\.json$''',
+]
+regexTarget = "match"
+regexes = [
+  '''^informe_auth\.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"$''',
+]
+
+[[allowlists]]
 description = "URL inventada de la prueba de R16 de migracion-inventario-legacy (commit b7e1d5b): host de ejemplo, usuario y clave de mentira"
 targetRules = ["credencial-en-url-de-base"]
 condition = "AND"

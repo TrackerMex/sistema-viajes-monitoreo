@@ -25,7 +25,8 @@ pub async fn listar_despachos(
     pool: &PgPool,
     usuario: &Usuario,
     peticion: &PeticionDeDespachos<'_>,
-) -> Result<(Vec<FilaDespacho>, i64), sqlx::Error> {
+    ahora: std::time::SystemTime,
+) -> Result<(Vec<FilaDespacho>, i64, Vec<db::solicitudes::Destino>), sqlx::Error> {
     let filtros = FiltrosDeDespachos {
         clientes: FiltroDeCliente::para(usuario, peticion.clientes),
         desde: peticion.desde,
@@ -37,6 +38,12 @@ pub async fn listar_despachos(
     let despachos =
         db::despachos::pagina(&mut tx, &filtros, solo_el_lector, peticion.paginacion).await?;
     let total = db::despachos::total(&mut tx, &filtros).await?;
+    let edicion = if usuario.rol == crate::domain::roles::Rol::ClienteEditor {
+        let ids: Vec<_> = despachos.iter().map(|d| d.id).collect();
+        db::solicitudes::destinos(&mut tx, usuario, &ids, db::formato::segundos(ahora)).await?
+    } else {
+        Vec::new()
+    };
     tx.commit().await?;
-    Ok((despachos, total))
+    Ok((despachos, total, edicion))
 }

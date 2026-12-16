@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { estadoViaje } from "../dominio/estados";
-import { antiguedad, hora } from "../dominio/fechas";
-import { rutaDeTramo, tramoEnCurso, type Viaje } from "../dominio/viajes";
+import { antiguedad, formatearFechaHora, hora } from "../dominio/fechas";
+import { rutaDeTramo, tramoEnCurso, type Tramo, type Viaje } from "../dominio/viajes";
 import { Avatar } from "./Avatar";
 import { ChipEstado } from "./ChipEstado";
 import { Dialogo } from "./Dialogo";
@@ -38,6 +38,23 @@ function FichaUnidad({ viaje }: { viaje: Viaje }) {
   );
 }
 
+function validacionManual(tramo: Tramo | undefined, ahora: Date) {
+  const fecha = tramo?.gps_timestamp;
+  const estado = tramo?.gps_estado?.trim();
+  if (!fecha && !estado) return "Sin validación GPS";
+
+  const edad = antiguedad(fecha, ahora);
+  const momento =
+    fecha && Number.isFinite(Date.parse(fecha))
+      ? formatearFechaHora(fecha) + (edad ? " (" + edad + ")" : "")
+      : "sin hora registrada";
+
+  // El PHP también guardaba texto libre. Las listas y mapas se leen en el formulario.
+  const textoAnterior =
+    estado && !estado.startsWith("[") && !estado.startsWith("{") ? " · " + estado : "";
+  return "Última validación manual de GPS " + momento + textoAnterior;
+}
+
 export function TarjetaViajeDestacado({
   viaje,
   ahora,
@@ -54,7 +71,6 @@ export function TarjetaViajeDestacado({
   const numeracionContinua = visibles.every((t, i) => t.tramo_numero === i + 1);
   const cantidad = total === 1 ? "1 tramo visible" : total + " tramos visibles";
   const estado = estadoViaje(viaje, tramo, ahora);
-  const edad = antiguedad(tramo?.gps_timestamp, ahora);
   return (
     <Tarjeta aria-label="Viaje destacado" className="wrap-break-word">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -94,12 +110,12 @@ export function TarjetaViajeDestacado({
           <Avatar nombre={viaje.operador ?? ""} decorativo />
           <span className="min-w-0">{viaje.operador || "Sin operador asignado"}</span>
         </div>
-        <div className="flex min-w-0 items-center gap-2 rounded-chip bg-fondo p-2 text-cuerpo-chico text-neutro shadow-flotante">
-          <WifiOff aria-hidden="true" className="size-4 shrink-0" />
-          <span className="min-w-0">
-            Sin GPS{tramo?.gps_estado && " · " + tramo.gps_estado}
-            {edad && " · Última validación " + edad}
+        <div className="flex min-w-0 flex-col gap-1 text-cuerpo-chico text-neutro sm:items-end">
+          <span className="flex w-fit items-center gap-2 rounded-chip bg-fondo p-2 shadow-flotante">
+            <WifiOff aria-hidden="true" className="size-4 shrink-0" />
+            Sin GPS
           </span>
+          <span className="wrap-anywhere">{validacionManual(tramo, ahora)}</span>
         </div>
       </div>
       <FichaUnidad viaje={viaje} />

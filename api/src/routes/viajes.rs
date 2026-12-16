@@ -11,7 +11,8 @@ use crate::casos::viajes::listar_viajes::{ListaDeViajes, listar_viajes};
 use crate::casos::viajes::obtener_viaje::obtener_viaje;
 use crate::casos::viajes::{TramoLeido, ViajeLeido};
 use crate::clerk::verificador::SesionClerk;
-use crate::db::viajes::{FacetaUnidad, FilaIncidencia, Resumen};
+use crate::db::viajes::{FacetaUnidad, FilaEvento, FilaIncidencia, Resumen};
+use crate::domain::paginacion::Paginacion;
 use crate::domain::viajes::{
     ConsultaDeViajes, EstadoViaje, FiltrosDeViajes, OrdenViajes, RUTA_FRECUENTE_MIN_USOS,
     ve_campos_internos,
@@ -73,6 +74,14 @@ pub enum OrdenDeViajes {
 /// Una incidencia de un tramo (R12).
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Incidencia {
+    #[schema(value_type = super::incidencias::EstadoIncidencia)]
+    pub estado: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub importada: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub id: Option<i64>,
@@ -100,6 +109,9 @@ impl Incidencia {
     /// Con los campos internos solo si `internos` (E3).
     fn para(fila: FilaIncidencia, internos: bool) -> Self {
         Self {
+            estado: fila.estado,
+            importada: internos.then_some(fila.importada),
+            version: internos.then_some(fila.version),
             id: internos.then_some(fila.id),
             tramo_id: internos.then_some(fila.tramo_id),
             tipo: fila.tipo,
@@ -373,7 +385,64 @@ pub struct ListadoDeViajes {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DetalleDeViaje {
     /// Con `tramos` siempre: todos los que están fuera de la papelera.
+    pub viaje: ViajeDetallado,
+}
+
+/// Las ampliaciones de monitoreo se omiten para ambos roles de cliente.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ViajeDetallado {
+    #[serde(flatten)]
     pub viaje: Viaje,
+    /// Versión opaca para If-Match. Solo monitoreo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, pattern = "^[0-9a-f]{64}$")]
+    pub version: Option<String>,
+    /// Bitácora del viaje. Solo monitoreo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = PaginaDeEventos)]
+    pub eventos: Option<PaginaDeEventos>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PaginaDeEventos {
+    pub pagina: i64,
+    pub limite: i64,
+    pub total: i64,
+    pub eventos: Vec<EventoViaje>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EventoViaje {
+    pub id: i64,
+    #[schema(format = DateTime)]
+    pub instante: String,
+    pub actor_nombre: String,
+    pub accion: String,
+    pub entidad: String,
+    pub tramo_numero: Option<i32>,
+    #[schema(value_type = Option<Object>)]
+    pub antes: Option<serde_json::Value>,
+    #[schema(value_type = Option<Object>)]
+    pub despues: Option<serde_json::Value>,
+    pub motivo: Option<String>,
+    pub regla_proponente: Option<String>,
+}
+
+impl From<FilaEvento> for EventoViaje {
+    fn from(fila: FilaEvento) -> Self {
+        Self {
+            id: fila.id,
+            instante: fila.instante,
+            actor_nombre: fila.actor_nombre,
+            accion: fila.accion,
+            entidad: fila.entidad,
+            tramo_numero: fila.tramo_numero,
+            antes: fila.antes,
+            despues: fila.despues,
+            motivo: fila.motivo,
+            regla_proponente: fila.regla_proponente,
+        }
+    }
 }
 
 // ── Parámetros ──────────────────────────────────────────────────────────
@@ -548,12 +617,28 @@ fn id_de_la_ruta(texto: &str) -> Option<i64> {
     texto.parse::<i64>().ok().filter(|id| *id >= 1)
 }
 
+fn pagina_de_eventos(cruda: Option<&str>) -> Result<Paginacion, AppError> {
+    let parametros = parametros::leer(
+        cruda,
+        &[("pagina_eventos", PAGINA.1), ("limite_eventos", LIMITE.1)],
+    )?;
+    let base = Paginacion::default();
+    Ok(Paginacion {
+        pagina: parametros.id("pagina_eventos").unwrap_or(base.pagina),
+        limite: parametros.id("limite_eventos").unwrap_or(base.limite),
+    })
+}
+
 /// `GET /api/v2/viajes/{id}`: un viaje con todos sus tramos (R13).
 #[utoipa::path(
     get,
     path = "/api/v2/viajes/{id}",
     tag = "viajes",
-    params(("id" = String, Path, description = "Id del viaje (entero de 1 a 9223372036854775807)")),
+    params(
+        ("id" = String, Path, description = "Id del viaje (entero de 1 a 9223372036854775807)"),
+        ("pagina_eventos" = Option<i64>, Query, minimum = 1, maximum = 10000, description = "Página de la bitácora. Solo monitoreo. Por omisión 1."),
+        ("limite_eventos" = Option<i64>, Query, minimum = 1, maximum = 500, description = "Eventos por página. Solo monitoreo. Por omisión 50."),
+    ),
     responses(
         (status = 200, description = "El viaje", body = DetalleDeViaje),
         (status = 404, description = "`no_encontrado`: no existe, está en la papelera, no es \
@@ -567,24 +652,63 @@ pub async fn obtener(
     RawQuery(cruda): RawQuery,
     ruta: Result<Path<String>, PathRejection>,
 ) -> Result<Json<DetalleDeViaje>, AppError> {
-    parametros::leer(cruda.as_deref(), &[])?;
+    let pagina = pagina_de_eventos(cruda.as_deref())?;
     let id = ruta
         .ok()
         .and_then(|Path(id)| id_de_la_ruta(&id))
         .ok_or(AppError::NoEncontrado)?;
     let usuario = usuario_de_la_sesion(&estado, sesion).await?;
-    let viaje = obtener_viaje(&estado.pool, &usuario, id, estado.reloj.ahora())
+    let detalle = obtener_viaje(&estado.pool, &usuario, id, estado.reloj.ahora(), pagina)
         .await
         .map_err(|error| AppError::de_la_base(&error))?
         .ok_or(AppError::NoEncontrado)?;
+    let (version, eventos) = match detalle.monitoreo {
+        Some(datos) => (
+            Some(datos.version),
+            Some(PaginaDeEventos {
+                pagina: pagina.pagina,
+                limite: pagina.limite,
+                total: datos.total,
+                eventos: datos.eventos.into_iter().map(EventoViaje::from).collect(),
+            }),
+        ),
+        None => (None, None),
+    };
     Ok(Json(DetalleDeViaje {
-        viaje: Viaje::para(viaje, ve_campos_internos(usuario.rol)),
+        viaje: ViajeDetallado {
+            viaje: Viaje::para(detalle.viaje, ve_campos_internos(usuario.rol)),
+            version,
+            eventos,
+        },
     }))
 }
 
 #[cfg(test)]
 mod pruebas {
-    use super::id_de_la_ruta;
+    use super::{id_de_la_ruta, pagina_de_eventos};
+    use crate::domain::paginacion::Paginacion;
+
+    #[test]
+    fn r9_paginacion_de_eventos_independiente_y_estricta() {
+        assert_eq!(pagina_de_eventos(None), Ok(Paginacion::default()));
+        assert_eq!(
+            pagina_de_eventos(Some("pagina_eventos=2&limite_eventos=7")),
+            Ok(Paginacion {
+                pagina: 2,
+                limite: 7
+            })
+        );
+        for cruda in [
+            "pagina_eventos=0",
+            "pagina_eventos=10001",
+            "limite_eventos=",
+            "limite_eventos=501",
+            "pagina_eventos=1&pagina_eventos=2",
+            "pagina=1",
+        ] {
+            assert!(pagina_de_eventos(Some(cruda)).is_err(), "{cruda}");
+        }
+    }
 
     #[test]
     fn r13_un_id_de_la_ruta_invalido_no_nombra_un_viaje() {

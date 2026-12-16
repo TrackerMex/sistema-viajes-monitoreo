@@ -20,6 +20,17 @@ use crate::routes::respuestas::ErroresDeLectura;
 /// Una incidencia del seguimiento legacy.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct IncidenciaDeSeguimiento {
+    #[schema(value_type = super::incidencias::EstadoIncidencia)]
+    pub estado: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub importada: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub id: Option<i64>,
     pub tipo: String,
     pub severidad: Option<String>,
     #[schema(format = DateTime)]
@@ -32,6 +43,10 @@ pub struct IncidenciaDeSeguimiento {
 impl IncidenciaDeSeguimiento {
     fn para(i: FilaIncidenciaDeSeguimiento, internos: bool) -> Self {
         Self {
+            estado: i.estado,
+            importada: internos.then_some(i.importada),
+            version: internos.then_some(i.version),
+            id: internos.then_some(i.id),
             tipo: i.tipo,
             severidad: i.severidad,
             fecha: i.fecha,

@@ -50,6 +50,7 @@ function tramo(numero: number, viaje: number): Tramo {
     incidencias: [
       {
         tipo: "Aviso " + numero,
+        estado: "abierta",
         severidad: "alta",
         fecha: tiempo,
         notas: "Nota privada",

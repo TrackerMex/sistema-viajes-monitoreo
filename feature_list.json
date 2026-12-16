@@ -217,7 +217,7 @@
   {
     "id": 13,
     "name": "migracion-escritura-monitoreo",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P2",
     "description": "Fase 3. Seguimiento (reales), cambio de estado, reapertura, incidencias, GPS, papelera y solicitudes de edición de tramo, con bitacora_eventos.",
     "acceptance_criteria": [

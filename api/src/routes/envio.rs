@@ -1,0 +1,205 @@
+//! Validaciones comunes a las escrituras con versión e idempotencia.
+
+use crate::{error::AppError, routes::AppState};
+use axum::{
+    body::to_bytes,
+    extract::{FromRequest, Request},
+    http::{HeaderMap, header},
+};
+use serde::{
+    Deserialize, Deserializer,
+    de::{self, MapAccess, SeqAccess, Visitor},
+};
+use serde_json::Value;
+use std::fmt;
+
+pub struct Envio {
+    pub clave: String,
+    pub version: String,
+    pub cuerpo: Value,
+}
+
+impl FromRequest<AppState> for Envio {
+    type Rejection = AppError;
+    async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
+        if req.uri().query().is_some() {
+            return Err(AppError::datos("URL", "no admite parámetros"));
+        }
+        let h = req.headers();
+        if h.get_all(header::CONTENT_TYPE).iter().count() != 1
+            || !h
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.split(';').next())
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
+        {
+            return Err(AppError::TipoNoAdmitido);
+        }
+        let es_propuesta = req
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .is_some_and(|p| p.as_str() == "/api/v2/despachos/{id}/solicitudes-edicion");
+        let campos = cabeceras(h);
+        // La aplicación puede aceptar la propuesta sin comentario. El destino
+        // se decide con la ruta registrada en Axum, no con un sufijo de la URL.
+        let admite_vacio = req
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .is_some_and(|p| p.as_str() == "/api/v2/solicitudes-edicion/{id}/aplicaciones");
+        let datos = to_bytes(req.into_body(), 65536)
+            .await
+            .map_err(|_| AppError::CuerpoGrande)?;
+        let cuerpo = leer_json(&datos, admite_vacio)?;
+        if es_propuesta && crate::casos::solicitudes::incluye_monitoreo(&cuerpo) {
+            return Err(AppError::SinPermiso);
+        }
+        let (clave, version) = campos?;
+        Ok(Self {
+            clave,
+            version,
+            cuerpo,
+        })
+    }
+}
+
+fn cabeceras(h: &HeaderMap) -> Result<(String, String), AppError> {
+    let unica = |nombre: &'static str| {
+        let mut valores = h.get_all(nombre).iter();
+        let valor = valores.next().and_then(|v| v.to_str().ok());
+        valor
+            .filter(|_| valores.next().is_none())
+            .ok_or_else(|| AppError::datos(nombre, "se requiere una sola cabecera"))
+    };
+    let clave = unica("idempotency-key")?;
+    if clave.len() != 36
+        || !clave.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+    {
+        return Err(AppError::datos("Idempotency-Key", "debe ser un UUID"));
+    }
+    let version = unica("if-match")?
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .filter(|s| {
+            !s.is_empty()
+                && s.len() <= 128
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        })
+        .ok_or_else(|| AppError::datos("If-Match", "se requiere una versión entre comillas"))?;
+    Ok((clave.to_ascii_lowercase(), version.to_owned()))
+}
+
+// Un Value estándar descartaría en silencio las claves repetidas, incluso
+// dentro de gps_estado. Normalizar desde el borde también estabiliza la huella.
+struct Campo(Value);
+struct Lector;
+impl<'de> Deserialize<'de> for Campo {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(Lector)
+    }
+}
+impl<'de> Visitor<'de> for Lector {
+    type Value = Campo;
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("un campo de escritura")
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+        let mut m = serde_json::Map::new();
+        while let Some(k) = a.next_key::<String>()? {
+            if m.contains_key(&k) {
+                return Err(de::Error::custom("clave repetida"));
+            }
+            m.insert(k, a.next_value::<Campo>()?.0);
+        }
+        Ok(Campo(Value::Object(m)))
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+        let mut elementos = Vec::new();
+        while let Some(c) = a.next_element::<Campo>()? {
+            elementos.push(c.0);
+        }
+        Ok(Campo(Value::Array(elementos)))
+    }
+    fn visit_str<E: de::Error>(self, s: &str) -> Result<Campo, E> {
+        if s.contains('\0') {
+            return Err(E::custom("texto inválido"));
+        }
+        Ok(Campo(s.trim().into()))
+    }
+    fn visit_unit<E>(self) -> Result<Campo, E> {
+        Ok(Campo(Value::Null))
+    }
+    fn visit_bool<E>(self, b: bool) -> Result<Campo, E> {
+        Ok(Campo(b.into()))
+    }
+    fn visit_i64<E>(self, n: i64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
+    fn visit_u64<E>(self, n: u64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
+}
+fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
+    match serde_json::from_slice::<Campo>(datos) {
+        Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Ok(Value::Object(m)),
+        _ => Err(AppError::datos(
+            "cuerpo",
+            "usa un objeto JSON no vacío sin claves repetidas",
+        )),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod pruebas {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn r5_cuerpo_rechaza_repetidos_a_cualquier_nivel_y_no_expone_el_valor() {
+        assert_eq!(leer_json(b"{}", true).ok(), Some(serde_json::json!({})));
+        for texto in [
+            r#"{"a":null,"a":2}"#,
+            r#"{"gps":{"x":"dato","x":false}}"#,
+            r#"{"a":[{"x":1,"x":2}]}"#,
+            r#"{"x":1}{}"#,
+            "[]",
+            "{}",
+        ] {
+            let error = leer_json(texto.as_bytes(), false).expect_err("debe rechazarse");
+            assert_eq!(error.codigo(), "datos_invalidos");
+            assert!(!error.mensaje().contains("dato privado"));
+        }
+        assert_eq!(
+            leer_json(br#"{"motivo":" bien ","tramos":[1,2]}"#, false).ok(),
+            Some(serde_json::json!({"tramos":[1,2],"motivo":"bien"}))
+        );
+    }
+
+    #[test]
+    fn r7_exige_un_uuid_y_una_sola_version_fuerte() {
+        let mut h = HeaderMap::new();
+        assert!(cabeceras(&h).is_err());
+        h.insert(
+            "idempotency-key",
+            HeaderValue::from_static("8a0fc228-3118-42f4-b55c-378815005d7f"),
+        );
+        for mala in ["*", "W/\"previa\"", "sin-comillas", "\"a\", \"b\"", "\"\""] {
+            h.insert("if-match", HeaderValue::from_static(mala));
+            assert!(cabeceras(&h).is_err());
+        }
+        h.insert("if-match", HeaderValue::from_static("\"abc123\""));
+        assert_eq!(
+            cabeceras(&h).ok().map(|(_, v)| v),
+            Some("abc123".to_owned())
+        );
+        h.append("if-match", HeaderValue::from_static("\"abc123\""));
+        assert!(cabeceras(&h).is_err());
+    }
+}

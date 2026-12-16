@@ -57,10 +57,13 @@ pub async fn transaccion_de_usuario(
     sqlx::query("SET LOCAL ROLE tracker_app")
         .execute(&mut *tx)
         .await?;
-    sqlx::query("SELECT set_config('tracker.usuario_id', $1, true)")
-        .bind(usuario.id.to_string())
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "SELECT set_config('tracker.usuario_id', $1, true), set_config('TimeZone', $2, true)",
+    )
+    .bind(usuario.id.to_string())
+    .bind(ZONA_HORARIA)
+    .execute(&mut *tx)
+    .await?;
     Ok(TransaccionDeUsuario { tx })
 }
 

@@ -4,18 +4,35 @@
 # con PHP»).
 #
 # Uso:
-#   scripts/grabar-fixtures [--solo <ID>] [--casos <archivo>] [--salida <carpeta>] [--verificar]
+#   scripts/grabar-fixtures [--lecturas | --escrituras] [--solo <ID> [--caso <nombre>]]
+#                         [--casos <archivo>] [--salida <carpeta>] [--verificar | --validar]
 #   scripts/grabar-fixtures normalizar   lee {respuesta, normalizar} por stdin y
 #                                        escribe la respuesta normalizada (R19)
 #
 # Opciones:
+#   --lecturas           solo lecturas y archivos sin endpoint (por omisión, todo)
+#   --escrituras         solo escrituras, escenario nuevo por caso
 #   --solo <ID>          graba solo ese endpoint (p. ej. "GET bitacora:health.php")
+#   --caso <nombre>      selecciona una fotografía de --solo
 #   --casos <archivo>    otro casos.json [api/tests/fixtures/paridad/casos.json]
-#   --salida <carpeta>   dónde escribir [api/tests/fixtures/paridad]
+#   --salida <carpeta>   lecturas en esa carpeta, escrituras en su subcarpeta
+#                        escrituras/ [por defecto, api/tests/fixtures/{paridad,escrituras}]
+#   --validar            valida la selección sin Docker ni cambios de archivos
 #   --verificar          regraba en una carpeta temporal, compara con lo
 #                        versionado y no toca nada (R23): sale con 0 solo si
 #                        todo es igual
 #   -h, --ayuda          muestra este uso
+#
+# casos.json admite "escrituras" además de "endpoints". Ejemplo de entrada:
+#   {"id":"POST bitacora:src/api/viajes.php?action=guardar_gps","casos":[
+#     {"caso":"admin-gps","usuario":"admin","tablas":["viaje_tramos"],
+#      "cuerpo":{"tramo_id":12,"gps_estado":[{"key":"camara","ok":true}]}}]}
+# usuario puede ser null. consulta, cuerpo, normalizar y orden_libre son opcionales.
+# La foto incluye antes y despues por tabla en orden de clave primaria. efectos
+# enumera las tablas modificadas. Si falta alguna en tablas, la grabación falla.
+# El reloj fijo es el de MariaDB. Cuando el Planificador usa su reloj PHP
+# en guardar_gps se verifica la hora persistida antes de normalizarla.
+# Ejecuta una sola grabación a la vez, ya que cada caso restaura la misma base.
 #
 # Levanta compose.fixtures.yml (MariaDB propio con el reloj fijo y las dos apps
 # PHP con sus Dockerfile de legacy/ sin cambios), restaura la base del escenario
@@ -27,7 +44,7 @@ set -euo pipefail
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 uso() {
-  sed -n '6,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '/^# Uso:/,/^# Levanta/{ /^# Levanta/d; s/^# \{0,1\}//; p; }' "${BASH_SOURCE[0]}" >&2
 }
 
 falla_uso() {
@@ -43,12 +60,12 @@ if [[ $# -gt 0 && $1 == "normalizar" ]]; then
 else
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --solo | --casos | --salida)
+      --solo | --caso | --casos | --salida)
         [[ $# -ge 2 && -n $2 && $2 != --* ]] || falla_uso "$1 necesita un valor"
         argumentos+=("$1" "$2")
         shift 2
         ;;
-      --verificar)
+      --verificar | --validar | --lecturas | --escrituras)
         argumentos+=("$1")
         shift
         ;;

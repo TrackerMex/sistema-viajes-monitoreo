@@ -340,7 +340,13 @@ fn casos_por_ruta() -> Vec<(&'static str, Vec<Invalido>)> {
     viajes.push(invalido("limite=0&pagina=0", "limite"));
     viajes.push(invalido("pagina=0&limite=0", "pagina"));
 
-    let detalle = casos_comunes(None);
+    let mut detalle = casos_comunes(Some(("pagina_eventos", "2")));
+    detalle.extend([
+        invalido("pagina_eventos=0", "pagina_eventos"),
+        invalido("pagina_eventos=10001", "pagina_eventos"),
+        invalido("limite_eventos=501", "limite_eventos"),
+        invalido("limite_eventos=1&limite_eventos=2", "limite_eventos"),
+    ]);
 
     let mut unidades = casos_comunes(Some(("cliente", "2")));
     unidades.extend(formato_id("cliente"));

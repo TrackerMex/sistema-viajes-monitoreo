@@ -1,7 +1,7 @@
 // migracion-convivencia-lectura, R24: consulta compartida de GET /api/v2/fase.
 // Es la única consulta de fase de la web: MarcoDeUsuario y las pantallas que
 // escriben la comparten sin pedir la fase por su cuenta.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   createContext,
   createElement,
@@ -17,6 +17,22 @@ import type { components } from "./tipos";
 export const CLAVE_FASE = ["fase"] as const;
 
 export type RespuestaFase = components["schemas"]["EstadoFase"];
+
+// Conservamos la última fase confirmada para detectar cambios al revalidar.
+// La marca local desaparece solo cuando llega otra respuesta válida.
+type FaseEnCache = RespuestaFase & { bloqueada?: true };
+
+export function bloquearEscritura(queryClient: QueryClient) {
+  const filtro = { queryKey: CLAVE_FASE, exact: true };
+  const anterior = queryClient.getQueryData<FaseEnCache>(CLAVE_FASE);
+  if (anterior) {
+    if (anterior.bloqueada && queryClient.isFetching(filtro)) return;
+    // Un sondeo iniciado antes del 503 ya no puede habilitar los formularios.
+    void queryClient.cancelQueries(filtro);
+    queryClient.setQueryData<FaseEnCache>(CLAVE_FASE, { ...anterior, bloqueada: true });
+  }
+  void queryClient.invalidateQueries(filtro);
+}
 
 export type EstadoFase = "cargando" | "error" | "al_dia" | "atrasado" | "sin_copia";
 
@@ -81,7 +97,7 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
   }
 
   const queryClient = useQueryClient();
-  const query = useQuery({
+  const query = useQuery<FaseEnCache>({
     queryKey: CLAVE_FASE,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET("/api/v2/fase", { signal });
@@ -95,9 +111,10 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
         (anterior.ultimo_refresco !== actual.ultimo_refresco ||
           anterior.escritura_nativa !== actual.escritura_nativa)
       ) {
-        // En la aplicación, primero se desmontan las vistas protegidas y
-        // se vuelven a ejecutar las guardas. No recargar viajes en paralelo.
-        if (apiDelContexto) apiDelContexto.alCambiarCopia();
+        // Solo una copia nueva exige retirar la vista y revisar los permisos
+        // antes de recargar. Un cambio de fase conserva el formulario abierto.
+        if (apiDelContexto && anterior.ultimo_refresco !== actual.ultimo_refresco)
+          apiDelContexto.alCambiarCopia();
         else
           void queryClient.invalidateQueries({
             predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
@@ -159,8 +176,8 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
     ultimo_refresco === null ? "sin_copia" : atrasado ? "atrasado" : "al_dia";
 
   return {
-    escrituraNativa: escritura_nativa,
-    soloLectura: solo_lectura,
+    escrituraNativa: escritura_nativa && !query.data.bloqueada,
+    soloLectura: solo_lectura || !!query.data.bloqueada,
     ultimoRefresco: ultimo_refresco,
     atrasado,
     estado,

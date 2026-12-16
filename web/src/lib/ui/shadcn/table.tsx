@@ -7,14 +7,22 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  // La tabla puede desbordar en pantallas estrechas. El teclado necesita
+  // foco en el área desplazable para moverla con las flechas (WCAG 2.1.1).
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <section
+      data-slot="table-container"
+      aria-label={props["aria-label"] ?? "Tabla desplazable"}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      className="relative w-full overflow-x-auto focus-visible:foco focus-visible:-outline-offset-2"
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-cuerpo-chico", className)}
         {...props}
       />
-    </div>
+    </section>
   );
 }
 

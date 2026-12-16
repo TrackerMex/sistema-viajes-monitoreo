@@ -38,6 +38,9 @@ pub enum AppError {
     /// La ruta existe, pero no con ese método: las de lectura solo aceptan
     /// GET (migracion-lectura-viajes, R1). La respuesta lleva `Allow`.
     MetodoNoPermitido,
+    Conflicto,
+    CuerpoGrande,
+    TipoNoAdmitido,
     /// Un parámetro de la URL no cumple su regla (migracion-lectura-viajes,
     /// R2). El mensaje nombra el parámetro y la regla, nunca el valor.
     Invalido {
@@ -69,6 +72,9 @@ impl AppError {
                 StatusCode::FORBIDDEN
             }
             Self::NoEncontrado => StatusCode::NOT_FOUND,
+            Self::Conflicto => StatusCode::CONFLICT,
+            Self::CuerpoGrande => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::TipoNoAdmitido => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::MetodoNoPermitido => StatusCode::METHOD_NOT_ALLOWED,
             Self::Invalido { .. } => StatusCode::BAD_REQUEST,
             Self::Interno => StatusCode::INTERNAL_SERVER_ERROR,
@@ -85,6 +91,9 @@ impl AppError {
             Self::SinPermiso => "sin_permiso",
             Self::SoloLectura | Self::SoloLecturaNotificaciones => "solo_lectura",
             Self::NoEncontrado => "no_encontrado",
+            Self::Conflicto => "conflicto",
+            Self::CuerpoGrande => "cuerpo_demasiado_grande",
+            Self::TipoNoAdmitido => "tipo_no_admitido",
             Self::MetodoNoPermitido => "metodo_no_permitido",
             Self::Invalido { .. } => "datos_invalidos",
             Self::Interno => "error_interno",
@@ -112,7 +121,10 @@ impl AppError {
                  Las marcas de lectura se habilitarán tras el corte."
             }
             Self::NoEncontrado => "No encontramos ese viaje.",
-            Self::MetodoNoPermitido => "Esta ruta solo acepta consultas (GET).",
+            Self::Conflicto => "El viaje cambió. Revisa los datos antes de guardar.",
+            Self::CuerpoGrande => "La petición supera los 64 KiB.",
+            Self::TipoNoAdmitido => "Envía el contenido como JSON.",
+            Self::MetodoNoPermitido => "El método solicitado no está permitido.",
             Self::Invalido { parametro, regla } => {
                 return Cow::Owned(format!("Revisa «{parametro}»: {regla}."));
             }
@@ -123,6 +135,10 @@ impl AppError {
 
     /// Un parámetro de URL inválido. El nombre llega de la petición: se
     /// recorta a 40 caracteres.
+    pub fn datos(campo: &str, regla: &'static str) -> Self {
+        Self::invalido(campo, regla)
+    }
+
     pub fn invalido(parametro: &str, regla: &'static str) -> Self {
         Self::Invalido {
             parametro: parametro.chars().take(40).collect(),
@@ -172,5 +188,11 @@ impl AppError {
                 Self::Interno
             }
         }
+    }
+}
+
+impl From<sqlx::Error> for AppError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::de_la_base(&error)
     }
 }

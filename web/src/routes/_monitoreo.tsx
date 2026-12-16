@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { ErrorDeRuta, exigirGrupo } from "../lib/auth/guardas";
+import { Confirmaciones } from "../lib/ui/Toast";
 import { MarcoDeUsuario } from "../lib/auth/marco";
 
 // Layout de las rutas del centro de monitoreo (admin y monitorista).
@@ -13,8 +14,15 @@ export const Route = createFileRoute("/_monitoreo")({
 function Layout() {
   const { sesion, auth } = Route.useRouteContext();
   return (
-    <MarcoDeUsuario grupo="monitoreo" nombre={sesion.nombre} auth={auth}>
-      <Outlet />
+    <MarcoDeUsuario
+      grupo="monitoreo"
+      administrador={sesion.rol === "admin"}
+      nombre={sesion.nombre}
+      auth={auth}
+    >
+      <Confirmaciones key={auth.idSesion}>
+        <Outlet />
+      </Confirmaciones>
     </MarcoDeUsuario>
   );
 }

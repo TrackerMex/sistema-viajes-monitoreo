@@ -148,7 +148,14 @@ async fn r12_tramo_completo_catalogo_unicode_e_incidencias_por_fecha_e_id(pool: 
     let api = Api::nueva(pool).await;
     let listado = api.ok("/api/v2/viajes?q=LB-0202", ADMIN).await;
     let detalle = api.ok("/api/v2/viajes/5", ADMIN).await;
-    assert_eq!(listado["viajes"], json!([detalle["viaje"]]));
+    // R7–R9 de monitoreo amplían solo el detalle, no el listado.
+    let mut comun = detalle["viaje"].as_object().unwrap().clone();
+    assert!(comun.remove("version").unwrap().is_string());
+    assert_eq!(
+        comun.remove("eventos").unwrap(),
+        json!({"pagina": 1, "limite": 50, "total": 0, "eventos": []})
+    );
+    assert_eq!(listado["viajes"], json!([comun]));
     let tramos = &detalle["viaje"]["tramos"];
     assert_eq!(ids(tramos), [12, 13]);
     let mut primero = tramos[0].clone();
@@ -178,6 +185,7 @@ async fn r12_tramo_completo_catalogo_unicode_e_incidencias_por_fecha_e_id(pool: 
     assert_eq!(
         incidencias[2],
         json!({
+            "estado":"abierta", "importada":true,"version":incidencias[2]["version"],
             "id": 3, "tramo_id": 12, "tipo": "Falla mecánica", "severidad": "alta",
             "fecha": "2026-12-11T09:30:00-06:00", "direccion": "Carr. 45D km 110, Gto.",
             "notas": "Cambio de llanta", "created_at": "2026-12-11T12:00:00-06:00"
@@ -495,9 +503,9 @@ async fn r17_seguimiento_por_cliente_efectivo_despachos_fechas_e_incidencias(poo
             "confirmacion_entrega": "Recibido por almacén", "estatus": "Despacho realizado",
             "estatus_especial": "Regreso a origen", "observaciones": "Sin novedades",
             "incidencias": [
-                {"tipo": "Primera", "severidad": "alta", "fecha": "2026-12-09T15:00:00-06:00", "direccion": null},
-                {"tipo": "Segunda", "severidad": "media", "fecha": "2026-12-09T15:00:00-06:00", "direccion": null},
-                {"tipo": "Retén de revisión", "severidad": "baja", "fecha": "2026-12-09T16:00:00-06:00", "direccion": "Carr. 45 km 80, Ags."}
+                {"id":51,"estado":"abierta","importada":true,"version":filas[4]["incidencias"][0]["version"],"tipo": "Primera", "severidad": "alta", "fecha": "2026-12-09T15:00:00-06:00", "direccion": null},
+                {"id":52,"estado":"abierta","importada":true,"version":filas[4]["incidencias"][1]["version"],"tipo": "Segunda", "severidad": "media", "fecha": "2026-12-09T15:00:00-06:00", "direccion": null},
+                {"id":2,"estado":"abierta","importada":true,"version":filas[4]["incidencias"][2]["version"],"tipo": "Retén de revisión", "severidad": "baja", "fecha": "2026-12-09T16:00:00-06:00", "direccion": "Carr. 45 km 80, Ags."}
             ]
         })
     );
@@ -542,4 +550,185 @@ async fn r18_origen_destino_orden_desempates_y_despacho_en_papelera(pool: PgPool
             "origen": "Patio León", "lugar_carga": null, "destino": "Almacén Aguascalientes"}]
         })
     );
+}
+
+// migracion-escritura-monitoreo: ampliación del detalle de la feature 5.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_version_estable_entre_relojes_y_sensible_a_cada_entidad(pool: PgPool) {
+    use comun::clerk::{JwksLocal, RelojDePrueba, RelojFijo, estado};
+    use tracker_api::db::{sesion::transaccion_de_usuario, version};
+    use tracker_api::domain::roles::{Rol, Usuario};
+    use tracker_api::routes::router;
+
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+    let ruta = "/api/v2/viajes/5";
+    let original = api.ok(ruta, ADMIN).await;
+    let mut anterior = original["viaje"]["version"].as_str().unwrap().to_owned();
+    let jwks = JwksLocal::con_la_principal().await;
+    let mut estado = estado(pool.clone(), jwks.verificador(RelojDePrueba::nuevo()));
+    estado.reloj = std::sync::Arc::new(RelojFijo(
+        estado.reloj.ahora() + std::time::Duration::from_secs(86_400),
+    ));
+    let otro = Api::con_router(router(estado), jwks);
+    let posterior = otro.ok(ruta, MONITORISTA).await;
+    assert_eq!(posterior["viaje"]["version"], anterior);
+    assert_eq!(original["viaje"]["tramos"][1]["con_retraso"], false);
+    assert_eq!(posterior["viaje"]["tramos"][1]["con_retraso"], true);
+
+    // El cálculo que usará la escritura puede ejecutarse en UTC, sin la
+    // zona configurada para las respuestas de lectura.
+    let usuario = Usuario {
+        id: ADMIN,
+        rol: Rol::Admin,
+        clientes: vec![],
+    };
+    let mut tx = transaccion_de_usuario(&pool, &usuario).await.unwrap();
+    sqlx::query("SET LOCAL TIME ZONE 'UTC'")
+        .execute(tx.conexion())
+        .await
+        .unwrap();
+    assert_eq!(version::viaje(&mut tx, 5).await.unwrap().unwrap(), anterior);
+    tx.rollback().await.unwrap();
+
+    preparar(
+        &pool,
+        "UPDATE despachos SET instrucciones='Fuera' WHERE id=14",
+    )
+    .await;
+    assert_eq!(api.ok(ruta, ADMIN).await["viaje"]["version"], anterior);
+    for cambio in [
+        "UPDATE viaje_tramos SET salida_patio_real = salida_patio WHERE id=12",
+        "UPDATE despachos SET instrucciones='Revisar' WHERE id=12",
+        "UPDATE viaje_incidencias SET notas='Revisar' WHERE viaje_id=5 AND tramo_id=12",
+        "UPDATE viaje_tramos SET eliminado_at='2026-12-11 11:00-06' WHERE id=13",
+        "UPDATE viaje_tramos SET eliminado_at=NULL WHERE id=13",
+        "UPDATE viajes SET estado='completado' WHERE id=5",
+    ] {
+        preparar(&pool, cambio).await;
+        let detalle = api.ok(ruta, ADMIN).await;
+        let actual = detalle["viaje"]["version"].as_str().unwrap();
+        assert_ne!(actual, anterior, "{cambio}");
+        anterior = actual.to_owned();
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+    let ruta = "/api/v2/viajes/5";
+    let antes = api.ok(ruta, MONITORISTA).await;
+    // El nombre del autor y el folio se toman de la instantánea histórica.
+    // El segundo viaje y la fila sin viaje comparten folio a propósito.
+    preparar(&pool, r#"
+        INSERT INTO bitacora_eventos
+          (id, operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
+           cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo, regla_proponente)
+          OVERRIDING SYSTEM VALUE VALUES
+          (11, gen_random_uuid(), '2026-12-12 10:10-06', 2, 'Luz', 'nota_agregada', 'viaje', 5,
+           2, 5, 'ANTERIOR', NULL, NULL, '{"texto":"Avisar a GEO-04"}', NULL, NULL),
+          (12, gen_random_uuid(), '2026-12-12 10:10-06', 1, 'Ana', 'cambio_estado', 'tramo', 12,
+           2, 5, 'ANTERIOR', 1, '{"estado":"pendiente"}', '{"estado":"en_curso"}', 'Avance', 'inicio'),
+          (13, gen_random_uuid(), '2026-12-11 08:00-06', 1, 'Ana', 'nota_agregada', 'viaje', 5,
+           2, 5, 'ANTERIOR', NULL, NULL, '{"texto":"Carga"}', NULL, NULL),
+          (14, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'nota_agregada', 'viaje', 3,
+           2, 3, 'LB-0202', NULL, NULL, '{"texto":"Otro viaje"}', NULL, NULL),
+          (15, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'usuario', 2,
+           2, NULL, 'LB-0202', NULL, NULL, '{}', NULL, NULL),
+          (16, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'usuario', 2,
+           2, 5, 'LB-0202', NULL, NULL, '{}', NULL, NULL)
+    "#).await;
+    let uno = api
+        .ok("/api/v2/viajes/5?limite_eventos=2", MONITORISTA)
+        .await;
+    let eventos = &uno["viaje"]["eventos"];
+    assert_eq!(eventos["total"], 3);
+    assert_eq!(eventos["pagina"], 1);
+    assert_eq!(eventos["limite"], 2);
+    assert_eq!(ids(&eventos["eventos"]), [12, 11]);
+    assert_eq!(
+        eventos["eventos"][0],
+        json!({
+            "id":12, "instante":"2026-12-12T10:10:00-06:00", "actor_nombre":"Ana",
+            "accion":"cambio_estado", "entidad":"tramo", "tramo_numero":1,
+            "antes":{"estado":"pendiente"}, "despues":{"estado":"en_curso"},
+            "motivo":"Avance", "regla_proponente":"inicio"
+        })
+    );
+    assert_eq!(eventos["eventos"][1]["despues"]["texto"], "Avisar a GEO-04");
+    assert_eq!(eventos["eventos"][1]["actor_nombre"], "Luz");
+    assert_ne!(uno["viaje"]["version"], antes["viaje"]["version"]);
+    for (pagina, esperados) in [(2, vec![13]), (3, vec![])] {
+        let detalle = api
+            .ok(
+                &format!("{ruta}?pagina_eventos={pagina}&limite_eventos=2"),
+                ADMIN,
+            )
+            .await;
+        let viaje = &detalle["viaje"];
+        assert_eq!(viaje["version"], uno["viaje"]["version"]);
+        assert_eq!(viaje["eventos"]["pagina"], pagina);
+        assert_eq!(viaje["eventos"]["total"], 3);
+        assert_eq!(ids(&viaje["eventos"]["eventos"]), esperados);
+    }
+    // R6 y R9. Cambios operativos con vínculo explícito siguen en la
+    // bitácora aunque la entidad afectada no sea el viaje o un tramo.
+    preparar(
+        &pool,
+        r#"
+        INSERT INTO bitacora_eventos
+          (id, operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
+           cliente_id, viaje_id, folio)
+          OVERRIDING SYSTEM VALUE VALUES
+          (17, gen_random_uuid(), '2026-12-13 10:00-06', 2, 'Luz', 'alta', 'incidencia', 2,
+           2, 5, 'LB-0202'),
+          (18, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'aplicada', 'solicitud', 3,
+           2, 5, 'LB-0202'),
+          (19, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'cambio', 'despacho', 12,
+           2, 5, 'LB-0202'),
+          (20, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'cambio', 'despacho', 12,
+           1, 5, 'LB-0202')
+    "#,
+    )
+    .await;
+    let actual = api.ok(ruta, ADMIN).await;
+    assert_ne!(actual["viaje"]["version"], uno["viaje"]["version"]);
+    assert_eq!(
+        ids(&actual["viaje"]["eventos"]["eventos"]),
+        [19, 18, 17, 12, 11, 13]
+    );
+    for cliente in [LECTOR_BAJIO, EDITOR_BAJIO] {
+        let detalle = api
+            .ok(
+                "/api/v2/viajes/5?pagina_eventos=2&limite_eventos=1",
+                cliente,
+            )
+            .await;
+        assert_eq!(detalle, api.ok(ruta, cliente).await);
+        assert!(detalle["viaje"].get("eventos").is_none());
+        assert!(detalle["viaje"].get("version").is_none());
+        assert_eq!(
+            detalle["viaje"]["tramos"][0]["salida_patio_real"],
+            "2026-12-11T08:05:00-06:00"
+        );
+        for url in [
+            "/api/v2/viajes?incluir_resumen=true",
+            ruta,
+            "/api/v2/seguimiento",
+        ] {
+            let texto = api.ok(url, cliente).await.to_string();
+            assert!(!texto.contains("GEO-"));
+            assert!(!texto.contains("Avisar a"));
+            assert!(!texto.contains("\"eventos\""));
+        }
+        let filtro = api
+            .get(
+                "/api/v2/viajes?monitorista=GEO-04&incluir_resumen=true",
+                cliente,
+            )
+            .await;
+        assert_eq!(filtro.estado, StatusCode::FORBIDDEN);
+        assert!(filtro.json().get("total").is_none());
+    }
 }

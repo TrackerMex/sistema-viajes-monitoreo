@@ -11,12 +11,14 @@ use utoipa::{Modify, OpenApi};
 
 use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
-use crate::routes::AppState;
 use crate::routes::auth::usuario_de_la_sesion;
+use crate::routes::incidencias;
+use crate::routes::papelera;
 use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
+use crate::routes::{AppState, solicitudes};
 use crate::routes::{
-    auth, despachos, fase, kpis, origen_destino, salud, seguimiento, unidades, viajes,
+    auth, despachos, fase, kpis, monitoreo, origen_destino, salud, seguimiento, unidades, viajes,
 };
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.
@@ -42,8 +44,28 @@ const SEGURIDAD: &str = "clerk";
         despachos::listar,
         seguimiento::listar,
         origen_destino::listar,
+        monitoreo::seguimiento,
+        monitoreo::gps,
+        monitoreo::estado_tramo,
+        monitoreo::estado_viaje,
+        monitoreo::notas,
+        monitoreo::reaperturas,
+        papelera::listar,
+        papelera::eliminar_viaje,
+        papelera::eliminar_tramo,
+        papelera::restaurar,
+        incidencias::listar,
+        incidencias::registrar,
+        incidencias::avanzar,
+        incidencias::anular,
+        solicitudes::listar,
+        solicitudes::propias,
+        solicitudes::crear,
+        solicitudes::revisar,
+        solicitudes::aplicar,
         documento,
     ),
+    components(schemas(incidencias::FiltroIncidencias, incidencias::OrigenIncidencia, incidencias::EstadoIncidencia)),
     modifiers(&SesionDeClerk)
 )]
 pub struct ApiDoc;

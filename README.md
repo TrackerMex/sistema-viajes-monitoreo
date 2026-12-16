@@ -17,6 +17,23 @@ Abre [Tracker local](http://127.0.0.1:5174/). Entra como **monitorista** para ab
 
 La web consulta la API de Rust en modo de lectura. Hay una copia sintética en PostgreSQL tomada de MariaDB al arrancar. La identidad local funciona sin claves de Clerk. Solo se escucha en el equipo local. Deja la terminal abierta. **Ctrl+C** detiene el servidor y elimina únicamente las bases temporales de esa ejecución. Al reiniciar se genera otra copia con las fechas del día. Para probar la sincronización periódica usa el [ensayo de convivencia](docs/verification.md).
 
+### Probar cambios con datos sintéticos
+
+Para usar la versión con escritura habilitada en otra copia temporal, ejecuta
+
+```bash
+bash scripts/tracker-local --monitoreo
+```
+
+Abre [Monitoreo local](http://127.0.0.1:5175/). El servidor usa los puertos 5175 y 8182. Las pruebas se pueden hacer en pestañas separadas.
+
+- Entra como **monitorista**, abre Viajes y elige **LB-0202**. Guarda el seguimiento del tramo, registra la validación manual de GPS o añade una nota. Recarga el viaje para ver la bitácora.
+- Entra como **editor de cliente**, abre Mis solicitudes y elige **LB-0701**. Su programación se capturó ayer. Propón un destino distinto y escribe el motivo.
+- Entra como **administrador** para revisar el cambio en Solicitudes de edición. Comprueba el resultado desde Mis solicitudes.
+- Entra como **cliente** para revisar los viajes de tu empresa sin los controles de monitoreo.
+
+Los dos modos pueden coexistir. Los cambios de 5175 duran mientras esa instancia esté encendida. El servidor solo escucha en el equipo local. No lo expongas por un túnel ni le conectes datos reales.
+
 ## Dónde está cada cosa
 
 | Archivo o carpeta                                              | Para qué sirve                                                                                                                         |
@@ -49,7 +66,7 @@ La tabla resume el avance local. El [estado del proyecto](STATUS.md) y el [orden
 | 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ✅            |
 | 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                               | Entrega local |
 | 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | Spec aprobada |
-| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Spec aprobada |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Entrega local |
 | 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | Spec aprobada |
 | 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                          | Spec aprobada |
 | 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                             | Spec aprobada |

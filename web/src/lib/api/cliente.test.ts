@@ -24,7 +24,9 @@ function sesion(responder: (peticion: Request) => Promise<Response>) {
 it("R28: el cliente tipado sustituye el id y consulta con el token de Clerk", async () => {
   const { api, enviar } = sesion(async () => Response.json({ viaje: { id: 42 } }));
   const { data } = await api.GET("/api/v2/viajes/{id}", { params: { path: { id: "42" } } });
-  expectTypeOf(data).toEqualTypeOf<components["schemas"]["DetalleDeViaje"] | undefined>();
+  type Detalle = components["schemas"]["DetalleDeViaje"] | undefined;
+  expectTypeOf(data).toMatchTypeOf<Detalle>();
+  expectTypeOf<Detalle>().toMatchTypeOf<typeof data>();
   expect(data?.viaje.id).toBe(42);
   const peticion = enviar.mock.calls[0]![0];
   expect(new URL(peticion.url).pathname).toBe("/api/v2/viajes/42");

@@ -3,6 +3,7 @@ import { useViajesPaginados } from "../../lib/api/viajes";
 import { alCambiarFiltro, filtrosViajes, validarListado } from "../../lib/dominio/filtrosViajes";
 import { BuscadorViajes } from "../../lib/ui/BuscadorViajes";
 import { Campo } from "../../lib/ui/Campo";
+import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { Filtros } from "../../lib/ui/Filtros";
 import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_monitoreo/viajes/")({
 function Viajes() {
   const {
     auth: { api },
+    sesion,
   } = Route.useRouteContext();
   const busqueda = Route.useSearch();
   const navegar = Route.useNavigate();
@@ -27,7 +29,16 @@ function Viajes() {
       <EncabezadoPagina
         titulo="Viajes"
         miga="OPERACIÓN / VIAJES"
-        herramientas={<BuscadorViajes api={api} ahora={ahora} />}
+        herramientas={
+          <>
+            {sesion.rol === "admin" && (
+              <EnlaceBoton variante="borde" to="/solicitudes-edicion">
+                Revisar solicitudes
+              </EnlaceBoton>
+            )}
+            <BuscadorViajes api={api} ahora={ahora} />
+          </>
+        }
       />
       <section aria-label="Listado de viajes" className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">

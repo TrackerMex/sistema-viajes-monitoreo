@@ -6,6 +6,7 @@ import { Aviso } from "../../lib/ui/Aviso";
 import { Boton } from "../../lib/ui/Boton";
 import { Campo } from "../../lib/ui/Campo";
 import { ColaViajes } from "../../lib/ui/ColaViajes";
+import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { Filtros } from "../../lib/ui/Filtros";
@@ -44,7 +45,15 @@ function MisViajes() {
     });
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <EncabezadoPagina titulo="Mis viajes" miga={miga} />
+      <EncabezadoPagina
+        titulo="Mis viajes"
+        miga={miga}
+        herramientas={
+          <EnlaceBoton variante="borde" to="/mis-solicitudes">
+            Ver mis solicitudes
+          </EnlaceBoton>
+        }
+      />
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:grid-cols-12">
         <section
           aria-label="Viajes de la empresa"

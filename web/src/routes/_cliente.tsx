@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { ErrorDeRuta, exigirGrupo } from "../lib/auth/guardas";
+import { Confirmaciones } from "../lib/ui/Toast";
 import { MarcoDeUsuario } from "../lib/auth/marco";
 
 // Layout de las rutas de los clientes (cliente_editor y cliente_lector).
@@ -14,7 +15,9 @@ function Layout() {
   const { sesion, auth } = Route.useRouteContext();
   return (
     <MarcoDeUsuario grupo="cliente" nombre={sesion.nombre} auth={auth}>
-      <Outlet />
+      <Confirmaciones key={auth.idSesion}>
+        <Outlet />
+      </Confirmaciones>
     </MarcoDeUsuario>
   );
 }
