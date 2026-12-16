@@ -254,11 +254,29 @@ async function responder(route: Route, estado: number, cuerpo: unknown): Promise
   });
 }
 
+export interface NotificacionSintetica {
+  id: number;
+  cliente_id: number;
+  cliente: string;
+  creador: string | null;
+  lote_fecha: string;
+  total_viajes: number;
+  viajes_nuevos: number;
+  leida: boolean;
+  fecha_viaje_desde: string;
+  fecha_viaje_hasta: string;
+  registrado_at: string;
+}
+
 interface Escenario {
   viajes?: readonly Viaje[];
   rol?: components["schemas"]["RolEfectivo"];
   /** R9: un viaje de la página anterior vuelve a salir al cambiar el orden. */
   repetirUltimo?: boolean;
+  notificaciones?: {
+    soloLectura?: boolean;
+    lotes?: NotificacionSintetica[];
+  };
 }
 
 /** Instala en `page` las respuestas sintéticas de `/api/v2/**`. */
@@ -272,6 +290,43 @@ export async function instalarApiSintetica(page: Page, escenario: Escenario = {}
     viajePlanificado(hoy),
   ];
   const rol = escenario.rol ?? "monitorista";
+  const soloLecturaNotif = escenario.notificaciones?.soloLectura ?? true;
+  let lotesNotif: NotificacionSintetica[] = escenario.notificaciones?.lotes
+    ? escenario.notificaciones.lotes.map((l) => ({ ...l }))
+    : [
+        {
+          id: 501,
+          cliente_id: 1,
+          cliente: "Transportes del Norte",
+          creador: "Carlos Ruiz",
+          lote_fecha: hoy,
+          total_viajes: 4,
+          viajes_nuevos: 2,
+          leida: false,
+          fecha_viaje_desde: hoy,
+          fecha_viaje_hasta: hoy,
+          registrado_at: instante(hoy, "09:30:00"),
+        },
+        {
+          id: 502,
+          cliente_id: 2,
+          cliente: "Logística Bajío",
+          creador: "Ana Torres",
+          lote_fecha: hoy,
+          total_viajes: 2,
+          viajes_nuevos: 0,
+          leida: true,
+          fecha_viaje_desde: hoy,
+          fecha_viaje_hasta: hoy,
+          registrado_at: instante(hoy, "08:15:00"),
+        },
+      ];
+
+  const respuestaNotificaciones = () => ({
+    notificaciones: lotesNotif,
+    no_leidas: lotesNotif.filter((n) => !n.leida).length,
+    solo_lectura: soloLecturaNotif,
+  });
 
   await page.route("**/api/v2/**", async (route) => {
     const url = new URL(route.request().url());
@@ -318,6 +373,81 @@ export async function instalarApiSintetica(page: Page, escenario: Escenario = {}
         pagina: 1,
         limite: 1,
       });
+      return;
+    }
+    if (ruta === "/api/v2/notificaciones/planificaciones") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      await responder(route, 200, respuestaNotificaciones());
+      return;
+    }
+    if (ruta === "/api/v2/notificaciones/planificaciones/marcar-leida") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      if (soloLecturaNotif) {
+        await responder(route, 503, {
+          error: {
+            code: "solo_lectura",
+            message:
+              "La aplicación está en modo solo lectura durante la convivencia. Las marcas de lectura se habilitarán tras el corte.",
+          },
+        });
+        return;
+      }
+      const cuerpo = route.request().postDataJSON() as { id?: number } | null;
+      const id = cuerpo?.id;
+      if (typeof id === "number") {
+        lotesNotif = lotesNotif.map((l) =>
+          l.id === id ? { ...l, viajes_nuevos: 0, leida: true } : l,
+        );
+      }
+      await responder(route, 200, respuestaNotificaciones());
+      return;
+    }
+    if (ruta === "/api/v2/notificaciones/planificaciones/marcar-leidas") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      if (soloLecturaNotif) {
+        await responder(route, 503, {
+          error: {
+            code: "solo_lectura",
+            message:
+              "La aplicación está en modo solo lectura durante la convivencia. Las marcas de lectura se habilitarán tras el corte.",
+          },
+        });
+        return;
+      }
+      const cuerpo = route.request().postDataJSON() as { ids?: number[] } | null;
+      const ids = new Set(Array.isArray(cuerpo?.ids) ? cuerpo.ids : []);
+      lotesNotif = lotesNotif.map((l) =>
+        ids.has(l.id) ? { ...l, viajes_nuevos: 0, leida: true } : l,
+      );
+      await responder(route, 200, respuestaNotificaciones());
+      return;
+    }
+    if (ruta === "/api/v2/notificaciones/planificaciones/marcar-todas") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      if (soloLecturaNotif) {
+        await responder(route, 503, {
+          error: {
+            code: "solo_lectura",
+            message:
+              "La aplicación está en modo solo lectura durante la convivencia. Las marcas de lectura se habilitarán tras el corte.",
+          },
+        });
+        return;
+      }
+      lotesNotif = lotesNotif.map((l) => ({ ...l, viajes_nuevos: 0, leida: true }));
+      await responder(route, 200, respuestaNotificaciones());
       return;
     }
     if (ruta === "/api/v2/kpis/hoy") {

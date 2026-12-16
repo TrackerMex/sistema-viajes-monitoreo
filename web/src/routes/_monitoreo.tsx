@@ -14,15 +14,15 @@ export const Route = createFileRoute("/_monitoreo")({
 function Layout() {
   const { sesion, auth } = Route.useRouteContext();
   return (
-    <MarcoDeUsuario
-      grupo="monitoreo"
-      administrador={sesion.rol === "admin"}
-      nombre={sesion.nombre}
-      auth={auth}
-    >
-      <Confirmaciones key={auth.idSesion}>
+    <Confirmaciones key={auth.idSesion}>
+      <MarcoDeUsuario
+        grupo="monitoreo"
+        administrador={sesion.rol === "admin"}
+        nombre={sesion.nombre}
+        auth={auth}
+      >
         <Outlet />
-      </Confirmaciones>
-    </MarcoDeUsuario>
+      </MarcoDeUsuario>
+    </Confirmaciones>
   );
 }

@@ -13,13 +13,17 @@ import {
   yo,
 } from "../auth/prueba/entorno";
 import type { Viaje } from "../dominio/viajes";
+import {
+  RUTA_CONTADOR_INCIDENCIAS as contador,
+  RUTA_FASE as fase,
+  RUTA_PLANIFICACIONES,
+  responderPlanificacionesVacias,
+} from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
 usarEntornoDePrueba();
-const contador = "/api/v2/incidencias?origen=viaje&limite=1";
 const ruta = "/viajes/812345";
 const detalle = "/api/v2" + ruta;
-const fase = "/api/v2/fase";
 const copia = (ultimo_refresco: string) => ({
   estado: 200,
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
@@ -68,6 +72,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(fecha));
   respuestas.set(YO, yo("monitorista"));
   respuestas.set(fase, copia("2026-12-16T16:57:00Z"));
+  responderPlanificacionesVacias();
   respuestas.set(detalle, ok);
 });
 
@@ -75,7 +80,7 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   montar(ruta);
   await screen.findByRole("heading", { name: "Viaje T-901" }, { timeout: 4000 });
   await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
-  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador, RUTA_PLANIFICACIONES].sort());
   const init = fetchFalso.mock.calls.find(([url]) => url === detalle)?.[1];
   expect(init?.method).toBe("GET");
   expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
@@ -118,7 +123,7 @@ it("R3 reserva cabecera, tarjeta y tabla mientras se consulta la fase", async ()
   montar(ruta);
   await screen.findByText("Cargando el viaje");
   expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3);
-  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador, RUTA_PLANIFICACIONES].sort());
 });
 it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", async () => {
   respuestas.set(detalle, "red");
@@ -134,7 +139,9 @@ it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", as
   respuestas.set(detalle, ok);
   fireEvent.click(boton);
   await screen.findByText("Viaje T-901");
-  expect(rutasPedidas().sort()).toEqual([YO, fase, contador, detalle, detalle, detalle].sort());
+  expect(rutasPedidas().sort()).toEqual(
+    [YO, fase, contador, RUTA_PLANIFICACIONES, detalle, detalle, detalle].sort(),
+  );
 });
 it.each(["812345", "0", "-2", "abc", "1.2", "1e3", "9007199254740993"])(
   "R5 R15 respuesta uniforme para %s sin consultar ids inválidos",
@@ -145,7 +152,10 @@ it.each(["812345", "0", "-2", "abc", "1.2", "1e3", "9007199254740993"])(
     expect(screen.getByRole("link", { name: "Volver a Viajes" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/812345|T-901|mensaje de la API/);
     expect(rutasPedidas().sort()).toEqual(
-      (id === "812345" ? [YO, fase, detalle, contador] : [YO, fase, contador]).sort(),
+      (id === "812345"
+        ? [YO, fase, detalle, contador, RUTA_PLANIFICACIONES]
+        : [YO, fase, contador, RUTA_PLANIFICACIONES]
+      ).sort(),
     );
   },
 );
@@ -165,7 +175,7 @@ it("R9 el tramo inválido usa el activo y cambiarlo conserva el viaje en caché"
   fireEvent.click(screen.getByText("Tramo 1"));
   await screen.findByText("Andén 1");
   expect(router.state.location.searchStr).toBe("?tramo=1");
-  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase, contador, RUTA_PLANIFICACIONES].sort());
 });
 
 it.each([
@@ -204,6 +214,17 @@ it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo 
   expect(screen.queryByText("Andén 1")).toBeNull();
   expect(router.state.location.searchStr).toBe("?tramo=1");
   expect(rutasPedidas().sort()).toEqual(
-    [YO, YO, fase, fase, contador, contador, detalle, detalle].sort(),
+    [
+      YO,
+      YO,
+      fase,
+      fase,
+      contador,
+      contador,
+      RUTA_PLANIFICACIONES,
+      RUTA_PLANIFICACIONES,
+      detalle,
+      detalle,
+    ].sort(),
   );
 });

@@ -36,6 +36,8 @@ export interface PropsDeMarcoApp {
   alCerrarSesion: () => void;
   /** Aviso de toda la app (p. ej. el estado de los datos): al principio del main, antes de los hijos. */
   aviso?: ReactNode;
+  /** Herramienta de barra superior (p. ej. la campana de notificaciones para monitoreo). */
+  campana?: ReactNode;
   children: ReactNode;
 }
 
@@ -119,6 +121,7 @@ export function MarcoApp({
   alAbrirMiCuenta,
   alCerrarSesion,
   aviso,
+  campana,
   children,
 }: PropsDeMarcoApp) {
   const todos = destinos.flat();
@@ -185,7 +188,12 @@ export function MarcoApp({
           className="relleno-barra-inferior max-md:**:margen-barra-inferior md:pb-0 md:pl-riel"
         >
           <div className="mx-auto max-w-pagina px-4 py-5 md:px-6 md:py-6 xl:px-8">
-            {aviso ? <div className="mb-6">{aviso}</div> : null}
+            {aviso || campana ? (
+              <div className="mb-6 flex items-start justify-end gap-3">
+                {aviso ? <div className="min-w-0 flex-1">{aviso}</div> : null}
+                {campana ? <div className="shrink-0">{campana}</div> : null}
+              </div>
+            ) : null}
             {children}
           </div>
         </main>
