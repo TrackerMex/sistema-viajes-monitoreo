@@ -18,6 +18,7 @@ pub mod parametros;
 pub mod respuestas;
 pub mod salud;
 pub mod seguimiento;
+pub mod seguimiento_publico;
 pub mod solicitudes;
 pub mod unidades;
 pub mod viajes;
@@ -69,5 +70,6 @@ pub fn router(state: AppState) -> Router {
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
         .merge(administracion::rutas())
+        .merge(seguimiento_publico::rutas())
         .with_state(state)
 }

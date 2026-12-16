@@ -16,6 +16,7 @@ pub mod papelera;
 pub mod refrescar;
 pub mod salud;
 pub mod seguimiento;
+pub mod seguimiento_publico;
 pub mod solicitudes;
 pub mod unidades;
 pub mod viajes;

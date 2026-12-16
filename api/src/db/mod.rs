@@ -19,6 +19,7 @@ pub mod recibos;
 pub mod refresco;
 pub mod salud;
 pub mod seguimiento;
+pub mod seguimiento_publico;
 pub mod sesion;
 pub mod solicitudes;
 pub mod unidades;
