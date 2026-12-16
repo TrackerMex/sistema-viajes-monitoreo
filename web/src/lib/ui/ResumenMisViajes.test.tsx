@@ -180,6 +180,22 @@ describe("R11: AvisoIncidenciasCliente", () => {
     expect(screen.queryByText(/abierta|en seguimiento|resuelta/i)).toBeNull();
   });
 
+  it.each([
+    ["abierta", "Abierta"],
+    ["en_seguimiento", "En seguimiento"],
+    ["resuelta", "Resuelta"],
+  ])("R11: si llega el estado %s lo presenta en español", (estado, etiqueta) => {
+    const incidencias = tramoConIncidencia.incidencias.map((i) => ({ ...i, estado }));
+    render(<AvisoIncidenciasCliente tramo={{ ...tramoConIncidencia, incidencias }} />);
+    expect(screen.getByText(etiqueta)).toBeTruthy();
+  });
+
+  it("R11: no refleja estados ajenos al contrato en el portal", () => {
+    const incidencias = tramoConIncidencia.incidencias.map((i) => ({ ...i, estado: "GEO-02" }));
+    render(<AvisoIncidenciasCliente tramo={{ ...tramoConIncidencia, incidencias }} />);
+    expect(screen.queryByText(/GEO-02/)).toBeNull();
+  });
+
   it("R11: sin tramo o sin incidencias no dibuja nada", () => {
     const { container, rerender } = render(<AvisoIncidenciasCliente tramo={undefined} />);
     expect(container.firstChild).toBeNull();
@@ -187,4 +203,11 @@ describe("R11: AvisoIncidenciasCliente", () => {
     rerender(<AvisoIncidenciasCliente tramo={crearTramo({ incidencias: [] })} />);
     expect(container.firstChild).toBeNull();
   });
+});
+
+it("R8 una cita sin programar no deja un hueco ni inventa hora", () => {
+  const viaje = crearViaje({ tramos: [crearTramo({ descarga_programada: null })] });
+  render(<ResumenMisViajes viaje={viaje} ahora={AHORA} />);
+  expect(screen.getByText("Cita")).toBeTruthy();
+  expect(screen.getByText("—")).toBeTruthy();
 });
