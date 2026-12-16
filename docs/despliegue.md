@@ -175,20 +175,20 @@ Notas:
 
 ## Primeros pasos
 
-Con el refresco ya corriendo (es el contenedor que tiene la clave de Clerk y
-el rol dueño), ejecuta **dentro del contenedor `refresco`**:
+Desde el **host de Dokploy**, sustituye los marcadores entre ángulos por los
+datos aprobados. Identifica en Dokploy el nombre del contenedor activo de
+`refresco`. Ese servicio tiene la clave de Clerk y el rol dueño. La imagen
+no incluye consola, así que invoca el binario por su ruta completa.
 
 ```bash
-# Primer usuario a Clerk (requiere CLERK_SECRET_KEY en ese contenedor):
-tracker-api clerk importar --usuario <id>
-
-# Decisiones de rol (quién es admin, monitorista o cliente, y de qué clientes):
-tracker-api accesos asignar <usuario_id> <rol> --por <tu-nombre> --nota "<motivo>"
+docker exec "<contenedor-refresco>" /app/tracker-api accesos lista --pendientes
+docker exec "<contenedor-refresco>" /app/tracker-api accesos asignar "<usuario_id>" "<rol>" --por "<tu-nombre>" --nota "<motivo>"
+docker exec "<contenedor-refresco>" /app/tracker-api clerk importar --usuario "<usuario_id>"
 ```
 
-Los `editor` heredados no se convierten solos: lista los pendientes con
-`tracker-api accesos lista --pendientes` y decide uno a uno. Sin vínculo ni
-decisión de rol, nadie entra aunque Clerk lo autentique.
+Revisa uno por uno los `editor` heredados y su alcance antes de asignar un
+rol. La primera importación vincula al usuario elegido. El acceso requiere
+tanto un vínculo de Clerk como un rol efectivo en la aplicación.
 
 ## Comprobar
 

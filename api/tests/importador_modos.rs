@@ -387,7 +387,16 @@ async fn r19_el_borrado_fisico_se_detecta_y_reconcilia_en_la_misma_corrida(pool:
     )
     .await;
     correr_bien(Modo::Completo, &pool, &base).await;
-    let inicial:(i64,i64,i64,i64)=sqlx::query_as("SELECT (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),(SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),(SELECT count(*) FROM seguimiento_despacho WHERE despacho_id=6),(SELECT count(*) FROM despacho_origen_destino WHERE despacho_id=6)").fetch_one(&pool).await.unwrap();
+    let inicial: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),
+            (SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),
+            (SELECT count(*) FROM seguimiento_despacho WHERE despacho_id=6),
+            (SELECT count(*) FROM despacho_origen_destino WHERE despacho_id=6)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(inicial, (1, 2, 1, 1));
     base.ejecutar("SET FOREIGN_KEY_CHECKS=1; DELETE FROM despachos WHERE id=6; DELETE FROM unidades WHERE id=81;").await;
     let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
@@ -396,7 +405,16 @@ async fn r19_el_borrado_fisico_se_detecta_y_reconcilia_en_la_misma_corrida(pool:
         assert_eq!(r.estrategia, Estrategia::PorUpdatedAt);
         assert!(r.recargada);
     }
-    let actual:(i64,i64,i64,i64)=sqlx::query_as("SELECT (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),(SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),(SELECT count(*) FROM seguimiento_despacho WHERE id=2 AND despacho_id IS NULL),(SELECT count(*) FROM despacho_origen_destino WHERE folio='LB-0201' AND despacho_id IS NULL)").fetch_one(&pool).await.unwrap();
+    let actual: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),
+            (SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),
+            (SELECT count(*) FROM seguimiento_despacho WHERE id=2 AND despacho_id IS NULL),
+            (SELECT count(*) FROM despacho_origen_destino WHERE folio='LB-0201' AND despacho_id IS NULL)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(actual, (0, 0, 1, 1));
     igual_al_origen(&pool, &base).await;
 }

@@ -172,13 +172,19 @@ async fn r15_legacy_db_corre_la_version_de_produccion() {
 }
 
 /// Etiquetas de cada `mariadb:<etiqueta>` del texto. Salta las URL
-/// (`mariadb://…`).
+/// (`mariadb://…`), las claves YAML y las rutas de volúmenes.
 fn imagenes_mariadb(texto: &str) -> Vec<String> {
     let mut etiquetas = Vec::new();
     let mut resto = texto;
     while let Some(inicio) = resto.find("mariadb:") {
+        let prefijo = resto[..inicio]
+            .rsplit('\n')
+            .next()
+            .unwrap_or_default()
+            .trim();
         resto = &resto[inicio + "mariadb:".len()..];
-        if resto.starts_with("//") {
+        let clave = resto.is_empty() || resto.starts_with(char::is_whitespace);
+        if resto.starts_with('/') || (clave && !prefijo.ends_with("image:")) {
             continue;
         }
         let fin = resto
@@ -187,6 +193,21 @@ fn imagenes_mariadb(texto: &str) -> Vec<String> {
         etiquetas.push(resto[..fin].to_owned());
     }
     etiquetas
+}
+
+#[test]
+fn r15_separa_imagenes_de_servicios_volumenes_y_urls() {
+    let texto = "  mariadb:
+        image: mariadb:12.3.4
+        volumes:
+          - datos_mariadb:/var/lib/mysql
+        url: mariadb://localhost/prueba
+        depends_on:
+          mariadb:
+        image: 'mariadb:latest'
+        image: mariadb:
+        run: docker pull mariadb:11.8";
+    assert_eq!(imagenes_mariadb(texto), ["12.3.4", "latest", "", "11.8"]);
 }
 
 #[test]

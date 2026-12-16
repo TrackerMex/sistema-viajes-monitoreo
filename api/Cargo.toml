@@ -33,7 +33,11 @@ hyper-util = { version = "=0.1.22", features = ["client-legacy", "http1", "tokio
 # con el proveedor de RustCrypto (rsa 0.10, sin RUSTSEC-2023-0071).
 jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["rust_crypto"] }
 rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
-sentry = { version = "=0.49.6", default-features = false, features = ["backtrace", "contexts", "panic"] }
+sentry = { version = "=0.49.6", default-features = false, features = [
+  "backtrace",
+  "contexts",
+  "panic",
+] }
 serde = { version = "=1.0.230", features = ["derive"] }
 # Reporte JSON del importador y comparación de columnas JSON. Ya estaba en
 # Cargo.lock por axum y sqlx: no agrega crates.
@@ -51,7 +55,14 @@ sqlx = { version = "=0.9.1", default-features = false, features = [
   "macros",
   "migrate",
 ] }
-tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "io-util", "signal", "time"] }
+tokio = { version = "=1.54.1", features = [
+  "macros",
+  "net",
+  "rt-multi-thread",
+  "io-util",
+  "signal",
+  "time",
+] }
 tracing = "=0.1.44"
 # Salida de las trazas de `tracing` (nivel con RUST_LOG); del mismo proyecto tokio-rs.
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }

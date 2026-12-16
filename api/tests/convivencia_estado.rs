@@ -85,7 +85,16 @@ async fn r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconoc
             json!({"escritura_nativa":false,"solo_lectura":true,"ultimo_refresco":null,"atrasado":true})
         );
     }
-    sqlx::query("INSERT INTO importador_corridas(modo,iniciada_at,terminada_at,codigo_salida,marca_origen,resumen) VALUES ('completo',now(),now(),0,'2026-12-11 11:45:00-06','{}'),('incremental',now(),now(),1,NULL,'{}')").execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO importador_corridas
+            (modo, iniciada_at, terminada_at, codigo_salida, marca_origen, resumen)
+         VALUES
+            ('completo', now(), now(), 0, '2026-12-11 11:45:00-06', '{}'),
+            ('incremental', now(), now(), 1, NULL, '{}')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let r = api.ok(ruta, ADMIN).await;
     assert_eq!(r["ultimo_refresco"], "2026-12-11T11:45:00-06:00");
     assert_eq!(r["atrasado"], false);
