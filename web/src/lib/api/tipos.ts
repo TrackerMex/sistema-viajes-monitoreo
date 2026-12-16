@@ -272,18 +272,18 @@ export interface components {
         /** @description Una incidencia de un tramo (R12). */
         Incidencia: {
             /** Format: date-time */
-            created_at: string;
+            created_at?: string;
             direccion?: string | null;
             /** Format: date-time */
             fecha: string;
             /** Format: int64 */
-            id: number;
+            id?: number;
             /** @description Solo monitoreo (E3): a los roles cliente no les sale. */
             notas?: string | null;
             severidad: components["schemas"]["Severidad"];
             tipo: string;
             /** Format: int64 */
-            tramo_id: number;
+            tramo_id?: number;
         };
         /** @description Una incidencia del seguimiento legacy. */
         IncidenciaDeSeguimiento: {

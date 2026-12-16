@@ -113,3 +113,33 @@ fn r27_el_contrato_de_la_web_esta_al_dia() {
         "ejecuta pnpm generar:api en web/"
     );
 }
+
+#[test]
+fn r26_e3_campos_de_incidencia_omitidos_para_clientes_y_nulos_para_monitoreo() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    let esquemas = &contrato["components"]["schemas"];
+    let incidencia = &esquemas["Incidencia"];
+    let requeridos = incidencia["required"].as_array().unwrap();
+    assert_eq!(requeridos.len(), 3);
+    for campo in ["tipo", "severidad", "fecha"] {
+        assert!(requeridos.contains(&json!(campo)));
+    }
+    let campos = &incidencia["properties"];
+    for campo in ["id", "tramo_id"] {
+        assert_eq!(campos[campo]["type"], "integer");
+    }
+    assert_eq!(campos["created_at"]["type"], "string");
+    for esquema in ["Incidencia", "IncidenciaDeSeguimiento"] {
+        let incidencia = &esquemas[esquema];
+        assert!(
+            !incidencia["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("direccion"))
+        );
+        assert_eq!(
+            incidencia["properties"]["direccion"]["type"],
+            json!(["string", "null"])
+        );
+    }
+}

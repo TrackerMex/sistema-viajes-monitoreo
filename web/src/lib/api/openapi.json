@@ -1299,12 +1299,9 @@
         "type": "object",
         "description": "Una incidencia de un tramo (R12).",
         "required": [
-          "id",
-          "tramo_id",
           "tipo",
           "severidad",
-          "fecha",
-          "created_at"
+          "fecha"
         ],
         "properties": {
           "created_at": {
