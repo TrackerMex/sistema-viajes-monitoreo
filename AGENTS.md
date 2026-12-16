@@ -140,11 +140,13 @@ datos reales: esos se le piden o se le avisan antes.
 - **En JS/TS el gestor de paquetes es pnpm**, siempre: `pnpm add`, `pnpm install`,
   `pnpm dlx`. Nada de `npm install`, `yarn` ni `bun add`.
 - **Una sola feature a la vez** por rama. No mezcles cambios de varias tareas en la misma rama.
-  En tracker (decisión del humano del 2026-12-15) el leader puede llevar **hasta 2
-  features en paralelo** si son independientes (por ejemplo, API contra web, o módulos
-  distintos): cada una en su rama y su worktree, con su propio implementer y reviewer, y
-  como mucho una `in_progress` en cada rama. Solo una de las dos puede recrear las bases
-  de `compose.dev.yml`; la otra no toca Docker mientras la primera trabaje.
+  En tracker (decisión del humano del 2026-12-16, que amplía la del 2026-12-15) el leader
+  puede llevar **hasta 4 features en paralelo** si son independientes (por ejemplo, API
+  contra web, o módulos distintos): cada una en su rama y su worktree, con su propia base
+  de PostgreSQL (`tracker_dev_<id>`), su puerto de Playwright (`E2E_PUERTO`), sus
+  implementers y su reviewer independiente, y como mucho una `in_progress` en cada rama.
+  Solo una puede recrear los contenedores de `compose.dev.yml`; las demás no tocan Docker
+  mientras trabaje.
 - **No se implementa sin spec aprobada.** Si la feature está `pending`, primero
   se escribe y aprueba la spec (ver §3).
 - **No declares una tarea `done` sin build verde y tests sin regresión.**
@@ -203,8 +205,8 @@ módulo en `Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL`).
       sistema-de-diseno va antes que las demás con interfaz.
 1. Abre feature_list.json
 2. Filtra por status != "done"
-3. Si hay una "in_progress": continúa esa. Solo se abre una segunda si es
-   independiente (ver §4, hasta 2 en paralelo)
+3. Si hay una "in_progress": continúa esa. Solo se abre otra si es
+   independiente (ver §4, hasta 4 en paralelo)
 4. Si no hay ninguna "in_progress":
    - Si hay una "spec_ready": esa es tu próxima feature a implementar
    - Si solo hay "pending": lanza spec_author primero, luego PARA hasta
