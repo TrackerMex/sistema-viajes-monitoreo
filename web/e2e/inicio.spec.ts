@@ -29,6 +29,7 @@ test.describe("R20: estructura del Inicio", () => {
       page.getByRole("heading", { name: /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/ }),
     ).toBeVisible();
 
+    await expect(page.getByText(/\d{1,2} DE [A-ZÁÉÍÓÚ]+ · \d{2}:\d{2} H · CDMX/i)).toBeVisible();
     for (const nombre of REGIONES) {
       await expect(
         page.getByRole("region", { name: nombre }),
@@ -71,6 +72,9 @@ test.describe("R20: estructura del Inicio", () => {
     await expect(cuerpo).not.toContainText("Red en vivo");
     await expect(destacado).not.toContainText("ETA");
     await expect(destacado).not.toContainText("km/h");
+    await expect(cuerpo).not.toContainText(
+      /km restantes|kilómetros restantes|tiempo restante|causas? del motor|causa probable/i,
+    );
 
     // Las capturas de 1440 y 390 quedan como artefacto para el reviewer (C11).
     if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
@@ -145,19 +149,25 @@ test.describe("R19: teclado y objetivos", () => {
     await page.goto("/inicio");
     // Esperar a que la sesión y la pantalla terminen de montar.
     await expect(page.getByRole("button", { name: "Buscar viaje, unidad…" })).toBeVisible();
-    const objetivos = page
-      .getByRole("region", { name: "Indicadores de hoy" })
-      .getByRole("button")
-      .or(page.getByRole("button", { name: "Buscar viaje, unidad…" }))
-      .or(page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link"));
+    await expect(
+      page.getByRole("region", { name: "Indicadores de hoy" }).getByRole("button"),
+    ).toHaveCount(5);
+    await expect(
+      page
+        .getByRole("region", { name: "Viaje destacado" })
+        .getByRole("button", { name: /Ver ficha de la unidad/i }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Cronograma de viajes" })).toBeVisible();
+    await page.getByRole("link", { name: "Ir al contenido" }).focus();
+    const objetivos = page.getByRole("button").or(page.getByRole("link"));
     const total = await objetivos.count();
-    expect(total).toBeGreaterThan(0);
+    expect(total).toBeGreaterThanOrEqual(10);
     for (let i = 0; i < total; i += 1) {
       const caja = await objetivos.nth(i).boundingBox();
       expect(caja, `objetivo ${i} sin caja`).toBeTruthy();
       if (!caja) continue;
-      expect(caja.width, `ancho del objetivo ${i}`).toBeGreaterThanOrEqual(43.5);
-      expect(caja.height, `alto del objetivo ${i}`).toBeGreaterThanOrEqual(43.5);
+      expect(caja.width, `ancho del objetivo ${i}`).toBeGreaterThanOrEqual(44);
+      expect(caja.height, `alto del objetivo ${i}`).toBeGreaterThanOrEqual(44);
     }
   });
 
