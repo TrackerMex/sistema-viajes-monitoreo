@@ -142,10 +142,17 @@ export function VistaPapelera({ api }: { api: ClienteApi }) {
                     </div>
                   ) : null}
                   <div className="flex flex-wrap gap-1">
-                    <dt className="font-medium text-texto">Conjunto:</dt>
+                    <dt className="font-medium text-texto">
+                      {el.tramos.length ? "Conjunto" : "Viaje importado"}
+                    </dt>
                     <dd className="tabular-nums">
-                      {el.tramos.length} {el.tramos.length === 1 ? "tramo" : "tramos"},{" "}
-                      {el.despachos.length} {el.despachos.length === 1 ? "despacho" : "despachos"}
+                      {el.total_tramos} {el.total_tramos === 1 ? "tramo" : "tramos"}
+                      {el.tramos.length > 0 && (
+                        <>
+                          , {el.despachos.length}{" "}
+                          {el.despachos.length === 1 ? "despacho" : "despachos"}
+                        </>
+                      )}
                     </dd>
                   </div>
                 </dl>
