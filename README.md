@@ -66,7 +66,7 @@ La tabla resume el avance local. El [estado del proyecto](STATUS.md) y el [orden
 | 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ✅            |
 | 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                               | Entrega local |
 | 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | Spec aprobada |
-| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Spec aprobada |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Entrega local |
 | 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | Spec aprobada |
 | 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                          | Spec aprobada |
 | 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                             | Spec aprobada |

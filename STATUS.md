@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 12/24 (`feature_list.json`)
-**Siguiente entrega local** — Escritura de monitoreo en pruebas (13).
+**Features completadas**: 13/24 (`feature_list.json`)
+**Siguiente entrega local** — Administración de usuarios, clientes y asignaciones (14).
 **En producción**: no
 
 ---
@@ -58,7 +58,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Mis viajes (10) aprobada el 2026-12-16. El portal reúne filtros por fecha, selección de viaje, horarios e incidencias en modo lectura.
   Las capturas están en `progress/pantalla-mis-viajes/`.
 - Convivencia en lectura (11) aprobada para uso local. Ejecuta `bash scripts/tracker-local` y abre [Tracker](http://127.0.0.1:5174/). El selector de perfiles es exclusivo de este entorno. [Guía y evidencia](progress/impl_migracion-convivencia-lectura.md).
-- Las 12 funcionalidades restantes tienen especificación aprobada. Sigue la 13 según [el orden de API](progress/orden-api.md). Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Escritura de monitoreo (13) aprobada para uso local. En [Monitoreo local](http://127.0.0.1:5175/) se prueban cuatro perfiles con la API real sobre datos sintéticos. [Pruebas y capturas](progress/impl_migracion-escritura-monitoreo.md) y [revisión independiente](progress/review_migracion-escritura-monitoreo.md).
+- Las 11 funcionalidades restantes tienen especificación aprobada. Sigue la 14 según [el orden de API](progress/orden-api.md). Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -116,6 +117,15 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Se integraron los registros reales, el GPS manual, notas,
+estados, reaperturas, incidencias, solicitudes y papelera sobre la copia de
+prueba. Hay 44 requisitos trazados, 486 pruebas Rust y 581 de Vitest
+aprobadas en cada ejecución integral. Pasaron los 208 casos Playwright.
+Sigue Administración (14). La salida a producción y las conexiones reales
+quedan al final por decisión del usuario.
+
+### Entrega anterior de convivencia
 
 **2026-12-16** — Se aprobó la convivencia local con los cinco destinos de lectura, actualización de permisos por copia y dos perfiles de prueba. Pasaron 160 casos de Chromium, 20 de CSP y el ensayo de sincronización sintético. [Revisión](progress/review_migracion-convivencia-lectura.md). La siguiente implementación es la escritura de monitoreo en un entorno de pruebas.
 
