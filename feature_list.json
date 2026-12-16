@@ -179,7 +179,7 @@
   {
     "id": 11,
     "name": "migracion-convivencia-lectura",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "La app nueva en producción (Dokploy) en solo lectura, con sincronización incremental periódica desde MariaDB y proxy de /api/v2 a Rust.",
     "acceptance_criteria": [
@@ -212,7 +212,7 @@
   {
     "id": 13,
     "name": "migracion-escritura-monitoreo",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Fase 3. Seguimiento (reales), cambio de estado, reapertura, incidencias, GPS, papelera y solicitudes de edición de tramo, con bitacora_eventos.",
     "acceptance_criteria": [
@@ -246,7 +246,7 @@
   {
     "id": 15,
     "name": "migracion-portal-cliente",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Fase 4. Crear, actualizar y duplicar viaje con tramos, conflictos de unidad, rutas frecuentes, operadores, unidades y contactos; pantalla Planificar viaje.",
     "acceptance_criteria": [
@@ -265,7 +265,7 @@
   {
     "id": 16,
     "name": "migracion-importar-informes",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Importar programación desde Excel, informes (guardar, consultar, PDF) y KPIs.",
     "acceptance_criteria": [
@@ -280,7 +280,7 @@
   {
     "id": 17,
     "name": "migracion-corte",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P1",
     "description": "Corte de escrituras: ensayo en staging, ventana, importación final, se activan las escrituras en la app nueva y PHP queda en solo lectura.",
     "acceptance_criteria": [

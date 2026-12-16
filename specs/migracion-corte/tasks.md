@@ -19,7 +19,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R2 — Equivalente o retiro autorizado
 
-- [ ] (1) Escribir test que falla para R2 al presentar una spec sin ruta, un retiro sin fecha y una operación con solo una parte cubierta. Probar las siete lecturas de 5, decisiones independientes de 48, 51, 56 y 57 y coincidencia entre inventario y acta para los cinco retiros propuestos por 15.
+- [ ] (1) Escribir test que falla para R2 al presentar una spec sin ruta, un retiro sin fecha y una operación con solo una parte cubierta. Probar las siete lecturas de 5, decisiones independientes de 48, 51, 56 y 57 y coincidencia entre inventario y acta para los cinco retiros de la 15. Rechazar aprobación global sin evidencia individual y verificar también 55.
 - [ ] (2) Implementación mínima para validar evidencia por id, versión, prueba y decisión individual. Separar 39, 41 y 42 y exigir las pruebas de histórico y reales de 13 y 16 sin duplicar hechos.
 - [ ] (3) Refactor con tests verdes.
 
@@ -31,32 +31,32 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R4 — Regla de oro y aislamiento
 
-- [ ] (1) Escribir test que falla para R4 al cruzar dos clientes, retirar asignación, omitir filtro SQL e intentar escribir reales o importar como rol no autorizado.
+- [ ] (1) Escribir test que falla para R4 al cruzar dos clientes, retirar asignación, omitir filtro SQL e intentar escribir reales o importar como rol no autorizado. Comparar proyecciones de detalle, seguimiento e informes con N4, incluidos filtros y descargas.
 - [ ] (2) Implementación mínima para exigir sesión, segundo factor, RLS y matriz de permisos en las pruebas del candidato.
 - [ ] (3) Refactor con tests verdes.
 
 ## R5 — Casos sin equivalencia directa
 
-- [ ] (1) Escribir test que falla para R5 al duplicar un folio entre fechas, dejar un despacho sin tramo y una solicitud y una baja sin destino. Probar vecinos históricos incompletos, operador desconocido, paso de día y regreso, y distinguir 65–66, 76 y 77–78. Cubrir 62 y 72 con 13 y 15.
+- [ ] (1) Escribir test que falla para R5 al duplicar un folio entre fechas, dejar un despacho sin tramo y una solicitud y una baja sin destino. Probar vecinos históricos incompletos, operador desconocido, paso de día y regreso, y distinguir 65–66, 76 y 77–78. Cubrir 62 y 72 con 13 y 15. Incluir folio repetido en otra unidad y mismo cliente, restauración sin enlace, regreso sin hora, vecino sin operador e incidencia importada abierta.
 - [ ] (2) Implementación mínima para emitir conteos y exigir resolución verificable de cada caso. Reusar sin mutar el núcleo de programación y vínculos de la 13 según P11.
 - [ ] (3) Refactor con tests verdes.
 
 ## R6 — Google Sheets
 
-- [ ] (1) Escribir test que falla para R6 al dejar activo el ajuste de fecha, una descarga, una tarea histórica o un consumidor sin decisión. Exigir decisiones separadas para 9, 28, 55 y la limpieza de 11 P4.
+- [ ] (1) Escribir test que falla para R6 al dejar activo el ajuste de fecha, una descarga, una tarea histórica o un consumidor sin sustitución. Exigir decisiones separadas para 9, 28, 55 y las herramientas históricas. Comprobar ventana de 11 R19, cinco tablas con borrado físico, auto-recarga y XLSX local.
 - [ ] (2) Implementación mínima para cotejar por flujo la decisión, aislamiento y evidencia de proveedor simulado.
 - [ ] (3) Refactor con tests verdes.
 
 ## R7 — Make desde el navegador
 
 - [ ] (1) Escribir test que falla para R7 al probar una página previamente cargada y una entrega incierta antes de guardar.
-- [ ] (2) Implementación mínima para verificar receptor retirado o reemplazo aprobado y conciliación sin reenvío.
+- [ ] (2) Implementación mínima para verificar receptor revocado incluso con reemplazo, entrega indispensable solo desde servidor autenticado y conciliación sin reenvío.
 - [ ] (3) Refactor con tests verdes.
 
 ## R8 — Ventana y avisos
 
-- [ ] (1) Escribir test que falla para R8 al omitir suplente, aviso o aprobación y reutilizar un acta de ensayo en producción.
-- [ ] (2) Implementación mínima para validar ambiente, responsables, fecha, permisos y canales por ejecución.
+- [ ] (1) Escribir test que falla para R8 al omitir suplente, aviso o aprobación y reutilizar un acta de ensayo en producción. Probar segundo domingo a las 02:00 de CDMX, baja actividad, aviso T−48 h y actualizaciones, veto de cualquier integrante y silencio sin reapertura. Usar fecha y responsables simulados hasta disponer de datos reales.
+- [ ] (2) Implementación mínima para validar ambiente, responsables, fecha, permisos y canales por ejecución. Distinguir titular y suplente, conformidad técnica y registro único de pendientes por el turno.
 - [ ] (3) Refactor con tests verdes.
 
 ## R9 — Aislamiento de staging
@@ -91,13 +91,13 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R14 — Drenaje
 
-- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar. Interrumpir con SIGTERM antes y después del commit y entre usuarios de Clerk.
-- [ ] (2) Implementación mínima para suspender lanzamientos y comprobar fin de las operaciones activas.
+- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar. Interrumpir con SIGTERM antes y después del commit y entre usuarios de Clerk. Exigir salida 0 antes de 5 s sin reinicio, servidor vivo y prueba del exclusivo de fase libre, soltándolo de inmediato.
+- [ ] (2) Implementación mínima para suspender lanzamientos y comprobar fin de las operaciones activas. Detener solo `refresco` según 11 §15.
 - [ ] (3) Refactor con tests verdes.
 
 ## R15 — Cierre efectivo de los dos PHP
 
-- [ ] (1) Escribir test que falla para R15 al probar las 47 escrituras, consultas con efectos, DDL, selectores alternos, tareas y entrada directa en aislamiento.
+- [ ] (1) Escribir test que falla para R15 al probar las 47 escrituras, consultas con efectos, DDL, selectores alternos, tareas y entrada directa en aislamiento. Probar PHP solo para personal interno autorizado con fecha visible, dominio separado y cierre total si falla el aislamiento.
 - [ ] (2) Implementación mínima para exigir pruebas externas de denegación y comparar estado de base y servicios sin editar legacy.
 - [ ] (3) Refactor con tests verdes.
 
@@ -109,7 +109,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R17 — Última corrida
 
-- [ ] (1) Escribir test que falla para R17 al inyectar códigos 1 a 5 y cualquier salida no nula adicional, marca anterior, reporte perdido y commit incierto.
+- [ ] (1) Escribir test que falla para R17 al inyectar códigos 1 a 5 y cualquier salida no nula adicional, marca anterior, reporte perdido y commit incierto. Distinguir 1 de fase ilegible, 4 por transición y 5 por encendido. Verificar TLS con identidad, IP restringida y solo SELECT.
 - [ ] (2) Implementación mínima para coordinar importación completa y verificar contra la corrida registrada.
 - [ ] (3) Refactor con tests verdes.
 
@@ -127,7 +127,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R20 — Última sincronización
 
-- [ ] (1) Escribir test que falla para R20 al cambiar una cuenta antes del cierre y hacer que la segunda pasada vuelva a modificarla.
+- [ ] (1) Escribir test que falla para R20 al cambiar una cuenta antes del cierre y hacer que la segunda pasada vuelva a modificarla. Probar también salida 1/4/5 antes de efectos en `clerk importar` y `clerk sincronizar`, con simulación y reintentos.
 - [ ] (2) Implementación mínima para comparar plan, resultados y vínculos de dos pasadas de Clerk.
 - [ ] (3) Refactor con tests verdes.
 
@@ -145,14 +145,14 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R23 — Escrituras apagadas
 
-- [ ] (1) Escribir test que falla para R23 al enviar cuerpos inválidos con y sin sesión y ejecutar detector y tareas nativas con fase apagada o ilegible.
-- [ ] (2) Implementación mínima para reutilizar `EscrituraNativa` de 11 y releer la capacidad bajo el bloqueo asesor compartido hasta confirmar.
+- [ ] (1) Escribir test que falla para R23 al enviar cuerpos inválidos con y sin sesión y ejecutar detector y tareas nativas con fase apagada o ilegible. Incluir 42501 al intentar DML como `tracker_servicio`, funciones de tarea acotadas y fase cambiada entre extractor y transacción.
+- [ ] (2) Implementación mínima para reutilizar `EscrituraNativa` de 11 y llamar a `db::fase::confirmar_escritura(&mut tx)` bajo el bloqueo asesor compartido hasta confirmar.
 - [ ] (3) Refactor con tests verdes.
 
 ## R24 — Activación indivisible
 
 - [ ] (1) Escribir test que falla para R24 al intentar activar sin permiso, sin protección durable, con una transacción concurrente y desde una réplica obsoleta. Probar que el servicio no puede cambiar la capacidad y que el exclusivo de despliegue espera al último escritor.
-- [ ] (2) Implementación mínima para serializar el cambio por despliegue y comprobar que nunca haya dos escritores. Reusar el protocolo de 11 en ambas direcciones.
+- [ ] (2) Implementación mínima para serializar el cambio por despliegue y comprobar que nunca haya dos escritores. Usar solo `tracker_cambiar_fase` de 11 en ambos sentidos y verificar instante y actor.
 - [ ] (3) Refactor con tests verdes.
 
 ## R25 — Procesos incompatibles
@@ -163,7 +163,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R26 — Apertura y tráfico
 
-- [ ] (1) Escribir test que falla para R26 al mantener un cliente antiguo, una réplica sin actualizar y un evento faltante. Comprobar `GET /api/v2/refresco` con cuatro roles, fase con hora fija, fallo de consulta, 503 y ausencia de instrucciones de escritura en PHP durante la pausa.
+- [ ] (1) Escribir test que falla para R26 al mantener un cliente antiguo, una réplica sin actualizar y un evento faltante. Comprobar `GET /api/v2/fase` con cuatro roles, fase con hora fija, fallo de consulta, 503 y ausencia de instrucciones de escritura en PHP durante la pausa. Verificar `useFase()`, `escritura_nativa`, `solo_lectura`, `ultimo_refresco` y `atrasado=false` al activar.
 - [ ] (2) Implementación mínima para comprobar proxy, navegación, roles y resultados persistidos por réplica y flujo.
 - [ ] (3) Refactor con tests verdes.
 
@@ -182,7 +182,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 ## R29 — Detención nativa
 
 - [ ] (1) Escribir test que falla para R29 al perder la respuesta de un commit mientras hay un trabajo y una operación remota pendientes. Mantener suspendidos refresco y sincronización aun después de apagar.
-- [ ] (2) Implementación mínima para drenar y cerrar todas las vías antes de fijar la imagen final.
+- [ ] (2) Implementación mínima para drenar y cerrar todas las vías antes de fijar la imagen final. Invocar `tracker_cambiar_fase(false, por)` sin reiniciar trabajos.
 - [ ] (3) Refactor con tests verdes.
 
 ## R30 — Vuelta sin cambios
@@ -205,7 +205,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R33 — Datos exclusivos y efectos remotos
 
-- [ ] (1) Escribir test que falla para R33 al revertir nota, anulación, informe privado, usuario sin bcrypt, baja y aviso ya entregado.
+- [ ] (1) Escribir test que falla para R33 al revertir nota, anulación, informe privado, usuario sin bcrypt, baja y aviso ya entregado. Conservar PostgreSQL y copia cifrada con evidencia de acceso auditado. Comprobar también enlaces revocados.
 - [ ] (2) Implementación mínima para preservar originales y exigir continuidad y permisos comprobados sin repetir efectos.
 - [ ] (3) Refactor con tests verdes.
 
@@ -223,12 +223,12 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R36 — Cierre y entrega
 
-- [ ] (1) Escribir test que falla para R36 al cerrar sin autorización, sin aviso o con procesos heredados activos e intentar otro corte sin ensayo.
+- [ ] (1) Escribir test que falla para R36 al cerrar sin autorización, sin aviso o con procesos heredados activos e intentar otro corte sin ensayo. Verificar retiro del servicio `refresco` y sus accesos solo en cierre positivo. En vuelta no reiniciar antes de conciliar.
 - [ ] (2) Implementación mínima para registrar el único escritor y entregar evidencia a la 21 o al nuevo ensayo.
 - [ ] (3) Refactor con tests verdes.
 
 ## R37 — Confidencialidad
 
-- [ ] (1) Escribir test que falla para R37 al introducir marcadores sintéticos de datos personales y credenciales en errores, reportes y paquete de recuperación.
-- [ ] (2) Implementación mínima para separar el acta depurada de artefactos protegidos y comprobar acceso restringido.
+- [ ] (1) Escribir test que falla para R37 al introducir marcadores sintéticos de datos personales y credenciales en errores, reportes y paquete de recuperación. Probar CSP y Sentry de web con transporte falso, sin datos de sesión y sin repetición de escrituras.
+- [ ] (2) Implementación mínima para separar el acta depurada de artefactos protegidos y comprobar acceso restringido. Integrar telemetría depurada de la web en el proyecto nuevo según diseño §8.
 - [ ] (3) Refactor con tests verdes.

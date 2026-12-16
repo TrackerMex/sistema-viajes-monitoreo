@@ -6,14 +6,17 @@ tags: [harness, spec]
 
 # Diseño — [[migracion-portal-cliente]]
 
-> Decisiones técnicas para cumplir [[requirements]]. Las de negocio están en
-> «Preguntas para el humano» de [[requirements]]; aquí solo se decide lo técnico,
-> con su alternativa descartada al final.
+> Decisiones técnicas para cumplir [[requirements]]. Las de negocio las decidió el
+> humano el 2026-12-16 («Decisiones (2026-12-16)» de [[requirements]], citadas aquí
+> como «decisión N»); aquí solo se decide lo técnico, con su alternativa
+> descartada al final.
 >
 > **Dueños de las piezas compartidas** ([[../../progress/orden-api|orden de la API]],
 > decisión del leader del 2026-12-16; la API se implementa 5 → 11 → 13 → 14 → 12 → 15
-> → 16 → …): esta feature **usa** sin crear la capacidad de escritura, su guarda,
-> `AppError::SoloLectura` y `GET /api/v2/refresco` de la 11, y `UsuarioEditor`,
+> → 16 → …): esta feature **usa** sin crear la capacidad de escritura, el extractor
+> `EscrituraNativa`, `db::fase::confirmar_escritura`, `AppError::SoloLectura`,
+> `GET /api/v2/fase` con `useFase()` y los roles `tracker_servicio` y de la API de
+> la 11, y `UsuarioEditor`,
 > `bitacora_eventos` con `db/eventos.rs`, los recibos (`db/recibos.rs`), la versión
 > del viaje, `domain/horarios.rs`, `db/programacion.rs`, el resolvedor de despacho de
 > escritura y la grabación de escrituras de la 13. **Es dueña** de las funciones
@@ -46,47 +49,61 @@ Prefijo `/api/v2`. `B` es `legacy/bitacora/src/`, `P` es `legacy/planificador/sr
 | `GET /numeros-emergencia` | B `contactos/obtener_numeros_emergencia.php` | R41 |
 | `GET /viajes/{id}` (ampliada) | la de `migracion-lectura-viajes` | R43 |
 
-Retiro propuesto, sin ruta propia (pregunta 11): P `planificador.php` `read` de
+Retiro sin ruta propia (decisión 11): P `planificador.php` `read` de
 `clientes` (fila 47 de la matriz de `migracion-corte`) y de `logistica` (fila 50),
 `write` de `logistica` (fila 52), y `viajes.php` `duplicar` (fila 69) y
-`actualizar` (fila 71). Cada uno se resuelve por separado en el acta de la 17
-(pregunta 5 de esa spec). Así los 21 endpoints de esta feature en el inventario
-quedan con ruta nueva o con retiro propuesto. La lectura y la escritura de
+`actualizar` (fila 71). Cada uno se retira por separado, solo después de probar
+su sustitución, con su resolución en el acta de la 17 (pregunta 5 de esa spec).
+Así los 21 endpoints de esta feature en el inventario quedan con ruta nueva o con
+retiro. La lectura y la escritura de
 `usuarios` del Planificador (filas 48 y 51) no están entre ellos: tampoco son de
 `migracion-administracion`; las decide la 17 en la misma pregunta 5.
 
-El estado de fase para la web no tiene ruta propia: es `GET /api/v2/refresco` de
-la 11 (R42).
+El estado de fase para la web no es ruta de esta feature: es `GET /api/v2/fase` de
+la 11 (R20 de esa spec), la única ruta de estado de fase, que cumple la parte de
+API de R42; esta feature la consume con `useFase()`.
 
 ## Decisiones técnicas
 
 ### 1. Fase, guarda y orden de evaluación (R1–R5, R42)
 
-- **Capacidad de escritura nativa (dependencia de la 11, R11–R13 de esa spec):**
-  la migración que la guarda apagada, su lectura, el bloqueo consultivo de fase y
-  `AppError::SoloLectura` (503 `solo_lectura`) son de
-  `migracion-convivencia-lectura`; la enciende `migracion-corte`. Esta feature
-  solo la consulta con el mismo protocolo que la 13: una lectura corta antes de
-  extraer el cuerpo (R2) y, dentro de la transacción, el bloqueo consultivo
-  compartido de transacción de la 11 antes de releerla, mantenido hasta el commit
-  (la conmutación toma el exclusivo). Una falla al leerla cuenta como apagada. No
-  se guarda en memoria y el servicio no recibe `UPDATE` sobre ella.
-- **Fase en la web (R42):** `GET /api/v2/refresco` de la 11 (R20 de esa spec,
-  `{ solo_lectura, ultimo_refresco, atrasado }`), que `MarcoApp` ya consulta cada
-  60 s (R24 de esa spec). La web deja escribir solo con la última respuesta
-  válida en `solo_lectura: false`; sin respuesta o con error la trata como
-  apagada. Un 503 `solo_lectura` de una escritura vuelve a pedir la fase e
-  invalida las consultas del portal, y un cambio de `solo_lectura` las invalida
-  aunque no cambie `ultimo_refresco`, como hace la 13 (§8 de su diseño, «Fase»).
+- **Capacidad de escritura nativa (dependencia de la 11, R11–R13 y «Para las
+  features siguientes» de esa spec):** la migración que la guarda apagada, el
+  bloqueo de fase, `AppError::SoloLectura` (503 `solo_lectura`, mensaje neutro) y
+  las dos piezas de cada ruta que escribe son de `migracion-convivencia-lectura`;
+  la enciende `migracion-corte`. En cada ruta de escritura de esta feature:
+  - el extractor `EscrituraNativa` (`api/src/routes/escritura.rs` de la 11), que
+    lee la capacidad con el pool como `tracker_servicio`, va **después** de
+    `Usuario` y `UsuarioEditor` y **antes** de `Json<…>`: axum corre los
+    extractores en ese orden, así que el 401/403 sale primero y con la capacidad
+    apagada o ilegible el cuerpo ni se lee (R2);
+  - `db::fase::confirmar_escritura(&mut tx)` dentro de la transacción de
+    escritura, antes del primer cambio: toma el lado compartido del bloqueo de
+    fase y relee; si la fase se apagó entre la guarda y el `COMMIT`, devuelve el
+    503 y se revierte todo. La prueba apaga la fase entre los dos pasos.
+  - La prueba de la 11 que recorre las operaciones `post`, `patch` y `delete` del
+    OpenAPI con JSON roto cubre sola las rutas de esta feature (esperan 503 con la
+    capacidad apagada); no se toca. No hay otra tabla, otra ruta de fase ni otro
+    `AppError`.
+- **Fase en la web (R42):** `useFase()` de la 11 (`web/src/lib/api/fase.ts`), la
+  consulta compartida de `GET /api/v2/fase` (`{ escritura_nativa, solo_lectura,
+  ultimo_refresco, atrasado }`) que `MarcoApp` pide al montar, cada 60 s y al
+  volver el foco (R20 y R24 de esa spec). La web deja escribir solo con
+  `escritura_nativa: true` de una respuesta válida; cargando, con error o con la
+  fase desconocida, la trata como apagada. El cliente de la 11
+  (`web/src/lib/api/cliente.ts`) ya vuelve a pedir la fase ante un 503
+  `solo_lectura`; esta feature además invalida sus consultas en ese caso y
+  cuando cambia `escritura_nativa`. Sin consulta propia de fase.
 - **Guarda `UsuarioEditor`:** la agrega la 13 sobre el extractor de la 4 (§1 de
   su diseño); esta feature la reutiliza con el mismo cuerpo 403 `sin_permiso` de
   R12 de `migracion-auth-roles`.
 - **Orden en cada ruta de escritura:** `Usuario` (401/403/503 de sesión) →
-  `UsuarioEditor` (403) → capacidad (503 `solo_lectura`) → cabeceras
+  `UsuarioEditor` (403) → `EscrituraNativa` (503 `solo_lectura`) → cabeceras
   `Idempotency-Key` e `If-Match` (400) → cuerpo: primero se busca cualquier campo
   reservado (R4, 403) en la raíz y en cada tramo, después se deserializa al DTO
   con `deny_unknown_fields` y se aplican formatos y límites (R5, 400) → recibo
-  (R8) → caso de uso en la transacción de usuario. Las claves repetidas en el
+  (R8) → caso de uso en la transacción de usuario, que empieza con
+  `confirmar_escritura`. Las claves repetidas en el
   JSON se rechazan con un deserializador propio (serde_json se queda con la última
   sin avisar).
 
@@ -181,13 +198,13 @@ la 11 (R42).
   invariante del dominio, que la 13 separa): el orden de los errores para la
   pantalla (obligatorios R12, orden dentro del tramo R13, tramos encadenados R14,
   regreso R15, fechas pasadas R16, tramo por tramo) y la regla de fechas pasadas
-  solo sobre tramos nuevos y horarios que cambian de valor (R16, pregunta 12), de
+  solo sobre tramos nuevos y horarios que cambian de valor (R16, decisión 12), de
   modo que corregir un dato de hoy no invalide un horario de ayer que no cambia.
 - **Viaje que se escribe contra vecinos:** el viaje que se crea o cambia tiene
   horarios completos en sus tramos nuevos o cambiados (R12, R27); sus tramos
   heredados sin horarios y los viajes vecinos incompletos usan la estimación por
   días completos de «Ocupación», marcada como `estimada`, que solo deja pasar lo
-  que no puede empalmarse (pregunta 5, con 13 P9 y 17 P11).
+  que no puede empalmarse (decisión 5, con 13 P9 y 17 P11).
 
 ### 4. Empalmes, despachos vinculados y concurrencia (R10, R17, R18, R20, R26–R28, R37, R43)
 
@@ -272,13 +289,21 @@ la 11 (R42).
   versiones; teléfonos y correos se anotan como cambiados, sin su valor. El
   cliente no lee eventos.
 - **Migración de esta feature:** una sola, con funciones, permisos, políticas e
-  índices. Las pruebas de permisos y políticas de `migracion-auth-roles` (R14–R17
+  índices. Los permisos de tablas y el `EXECUTE` de `tracker_prog_*` van solo a
+  `tracker_app`, nunca a `tracker_servicio` ni al rol de la API, que solo llegan a
+  ellos con `SET LOCAL ROLE tracker_app` dentro de la transacción de cada
+  petición con sesión (R25 de la 11). Las lecturas nuevas se prueban también con
+  el rol de la API, como pide esa R25. Las pruebas de permisos y políticas de `migracion-auth-roles` (R14–R17
   de esa spec) se actualizan con cada permiso nuevo y su motivo.
 - **R48 por rol:** la prueba entra con SQL directo en la transacción de usuario
   de cada rol y comprueba que cada uno falla fuera de su camino: `monitorista` y
   `admin` reciben `42501` al llamar a `tracker_prog_*`; `cliente_lector`, `42501`
   o cero filas en todo; el `cliente_editor` no puede usar la entrada de `admin` de
-  la 13 ni la de la 16, ni escribir columnas reservadas o filas de otro cliente.
+  la 13 ni la de la 16, ni escribir columnas reservadas o filas de otro cliente;
+  y el rol de la API sin `SET ROLE` (`tracker_servicio`) recibe `42501` en todo
+  `INSERT` o `UPDATE` directo sobre estas tablas y al llamar a `tracker_prog_*`.
+  Esta feature no tiene tareas de fondo, así que no concede nada a
+  `tracker_servicio`.
 
 ### 6. Despachos, catálogo y fechas (R20–R22, R25, R29, R30)
 
@@ -324,7 +349,7 @@ la 11 (R42).
   («Alta», «Normal»), y la pantalla muestra el valor guardado aunque no sea una
   de las opciones.
 - `GET /numeros-emergencia`: lectura de `numeros_emergencia_estado` con el orden
-  del PHP, con la guarda de monitoreo de `migracion-auth-roles` (pregunta 9).
+  del PHP, con la guarda de monitoreo de `migracion-auth-roles` (decisión 9).
 - `dia_captura` (R43) usa el resolvedor de escritura de la 13 (§4), no el de
   lectura de R12 de `migracion-lectura-viajes`, para que la pantalla y la API
   decidan igual la corrección directa.
@@ -357,7 +382,7 @@ la 11 (R42).
 | `GET /unidades` no trae `operador_id` ni versión | esta feature (R36) |
 | `GET /viajes/{id}` no trae versión | la 13 (§3 de su diseño, «Fase y versión de escritura») |
 | `GET /viajes/{id}` no trae día de captura | esta feature (R43), con el resolvedor de la 13 |
-| La web no puede saber si la escritura está encendida | la 11 (`GET /api/v2/refresco`, R20 de esa spec); esta feature lo usa (R42) |
+| La web no puede saber si la escritura está encendida | la 11 (`GET /api/v2/fase` y `useFase()`, R20 y R24 de esa spec); esta feature lo usa (R42) |
 | Catálogo de operadores, rutas frecuentes, directorio y números de emergencia | esta feature (R29, R31, R38, R41) |
 | Pantalla de monitoreo con contactos y números de emergencia | la feature que haga ese diálogo (en el PHP, el modal de contactos de emergencia de Bitácora) |
 | Solicitudes de edición fuera del día de captura | `migracion-escritura-monitoreo` (R25–R27) |
@@ -377,7 +402,8 @@ la 11 (R42).
 - **Horas:** la pantalla captura fecha y hora por separado (`Campo` fecha y hora) y
   arma el RFC 3339 con el desplazamiento de `America/Mexico_City` de esa fecha,
   calculado con `Intl.DateTimeFormat` (`timeZoneName: "longOffset"`), en
-  `web/src/lib/dominio/fechas.ts`. Sin dependencias nuevas de fechas.
+  `web/src/lib/dominio/fechas.ts` (lo amplía; ya existe con la 11). Sin
+  dependencias nuevas de fechas.
 - **Componentes** (solo de `web/src/lib/ui/`, nunca shadcn directo, con el
   dueño de [[../../progress/pantallas-componentes|reparto web]]): `Campo`, `Boton`,
   `EnlaceBoton`, `Tarjeta` (hoja para el formulario, acento para el resumen),
@@ -394,10 +420,12 @@ la 11 (R42).
 - **Destinos del riel:** «Unidades» con `Truck` y «Contactos» con `Contact` de
   Lucide (visual-direction §4 no les fija ícono); «Planificar viaje» con
   `CalendarPlus`.
-- **Fase (R42, R59):** la consulta de `GET /api/v2/refresco` que ya hace
-  `MarcoApp` (11), leída con su misma clave de TanStack Query; sin consulta
-  propia. Los botones deshabilitados llevan el texto neutro de R59; la línea de
-  fase de la 11 en `MarcoApp` es la única que habla de la aplicación anterior.
+- **Fase (R42, R59):** `useFase()` de la 11 en `Planificar`, `Unidades` y
+  `Contactos`; sin consulta propia. Los botones deshabilitados llevan el texto
+  neutro de R59 y ningún texto dice dónde capturar mientras tanto (como R22 de la
+  11; decisión 8). La prueba de Vitest simula `useFase()` cargando, con error,
+  con `escritura_nativa` en `false` y en `true`, y un 503 `solo_lectura` al
+  enviar.
 - **Datos:** queries de TanStack Query sobre el cliente de openapi-fetch
   (`web/src/lib/api/`); tras una escritura confirmada se invalidan las de viajes,
   unidades, operadores, contactos o rutas que cambió.
@@ -454,11 +482,12 @@ Ninguna.
 - `migracion-importar-informes` reutiliza las funciones `tracker_prog_*` con su
   propia entrada de `admin` ligada al lote, la identificación de operador activo
   por cliente y el caso de alta (§5 de su diseño).
-- `veces_usada`: esta feature no la suma. Lo hace una sola actualización en el
-  hecho que acuerden la pregunta 4 de la 13 y la 5 de la 16 (el PHP la suma
-  cuando monitoreo completa el tramo); la 13, dueña del cierre, la coordina en el
-  primer cierre efectivo.
-- `migracion-corte` resuelve uno por uno los retiros de la pregunta 11 (filas 47,
+- `veces_usada`: esta feature no la suma (R21). Un solo hecho suma el uso, sin
+  doble conteo (pregunta 4 de la 13 y 5 de la 16, decididas el 2026-12-16): la
+  revisión cruzada propone el primer cierre efectivo del tramo, como el PHP, que
+  la suma cuando monitoreo completa el tramo; lo implementa la 13, dueña del
+  cierre, y la 16 no la suma al importar.
+- `migracion-corte` resuelve uno por uno los retiros de la decisión 11 (filas 47,
   50, 52, 69 y 71 de su matriz) y enciende la capacidad; lista los viajes
   heredados sin operador o con horarios incompletos (R5 de esa spec).
 - La pantalla de monitoreo de contactos usa `GET /contactos` y
@@ -495,7 +524,7 @@ Ninguna.
   de orden y empalme a PL/pgSQL, lejos de `domain` y de sus pruebas rápidas.
 - **Duplicar en el servidor (como `duplicar` del PHP):** copia con «-COPIA» y no
   valida horarios ni empalme por hora; abrir Planificar ya lleno reutiliza el alta
-  con todas sus reglas (pregunta 7).
+  con todas sus reglas (decisión 7).
 - **Aceptar `fecha_inicio` del cuerpo:** podía no coincidir con la primera salida
   de patio; derivarla (R22) evita viajes con fecha y horarios distintos.
 - **Fecha del despacho igual a la del viaje (PHP):** en viajes de varios días el
@@ -509,8 +538,10 @@ Ninguna.
   cambia si se elimina un hijo y no ve cambios de papelera o eventos; se usa la
   versión del agregado de la 13, y para unidades, operadores y contactos la misma
   convención.
-- **Una ruta propia `GET /api/v2/fase` (primera versión de esta spec):** duplicaba
-  `GET /api/v2/refresco` de la 11 y podía contradecirlo; la web usa la de la 11.
+- **Una ruta de fase propia de esta feature (primera versión) o `GET /api/v2/refresco`
+  (revisión 1):** la 11, dueña de la fase, fijó una sola ruta, `GET /api/v2/fase`,
+  con `escritura_nativa` y `solo_lectura`, y una sola consulta en la web,
+  `useFase()`; otra ruta o consulta podría contradecirla.
 - **Crear aquí las piezas compartidas si esta feature llegaba primero:** con el
   orden de la API fijo, cada pieza tiene un dueño; crearlas en dos lugares
   produce dos contratos.
@@ -526,4 +557,4 @@ Ninguna.
 - **`date-fns-tz` o Temporal para las horas:** una dependencia más o una API sin
   soporte en todos los navegadores; `Intl` basta.
 - **Guardar borradores en `localStorage` (prototipo):** dato del cliente en el
-  navegador sin aviso y sin decisión de negocio (pregunta 8).
+  navegador sin aviso y descartado por la decisión 8.

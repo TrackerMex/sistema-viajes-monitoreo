@@ -1,6 +1,6 @@
 ---
 feature: "migracion-convivencia-lectura"
-status: draft # draft | approved
+status: approved # draft | approved
 tags: [harness, spec]
 ---
 
@@ -37,9 +37,12 @@ y la consulta de ese estado en `MarcoApp` (R24). Se implementa justo después de
 `migracion-lectura-viajes`. Usa `MarcoApp` de `sistema-de-diseno` (R22–R24) y la
 configuración de Playwright de `pantalla-inicio` (R10).
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a esa
-pregunta (al final). Están escritos según la recomendación; si la respuesta es otra,
-el leader los ajusta antes de aprobar.
+Los requisitos marcados **(decisión N)** siguen la decisión del humano del
+2026-12-16 con ese número (al final, «Decisiones»). Los datos que solo tiene el
+humano (el subdominio y su DNS, la IP de salida de Dokploy y lo que permite
+Hostinger) no bloquean la spec: todo se implementa y se prueba en local y con el
+ensayo, y solo el despliegue a producción espera esos datos («Datos pendientes
+antes del despliegue»).
 
 ## Términos
 
@@ -48,14 +51,14 @@ el leader los ajusta antes de aprobar.
 - **Refresco:** el proceso `tracker-api refrescar`, en su propio contenedor con la misma imagen. **Ciclo:** una pasada del refresco (R16).
 - **Origen:** la MariaDB de producción en Hostinger (`u558294948_bitacora_dev`), leída con `LEGACY_DATABASE_URL`. **Host local:** `127.0.0.1`, `[::1]` o `localhost`.
 - **Último refresco:** la `marca_origen` (hora de MariaDB al abrir su snapshot) de la corrida del importador más reciente que terminó con código 0, según `importador_corridas`. Es la hora a la que corresponden los datos que muestra la app nueva.
-- **Refresco atrasado:** no hay último refresco, o tiene más de **15 minutos** según el reloj de la API **(pregunta 3)**.
+- **Refresco atrasado:** no hay último refresco, o tiene más de **15 minutos** según el reloj de la API **(decisión 3)**.
 - **Capacidad de escritura nativa:** la de `docs/stack.md` §6.2 «Fase de escritura»: una sola, guardada en PostgreSQL y creada por esta feature (R11). **Apagada** es la convivencia; la enciende y, si hay vuelta, la apaga `migracion-corte` con su rol de despliegue.
 - **Bloqueo de fase:** un bloqueo asesor de PostgreSQL con una clave fija. Quien escribe o importa toma su lado **compartido** antes de leer la capacidad y lo suelta al terminar; cambiar la capacidad toma el lado **exclusivo**, así que espera a que terminen todos los que lo tienen y nadie empieza mientras dura (R11).
 - **Fase desconocida:** la capacidad no se pudo leer (base caída, error de permisos). Nunca se trata como permiso para escribir ni para importar.
 - **Ruta que escribe:** toda operación de `/api/v2` con método `POST`, `PUT`, `PATCH` o `DELETE` que declara el contrato OpenAPI (R26 de `migracion-lectura-viajes`).
 - **Rol de servicio:** `tracker_servicio`, el rol sin login que crea esta feature para lo que el servidor hace **fuera** de una petición con sesión (buscar el vínculo de Clerk, leer la fase y el último refresco, tareas de fondo). No hereda los permisos de `tracker_app`: solo puede pasar a él con `SET LOCAL ROLE` dentro de la transacción de cada petición (R25).
 - **Rol de la API:** el rol de login de PostgreSQL con el que se conecta el servidor en producción: miembro de `tracker_servicio` y de nada más. **Rol dueño:** el que aplica las migraciones e importa (dueño de las tablas y miembro de `tracker_importador`).
-- **Dominio de la app:** el subdominio propio de la app nueva **(pregunta 1)**. En los requisitos, `<dominio-app>`.
+- **Dominio de la app:** el subdominio propio de la app nueva **(decisión 1)**. En los requisitos, `<dominio-app>`.
 - **Alerta:** un evento en Sentry (con `SENTRY_DSN`) o, sin él, una línea `ERROR` o `WARN` en la traza con el mismo texto. Nunca lleva valores de filas, correos, nombres, hashes, tokens ni URL con contraseña: solo el componente, el modo, los códigos de salida, nombres de tabla y conteos.
 - **Ensayo:** el despliegue completo en la máquina de desarrollo (o en el CI), con la imagen y bases propias en contenedores (R26). Nunca toca producción ni las bases de `compose.dev.yml`.
 
@@ -83,7 +86,7 @@ Códigos de salida nuevos:
   - pesa menos de 100 MB según `docker image inspect`.
 - **R2**: WHILE se construye la imagen THE SYSTEM SHALL mandar a Docker solo lo que permite la lista de `.dockerignore`: `api/` sin `target/`, `web/` sin `node_modules/` ni `dist/`, `db/migrations/` y los manifiestos de pnpm y Node de la raíz. Ni `legacy/`, ni `.git/`, ni `docs/`, ni `progress/`, ni ningún archivo `.env*` llega al contexto ni a la imagen, y la imagen no contiene ninguna variable del entorno de quien construye salvo `VITE_CLERK_PUBLISHABLE_KEY` y `TRACKER_VERSION`. La prueba crea en la raíz un `.env.ensayo` con un marcador, pone otro marcador en `CLERK_SECRET_KEY` del entorno, construye, borra el archivo siempre, y busca los dos marcadores en todos los archivos de la imagen y en `docker history`.
 - **R3**: WHEN se ejecuta `tracker-api salud` THE SYSTEM SHALL pedir `GET http://127.0.0.1:<puerto de API_ADDR>/api/v2/salud` y terminar con código 0 si responde 200 en menos de 3 s, o con 1 en cualquier otro caso (sin respuesta, otro estado, más de 3 s), sin leer `DATABASE_URL` ni las variables de Clerk. Es el chequeo de salud del servidor; la imagen no declara `HEALTHCHECK`, para que el contenedor del refresco no lo herede.
-- **R4**: **(preguntas 1 y 3)** WHEN se despliega `compose.produccion.yml` THE SYSTEM SHALL levantar dos servicios de la misma imagen (`TRACKER_IMAGEN`):
+- **R4**: **(decisiones 1 y 3)** WHEN se despliega `compose.produccion.yml` THE SYSTEM SHALL levantar dos servicios de la misma imagen (`TRACKER_IMAGEN`):
   - `servidor`: el servidor, con el chequeo de salud de R3; recibe solo `DATABASE_URL` (del rol de la API), `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` (igual a `https://<dominio-app>`), `SENTRY_DSN` y `RUST_LOG`; Traefik lo publica en `https://<dominio-app>` con certificado, redirección de `http://` a `https://` y un límite de peticiones por IP;
   - `refresco`: `tracker-api refrescar --cada <REFRESCO_CADA_MINUTOS>` (5 por omisión), sin chequeo de salud; recibe solo `DATABASE_URL` (del rol dueño), `LEGACY_DATABASE_URL`, `CLERK_SECRET_KEY`, `SENTRY_DSN` y `RUST_LOG`;
   - los dos: sistema de archivos de solo lectura, sin capacidades de Linux (`cap_drop: ALL`), con `no-new-privileges`, con límite de memoria, `restart: unless-stopped` y sin puertos publicados en el servidor de Dokploy.
@@ -133,11 +136,11 @@ Códigos de salida nuevos:
 
 ### El refresco
 
-- **R14**: **(pregunta 5)** WHEN se ejecuta `tracker-api refrescar [--cada <minutos>]` THE SYSTEM SHALL validar, antes de conectarse a nada y sin repetir ningún valor:
+- **R14**: **(decisión 5)** WHEN se ejecuta `tracker-api refrescar [--cada <minutos>]` THE SYSTEM SHALL validar, antes de conectarse a nada y sin repetir ningún valor:
   - los argumentos: `--cada` como mucho una vez, un entero de 1 a 60; cualquier otro argumento muestra el uso (`tracker-api refrescar [--cada <minutos>]`) y termina con código 1;
   - `DATABASE_URL`, `LEGACY_DATABASE_URL`, `CLERK_SECRET_KEY` y `CLERK_API_URL` con las reglas de `tracker-api importar` y `tracker-api clerk` (R2 de `migracion-importador`, R25 de `migracion-auth-roles`); `SENTRY_DSN` es opcional y, si viene, debe ser una URL `https://`;
   - IF `LEGACY_DATABASE_URL` apunta a un host que no es local y no trae `ssl-mode` igual a `required`, `verify_ca` o `verify_identity` THEN terminar con código 1 y «LEGACY_DATABASE_URL: fuera del equipo local, la conexión a MariaDB va con TLS (ssl-mode=verify_identity).». Con `required`, que cifra sin verificar el certificado, el arranque deja un aviso en la traza.
-- **R15**: **(pregunta 5)** WHEN el refresco arranca THE SYSTEM SHALL, antes del primer ciclo y en este orden:
+- **R15**: **(decisión 5)** WHEN el refresco arranca THE SYSTEM SHALL, antes del primer ciclo y en este orden:
   - aplicar las migraciones pendientes del binario (`MIGRATOR`) con `DATABASE_URL`;
   - leer `SHOW GRANTS FOR CURRENT_USER()` en el origen, y IF la cuenta tiene algún privilegio distinto de `SELECT` y `USAGE` (incluidos `GRANT OPTION`, `ALL PRIVILEGES` y los globales) THEN alertar «cuenta de MariaDB con permisos de escritura» y terminar con código 1 sin leer filas;
   - IF cualquiera de los dos pasos falla THEN alertar y terminar con código 1 (Dokploy lo reinicia).
@@ -150,7 +153,7 @@ Códigos de salida nuevos:
   4. borrar de `importador_corridas` las corridas que empezaron hace más de 30 días, salvo la última con código 0.
 
   Con `--cada <n>`, el primer ciclo empieza al arrancar y cada siguiente `n` minutos después de que termina el anterior: nunca hay dos ciclos a la vez en un proceso, y el bloqueo del importador (R24 de `migracion-importador`) los evita entre procesos. Sin `--cada`, hace un ciclo y termina con el código de su última corrida del importador.
-- **R17**: **(pregunta 6)** WHEN termina un ciclo THE SYSTEM SHALL alertar en estos casos, y en ningún otro:
+- **R17**: **(decisión 6)** WHEN termina un ciclo THE SYSTEM SHALL alertar en estos casos, y en ningún otro:
 
   | Situación | Nivel | Cuándo |
   |---|---|---|
@@ -169,7 +172,7 @@ Códigos de salida nuevos:
   - a media `clerk sincronizar`: **no se deshace** lo ya hecho en Clerk ni los vínculos ya guardados; un usuario con la respuesta de Clerk perdida queda como resultado incierto, y la siguiente corrida lo resuelve antes de repetir nada (lo busca por `external_id`, R22 de `migracion-auth-roles`), sin crear otro usuario en Clerk.
 
   La prueba manda SIGTERM antes y después del `COMMIT` del importador, y entre dos usuarios y a media llamada de `clerk sincronizar` con un Clerk falso; en cada caso, la siguiente corrida termina con código 0 y Clerk tiene un solo usuario por `external_id`.
-- **R19**: **(pregunta 4)** WHEN corre el importador en modo `incremental` THE SYSTEM SHALL refrescar `despachos` y `unidades` por la ventana de `updated_at`, como las demás tablas con `updated_at` que el PHP no borra. La lista de tablas con borrado físico pasa de 7 a 5: `migration_map`, `usuario_tabs`, `viaje_incidencias`, `seguimiento_incidencias` e `informes_guardados`. IF una fila de `despachos` o de `unidades` se borra en MariaDB (como lo haría `limpiar_historico_google_sheets.php`) THEN THE SYSTEM SHALL detectarlo con la auto-recarga (R21 de `migracion-importador`) y dejarla borrada en PostgreSQL en esa misma corrida, con código 0. La prueba borra un despacho que tiene lectores, seguimiento y origen-destino, y comprueba que sus filas dependientes quedan como en MariaDB (`despacho_lectores` y `solicitudes_edicion_tramo` borradas en cascada; `seguimiento_despacho` y `despacho_origen_destino` con `despacho_id` nulo). La duración del `incremental` sin cambios con el volumen sintético queda en `docs/stack.md` §6.3, junto a los 10.7 s de hoy.
+- **R19**: **(decisión 4)** WHEN corre el importador en modo `incremental` THE SYSTEM SHALL refrescar `despachos` y `unidades` por la ventana de `updated_at`, como las demás tablas con `updated_at` que el PHP no borra. La lista de tablas con borrado físico pasa de 7 a 5: `migration_map`, `usuario_tabs`, `viaje_incidencias`, `seguimiento_incidencias` e `informes_guardados`. IF una fila de `despachos` o de `unidades` se borra en MariaDB (como lo haría `limpiar_historico_google_sheets.php`) THEN THE SYSTEM SHALL detectarlo con la auto-recarga (R21 de `migracion-importador`) y dejarla borrada en PostgreSQL en esa misma corrida, con código 0. La prueba borra un despacho que tiene lectores, seguimiento y origen-destino, y comprueba que sus filas dependientes quedan como en MariaDB (`despacho_lectores` y `solicitudes_edicion_tramo` borradas en cascada; `seguimiento_despacho` y `despacho_origen_destino` con `despacho_id` nulo). La duración del `incremental` sin cambios con el volumen sintético queda en `docs/stack.md` §6.3, junto a los 10.7 s de hoy.
 
 ### Estado de fase y hora del último refresco
 
@@ -189,7 +192,7 @@ Códigos de salida nuevos:
 
 ### Interfaz
 
-- **R22**: **(pregunta 2)** WHILE un usuario con sesión ve una pantalla dentro de `MarcoApp` (monitoreo o cliente) y `escritura_nativa` es `false` THE SYSTEM SHALL mostrar arriba del contenido, antes del encabezado de página, una línea en tono `neutro` con el ícono `RefreshCw` y el texto «Solo lectura. Datos de las 10:42 (hace 3 min).»:
+- **R22**: **(decisión 2)** WHILE un usuario con sesión ve una pantalla dentro de `MarcoApp` (monitoreo o cliente) y `escritura_nativa` es `false` THE SYSTEM SHALL mostrar arriba del contenido, antes del encabezado de página, una línea en tono `neutro` con el ícono `RefreshCw` y el texto «Solo lectura. Datos de las 10:42 (hace 3 min).»:
   - la hora en `America/Mexico_City`, `HH:mm` de 24 h; si no es de hoy, «Datos del 15 de diciembre a las 10:42»;
   - la antigüedad: «hace menos de 1 min», «hace N min» (de 1 a 59), «hace N h» (de 1 a 23) o «hace N d»; se recalcula cada minuto sin pedir nada a la API y nunca es negativa;
   - con `escritura_nativa` en `true`, la línea no aparece, y la hora del último refresco no se muestra en ningún lado;
@@ -241,7 +244,7 @@ Códigos de salida nuevos:
 
   No usa credenciales, no lee archivos de entorno y solo hace peticiones `GET`, `HEAD`, `OPTIONS` y el `POST` de arriba.
 - **R28**: WHILE la capacidad nunca se ha encendido y no ha empezado la congelación del origen de `migracion-corte` (su R14), WHEN se retira la app nueva de producción con el procedimiento «Volver atrás» de `docs/despliegue.md` (detener el compose, que quita su ruta de Traefik y los dos contenedores) THE SYSTEM SHALL dejar Bitácora, el Planificador y MariaDB como estaban antes del despliegue: la app nueva no cambió ningún archivo, dominio, ruta de proxy ni configuración del PHP, y en MariaDB solo agregó la cuenta de solo lectura, que se puede borrar. Lo comprueba el ensayo de vuelta atrás en producción antes de anunciar la app (entregables): `GET bitacora:health.php` y la pantalla de entrada del Planificador responden igual antes del despliegue, con la app nueva arriba y después de retirarla, y `<dominio-app>` deja de responder. Desde la congelación, o si la capacidad se encendió alguna vez, este procedimiento no aplica: manda el de `migracion-corte` (sus R29–R32), y `docs/despliegue.md` lo dice al principio de «Volver atrás».
-- **R29**: **(pregunta 6)** WHEN se hace push a `main` (o se lanza a mano) THE SYSTEM SHALL, en un job del workflow que corre solo después de que pasa `init.sh`, construir la imagen, correr el ensayo (R26) y, solo si pasa, publicarla en GitHub Container Registry con la etiqueta `sha-<commit>`. El job:
+- **R29**: **(decisión 6)** WHEN se hace push a `main` (o se lanza a mano) THE SYSTEM SHALL, en un job del workflow que corre solo después de que pasa `init.sh`, construir la imagen, correr el ensayo (R26) y, solo si pasa, publicarla en GitHub Container Registry con la etiqueta `sha-<commit>`. El job:
   - pide `permissions: contents: read, packages: write` solo para sí, y el resto del workflow sigue con `contents: read`;
   - fija cada acción por SHA, no pone ninguna expresión dentro de un `run:` y `zizmor` sigue sin hallazgos;
   - recibe la clave publicable de Clerk como variable del repositorio (`vars`), por `env:`.
@@ -258,12 +261,12 @@ Códigos de salida nuevos:
   - **pausar el refresco** (lo que usará `migracion-corte` al congelar): detener el servicio `refresco` en Dokploy (SIGTERM, R18; con `restart: unless-stopped` no vuelve solo), y comprobar que se detuvo: el contenedor parado y el lado exclusivo del bloqueo de fase obtenido sin esperar (ningún comando a media corrida);
   - **volver atrás** (R28): solo durante la convivencia; desde la congelación, el de `migracion-corte`; y **qué hacer con cada alerta** de R17 y R21.
 - **Prueba real en producción**, anotada en `progress/impl_migracion-convivencia-lectura.md` sin datos personales (solo códigos, tiempos, conteos y resultados): `convivencia-verificar` en verde; duración y memoria máxima de los primeros 10 ciclos contra Hostinger; memoria en reposo del servidor tras 5 min sin tráfico; cero violaciones de CSP en `/entrar` (con doble factor), el menú de la cuenta y una pantalla de cada grupo, con la instancia de producción de Clerk; el ensayo de vuelta atrás de R28 y la reactivación.
-- **`docs/stack.md`:** en §5, la fila «Dependencias añadidas en `migracion-convivencia-lectura`» (`tower-http` con sus features, `sentry` sin transporte por defecto, la feature de TLS de SQLx con rustls y los certificados del sistema; versiones y licencias); en §6.2, la lista de 5 tablas de R19 y que la app nueva vive en un subdominio propio; en §6.3, columna «Al terminar»: peso comprimido de lo que carga `/inicio`, memoria en reposo del servidor y la duración del `incremental` en producción; en §6.5, la fila 11 con el procedimiento real.
-- **`docs/security.md`:** «Exposición» (el dominio de la app y lo que se publica); «Entradas externas»: `tracker-api refrescar`, `tracker-api salud`, `GET /api/v2/fase`, los archivos de `WEB_DIR` y `SENTRY_DSN`; «Controles mínimos»: CORS, cabeceras y límite de peticiones marcados con esta feature; «Configuración de Clerk»: la instancia de producción; «Riesgos aceptados»: la fila de las omisiones (qué alerta, R17) y lo que salga de la pregunta 5.
+- **`docs/stack.md`:** en §5, la fila «Dependencias añadidas en `migracion-convivencia-lectura`» (`tower-http` con sus features, `sentry` sin transporte por defecto, la feature de TLS de SQLx con rustls y los certificados del sistema; versiones y licencias); en §6.2 (ya anotados el 2026-12-16 la lista de 5 tablas de R19 y el subdominio propio), el nombre del subdominio cuando llegue; en §6.3, columna «Al terminar»: peso comprimido de lo que carga `/inicio`, memoria en reposo del servidor y la duración del `incremental` en producción; en §6.5, la fila 11 con el procedimiento real.
+- **`docs/security.md`:** «Exposición» (el dominio de la app y lo que se publica); «Entradas externas»: `tracker-api refrescar`, `tracker-api salud`, `GET /api/v2/fase`, los archivos de `WEB_DIR` y `SENTRY_DSN`; «Controles mínimos»: CORS, cabeceras y límite de peticiones marcados con esta feature; «Configuración de Clerk»: la instancia de producción; «Riesgos aceptados»: la fila de las omisiones (qué alerta, R17) y la cuenta de MariaDB (decisión 5).
 - **`docs/conventions.md`:** las variables `WEB_DIR`, `SENTRY_DSN` y `TRACKER_VERSION`, y las del compose (`TRACKER_IMAGEN`, `DOMINIO_APP`, `SERVIDOR_DATABASE_URL`, `REFRESCO_DATABASE_URL`, `REFRESCO_CADA_MINUTOS`); el código `solo_lectura` con su mensaje neutro, los códigos de salida 4, 5 y 1 de R13, el bloqueo de fase (clave y quién toma cada lado) y los roles `tracker_servicio` y de la API; `.env.example` con las variables nuevas sin valores reales.
 - **`docs/verification.md`:** cómo se corren el ensayo y `convivencia-verificar`, y qué cubre cada uno.
 - **`db/migrations/README.md`:** la migración de esta feature (capacidad, función para cambiarla, rol `tracker_servicio` y función del último refresco).
-- **Notas en specs aprobadas** (las escribe el implementer al cerrar, como hizo `migracion-esquema-produccion`): en `migracion-importador`, R20 y su lista de tablas (R19 de aquí), el bloqueo de fase y los códigos 1, 4 y 5 (R13) y el TLS fuera del equipo local (R14); en `migracion-auth-roles`, el bloqueo de fase y los códigos de `clerk importar` y `clerk sincronizar` (R13) y que el servidor se conecta como `tracker_servicio` (R25). Las referencias de las specs que reusan la capacidad (12–17, 19, 23: «la crea la primera que se implemente», `GET /api/v2/refresco`, `FOR SHARE`) las corrige el leader según `progress/orden-api.md`.
+- **Notas en specs aprobadas** (escritas el 2026-12-16 como «Enmienda del 2026-12-16»; al cerrar, el implementer confirma que coinciden con lo implementado y corrige lo que haya cambiado): en `migracion-importador`, R20 y su lista de tablas (R19 de aquí), el bloqueo de fase y los códigos 1, 4 y 5 (R13) y el TLS fuera del equipo local (R14); en `migracion-auth-roles`, el bloqueo de fase y los códigos de `clerk importar` y `clerk sincronizar` (R13) y que el servidor se conecta como `tracker_servicio` (R25). Las referencias de las specs que reusan la capacidad (12–17, 19, 23: «la crea la primera que se implemente», `GET /api/v2/refresco`, `FOR SHARE`) las corrige el leader según `progress/orden-api.md`.
 - **`AGENTS.md` §9.4** (lo edita el leader): `cd api && cargo run -- refrescar [--cada <minutos>]`, `bash scripts/ensayo-convivencia` y `bash scripts/convivencia-verificar <url>`.
 - **`docs/maps/`:** el diagrama del stack con Dokploy, Traefik, Sentry y los dos contenedores (`scripts/project-maps`).
 
@@ -275,40 +278,38 @@ Códigos de salida nuevos:
 - Cambiar algo del PHP: su código, sus dominios, su proxy, su CORS o sus parches (`docs/security.md`, «Fuera de este repo»).
 - Las pantallas (features 7–10): esta feature solo agrega la línea de R22 y R23 a `MarcoApp` y sirve la web.
 - Sentry en la web (`@sentry/react`): en convivencia, los errores de la web que importan llegan a la API como respuestas 5xx; se decide con `migracion-corte`, cuando la web escriba.
-- Respaldos programados de PostgreSQL, salvo lo que decidas en la pregunta 6: en convivencia la copia se rehace con `importar completo` y los vínculos con Clerk se recuperan por `external_id` (R22 de `migracion-auth-roles`).
-- Un grupo piloto con bloqueo técnico (pregunta 2), un entorno de staging y más de una réplica del servidor.
+- Respaldos programados de PostgreSQL (decisión 6: llegan con `migracion-corte`): en convivencia la copia se rehace con `importar completo` y los vínculos con Clerk se recuperan por `external_id` (R22 de `migracion-auth-roles`).
+- Un grupo piloto con bloqueo técnico (decisión 2: no hace falta), un entorno de staging y más de una réplica del servidor.
 - Monitoreo externo de disponibilidad: lo cubren el chequeo de salud de Dokploy y la alerta de atraso (R21).
 - Un límite de peticiones dentro de la app: lo pone Traefik (R4).
 - Medir latencias en producción: la comparación con el PHP es la de R25 de `migracion-lectura-viajes` sobre el volumen sintético.
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **¿En qué dominio vive la app nueva?** (R4, R7) Necesito el nombre y quién administra su DNS. Clerk de producción pide además registros en ese dominio (`clerk.<dominio>` y los de correo que indique Clerk).
-   - **Recomiendo un subdominio propio**, por ejemplo `app.<dominio de TRACKER MEXICO>`, y **no** una ruta dentro del dominio de Bitácora como decía `docs/PROMPTS.md` («/api/v2 y la web nueva a Rust y lo demás a PHP»). Con el mismo origen, una falla de XSS del PHP (hay una almacenada en los informes, `docs/security.md`) podría leer la sesión de Clerk de la app nueva, y para volver atrás habría que tocar el proxy del PHP. Con un subdominio, el PHP no se toca nunca ([[design]]).
-2. **¿Quién usa la app nueva durante la convivencia?** (R22)
-   - (a) **Todos los usuarios con rol efectivo**, anunciándola primero a monitoreo (una o dos semanas) y después a los clientes.
-   - (b) **Solo monitoreo**, con un bloqueo técnico para los roles cliente. Pide un requisito más y un texto propio para el cliente bloqueado.
-   - **Recomiendo (a):** la app nueva solo lee y cada cliente ve solo lo suyo (R19 de `migracion-lectura-viajes`), así que un cliente que entre antes del anuncio no corre riesgo. Quién entra lo deciden ya las decisiones de rol (`tracker-api accesos asignar`) y el modo *Restricted* de Clerk.
-   - La línea de R22 y R23 dice solo «Solo lectura. Datos de las 10:42 (hace 3 min).», sin decir dónde registrar los cambios: durante la pausa del corte esa instrucción sería falsa, y la app no puede saber al instante que empezó. **Recomiendo** que lo diga el anuncio de lanzamiento («sigue registrando en Bitácora y en el Planificador; la app nueva es para consultar»). ¿Te parece bien?
-3. **¿Cada cuánto se refresca la copia?** (R4, Términos, R21) El análisis del volcado del 2026-12-14 contó unas 23 000 filas fuera de `import_lote_errores` (que ya no se importa), y con ese volcado el `incremental` tardó unos 5 s en local. Contra Hostinger, con la red de por medio, tardará más: se mide en los primeros ciclos.
-   - **Recomiendo cada 5 minutos**, con «atraso» a los 15 (tres ciclos perdidos), y bajar a 2 minutos si los ciclos reales tardan menos de 30 s y Hostinger no pone límites. Un monitorista que registra algo en el PHP lo verá en la app nueva en unos 5 minutos.
-   - ¿Siguen siendo esos tamaños? Si la base creció mucho desde el 2026-12-14, pásame los números de `db/dev/volumen/conteos-produccion.sql`.
-4. **¿Alguien sigue usando `limpiar_historico_google_sheets.php`?** (R19) Es un script de consola (su carpeta tiene `Require all denied`) que borra `despachos`, `unidades` y `migration_map` traídos de Google Sheets. En el volcado del 2026-12-14, `migration_map` estaba vacía y todos los despachos venían del Planificador: el script no tiene nada que borrar.
-   - **Recomiendo que `despachos` y `unidades` pasen a la ventana por `updated_at`.** Aunque alguien lo corriera, la auto-recarga del importador (su R21) detecta el borrado y deja PostgreSQL bien en esa misma corrida; solo esa corrida tarda más.
-5. **¿Cómo se entra a la MariaDB de Hostinger?** (R14, R15) Necesito que revises en hPanel:
-   - si el plan permite conexiones remotas («MySQL remoto») y limitarlas a la IP de salida del servidor de Dokploy (¿cuál es?), y el nombre del host de MariaDB;
-   - si se puede crear un usuario con **solo `SELECT`** sobre la base. En hosting compartido a veces solo hay usuarios con todos los permisos;
-   - si acepta TLS, y si su certificado se puede verificar (`verify_identity`).
-   - **Recomiendo un usuario con solo `SELECT`, limitado a la IP de Dokploy y con `verify_identity`.** Si falta alguna de las tres, no salimos a producción hasta decidir contigo: aceptar el riesgo con fecha de revisión (la contraseña de un usuario que escribe quedaría en Dokploy, o los datos personales viajarían sin cifrar), o un túnel SSH si el plan lo da. Tal como está escrito, R15 no deja arrancar el refresco con una cuenta que escribe.
-6. **¿Aceptas los costos nuevos?** (R17, R29)
-   - **Clerk Pro (25 USD/mes):** ya lo decidiste en `migracion-auth-roles`; empieza a cobrarse con la instancia de producción de esta feature.
-   - **Sentry:** recomiendo un proyecto nuevo en la organización que ya usa Bitácora. Solo manda errores del servidor y las alertas del refresco (pocos eventos al día). ¿Qué plan tiene esa organización? Sin Sentry, las alertas quedan solo en los registros de Dokploy, y nadie se entera a tiempo.
-   - **El servidor de Dokploy:** se suman PostgreSQL, el servidor (decenas de MiB en reposo; se mide) y el refresco (unos 30 MiB de pico con el volumen sintético). ¿Tiene memoria y disco libres, o hay que agrandarlo?
-   - **La imagen en GitHub Container Registry:** recomiendo publicarla como paquete **público**: trae el mismo código que el repositorio, que ya es público, y la clave publicable de Clerk, que no es secreta. Así no cuesta y Dokploy no necesita una credencial de GitHub. Si la quieres privada, Dokploy necesita un token de solo lectura de paquetes.
-   - **Respaldos de PostgreSQL:** recomiendo dejarlos para `migracion-corte` si no tienen ya un destino S3 en Dokploy. Hoy la copia se rehace desde MariaDB; lo único que solo vive en PostgreSQL son las decisiones de rol, que se pueden repetir.
+El humano aceptó todas las recomendaciones de `progress/preguntas-negocio.md` y delegó en el leader las decisiones futuras (AGENTS.md §3).
+
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N58): la app nueva vive en un **subdominio propio** (web y `/api/v2` en el mismo origen), **no** en una ruta dentro del dominio de Bitácora como decía `docs/PROMPTS.md`. Con el mismo origen, el XSS almacenado de los informes del PHP (`docs/security.md`) podría leer la sesión de Clerk de la app nueva, y volver atrás obligaría a tocar el proxy del PHP. La instancia de producción de Clerk pide sus registros (`clerk.<dominio>` y los de correo) en ese dominio. (R4, R7, R28)
+2. **Decidido el 2026-12-16** (recomendación aceptada, N15): durante la convivencia usan la app nueva **todos los usuarios con rol efectivo**, sin bloqueo técnico para los clientes: se anuncia primero a monitoreo y después a los clientes. La app solo lee y cada cliente ve solo lo suyo (R19 de `migracion-lectura-viajes`); quién entra lo deciden las decisiones de rol (`tracker-api accesos asignar`) y el modo *Restricted* de Clerk. La línea de R22 y R23 es neutra («Solo lectura. Datos de las 10:42 (hace 3 min).») y el anuncio de lanzamiento dice que los cambios se siguen registrando en Bitácora y en el Planificador. (R22, R23)
+3. **Decidido el 2026-12-16** (recomendación aceptada, N59): el refresco corre **cada 5 minutos** y la copia se considera **atrasada a los 15**. Se baja a 2 minutos (`REFRESCO_CADA_MINUTOS`, sin cambiar código) si los primeros ciclos contra Hostinger tardan menos de 30 s y Hostinger no pone límites; lo decide el leader con la medición de la prueba real. (Términos, R4, R21)
+4. **Decidido el 2026-12-16** (recomendación aceptada, N60): `despachos` y `unidades` pasan a la **ventana por `updated_at`** aunque nadie corra `limpiar_historico_google_sheets.php`: si alguien lo corriera, la auto-recarga del importador (su R21) deja PostgreSQL bien en esa misma corrida. (R19)
+5. **Decidido el 2026-12-16** (recomendación aceptada, N61): la cuenta de MariaDB del refresco es de **solo `SELECT`**, limitada a la **IP de salida del servidor de Dokploy** y con **TLS verificado** (`ssl-mode=verify_identity`). Si Hostinger no permite alguna de las tres, **no se sale a producción** hasta que el leader decida con el humano (riesgo aceptado con fecha de revisión, o túnel SSH). R15 ya impide arrancar con una cuenta que escribe. (R14, R15)
+6. **Decidido el 2026-12-16** (recomendación aceptada, N62): se aceptan los costos nuevos:
+   - **Clerk Pro** (25 USD/mes, decidido en `migracion-auth-roles`): empieza a cobrarse con la instancia de producción de esta feature;
+   - **Sentry:** un proyecto nuevo en la organización que ya usa Bitácora, solo para el servidor y las alertas del refresco;
+   - **la imagen** en GitHub Container Registry como paquete **público** (sin costo y sin credencial en Dokploy; trae el mismo código que el repositorio, que ya es público, y la clave publicable de Clerk, que no es secreta);
+   - **respaldos de PostgreSQL:** llegan con `migracion-corte`; en convivencia la copia se rehace desde MariaDB;
+   - **el servidor de Dokploy:** suma PostgreSQL, el servidor y el refresco; si la medición de la prueba real muestra que no alcanza, se agranda. (R17, R29)
+
+### Datos pendientes antes del despliegue
+
+Solo los tiene el humano. No bloquean la spec ni la implementación: todo se construye y se prueba en local, con `cargo test`, Vitest, Playwright y el ensayo (R26), y `docs/despliegue.md` deja un paso «llenar el dato» para cada uno. El despliegue a producción espera los tres:
+
+- **El subdominio y quién administra su DNS** (decisión 1): con él se fijan `DOMINIO_APP`, `CLERK_AUTHORIZED_PARTIES` y los registros de Clerk. Mientras tanto, el ensayo usa `127.0.0.1` y la instancia de desarrollo de Clerk.
+- **Lo que permite Hostinger** (decisión 5): si hay MySQL remoto con lista de IP, el host de MariaDB, la IP de salida del servidor de Dokploy, si se puede crear la cuenta de solo `SELECT` y si su certificado se verifica con `verify_identity`. Mientras tanto, R14 y R15 se prueban con la MariaDB del ensayo (cuenta de solo `SELECT`, `ssl-mode=required`).
+- **El plan de la organización de Sentry** (decisión 6) y el tamaño actual de la base (el dato de ~23 000 filas es del volcado del 2026-12-14). Sin `SENTRY_DSN`, las alertas van a la traza (Términos, «Alerta»).
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.

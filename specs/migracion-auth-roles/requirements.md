@@ -302,3 +302,12 @@ Los textos de R26 a R34 tutean, según la voz de `docs/product.md` §7 **(supues
 - [x] Aprobado por humano (fecha: 2026-12-15) ← aprobado por el humano en el chat de Claude Code; la casilla la marcó el leader a su pedido
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.
+
+## Enmienda del 2026-12-16 (la implementa migracion-convivencia-lectura)
+
+Esta feature está `done` y no se reescribe: lo que sigue cambia su comportamiento cuando se implemente [[../migracion-convivencia-lectura/requirements|migracion-convivencia-lectura]], que lo prueba con sus propios requisitos. Los R de aquí conservan su texto y sus pruebas.
+
+- **Bloqueo de fase y códigos de salida (R19, R20, R24 y R25):** `tracker-api clerk importar` y `tracker-api clerk sincronizar` (con y sin `--simular`), después de validar su configuración y antes de llamar a Clerk o de escribir en PostgreSQL, toman el lado compartido del bloqueo de fase de la 11 en una conexión propia, lo sostienen hasta terminar (incluidos los reintentos de R24) y leen la capacidad de escritura nativa. Salen con **5** si está encendida (código nuevo), con **4** también si hay un cambio de fase en curso, y con **1** también si la fase es desconocida; en los tres casos sin llamar a Clerk. Lo cubre R13 de la 11.
+- **Cancelar a la mitad (R20, R22):** cortar `clerk sincronizar` no deshace lo hecho en Clerk ni los vínculos ya guardados; un usuario con la respuesta perdida queda incierto y la corrida siguiente lo resuelve por `external_id` antes de repetir, sin crear otro. Es lo que ya garantiza R22; la 11 lo prueba con SIGTERM en su R18.
+- **Identidad del servidor (R14, R15):** en producción el servidor se conecta con un rol de login miembro de `tracker_servicio` (rol nuevo de la 11, sin `LOGIN`), que **no hereda** los permisos de `tracker_app` pero puede pasar a él con `SET LOCAL ROLE` (R15 no cambia). `EXECUTE` de `tracker_acceso_por_clerk` se concede también a `tracker_servicio`, porque el servidor la llama antes de abrir la transacción de usuario. Lo cubre R25 de la 11.
+- **Uso periódico:** el refresco de la 11 corre `clerk sincronizar` después de cada importación correcta, y no la llama mientras `vinculos_clerk` esté vacía (así no recibe el código 1 de R20 ni alerta). Lo cubre R16 de la 11.

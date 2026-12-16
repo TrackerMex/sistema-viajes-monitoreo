@@ -42,8 +42,9 @@ Ninguna ruta nueva escribe. Las que escriben (de otras features) pasan por la gu
 
 ## Decisiones técnicas
 
-### 1. Un subdominio propio, sin proxy por ruta (R4, R28; pregunta 1)
+### 1. Un subdominio propio, sin proxy por ruta (R4, R28; decisión 1)
 
+- **Decidido el 2026-12-16** (decisión 1 de [[requirements]]). El nombre del subdominio y su DNS son un dato pendiente del humano: no cambian nada del diseño; `docs/despliegue.md` los pide antes de desplegar, y hasta entonces todo se prueba en local y en el ensayo.
 - La web y `/api/v2` viven en `https://<dominio-app>`, servidos por el mismo binario: mismo origen, sin CORS ([[../../docs/architecture|architecture]]: «un solo binario sirve API y web»).
 - `docs/PROMPTS.md` pedía rutear `/api/v2/*` y la web nueva a Rust dentro del dominio del PHP. Se descarta (ver «Alternativas descartadas»): con el mismo origen, el XSS almacenado de los informes del PHP podría leer la cookie `__session` de Clerk y el `localStorage` de la app nueva, y para volver atrás habría que tocar el proxy del PHP.
 - «Quitar la ruta del proxy» (criterio de `feature_list.json`) es quitar el router de Traefik de `<dominio-app>`, que vive en `compose.produccion.yml`: detener el compose lo quita. El PHP no se entera.
@@ -106,9 +107,9 @@ Ninguna ruta nueva escribe. Las que escriben (de otras features) pasan por la gu
   - **Clerk no se deshace.** `clerk sincronizar` llama a Clerk usuario por usuario y guarda cada vínculo al terminar ese usuario (R20 de `migracion-auth-roles`). Cortarlo deja hechos los usuarios terminados, y uno a medias queda **incierto**: Clerk pudo crearlo o cambiarlo sin que llegara la respuesta. La corrida siguiente lo resuelve antes de repetir: busca por `external_id` (R22 de esa spec) y compara correo y huella con lo que hay en Clerk; enviar otra vez el mismo correo o la misma huella no cambia nada. `migracion-corte` (su R22) usa esta misma propiedad para conciliar antes de congelar.
   - **Las pruebas** cortan en cuatro puntos con un `Notify` de Tokio en el importador y en el Clerk falso: antes del `COMMIT`, justo después, entre dos usuarios y con la petición de creación ya recibida por el Clerk falso pero sin respuesta. Después corren el ciclo otra vez y miran PostgreSQL y el registro del Clerk falso (un usuario por `external_id`).
 - **Estado de las alertas en memoria:** cuántos ciclos seguidos con 1 o 4, cuándo se alertó el código 5 por última vez. Si el contenedor se reinicia, la cuenta empieza de cero; un reinicio por fallo de arranque ya alerta por R15. La comparación de omisiones (R17) sí usa lo guardado: el `resumen` de `importador_corridas` de esta corrida y de la última correcta anterior.
-- **Frecuencia (pregunta 3):** 5 minutos por omisión. Con ~23 000 filas fuera de `import_lote_errores`, el incremental tardó ~5 s en local; contra Hostinger, con la red y TLS, se mide en la prueba real. Bajar a 2 minutos es cambiar `REFRESCO_CADA_MINUTOS`.
+- **Frecuencia (decisión 3, decidida el 2026-12-16):** 5 minutos por omisión, atraso a los 15. Con ~23 000 filas fuera de `import_lote_errores`, el incremental tardó ~5 s en local; contra Hostinger, con la red y TLS, se mide en la prueba real. Bajar a 2 minutos es cambiar `REFRESCO_CADA_MINUTOS`.
 
-### 5. `despachos` y `unidades` por `updated_at` (R19; pregunta 4)
+### 5. `despachos` y `unidades` por `updated_at` (R19; decisión 4, decidida el 2026-12-16)
 
 - `CON_BORRADO_FISICO` pasa de 7 a 5 tablas en `api/src/importador/catalogo.rs`; el comentario que cita `limpiar_historico_google_sheets.php` se reemplaza por la decisión del humano y la fecha.
 - Las dos tablas tienen `updated_at … ON UPDATE current_timestamp()` en producción (`db/dev/produccion/estructura.sql`), así que la ventana las cubre. Un borrado lo detecta la verificación de conteos e ids del importador y lo resuelve la auto-recarga de esa tabla (R21 del importador) en la misma corrida.
@@ -294,11 +295,11 @@ Tres identidades, separadas (lo pide la revisión cruzada, `progress/revision-cr
 - **Controles que se cierran:** CORS (no hay), cabeceras de seguridad y CSP (R7, R8), límite de peticiones (Traefik, R4), HTTPS con redirección (Traefik), el proceso expuesto sin secretos de escritura (§3), base sin puerto público, rol de la API mínimo (R25), cuenta de MariaDB de solo lectura y con TLS (R14, R15), imagen sin root ni shell (R1).
 - **Riesgos que se documentan:**
   - la clave publicable de Clerk va en el JavaScript y en la imagen (es pública por diseño);
-  - la imagen es pública (pregunta 6) y trae el mismo código que el repositorio, que ya es público;
+  - la imagen es pública (decisión 6) y trae el mismo código que el repositorio, que ya es público;
   - la credencial de MariaDB (lectura de datos personales de producción) vive en Dokploy, como hoy la del PHP en Hostinger;
   - Sentry recibe metadatos sin datos personales (§10);
   - el respaldo de estilos de R7, si llega a aplicarse;
-  - lo que se decida en la pregunta 5 si Hostinger no permite alguna de las tres cosas.
+  - la cuenta de MariaDB (decisión 5): solo `SELECT`, IP restringida y `verify_identity`; si Hostinger no permite alguna de las tres, no se despliega hasta que el leader lo decida con el humano, y lo que se acepte entra aquí con fecha de revisión.
 
 ### Supuestos
 
@@ -307,6 +308,14 @@ Tres identidades, separadas (lo pide la revisión cruzada, `progress/revision-cr
 - El DNS de `<dominio-app>` no pasa por el proxy de Cloudflare. Si pasa, el límite por IP de Traefik vería las IP de Cloudflare: se usa `CF-Connecting-IP` como criterio y se anota.
 - `importador_corridas.marca_origen` es `timestamptz` (la hora de MariaDB convertida desde `-06:00` fijo, como los demás `DATETIME`).
 - La MariaDB de Hostinger acepta TLS 1.2 o superior (rustls no habla versiones anteriores).
+
+### Datos pendientes antes del despliegue
+
+No cambian el diseño ni bloquean ninguna tarea; solo el despliegue y la prueba real los esperan ([[requirements]], «Datos pendientes antes del despliegue»):
+
+- el nombre del subdominio y quién administra su DNS (decisión 1): fijan `DOMINIO_APP`, `CLERK_AUTHORIZED_PARTIES`, el `Host` de Traefik y los registros de Clerk;
+- lo que permite Hostinger (decisión 5): MySQL remoto con lista de IP, el host, la IP de salida del servidor de Dokploy, la cuenta de solo `SELECT` y `verify_identity`. Si falta algo, R15 impide arrancar y el leader decide con el humano antes de desplegar;
+- el plan de la organización de Sentry (decisión 6) y el tamaño actual de la base (decisión 3: con él se decide si se baja a 2 minutos).
 
 ### Variables de entorno nuevas
 
@@ -321,9 +330,11 @@ Se documentan en `docs/conventions.md` y en `.env.example` (sin valores reales) 
 
 ### Cambios a specs y documentos aprobados
 
+El 2026-12-16 ya quedaron escritos: una sección «Enmienda del 2026-12-16 (la implementa migracion-convivencia-lectura)» al final de los requirements de `migracion-importador` y `migracion-auth-roles` (están `done` y no se reescriben), enmiendas técnicas marcadas en `migracion-notificaciones` y `migracion-administracion` (sin renumerar ni tocar su aprobación) y `docs/stack.md` §6.2. Al cerrar, el implementer solo confirma que lo implementado coincide con esas notas.
+
 - **[[../migracion-importador/requirements|migracion-importador]]:** R20 (las tablas con borrado físico pasan de 7 a 5, R19 de aquí); el bloqueo de fase y los códigos 1 (fase desconocida), 4 (cambio de fase en curso) y 5 (capacidad encendida) (R13 de aquí); TLS obligatorio hacia un host que no es local (R14 de aquí, en `ConfigImportador`). Nota al pie de cada requisito con la fecha y esta feature, como hizo `migracion-esquema-produccion`.
 - **[[../migracion-auth-roles/requirements|migracion-auth-roles]]:** el bloqueo de fase y los mismos tres códigos en `clerk importar` y `clerk sincronizar` (R13 de aquí); el servidor se conecta en producción como miembro de `tracker_servicio`, y `tracker_acceso_por_clerk` se concede también a ese rol (R25 de aquí).
-- **Specs que reusan la capacidad** (las corrige el leader según `progress/orden-api.md`; aquí solo se listan): `migracion-notificaciones` §1 y R9 («si esta feature se implementa primero, la introduce»; el arranque con `config.solo_lectura` debe leer la base); `migracion-administracion` R17 y su punto 5 («la introduce la primera de las dos»); `migracion-escritura-monitoreo` §1 (ya apunta aquí); `migracion-portal-cliente` §1 (`FOR SHARE` pasa al bloqueo de fase; R42 queda cumplida por R20 de aquí); `migracion-corte` §2 (`GET /api/v2/fase` es la ruta de la 11; el protocolo de §6 de aquí); `enlace-publico-seguimiento` R1 y `mensajes-viaje` («si esta feature la introduce»).
+- **Specs que reusan la capacidad** (las corrige el leader según `progress/orden-api.md`; las de 12 y 14 ya están corregidas el 2026-12-16): `migracion-notificaciones` §1 y R9 («si esta feature se implementa primero, la introduce»; el arranque con `config.solo_lectura` debe leer la base); `migracion-administracion` R17 y su punto 5 («la introduce la primera de las dos»); `migracion-escritura-monitoreo` §1 (ya apunta aquí); `migracion-portal-cliente` §1 (`FOR SHARE` pasa al bloqueo de fase; R42 queda cumplida por R20 de aquí); `migracion-corte` §2 (`GET /api/v2/fase` es la ruta de la 11; el protocolo de §6 de aquí); `enlace-publico-seguimiento` R1 y `mensajes-viaje` («si esta feature la introduce»).
 - **[[../sistema-de-diseno/design|sistema-de-diseno]]:** `MarcoApp` gana `aviso` (compatible).
 - **`docs/stack.md`** §6.2 (el subdominio y las 5 tablas), §5 y §6.3 (entregables); **`docs/PROMPTS.md`** queda como está (es el prompt original), con la desviación explicada aquí y en §6.2.
 

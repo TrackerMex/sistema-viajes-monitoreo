@@ -53,7 +53,7 @@ es otra, el leader los ajusta antes de aprobar.
   - ordenados por `registrado_at DESC, id DESC`, con un máximo de 30 elementos en `notificaciones`;
   - cada elemento contiene `id`, `cliente_id`, `cliente`, `creador` (`usuarios.nombre` recortado, o `usuarios.email` recortado si el nombre está vacío, o `null`), `lote_fecha`, `total_viajes`, `viajes_nuevos` (`max(total_viajes - COALESCE(viajes_leidos, 0), 0)`), `leida` (`viajes_nuevos == 0`), `fecha_viaje_desde`, `fecha_viaje_hasta` y `registrado_at` (en `America/Mexico_City`, `-06:00`);
   - `no_leidas` cuenta **todos** los lotes no leídos (`total_viajes > COALESCE(viajes_leidos, 0)`) en la ventana de 14 días, no solo los 30 listados;
-  - `solo_lectura` refleja si el servidor está en fase de convivencia.
+  - `solo_lectura` refleja si el servidor está en fase de convivencia. Enmienda técnica del 2026-12-16: se calcula con la misma lectura de la capacidad que `GET /api/v2/fase` de `migracion-convivencia-lectura` (su R20), y si no se puede leer vale `true` (R9).
 - **R5**: WHEN llega `POST /api/v2/notificaciones/planificaciones/marcar-leida` con `{ "id": <entero> }` de un usuario de monitoreo en fase post-corte (`solo_lectura = false`) THE SYSTEM SHALL registrar o actualizar `(usuario_id, notificacion_id)` en `notificacion_lecturas` con `viajes_leidos = notificaciones.total_viajes` y `leida_at = ahora`, y responder 200 con el listado actualizado de R4 (si `id` no existe, no inserta fila y responde 200). IF `id` falta o es `<= 0` THEN THE SYSTEM SHALL responder 400 `invalido`.
 - **R6**: WHEN llega `POST /api/v2/notificaciones/planificaciones/marcar-leidas` con `{ "ids": [<entero>, ...] }` de un usuario de monitoreo en fase post-corte (`solo_lectura = false`) THE SYSTEM SHALL tomar hasta los primeros 100 enteros positivos válidos, marcarlos en `notificacion_lecturas` como en R5, y responder 200 con el listado actualizado de R4. IF `ids` está vacío o no contiene ningún entero positivo THEN THE SYSTEM SHALL responder 400 `invalido`.
 - **R7**: WHEN llega `POST /api/v2/notificaciones/planificaciones/marcar-todas` de un usuario de monitoreo en fase post-corte (`solo_lectura = false`) THE SYSTEM SHALL marcar en `notificacion_lecturas` todas las notificaciones de `tipo = 'planificacion_registrada'` dentro de la ventana de 14 días (no solo las 30 listadas), y responder 200 con el listado actualizado (`no_leidas = 0`).
@@ -67,6 +67,8 @@ es otra, el leader los ajusta antes de aprobar.
   - rechazar cualquier `POST /api/v2/notificaciones/planificaciones/marcar-leida`, `marcar-leidas` o `marcar-todas` (de un usuario de monitoreo autorizado) con **503** `{"error":{"code":"solo_lectura","message":"La aplicación está en modo solo lectura durante la convivencia. Las marcas de lectura se habilitarán tras el corte."}}`, sin modificar `notificacion_lecturas`.
 
   IF la capacidad de escritura nativa no se puede leer de la base THEN THE SYSTEM SHALL tratarla como apagada (solo lectura) y registrarlo en `tracing`.
+
+  Enmienda técnica del 2026-12-16: la capacidad, su guarda común (extractor antes del cuerpo y relectura con el bloqueo de fase dentro de la transacción), `AppError::SoloLectura` y el bloqueo de fase son de `migracion-convivencia-lectura` (sus R11–R13), dependencia de esta feature. «No iniciar ni ejecutar» la detección se cumple así: la tarea se lanza siempre al arrancar el servidor y cada pasada lee la capacidad de la base (con el lado compartido del bloqueo de fase) y no hace nada si está apagada o no se puede leer; la fase no se copia en la configuración. El mensaje propio de este requisito se conserva: es la excepción aprobada que esa feature respeta en su R12.
 
 ### Seguridad, RLS y paridad
 
@@ -117,8 +119,9 @@ es otra, el leader los ajusta antes de aprobar.
 2. **Cómo se avisa:** campana con contador y panel, sondeo cada 30 s, aviso discreto y avisos de escritorio opcionales; sin el modal bloqueante del PHP (humano).
 3. **Qué ven los clientes:** nada; la API responde `403 sin_permiso` (humano).
 4. **Clic en un lote:** a `/despacho` con los filtros del lote; se marca leído solo fuera de la convivencia (leader, aprobación delegada).
-5. **Revisión del leader:** la fase no sale de una variable de entorno sino de la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura»). Se instala apagada, así que un olvido en producción no activa escrituras durante la convivencia.
+5. **Revisión del leader:** la fase no sale de una variable de entorno sino de la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura»). Se instala apagada, así que un olvido en producción no activa escrituras durante la convivencia. Enmienda técnica del 2026-12-16: la instala `migracion-convivencia-lectura` (dueña única, `progress/orden-api.md`), no esta feature.
 
 ## Aprobación
 
 - [x] Aprobado por humano (fecha: 2026-12-15) — preguntas 1–3 respondidas por el humano en el chat de Claude Code; pregunta 4 (técnica) y el resto, aprobados por el leader con la aprobación general del humano del 2026-12-15 (AGENTS.md §3)
+- [x] Enmiendas técnicas del 2026-12-16 (revisión cruzada de la API y dueños de `progress/orden-api.md`) reaprobadas por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3)

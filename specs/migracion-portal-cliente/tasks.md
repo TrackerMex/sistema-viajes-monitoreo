@@ -11,8 +11,8 @@ tags: [harness, spec]
 >
 > **Antes de R1:**
 >
-> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas en la spec aprobada.
-> - Comprobar que están en la rama las piezas de sus dueños ([[../../progress/orden-api|orden de la API]] y [[../../progress/pantallas-componentes|reparto web]]): de la 11, la capacidad de escritura nativa, su guarda, `AppError::SoloLectura` y `GET /api/v2/refresco`; de la 13, `UsuarioEditor`, `bitacora_eventos` con `db/eventos.rs`, los recibos, la `version` del viaje, `domain/horarios.rs` con `api/tests/fixtures/programacion/casos.json`, `db/programacion.rs`, el resolvedor de despacho, la grabación de escrituras, `Toast`, `Casilla`, `Campo` multilínea, TanStack Form y Zod; de la 7, `Dialogo`, `Vacio` y `Esqueleto`; de la 8, `Tabla`. Si falta una, se para y se avisa al leader: esta feature no la crea.
+> - Las decisiones del 2026-12-16 («Decisiones (2026-12-16)» de [[requirements]] y `docs/product.md` §6), ya reflejadas en los requisitos.
+> - Comprobar que están en la rama las piezas de sus dueños ([[../../progress/orden-api|orden de la API]] y [[../../progress/pantallas-componentes|reparto web]]): de la 11, la capacidad de escritura nativa, el extractor `EscrituraNativa`, `db::fase::confirmar_escritura`, `AppError::SoloLectura`, `GET /api/v2/fase` con `useFase()` y los roles `tracker_servicio` y de la API; de la 13, `UsuarioEditor`, `bitacora_eventos` con `db/eventos.rs`, los recibos, la `version` del viaje, `domain/horarios.rs` con `api/tests/fixtures/programacion/casos.json`, `db/programacion.rs`, el resolvedor de despacho, la grabación de escrituras, `Toast`, `Casilla`, `Campo` multilínea, TanStack Form y Zod; de la 7, `Dialogo`, `Vacio` y `Esqueleto`; de la 8, `Tabla`. Si falta una, se para y se avisa al leader: esta feature no la crea.
 > - `docker compose -f compose.dev.yml down -v` y volver a levantar las bases cuando llegue la migración de esta feature.
 > - Para R45: grabar los casos de escritura con `bash scripts/grabar-fixtures --solo '<ID>'` (necesita Docker y no corre en el CI).
 >
@@ -37,7 +37,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R2 — Capacidad de escritura de la 11 apagada: 503 `solo_lectura` antes de validar y relectura con su bloqueo; las lecturas siguen
+## R2 — `EscrituraNativa` antes del cuerpo y `confirmar_escritura` en la transacción: 503 `solo_lectura` con la fase apagada; las lecturas siguen
 
 - [ ] (1) Escribir test que falla para R2
 - [ ] (2) Implementación mínima que lo pasa
@@ -115,13 +115,13 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R15 — Regreso a origen programado: opcional y posterior a la descarga
+## R15 — Regreso a origen programado: opcional y posterior a la descarga; sin hora, la ocupación termina en la descarga
 
 - [ ] (1) Escribir test que falla para R15
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R16 — Ningún horario nuevo o que cambia en una fecha anterior a hoy
+## R16 — Fecha mínima hoy solo en altas y horarios reprogramados; los que no cambian no se revisan
 
 - [ ] (1) Escribir test que falla para R16
 - [ ] (2) Implementación mínima que lo pasa
@@ -277,7 +277,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R42 — La web usa `solo_lectura` de `GET /api/v2/refresco` de la 11 para dejar escribir
+## R42 — La web usa `useFase()` (`GET /api/v2/fase` de la 11) y solo deja escribir con `escritura_nativa` en `true`
 
 - [ ] (1) Escribir test que falla para R42
 - [ ] (2) Implementación mínima que lo pasa
@@ -313,7 +313,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R48 — Regla de oro, escritura de cliente y entradas de otros roles impedidas también en la base
+## R48 — Regla de oro, escritura de cliente, entradas de otros roles y `tracker_servicio` impedidos también en la base
 
 - [ ] (1) Escribir test que falla para R48
 - [ ] (2) Implementación mínima que lo pasa

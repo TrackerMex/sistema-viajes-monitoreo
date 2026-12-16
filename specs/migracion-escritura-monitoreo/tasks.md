@@ -9,7 +9,7 @@ tags: [harness, spec]
 > Disciplina TDD. Cada tarea corresponde a un requisito de [[requirements]] y
 > tiene siempre los mismos 3 sub-items, en este orden.
 
-> Antes de implementar, incorporar las respuestas humanas y comprobar la aprobación. Usar R43 y R44 desde la primera ruta. Primero fijar la paridad de cada operación con el escenario sintético. Cada prueba nombra su R-id. Cada escritura se prueba también con las guardas, fase, aislamiento, concurrencia y auditoría de R1–R7.
+> Antes de implementar, comprobar la aprobación del leader y usar las decisiones P1–P10. Usar R43 y R44 desde la primera ruta. Primero fijar la paridad de cada operación con el escenario sintético. Cada prueba nombra su R-id. Cada escritura se prueba también con las guardas, fase, aislamiento, concurrencia y auditoría de R1–R7.
 >
 > Orden sugerido de implementación tras la aprobación. Partir de 4, 5 y 11 según [[../../progress/orden-api|orden de API]]. Empezar por integración de fase, transacción y auditoría. Continuar con validación de horarios y casos por recurso. Terminar con interfaz, paridad completa y ensayo aislado. Actualizar [[traceability]] tras cada commit. El implementer y el reviewer verifican por separado según [[../../docs/verification|verificación]].
 
@@ -27,8 +27,8 @@ tags: [harness, spec]
 
 ## R3 — Fase compartida
 
-- [ ] (1) Escribir test que falla para R3 al probar rol denegado, cuerpo inválido autorizado en convivencia, escrituras activas y negativa de importación y sincronización. Incluir fase ilegible y transición con transacción abierta.
-- [ ] (2) Implementación mínima para reusar la guarda y `AppError::SoloLectura` de 11 antes del cuerpo y volver a comprobar con su bloqueo asesor compartido hasta confirmar.
+- [ ] (1) Escribir test que falla para R3 al probar rol denegado, cuerpo inválido autorizado en convivencia, escrituras activas y negativa de importación y sincronización. Incluir fase ilegible y transición con transacción abierta. Cubrir 1/4/5 en los comandos heredados, 42501 sin sesión, conmutación entre guarda y transacción, y espera del exclusivo hasta el commit.
+- [ ] (2) Implementación mínima para usar `EscrituraNativa` con `tracker_servicio` tras rol y antes del cuerpo, y `db::fase::confirmar_escritura(&mut tx)` al abrir la transacción. Reusar `AppError::SoloLectura` de 11.
 - [ ] (3) Refactor con tests verdes.
 
 ## R4 — Aislamiento y relaciones
@@ -63,8 +63,8 @@ tags: [harness, spec]
 
 ## R9 — Bitácora del viaje
 
-- [ ] (1) Escribir test que falla para R9 al mezclar dos viajes, empatar horas y paginar, comprobando autor, regla y ausencia de eventos internos en respuestas cliente.
-- [ ] (2) Implementación mínima para proyectar los eventos en el detalle de monitoreo.
+- [ ] (1) Escribir test que falla para R9 al mezclar dos viajes, empatar horas y paginar, comprobando autor, regla y ausencia de eventos internos en respuestas cliente. Comprobar lista positiva de incidencia, reales visibles y ausencia de notas y GEO incluso en seguimiento, filtros y conteos para ambos roles cliente.
+- [ ] (2) Implementación mínima para proyectar los eventos en el detalle de monitoreo. Aplicar R9 en DTO, filtros, OpenAPI y paridad de la 5.
 - [ ] (3) Refactor con tests verdes.
 
 ## R10 — Reales y operador de monitoreo
@@ -87,8 +87,8 @@ tags: [harness, spec]
 
 ## R13 — Transiciones del tramo
 
-- [ ] (1) Escribir test que falla para R13 al completar con otro en curso, siguiente eliminado, ruta oculta y tramo cerrado, intentar volver a pendiente con reales.
-- [ ] (2) Implementación mínima para validar transiciones y activar solo el siguiente elegible.
+- [ ] (1) Escribir test que falla para R13 al completar con otro en curso, siguiente eliminado, ruta oculta y tramo cerrado, intentar volver a pendiente con reales. Comparar primer cierre individual y en bloque con reapertura y reintento. Solo un uso y un evento de catálogo por incremento.
+- [ ] (2) Implementación mínima para validar transiciones y activar solo el siguiente elegible. Registrar el primer cierre y el uso de firma activa de forma atómica.
 - [ ] (3) Refactor con tests verdes.
 
 ## R14 — Estado agregado
@@ -141,7 +141,7 @@ tags: [harness, spec]
 
 ## R22 — Eliminación reversible
 
-- [ ] (1) Escribir test que falla para R22 al eliminar tramo, último tramo y viaje con hijos ya eliminados, otro viaje del mismo folio y motivo vacío.
+- [ ] (1) Escribir test que falla para R22 al eliminar tramo, último tramo y viaje con hijos ya eliminados, otro viaje del mismo folio y motivo vacío. Cubrir con la 19 revocación al eliminar el viaje y token inválido tras restaurar.
 - [ ] (2) Implementación mínima para marcar solo el conjunto identificado, conservando los estados.
 - [ ] (3) Refactor con tests verdes.
 
@@ -153,13 +153,13 @@ tags: [harness, spec]
 
 ## R24 — Restauración
 
-- [ ] (1) Escribir test que falla para R24 al probar conjuntos anidados, marcas sin evidencia y conflicto simultáneo de programación. Incluir folio reutilizado conforme a P7 y restauración contra nueva ocupación.
+- [ ] (1) Escribir test que falla para R24 al probar conjuntos anidados, marcas sin evidencia y conflicto simultáneo de programación. Incluir folio reutilizado en otra unidad, con distinto acento y mayúsculas, «Requiere revisión» sin evidencia y restauración contra nueva ocupación.
 - [ ] (2) Implementación mínima para restaurar solo el conjunto validado o revertirlo completo.
 - [ ] (3) Refactor con tests verdes.
 
 ## R25 — Solicitud de edición
 
-- [ ] (1) Escribir test que falla para R25 al probar medianoche de CDMX, fecha alternativa, propuestas iguales, campos ajenos, cliente lector y dos altas simultáneas. Incluir viaje con fechas mixtas y formulario abierto al cambiar de día según P8.
+- [ ] (1) Escribir test que falla para R25 al probar medianoche de CDMX, fecha alternativa, propuestas iguales, campos ajenos, cliente lector y dos altas simultáneas. Incluir viaje con fechas mixtas y formulario abierto al cambiar de día según P8. Probar días mixtos, folio en todos los despachos y tramo cerrado.
 - [ ] (2) Implementación mínima para validar ventana y cambios y conservar originales reales bajo bloqueo.
 - [ ] (3) Refactor con tests verdes.
 
@@ -183,7 +183,7 @@ tags: [harness, spec]
 
 ## R29 — Programación y empalmes
 
-- [ ] (1) Escribir test que falla para R29 al probar igualdad entre hitos y tramos, medianoche, regreso requerido, extremos contiguos y doble ocupación de unidad u operador al aplicar, reabrir y restaurar. Incluir reasignación contra reapertura y ejemplos de vecino incompleto y fecha pasada según P9.
+- [ ] (1) Escribir test que falla para R29 al probar igualdad entre hitos y tramos, medianoche, regreso opcional posterior a descarga, extremos contiguos y doble ocupación de unidad u operador al aplicar, reabrir y restaurar. Incluir reasignación contra reapertura y ejemplos de vecino incompleto y fecha pasada en cambios frente a valores intactos. Distinguir días completos sin conflicto, vecino sin operador comparado solo por unidad, identidad incierta del viaje afectado, hora pasada de hoy y regreso sin hora.
 - [ ] (2) Implementación mínima para crear `domain/horarios.rs`, casos compartidos Rust/Zod y `db/programacion.rs` con el orden de bloqueos de §5.
 - [ ] (3) Refactor con tests verdes.
 
@@ -207,14 +207,14 @@ tags: [harness, spec]
 
 ## R33 — Papelera y solicitudes en web
 
-- [ ] (1) Escribir test que falla para R33 al recorrer con cada rol la restauración, la comparación del admin y el historial propio. Comprobar elegibilidad y campos solicitables con las respuestas P8–P9.
+- [ ] (1) Escribir test que falla para R33 al recorrer con cada rol la restauración, la comparación del admin y el historial propio. Comprobar elegibilidad y campos solicitables con las decisiones P8–P9.
 - [ ] (2) Implementación mínima para componer listas y confirmaciones según permisos.
 - [ ] (3) Refactor con tests verdes.
 
 ## R34 — Solo lectura en web
 
-- [ ] (1) Escribir test que falla para R34 al probar fase desconocida, apagada y 503 al enviar un formulario abierto. Cambiar solo `solo_lectura` y simular pérdida de consulta y pausa de corte.
-- [ ] (2) Implementación mínima para bloquear envíos y presentar el aviso común. Consumir `GET /api/v2/refresco` de la 11 en `MarcoApp`.
+- [ ] (1) Escribir test que falla para R34 al probar fase desconocida, apagada y 503 al enviar un formulario abierto. Alternar `escritura_nativa` y su inversa con igual `ultimo_refresco` y simular pérdida de consulta y pausa de corte.
+- [ ] (2) Implementación mínima para bloquear envíos y presentar el aviso común. Consumir `GET /api/v2/fase` de la 11 en `MarcoApp`. Reusar `useFase()` y comprobar los cuatro campos y el 503 de consulta.
 - [ ] (3) Refactor con tests verdes.
 
 ## R35 — Vacío

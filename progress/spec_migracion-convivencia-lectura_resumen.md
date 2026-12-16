@@ -85,26 +85,14 @@ status: draft
   **aquí** como `GET /api/v2/fase` (R20), con una función de la base para que el rol de la API no lea
   `importador_corridas`. No hay otros huecos: la línea solo usa esta ruta.
 
-## Preguntas para el humano (con recomendación)
+## Decisiones del 2026-12-16 (Revisión 1)
 
-1. **Dominio de la app nueva:** recomiendo un subdominio propio (p. ej. `app.<dominio>`) y no rutear
-   dentro del dominio de Bitácora (XSS almacenado del PHP y vuelta atrás sin tocar su proxy). Hace
-   falta el nombre, quién administra el DNS y el CNAME de Clerk.
-2. **Quién la usa en convivencia:** recomiendo todos los usuarios con rol efectivo, anunciándola
-   primero a monitoreo y luego a clientes (solo lee y cada cliente ve lo suyo). La línea es neutra;
-   recomiendo que el anuncio de lanzamiento diga que los cambios se siguen registrando en Bitácora y
-   en el Planificador.
-3. **Frecuencia del refresco:** recomiendo cada 5 min con «atraso» a los 15, y bajar a 2 min si los
-   ciclos reales tardan menos de 30 s. Pido confirmar el tamaño actual de la base (el dato es del
-   volcado del 2026-12-14).
-4. **¿Sigue en uso `limpiar_historico_google_sheets.php`?** Recomiendo pasar `despachos` y `unidades`
-   a la ventana por `updated_at` (el script no tiene nada que borrar en el volcado, y la auto-recarga
-   cubre cualquier borrado).
-5. **Acceso a la MariaDB de Hostinger:** ¿hay MySQL remoto con lista de IP (y cuál es la IP de salida
-   de Dokploy y el host)?, ¿se puede crear un usuario de solo `SELECT`?, ¿acepta TLS verificable?
-   Recomiendo las tres cosas; si falta alguna, no salir a producción hasta decidir (riesgo aceptado con
-   fecha o túnel SSH).
-6. **Costos:** Clerk Pro (25 USD/mes, ya decidido) empieza a cobrarse con la instancia de producción;
-   Sentry: proyecto nuevo en la organización de Bitácora (¿qué plan tiene?); capacidad del servidor
-   de Dokploy (PostgreSQL + servidor + refresco); imagen en GHCR pública (recomendado, sin costo);
-   respaldos de PostgreSQL: recomiendo dejarlos para `migracion-corte` si no hay destino S3.
+El humano aceptó todas las recomendaciones de `progress/preguntas-negocio.md`. Las 6 preguntas quedaron como «Decidido el 2026-12-16» en `requirements.md` §«Decisiones» (N58 subdominio propio; N15 todos los usuarios, primero monitoreo; N59 cada 5 min con atraso a los 15; N60 `despachos` y `unidades` por `updated_at`; N61 MariaDB solo `SELECT`, IP restringida y `verify_identity`; N62 Clerk Pro, Sentry nuevo, imagen pública en GHCR y respaldos en `migracion-corte`).
+
+**Datos pendientes antes del despliegue** (no bloquean la spec ni la implementación): el subdominio y su DNS; lo que permite Hostinger (MySQL remoto con TLS, host, IP de salida de Dokploy, cuenta de solo `SELECT`); el plan de Sentry y el tamaño actual de la base.
+
+**Enmiendas escritas en la Revisión 1:**
+
+- `specs/migracion-importador/requirements.md` y `specs/migracion-auth-roles/requirements.md`: sección final «Enmienda del 2026-12-16 (la implementa migracion-convivencia-lectura)».
+- `specs/migracion-notificaciones/` (requirements, design, tasks) y `specs/migracion-administracion/` (requirements, design): «Enmienda técnica del 2026-12-16», sin renumerar R ni tocar `status` ni la casilla; la 12 conserva su mensaje de R9.
+- `docs/stack.md` §6.2: 5 tablas con borrado físico, el subdominio propio como dato pendiente y la 11 como dueña de la fase.

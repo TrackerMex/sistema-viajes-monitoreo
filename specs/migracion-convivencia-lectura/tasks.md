@@ -11,7 +11,7 @@ tags: [harness, spec]
 >
 > **Antes de R1:**
 >
-> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas en la spec aprobada.
+> - Las decisiones del 2026-12-16 ya están en [[requirements]] («Decisiones»). Los datos pendientes del humano (subdominio, Hostinger, plan de Sentry) no bloquean ninguna tarea: solo el despliegue y la prueba real.
 > - `migracion-lectura-viajes` en `done` (rutas, `AppState.reloj`, OpenAPI y `base_no_disponible`) y `sistema-de-diseno` en `done` (`MarcoApp`, `Aviso`, `Boton`).
 > - `docker compose -f compose.dev.yml down -v` y volver a levantar las bases cuando llegue la migración de esta feature.
 >
