@@ -68,6 +68,19 @@ bases de datos. Se regeneró el grafo con las mismas limitaciones de SQL.
 La 11 sigue en curso. Falta la validación general con la 10, además de los
 ensayos autorizados de producción.
 
+A las 12:08 empezó la integración de Mis viajes desde `45bb95d`.
+El marco de sesión conserva los proveedores de Clerk, la consulta de fase y
+la guarda que retira el portal al cambiar de cuenta. La 11 sigue en curso.
+
+A las 12:09 la integración de Mis viajes pasó compilación, tipos, lint,
+formato y las 405 pruebas de Vitest en 55 archivos. R24 retira el detalle
+del viaje que ya no aparece en la copia del cliente y se conserva el
+aislamiento de empresa y fase al cambiar de cuenta. Pasaron los 20 casos
+de CSP en el puerto 4180 con el binario de esta rama y datos sintéticos.
+En el portal se verificaron la selección de viaje, el cambio de tramo y el
+aviso de lectura en móvil y escritorio. Coordinación valida el conjunto,
+actualiza el grafo y mantiene pendientes los ensayos reales autorizados.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

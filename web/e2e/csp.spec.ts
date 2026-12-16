@@ -9,7 +9,7 @@
 // fase de R22/R23 (al día y atrasado). Clerk es el stub falso de la 7.
 import { expect, test, type Page } from "@playwright/test";
 
-import { instalarApiSintetica } from "./api-sintetica";
+import { instalarApiSintetica, viajesDeOperacion } from "./api-sintetica";
 
 interface ViolacionCsp {
   directiva: string;
@@ -262,7 +262,9 @@ test.describe("R10: CSP de la web servida por el binario", () => {
 
   test("/mis-viajes (cliente): sin violaciones y sin desborde horizontal", async ({ page }) => {
     const { errores } = await vigilarConsola(page);
-    await instalarApiSintetica(page);
+    await instalarApiSintetica(page, {
+      viajes: viajesDeOperacion().filter((viaje) => viaje.cliente_id === 1),
+    });
     await instalarUsuario(page, "cliente_editor");
     await instalarFase(page, {
       escritura_nativa: false,
@@ -271,7 +273,16 @@ test.describe("R10: CSP de la web servida por el binario", () => {
     });
 
     await page.goto("/mis-viajes");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mis viajes" })).toBeVisible();
+    await expect(page.locator('[data-slot="estado-datos"] p')).toContainText("Solo lectura. Datos");
+    const resumen = page.getByRole("region", { name: "Resumen del viaje" });
+    await expect(resumen).toContainText("TN-48291");
+    const tramo = page.getByRole("button", { name: "Tramo 1" });
+    await tramo.click();
+    await expect(tramo).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /TN-48311/ }).click();
+    await expect(resumen).toContainText("TN-48311");
+    await expect(page.getByRole("main")).not.toContainText(/GEO-0|TN-48305|Ir a monitoreo/);
     await nonceDeLaPagina(page);
     await afirmarSinViolaciones(page, errores);
 
