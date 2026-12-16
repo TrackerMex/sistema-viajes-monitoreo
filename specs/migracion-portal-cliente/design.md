@@ -451,6 +451,23 @@ API de R42; esta feature la consume con `useFase()`.
   contactos son datos personales: no van a las trazas.
 - Ninguna variable de entorno nueva.
 
+## Piezas que la 13 no entregó (enmienda técnica del 2026-12-16)
+
+Aprobada por el leader con la aprobación general del humano del 2026-12-16. Este
+diseño las da por hechas, pero al comprobar el código no existen. Las crea esta
+feature, con el contrato que describe cada sección:
+
+- la guarda `UsuarioEditor` en `api/src/routes/auth.rs` (§1), junto a
+  `UsuarioMonitoreo`, `UsuarioAdmin` y `UsuarioCliente`;
+- `api/tests/fixtures/programacion/casos.json`, los casos compartidos por
+  `domain/horarios.rs` y el esquema de Zod (§3);
+- el `Campo` multilínea en `web/src/lib/ui/Campo.tsx` (§10): hoy cada pantalla usa su propio `textarea`;
+- `@tanstack/react-form` 1.33.6 y `zod` 4.6.7 en `web/package.json` (§10), ya
+  aprobados en `docs/stack.md` §5.
+
+`domain/horarios.rs`, `db/programacion.rs`, `db/recibos.rs`, `db/eventos.rs`,
+`Toast`, `Casilla` y la grabación de escrituras sí existen.
+
 ## Supuestos
 
 - Todos los viajes de una unidad son del mismo cliente que la unidad (el PHP lo
