@@ -4,7 +4,7 @@ use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use std::fmt;
 #[must_use]
 pub struct GuardaComando {
-    _conexion: PgConnection,
+    pub(crate) conexion: PgConnection,
 }
 
 #[derive(Debug)]
@@ -25,17 +25,29 @@ impl SalidaFase {
 }
 impl fmt::Display for SalidaFase {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self{
- Self::Cambio=>"Hay un cambio de fase en curso: no se corre.",
- Self::Desconocida=>"No se pudo leer la fase de escritura: no se corre.",
- Self::Corte=>"La aplicación nueva ya registra los cambios: este comando no corre después del corte.",
- Self::Conexion=>"No se pudo leer la fase de escritura: no se corre. No se pudo conectar al PostgreSQL de destino.",
- })
+        let mensaje = match self {
+            Self::Cambio => "Hay un cambio de fase en curso: no se corre.",
+            Self::Desconocida => "No se pudo leer la fase de escritura: no se corre.",
+            Self::Corte => {
+                "La aplicación nueva ya registra los cambios: este comando no corre después del corte."
+            }
+            Self::Conexion => concat!(
+                "No se pudo leer la fase de escritura: no se corre. ",
+                "No se pudo conectar al PostgreSQL de destino."
+            ),
+        };
+        f.write_str(mensaje)
     }
 }
 
 pub async fn tomar_para_comando(opciones: &PgConnectOptions) -> Result<GuardaComando, SalidaFase> {
     let mut pg = PgConnection::connect_with(opciones)
+        .await
+        .map_err(|_| SalidaFase::Conexion)?;
+    // Detectar la desconexión por SIGTERM incluso durante una consulta
+    // bloqueada. La sesión termina y se revierte su transacción (R18).
+    sqlx::query("SET client_connection_check_interval = '250ms'")
+        .execute(&mut pg)
         .await
         .map_err(|_| SalidaFase::Conexion)?;
     let tomado: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1)")
@@ -54,5 +66,5 @@ pub async fn tomar_para_comando(opciones: &PgConnectOptions) -> Result<GuardaCom
     if encendida {
         return Err(SalidaFase::Corte);
     }
-    Ok(GuardaComando { _conexion: pg })
+    Ok(GuardaComando { conexion: pg })
 }

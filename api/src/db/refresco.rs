@@ -1,5 +1,5 @@
 //! Convivencia R15–R17. El historial de importación solo lo consulta el refresco.
-use sqlx::{Connection, MySqlConnection, PgPool, mysql::MySqlConnectOptions};
+use sqlx::{Connection, MySqlConnection, PgExecutor, mysql::MySqlConnectOptions};
 
 use crate::domain::ciclo::{self, AlertaCiclo};
 use crate::importador::catalogo::TABLAS;
@@ -20,7 +20,9 @@ pub(crate) async fn comprobar_permisos(origen: &MySqlConnectOptions) -> Result<(
 
 /// Compara los dos últimos éxitos, incluso si entre ellos hubo un intento
 /// incremental fallido. No salen de PostgreSQL los valores ni las claves.
-pub(crate) async fn aumentos(pool: &PgPool) -> Result<Vec<(&'static str, i64)>, sqlx::Error> {
+pub(crate) async fn aumentos(
+    pool: impl PgExecutor<'_>,
+) -> Result<Vec<(&'static str, i64)>, sqlx::Error> {
     let filas: Vec<(String, i64)> = sqlx::query_as(
         "WITH ultimas AS (
             SELECT id,resumen FROM importador_corridas WHERE codigo_salida=0 ORDER BY id DESC LIMIT 2
@@ -45,7 +47,7 @@ pub(crate) async fn aumentos(pool: &PgPool) -> Result<Vec<(&'static str, i64)>, 
         .collect())
 }
 
-pub(crate) async fn purgar(pool: &PgPool) -> Result<(), sqlx::Error> {
+pub(crate) async fn purgar(pool: impl PgExecutor<'_>) -> Result<(), sqlx::Error> {
     sqlx::query(
         "DELETE FROM importador_corridas WHERE iniciada_at < now() - interval '30 days'
          AND id IS DISTINCT FROM (SELECT id FROM importador_corridas
@@ -59,6 +61,7 @@ pub(crate) async fn purgar(pool: &PgPool) -> Result<(), sqlx::Error> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use sqlx::PgPool;
     #[sqlx::test(migrator = "crate::db::MIGRATOR")]
     async fn r16_r17_preserva_el_ultimo_exito_y_compara_omisiones_solo_del_catalogo(
         pool: PgPool,

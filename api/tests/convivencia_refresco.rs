@@ -336,6 +336,15 @@ async fn r18_sigterm_con_alta_aceptada_y_respuesta_perdida_concilia_por_external
     let mut proceso = Proceso::lanzar(&pool, &maria, &sin_respuesta);
     proceso.esperar(async || clerk.usuarios().len() == 2).await;
     assert!(!corte_disponible(&pool).await);
+    // Ni otro refresco ni el importador manual deben poder desplazar
+    // esta corrida en el historial mientras Clerk responde (R16 y R17).
+    let mut competencia = pool.begin().await.unwrap();
+    assert!(
+        !tracker_api::importador::destino::tomar_bloqueo(&mut competencia)
+            .await
+            .unwrap()
+    );
+    competencia.rollback().await.unwrap();
     proceso.terminar(&pool).await;
     servidor.abort();
     assert_eq!(filas(&pool, "vinculos_clerk").await, 1);

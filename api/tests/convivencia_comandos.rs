@@ -147,6 +147,26 @@ async fn r13_el_corte_espera_al_importador_y_a_los_dos_comandos_de_clerk(pool: P
         })
         .await
         .unwrap();
+        // La propia sesión que modifica la base debe proteger el corte.
+        // Otra conexión ociosa podría desconectarse sin cancelar el trabajo.
+        let misma_sesion: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                SELECT 1 FROM pg_locks espera JOIN pg_locks fase USING (pid, database)
+                WHERE espera.database=(SELECT oid FROM pg_database WHERE datname=current_database())
+                  AND espera.relation IN ('usuarios'::regclass,'vinculos_clerk'::regclass)
+                  AND NOT espera.granted AND fase.granted AND fase.locktype='advisory'
+                  AND fase.mode='ShareLock' AND fase.objsubid=1
+                  AND (fase.classid::bigint << 32) + fase.objid::bigint = $1
+            )",
+        )
+        .bind(tracker_api::db::fase::CLAVE_FASE)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(
+            misma_sesion,
+            "el trabajo y su guarda se separaron en {args:?}"
+        );
         let mut cambiar = pool.begin().await.unwrap();
         sqlx::query("SET LOCAL lock_timeout='250ms'")
             .execute(&mut *cambiar)
