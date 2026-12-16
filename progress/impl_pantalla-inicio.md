@@ -36,7 +36,8 @@ Comparé el resultado con [Inicio de escritorio](../docs/referencia/capturas/01-
 ## Verificación de la entrega
 
 - `pnpm --dir web build` y `pnpm --dir web test` pasaron con 219 pruebas en 39 archivos en la primera entrega. Tras la revisión, las 24 pruebas de Inicio pasaron, incluidas siete nuevas de entradas y vacío parcial. También pasaron `pnpm --dir web typecheck`, `pnpm --dir web lint` y `scripts/format --check`.
-- El coordinador ejecuta `./init.sh` y `pnpm --dir web test:e2e` sobre la entrega integrada. La revisión es independiente.
+- El coordinador ejecutó `./init.sh` sobre la entrega integrada en `4847134`. Pasaron la compilación, 327 pruebas Rust y 226 pruebas web, el lint, el formato, los tipos y la auditoría. Quedaron fuera la prueba con Clerk real y cuatro de regrabación del PHP que requieren su entorno separado.
+- Las 28 pruebas de Playwright pasaron en Chromium a 390, 768, 1024 y 1440 px. El último pase incluye el buscador, los objetivos táctiles, la navegación por teclado, el desborde y axe. La [revisión independiente](review_pantalla-inicio.md) repitió la verificación del proyecto.
 
 ## Evidencia visual
 

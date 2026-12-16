@@ -120,7 +120,7 @@
   {
     "id": 7,
     "name": "pantalla-inicio",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P2",
     "description": "Inicio del centro de monitoreo según docs/referencia/capturas/01-inicio.webp y 16-movil-inicio.webp, con datos reales.",
     "acceptance_criteria": [
