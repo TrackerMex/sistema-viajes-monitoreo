@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 9/24 (`feature_list.json`)
-**Pendientes**: Detalle de viaje (9) en la web y comprobaciones de producción de convivencia (11).
+**Features completadas**: 10/24 (`feature_list.json`)
+**Pendientes**: Mis viajes (10) y ensayos reales de convivencia (11).
 **En producción**: no
 
 ---
@@ -53,11 +53,11 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Despacho y Viajes (8) aprobados el 2026-12-16. La cola, el resumen y el
   listado de monitoreo se consultan en modo de lectura. Hay ocho capturas
   en `progress/pantalla-despacho/` y trazabilidad de los 15 requisitos.
-- Las 15 features restantes tienen spec aprobada. La siguiente pantalla
-  es Detalle de viaje (9). La rama `feat/migracion-convivencia-lectura`
-  integra Inicio y pasó las pruebas locales. Su cierre sigue pendiente de
-  autorización y pruebas de producción, incluidos los requisitos R27 y R28.
-  Consultar `progress/history.md` y `progress/orden-api.md`.
+- Pantalla de detalle (9) aprobada el 2026-12-16. La consulta muestra incidencias y horarios por tramo.
+  Las capturas están en `progress/pantalla-detalle-viaje/`.
+- Las 14 features restantes tienen spec aprobada. Mis viajes (10) y ensayos reales de convivencia (11).
+  Para el cierre de la 11 faltan la autorización y los ensayos reales
+  de los requisitos R27 y R28. Ver `progress/orden-api.md`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -117,6 +117,11 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — El equipo integró el detalle en `/viajes/$viajeId` y corrigió la proyección de incidencias y la numeración de tramos. Pasaron 327 pruebas de Rust, 320 de Vitest y los 20 casos de Chromium de esta pantalla.
+Ver `progress/impl_pantalla-detalle-viaje.md` y `progress/review_pantalla-detalle-viaje.md`.
+
+### Entrega anterior a Pantalla de detalle
 
 **2026-12-16** — Despacho y Viajes integrados. El equipo y el revisor
 confirmaron la compilación y las pruebas. Chromium pasó los 116 casos
