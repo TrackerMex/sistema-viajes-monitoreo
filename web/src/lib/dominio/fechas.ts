@@ -78,7 +78,7 @@ export function horaDeLosDatos(instante: Date | string, ahora: Date | string): s
  * Antigüedad relativa respecto a `ahora` (R22): «hace menos de 1 min»,
  * «hace N min» (1–59), «hace N h» (1–23) o «hace N d». Nunca negativa.
  */
-export function antiguedad(instante: Date | string, ahora: Date | string): string {
+export function antiguedadDeDatos(instante: Date | string, ahora: Date | string): string {
   const diffMs = aFecha(ahora).getTime() - aFecha(instante).getTime();
   if (diffMs < 60_000) return "hace menos de 1 min";
 

@@ -3,7 +3,7 @@
 import { CircleAlert, Hourglass, RefreshCw } from "lucide-react";
 
 import type { EstadoFase } from "../api/fase";
-import { antiguedad, horaDeLosDatos } from "../dominio/fechas";
+import { antiguedadDeDatos, horaDeLosDatos } from "../dominio/fechas";
 import { Boton } from "./Boton";
 
 export interface PropsDeEstadoDatos {
@@ -27,11 +27,11 @@ function textoVisible(
       return "Solo lectura. Todavía no hay una copia de los datos.";
     case "atrasado":
       return ultimoRefresco
-        ? `Solo lectura. Los datos tienen atraso: la última copia es ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedad(ultimoRefresco, ahora)}).`
+        ? `Solo lectura. Los datos tienen atraso: la última copia es ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedadDeDatos(ultimoRefresco, ahora)}).`
         : "Solo lectura. Todavía no hay una copia de los datos.";
     case "al_dia":
       return ultimoRefresco
-        ? `Solo lectura. Datos ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedad(ultimoRefresco, ahora)}).`
+        ? `Solo lectura. Datos ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedadDeDatos(ultimoRefresco, ahora)}).`
         : "Solo lectura. Todavía no hay una copia de los datos.";
   }
 }
