@@ -10,6 +10,7 @@ use crate::casos::seguimiento::listar_seguimiento::{
 };
 use crate::db::seguimiento::FilaIncidenciaDeSeguimiento;
 use crate::domain::roles::Usuario;
+use crate::domain::viajes::ve_campos_internos;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
@@ -49,7 +50,10 @@ pub struct Seguimiento {
     pub unidad: String,
     #[schema(format = Date)]
     pub fecha_programada: String,
-    pub operador_monitoreo: Option<String>,
+    /// El monitorista (GEO). Solo monitoreo (E3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub operador_monitoreo: Option<Option<String>>,
     pub gps_estado: Option<String>,
     #[schema(format = DateTime)]
     pub gps_timestamp: Option<String>,
@@ -79,13 +83,17 @@ pub struct Seguimiento {
     pub confirmacion_entrega: Option<String>,
     pub estatus: Option<String>,
     pub estatus_especial: Option<String>,
-    pub observaciones: Option<String>,
+    /// Solo monitoreo (E3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub observaciones: Option<Option<String>>,
     /// Por `fecha` e `id`.
     pub incidencias: Vec<IncidenciaDeSeguimiento>,
 }
 
-impl From<SeguimientoLeido> for Seguimiento {
-    fn from(leido: SeguimientoLeido) -> Self {
+impl Seguimiento {
+    /// Con los campos internos solo si `internos` (E3).
+    fn para(leido: SeguimientoLeido, internos: bool) -> Self {
         let s = leido.fila;
         Self {
             id: s.id,
@@ -95,7 +103,7 @@ impl From<SeguimientoLeido> for Seguimiento {
             folio: s.folio,
             unidad: s.unidad,
             fecha_programada: s.fecha_programada,
-            operador_monitoreo: s.operador_monitoreo,
+            operador_monitoreo: internos.then_some(s.operador_monitoreo),
             gps_estado: s.gps_estado,
             gps_timestamp: s.gps_timestamp,
             real_salida_unidad: s.real_salida_unidad,
@@ -113,7 +121,7 @@ impl From<SeguimientoLeido> for Seguimiento {
             confirmacion_entrega: s.confirmacion_entrega,
             estatus: s.estatus,
             estatus_especial: s.estatus_especial,
-            observaciones: s.observaciones,
+            observaciones: internos.then_some(s.observaciones),
             incidencias: leido
                 .incidencias
                 .into_iter()
@@ -191,7 +199,10 @@ pub async fn listar(
         .await
         .map_err(|error| AppError::de_la_base(&error))?;
     Ok(Json(ListadoDeSeguimiento {
-        seguimientos: filas.into_iter().map(Seguimiento::from).collect(),
+        seguimientos: filas
+            .into_iter()
+            .map(|fila| Seguimiento::para(fila, ve_campos_internos(usuario.rol)))
+            .collect(),
         total,
         pagina: peticion.paginacion.pagina,
         limite: peticion.paginacion.limite,

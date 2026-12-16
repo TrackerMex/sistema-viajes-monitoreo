@@ -22,13 +22,22 @@
 //!   **Viaje con incidencias:** con una incidencia en un tramo visible.
 //! - **Orden de salida:** la `salida_patio` más temprana de sus tramos
 //!   visibles, o su `created_at`.
+//! - **Campos internos** (enmienda E3): `operador_monitoreo`, las notas de
+//!   las incidencias y las `observaciones` del seguimiento solo los recibe
+//!   monitoreo, y solo monitoreo filtra por monitorista.
 
 use std::fmt;
 use std::str::FromStr;
 
 use crate::domain::fechas::Fecha;
 use crate::domain::paginacion::Paginacion;
-use crate::domain::roles::Usuario;
+use crate::domain::roles::{Rol, Usuario};
+
+/// El rol recibe los campos internos y puede filtrar por monitorista (E3):
+/// solo monitoreo. A los roles cliente no les salen en el JSON.
+pub fn ve_campos_internos(rol: Rol) -> bool {
+    rol.es_monitoreo()
+}
 
 /// Un tramo con al menos estos usos en el catálogo es una ruta frecuente
 /// (`RUTA_FRECUENTE_MIN_USOS` de `obtener_viajes.php`).
@@ -203,7 +212,14 @@ pub struct ConsultaDeViajes {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::domain::roles::Rol;
+
+    #[test]
+    fn e3_solo_monitoreo_ve_los_campos_internos() {
+        assert!(ve_campos_internos(Rol::Admin));
+        assert!(ve_campos_internos(Rol::Monitorista));
+        assert!(!ve_campos_internos(Rol::ClienteEditor));
+        assert!(!ve_campos_internos(Rol::ClienteLector));
+    }
 
     fn usuario(rol: Rol, clientes: &[i64]) -> Usuario {
         Usuario {

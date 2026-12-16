@@ -14,6 +14,7 @@ use crate::db::viajes::{FacetaUnidad, FilaIncidencia, Resumen};
 use crate::domain::roles::Usuario;
 use crate::domain::viajes::{
     ConsultaDeViajes, EstadoViaje, FiltrosDeViajes, OrdenViajes, RUTA_FRECUENTE_MIN_USOS,
+    ve_campos_internos,
 };
 use crate::error::AppError;
 use crate::routes::AppState;
@@ -79,13 +80,17 @@ pub struct Incidencia {
     #[schema(format = DateTime)]
     pub fecha: String,
     pub direccion: Option<String>,
-    pub notas: Option<String>,
+    /// Solo monitoreo (E3): a los roles cliente no les sale.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub notas: Option<Option<String>>,
     #[schema(format = DateTime)]
     pub created_at: String,
 }
 
-impl From<FilaIncidencia> for Incidencia {
-    fn from(fila: FilaIncidencia) -> Self {
+impl Incidencia {
+    /// Con los campos internos solo si `internos` (E3).
+    fn para(fila: FilaIncidencia, internos: bool) -> Self {
         Self {
             id: fila.id,
             tramo_id: fila.tramo_id,
@@ -93,7 +98,7 @@ impl From<FilaIncidencia> for Incidencia {
             severidad: fila.severidad,
             fecha: fila.fecha,
             direccion: fila.direccion,
-            notas: fila.notas,
+            notas: internos.then_some(fila.notas),
             created_at: fila.created_at,
         }
     }
@@ -114,7 +119,10 @@ pub struct Tramo {
     pub destino: Option<String>,
     pub ruta: Option<String>,
     pub instrucciones: Option<String>,
-    pub operador_monitoreo: Option<String>,
+    /// El monitorista asignado (GEO). Solo monitoreo (E3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub operador_monitoreo: Option<Option<String>>,
     pub gps_estado: Option<String>,
     #[schema(format = DateTime)]
     pub gps_timestamp: Option<String>,
@@ -156,8 +164,9 @@ pub struct Tramo {
     pub incidencias: Vec<Incidencia>,
 }
 
-impl From<TramoLeido> for Tramo {
-    fn from(leido: TramoLeido) -> Self {
+impl Tramo {
+    /// Con los campos internos solo si `internos` (E3).
+    fn para(leido: TramoLeido, internos: bool) -> Self {
         let t = leido.tramo;
         Self {
             id: t.id,
@@ -169,7 +178,7 @@ impl From<TramoLeido> for Tramo {
             destino: t.destino,
             ruta: t.ruta,
             instrucciones: t.instrucciones,
-            operador_monitoreo: t.operador_monitoreo,
+            operador_monitoreo: internos.then_some(t.operador_monitoreo),
             gps_estado: t.gps_estado,
             gps_timestamp: t.gps_timestamp,
             salida_patio: t.salida_patio,
@@ -194,7 +203,7 @@ impl From<TramoLeido> for Tramo {
             incidencias: leido
                 .incidencias
                 .into_iter()
-                .map(Incidencia::from)
+                .map(|incidencia| Incidencia::para(incidencia, internos))
                 .collect(),
         }
     }
@@ -238,8 +247,9 @@ pub struct Viaje {
     pub tramos: Option<Vec<Tramo>>,
 }
 
-impl From<ViajeLeido> for Viaje {
-    fn from(leido: ViajeLeido) -> Self {
+impl Viaje {
+    /// Con los campos internos de sus tramos solo si `internos` (E3).
+    fn para(leido: ViajeLeido, internos: bool) -> Self {
         let v = leido.viaje;
         Self {
             id: v.id,
@@ -265,9 +275,12 @@ impl From<ViajeLeido> for Viaje {
             con_incidencias: v.con_incidencias,
             created_at: v.created_at,
             updated_at: v.updated_at,
-            tramos: leido
-                .tramos
-                .map(|tramos| tramos.into_iter().map(Tramo::from).collect()),
+            tramos: leido.tramos.map(|tramos| {
+                tramos
+                    .into_iter()
+                    .map(|tramo| Tramo::para(tramo, internos))
+                    .collect()
+            }),
         }
     }
 }
@@ -423,7 +436,8 @@ pub struct ParametrosDelListado {
     /// mayúsculas ni acentos y sin comodines.
     #[param(min_length = 1, max_length = 100)]
     q: Option<String>,
-    /// `operador_monitoreo` de un tramo (p. ej. `GEO-01`).
+    /// `operador_monitoreo` de un tramo (p. ej. `GEO-01`). Solo monitoreo:
+    /// un rol cliente recibe 403 `sin_permiso` (E3).
     #[param(min_length = 1, max_length = 100)]
     monitorista: Option<String>,
     /// Solo `planificado` o `en_curso`.
@@ -461,6 +475,10 @@ pub async fn listar(
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeViajes>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS_DEL_LISTADO)?;
+    let internos = ve_campos_internos(usuario.rol);
+    if p.texto("monitorista").is_some() && !internos {
+        return Err(AppError::SinPermiso);
+    }
     let bandera = |nombre: &str| p.bandera(nombre).unwrap_or(false);
     let consulta = ConsultaDeViajes {
         filtros: FiltrosDeViajes {
@@ -495,7 +513,11 @@ pub async fn listar(
     .await
     .map_err(|error| AppError::de_la_base(&error))?;
     Ok(Json(ListadoDeViajes {
-        viajes: lista.viajes.into_iter().map(Viaje::from).collect(),
+        viajes: lista
+            .viajes
+            .into_iter()
+            .map(|viaje| Viaje::para(viaje, internos))
+            .collect(),
         total: lista.total,
         pagina: consulta.paginacion.pagina,
         limite: consulta.paginacion.limite,
@@ -545,7 +567,7 @@ pub async fn obtener(
         .map_err(|error| AppError::de_la_base(&error))?
         .ok_or(AppError::NoEncontrado)?;
     Ok(Json(DetalleDeViaje {
-        viaje: Viaje::from(viaje),
+        viaje: Viaje::para(viaje, ve_campos_internos(usuario.rol)),
     }))
 }
 
