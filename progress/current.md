@@ -9,7 +9,10 @@
 
 Inicio 12:00 CDMX. En curso, con spec aprobada.
 La cola y el detalle comparten una sola consulta con alcance de cliente. Herdr reparte filtros, resumen, integración y navegador. Codex integra la ruta y revisa estados, selección y paginación.
-Revisión independiente pendiente.
+Se reprodujo el uso de la caché anterior al cambiar de sesión. El ajuste de
+206838d obliga a consultar de nuevo la identidad antes de mostrar la lista.
+Se corrigió el regreso a origen con horas faltantes o heredadas. En ejecución
+la verificación completa, la segunda pasada de navegador y la revisión.
 
 ## Plantilla (sesión sin iniciar)
 
