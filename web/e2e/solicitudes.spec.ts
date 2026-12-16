@@ -345,11 +345,11 @@ test("R26 R33 R39 R40 R42: bandeja de admin con filtros, diálogo por teclado, a
 
   await sinDesbordeHorizontal(page);
   await axeSinViolaciones(page);
-  await controlesGrandes(page);
   await page.screenshot({
     path: testInfo.outputDir + "/solicitudes-bandeja-" + testInfo.project.name + ".png",
     fullPage: testInfo.project.name !== "390",
   });
+  await controlesGrandes(page);
 });
 
 test("R27 R33: rechazar desde la bandeja envía motivo con cabeceras de concurrencia", async ({
@@ -439,11 +439,11 @@ test("R25 R33 R40 R42: el editor propone un cambio desde Mis solicitudes y el di
 
   await sinDesbordeHorizontal(page);
   await axeSinViolaciones(page);
-  await controlesGrandes(page);
   await page.screenshot({
     path: testInfo.outputDir + "/mis-solicitudes-" + testInfo.project.name + ".png",
     fullPage: testInfo.project.name !== "390",
   });
+  await controlesGrandes(page);
 });
 
 test("R33: el lector consulta su historial sin proponer cambios", async ({ page }) => {

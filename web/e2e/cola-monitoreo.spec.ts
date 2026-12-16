@@ -165,10 +165,7 @@ async function instalarColasSinteticas(page: Page) {
 
     if (req.method() === "GET" && ruta === "/api/v2/incidencias") {
       const q = url.searchParams;
-      if (q.get("origen") === "viaje" && q.get("limite") === "1") {
-        await route.fallback();
-        return;
-      }
+      const limite = Number(q.get("limite") ?? 50);
       const estado = q.get("estado") ?? "activas";
       const filtradas = incidencias.filter((inc) => {
         if (estado === "abiertas") return inc.estado === "abierta";
@@ -181,11 +178,11 @@ async function instalarColasSinteticas(page: Page) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          incidencias: filtradas,
+          incidencias: filtradas.slice(0, limite),
           total: filtradas.length,
           activas: incidencias.filter((i) => i.estado !== "resuelta").length,
           pagina: 1,
-          limite: 50,
+          limite,
         }),
       });
       return;
