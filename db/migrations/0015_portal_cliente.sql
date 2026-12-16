@@ -228,7 +228,7 @@ BEGIN
         salida_carga_programada, descarga_programada, source_system, created_by,
         planificador_creado_at)
     SELECT v.cliente_id, v.unidad_id, v.folio,
-        (t.salida_patio AT TIME ZONE 'America/Mexico_City')::date, t.tramo_numero, t.ruta,
+        (t.salida_patio AT TIME ZONE 'America/Mexico_City')::date, t.tramo_numero, left(t.ruta, 100),
         t.origen, t.lugar_carga, t.destino, t.instrucciones, t.salida_patio, t.cita_carga,
         t.salida_carga, t.descarga_programada, 'planificador', tracker_usuario_actual(), creado
       FROM viaje_tramos t JOIN viajes v ON v.id = t.viaje_id
@@ -240,7 +240,8 @@ $$;
 
 -- R25–R27. Se llama antes de cambiar el tramo o el folio del viaje: así el
 -- resolvedor de la 13 comprueba que el despacho es el vinculado del tramo y
--- que los dos siguen abiertos. Falso si no lo es.
+-- que los dos siguen abiertos. Falso si no lo es. El despacho de un tramo
+-- cancelado solo recibe el folio, para seguir vinculado a su viaje.
 CREATE FUNCTION tracker_prog_actualizar_despacho(despacho bigint, tramo bigint, folio_nuevo text,
     ruta_nueva text, origen_nuevo text, lugar_carga_nuevo text, destino_nuevo text,
     instrucciones_nuevas text, salida_patio_nueva timestamptz, cita_carga_nueva timestamptz,
@@ -249,14 +250,25 @@ CREATE FUNCTION tracker_prog_actualizar_despacho(despacho bigint, tramo bigint, 
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     d despachos;
+    destino record;
 BEGIN
     PERFORM tracker_prog_exigir_viaje((SELECT t.viaje_id FROM viaje_tramos t WHERE t.id = tramo));
     SELECT * INTO d FROM despachos x WHERE x.id = despacho AND x.eliminado_at IS NULL;
-    IF NOT FOUND OR NOT EXISTS (SELECT FROM tracker_destino_edicion(d) x
-                                WHERE x.tramo = tracker_prog_actualizar_despacho.tramo AND x.abierto) THEN
+    IF NOT FOUND THEN RETURN false; END IF;
+    SELECT x.abierto, t.estado INTO destino
+      FROM tracker_destino_edicion(d) x JOIN viaje_tramos t ON t.id = x.tramo
+     WHERE x.tramo = tracker_prog_actualizar_despacho.tramo AND t.eliminado_at IS NULL;
+    IF NOT FOUND OR NOT (destino.abierto OR destino.estado = 'cancelado') THEN
         RETURN false;
     END IF;
-    UPDATE despachos x SET folio = folio_nuevo, ruta = ruta_nueva, origen = origen_nuevo,
+    IF NOT destino.abierto THEN
+        UPDATE despachos x SET folio = folio_nuevo, planificador_editado_at = editado,
+            planificador_editado_por_usuario_id = tracker_usuario_actual(),
+            planificador_campos_editados = campos
+        WHERE x.id = despacho;
+        RETURN FOUND;
+    END IF;
+    UPDATE despachos x SET folio = folio_nuevo, ruta = left(ruta_nueva, 100), origen = origen_nuevo,
         lugar_carga = lugar_carga_nuevo, destino = destino_nuevo,
         instrucciones = instrucciones_nuevas, salida_patio_programada = salida_patio_nueva,
         cita_carga = cita_carga_nueva, salida_carga_programada = salida_carga_nueva,
@@ -320,7 +332,11 @@ DECLARE
     n tramos_catalogo;
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
-    IF firma IS NULL THEN RETURN; END IF;
+    -- Tres lugares casi llenos no caben en firma_ruta: el viaje se guarda y la
+    -- ruta no se ofrece.
+    IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
+    -- viaje_tramos.ruta heredada llega a 500 caracteres.
+    ruta_nueva := left(ruta_nueva, 100);
     PERFORM pg_advisory_xact_lock(hashtextextended('rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN
@@ -346,7 +362,8 @@ BEGIN
 END
 $$;
 
--- R30. Sin filas si ya estaba oculta o si la ruta no tiene firma.
+-- R30. Sin filas si ya estaba oculta o si su firma no está ni cabe en el
+-- catálogo.
 CREATE FUNCTION tracker_prog_ocultar_ruta(cliente bigint, origen_nuevo text,
     lugar_carga_nuevo text, destino_nuevo text)
     RETURNS TABLE (id bigint, accion text, antes jsonb, despues jsonb)
@@ -356,7 +373,7 @@ DECLARE
     c tramos_catalogo;
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
-    IF firma IS NULL THEN RETURN; END IF;
+    IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN

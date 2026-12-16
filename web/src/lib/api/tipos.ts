@@ -872,7 +872,8 @@ export interface components {
         };
         /**
          * @description Cuerpo de `PATCH /api/v2/viajes/{id}` (R25): el folio, los tramos o los
-         *     dos.
+         *     dos. Un 400 nombra cada tramo por su número en el viaje (`tramos[2]` es el
+         *     tramo 2), no por su lugar en la lista.
          */
         CorreccionDeViaje: {
             folio?: string;
@@ -1198,7 +1199,10 @@ export interface components {
         };
         ListadoDeRutas: {
             rutas: components["schemas"]["RutaFrecuente"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Cuántas trae `rutas`.
+             */
             total: number;
         };
         ListadoDeSeguimiento: {
@@ -1661,8 +1665,8 @@ export interface components {
             operador?: string | null;
             /**
              * Format: int64
-             * @description El operador del catálogo asignado; nulo si no tiene (R36 de
-             *     migracion-portal-cliente).
+             * @description El operador del catálogo asignado; nulo si no tiene o está dado de baja
+             *     (R36 de migracion-portal-cliente).
              */
             operador_id?: number | null;
             placas?: string | null;

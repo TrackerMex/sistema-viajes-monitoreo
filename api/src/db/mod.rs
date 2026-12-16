@@ -26,6 +26,7 @@ pub mod unidades;
 pub mod usuarios;
 pub mod version;
 pub mod viajes;
+pub mod viajes_del_portal;
 pub mod vinculos;
 
 use sqlx::migrate::Migrator;

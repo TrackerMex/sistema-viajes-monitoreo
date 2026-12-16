@@ -19,6 +19,7 @@ pub mod operadores;
 pub mod origen_destino;
 pub mod papelera;
 pub mod parametros;
+pub mod programacion;
 pub mod respuestas;
 pub mod rutas_frecuentes;
 pub mod salud;
@@ -88,13 +89,13 @@ fn portal() -> Router<AppState> {
     Router::new()
         .route(
             "/api/v2/viajes",
-            get(viajes::listar).post(viajes::programar),
+            get(viajes::listar).post(programacion::programar),
         )
         .route(
             "/api/v2/viajes/{id}",
-            get(viajes::obtener).patch(viajes::corregir),
+            get(viajes::obtener).patch(programacion::corregir),
         )
-        .route("/api/v2/viajes/{id}/tramos", post(viajes::agregar_tramo))
+        .route("/api/v2/viajes/{id}/tramos", post(programacion::agregar))
         .route(
             "/api/v2/unidades",
             get(unidades::listar).post(unidades::crear),

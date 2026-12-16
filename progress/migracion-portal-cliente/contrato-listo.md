@@ -1,6 +1,6 @@
 # Contrato de la 15 listo
 
-Publicado por la parte A. Manda `web/src/lib/api/openapi.json` (y `tipos.ts`, ya regenerado). Los manejadores son provisionales: pasan sesión, rol, fase, cabeceras y formato del envío, y luego responden 500 `error_interno` hasta que cada parte ponga el suyo.
+Publicado por la parte A. Manda `web/src/lib/api/openapi.json` (y `tipos.ts`, ya regenerado). Todas las rutas responden ya con su caso de uso: los catálogos (parte B) y la programación de viajes (parte A).
 
 Los nombres que ya usan las pantallas quedan **todos confirmados**, sin cambios: `descarga_programada`, `regreso_origen_programado`, el tramo suelto en `POST /viajes/{id}/tramos`, `{ folio?, tramos: [{ id, …solo lo que cambia }] }` en `PATCH /viajes/{id}`, los parámetros de las lecturas, y `dia_captura` y `version` en el detalle.
 
@@ -36,7 +36,7 @@ Errores comunes de las escrituras: 400 `datos_invalidos`, 401 `sin_sesion`, 403 
 ## Para las pantallas (C y D)
 
 - `If-Match` va entre comillas dobles: `"<version>"`. La `version` del contrato viene **sin** comillas.
-- En los 400, el campo va como en el contrato: `tramos[2].cita_carga` es la cita del tramo 2, con los tramos contados desde 1. En `POST /viajes/{id}/tramos` no lleva prefijo (`cita_carga`). En `PATCH /viajes/{id}`, si se incumple una regla de horarios, el número es el del tramo en el viaje; si el formato de un dato es incorrecto, es su posición en la lista enviada.
+- En los 400, el campo va como en el contrato: `tramos[2].cita_carga` es la cita del tramo 2, con los tramos contados desde 1. En `POST /viajes/{id}/tramos` no lleva prefijo (`cita_carga`). En `PATCH /viajes/{id}` el número es **siempre** el del tramo en el viaje, también cuando el formato de un dato es incorrecto. Solo si el `id` falta, está mal escrito o no es de ese viaje, el número es su posición en la lista enviada (no hay otro).
 - Los horarios exigen segundos y zona: `2026-12-17T08:40:00-06:00`.
 
 ## Para los catálogos (B)
@@ -46,9 +46,10 @@ Errores comunes de las escrituras: 400 `datos_invalidos`, 401 `sin_sesion`, 403 
 - **Guarda:** `UsuarioEditor` en `routes/auth.rs`.
 - **Errores** (`error.rs`): `NoEncontradoDe(Recurso::Unidad | Operador | Contacto | Cliente)`, `OperadorRepetido`, `OperadorAsignado(economico)`, `OperadorRequerido`, `UnidadRepetida`, `Empalme(Box<Empalmado>)`. `ConflictoDelPortal` es el `conflicto` de R9; a los errores de `db/recibos.rs` se les pasa `.para_portal()`.
 - **Migración `0015`:** `INSERT`/`UPDATE` por columna y políticas del editor en `unidades`, `operadores` y `directorio_monitoreo` (sin `activo` al insertar: nacen activos), política `evento_portal` con `viaje_id`, `folio` y `tramo_numero` nulos para `unidad`, `operador`, `contacto` y `ruta`, y `tracker_prog_ocultar_ruta(cliente, origen, lugar_carga, destino)`, que devuelve `(id, accion, antes, despues)` si cambió algo y cero filas si ya estaba oculta o no tiene firma. Las secuencias no necesitan permiso: los `id` son de identidad. `numeros_emergencia_estado` conserva su permiso de lectura de 0004: el 403 de los roles cliente lo da la guarda.
-- **Vienen en el siguiente commit de A:** `db::programacion::empalmes(…)` con la firma que pediste, los bloqueos por recurso como `pub(crate)` y `db::eventos::registrar_del_portal(…)`, con `correo`/`correos` entre los nombres reservados. La reasignación de operador la arma B con `empalmes`.
+- **Ya publicadas en `f3f0296`:** `db::programacion::{empalmes, bloquear_texto, comprobar_operador_de_unidad, …}`. La reasignación de operador la arma B con `empalmes`.
+- **Para la paridad de viajes (R45):** `POST /viajes`, `POST /viajes/{id}/tramos` y `PATCH /viajes/{id}` ya están completas; se pueden comparar con `crear`, `agregar_tramo` y `editar` de las fotografías.
 - **Tuyo en el contrato:** `routes/unidades.rs` devuelve `operador_id` nulo y `version` vacía hasta R36; por eso falla hoy `lectura_recursos::r14_unidades_activas…`, cuya expectativa cambia con R36.
 
 ## Casos compartidos
 
-`api/tests/fixtures/programacion/casos.json` llega en el commit siguiente, con su formato explicado dentro del archivo.
+`api/tests/fixtures/programacion/casos.json` (commit `71b870f`), con su formato explicado dentro del archivo.
