@@ -488,3 +488,121 @@ async fn r9_cada_viaje_una_sola_vez_en_las_paginas_de_los_cinco_ordenes(pool: Pg
     assert_eq!(ids(&cuerpo), Vec::<i64>::new());
     assert_eq!(cuerpo["total"], 8);
 }
+
+// ── R5 ──────────────────────────────────────────────────────────────────
+
+fn llaves(valor: &Value) -> Vec<String> {
+    let mut llaves: Vec<String> = valor.as_object().unwrap().keys().cloned().collect();
+    llaves.sort_unstable();
+    llaves
+}
+
+fn ordenadas(llaves: &[&str]) -> Vec<String> {
+    let mut llaves: Vec<String> = llaves.iter().map(|llave| (*llave).to_owned()).collect();
+    llaves.sort_unstable();
+    llaves
+}
+
+const CAMPOS_DEL_VIAJE: &[&str] = &[
+    "id",
+    "folio",
+    "cliente_id",
+    "cliente_nombre",
+    "unidad_id",
+    "economico",
+    "placas",
+    "operador",
+    "telefonos",
+    "equipos",
+    "fecha_inicio",
+    "fecha_fin",
+    "es_multi_dia",
+    "estado",
+    "notas",
+    "total_tramos",
+    "tramos_completados",
+    "primera_salida",
+    "ultima_descarga",
+    "con_retraso",
+    "con_incidencias",
+    "created_at",
+    "updated_at",
+];
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_forma_del_listado_y_campos_de_cada_viaje(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool).await;
+
+    let cuerpo = api.ok("/api/v2/viajes", ADMIN).await;
+    assert_eq!(
+        llaves(&cuerpo),
+        ordenadas(&["viajes", "total", "pagina", "limite", "orden"])
+    );
+    let mut con_tramos = CAMPOS_DEL_VIAJE.to_vec();
+    con_tramos.push("tramos");
+    for viaje in cuerpo["viajes"].as_array().unwrap() {
+        assert_eq!(llaves(viaje), ordenadas(&con_tramos), "{viaje}");
+    }
+
+    // De la unidad y agregados de sus tramos visibles.
+    let dos = viaje(&cuerpo, 2);
+    assert_eq!(dos["folio"], "TN-0102");
+    assert_eq!(dos["cliente_id"], 1);
+    assert_eq!(dos["cliente_nombre"], "Transportes del Norte");
+    assert_eq!(dos["unidad_id"], 2);
+    assert_eq!(dos["economico"], "TN-102");
+    assert_eq!(dos["placas"], "QRT1023");
+    assert_eq!(dos["operador"], "Luis Hernández Soto");
+    assert_eq!(dos["telefonos"], "4427654321, 4421112233");
+    assert_eq!(dos["equipos"], "GPS-88911");
+    assert_eq!(dos["estado"], "en_curso");
+    assert_eq!(dos["notas"], "Reparto local en tres tramos");
+    assert_eq!(dos["total_tramos"], 3);
+    assert_eq!(dos["tramos_completados"], 1);
+    assert_eq!(dos["primera_salida"], "2026-12-11T05:00:00-06:00");
+    assert_eq!(dos["ultima_descarga"], "2026-12-11T23:00:00-06:00");
+    assert_eq!(dos["con_retraso"], true);
+    assert_eq!(dos["con_incidencias"], true);
+    let tramos_del_dos: Vec<i64> = dos["tramos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["tramo_numero"].as_i64().unwrap())
+        .collect();
+    assert_eq!(tramos_del_dos, [1, 2, 3]);
+
+    // Solo el tramo visible del 6 cuenta; multi día; unidad sin teléfonos.
+    let seis = viaje(&cuerpo, 6);
+    assert_eq!(seis["total_tramos"], 1);
+    assert_eq!(seis["tramos_completados"], 0);
+    assert_eq!(seis["primera_salida"], "2026-12-11T20:00:00-06:00");
+    assert_eq!(seis["ultima_descarga"], "2026-12-12T02:00:00-06:00");
+    assert_eq!(seis["es_multi_dia"], true);
+    assert_eq!(seis["telefonos"], Value::Null);
+    assert_eq!(seis["notas"], Value::Null);
+    assert_eq!(seis["con_incidencias"], false);
+
+    let cuatro = viaje(&cuerpo, 4);
+    assert_eq!(cuatro["estado"], "cancelado");
+    assert_eq!(
+        (&cuatro["total_tramos"], &cuatro["tramos_completados"]),
+        (&4.into(), &4.into())
+    );
+    assert_eq!(cuatro["fecha_inicio"], "2026-12-08");
+    assert_eq!(cuatro["fecha_fin"], "2026-12-09");
+
+    // created_at y updated_at tal como están guardados (el 10 se guardó
+    // con la hora UTC en el PHP).
+    let diez = viaje(&cuerpo, 10);
+    assert_eq!(diez["created_at"], "2026-12-11T18:00:00-06:00");
+    assert_eq!(diez["updated_at"], "2026-12-11T18:00:00-06:00");
+
+    // con_tramos=false: sin el campo, lo demás igual.
+    let sin_tramos = api.ok("/api/v2/viajes?con_tramos=false", ADMIN).await;
+    assert_eq!(ids(&sin_tramos), ids(&cuerpo));
+    for viaje in sin_tramos["viajes"].as_array().unwrap() {
+        assert_eq!(llaves(viaje), ordenadas(CAMPOS_DEL_VIAJE), "{viaje}");
+    }
+    assert_eq!(viaje(&sin_tramos, 2)["total_tramos"], 3);
+}
