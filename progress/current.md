@@ -40,6 +40,21 @@ vacía `tracker_dev_11` en la URL de desarrollo de la plantilla en lugar de
 en la base de esta rama. No se debe aplicar la 0006 en la base de otras ramas.
 No publicar ni cambiar el origen real sin coordinar el despliegue.
 
+A las 11:54 comenzó la integración de Despacho y Viajes desde `287461b`.
+Se conserva la protección del refresco de R17 y el registro de filtros de
+monitoreo en `docs/security.md`. La 11 sigue en curso. Se revisan las
+consultas de fase y la navegación de la web con pruebas locales.
+
+A las 11:55 la sincronización local pasó `pnpm build`, `pnpm typecheck`,
+`pnpm lint`, las 312 pruebas de Vitest, el formato de web y el harness
+(9/24). Se corrigieron las 25 pruebas de Despacho y Viajes que no simulaban
+`GET /api/v2/fase`. R24 ahora comprueba que una nueva copia refresca la cola
+una vez y retira el enlace del viaje que dejó de estar disponible. Se añadieron
+los dos destinos a las pruebas CSP del servidor. Falta ejecutarlas, repetir
+la verificación integral y completar R27–28 en el entorno real autorizado.
+Grafo regenerado sin modelos. El extractor local omitió los 17 archivos SQL
+por falta del módulo opcional `tree_sitter_sql`.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

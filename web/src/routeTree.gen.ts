@@ -16,7 +16,9 @@ import { Route as DobleFactorRouteImport } from './routes/doble-factor'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
+import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despacho'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
+import { Route as MonitoreoViajesRouteImport } from './routes/_monitoreo/viajes'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -51,9 +53,19 @@ const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
   path: '/mis-viajes',
   getParentRoute: () => ClienteRoute,
 } as any)
+const MonitoreoDespachoRoute = MonitoreoDespachoRouteImport.update({
+  id: '/despacho',
+  path: '/despacho',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoInicioRoute = MonitoreoInicioRouteImport.update({
   id: '/inicio',
   path: '/inicio',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
+const MonitoreoViajesRoute = MonitoreoViajesRouteImport.update({
+  id: '/viajes',
+  path: '/viajes',
   getParentRoute: () => MonitoreoRoute,
 } as any)
 
@@ -63,7 +75,9 @@ export interface FileRoutesByFullPath {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/despacho': typeof MonitoreoDespachoRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/viajes': typeof MonitoreoViajesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -71,7 +85,9 @@ export interface FileRoutesByTo {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/despacho': typeof MonitoreoDespachoRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/viajes': typeof MonitoreoViajesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -82,7 +98,9 @@ export interface FileRoutesById {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
+  '/_monitoreo/despacho': typeof MonitoreoDespachoRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
+  '/_monitoreo/viajes': typeof MonitoreoViajesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -92,7 +110,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/mis-viajes'
+    | '/despacho'
     | '/inicio'
+    | '/viajes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,7 +120,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/mis-viajes'
+    | '/despacho'
     | '/inicio'
+    | '/viajes'
   id:
     | '__root__'
     | '/'
@@ -110,7 +132,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/_cliente/mis-viajes'
+    | '/_monitoreo/despacho'
     | '/_monitoreo/inicio'
+    | '/_monitoreo/viajes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -173,11 +197,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClienteMisViajesRouteImport
       parentRoute: typeof ClienteRoute
     }
+    '/_monitoreo/despacho': {
+      id: '/_monitoreo/despacho'
+      path: '/despacho'
+      fullPath: '/despacho'
+      preLoaderRoute: typeof MonitoreoDespachoRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/inicio': {
       id: '/_monitoreo/inicio'
       path: '/inicio'
       fullPath: '/inicio'
       preLoaderRoute: typeof MonitoreoInicioRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
+    '/_monitoreo/viajes': {
+      id: '/_monitoreo/viajes'
+      path: '/viajes'
+      fullPath: '/viajes'
+      preLoaderRoute: typeof MonitoreoViajesRouteImport
       parentRoute: typeof MonitoreoRoute
     }
   }
@@ -195,11 +233,15 @@ const ClienteRouteWithChildren =
   ClienteRoute._addFileChildren(ClienteRouteChildren)
 
 interface MonitoreoRouteChildren {
+  MonitoreoDespachoRoute: typeof MonitoreoDespachoRoute
   MonitoreoInicioRoute: typeof MonitoreoInicioRoute
+  MonitoreoViajesRoute: typeof MonitoreoViajesRoute
 }
 
 const MonitoreoRouteChildren: MonitoreoRouteChildren = {
+  MonitoreoDespachoRoute: MonitoreoDespachoRoute,
   MonitoreoInicioRoute: MonitoreoInicioRoute,
+  MonitoreoViajesRoute: MonitoreoViajesRoute,
 }
 
 const MonitoreoRouteWithChildren = MonitoreoRoute._addFileChildren(

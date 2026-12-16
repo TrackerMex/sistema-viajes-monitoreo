@@ -32,8 +32,8 @@ function Barra({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
   const ancho = finPlan && inicioPlan ? porcentaje(finPlan) - inicio : 0;
   const estilo = colores[estado.tono];
   return (
-    <div className="grid min-w-0 items-center gap-2 md:grid-cols-4">
-      <div className="flex min-w-0 items-start gap-2">
+    <div className="grid min-w-0 items-center gap-2 @lg:grid-cols-5 @3xl:grid-cols-4">
+      <div className="flex min-w-0 items-start gap-2 @lg:col-span-2 @3xl:col-span-1">
         <Avatar nombre={viaje.operador ?? ""} decorativo />
         <div className="min-w-0 text-cuerpo-chico">
           <p className="font-medium">{viaje.operador || "Sin operador asignado"}</p>
@@ -43,7 +43,7 @@ function Barra({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
           </ChipEstado>
         </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-1 md:col-span-3">
+      <div className="flex min-w-0 flex-col gap-1 @lg:col-span-3">
         {salida && fin && porcentaje(fin) > porcentaje(salida) && (
           <div
             className="h-3 rounded-pildora border border-borde-control bg-control"
@@ -97,15 +97,15 @@ interface PropsDeCronograma {
 export function CronogramaOperadores({ viajes, ahora, titulo, enlace }: PropsDeCronograma) {
   const minuto = minutosDelDia(ahora);
   return (
-    <Tarjeta aria-label={titulo} className="wrap-break-word">
+    <Tarjeta aria-label={titulo} className="@container wrap-break-word">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-titulo-tarjeta">{titulo}</h2>
         <EnlaceBoton variante="borde" to={enlace.a}>
           {enlace.texto}
         </EnlaceBoton>
       </header>
-      <div className="grid grid-cols-1 md:grid-cols-4 md:gap-2">
-        <div className="relative flex justify-between pt-8 text-etiqueta text-texto-2 tabular-nums md:col-span-3 md:col-start-2">
+      <div className="grid grid-cols-1 @lg:grid-cols-5 @3xl:grid-cols-4 @lg:gap-2">
+        <div className="relative flex justify-between pt-8 text-etiqueta text-texto-2 tabular-nums @lg:col-span-3 @lg:col-start-3 @3xl:col-start-2">
           {["06:00", "09:00", "12:00", "15:00", "18:00"].map((t) => (
             <span key={t}>{t}</span>
           ))}

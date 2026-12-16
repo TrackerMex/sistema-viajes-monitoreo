@@ -109,6 +109,13 @@ export function hoyEnCdmx(ahora: Date = new Date()) {
   return fechaCorta.format(ahora);
 }
 
+/** fecha_inicio es un día civil de CDMX. Convertirlo desde UTC lo
+ * desplazaría al día anterior. */
+export function fechaDeInicio(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-");
+  return dia && mes && anio ? dia + "/" + mes + "/" + anio : fecha;
+}
+
 export function hora(valor: string | Date) {
   return formatearFechaHora(valor).slice(-5);
 }

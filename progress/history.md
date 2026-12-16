@@ -183,3 +183,20 @@ conserva la sesión y los demás bloques siguen disponibles.
 Implementación de referencia `4847134`. Revisión independiente aprobada.
 Pasaron 327 pruebas Rust, 226 web y 28 de navegador en cuatro anchuras.
 Quedan la convivencia en su rama y Despacho como siguiente pantalla.
+
+
+## 2026-12-16 · pantalla-despacho (8)
+
+Codex coordinó Despacho y Viajes desde Herdr. Se reaprovecharon los componentes
+y las consultas de Inicio, se añadió la cola seleccionable y se integró
+el listado paginado de 50 viajes. Se corrigieron las fechas, los filtros
+de los indicadores, el ancho de folios, la distinción entre señal y validación
+manual y los enlaces a viajes fuera de la primera página.
+Entrega `d330b8e` y evidencias en `3f17d08`. Revisión independiente aprobada.
+Pasaron 327 pruebas Rust, 282 web y 116 de navegador en cuatro anchos.
+
+En paralelo, la 11 quedó verificada en local con Inicio en su propia rama.
+Los dos pases completos dieron 373 pruebas Rust y 255 web. Se ejecutaron
+28 pruebas de Inicio, 14 del servidor en navegador y el ensayo de Docker.
+R27 y R28 siguen abiertos hasta la comprobación real. No se publicó la
+imagen ni se modificó producción. En la web sigue Detalle de viaje (9).

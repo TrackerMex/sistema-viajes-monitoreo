@@ -136,7 +136,7 @@
   {
     "id": 8,
     "name": "pantalla-despacho",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P2",
     "description": "Despacho en solo lectura según docs/referencia/capturas/02-despacho.webp y 03-propuesta-motor-reglas.webp, y la lista de viajes según 06-viajes.webp.",
     "acceptance_criteria": [

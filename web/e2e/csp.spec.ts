@@ -1,6 +1,6 @@
 // migracion-convivencia-lectura, R10: la web servida por el binario Rust real
 // (web/playwright.csp.config.ts) no registra violaciones de CSP
-// (`securitypolicyviolation` ni errores de consola) en /entrar, /inicio y
+// (`securitypolicyviolation` ni errores de consola) en /entrar, /inicio, /despacho, /viajes y
 // /mis-viajes; el nonce del <meta property="csp-nonce"> coincide con el de la
 // cabecera Content-Security-Policy y cambia entre respuestas. La API va
 // interceptada por Playwright (api-sintetica.ts, de pantalla-inicio) con dos
@@ -218,6 +218,26 @@ test.describe("R10: CSP de la web servida por el binario", () => {
     ).toBeVisible();
     await afirmarSinViolaciones(page, errores);
   });
+
+  for (const [ruta, region] of [
+    ["/despacho", "Viaje seleccionado"],
+    ["/viajes", "Listado de viajes"],
+  ] as const) {
+    test(
+      ruta + " muestra el folio y la fase de lectura sin violaciones de CSP",
+      async ({ page }) => {
+        const { errores } = await vigilarConsola(page);
+        await instalarApiSintetica(page);
+        await page.goto(ruta);
+        await expect(page.getByRole("region", { name: region })).toContainText("TN-48291");
+        await expect(page.locator('[data-slot="estado-datos"] p')).toContainText(
+          "Solo lectura. Datos",
+        );
+        await nonceDeLaPagina(page);
+        await afirmarSinViolaciones(page, errores);
+      },
+    );
+  }
 
   test("/mis-viajes (cliente): sin violaciones y sin desborde horizontal", async ({ page }) => {
     const { errores } = await vigilarConsola(page);

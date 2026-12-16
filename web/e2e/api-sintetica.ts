@@ -195,7 +195,39 @@ export const RESUMEN_HOY = {
 
 export const INCIDENCIAS_HOY = { total: 9, alta: 2, media: 4, baja: 3 } as const;
 
+/** R4 y R8: los tres de Inicio y uno concluido. Las fechas de la operación
+ * son fijas para poder comprobar la URL, el día y la hora local desde otra zona. */
+export function viajesDeOperacion() {
+  const fecha = "2026-12-15";
+  const terminado: Viaje = {
+    ...viajeEnCurso(fecha),
+    id: 104,
+    folio: "LB-31077",
+    unidad_id: 14,
+    economico: "LB-207",
+    operador: "Carlos Rojas",
+    estado: "completado",
+    tramos_completados: 1,
+    ultima_descarga: "2026-12-16T01:30:00Z",
+    tramos: [
+      tramo({
+        id: 1005,
+        viaje_id: 104,
+        tramo_numero: 1,
+        estado: "completado",
+        origen: "León",
+        destino: "Celaya",
+        descarga_programada: null,
+        descarga_real: "2026-12-16T01:42:00Z",
+      }),
+    ],
+  };
+  return [viajeDestacado(fecha), viajeEnCurso(fecha), viajePlanificado(fecha), terminado] as const;
+}
+
 function cumpleFiltros(viaje: Viaje, q: URLSearchParams): boolean {
+  const clientes = q.get("clientes")?.split(",");
+  if (clientes && !clientes.includes(String(viaje.cliente_id))) return false;
   const estado = q.get("estado");
   if (estado && viaje.estado !== estado) return false;
   if (q.get("solo_activos") === "true" && viaje.estado === "completado") return false;
@@ -222,10 +254,24 @@ async function responder(route: Route, estado: number, cuerpo: unknown): Promise
   });
 }
 
+interface Escenario {
+  viajes?: readonly Viaje[];
+  rol?: components["schemas"]["RolEfectivo"];
+  /** R9: un viaje de la página anterior vuelve a salir al cambiar el orden. */
+  repetirUltimo?: boolean;
+}
+
 /** Instala en `page` las respuestas sintéticas de `/api/v2/**`. */
-export async function instalarApiSintetica(page: Page): Promise<void> {
+export async function instalarApiSintetica(page: Page, escenario: Escenario = {}): Promise<void> {
   const hoy = hoyEnCdmx();
-  const dataset: Viaje[] = [viajeDestacado(hoy), viajeEnCurso(hoy), viajePlanificado(hoy)];
+  // Cambiar esta hora en cada consulta simularía otra importación al recuperar el foco.
+  const ultimoRefresco = new Date().toISOString();
+  const dataset = escenario.viajes ?? [
+    viajeDestacado(hoy),
+    viajeEnCurso(hoy),
+    viajePlanificado(hoy),
+  ];
+  const rol = escenario.rol ?? "monitorista";
 
   await page.route("**/api/v2/**", async (route) => {
     const url = new URL(route.request().url());
@@ -236,7 +282,7 @@ export async function instalarApiSintetica(page: Page): Promise<void> {
       await responder(route, 200, {
         escritura_nativa: false,
         solo_lectura: true,
-        ultimo_refresco: new Date().toISOString(),
+        ultimo_refresco: ultimoRefresco,
         atrasado: false,
       });
       return;
@@ -250,8 +296,8 @@ export async function instalarApiSintetica(page: Page): Promise<void> {
         usuario: {
           nombre: "Ana Pérez",
           correo: "ana@example.com",
-          rol: "monitorista",
-          clientes: [],
+          rol,
+          clientes: rol.startsWith("cliente_") ? [{ id: 2, nombre: "Logística Bajío" }] : [],
         },
       });
       return;
@@ -271,7 +317,8 @@ export async function instalarApiSintetica(page: Page): Promise<void> {
       const pagina = Number(q.get("pagina") ?? 1);
       const inicio = (pagina - 1) * limite;
       const sinTramos = q.get("con_tramos") === "false";
-      const viajes = filtrados.slice(inicio, inicio + limite).map((viaje) => {
+      const primero = escenario.repetirUltimo && pagina > 1 ? inicio - 1 : inicio;
+      const viajes = filtrados.slice(primero, primero + limite).map((viaje) => {
         if (!sinTramos) return viaje;
         const copia = { ...viaje };
         delete copia.tramos;
