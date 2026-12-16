@@ -73,34 +73,41 @@ pub enum OrdenDeViajes {
 /// Una incidencia de un tramo (R12).
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Incidencia {
-    pub id: i64,
-    pub tramo_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub tramo_id: Option<i64>,
     pub tipo: String,
     #[schema(value_type = Severidad)]
     pub severidad: String,
     #[schema(format = DateTime)]
     pub fecha: String,
-    pub direccion: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub direccion: Option<Option<String>>,
     /// Solo monitoreo (E3): a los roles cliente no les sale.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>)]
     pub notas: Option<Option<String>>,
-    #[schema(format = DateTime)]
-    pub created_at: String,
+    #[schema(format = DateTime, nullable = false)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
 }
 
 impl Incidencia {
     /// Con los campos internos solo si `internos` (E3).
     fn para(fila: FilaIncidencia, internos: bool) -> Self {
         Self {
-            id: fila.id,
-            tramo_id: fila.tramo_id,
+            id: internos.then_some(fila.id),
+            tramo_id: internos.then_some(fila.tramo_id),
             tipo: fila.tipo,
             severidad: fila.severidad,
             fecha: fila.fecha,
-            direccion: fila.direccion,
+            direccion: internos.then_some(fila.direccion),
             notas: internos.then_some(fila.notas),
-            created_at: fila.created_at,
+            created_at: internos.then_some(fila.created_at),
         }
     }
 }

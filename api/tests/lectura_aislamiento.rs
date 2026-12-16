@@ -8,7 +8,8 @@
 mod comun;
 
 use comun::lectura::{
-    ADMIN, Api, BAJIO, LECTOR_BAJIO, LECTOR_DOS_CLIENTES, LECTOR_NORTE, NORTE, escenario,
+    ADMIN, Api, BAJIO, EDITOR_BAJIO, LECTOR_BAJIO, LECTOR_DOS_CLIENTES, LECTOR_NORTE, NORTE,
+    escenario,
 };
 use serde_json::Value;
 use sqlx::PgPool;
@@ -529,5 +530,60 @@ async fn r20_cada_funcion_de_db_con_todos_bajo_un_lector_solo_da_sus_filas(pool:
         .collect();
     assert_eq!(registros, [2], "origen_destino::pagina");
     assert_eq!(origen_destino::total(&mut tx, &todos).await.unwrap(), 1);
+    tx.rollback().await.unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r18_r21_e1_un_vinculo_explicito_prevalece_sobre_el_texto(pool: PgPool) {
+    escenario(&pool).await;
+    sql(&pool, ORIGEN_DESTINO_CON_DOS_DUENOS).await;
+    // El despacho 90 es de Norte, aunque Bajío tenga la misma combinación.
+    // La fila 2 dice Bajío por texto, pero apunta a otro folio de Norte.
+    sql(
+        &pool,
+        "UPDATE despacho_origen_destino SET despacho_id = 90 WHERE id = 90;
+                UPDATE despacho_origen_destino SET despacho_id = 3 WHERE id = 2;",
+    )
+    .await;
+    let api = Api::nueva(pool.clone()).await;
+    for (usuario, clientes, esperados) in [
+        (LECTOR_BAJIO, vec![BAJIO], vec![]),
+        (EDITOR_BAJIO, vec![BAJIO], vec![]),
+        (LECTOR_NORTE, vec![NORTE], vec![1, 90]),
+        (LECTOR_DOS_CLIENTES, vec![NORTE, BAJIO], vec![1, 90]),
+    ] {
+        let cuerpo = api.ok("/api/v2/origen-destino", usuario).await;
+        assert_eq!(ids_de(&cuerpo, "registros"), esperados, "HTTP {usuario}");
+        assert_eq!(cuerpo["total"], esperados.len());
+        let actor = lector(usuario, &clientes);
+        assert_eq!(
+            ids_por_rls(&pool, &actor, "despacho_origen_destino").await,
+            esperados,
+            "RLS {usuario}"
+        );
+    }
+    let monitoreo = api.ok("/api/v2/origen-destino", ADMIN).await;
+    assert_eq!(ids_de(&monitoreo, "registros"), [1, 2, 3, 90]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r21_e1_la_funcion_de_origen_no_expone_ids_ajenos(pool: PgPool) {
+    escenario(&pool).await;
+    let usuario = lector(LECTOR_BAJIO, &[BAJIO]);
+    let mut tx = transaccion_de_lectura(&pool, &usuario).await.unwrap();
+    let anterior: bool = sqlx::query_scalar(
+        "SELECT to_regprocedure('tracker_clientes_de_origen_destino(text,text,date)') IS NOT NULL",
+    )
+    .fetch_one(tx.conexion())
+    .await
+    .unwrap();
+    assert!(
+        !anterior,
+        "una función privilegiada devuelve ids de terceros"
+    );
+    let visibles: Vec<bool> = sqlx::query_scalar(
+        "SELECT tracker_origen_visible(id, ARRAY[1,2]::bigint[]) FROM generate_series(1,4) id ORDER BY id"
+    ).fetch_all(tx.conexion()).await.unwrap();
+    assert_eq!(visibles, [false, true, false, false]);
     tx.rollback().await.unwrap();
 }

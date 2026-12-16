@@ -24,16 +24,18 @@ pub struct IncidenciaDeSeguimiento {
     pub severidad: Option<String>,
     #[schema(format = DateTime)]
     pub fecha: Option<String>,
-    pub direccion: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub direccion: Option<Option<String>>,
 }
 
-impl From<FilaIncidenciaDeSeguimiento> for IncidenciaDeSeguimiento {
-    fn from(i: FilaIncidenciaDeSeguimiento) -> Self {
+impl IncidenciaDeSeguimiento {
+    fn para(i: FilaIncidenciaDeSeguimiento, internos: bool) -> Self {
         Self {
             tipo: i.tipo,
             severidad: i.severidad,
             fecha: i.fecha,
-            direccion: i.direccion,
+            direccion: internos.then_some(i.direccion),
         }
     }
 }
@@ -126,7 +128,7 @@ impl Seguimiento {
             incidencias: leido
                 .incidencias
                 .into_iter()
-                .map(IncidenciaDeSeguimiento::from)
+                .map(|i| IncidenciaDeSeguimiento::para(i, internos))
                 .collect(),
         }
     }

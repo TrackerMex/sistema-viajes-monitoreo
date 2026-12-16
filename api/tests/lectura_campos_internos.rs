@@ -52,6 +52,20 @@ async fn r5_r12_r13_r17_e3_los_roles_cliente_no_reciben_campos_internos(pool: Pg
     for cliente in [LECTOR_BAJIO, EDITOR_BAJIO] {
         for ruta in rutas {
             let cuerpo = api.ok(ruta, cliente).await;
+            let mut listas = Vec::new();
+            con_la_llave(&cuerpo, "incidencias", &mut listas);
+            let mut cantidad = 0;
+            for objeto in listas {
+                for incidencia in objeto["incidencias"].as_array().unwrap() {
+                    let campos = incidencia.as_object().unwrap();
+                    assert_eq!(campos.len(), 3, "{ruta}: {incidencia}");
+                    for campo in ["tipo", "severidad", "fecha"] {
+                        assert!(campos.contains_key(campo), "{ruta}: {incidencia}");
+                    }
+                    cantidad += 1;
+                }
+            }
+            assert!(cantidad > 0, "{ruta} sin incidencias para {cliente}");
             let texto = cuerpo.to_string();
             assert_eq!(
                 cuantos_con(&cuerpo, "operador_monitoreo"),
@@ -83,7 +97,11 @@ async fn r5_r12_r13_r17_e3_los_roles_cliente_no_reciben_campos_internos(pool: Pg
         assert_eq!(tramos[0]["operador_monitoreo"], "GEO-02");
         assert_eq!(tramos[1].get("operador_monitoreo"), Some(&Value::Null));
         assert_eq!(tramos[0]["incidencias"][0]["notas"], "Cambio de llanta");
+        for campo in ["direccion", "id", "tramo_id", "created_at"] {
+            assert!(tramos[0]["incidencias"][0].get(campo).is_some());
+        }
         let seguimiento = api.ok("/api/v2/seguimiento", monitoreo).await;
+        assert!(cuantos_con(&seguimiento, "direccion") > 0);
         for fila in seguimiento["seguimientos"].as_array().unwrap() {
             assert!(fila.get("operador_monitoreo").is_some(), "{fila}");
             assert!(fila.get("observaciones").is_some(), "{fila}");

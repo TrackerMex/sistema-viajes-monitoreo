@@ -37,36 +37,33 @@ CREATE POLICY lectura_tracker_app ON seguimiento_despacho FOR SELECT TO tracker_
                              FROM despachos d
                             WHERE d.id = seguimiento_despacho.despacho_id)));
 
--- Origen-destino: su cliente, o, sin cliente, el de los despachos con el
--- mismo folio, la misma fecha programada y una unidad del mismo cliente que
--- el despacho con ese económico (el EXISTS de obtener_origen_destino.php, que
--- no mira la papelera). El económico es único por cliente, no entre
--- clientes: si coinciden despachos de varios clientes, la fila es de todos
--- ellos y un rol cliente solo la ve si son todos suyos (E1). La función lo
--- decide sin RLS (SECURITY DEFINER, como las de 0004): bajo la RLS del
--- usuario no se verían los despachos de los demás clientes. En producción
--- cliente_id siempre es NULL.
-CREATE FUNCTION tracker_clientes_de_origen_destino(p_folio text, p_unidad text, p_fecha date)
-    RETURNS bigint[]
+-- Para una fila sin cliente, comprobar todos los despachos candidatos, incluidos
+-- los que oculta RLS. Un vínculo explícito no admite sustitutos por coincidencia
+-- textual. Sin vínculo, todos los candidatos deben pertenecer al usuario.
+-- El llamador solo puede restringir su acceso. Incluso invocada directamente
+-- la función devuelve false tanto para una fila ajena como para una inexistente.
+CREATE FUNCTION tracker_origen_visible(p_id bigint, p_clientes bigint[])
+    RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
 AS $$
-    SELECT coalesce(array_agg(DISTINCT d.cliente_id ORDER BY d.cliente_id), '{}')
-      FROM despachos d
+    SELECT coalesce(bool_and(
+               d.cliente_id = ANY ((SELECT tracker_clientes_del_usuario())::bigint[])
+               AND coalesce(d.cliente_id = ANY (p_clientes), false)
+           ), false)
+      FROM despacho_origen_destino o
+      JOIN despachos d ON (o.despacho_id IS NULL OR d.id = o.despacho_id)
+                      AND d.folio = o.folio AND d.fecha_programada = o.fecha_programada
       JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id
-     WHERE d.folio = p_folio COLLATE ci_ai
-       AND d.fecha_programada = p_fecha
-       AND u.economico = p_unidad COLLATE ci_ai
+                     AND u.economico = o.unidad
+     WHERE o.id = p_id AND o.cliente_id IS NULL
 $$;
-REVOKE ALL ON FUNCTION tracker_clientes_de_origen_destino(text, text, date) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION tracker_clientes_de_origen_destino(text, text, date) TO tracker_app;
+REVOKE ALL ON FUNCTION tracker_origen_visible(bigint, bigint[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION tracker_origen_visible(bigint, bigint[]) TO tracker_app;
 
 DROP POLICY lectura_tracker_app ON despacho_origen_destino;
 CREATE POLICY lectura_tracker_app ON despacho_origen_destino FOR SELECT TO tracker_app
     USING ((SELECT tracker_es_monitoreo())
            OR cliente_id = ANY ((SELECT tracker_clientes_del_usuario())::bigint[])
            OR (cliente_id IS NULL
-               AND (SELECT cardinality(c.ids) > 0
-                           AND c.ids <@ (SELECT tracker_clientes_del_usuario())::bigint[]
-                      FROM (SELECT tracker_clientes_de_origen_destino(
-                                       folio, unidad, fecha_programada) AS ids) c)));
+               AND tracker_origen_visible(id, (SELECT tracker_clientes_del_usuario()))));

@@ -25,26 +25,20 @@ pub struct FilaOrigenDestino {
 ///   folio, la misma fecha programada y una unidad suya con ese económico
 ///   (el `EXISTS` de `obtener_origen_destino.php`, sin mirar la papelera);
 /// - sin `cliente_id`, si todos los clientes con un despacho así son de la
-///   lista (`tracker_clientes_de_origen_destino`, de 0005; la misma regla que
+///   lista (`tracker_origen_visible`, de 0005; la misma regla que
 ///   la política RLS).
 fn filtrar(sql: &mut QueryBuilder<Postgres>, clientes: &FiltroDeCliente) {
     sql.push(" FROM despacho_origen_destino o");
     if let FiltroDeCliente::Clientes(ids) = clientes {
-        sql.push(
-            " WHERE CASE WHEN o.cliente_id IS NULL THEN \
-               (SELECT cardinality(c.ids) > 0 AND c.ids <@ ",
-        );
+        sql.push(" WHERE CASE WHEN o.cliente_id IS NULL THEN tracker_origen_visible(o.id, ");
         sql.push_bind(ids.clone());
-        sql.push(
-            "::bigint[] FROM (SELECT tracker_clientes_de_origen_destino( \
-                 o.folio, o.unidad, o.fecha_programada) AS ids) c) \
-             ELSE o.cliente_id = ANY(",
-        );
+        sql.push(") ELSE o.cliente_id = ANY(");
         sql.push_bind(ids.clone());
         sql.push(
             ") AND EXISTS (SELECT 1 FROM despachos d \
                  JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id \
-                 WHERE d.cliente_id = o.cliente_id AND d.folio = o.folio \
+                 WHERE (o.despacho_id IS NULL OR d.id = o.despacho_id) \
+                 AND d.cliente_id = o.cliente_id AND d.folio = o.folio \
                  AND d.fecha_programada = o.fecha_programada AND u.economico = o.unidad) END",
         );
     }
