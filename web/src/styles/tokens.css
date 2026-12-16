@@ -34,6 +34,7 @@
   --color-delta-positiva: #365314;
   --color-neutro-bg: #f2f2f5;
   --color-neutro: #55585f;
+  --color-velo: rgb(20 20 23 / 0.45);
 
   /*
    * Tipografía: Inter variable servida desde la salida del build, tres pesos y

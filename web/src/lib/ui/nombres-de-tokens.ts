@@ -43,6 +43,7 @@ export const COLORES = [
   "delta-positiva",
   "neutro-bg",
   "neutro",
+  "velo",
   "background",
   "foreground",
   "card",

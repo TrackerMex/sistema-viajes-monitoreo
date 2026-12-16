@@ -61,6 +61,7 @@ updated: 2026-12-15
 | `--color-ok-bg` / `--color-ok` | `#DCFAE6` / `#067647` | en tiempo, completado, éxito |
 | `--color-delta-positiva-bg` / `--color-delta-positiva` | `#D9F99D` / `#365314` | variación favorable de un KPI, solo con histórico real |
 | `--color-neutro-bg` / `--color-neutro` | `#F2F2F5` / `#55585F` | sin GPS, en patio, cancelado, sin dato |
+| `--color-velo` | `rgb(20 20 23 / 0.45)` | fondo detrás de diálogos modales |
 
 **Cambios del 2026-12-15** (ningún valor cambió):
 

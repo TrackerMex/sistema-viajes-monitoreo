@@ -34,3 +34,7 @@ export function diferenciaMinutos(programada: string, real: string) {
   const delta = minutosDelDia(real) - minutosDelDia(programada);
   return delta > 720 ? delta - 1440 : delta < -720 ? delta + 1440 : delta;
 }
+
+export function conteo(valor: number, unidad: "viaje" | "tramo" | "incidencia" | "alta") {
+  return valor + " " + unidad + (valor === 1 ? "" : "s");
+}
