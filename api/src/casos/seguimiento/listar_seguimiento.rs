@@ -38,6 +38,7 @@ pub async fn listar_seguimiento(
         despachos: peticion.despachos.map(<[i64]>::to_vec),
         desde: peticion.desde,
         hasta: peticion.hasta,
+        solo_despachos_del_cliente: usuario.rol.es_cliente(),
     };
     let mut tx = transaccion_de_lectura(pool, usuario).await?;
     let filas = db::seguimiento::pagina(&mut tx, &filtros, peticion.paginacion).await?;
@@ -45,7 +46,7 @@ pub async fn listar_seguimiento(
     let ids: Vec<i64> = filas.iter().map(|fila| fila.id).collect();
     let mut incidencias: HashMap<i64, Vec<FilaIncidenciaDeSeguimiento>> = HashMap::new();
     if !ids.is_empty() {
-        for incidencia in db::seguimiento::incidencias_de(&mut tx, &ids).await? {
+        for incidencia in db::seguimiento::incidencias_de(&mut tx, &ids, &filtros).await? {
             incidencias
                 .entry(incidencia.seguimiento_id)
                 .or_default()

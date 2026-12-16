@@ -44,9 +44,10 @@ pub struct FiltrosDeDespachos {
     pub lector: Option<String>,
 }
 
+/// La unidad solo se asocia si es del mismo cliente que el despacho (E2).
 const DESDE_DESPACHOS: &str = " FROM despachos d \
     JOIN clientes c ON c.id = d.cliente_id \
-    JOIN unidades u ON u.id = d.unidad_id \
+    JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id \
     WHERE d.eliminado_at IS NULL AND c.activo AND u.activo";
 
 fn filtrar(sql: &mut QueryBuilder<Postgres>, filtros: &FiltrosDeDespachos) {

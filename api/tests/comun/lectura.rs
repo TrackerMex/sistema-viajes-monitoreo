@@ -11,7 +11,10 @@
 //! - 4 `lector.bajio@bitacora.local`: `cliente_lector` del cliente 2, sin
 //!   decisión (el caso `lector-un-cliente`);
 //! - 5 `editor.bajio@bitacora.local`: decisión `cliente_editor`, cliente 2;
-//! - 6 `sin.clientes@bitacora.local`: lector sin clientes (sin rol efectivo).
+//! - 6 `sin.clientes@bitacora.local`: lector sin clientes (sin rol efectivo);
+//! - 8 `lector.norte@bitacora.local`: `cliente_lector` solo del cliente 1, sin
+//!   decisión. No está en el escenario de las fotografías: lo agrega
+//!   [`escenario`] para las pruebas de aislamiento (enmienda E1–E2).
 
 use std::sync::Arc;
 
@@ -34,6 +37,7 @@ pub const LECTOR_DOS_CLIENTES: i64 = 3;
 pub const LECTOR_BAJIO: i64 = 4;
 pub const EDITOR_BAJIO: i64 = 5;
 pub const SIN_CLIENTES: i64 = 6;
+pub const LECTOR_NORTE: i64 = 8;
 
 /// El cliente de los usuarios de Bajío y el otro cliente activo.
 pub const BAJIO: i64 = 2;
@@ -45,15 +49,20 @@ pub fn clerk_de(id: i64) -> String {
 }
 
 /// Carga el escenario en MariaDB con la fecha ancla, lo importa completo a
-/// `pool` y prepara a los usuarios: vínculo de Clerk para los seis y las
-/// decisiones de rol de `admin`, `monitorista` y `cliente_editor`.
+/// `pool` y prepara a los usuarios: el lector del cliente 1 (8), vínculo de
+/// Clerk para los siete y las decisiones de rol de `admin`, `monitorista` y
+/// `cliente_editor`.
 pub async fn escenario(pool: &PgPool) {
     let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
     correr_bien(Modo::Completo, pool, &base).await;
     drop(base);
     sqlx::raw_sql(
-        "INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) \
-         SELECT id, 'user_escenario' || id FROM usuarios WHERE id BETWEEN 1 AND 6; \
+        "INSERT INTO usuarios (id, email, password_hash, nombre, role) \
+         SELECT 8, 'lector.norte@bitacora.local', password_hash, 'Lector Norte', 'lector' \
+           FROM usuarios WHERE id = 3; \
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (8, 1); \
+         INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) \
+         SELECT id, 'user_escenario' || id FROM usuarios WHERE id BETWEEN 1 AND 8 AND id <> 7; \
          INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por) \
          SELECT id, d.rol::rol_usuario, role, 'Prueba de lectura' \
            FROM usuarios \

@@ -198,7 +198,7 @@ async fn r10_cada_condicion_del_retraso_con_el_reloj_de_la_api(pool: PgPool) {
     let (de_tramos, de_viajes) = retrasos(&api).await;
     assert_eq!(con_retraso(&de_tramos), [4, 6, 9, 11, 12, 20]);
     assert_eq!(con_retraso(&de_viajes), [2, 3, 5, 10]);
-    assert_eq!(de_viajes[&4], false);
+    assert!(!de_viajes[&4], "el viaje 4 está cancelado");
 
     sql(
         &pool,

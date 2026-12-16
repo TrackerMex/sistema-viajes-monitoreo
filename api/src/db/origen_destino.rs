@@ -19,19 +19,34 @@ pub struct FilaOrigenDestino {
     pub destino: Option<String>,
 }
 
-/// Con `Clientes`, solo los registros con un despacho de esos clientes con
-/// el mismo folio, la misma fecha programada y una unidad con ese económico
-/// (el `EXISTS` de `obtener_origen_destino.php`, sin mirar la papelera).
+/// Con `Clientes` (un rol cliente), solo los registros de esos clientes
+/// (R18 con la enmienda E1–E2):
+/// - con `cliente_id`, el suyo, y con un despacho de ese cliente con el mismo
+///   folio, la misma fecha programada y una unidad suya con ese económico
+///   (el `EXISTS` de `obtener_origen_destino.php`, sin mirar la papelera);
+/// - sin `cliente_id`, si todos los clientes con un despacho así son de la
+///   lista (`tracker_clientes_de_origen_destino`, de 0005; la misma regla que
+///   la política RLS).
 fn filtrar(sql: &mut QueryBuilder<Postgres>, clientes: &FiltroDeCliente) {
     sql.push(" FROM despacho_origen_destino o");
     if let FiltroDeCliente::Clientes(ids) = clientes {
         sql.push(
-            " WHERE EXISTS (SELECT 1 FROM despachos d JOIN unidades u ON u.id = d.unidad_id \
-              WHERE d.folio = o.folio AND u.economico = o.unidad \
-              AND d.fecha_programada = o.fecha_programada AND d.cliente_id = ANY(",
+            " WHERE CASE WHEN o.cliente_id IS NULL THEN \
+               (SELECT cardinality(c.ids) > 0 AND c.ids <@ ",
         );
         sql.push_bind(ids.clone());
-        sql.push("))");
+        sql.push(
+            "::bigint[] FROM (SELECT tracker_clientes_de_origen_destino( \
+                 o.folio, o.unidad, o.fecha_programada) AS ids) c) \
+             ELSE o.cliente_id = ANY(",
+        );
+        sql.push_bind(ids.clone());
+        sql.push(
+            ") AND EXISTS (SELECT 1 FROM despachos d \
+                 JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id \
+                 WHERE d.cliente_id = o.cliente_id AND d.folio = o.folio \
+                 AND d.fecha_programada = o.fecha_programada AND u.economico = o.unidad) END",
+        );
     }
 }
 

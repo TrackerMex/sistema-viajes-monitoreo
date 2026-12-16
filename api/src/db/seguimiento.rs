@@ -56,20 +56,39 @@ pub struct FiltrosDeSeguimiento {
     pub despachos: Option<Vec<i64>>,
     pub desde: Option<Fecha>,
     pub hasta: Option<Fecha>,
+    /// Para un rol cliente (E2): el despacho solo se asocia si es de un
+    /// cliente de `clientes` y del mismo cliente que la fila, cuando la fila
+    /// tiene uno; si no, `despacho_id` y `tramo_numero` salen nulos y
+    /// `despachos` no lo encuentra. Monitoreo ve el vínculo tal cual.
+    pub solo_despachos_del_cliente: bool,
 }
 
+/// `FROM … WHERE …` de las filas que cumplen los filtros, con `d` el
+/// despacho asociado (E2) y `despacho_id` su id para el usuario.
 fn filtrar(sql: &mut QueryBuilder<Postgres>, filtros: &FiltrosDeSeguimiento) {
-    sql.push(
-        " FROM seguimiento_despacho s LEFT JOIN despachos d ON d.id = s.despacho_id \
-         WHERE true",
-    );
+    sql.push(" FROM seguimiento_despacho s LEFT JOIN despachos d ON d.id = s.despacho_id");
+    match (&filtros.clientes, filtros.solo_despachos_del_cliente) {
+        (FiltroDeCliente::Clientes(ids), true) => {
+            sql.push(
+                " AND (s.cliente_id IS NULL OR d.cliente_id = s.cliente_id) \
+                 AND d.cliente_id = ANY(",
+            );
+            sql.push_bind(ids.clone());
+            sql.push(")");
+        }
+        (FiltroDeCliente::Todos, true) => {
+            sql.push(" AND (s.cliente_id IS NULL OR d.cliente_id = s.cliente_id)");
+        }
+        (_, false) => {}
+    }
+    sql.push(" WHERE true");
     if let FiltroDeCliente::Clientes(ids) = &filtros.clientes {
         sql.push(" AND COALESCE(s.cliente_id, d.cliente_id) = ANY(");
         sql.push_bind(ids.clone());
         sql.push(")");
     }
     if let Some(despachos) = &filtros.despachos {
-        sql.push(" AND s.despacho_id = ANY(");
+        sql.push(format!(" AND {} = ANY(", despacho_id(filtros)));
         sql.push_bind(despachos.clone());
         sql.push(")");
     }
@@ -85,6 +104,15 @@ fn filtrar(sql: &mut QueryBuilder<Postgres>, filtros: &FiltrosDeSeguimiento) {
     }
 }
 
+/// El `despacho_id` que ve el usuario (E2).
+fn despacho_id(filtros: &FiltrosDeSeguimiento) -> &'static str {
+    if filtros.solo_despachos_del_cliente {
+        "d.id"
+    } else {
+        "s.despacho_id"
+    }
+}
+
 /// Una página, por `fecha_programada` desc, `unidad` e `id` desc.
 pub async fn pagina(
     tx: &mut TransaccionDeUsuario,
@@ -92,7 +120,7 @@ pub async fn pagina(
     paginacion: Paginacion,
 ) -> Result<Vec<FilaSeguimiento>, sqlx::Error> {
     let mut sql = QueryBuilder::<Postgres>::new(format!(
-        "SELECT s.id, COALESCE(s.cliente_id, d.cliente_id) AS cliente_id, s.despacho_id, \
+        "SELECT s.id, COALESCE(s.cliente_id, d.cliente_id) AS cliente_id, {} AS despacho_id, \
            d.tramo_numero, s.folio, s.unidad, {} AS fecha_programada, \
            s.operador_monitoreo, s.gps_estado, {} AS gps_timestamp, \
            {} AS real_salida_unidad, {} AS real_carga, {} AS real_salida, \
@@ -101,6 +129,7 @@ pub async fn pagina(
            {} AS cita_salida_unidad, {} AS cita_carga, {} AS cita_salida, \
            {} AS cita_descarga, s.confirmacion_entrega, s.estatus, s.estatus_especial, \
            s.observaciones",
+        despacho_id(filtros),
         fecha("s.fecha_programada"),
         instante("s.gps_timestamp"),
         instante("s.real_salida_unidad"),
@@ -137,18 +166,24 @@ pub async fn total(
         .await
 }
 
-/// Las incidencias de las filas de `seguimientos`, por fila, `fecha` e `id`.
+/// Las incidencias de las filas de `seguimientos` que cumplen los filtros
+/// (los mismos de la página: la barrera del cliente también aquí), por
+/// fila, `fecha` e `id`.
 pub async fn incidencias_de(
     tx: &mut TransaccionDeUsuario,
     seguimientos: &[i64],
+    filtros: &FiltrosDeSeguimiento,
 ) -> Result<Vec<FilaIncidenciaDeSeguimiento>, sqlx::Error> {
-    sqlx::query_as::<_, FilaIncidenciaDeSeguimiento>(sqlx::AssertSqlSafe(format!(
+    let mut sql = QueryBuilder::<Postgres>::new(format!(
         "SELECT i.seguimiento_id, i.tipo, i.severidad, {} AS fecha, i.direccion \
-         FROM seguimiento_incidencias i WHERE i.seguimiento_id = ANY($1) \
-         ORDER BY i.seguimiento_id, i.fecha, i.id",
+         FROM seguimiento_incidencias i WHERE i.seguimiento_id = ANY(",
         instante("i.fecha"),
-    )))
-    .bind(seguimientos)
-    .fetch_all(tx.conexion())
-    .await
+    ));
+    sql.push_bind(seguimientos.to_vec());
+    sql.push(") AND i.seguimiento_id IN (SELECT s.id");
+    filtrar(&mut sql, filtros);
+    sql.push(") ORDER BY i.seguimiento_id, i.fecha, i.id");
+    sql.build_query_as::<FilaIncidenciaDeSeguimiento>()
+        .fetch_all(tx.conexion())
+        .await
 }

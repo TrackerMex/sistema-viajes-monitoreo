@@ -5,12 +5,11 @@
 -- 1. Un índice en toda clave foránea (R24): las 4 de 0003 que faltaban, con
 --    el nombre que tienen en producción, y sin idx_viaje_tramos_viaje_numero,
 --    que repite a la única uq_viaje_tramo (viaje_id, tramo_numero).
--- 2. RLS de seguimiento_despacho y despacho_origen_destino (R21): además de
---    su cliente_id, un rol cliente ve la fila cuyo despacho le es visible,
---    como el filtro de obtener_seguimiento.php y obtener_origen_destino.php.
---    La subconsulta a despachos (y a unidades) pasa por su propia RLS, así
---    que la regla del cliente sigue en un solo lugar. Las 26 tablas con RLS
---    de 0004 son las mismas, cada una con una sola política de lectura.
+-- 2. RLS de seguimiento_despacho y despacho_origen_destino (R21 con la
+--    enmienda E1–E2): un rol cliente ve la fila de su cliente_id o, si no
+--    tiene cliente, la de un despacho suyo. Una fila con cliente_id de otro
+--    cliente no se ve aunque su despacho coincida. Las 26 tablas con RLS de
+--    0004 son las mismas, cada una con una sola política de lectura.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -38,17 +37,36 @@ CREATE POLICY lectura_tracker_app ON seguimiento_despacho FOR SELECT TO tracker_
                              FROM despachos d
                             WHERE d.id = seguimiento_despacho.despacho_id)));
 
--- Origen-destino: su cliente, o un despacho visible con el mismo folio, la
--- misma fecha programada y una unidad con ese económico (el EXISTS del PHP,
--- que no mira la papelera del despacho). En producción cliente_id siempre es
--- NULL: sin esto, un cliente no vería ningún registro.
+-- Origen-destino: su cliente, o, sin cliente, el de los despachos con el
+-- mismo folio, la misma fecha programada y una unidad del mismo cliente que
+-- el despacho con ese económico (el EXISTS de obtener_origen_destino.php, que
+-- no mira la papelera). El económico es único por cliente, no entre
+-- clientes: si coinciden despachos de varios clientes, la fila es de todos
+-- ellos y un rol cliente solo la ve si son todos suyos (E1). La función lo
+-- decide sin RLS (SECURITY DEFINER, como las de 0004): bajo la RLS del
+-- usuario no se verían los despachos de los demás clientes. En producción
+-- cliente_id siempre es NULL.
+CREATE FUNCTION tracker_clientes_de_origen_destino(p_folio text, p_unidad text, p_fecha date)
+    RETURNS bigint[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+AS $$
+    SELECT coalesce(array_agg(DISTINCT d.cliente_id ORDER BY d.cliente_id), '{}')
+      FROM despachos d
+      JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id
+     WHERE d.folio = p_folio COLLATE ci_ai
+       AND d.fecha_programada = p_fecha
+       AND u.economico = p_unidad COLLATE ci_ai
+$$;
+REVOKE ALL ON FUNCTION tracker_clientes_de_origen_destino(text, text, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION tracker_clientes_de_origen_destino(text, text, date) TO tracker_app;
+
 DROP POLICY lectura_tracker_app ON despacho_origen_destino;
 CREATE POLICY lectura_tracker_app ON despacho_origen_destino FOR SELECT TO tracker_app
     USING ((SELECT tracker_es_monitoreo())
            OR cliente_id = ANY ((SELECT tracker_clientes_del_usuario())::bigint[])
-           OR EXISTS (SELECT 1
-                        FROM despachos d
-                        JOIN unidades u ON u.id = d.unidad_id
-                       WHERE d.folio = despacho_origen_destino.folio
-                         AND d.fecha_programada = despacho_origen_destino.fecha_programada
-                         AND u.economico = despacho_origen_destino.unidad));
+           OR (cliente_id IS NULL
+               AND (SELECT cardinality(c.ids) > 0
+                           AND c.ids <@ (SELECT tracker_clientes_del_usuario())::bigint[]
+                      FROM (SELECT tracker_clientes_de_origen_destino(
+                                       folio, unidad, fecha_programada) AS ids) c)));

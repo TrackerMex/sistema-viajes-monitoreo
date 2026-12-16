@@ -221,9 +221,12 @@ fn con_reloj(ahora: f64) -> QueryBuilder<Postgres> {
     consulta
 }
 
+/// La unidad solo se asocia si es del mismo cliente que el viaje (E2): un
+/// viaje con una unidad de otro cliente no tiene unidad, así que no es
+/// visible (R6).
 const DESDE_VIAJES: &str = " FROM viajes v CROSS JOIN reloj r \
     JOIN clientes c ON c.id = v.cliente_id \
-    JOIN unidades u ON u.id = v.unidad_id ";
+    JOIN unidades u ON u.id = v.unidad_id AND u.cliente_id = v.cliente_id ";
 
 /// `WHERE` de los viajes visibles (R6) que cumplen los filtros (R7) y son de
 /// los clientes de `clientes` (R19). Las facetas lo piden `sin_unidad`.
