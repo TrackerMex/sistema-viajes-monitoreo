@@ -12,7 +12,7 @@ use axum::Json;
 use axum::extract::{ConnectInfo, Extension, Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::middleware;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::{Router, routing::get};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -166,10 +166,15 @@ pub async fn ver(
     cabeceras: HeaderMap,
     Path(token): Path<String>,
 ) -> Result<Json<VistaDelEnlace>, AppError> {
-    let xff = cabeceras
-        .get("x-forwarded-for")
-        .and_then(|valor| valor.to_str().ok());
-    let ip = limite.ip_del_cliente(direccion.ip(), xff);
+    // Todas las cabeceras, en orden: un proxy puede añadir la suya como
+    // cabecera aparte en vez de fusionarla con la del cliente, y solo la
+    // primera (la del cliente) sería falsificable si se lee una sola.
+    let xff: Vec<&str> = cabeceras
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|valor| valor.to_str().ok())
+        .collect();
+    let ip = limite.ip_del_cliente(direccion.ip(), &xff);
     if let Decision::Denegado {
         reintentar_en_segundos,
     } = limite.registrar(ip, Instant::now())
@@ -194,7 +199,13 @@ pub fn rutas() -> Router<AppState> {
 pub fn rutas_con_limite(limite: Arc<LimitePublico>) -> Router<AppState> {
     Router::new()
         .route("/api/v2/s/{token}", get(ver))
-        .method_not_allowed_fallback(|| async { AppError::MetodoNoPermitido })
+        .method_not_allowed_fallback(|| async {
+            let mut respuesta = AppError::MetodoNoPermitido.into_response();
+            respuesta
+                .headers_mut()
+                .insert(header::ALLOW, HeaderValue::from_static("GET"));
+            respuesta
+        })
         .layer(Extension(limite))
         .layer(middleware::map_response(cabeceras_publicas))
 }

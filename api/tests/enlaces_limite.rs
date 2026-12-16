@@ -118,6 +118,88 @@ async fn r9_xff_con_proxy_confiable_manda_el_cliente(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_dos_cabeceras_xff_cuentan_una_sola_direccion(pool: PgPool) {
+    let app = app_con_limite(&pool, leer_proxies("10.0.0.0/8")).await;
+    let proxy = ip("10.1.1.1");
+    // El cliente inventa una primera cabecera distinta en cada petición; el
+    // proxy de confianza añade la suya al final con la dirección real.
+    for i in 0..120 {
+        let (estado, _, _) =
+            pedir_con_xff(&app, proxy, &[&format!("203.0.113.{i}"), "198.51.100.8"]).await;
+        assert_eq!(estado, 404, "petición {i}");
+    }
+    let (estado, _, _) = pedir_con_xff(&app, proxy, &["203.0.113.250", "198.51.100.8"]).await;
+    assert_eq!(estado, 429);
+    // Otra dirección real tras el mismo proxy no está limitada.
+    let (estado, _, _) = pedir_con_xff(&app, proxy, &["198.51.100.9"]).await;
+    assert_eq!(estado, 404);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_post_responde_405_con_allow_get_y_cabeceras(pool: PgPool) {
+    let app = app_con_limite(&pool, vec![]).await;
+    let mut peticion = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/api/v2/s/{TOKEN_INVALIDO}"))
+        .body(Body::empty())
+        .unwrap();
+    peticion
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(ip("203.0.113.10"), 443)));
+    let respuesta = app.clone().oneshot(peticion).await.unwrap();
+    assert_eq!(respuesta.status().as_u16(), 405);
+    assert_eq!(respuesta.headers().get("allow").unwrap(), "GET");
+    assert_eq!(
+        respuesta.headers().get("x-robots-tag").unwrap(),
+        "noindex, nofollow"
+    );
+    assert_eq!(
+        respuesta.headers().get("cache-control").unwrap(),
+        "no-store"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_ipv6_misma_64_comparte_el_limite(pool: PgPool) {
+    let app = app_con_limite(&pool, vec![]).await;
+    for i in 0..120 {
+        let sufijo = if i % 2 == 0 { "1" } else { "2" };
+        let (estado, _, _) = pedir(&app, ip(&format!("2001:db8:abcd:12::{sufijo}")), None).await;
+        assert_eq!(estado, 404, "petición {i}");
+    }
+    let (estado, _, _) = pedir(&app, ip("2001:db8:abcd:12::3"), None).await;
+    assert_eq!(estado, 429);
+    let (estado, _, _) = pedir(&app, ip("2001:db8:abcd:13::1"), None).await;
+    assert_eq!(estado, 404);
+}
+
+async fn pedir_con_xff(
+    app: &Router,
+    conexion: IpAddr,
+    cabeceras: &[&str],
+) -> (u16, axum::http::HeaderMap, String) {
+    let mut peticion = Request::builder()
+        .method(Method::GET)
+        .uri(format!("/api/v2/s/{TOKEN_INVALIDO}"));
+    for cabecera in cabeceras {
+        peticion = peticion.header("x-forwarded-for", *cabecera);
+    }
+    let mut peticion = peticion.body(Body::empty()).unwrap();
+    peticion
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(conexion, 443)));
+    let respuesta = app.clone().oneshot(peticion).await.unwrap();
+    let estado = respuesta.status().as_u16();
+    let cabeceras = respuesta.headers().clone();
+    let cuerpo = to_bytes(respuesta.into_body(), 1024 * 1024).await.unwrap();
+    (
+        estado,
+        cabeceras,
+        String::from_utf8(cuerpo.to_vec()).unwrap(),
+    )
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r9_xff_malformada_cuenta_por_la_conexion(pool: PgPool) {
     let app = app_con_limite(&pool, leer_proxies("10.0.0.0/8")).await;
     let proxy = ip("10.1.2.3");

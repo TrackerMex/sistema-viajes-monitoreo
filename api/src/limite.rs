@@ -10,7 +10,8 @@
 //! derecha que no sea de un proxy de confianza. Las direcciones IPv6 se
 //! agrupan por su red /64.
 
-use std::collections::{HashMap, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -91,7 +92,7 @@ pub fn leer_proxies(texto: &str) -> Vec<Red> {
 }
 
 /// La clave del límite: la IPv4 tal cual; la IPv6, su red /64.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Clave {
     V4(Ipv4Addr),
     V6(u64),
@@ -117,8 +118,23 @@ pub enum Decision {
     },
 }
 
+/// Segundos enteros hasta `hasta` desde `ahora`, redondeando hacia arriba.
+fn segundos_hasta(ahora: Instant, hasta: Instant) -> u64 {
+    let espera = hasta.saturating_duration_since(ahora);
+    espera.as_secs() + if espera.subsec_nanos() > 0 { 1 } else { 0 }
+}
+
 struct Estado {
     visitas: HashMap<Clave, VecDeque<Instant>>,
+    /// Candidatas a desalojo por su visita más reciente (montículo mínimo con
+    /// borrado perezoso: una entrada solo vale si coincide con el final de su
+    /// cola). Se reconstruye si crece más de cuatro veces el tope de claves.
+    candidatas: BinaryHeap<Reverse<(Instant, u64, Clave)>>,
+    secuencia: u64,
+    ultima_poda: Instant,
+    /// Hasta cuándo no hay hueco porque todas las claves están bloqueadas:
+    /// mientras dure, una dirección nueva se deniega sin recorrer la tabla.
+    bloqueado_hasta: Option<Instant>,
 }
 
 /// Contador en memoria de la ruta pública. Compartido tras un `Mutex`: cada
@@ -147,6 +163,10 @@ impl LimitePublico {
         Self {
             estado: Mutex::new(Estado {
                 visitas: HashMap::new(),
+                candidatas: BinaryHeap::new(),
+                secuencia: 0,
+                ultima_poda: Instant::now(),
+                bloqueado_hasta: None,
             }),
             proxies,
             maximo,
@@ -162,19 +182,23 @@ impl LimitePublico {
     }
 
     /// La IP que cuenta para el límite: la de la conexión, salvo que venga
-    /// de un proxy de confianza y la cabecera traiga una dirección anterior
-    /// no confiable (la más a la derecha). Una cabecera mal formada se
-    /// ignora entera: cuenta la conexión.
-    pub fn ip_del_cliente(&self, conexion: IpAddr, xff: Option<&str>) -> IpAddr {
+    /// de un proxy de confianza y las cabeceras traigan una dirección
+    /// anterior no confiable (la más a la derecha). `cabeceras` son **todas**
+    /// las cabeceras `X-Forwarded-For` en orden (un proxy puede añadir la
+    /// suya como cabecera aparte en vez de fusionarla): se leen como una
+    /// sola lista. Una dirección mal formada ignora la cadena entera: cuenta
+    /// la conexión.
+    pub fn ip_del_cliente(&self, conexion: IpAddr, cabeceras: &[&str]) -> IpAddr {
         if !self.es_proxy(conexion) {
             return conexion;
         }
-        let Some(xff) = xff else { return conexion };
         let mut direcciones = Vec::new();
-        for parte in xff.split(',') {
-            match parte.trim().parse::<IpAddr>() {
-                Ok(ip) => direcciones.push(ip),
-                Err(_) => return conexion,
+        for cabecera in cabeceras {
+            for parte in cabecera.split(',') {
+                match parte.trim().parse::<IpAddr>() {
+                    Ok(ip) => direcciones.push(ip),
+                    Err(_) => return conexion,
+                }
             }
         }
         for ip in direcciones.iter().rev() {
@@ -191,16 +215,60 @@ impl LimitePublico {
 
     /// Registra una petición de `ip` en `ahora` y dice si pasa. Las
     /// denegadas no se cuentan: la ventana solo guarda las admitidas.
+    /// Con la tabla llena, una dirección nueva nunca expulsa a otra
+    /// bloqueada: primero salen las vencidas (poda completa como mucho una
+    /// vez por segundo) y luego, si hace falta, la no bloqueada más antigua
+    /// según el montículo de candidatas; si todas están bloqueadas, la nueva
+    /// se deniega hasta que la más próxima se desbloquee.
     pub fn registrar(&self, ip: IpAddr, ahora: Instant) -> Decision {
         let clave = clave_de(ip);
         let mut estado = self
             .estado
             .lock()
             .unwrap_or_else(|veneno| veneno.into_inner());
-        if !estado.visitas.contains_key(&clave) && estado.visitas.len() >= self.max_direcciones {
-            self.desalojar(&mut estado, ahora);
+        if estado.visitas.contains_key(&clave) {
+            return self.registrar_en_existente(&mut estado, clave, ahora);
         }
-        let visitas = estado.visitas.entry(clave).or_default();
+        if estado.visitas.len() >= self.max_direcciones {
+            if let Some(hasta) = estado.bloqueado_hasta {
+                if ahora < hasta {
+                    return Decision::Denegado {
+                        reintentar_en_segundos: segundos_hasta(ahora, hasta),
+                    };
+                }
+                estado.bloqueado_hasta = None;
+            }
+            if ahora.duration_since(estado.ultima_poda) >= Duration::from_secs(1) {
+                self.podar(&mut estado, ahora);
+                estado.ultima_poda = ahora;
+            }
+            if estado.visitas.len() >= self.max_direcciones {
+                match self.desalojar_una_no_bloqueada(&mut estado, ahora) {
+                    Ok(()) => {}
+                    Err(hasta) => {
+                        estado.bloqueado_hasta = Some(hasta);
+                        return Decision::Denegado {
+                            reintentar_en_segundos: segundos_hasta(ahora, hasta),
+                        };
+                    }
+                }
+            }
+        }
+        estado.visitas.entry(clave).or_default().push_back(ahora);
+        self.apuntar(&mut estado, clave, ahora);
+        Decision::Permitido
+    }
+
+    fn registrar_en_existente(
+        &self,
+        estado: &mut Estado,
+        clave: Clave,
+        ahora: Instant,
+    ) -> Decision {
+        let visitas = estado
+            .visitas
+            .get_mut(&clave)
+            .unwrap_or_else(|| unreachable!());
         while visitas
             .front()
             .is_some_and(|instante| ahora.duration_since(*instante) >= self.ventana)
@@ -215,12 +283,31 @@ impl LimitePublico {
             };
         }
         visitas.push_back(ahora);
+        self.apuntar(estado, clave, ahora);
         Decision::Permitido
     }
 
-    /// Baja las claves vencidas; si aún falta hueco, sale la de visita más
-    /// antigua. Nunca deja el mapa por encima del tope.
-    fn desalojar(&self, estado: &mut Estado, ahora: Instant) {
+    /// Anota la visita más reciente de una clave como candidata a desalojo.
+    /// Si el montículo crece demasiado sobre el tope, se reconstruye desde el
+    /// mapa (coste amortizado, nunca por petición en régimen).
+    fn apuntar(&self, estado: &mut Estado, clave: Clave, ahora: Instant) {
+        estado.secuencia += 1;
+        let secuencia = estado.secuencia;
+        estado.candidatas.push(Reverse((ahora, secuencia, clave)));
+        if estado.candidatas.len() > self.max_direcciones.saturating_mul(4).max(16) {
+            estado.candidatas = estado
+                .visitas
+                .iter()
+                .filter_map(|(clave, cola)| {
+                    cola.back()
+                        .map(|instante| Reverse((*instante, secuencia, *clave)))
+                })
+                .collect();
+        }
+    }
+
+    /// Baja las claves cuyas visitas ya salieron de la ventana.
+    fn podar(&self, estado: &mut Estado, ahora: Instant) {
         estado.visitas.retain(|_, cola| {
             while cola
                 .front()
@@ -230,19 +317,51 @@ impl LimitePublico {
             }
             !cola.is_empty()
         });
-        while estado.visitas.len() >= self.max_direcciones {
-            let mas_vieja = estado
-                .visitas
-                .iter()
-                .min_by_key(|(_, cola)| cola.back().copied())
-                .map(|(clave, _)| *clave);
-            match mas_vieja {
-                Some(clave) => {
-                    estado.visitas.remove(&clave);
-                }
-                None => break,
+    }
+
+    /// Saca la clave no bloqueada de visita más antigua, si la hay. Las
+    /// entradas obsoletas del montículo se descartan al pasar. Si todas las
+    /// claves están bloqueadas, devuelve hasta cuándo hay que esperar a que
+    /// la más próxima se desbloquee, sin expulsar a ninguna.
+    fn desalojar_una_no_bloqueada(
+        &self,
+        estado: &mut Estado,
+        ahora: Instant,
+    ) -> Result<(), Instant> {
+        let mut revisadas: Vec<Reverse<(Instant, u64, Clave)>> = Vec::new();
+        let mut hasta: Option<Instant> = None;
+        let resultado = loop {
+            let Some(candidata @ Reverse((instante, _, clave))) = estado.candidatas.pop() else {
+                break Err(hasta.unwrap_or(ahora + self.ventana));
+            };
+            let Some(cola) = estado.visitas.get_mut(&clave) else {
+                continue;
+            };
+            if cola.back() != Some(&instante) {
+                continue;
             }
+            while cola
+                .front()
+                .is_some_and(|frente| ahora.duration_since(*frente) >= self.ventana)
+            {
+                cola.pop_front();
+            }
+            if cola.is_empty() {
+                estado.visitas.remove(&clave);
+                continue;
+            }
+            if cola.len() < self.maximo {
+                estado.visitas.remove(&clave);
+                break Ok(());
+            }
+            let desbloqueo = cola.front().copied().unwrap_or(ahora) + self.ventana;
+            hasta = Some(hasta.map_or(desbloqueo, |actual: Instant| actual.min(desbloqueo)));
+            revisadas.push(candidata);
+        };
+        for candidata in revisadas {
+            estado.candidatas.push(candidata);
         }
+        resultado
     }
 }
 
@@ -325,7 +444,7 @@ mod pruebas {
     fn r9_sin_proxy_la_cabecera_no_cuenta() {
         let limite = LimitePublico::nuevo(vec![]);
         assert_eq!(
-            limite.ip_del_cliente(ip("198.51.100.4"), Some("203.0.113.9")),
+            limite.ip_del_cliente(ip("198.51.100.4"), &["203.0.113.9"]),
             ip("198.51.100.4")
         );
     }
@@ -335,34 +454,33 @@ mod pruebas {
         let limite = LimitePublico::nuevo(leer_proxies("10.0.0.0/8, 192.168.1.1"));
         // Cadena: cliente falso, cliente real, dos proxies de confianza.
         assert_eq!(
-            limite.ip_del_cliente(ip("10.1.2.3"), Some("203.0.113.9, 198.51.100.8, 10.9.9.9")),
+            limite.ip_del_cliente(ip("10.1.2.3"), &["203.0.113.9, 198.51.100.8, 10.9.9.9"]),
             ip("198.51.100.8")
         );
         // Toda la cadena es de confianza: manda la primera.
         assert_eq!(
-            limite.ip_del_cliente(ip("10.1.2.3"), Some("10.5.5.5, 192.168.1.1")),
+            limite.ip_del_cliente(ip("10.1.2.3"), &["10.5.5.5, 192.168.1.1"]),
             ip("10.5.5.5")
         );
         // Sin cabecera, la conexión.
-        assert_eq!(limite.ip_del_cliente(ip("10.1.2.3"), None), ip("10.1.2.3"));
+        assert_eq!(limite.ip_del_cliente(ip("10.1.2.3"), &[]), ip("10.1.2.3"));
     }
 
     #[test]
     fn r9_cabecera_mal_formada_se_ignora_entera() {
         let limite = LimitePublico::nuevo(leer_proxies("10.0.0.0/8"));
         assert_eq!(
-            limite.ip_del_cliente(ip("10.1.2.3"), Some("203.0.113.9, no-es-una-ip")),
+            limite.ip_del_cliente(ip("10.1.2.3"), &["203.0.113.9, no-es-una-ip"]),
             ip("10.1.2.3")
         );
-        assert_eq!(
-            limite.ip_del_cliente(ip("10.1.2.3"), Some("")),
-            ip("10.1.2.3")
-        );
+        assert_eq!(limite.ip_del_cliente(ip("10.1.2.3"), &[""]), ip("10.1.2.3"));
     }
 
     #[test]
     fn r9_tope_de_direcciones_no_crece_sin_fin() {
-        let limite = LimitePublico::con_parametros(vec![], 1, VENTANA, 3);
+        // Máximo 2 por ventana: con una visita por clave ninguna está
+        // bloqueada y la tabla se mantiene en 3 desalojando las no bloqueadas.
+        let limite = LimitePublico::con_parametros(vec![], 2, VENTANA, 3);
         let base = Instant::now();
         for n in 0..50u8 {
             assert_eq!(
@@ -372,7 +490,11 @@ mod pruebas {
         }
         let guardadas = limite.estado.lock().unwrap().visitas.len();
         assert!(guardadas <= 3, "mapa con {guardadas} claves");
-        // Las ya admitidas dentro de la ventana siguen contando.
+        // La última admitida sigue contando dentro de la ventana.
+        assert_eq!(
+            limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 49)), base),
+            Decision::Permitido
+        );
         assert!(matches!(
             limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 49)), base),
             Decision::Denegado { .. }
@@ -404,5 +526,81 @@ mod pruebas {
             limite.registrar(cliente, base + Duration::from_secs(11)),
             Decision::Permitido
         );
+    }
+
+    #[test]
+    fn r9_tabla_llena_no_expulsa_direcciones_bloqueadas() {
+        // Tope de 3 direcciones, máximo 1 por ventana: las tres quedan
+        // bloqueadas y la cuarta no expulsa a ninguna.
+        let limite = LimitePublico::con_parametros(vec![], 1, VENTANA, 3);
+        let base = Instant::now();
+        for n in 1..=3u8 {
+            assert_eq!(
+                limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, n)), base),
+                Decision::Permitido
+            );
+        }
+        assert!(matches!(
+            limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 4)), base),
+            Decision::Denegado { .. }
+        ));
+        // Un segundo después sigue sin hueco (nadie fue expulsado).
+        assert!(matches!(
+            limite.registrar(
+                IpAddr::V4(Ipv4Addr::new(203, 0, 113, 4)),
+                base + Duration::from_secs(1)
+            ),
+            Decision::Denegado { .. }
+        ));
+        // Pasada la ventana, la poda libera y la cuarta dirección entra.
+        assert_eq!(
+            limite.registrar(
+                IpAddr::V4(Ipv4Addr::new(203, 0, 113, 4)),
+                base + VENTANA + Duration::from_secs(1)
+            ),
+            Decision::Permitido
+        );
+    }
+
+    #[test]
+    fn r9_tabla_llena_expulsa_primero_las_no_bloqueadas() {
+        // Máximo 2: con una visita cada clave no está bloqueada y la más
+        // antigua sale para dar hueco a la nueva.
+        let limite = LimitePublico::con_parametros(vec![], 2, VENTANA, 3);
+        let base = Instant::now();
+        for n in 1..=3u8 {
+            assert_eq!(
+                limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, n)), base),
+                Decision::Permitido
+            );
+        }
+        assert_eq!(
+            limite.registrar(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 4)), base),
+            Decision::Permitido
+        );
+        let guardadas = limite.estado.lock().unwrap().visitas.len();
+        assert!(guardadas <= 3, "mapa con {guardadas} claves");
+    }
+
+    #[test]
+    fn r9_medicion_tabla_llena_mil_altas() {
+        let limite = LimitePublico::con_parametros(vec![], 2, VENTANA, MAX_DIRECCIONES);
+        let base = Instant::now();
+        for n in 0..MAX_DIRECCIONES {
+            let ip = Ipv4Addr::from(0xCB00_7100u32 + n as u32);
+            assert_eq!(limite.registrar(IpAddr::V4(ip), base), Decision::Permitido);
+        }
+        let inicio = Instant::now();
+        for n in 0..1_000u32 {
+            let ip = Ipv4Addr::from(0xCB01_7100u32 + n);
+            assert_eq!(
+                limite.registrar(IpAddr::V4(ip), base + Duration::from_millis(1)),
+                Decision::Permitido
+            );
+        }
+        let duracion = inicio.elapsed();
+        eprintln!("1000 altas con la tabla llena (10 000): {duracion:?}");
+        assert!(duracion < Duration::from_secs(5), "tardó {duracion:?}");
+        assert!(limite.estado.lock().unwrap().visitas.len() <= MAX_DIRECCIONES);
     }
 }
