@@ -14,17 +14,24 @@ function Diferencia({ minutos }: { minutos: number }) {
 
 export function LineaAvance({ tramo, economico }: { tramo: Tramo; economico: string }) {
   const estado = estadoTramo(tramo);
-  const hitos = [
+  const base = [
     { nombre: "Salida de patio", plan: tramo.salida_patio, real: tramo.salida_patio_real },
     { nombre: "Cita de carga", plan: tramo.cita_carga, real: tramo.cita_carga_real },
     { nombre: "Salida de carga", plan: tramo.salida_carga, real: tramo.salida_carga_real },
     { nombre: "Descarga", plan: tramo.descarga_programada, real: tramo.descarga_real },
-    {
-      nombre: "Regreso a origen",
-      plan: tramo.regreso_origen_programado,
-      real: tramo.regreso_origen_real,
-    },
   ].filter((h) => h.plan || h.real);
+  // El regreso a origen solo es hito si el tramo lo requiere; si lo requiere
+  // y aún no tiene hora, se muestra como Pendiente (nunca se omite).
+  const hitos = tramo.requiere_regreso_origen
+    ? [
+        ...base,
+        {
+          nombre: "Regreso a origen",
+          plan: tramo.regreso_origen_programado,
+          real: tramo.regreso_origen_real,
+        },
+      ]
+    : base;
   if (!hitos.length) return <p>Sin horarios registrados.</p>;
   const ultimo = Math.max(
     0,
@@ -88,7 +95,8 @@ export function LineaAvance({ tramo, economico }: { tramo: Tramo; economico: str
               </div>
               <div className="flex min-w-0 flex-col pr-2">
                 <span>
-                  {nombre} · {real ? "real" : "programada"} {fecha && hora(fecha)}
+                  {nombre} ·{" "}
+                  {fecha ? `${real ? "real" : "programada"} ${hora(fecha)}` : "Pendiente"}
                 </span>
                 {real && plan && <Diferencia minutos={diferenciaMinutos(plan, real)} />}
               </div>

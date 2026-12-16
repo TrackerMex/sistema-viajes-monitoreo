@@ -6,12 +6,12 @@ import { esMX } from "@clerk/localizations";
 import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { crearRouter } from "../../router";
 import { crearClienteApi } from "./api";
 import { aparienciaDeClerk } from "./apariencia";
-import type { EstadoDeAuth } from "./estado";
+import { SesionActiva, type EstadoDeAuth } from "./estado";
 import { CargandoSesion, FallaDeClerk } from "./pantallas";
 
 type Router = ReturnType<typeof crearRouter>;
@@ -62,16 +62,20 @@ interface PropsDeConSesion {
 function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) {
   const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useAuth();
   const clerk = useClerk();
+  const idSesion = isSignedIn ? (sessionId ?? null) : null;
+  const anterior = useRef(idSesion);
   // Un estado por sesión de Clerk: al cerrar o al entrar de nuevo se crea otro.
   const auth = useMemo<EstadoDeAuth>(() => {
     let cerrada = false;
     const cerrar = async (aviso?: "sesion_vencida") => {
+      if (anterior.current !== idSesion) return;
       cerrada = true;
       queryClient.clear();
       await signOut();
       void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
     };
     return {
+      idSesion,
       get conSesion() {
         return !cerrada && isSignedIn === true && sessionId !== null;
       },
@@ -83,8 +87,16 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       abrirMiCuenta: () => clerk.openUserProfile(),
       abrirSeguridad: () => clerk.openUserProfile({ __experimental_startPath: "/security" }),
     };
-  }, [isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);
-  // Al entrar o salir, las rutas vuelven a decidir con la sesión nueva.
+  }, [idSesion, isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);
+  // Al cambiar de cuenta desde Clerk, MarcoDeUsuario deja de montar la vista
+  // previa. Vaciar primero los datos y después volver a ejecutar las guardas.
+  useLayoutEffect(() => {
+    if (anterior.current !== idSesion) {
+      anterior.current = idSesion;
+      queryClient.clear();
+    }
+  }, [idSesion, queryClient]);
+
   useEffect(() => {
     void router.invalidate();
   }, [router, auth]);
@@ -102,5 +114,9 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
     return <FallaDeClerk alReintentar={recargar} />;
   }
   if (!isLoaded) return <CargandoSesion />;
-  return <RouterProvider router={router} context={{ queryClient, auth }} />;
+  return (
+    <SesionActiva value={idSesion}>
+      <RouterProvider router={router} context={{ queryClient, auth }} />
+    </SesionActiva>
+  );
 }

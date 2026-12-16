@@ -207,3 +207,10 @@ imagen ni se modificó producción. En la web sigue Detalle de viaje (9).
 El equipo integró el detalle en `/viajes/$viajeId` y corrigió la proyección de incidencias y la numeración de tramos. Pasaron 327 pruebas de Rust, 320 de Vitest y los 20 casos de Chromium de esta pantalla.
 Revisión independiente aprobada. Comprobaciones con datos sintéticos.
 Mis viajes (10) y ensayos reales de convivencia (11).
+
+
+## 2026-12-16 · pantalla-mis-viajes (10)
+
+Se integró Mis viajes para clientes y se corrigió la persistencia de datos al cambiar de cuenta. Pasaron 327 pruebas Rust, 373 web y 152 de Chromium con cuatro anchos de pantalla.
+Revisión independiente aprobada. Comprobaciones con datos sintéticos.
+Convivencia de lectura (11), seguida de escritura de monitoreo en pruebas (13).

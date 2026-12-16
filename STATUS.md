@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 10/24 (`feature_list.json`)
-**Pendientes**: Mis viajes (10) y ensayos reales de convivencia (11).
+**Features completadas**: 11/24 (`feature_list.json`)
+**Pendientes**: Convivencia de lectura (11), seguida de escritura de monitoreo en pruebas (13).
 **En producción**: no
 
 ---
@@ -55,7 +55,9 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   en `progress/pantalla-despacho/` y trazabilidad de los 15 requisitos.
 - Pantalla de detalle (9) aprobada el 2026-12-16. La consulta muestra incidencias y horarios por tramo.
   Las capturas están en `progress/pantalla-detalle-viaje/`.
-- Las 14 features restantes tienen spec aprobada. Mis viajes (10) y ensayos reales de convivencia (11).
+- Mis viajes (10) aprobada el 2026-12-16. El portal reúne filtros por fecha, selección de viaje, horarios e incidencias en modo lectura.
+  Las capturas están en `progress/pantalla-mis-viajes/`.
+- Las 13 features restantes tienen spec aprobada. Convivencia de lectura (11), seguida de escritura de monitoreo en pruebas (13).
   Para el cierre de la 11 faltan la autorización y los ensayos reales
   de los requisitos R27 y R28. Ver `progress/orden-api.md`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
@@ -117,6 +119,11 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Se integró Mis viajes para clientes y se corrigió la persistencia de datos al cambiar de cuenta. Pasaron 327 pruebas Rust, 373 web y 152 de Chromium con cuatro anchos de pantalla.
+Ver `progress/impl_pantalla-mis-viajes.md` y `progress/review_pantalla-mis-viajes.md`.
+
+### Entrega anterior a Mis viajes
 
 **2026-12-16** — El equipo integró el detalle en `/viajes/$viajeId` y corrigió la proyección de incidencias y la numeración de tramos. Pasaron 327 pruebas de Rust, 320 de Vitest y los 20 casos de Chromium de esta pantalla.
 Ver `progress/impl_pantalla-detalle-viaje.md` y `progress/review_pantalla-detalle-viaje.md`.

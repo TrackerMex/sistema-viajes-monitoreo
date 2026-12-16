@@ -118,6 +118,12 @@ positivo selecciona la consulta y `?tramo` solo cambia la vista de sus datos.
 agrupa incidencias por tramo. Ambos componentes reciben el alcance de vista
 para ocultar al cliente la información interna que la API ya excluye.
 
+En `/mis-viajes` la selección y los tramos pertenecen al listado paginado.
+El portal no monta la ruta de monitoreo. Su resumen y su aviso de incidencias
+reciben solo el viaje de la lista y el tramo seleccionado. La capa de sesión
+desmonta el contenido de la cuenta anterior si Clerk cambia de sesión,
+limpia la caché y vuelve a evaluar las guardas antes de montar el nuevo grupo.
+
 La web no decide permisos: oculta lo que el rol no puede hacer, pero la regla
 la aplica la API.
 

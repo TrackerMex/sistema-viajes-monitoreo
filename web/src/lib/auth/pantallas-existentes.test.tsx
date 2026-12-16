@@ -167,7 +167,7 @@ describe("R33: layouts con MarcoApp", () => {
       expect(main.contains(encabezado)).toBe(true);
       expect(encabezado.closest("header")).toBeTruthy();
       expect(
-        within(main).getByText(rol === "admin" ? /H · CDMX$/ : "En preparación."),
+        within(main).getByText(rol === "admin" ? /H · CDMX$/ : "Transportes Uno"),
       ).toBeTruthy();
       expect(screen.getAllByRole("main")).toHaveLength(1);
       expect(controlesSinFocoNiTamano()).toEqual([]);
