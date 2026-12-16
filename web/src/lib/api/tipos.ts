@@ -41,6 +41,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/fase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/kpis/hoy": {
         parameters: {
             query?: never;
@@ -253,6 +269,13 @@ export interface components {
          * @enum {string}
          */
         EstadoDeViaje: "planificado" | "en_curso" | "completado" | "cancelado";
+        EstadoFase: {
+            atrasado: boolean;
+            escritura_nativa: boolean;
+            solo_lectura: boolean;
+            /** Format: date-time */
+            ultimo_refresco: string | null;
+        };
         /** @description Una unidad con viajes, para el filtro de unidad (R11). */
         FacetaDeUnidad: {
             cliente_nombre: string;
@@ -706,6 +729,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListadoDeDespachos"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    fase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fase de escritura y última copia de MariaDB */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoFase"];
                 };
             };
             /**

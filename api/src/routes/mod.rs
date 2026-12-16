@@ -2,7 +2,10 @@
 //! no escriben SQL: llaman a `casos`.
 
 pub mod auth;
+pub mod cabeceras;
 pub mod despachos;
+pub mod escritura;
+pub mod fase;
 pub mod kpis;
 pub mod openapi;
 pub mod origen_destino;
@@ -12,6 +15,7 @@ pub mod salud;
 pub mod seguimiento;
 pub mod unidades;
 pub mod viajes;
+pub mod web;
 
 use std::sync::Arc;
 
@@ -42,6 +46,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/viajes/{id}", get(viajes::obtener))
         .route("/api/v2/unidades", get(unidades::listar))
         .route("/api/v2/kpis/hoy", get(kpis::de_hoy))
+        .route("/api/v2/fase", get(fase::fase))
         .route("/api/v2/despachos", get(despachos::listar))
         .route("/api/v2/seguimiento", get(seguimiento::listar))
         .route("/api/v2/origen-destino", get(origen_destino::listar))

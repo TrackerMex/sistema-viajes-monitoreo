@@ -206,6 +206,76 @@
         }
       }
     },
+    "/api/v2/fase": {
+      "get": {
+        "tags": [
+          "fase"
+        ],
+        "operationId": "fase",
+        "responses": {
+          "200": {
+            "description": "Fase de escritura y última copia de MariaDB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoFase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/kpis/hoy": {
       "get": {
         "tags": [
@@ -1253,6 +1323,33 @@
           "completado",
           "cancelado"
         ]
+      },
+      "EstadoFase": {
+        "type": "object",
+        "required": [
+          "escritura_nativa",
+          "solo_lectura",
+          "ultimo_refresco",
+          "atrasado"
+        ],
+        "properties": {
+          "atrasado": {
+            "type": "boolean"
+          },
+          "escritura_nativa": {
+            "type": "boolean"
+          },
+          "solo_lectura": {
+            "type": "boolean"
+          },
+          "ultimo_refresco": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
       },
       "FacetaDeUnidad": {
         "type": "object",

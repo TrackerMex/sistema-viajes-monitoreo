@@ -84,6 +84,8 @@ pub enum Codigo {
     NoCuadra,
     /// 4: ya había otra corrida en curso (R24).
     EnCurso,
+    /// 5: el corte ya activó las escrituras nativas.
+    DespuesDelCorte,
 }
 
 impl Codigo {
@@ -94,6 +96,7 @@ impl Codigo {
             Self::RequiereDecision => 2,
             Self::NoCuadra => 3,
             Self::EnCurso => 4,
+            Self::DespuesDelCorte => 5,
         }
     }
 
@@ -103,6 +106,7 @@ impl Codigo {
             2 => Self::RequiereDecision,
             3 => Self::NoCuadra,
             4 => Self::EnCurso,
+            5 => Self::DespuesDelCorte,
             _ => Self::Error,
         }
     }
@@ -165,6 +169,13 @@ pub struct Opciones {
 /// `reporte.codigo_salida`. Nunca entra en pánico por un error de las bases.
 pub async fn correr(opciones: &Opciones) -> Reporte {
     let mut reporte = Reporte::nuevo(opciones.modo);
+    let _fase = match crate::db::comando::tomar_para_comando(&opciones.destino).await {
+        Ok(fase) => fase,
+        Err(salida) => {
+            reporte.terminar(Codigo::desde_numero(salida.codigo()), salida.to_string());
+            return reporte;
+        }
+    };
     let mut pg = match PgConnection::connect_with(&opciones.destino).await {
         Ok(pg) => pg,
         Err(error) => {
