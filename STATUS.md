@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 8/24 (`feature_list.json`)
-**Pendientes**: Despacho (8) en la web y convivencia de lectura (11) en su rama.
+**Features completadas**: 9/24 (`feature_list.json`)
+**Pendientes**: Detalle de viaje (9) en la web y comprobaciones de producción de convivencia (11).
 **En producción**: no
 
 ---
@@ -50,8 +50,14 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Inicio (7) aprobado el 2026-12-16. La pantalla de monitoreo reúne indicadores,
   un viaje destacado, búsqueda y cronograma. Los 21 requisitos tienen trazabilidad
   y hay 25 capturas en `progress/pantalla-inicio/`.
-- Las 16 features restantes tienen spec aprobada. Sigue Despacho (8) en la web.
-  La convivencia de lectura (11) se prueba en una rama independiente. Consultar `progress/history.md` y `progress/orden-api.md`.
+- Despacho y Viajes (8) aprobados el 2026-12-16. La cola, el resumen y el
+  listado de monitoreo se consultan en modo de lectura. Hay ocho capturas
+  en `progress/pantalla-despacho/` y trazabilidad de los 15 requisitos.
+- Las 15 features restantes tienen spec aprobada. La siguiente pantalla
+  es Detalle de viaje (9). La rama `feat/migracion-convivencia-lectura`
+  integra Inicio y pasó las pruebas locales. Su cierre sigue pendiente de
+  autorización y pruebas de producción, incluidos los requisitos R27 y R28.
+  Consultar `progress/history.md` y `progress/orden-api.md`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -112,12 +118,20 @@ Pendientes fuera de este repo:
 
 ## Última sesión
 
+**2026-12-16** — Despacho y Viajes integrados. El equipo y el revisor
+confirmaron la compilación y las pruebas. Chromium pasó los 116 casos
+de las tres pantallas. Ver `progress/impl_pantalla-despacho.md` y
+`progress/review_pantalla-despacho.md`. El detalle del viaje corresponde
+a la siguiente entrega. Los datos reales y el PHP siguen sin cambios.
+
+### Inicio
+
 **2026-12-16** — Inicio de monitoreo integrado. El equipo y el revisor ejecutaron
 `./init.sh` en verde. Pasaron 28 casos de Playwright a cuatro anchuras.
 Ver `progress/impl_pantalla-inicio.md` y `progress/review_pantalla-inicio.md`.
 El PHP sigue siendo responsable de las escrituras en producción.
 
-### Sesión anterior
+### Sesiones anteriores
 
 **2026-12-16** — Lectura de viajes y sistema de diseño integrados en `main`.
 Revisión independiente aprobada en `progress/review_migracion-lectura-viajes.md`.

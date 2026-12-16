@@ -5,22 +5,6 @@
 
 ---
 
-## 2026-12-16 · pantalla-despacho (8)
-
-Inicio a las 11:19 CDMX. Spec aprobada con la delegación del 16.
-Implementación en feat/pantalla-despacho. Codex y Herdr se reparten las
-rutas, la cola, el listado y la prueba de navegador. Se reutiliza Inicio,
-incluidos sus enlaces de indicadores, los filtros y el cliente tipado.
-Docker está reservado para la 11. Revisión independiente pendiente.
-
----
-
-A las 11:26 quedaron entregadas las dos rutas. El listado cubre los estados
-vacío, error y carga. Se comprobaron los identificadores de otras páginas,
-el rechazo de fechas inexistentes y la distinción entre señal y validación
-manual. Los tres componentes tienen 19 pruebas y las rutas 37 pruebas.
-Se ejecutan Chromium y la suite del proyecto sobre la entrega.
-
 ## Plantilla (sesión sin iniciar)
 
 ```
