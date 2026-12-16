@@ -25,6 +25,8 @@ tags: [harness, spec]
 >   implementada antes de probar
 >   `avisar_cliente` (decisión N7). Capacidad y autorización de servicio: dueña 11
 >   (`progress/orden-api.md`); sus dependencias se declaran arriba.
+> - Orden: la 18 se implementa **después de la 12, la 14, la 19 y la 23**
+>   (enmienda técnica del leader, 2026-12-16).
 > - Migración de esta feature aplicada en dev (`compose.dev.yml down -v` y levantar si
 >   cambia una migración en la rama).
 >
