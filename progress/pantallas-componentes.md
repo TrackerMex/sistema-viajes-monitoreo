@@ -27,13 +27,19 @@ se le **agregan** funciones, no se crea otro.
 | «Hoy», «mañana» y formatos de hora en `America/Mexico_City` | `web/src/lib/dominio/fechas.ts` (se agrega) | 7 | 8, 9, 10 |
 | `Esqueleto` (`skeleton`) y `Vacio` (`empty`) | `web/src/lib/ui/` | 7 | 8, 9, 10 |
 | Buscador ⌘K / Ctrl K y `Dialogo` (`dialog` de Base UI) | `web/src/lib/ui/` | 7 | las demás |
-| Fila de KPIs, tarjeta de viaje destacado, `LineaAvance`, cronograma por operador | `web/src/lib/ui/` | 7 | 8 (cronograma), 9 (destacado y línea), 10 (línea) |
+| Fila de KPIs, `TarjetaViajeDestacado` (con prop para el folio como texto o enlace), `LineaAvance` y `CronogramaOperadores` (con título y enlace configurables) | `web/src/lib/ui/` | 7 | 8 (cronograma), 9 (destacado y línea), 10 (línea) |
 | `Filtros` (`toggle-group`) y `Tabla` (`table`) | `web/src/lib/ui/` | 8 | 9, 10 |
 | Lista paginada de viajes («Mostrar más» o páginas) y `ColaViajes` | `web/src/lib/ui/` | 8 | 10 |
 | `Segmentado` (`tabs`), «Programado vs. real» y bitácora del viaje (solo lectura) | `web/src/lib/ui/` | 9 | 10 |
 | Detalle del viaje para el cliente: dentro de «Mis viajes» (`?viaje=<id>`), con el compuesto de 9; sin ruta aparte | `web/src/routes/_cliente/mis-viajes.tsx` | 10 | — |
 
 ## Reglas para las cuatro specs
+
+- **Tramo activo** (una sola definición, en `viajes.ts`): el primer tramo visible `en_curso`; si
+  no hay, el primero `pendiente`; si todos están `completado` o `cancelado`, el último por
+  `tramo_numero`.
+- **Estados con GPS:** `estados.ts` cubre también «Sin GPS» y «En patio». El umbral de «Sin GPS»
+  es un parámetro; su valor lo fija `mapa-en-vivo` (20) con la respuesta del humano.
 
 - **Sin datos de mentira.** Lo que la API de `migracion-lectura-viajes` no da (ETA, porcentaje de
   avance, mapa, «En riesgo», KPIs con histórico) no se simula. Se anota como hueco de API y la
@@ -49,5 +55,6 @@ se le **agregan** funciones, no se crea otro.
 
 | Pieza | La crea | La reusan |
 |---|---|---|
-| `Interruptor` (`switch`), `Casilla` (`checkbox`) y `Toast` (de Base UI) | `enlace-publico-seguimiento` (19) | `motor-reglas` (18), `mensajes-viaje` (23) |
+| `Toast` (de Base UI) y `Casilla` (`checkbox`) | `migracion-escritura-monitoreo` (13), que se implementa antes que 19 | 18, 19, 23 |
+| `Interruptor` (`switch`) | `enlace-publico-seguimiento` (19) | 18 |
 | Página de bitácora general | `pantalla-bitacora` (24), con `Tabla` y `Filtros` de 8 | — |
