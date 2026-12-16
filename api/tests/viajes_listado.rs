@@ -246,3 +246,108 @@ async fn r10_cada_condicion_del_retraso_con_el_reloj_de_la_api(pool: PgPool) {
         [5, 2, 3, 1, 6, 10, 9, 4]
     );
 }
+
+// ── R7 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_cada_filtro_por_separado_y_todos_a_la_vez(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+    let casos: &[(&str, &[i64])] = &[
+        ("clientes=2", &[3, 5, 6]),
+        ("clientes=1", &[1, 2, 4, 9, 10]),
+        ("clientes=1,2", VISIBLES),
+        ("unidad=1", &[1, 4, 9]),
+        ("desde=2026-12-11", &[1, 2, 5, 6, 9]),
+        ("hasta=2026-12-10", &[3, 4, 10]),
+        ("desde=2026-12-11&hasta=2026-12-11", &[2, 5, 6]),
+        ("estado=en_curso", &[2, 5]),
+        ("estado=completado", &[3, 10]),
+        ("estado=cancelado", &[4]),
+        // Sin mayúsculas ni acentos: cliente, instrucciones de un tramo,
+        // placas, operador de la unidad, folio y lugar de un tramo.
+        ("q=bajio", &[3, 5, 6]),
+        ("q=BAJ%C3%8DO", &[3, 5, 6]),
+        ("q=anden", &[2, 5]),
+        ("q=gto2015", &[3, 5]),
+        ("q=CARLOS", &[3, 5]),
+        ("q=tn-0102", &[2]),
+        ("q=cedis", &[1]),
+        // Los comodines de LIKE son caracteres.
+        ("q=%25", &[]),
+        ("q=_", &[]),
+        ("q=%5C", &[]),
+        ("monitorista=geo-01", &[2, 10]),
+        ("monitorista=%20GEO-03%20", &[4]),
+        ("solo_activos=true", &[1, 2, 5, 6, 9]),
+        ("solo_activos=false", VISIBLES),
+        ("con_incidencias=true", &[2, 3, 5]),
+        ("con_retraso=true", &[2, 3, 5, 10]),
+        ("incluir_cancelados=false", VISIBLES),
+        (
+            "clientes=1&unidad=2&desde=2026-12-10&hasta=2026-12-11&q=qro\
+             &monitorista=geo-01&con_retraso=true&con_incidencias=false",
+            &[2, 10],
+        ),
+        (
+            "clientes=1&unidad=2&desde=2026-12-10&hasta=2026-12-11&q=qro\
+             &monitorista=geo-01&con_retraso=true&estado=completado",
+            &[10],
+        ),
+        ("estado=completado&solo_activos=true", &[]),
+    ];
+    for (filtros, esperados) in casos {
+        assert_eq!(
+            conjunto_de(&api, &format!("/api/v2/viajes?{filtros}")).await,
+            *esperados,
+            "{filtros}"
+        );
+    }
+
+    sql(
+        &pool,
+        r"UPDATE viaje_tramos SET instrucciones = 'Cargar 100% _rápido_ \ sin escalas'
+           WHERE id = 19;
+          UPDATE viaje_tramos SET operador_monitoreo = ' geo-02 ' WHERE id = 12;
+          UPDATE viajes SET fecha_fin = NULL WHERE id IN (9, 10);",
+    )
+    .await;
+    let casos: &[(&str, &[i64])] = &[
+        ("q=%25", &[9]),
+        ("q=_", &[9]),
+        ("q=%5C", &[9]),
+        ("q=0%25%20_r", &[9]),
+        ("monitorista=GEO-02", &[3, 5]),
+        // Sin fecha_fin, `desde` mira fecha_inicio.
+        ("desde=2026-12-11", &[1, 2, 5, 6, 9]),
+        ("desde=2026-12-10", &[1, 2, 5, 6, 9, 10]),
+    ];
+    for (filtros, esperados) in casos {
+        assert_eq!(
+            conjunto_de(&api, &format!("/api/v2/viajes?{filtros}")).await,
+            *esperados,
+            "{filtros}"
+        );
+    }
+
+    // Un viaje cancelado sin tramos visibles solo sale con
+    // incluir_cancelados=true.
+    sql(
+        &pool,
+        "UPDATE viajes SET estado = 'cancelado' WHERE id = 9;
+         UPDATE viaje_tramos SET eliminado_at = '2026-12-11 10:00:00-06' WHERE id = 19;",
+    )
+    .await;
+    assert_eq!(
+        conjunto_de(&api, "/api/v2/viajes?estado=cancelado").await,
+        [4]
+    );
+    assert_eq!(
+        conjunto_de(
+            &api,
+            "/api/v2/viajes?estado=cancelado&incluir_cancelados=true"
+        )
+        .await,
+        [4, 9]
+    );
+}
