@@ -35,8 +35,8 @@ export function BitacoraViaje({ tramos, ocultarMonitorista }: PropsDeBitacoraVia
               <h3 className="text-cuerpo-chico font-semibold text-texto-2">
                 {`Tramo ${tramo.tramo_numero} · ${rutaDeTramo(tramo)}`}
                 {!ocultarMonitorista && tramo.operador_monitoreo ? (
-                  <span className="font-normal text-texto-tenue">
-                    {` · Monitorista ${tramo.operador_monitoreo}`}
+                  <span className="block font-normal text-texto-tenue">
+                    {`Monitorista ${tramo.operador_monitoreo}`}
                   </span>
                 ) : null}
               </h3>

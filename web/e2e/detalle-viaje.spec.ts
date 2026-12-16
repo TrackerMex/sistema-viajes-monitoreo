@@ -261,8 +261,18 @@ test("R1 R6 R7 R9 R10 R12 R14 R17 R19 R20: /viajes/123?tramo=2, estructura, Prog
 
   await page.screenshot({
     path: testInfo.outputDir + "/detalle-viaje-" + testInfo.project.name + ".png",
-    fullPage: true,
+    fullPage: testInfo.project.name !== "390",
   });
+  if (testInfo.project.name === "390") {
+    // Capturas separadas para no superponer la barra fija a los horarios.
+    for (const [nombre, seccion] of [
+      ["horarios", programadoVsReal],
+      ["bitacora", bitacora],
+    ] as const) {
+      await seccion.evaluate((nodo) => nodo.scrollIntoView({ block: "start" }));
+      await page.screenshot({ path: testInfo.outputDir + "/detalle-" + nombre + "-390.png" });
+    }
+  }
   // El enlace de salto se muestra a tamaño completo al recibir el foco.
   await page.getByRole("link", { name: "Ir al contenido" }).focus();
   const controles = page.getByRole("button").or(page.getByRole("link"));
@@ -301,6 +311,12 @@ test("R9 R10 R11 R17: cambio entre Tramo 1 y Tramo 2 por teclado, tramo cancelad
   await expect(page).toHaveURL(/\/viajes\/123\?tramo=3/);
   await expect(programadoVsReal).toContainText("Cancelado");
   await expect(programadoVsReal).toContainText("19:00");
+
+  await page.goBack();
+  await expect(tab1).toHaveAttribute("aria-pressed", "true");
+  await tab1.focus();
+  await tab1.press("ArrowRight");
+  await expect(programadoVsReal.getByRole("button", { name: "Tramo 2" })).toBeFocused();
 
   // R9: ?tramo inválido cae al tramo activo (Tramo 2).
   await page.goto("/viajes/123?tramo=99");
