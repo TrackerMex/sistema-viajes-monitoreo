@@ -333,7 +333,7 @@ bash scripts/linea-base-php                             # línea base del PHP: p
 bash scripts/grabar-fixtures [--verificar]             # fotografías del PHP contra compose.fixtures.yml (--verificar: regraba aparte y compara)
 cd api && cargo test --test legacy_grabacion -- --ignored   # pruebas que graban contra compose.fixtures.yml (necesitan Docker)
 docker compose -f compose.dev.yml -f compose.linea-base.yml rm -sf bitacora planificador          # apaga el PHP sin tocar las bases
-cd web && pnpm dev                                      # web en :5173 con proxy a :8080
+cd web && pnpm dev                                      # web en :5173 con proxy a :8080 y muestra de componentes en /muestra.html
 cd web && pnpm typecheck && pnpm lint && pnpm test      # tsc + oxlint + vitest
 cd web && pnpm test:e2e                                 # Playwright contra dev
 ./init.sh                                               # todo lo anterior según init.config.sh

@@ -3,7 +3,11 @@
 // falla con `SinPermiso`: las rutas hijas no se cargan ni piden sus datos, y
 // el layout muestra el aviso.
 import type { QueryClient } from "@tanstack/react-query";
-import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+
+import { Aviso } from "../ui/Aviso";
+import { EnlaceBoton } from "../ui/EnlaceBoton";
+import { PantallaDePaso } from "../ui/PantallaDePaso";
 
 import type { EstadoDeAuth } from "./estado";
 import { FallaDeSesion } from "./pantallas";
@@ -34,24 +38,20 @@ export async function exigirGrupo(
 }
 
 export function AvisoDeGrupo({ grupo }: { grupo: Grupo }) {
+  const enlace =
+    grupo === "monitoreo" ? (
+      <EnlaceBoton to="/mis-viajes">Ir a Mis viajes</EnlaceBoton>
+    ) : (
+      <EnlaceBoton to="/inicio">Ir a Inicio</EnlaceBoton>
+    );
   return (
-    <main className="p-6">
-      {grupo === "monitoreo" ? (
-        <>
-          <p>Esta sección es solo para el centro de monitoreo.</p>
-          <Link to="/mis-viajes" className="inline-flex min-h-11 items-center underline">
-            Ir a Mis viajes
-          </Link>
-        </>
-      ) : (
-        <>
-          <p>Esta sección es solo para clientes.</p>
-          <Link to="/inicio" className="inline-flex min-h-11 items-center underline">
-            Ir a Inicio
-          </Link>
-        </>
-      )}
-    </main>
+    <PantallaDePaso>
+      <Aviso tono="info" acciones={enlace}>
+        {grupo === "monitoreo"
+          ? "Esta sección es solo para el centro de monitoreo."
+          : "Esta sección es solo para clientes."}
+      </Aviso>
+    </PantallaDePaso>
   );
 }
 

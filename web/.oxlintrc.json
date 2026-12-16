@@ -1,0 +1,3 @@
+{
+  "plugins": ["unicorn", "typescript", "oxc", "jsx-a11y"]
+}

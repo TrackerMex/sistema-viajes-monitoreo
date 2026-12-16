@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_cliente")({
 function Layout() {
   const { sesion, auth } = Route.useRouteContext();
   return (
-    <MarcoDeUsuario nombre={sesion.nombre} auth={auth}>
+    <MarcoDeUsuario grupo="cliente" nombre={sesion.nombre} auth={auth}>
       <Outlet />
     </MarcoDeUsuario>
   );
