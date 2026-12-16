@@ -29,8 +29,16 @@ El ensayo de la rama usa tracker_dev_11 en el PostgreSQL local, sin aplicar
 
 A las 11:22 quedó integrada Inicio. Pasaron el ensayo de Docker, la batería
 del proyecto, 28 pruebas de Inicio y 14 del binario con CSP. Se midieron
-388 079 bytes de recursos en la carga fría local. La revisión independiente
-está en curso. Ver el informe de implementación para el alcance comprobado.
+388 079 bytes de recursos en la carga fría local. La revisión independiente confirmó la verificación local. Ver el informe de implementación para el alcance comprobado.
+
+A las 11:25 quedó en curso por las pruebas reales R27 y R28.
+La revisión independiente de `a9121e6` con documentación en `a3d4d3f` registró
+373 pruebas Rust, 255 web y la comprobación adicional del índice generado.
+Para repetir la comprobación con el entorno local de esta rama, usa la base
+vacía `tracker_dev_11` en la URL de desarrollo de la plantilla en lugar de
+`tracker`. Tras recrear el contenedor, aplica primero las seis migraciones
+en la base de esta rama. No se debe aplicar la 0006 en la base de otras ramas.
+No publicar ni cambiar el origen real sin coordinar el despliegue.
 
 ## Plantilla (sesión sin iniciar)
 
