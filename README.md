@@ -34,20 +34,20 @@ La web consulta la API de Rust en modo de lectura. Hay una copia sintética en P
 
 La tabla resume el avance local. El [estado del proyecto](STATUS.md) y el [orden de API](progress/orden-api.md) indican qué sigue. Las comprobaciones con servicios reales se conservan en el [control previo al lanzamiento](progress/produccion-pendiente.md).
 
-| #   | Feature                         | Qué es                                                                                     | Estado                                  |
-| --- | ------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
-| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI    | ✅ |
-| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla             | ✅ |
-| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar           | ✅ |
-| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                    | ✅                                      |
-| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                      | ✅ |
-| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP             | ✅ |
-| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo | ✅ |
-| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                             | ✅ |
-| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                   | ✅ |
-| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                         | ✅ |
-| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ✅ |
-| 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                     | En revisión local |
+| #   | Feature                         | Qué es                                                                                     | Estado        |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
+| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI    | ✅            |
+| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla             | ✅            |
+| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar           | ✅            |
+| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                    | ✅            |
+| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                      | ✅            |
+| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP             | ✅            |
+| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo | ✅            |
+| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                             | ✅            |
+| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                   | ✅            |
+| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                         | ✅            |
+| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ✅            |
+| 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                               | Entrega local |
 | 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | Spec aprobada |
 | 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Spec aprobada |
 | 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | Spec aprobada |

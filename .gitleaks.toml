@@ -88,7 +88,4 @@ targetRules = ["credencial-en-url-de-base"]
 condition = "AND"
 paths = ['''^scripts/tracker-local$''']
 regexTarget = "match"
-regexes = [
-  '''^postgres://tracker:tracker@\$pg$''',
-  '''^mysql://bitacora:bitacora@\$maria$''',
-]
+regexes = ['''^postgres://tracker:tracker@\$pg$''', '''^mysql://bitacora:bitacora@\$maria$''']
