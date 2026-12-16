@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -6,6 +8,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // El plugin del router va antes que el de React: genera src/routeTree.gen.ts.
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  // `@/` → src/: lo usan los componentes que copia el CLI de shadcn
+  // (web/components.json). Vitest lo hereda.
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // Al navegador solo llega VITE_CLERK_PUBLISHABLE_KEY (migracion-auth-roles,
   // R35): con este prefijo, Vite no expone ninguna otra variable del entorno.
   // Una variable nueva para la web se agrega aquí a propósito.
