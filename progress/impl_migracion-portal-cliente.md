@@ -1,0 +1,20 @@
+# Implementación — migracion-portal-cliente
+
+El detalle de cada parte está en `progress/migracion-portal-cliente/`:
+`informe-programacion.md` (R1–R27, R43, R48, R49), `informe-catalogos.md`
+(R28–R41, R44–R47) y los informes de las pantallas.
+
+## Pruebas aprobadas cuya expectativa cambió (API, programación)
+
+| Prueba | Qué cambió | Motivo |
+|---|---|---|
+| `auth_rls.rs`, listas de permisos y políticas | `unidades`, `operadores` y `directorio_monitoreo` tienen `INSERT` y `UPDATE` por columna y sus políticas; `bitacora_eventos` tiene una política más | R7 y R48: el editor escribe sus catálogos y firma sus eventos |
+| `convivencia_rol_api.rs`, permisos del migrador restringido | Un rol más, `tracker_programacion`, dueño de nueve funciones | R48 |
+| `lectura_recursos.rs::r12_tramo_completo_catalogo_unicode_e_incidencias_por_fecha_e_id` | Los tramos del detalle traen `dia_captura`; los del listado no | R43 |
+| `lectura_recursos.rs::r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate` | El detalle trae `version` también para `cliente_editor`; sigue sin salir para `cliente_lector` | R9: el editor la manda en `If-Match` |
+| `lectura_paridad.rs::r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2` | Comprueba y aparta `dia_captura` y la `version` del editor antes de comparar con la fotografía | R9 y R43: el PHP no los da |
+| `lectura_comun.rs::r1_otro_metodo_es_405_sin_consultar_la_base` | `Allow` es la lista de métodos de cada ruta, ya no siempre `GET`. Cubre las diez rutas del portal, y pide sin sesión los métodos anunciados para comprobar que existen | R49: `/viajes`, `/viajes/{id}` y `/unidades` ahora también escriben |
+| `esquema_paridad.rs::r1_las_mismas_claves_unicas_e_indices_con_su_nombre` | Admite `idx_viajes_cliente_folio_normalizado` | R19: índice propio de la app nueva, con su prueba en `esquema_indices.rs` |
+
+Los cambios de `GET /api/v2/unidades` (R36) están en los commits de la parte de
+catálogos.
