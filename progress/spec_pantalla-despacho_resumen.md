@@ -34,3 +34,7 @@
 
 - **Parámetros de URL en `/despacho` (`R4`, `design.md`):** se agregaron `cliente_id`, `desde` y `hasta` a `validateSearch` de `/despacho` (además de `filtro`, `q`, `viaje`), mapeados a `GET /api/v2/viajes`, para honrar los enlaces de `migracion-notificaciones` (12) y los KPIs de `pantalla-inicio` (7).
 - **Nombre de pieza compartida y tramo activo:** se confirmó `CronogramaOperadores` (de `pantalla-inicio`, 7) y se referenció la definición única de tramo activo en `progress/pantallas-componentes.md`.
+
+## Decisiones (2026-12-16)
+
+- Se cerraron las 3 preguntas técnicas conforme a `progress/preguntas-negocio.md` (Técnicas): filtros reales soportados por `GET /api/v2/viajes`, `Cita` del tramo activo (o `ultima_descarga` si concluyó) y omisión de la columna `ETA` hasta `mapa-en-vivo` (20). Se limpiaron las marcas `(pregunta N)` en `R4`, `R7` y `R8`.

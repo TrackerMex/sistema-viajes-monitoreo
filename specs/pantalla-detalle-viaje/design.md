@@ -55,7 +55,7 @@ ad hoc, para que las features 13, 18, 19 y 23 agreguen sin mover lo existente:
   `migracion-lectura-viajes`). Sesión y guardas: las que ya existen
   (`GET /api/v2/auth/yo`, layout `_monitoreo`); el 401 va a `/entrar` y cierra
   la sesión una sola vez, como el resto de la web.
-- **Ruta por `id`, título por folio; sin ruta cliente aparte (R6, pregunta 4):**
+- **Ruta por `id`, título por folio; sin ruta cliente aparte (R6):**
   la ruta es `web/src/routes/_monitoreo/viajes.$viajeId.tsx` (parámetro numérico
   validado en el cliente; inválido → R5). El título y la miga usan `folio` y
   `cliente_nombre`; el `id` no aparece en ningún texto (product §5: el folio es
@@ -106,10 +106,10 @@ ad hoc, para que las features 13, 18, 19 y 23 agreguen sin mover lo existente:
 
 | # | Dato que falta | Por qué falta | Propuesta: a qué feature va |
 |---|---|---|---|
-| H1 | Historial del viaje (hora · título · actor · nota; quién, cuándo, antes, después, regla que lo propuso) | `GET /api/v2/viajes/{id}` no trae eventos; `bitacora_eventos` la escribe `migracion-escritura-monitoreo` | A 13 (dueña de `bitacora_eventos`): expone `GET /api/v2/viajes/{id}/eventos` o `GET /api/v2/bitacora?viaje=`; `BitacoraViaje` suma esas filas en el mismo slot (pregunta 2) |
-| H2 | Velocidad, restante, ETA y mapa | El detalle solo trae `gps_estado` y `gps_timestamp` por tramo; no hay posiciones | A `mapa-en-vivo` (20): con posiciones del proveedor; v1 muestra cita + último reporte (R7/R19) |
-| H3 | Estado de incidencia (abierta / en seguimiento / resuelta) y conteo de abiertas | El detalle trae tipo, severidad, fecha, dirección y notas, sin estado | A 13 (dueña de incidencias): agrega `estado` al detalle; v1 no muestra estados ni «abiertas: N» (R12, pregunta 2) |
-| H4 | Visibilidad de `operador_monitoreo` para el cliente | El campo existe; es reparto interno | Se decide en la pregunta 1 (recomendación: ocultarlo al cliente, R8); sin cambio de API |
+| H1 | Historial del viaje (hora · título · actor · nota; quién, cuándo, antes, después, regla que lo propuso) | `GET /api/v2/viajes/{id}` no trae eventos; `bitacora_eventos` la escribe `migracion-escritura-monitoreo` | A 13 (dueña de `bitacora_eventos`): expone `GET /api/v2/viajes/{id}/eventos` o `GET /api/v2/bitacora?viaje=`; `BitacoraViaje` suma esas filas en el mismo slot (decisión del 2026-12-16) |
+| H2 | Velocidad, restante, ETA y mapa | El detalle solo trae `gps_estado` y `gps_timestamp` por tramo; no hay posiciones | A `mapa-en-vivo` (20): con posiciones del proveedor —**dato pendiente antes del despliegue** de esa feature—; v1 muestra cita + último reporte (R7/R19) |
+| H3 | Estado de incidencia (abierta / en seguimiento / resuelta) y conteo de abiertas | El detalle trae tipo, severidad, fecha, dirección y notas, sin estado | A 13 (dueña de incidencias): agrega `estado` al detalle; v1 no muestra estados ni «abiertas: N» (R12) |
+| H4 | Visibilidad de `operador_monitoreo` para el cliente | El campo existe; es reparto interno | Decidido el 2026-12-16 (R8): se oculta al cliente; sin cambio de API |
 | H5 | «Avisar al cliente» / conversación y sus avisos | No hay endpoint de mensajes | A 23; slot reservado, sin botón en v1 |
 
 Nada de lo anterior se inventa en el cliente: sin el dato, la pantalla muestra
@@ -138,7 +138,7 @@ el estado neutro de R19, no un valor simulado.
 ## Alternativas descartadas
 
 - **Ruta por folio (`viajes.$folio`):** el folio no es único entre clientes y
-  unidades (supuesto de `migracion-lectura-viajes`, pregunta 1 ya aprobada); la
+  unidades (decidido en `migracion-lectura-viajes`: el detalle va por `id`); la
   URL colisionaría y el 404 mentiría. El folio se busca en el listado (`q`).
 - **Ruta de detalle aparte para el cliente:** duplicaría la pantalla por grupo;
   el reparto (10) embebe los compuestos en `/mis-viajes?viaje=<id>` y el rol

@@ -26,6 +26,7 @@ tags: [harness, spec]
 | R16 | pendiente | pendiente |
 | R17 | pendiente | pendiente |
 | R18 | pendiente | pendiente |
+| R19 | pendiente | pendiente |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(enlace-publico-seguimiento): <desc> (R1,R2)`.

@@ -17,3 +17,7 @@ No aplica (feature de retiro, respaldo, métricas finales y cierre a `mode: norm
 1. **Periodo de estabilidad antes de apagar PHP (`R1`):** después de `migracion-corte`, ¿cuántos días de operación estable exigimos antes de ejecutar `migracion-limpieza`? **Recomendación:** 14 días.
 2. **Retención y ubicación del archivo de respaldo de MariaDB (`R2`):** ¿dónde se archiva el volcado verificado de MariaDB y por cuánto tiempo? **Recomendación:** 1 año en almacenamiento de respaldos fuera del servidor de producción (cifrado y con acceso restringido).
 3. **Aviso a los clientes al apagar PHP (`R3`):** ¿se avisa a los clientes antes de dar de baja las URLs viejas de Bitácora/Planificador? **Recomendación:** avisar con 7 días de anticipación y dejar redirección temporal hacia la app nueva durante 30 días.
+
+## Decisiones (2026-12-16)
+
+- **N55, N56, N57 (`R1`–`R3`):** periodo de estabilidad fijado en **14 días**, archivo de respaldo final de MariaDB por **1 año** cifrado y con acceso restringido fuera de producción, y aviso a clientes con **7 días** de anticipación más redirección temporal de **30 días**. Se eliminaron las marcas `(pregunta N)`.

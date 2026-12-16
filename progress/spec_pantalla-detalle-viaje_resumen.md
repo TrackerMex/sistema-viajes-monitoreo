@@ -104,3 +104,30 @@ status: draft
 - `bash scripts/validate-feature-gates pantalla-detalle-viaje spec_ready` →
   falla solo por el gate de aprobación (frontmatter `draft` y casilla sin
   marcar).
+
+## Decisiones (2026-12-16)
+
+- **Origen:** el humano aceptó todas las recomendaciones de
+  `progress/preguntas-negocio.md` (las 4 de esta spec: N1, N2 de negocio y dos
+  técnicas) y `docs/product.md` §6 («Qué ve el cliente»). `status` y la casilla
+  no cambian; los requisitos siguen siendo R1–R20, sin renumerar.
+- **Qué cambió:**
+  1. Las 4 preguntas se convirtieron en «Decidido el 2026-12-16 (recomendación
+     aceptada)»: el cliente ve reales e incidencias y se oculta el
+     `operador_monitoreo` (R8); la bitácora completa espera a la 13 (R12, hueco
+     H1); solo Cita + último reporte, sin velocidad/restante/ETA hasta la 20
+     (R7; el proveedor GPS queda como **dato pendiente antes del despliegue** de
+     la 20, sin bloquear esta pantalla); URL por `id` con título en folio (R6).
+  2. R8 y R12 pierden su marca `(pregunta N)`; el encabezado ya no dice que
+     «dependen de la respuesta del humano» y `tasks.md` («Antes de R1») dice
+     «Las decisiones del 2026-12-16… ya reflejadas en la spec».
+  3. `design.md`: «(R6, pregunta 4)» → «(R6)»; huecos H1/H3 sin «pregunta 2» y H4
+     como decisión tomada (ocultar al cliente, R8, sin cambio de API); la ruta
+     por folio se descarta por la decisión de `migracion-lectura-viajes`
+     (detalle por `id`), ya no por un «supuesto».
+- **Validaciones:**
+  - `bash scripts/format specs/pantalla-detalle-viaje` → OK
+  - `bash scripts/format --check specs/pantalla-detalle-viaje` → OK
+  - `bash scripts/validate-feature-gates pantalla-detalle-viaje spec_ready` →
+    falla solo por el gate de aprobación (frontmatter `draft` y casilla sin
+    marcar).

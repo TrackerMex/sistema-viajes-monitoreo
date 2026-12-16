@@ -20,7 +20,7 @@ tags: [harness, spec]
   - En `api/src/domain/gps.rs`: trait `ProveedorGps` y tipo validado `ReporteGps` (`lat`, `lng`, `velocidad`, `rumbo`, `ts`, `economico_o_equipo`).
   - En `api/src/gps/`: `ProveedorGpsFalso` para pruebas unitarias y de integración, más el receptor HTTP/tarea preparada para conectar las credenciales del proveedor cuando se confirmen.
   - **Mecanismo de fase (convivencia vs. corte):** la ingesta en `posiciones_gps` y su tarea de retención/purga corren **siempre**, incluso durante la convivencia con la capacidad de escritura nativa apagada, porque `posiciones_gps` y `ubicaciones` son tablas nuevas sin contraparte en MariaDB (`docs/stack.md` §6.2) y no colisionan con el importador.
-  - **Umbral de «Sin GPS»:** el umbral configurado aquí (pregunta 2: 30 min) se pasa como parámetro a `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, 7).
+  - **Umbral de «Sin GPS»:** el umbral de 30 minutos configurado aquí se pasa como parámetro a `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, 7).
 - **Cálculo técnico de ETA y avance sin servicios de pago (R4):**
   - Se calcula en `api/src/domain/eta.rs` + consulta PostGIS (`ST_Distance` sobre `geography(Point, 4326)`):
     - `distancia_restante_km = ST_Distance(pos_actual, destino_punto) * FACTOR_SINUOSIDAD / 1000.0` (con `FACTOR_SINUOSIDAD = 1.25` como constante documentada en `domain/eta.rs`).

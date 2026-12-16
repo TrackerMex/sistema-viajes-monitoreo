@@ -38,7 +38,7 @@ tags: [harness, spec]
 >    casos y `db`.
 > 3. R7–R10 (vista pública, 404 único, límite, `noindex`, interino sin mapa).
 > 4. R13 (`Interruptor`; `Casilla` y `Toast` reusados de la 13) y R11–R12 (diálogo + toasts).
-> 5. R14 (contrato con las pantallas 9 y 10), R15–R16 (estados y accesibilidad).
+> 5. R14 (contrato con cualquier pantalla huésped: 9, 10 y ficha de la 20), R15–R16 (estados y accesibilidad); R19 (revocación al enviar a papelera, con la 13).
 > 6. R18 (cliente tipado), R17 (Playwright + axe).
 > 7. Entregables: `docs/security.md`, `docs/api-v2.md` y los demás de [[design]].
 
@@ -147,5 +147,11 @@ tags: [harness, spec]
 ## R18 — Cliente `openapi-fetch` con sesión; vista pública sin sesión ni Bearer
 
 - [ ] (1) Escribir test que falla para R18
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R19 — Papelera revoca el enlace; al restaurar no revive
+
+- [ ] (1) Escribir test que falla para R19 (enviar a papelera con la 13 revoca el enlace; restaurar no lo revive)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes

@@ -91,3 +91,28 @@ status: draft
 - **`PATCH` conserva permisos omitidos (`R3`, `R5`):** los valores por defecto (`true`/`true`/`false`, `24h`) aplican solo en `POST`; en `PATCH`, los permisos y vigencia omitidos conservan su valor actual.
 - **Sin FK física hacia `viajes` (`design.md`):** `enlaces.viaje_id` se valida en transacción y la FK física se aplaza hasta `migracion-limpieza` para no interferir con recargas del importador en ensayos.
 - **Esperando al humano:** preguntas 1–7 existentes, más pregunta 8 sobre revocar el enlace activo al enviar el viaje a la papelera y exigir uno nuevo tras restaurar (`13` R24).
+
+## Decisiones (2026-12-16)
+
+- **Origen:** el humano aceptó todas las recomendaciones de
+  `progress/preguntas-negocio.md` y `docs/product.md` §6 («Decisiones del
+  2026-12-16»). La línea «Esperando al humano» de arriba queda sustituida por
+  esta sección. `status` y la casilla no cambian; los requisitos van 18 → **19**.
+- **Qué cambió:**
+  1. Las 8 preguntas se convirtieron en «Decidido el 2026-12-16 (recomendación
+     aceptada)»: vigencias 24 h/7 d/30 d (R5); un enlace activo por viaje
+     (R1–R4); defectos mapa/horarios sí, operador no (R5, R7); revoca quien puede
+     crear (R4); textos de R11 y R12; sin cliente/placas/teléfonos en la vista
+     pública (R7); sin destinatarios ni envío (R11) y papelera (abajo).
+  2. Nuevo **R19**: al enviar el viaje a la papelera (13) se revoca el enlace
+     activo en la misma transacción; al restaurar no revive, se crea uno nuevo
+     (`product.md` §6 «Papelera»). Su bloque en `tasks.md` y su fila en
+     `traceability.md`. `design.md`: la condición «si se confirma la pregunta 8»
+     se convierte en la regla decidida.
+  3. «Fuera de alcance» dice ahora que `Casilla` y `Toast` son de la 13 (el
+     `Interruptor` sí es de esta feature).
+- **Validaciones:**
+  - `bash scripts/format specs/enlace-publico-seguimiento` → OK
+  - `bash scripts/format --check specs/enlace-publico-seguimiento` → OK
+  - `bash scripts/validate-feature-gates enlace-publico-seguimiento spec_ready` →
+    falla solo por el gate de aprobación (`status: draft` y casilla sin marcar).

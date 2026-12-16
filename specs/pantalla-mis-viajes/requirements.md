@@ -1,6 +1,6 @@
 ---
 feature: "pantalla-mis-viajes"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -30,10 +30,6 @@ compartir el enlace público pertenece a `enlace-publico-seguimiento` (id 19),
 escribir a monitoreo pertenece a `mensajes-viaje` (id 23) y el mapa en vivo con
 ETA pertenece a `mapa-en-vivo` (id 20).
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-esa pregunta (al final). Están redactados según la recomendación; si la respuesta
-es otra, se ajustan antes de aprobar.
-
 ## Términos
 
 - **Usuario cliente:** usuario autenticado cuyo rol efectivo en PostgreSQL es `cliente_editor` o `cliente_lector` (`migracion-auth-roles`).
@@ -50,7 +46,7 @@ es otra, se ajustan antes de aprobar.
 
 ### Encabezado
 
-- **R3**: WHEN se renderiza `/mis-viajes` THE SYSTEM SHALL mostrar `EncabezadoPagina` con título `h1` «Mis viajes» y miga en `etiqueta` con el nombre del cliente cuando el usuario tiene un único cliente asignado o «PORTAL DEL CLIENTE» cuando tiene más de uno **(pregunta 3)**, sin incluir el selector de rol «Vista cliente» ni controles de cambio de vista del prototipo (`visual-direction` §9).
+- **R3**: WHEN se renderiza `/mis-viajes` THE SYSTEM SHALL mostrar `EncabezadoPagina` con título `h1` «Mis viajes» y miga en `etiqueta` con el nombre del cliente cuando el usuario tiene un único cliente asignado o «PORTAL DEL CLIENTE» cuando tiene más de uno, sin incluir el selector de rol «Vista cliente» ni controles de cambio de vista del prototipo (`visual-direction` §9).
 
 ### Cola de viajes, filtros y paginación
 
@@ -82,8 +78,8 @@ es otra, se ajustan antes de aprobar.
 
 ### Estados visibles al cliente
 
-- **R10**: WHILE se representa el estado de un viaje o tramo en `ChipEstado` **(pregunta 1)** THE SYSTEM SHALL consumir el mapeo compartido de `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para los estados de `visual-direction` §6 con ícono de Lucide y texto («Cancelado», «Completado», «Programado», «Con retraso», «Sin GPS», «En patio» y «En tiempo»), usando para «Sin GPS» el parámetro de umbral que fija `mapa-en-vivo` (id 20), sin definir un umbral propio en esta pantalla.
-- **R11**: WHILE el tramo seleccionado tiene `incidencias` registradas **(pregunta 2)** THE SYSTEM SHALL mostrar un `Aviso` informativo de solo lectura con el resumen de incidencias del tramo (tipo, severidad y fecha), sin controles para crear, editar ni cambiar su estado.
+- **R10**: WHILE se representa el estado de un viaje o tramo en `ChipEstado` THE SYSTEM SHALL consumir el mapeo compartido de `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para los estados de `visual-direction` §6 con ícono de Lucide y texto («Cancelado», «Completado», «Programado», «Con retraso», «Sin GPS», «En patio» y «En tiempo»), usando para «Sin GPS» el parámetro de umbral que fija `mapa-en-vivo` (id 20), sin definir un umbral propio en esta pantalla.
+- **R11**: WHILE el tramo seleccionado tiene `incidencias` registradas THE SYSTEM SHALL mostrar un `Aviso` informativo de solo lectura con el resumen de incidencias del tramo (tipo, severidad, fecha y estado, sin notas internas), sin controles para crear, editar ni cambiar su estado.
 
 ### Estados de pantalla, texto largo y responsive
 
@@ -104,12 +100,12 @@ es otra, se ajustan antes de aprobar.
 - Campos `carretera` y `distancia` en tramos (`docs/product.md` §9).
 - Selector de rol «Vista cliente» / «Ir a monitoreo» y enlaces de Ayuda/Ajustes sin destino (`docs/visual-direction.md` §4 y §9).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **Textos de estado que ve el cliente (R10):** `GET /api/v2/viajes` entrega `estado`, `con_retraso`, `gps_estado`/`gps_timestamp` y `salida_patio_real`. ¿Confirmas que el cliente vea los mismos textos de `docs/visual-direction.md` §6 («Programado», «En patio», «En tiempo», «Sin GPS», «Con retraso», «Completado», «Cancelado») o prefieres textos específicos para el portal del cliente? **Recomiendo usar los mismos textos de `visual-direction.md` §6** para mantener consistencia entre monitoreo y cliente.
-2. **Incidencias en «Mis viajes» (R11):** `GET /api/v2/viajes` ya devuelve `incidencias` por tramo (`tipo`, `severidad`, `fecha`, `direccion`, `notas`) para roles cliente, y `docs/product.md` §6 solo prohíbe que el cliente las escriba. ¿El cliente debe ver en «Mis viajes» un resumen de solo lectura con las incidencias del tramo (tipo, severidad y fecha), o prefieres ocultarlas en esta pantalla? **Recomiendo mostrarlas en solo lectura** (tipo, severidad y fecha, sin notas internas).
-3. **Miga del encabezado cuando el usuario tiene varios clientes (R3):** En `13-cliente-mis-viajes.webp` la miga muestra el nombre de la empresa (`TRANSPORTES DEL NORTE`). Si un usuario tiene más de un cliente en `usuario_clientes`, ¿qué texto debe mostrarse en la miga? **Recomiendo mostrar el nombre del cliente cuando tiene uno solo, y «PORTAL DEL CLIENTE» cuando tiene dos o más.**
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N3 y `docs/product.md` §6): el cliente ve los mismos textos de estado que monitoreo (`docs/visual-direction.md` §6).
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N4 y `docs/product.md` §6): el cliente ve en «Mis viajes» las incidencias de sus viajes en solo lectura con tipo, severidad, fecha y estado, sin notas internas.
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): la miga del encabezado muestra el nombre del cliente cuando el usuario tiene uno solo, y «PORTAL DEL CLIENTE» cuando tiene dos o más.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

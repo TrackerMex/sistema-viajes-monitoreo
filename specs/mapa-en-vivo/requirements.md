@@ -1,6 +1,6 @@
 ---
 feature: "mapa-en-vivo"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -25,15 +25,11 @@ marcadores fuera del estado de React), la pantalla **Seguimiento en vivo**
 completa los mapas y ETA pendientes en Inicio (7), Despacho y Viajes (8),
 Detalle del viaje (9), Mis viajes (10) y el enlace público `/s/$token` (19).
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-esa pregunta (al final). Están redactados según la recomendación; si la respuesta
-es otra, se ajustan antes de aprobar.
-
 ## Términos
 
 - **Ubicación geocodificada (`ubicaciones`):** lugar fijo (patio, planta, CEDIS o destino) con `texto_normalizado`, `punto` (`geography(Point, 4326)`), `geocerca` (`geography(Polygon, 4326)` opcional), `fuente` y bandera `verificado`.
 - **Posición GPS (`posiciones_gps`):** reporte de una unidad con `unidad_id`, `cliente_id`, instante `ts`, `punto` (`geography(Point, 4326)`), `velocidad` (km/h) y `rumbo` (0–360°).
-- **Sin GPS:** unidad cuyo último reporte supera el umbral de antigüedad **(pregunta 2: 30 min)** o carece de reportes, mostrada en `neutro` con su antigüedad («hace 42 min»). Este umbral fijado por `mapa-en-vivo` es el parámetro que consume `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para todas las pantallas (`progress/pantallas-componentes.md`).
+- **Sin GPS:** unidad cuyo último reporte supera el umbral de 30 minutos o carece de reportes, mostrada en `neutro` con su antigüedad («hace 42 min»). Este umbral fijado por `mapa-en-vivo` es el parámetro que consume `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para todas las pantallas (`progress/pantallas-componentes.md`).
 - **Detenido:** unidad con señal GPS reciente cuya velocidad es menor o igual a 2 km/h.
 
 ## Requisitos funcionales
@@ -41,8 +37,8 @@ es otra, se ajustan antes de aprobar.
 ### Esquema PostGIS, adaptador GPS y retención
 
 - **R1**: WHEN se aplica la migración de `mapa-en-vivo` THE SYSTEM SHALL crear en PostgreSQL las tablas `ubicaciones` y `posiciones_gps` con columnas `geography(Point, 4326)` (y `geocerca geography(Polygon, 4326)` en `ubicaciones`), índices espaciales GIST, índice `(unidad_id, ts DESC)`, clave de deduplicación `(unidad_id, ts)` en `posiciones_gps`, y políticas RLS que permiten a monitoreo leer todo y a un rol cliente leer únicamente `posiciones_gps` de sus `usuario_clientes`.
-- **R2**: WHEN el adaptador de ingesta recibe un reporte GPS (de la fuente configurada **(pregunta 1)** o del proveedor falso en pruebas) THE SYSTEM SHALL validar rango de latitud (`-90..90`), longitud (`-180..180`), velocidad (`>= 0`), rumbo (`0..360`) e instante válido, rechazar reportes inválidos o de proveedor no autenticado, e insertar en `posiciones_gps` de forma idempotente (sin duplicar `(unidad_id, ts)`). Esta ingesta corre **siempre**, también durante la convivencia (con la capacidad de escritura nativa apagada), porque `posiciones_gps` es una tabla nueva sin contraparte en MariaDB ni conflicto con el importador.
-- **R3**: WHEN corre la tarea de retención de `posiciones_gps` THE SYSTEM SHALL eliminar únicamente las posiciones anteriores al plazo aprobado **(pregunta 3: 90 días)** sin bloquear las lecturas en vivo. Esta purga corre **siempre**, también durante la convivencia, por tratarse de una tabla exclusiva de PostgreSQL.
+- **R2**: WHEN el adaptador de ingesta recibe un reporte GPS (por webhook HTTP o consulta periódica configurada tras conectar el proveedor, o del proveedor falso en pruebas) THE SYSTEM SHALL validar rango de latitud (`-90..90`), longitud (`-180..180`), velocidad (`>= 0`), rumbo (`0..360`) e instante válido, rechazar reportes inválidos o de proveedor no autenticado, e insertar en `posiciones_gps` de forma idempotente (sin duplicar `(unidad_id, ts)`). Esta ingesta corre **siempre**, también durante la convivencia (con la capacidad de escritura nativa apagada), porque `posiciones_gps` es una tabla nueva sin contraparte en MariaDB ni conflicto con el importador.
+- **R3**: WHEN corre la tarea de retención de `posiciones_gps` THE SYSTEM SHALL eliminar únicamente las posiciones anteriores a 90 días sin bloquear las lecturas en vivo. Esta purga corre **siempre**, también durante la convivencia, por tratarse de una tabla exclusiva de PostgreSQL.
 
 ### Cálculo de ETA, avance, velocidad y APIs de mapa
 
@@ -86,13 +82,16 @@ es otra, se ajustan antes de aprobar.
 - Inventar credenciales o protocolos de un proveedor GPS real mientras no confirme acceso.
 - Modificar posiciones GPS manualmente desde la web (solo se ingresan vía adaptador `ProveedorGps`; monitoreo solo verifica `ubicaciones` fijas).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16) y datos pendientes
 
-1. **Proveedor GPS y mecanismo de entrega (R2):** ¿qué proveedor GPS usa TRACKER MEXICO GPS y cómo entregará las posiciones (webhook HTTP hacia Tracker, API REST para consultar periódicamente o archivo)? **Recomiendo recibir por webhook HTTP (o consulta periódica detrás de `ProveedorGps` si el proveedor solo expone API REST).**
-2. **Frecuencia de reporte y umbral de «Sin GPS» (R2, Términos):** ¿cada cuántos minutos reportan las unidades en operación y a partir de cuántos minutos sin reporte se marca «Sin GPS»? **Recomiendo marcar «Sin GPS» a partir de 30 minutos sin reporte.**
-3. **Retención de posiciones históricas (R3):** ¿cuánto tiempo se conservan los registros de `posiciones_gps` en PostgreSQL antes de purgarlos? **Recomiendo 90 días.**
-4. **Costo y credenciales del proveedor GPS:** ¿el acceso a las posiciones del proveedor tiene algún costo adicional o requiere contrato/credenciales aparte? **Pendiente de confirmar con el proveedor antes de activar el adaptador real.**
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N39): la entrada de posiciones usa webhook HTTP (o consulta periódica detrás de `ProveedorGps` si el proveedor solo expone API REST).
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N40): el umbral de «Sin GPS» es **30 minutos** sin reporte.
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N41): las posiciones históricas en `posiciones_gps` se conservan **90 días** antes de purgarlas.
+
+### Dato pendiente antes del despliegue (no bloquea la spec)
+
+- **Proveedor GPS real (N39, N40, N42):** nombre del proveedor, credenciales/contrato (y si tiene costo adicional), endpoint/formato exacto y frecuencia de reporte. Mientras no se entregue ese dato, la feature se implementa y prueba completa detrás del adaptador `ProveedorGps` con `ProveedorGpsFalso` y el receptor HTTP configurable listo para conectar el proveedor real.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

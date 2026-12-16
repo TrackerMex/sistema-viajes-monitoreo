@@ -120,7 +120,7 @@
   {
     "id": 7,
     "name": "pantalla-inicio",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Inicio del centro de monitoreo según docs/referencia/capturas/01-inicio.webp y 16-movil-inicio.webp, con datos reales.",
     "acceptance_criteria": [
@@ -136,7 +136,7 @@
   {
     "id": 8,
     "name": "pantalla-despacho",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Despacho en solo lectura según docs/referencia/capturas/02-despacho.webp y 03-propuesta-motor-reglas.webp, y la lista de viajes según 06-viajes.webp.",
     "acceptance_criteria": [
@@ -151,7 +151,7 @@
   {
     "id": 9,
     "name": "pantalla-detalle-viaje",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Detalle de viaje (la bitácora) según docs/referencia/capturas/07-detalle-viaje.webp y 17-movil-detalle-viaje.webp: programado contra real por tramo.",
     "acceptance_criteria": [
@@ -165,7 +165,7 @@
   {
     "id": 10,
     "name": "pantalla-mis-viajes",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P2",
     "description": "Mis viajes del portal del cliente según docs/referencia/capturas/13-cliente-mis-viajes.webp y 18-movil-cliente.webp.",
     "acceptance_criteria": [
@@ -315,7 +315,7 @@
   {
     "id": 19,
     "name": "enlace-publico-seguimiento",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P3",
     "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación. Lo generan monitoreo y el cliente_editor (función nueva, decisión del humano del 2026-12-15).",
     "acceptance_criteria": [
@@ -334,7 +334,7 @@
   {
     "id": 20,
     "name": "mapa-en-vivo",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P3",
     "description": "Ubicaciones y posiciones GPS con PostGIS, ingesta del proveedor GPS, ETA y pantalla de Seguimiento en vivo con MapLibre. Depende de que el proveedor dé acceso a las posiciones.",
     "acceptance_criteria": [
@@ -351,7 +351,7 @@
   {
     "id": 21,
     "name": "migracion-limpieza",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P3",
     "description": "Apagar PHP, retirar la sincronización y el importador, archivar MariaDB y quitar legacy/.",
     "acceptance_criteria": [
@@ -390,7 +390,7 @@
   {
     "id": 23,
     "name": "mensajes-viaje",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P3",
     "description": "Conversación por viaje entre monitoreo y el cliente dentro de la app, con aviso en la campana (SSE), y aviso al operador por WhatsApp con un enlace wa.me que abre el chat con el mensaje listo, sin API ni costo (decisión del humano del 2026-12-15).",
     "acceptance_criteria": [
@@ -410,7 +410,7 @@
   {
     "id": 24,
     "name": "pantalla-bitacora",
-    "status": "pending",
+    "status": "spec_ready",
     "priority": "P3",
     "description": "Página Bitácora de monitoreo (admin y monitorista): eventos de todos los viajes con filtros por fecha, folio, cliente, usuario y tipo, paginada, según docs/referencia/capturas/11-bitacora.webp (decisión del humano del 2026-12-15).",
     "acceptance_criteria": [

@@ -56,7 +56,7 @@ el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
   consulta con la misma respuesta 404 siempre) y `token` (para reconstruir la URL
   al reabrir el diálogo). Ambas columnas solo las lee `tracker_app`; nunca salen
   en trazas, reportes ni en la bitácora (el evento usa el esquema de `bitacora_eventos` de la 13 y guarda permisos y vigencia, nunca el
-  token ni la URL). `POST /api/v2/viajes/{id}/enlaces` exige `Idempotency-Key` UUID con los recibos de la 13: un reintento tras pérdida de respuesta devuelve el mismo enlace sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 y nunca recupera un token revocado). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone `revocado_en` sin borrar la fila (auditoría). Al enviar un viaje a papelera en la 13, se integra la revocación si se confirma la pregunta 8. Sirve a R1, R4, R8 y R12.
+  token ni la URL). `POST /api/v2/viajes/{id}/enlaces` exige `Idempotency-Key` UUID con los recibos de la 13: un reintento tras pérdida de respuesta devuelve el mismo enlace sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 y nunca recupera un token revocado). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone `revocado_en` sin borrar la fila (auditoría). Al enviar un viaje a papelera en la 13 se revoca su enlace activo en la misma transacción (R19, decisión del 2026-12-16); al restaurar no revive: se crea uno nuevo. Sirve a R1, R4, R8, R12 y R19.
 - **Permisos y visibilidad (R5, R7, R10):** `domain/enlaces.rs` decide qué sale por
   permiso; la ruta pública arma el DTO con `GET /api/v2/viajes/{id}` más tramos
   (mismos fragmentos de visibilidad de `db/viajes.rs` de lectura) y recorta: sin

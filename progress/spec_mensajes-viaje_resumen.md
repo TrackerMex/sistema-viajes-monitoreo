@@ -38,3 +38,7 @@
 - **Ruta `avisos-operador` (`R5`, `R6`):** se retira `GET .../avisos-operador` dejando solo `POST` (`403` cliente, `405` otros métodos), validación de `tramo_id` perteneciente al viaje y exclusión explícita de teléfono/URL `wa.me` en `bitacora_eventos`.
 - **Campana y SSE (`R7`, `R12`):** autorización propia de `/notificaciones/mensajes*` para los 4 roles, y sondeo de 30 s mantenido hasta SSE autorizado (nunca SSE interno a clientes).
 - **Esperando al humano:** preguntas 1 (confirmación de fase unificada), 2 (respaldo de teléfono en `unidades.telefonos`) y 3 (composición de campana en monitoreo, enlazada con 12 y 18).
+
+## Decisiones (2026-12-16)
+
+- **N38, Técnica y fase unificada (`R3`, `R6`, `R8`, `R12`):** escrituras sujetas a la capacidad de escritura nativa de la 11, respaldo de teléfono en `unidades.telefonos` cuando falte `operadores.telefonos`, e integración de avisos de mensajes en el mismo panel de campana de monitoreo («Planificaciones» y «Mensajes»). Se eliminaron las marcas `(pregunta N)`.

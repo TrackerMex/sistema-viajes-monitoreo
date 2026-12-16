@@ -1,6 +1,6 @@
 ---
 feature: "pantalla-bitacora"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -24,10 +24,6 @@ Un rol cliente recibe `403` en la API y no ve el destino en su navegación.
 Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
 `fechas.ts`, buscador ⌘K / Ctrl K y Playwright con axe de `pantalla-inicio` (7).
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-esa pregunta (al final). Están redactados según la recomendación; si la respuesta
-es otra, se ajustan antes de aprobar.
-
 ## Términos
 
 - **Usuario de monitoreo:** usuario autenticado cuyo rol efectivo en PostgreSQL es `admin` o `monitorista` (`migracion-auth-roles`).
@@ -50,19 +46,19 @@ es otra, se ajustan antes de aprobar.
   - `incluir_facetas`: `true` o `false`;
   - `limite`: entero de 1 a 500 (por omisión 50); `pagina`: entero de 1 a 10 000 (por omisión 1).
 - **R3**: IF PostgreSQL no responde o falla la consulta en `GET /api/v2/bitacora` THEN THE SYSTEM SHALL responder como `AppError::de_la_base` (`503 base_no_disponible` o `500 error_interno`) sin exponer SQL, nombres de tablas ni trazas al cliente.
-- **R4**: WHEN `admin` o `monitorista` pide `GET /api/v2/bitacora` THE SYSTEM SHALL devolver `200` con `{ "eventos": [...], "total", "pagina", "limite" }` (y `facetas` si `incluir_facetas=true`), filtrando por todos los criterios enviados a la vez (`desde` y `hasta` en `America/Mexico_City`, `folio` sin distinguir mayúsculas ni acentos y con `%`, `_`, `\` escapados como texto literal, `cliente`, `usuario` y `tipo`), ordenado por `instante DESC, id DESC`. Cada evento incluye `id`, `instante` (RFC 3339 en `America/Mexico_City`), `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo` y `regla_proponente` **(preguntas 1 y 3)**.
+- **R4**: WHEN `admin` o `monitorista` pide `GET /api/v2/bitacora` THE SYSTEM SHALL devolver `200` con `{ "eventos": [...], "total", "pagina", "limite" }` (y `facetas` si `incluir_facetas=true`), incluyendo tanto eventos de viajes como eventos administrativos sin `viaje_id` y con la misma visibilidad de campos para ambos roles de monitoreo, filtrando por todos los criterios enviados a la vez (`desde` y `hasta` en `America/Mexico_City`, `folio` sin distinguir mayúsculas ni acentos y con `%`, `_`, `\` escapados como texto literal, `cliente`, `usuario` y `tipo`), ordenado por `instante DESC, id DESC`. Cada evento incluye `id`, `instante` (RFC 3339 en `America/Mexico_City`), `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo` y `regla_proponente`.
 
 ### Navegación, encabezado y filtros en la web (`/_monitoreo/bitacora`)
 
 - **R5**: WHEN un usuario de monitoreo entra a `/bitacora` THE SYSTEM SHALL mantener la guarda de grupo `monitoreo`, mostrar el destino «Bitácora» (ícono `BookOpen` de Lucide) en el riel y barra inferior de `MarcoApp` (y nunca en el menú de `_cliente`), y consultar `GET /api/v2/bitacora` con el cliente tipado `web/src/lib/api/cliente.ts` (nunca `fetch` manual).
-- **R6**: WHEN se renderiza `/bitacora` THE SYSTEM SHALL mostrar `EncabezadoPagina` con miga «OPERACIÓN / BITÁCORA», título `h1` «Bitácora» y el buscador global ⌘K / Ctrl K (reusado de `pantalla-inicio`), sin selector de rol, sin botón «Nuevo viaje» y sin botón «Añadir nota» en esta vista de solo lectura **(pregunta 2)**.
+- **R6**: WHEN se renderiza `/bitacora` THE SYSTEM SHALL mostrar `EncabezadoPagina` con miga «OPERACIÓN / BITÁCORA», título `h1` «Bitácora» y el buscador global ⌘K / Ctrl K (reusado de `pantalla-inicio`), sin selector de rol, sin botón «Nuevo viaje» y sin botón «Añadir nota» en esta vista de solo lectura.
 - **R7**: WHEN se renderiza la barra de filtros de `/bitacora` THE SYSTEM SHALL ofrecer controles de `Campo` para fecha (`desde`, `hasta`), `folio`, `cliente`, `usuario` y `tipo` sincronizados con los parámetros de búsqueda de la URL, junto con un `Boton` (variante `borde`) «Limpiar filtros» cuando haya algún filtro activo.
 
 ### Tabla de eventos, detalle de cambios y paginación
 
 - **R8**: WHEN `GET /api/v2/bitacora` devuelve eventos THE SYSTEM SHALL dibujarlos en `Tabla` (reusada de `pantalla-despacho`) con encabezado en `tarjeta`, separadores `separador` y columnas:
   - «Hora»: `instante` formateado en `America/Mexico_City` con `tabular-nums`;
-  - «Folio»: `EnlaceBoton` (variante `enlace`) con el `folio` hacia el detalle del viaje cuando `viaje_id` existe, o «—» cuando no hay viaje asociado **(pregunta 1)**;
+  - «Folio»: `EnlaceBoton` (variante `enlace`) con el `folio` hacia el detalle del viaje cuando `viaje_id` existe, o «—» cuando no hay viaje asociado;
   - «Cliente»: `cliente_nombre` (o «—» si no aplica);
   - «Evento»: etiqueta legible de `accion`, `tramo_numero` si existe y `regla_proponente` si una regla propuso el cambio;
   - «Usuario»: `Avatar` de iniciales y `actor_nombre`;
@@ -85,12 +81,12 @@ es otra, se ajustan antes de aprobar.
 - Selector de vista «Monitoreo / Vista cliente» y botón «Nuevo viaje» (`docs/visual-direction.md` §9, `docs/product.md` §6).
 - Actualización automática por SSE en `/bitacora` (el usuario refresca o cambia filtros; puede añadirse después si se solicita).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **Eventos administrativos sin `viaje_id` en la Bitácora global (R4, R8):** `migracion-escritura-monitoreo` y `migracion-administracion` pueden registrar eventos sin viaje asociado (`viaje_id` nulo). ¿La página «Bitácora» debe mostrar únicamente eventos de viajes o también eventos administrativos sin viaje? **Recomiendo mostrar ambos, poniendo «—» en Folio cuando no haya viaje**, ya que la pantalla concentra la auditoría de la operación.
-2. **Botón «Añadir nota» de `11-bitacora.webp` (R6):** la captura del prototipo muestra «Añadir nota», pero en `migracion-escritura-monitoreo` (R8) las notas pertenecen a un viaje específico y `feature_list.json` define `pantalla-bitacora` como de solo lectura. ¿Confirmas omitir «Añadir nota» en `/bitacora` y dejarlo solo en el detalle del viaje? **Recomiendo omitirlo aquí.**
-3. **Visibilidad entre `admin` y `monitorista` (R4):** ¿`admin` y `monitorista` ven exactamente los mismos eventos y campos (`antes`, `despues`, `motivo`, `regla_proponente`) en `/bitacora`? **Recomiendo que ambos roles de monitoreo vean lo mismo.**
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N14): la Bitácora global incluye también eventos administrativos sin `viaje_id`, mostrando «—» en Folio.
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): se omite el botón «Añadir nota» en `/bitacora` (solo lectura; las notas se añaden dentro del detalle del viaje).
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N5): `admin` y `monitorista` ven exactamente los mismos eventos y campos en `/bitacora`.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

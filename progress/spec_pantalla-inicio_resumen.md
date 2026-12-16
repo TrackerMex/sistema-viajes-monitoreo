@@ -128,3 +128,27 @@ status: draft
 7. **¿El saludo usa el nombre de la sesión?** (R2) — Recomiendo
    «Buenos días/tardes/noches, <nombre>» con `GET /api/v2/auth/yo` y fecha
    `America/Mexico_City`.
+
+## Decisiones (2026-12-16)
+
+- **Origen:** el humano aceptó todas las recomendaciones de
+  `progress/preguntas-negocio.md` (las 7 de esta spec son técnicas) y delegó las
+  futuras en el leader (`AGENTS.md` §3). `status` y la casilla de aprobación no
+  cambian: el leader aprueba después de revisar.
+- **Qué cambió (mismos 21 requisitos, sin ids nuevos):**
+  1. Las 7 preguntas se convirtieron en «Decidido el 2026-12-16 (recomendación
+     aceptada)»: cinco KPIs sin «En riesgo» (R4); destacado = primer con retraso y
+     si no primer activo (R6); tarjeta con Cita sin ETA/velocidad/restantes ni
+     desvío (R7); panel «Resumen de hoy» con aviso del motor (R9); solo cronograma
+     hasta el mapa (R10, R11); navegación a `/despacho` con filtros (R5, R10);
+     saludo con el nombre de la sesión (R2).
+  2. R6 pierde la marca `(supuesto)` y su condición abierta («si monitoreo define
+     otra urgencia…»): la regla queda probable con solo filtros y orden de la
+     API aprobada.
+  3. `design.md` («Alternativas descartadas»): «(pregunta 6 para el humano)» →
+     «(decisión del 2026-12-16)».
+- **Validaciones:**
+  - `bash scripts/format specs/pantalla-inicio` → OK
+  - `bash scripts/format --check specs/pantalla-inicio` → OK
+  - `bash scripts/validate-feature-gates pantalla-inicio spec_ready` → falla solo
+    por el gate de aprobación (`status: draft` y casilla sin marcar).

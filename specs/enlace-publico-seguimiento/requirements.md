@@ -1,6 +1,6 @@
 ---
 feature: "enlace-publico-seguimiento"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -88,28 +88,29 @@ cómo se agrega el mapa después.
 - **R16**: IF el diálogo falla (la creación, el guardado o la copia fallan; la sesión vence) THEN THE SYSTEM SHALL mostrar qué pasó y cómo seguir junto a donde ocurrió («No se pudo crear el enlace. Vuelve a intentarlo.» con «Reintentar»; ante 401, «Tu sesión venció. Vuelve a entrar.»), con `role="alert"`; un error nunca va solo en un toast. IF la vista pública no tiene viaje (R8) THEN THE SYSTEM SHALL mostrar el `Vacio` con «Este enlace venció o no está disponible.» sin prometer otro.
 - **R17**: WHEN corre la prueba de Playwright (infraestructura de la 7, con axe) THE SYSTEM SHALL comprobar la estructura contra `08-compartir-seguimiento.webp` y `15-enlace-publico.webp` sin comparar píxeles: el diálogo existe con sus regiones (título, enlace con «Copiar», tres permisos, vigencia, aviso, tres acciones) y sin destinatarios; la vista pública existe sin sesión con sus regiones y sin `id`, placas, teléfonos ni operador salvo permiso; el contraste es AA con axe, no hay desbordamiento horizontal y cada objetivo mide 44 × 44. Las capturas quedan como artefacto para el reviewer (C11).
 - **R18**: WHILE la web llama a `/api/v2` con sesión THE SYSTEM SHALL usar el cliente `openapi-fetch` tipado de `migracion-lectura-viajes` (con el Bearer de Clerk y un solo cierre de sesión ante 401); la vista pública usa su propio cliente sin sesión contra `GET /api/v2/s/{token}` y nunca envía el token de Clerk.
+- **R19**: WHEN un viaje con enlace activo se envía a la papelera (`migracion-escritura-monitoreo`, 13) THE SYSTEM SHALL revocar su enlace activo en la misma transacción, registrar el evento en `bitacora_eventos` (13, sin el token) y responder 404 en la vista pública (R8) desde ese momento. Al restaurar el viaje el enlace no revive: para compartirlo hay que crear uno nuevo (R1).
 
 ## Fuera de alcance
 
 - El mapa, las posiciones GPS y la ETA (`mapa-en-vivo`, 20): R10 dice el interino y R7 ya reserva el permiso `mostrar_mapa`.
-- Las reglas y acciones propuestas (`motor-reglas`, 18) y sus diálogos: reusan `Dialogo` de la 7 e `Interruptor`, `Casilla` y `Toast` de esta feature.
+- Las reglas y acciones propuestas (`motor-reglas`, 18) y sus diálogos: reusan `Dialogo` de la 7, `Interruptor` de esta feature y `Casilla` y `Toast` de la 13.
 - Los mensajes del viaje (`mensajes-viaje`, 23): el aviso «Avisar al cliente» del prototipo y su envío pertenecen a esa feature, no a este diálogo.
 - Enviar el enlace por correo o SMS: la app no envía nada; quien genera el enlace lo comparte por su cuenta (R11, R12).
 - La bitácora general (`pantalla-bitacora`, 24) y los informes (`migracion-importar-informes`, 16).
 - Cambiar la API de lectura: los huecos de [[design]] se proponen a otra feature, no se resuelven aquí.
 - Los botones «Compartir» del detalle y de Mis viajes: los colocan las features 9 y 10 con lo que entrega R14.
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **¿Vigencias 24 horas, 7 días y 30 días, con 24 horas por defecto?** (R5) Son las del prototipo. **Recomiendo esas tres, con 24 horas por defecto.**
-2. **¿Un enlace activo por viaje?** (R1–R4) Crear con uno activo lo reemplaza (mismo viaje, token nuevo); guardar cambia permisos y vigencia; desactivar lo revoca y el siguiente crear genera otro token. **Recomiendo un activo por viaje.**
-3. **¿Permisos por defecto mapa y horarios activos, operador apagado?** (R5, R7) El operador apagado lo exige `product.md` §6; mapa y horarios activos son los del prototipo. **Recomiendo esos defectos.**
-4. **¿Revoca quien puede crear?** (R4) Monitoreo cualquiera, `admin` incluido; `cliente_editor` solo en viajes de sus clientes. **Recomiendo el mismo permiso que crear, sin limitarlo al creador.**
-5. **¿Textos «Crear enlace», «Guardar cambios», «Desactivar enlace» y el aviso sin envíos?** (R11, R12) El prototipo dice «Simular envío» porque es demo. **Recomiendo los textos de R11 y R12.**
-6. **¿La vista pública omite el nombre del cliente y las placas?** (R7) La captura 15 muestra folio y económico, sin cliente ni placas. **Recomiendo folio y económico, sin cliente, sin placas y sin teléfonos.**
-7. **¿Sin sección de destinatarios ni envío desde la app?** (R11) El prototipo simula destinatarios y envío. **Recomiendo omitirla: la app no envía correos ni mensajes.**
-8. **¿Qué pasa con el enlace activo cuando un viaje se envía a la papelera y luego se restaura?** (`migracion-escritura-monitoreo`, 13 R24) Mientras está en papelera responde 404 (R7/R8), pero al restaurar el viaje podría volver a quedar activo si no se revoca al eliminar. **Recomiendo revocar el enlace activo al enviar el viaje a la papelera y exigir crear uno nuevo tras restaurar.**
+1. **Decidido el 2026-12-16** (recomendación aceptada): vigencias 24 horas, 7 días y 30 días, con 24 horas por defecto (R5).
+2. **Decidido el 2026-12-16** (recomendación aceptada): un enlace activo por viaje (R1–R4). Crear con uno activo lo reemplaza (mismo viaje, token nuevo); guardar cambia permisos y vigencia; desactivar lo revoca y el siguiente crear genera otro token.
+3. **Decidido el 2026-12-16** (recomendación aceptada): permisos por defecto mapa y horarios activos, operador apagado (R5, R7). El operador apagado lo exige `product.md` §6; mapa y horarios activos son los del prototipo.
+4. **Decidido el 2026-12-16** (recomendación aceptada): revoca quien puede crear (R4): monitoreo cualquiera, `admin` incluido; `cliente_editor` solo en viajes de sus clientes, sin limitarlo al creador.
+5. **Decidido el 2026-12-16** (recomendación aceptada): textos «Crear enlace», «Guardar cambios», «Desactivar enlace» y el aviso sin envíos (R11, R12), los textos de R11 y R12.
+6. **Decidido el 2026-12-16** (recomendación aceptada): la vista pública omite el nombre del cliente y las placas (R7): folio y económico, sin cliente, sin placas y sin teléfonos.
+7. **Decidido el 2026-12-16** (recomendación aceptada): sin sección de destinatarios ni envío desde la app (R11): la app no envía correos ni mensajes; quien genera el enlace lo comparte por su cuenta.
+8. **Decidido el 2026-12-16** (recomendación aceptada): al enviar un viaje a la papelera se revoca su enlace activo y, tras restaurar, hay que crear uno nuevo (R19; `migracion-escritura-monitoreo`, 13 R24). Mientras está en papelera responde 404 (R7/R8); al restaurar el enlace no revive (`product.md` §6, «Papelera»).
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

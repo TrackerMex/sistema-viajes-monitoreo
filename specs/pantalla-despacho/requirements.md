@@ -1,6 +1,6 @@
 ---
 feature: "pantalla-despacho"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -24,10 +24,6 @@ además de los componentes compartidos `Filtros`, `Tabla`, lista paginada de via
 `Esqueleto`, `Vacio`, buscador ⌘K / Ctrl K, `CronogramaOperadores` y Playwright de
 `pantalla-inicio`). Monitoreo no crea viajes (`docs/product` §6).
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-esa pregunta (al final). Están redactados según la recomendación; si la respuesta
-es otra, se ajustan antes de aprobar.
-
 ## Términos
 
 - **Usuario de monitoreo:** usuario autenticado cuyo rol efectivo en PostgreSQL es `admin` o `monitorista` (`migracion-auth-roles`).
@@ -50,7 +46,7 @@ es otra, se ajustan antes de aprobar.
   - columna izquierda: `ColaViajes` («Cola de viajes» junto al `total` de la API);
   - columna central: resumen del viaje seleccionado (arriba) con espacio reservado para el mapa de despacho, y `CronogramaOperadores` («Turno de operadores», reusado de `pantalla-inicio`, con enlace «Ver viajes» hacia `/viajes`) abajo;
   - columna derecha: `Tarjeta` acento «Acciones propuestas».
-- **R4**: WHEN `ColaViajes` se muestra en `/despacho` THE SYSTEM SHALL ofrecer `Filtros` (`toggle-group` con `aria-pressed`) con las opciones «Todos», «Con retraso» (`con_retraso=true`) y «Programados» (`estado=planificado`) **(pregunta 1)**, sincronizados en la URL junto con `q`, `viaje`, `cliente_id`, `desde` y `hasta` (enviados por `migracion-notificaciones` R15 y los KPIs de `pantalla-inicio`, mapeados a `clientes`, `desde` y `hasta` de `GET /api/v2/viajes`), y dibujar cada tarjeta con `folio`, `ChipEstado` (mapeo de `estados.ts`), `cliente_nombre` y `fecha_inicio` en `America/Mexico_City`, ruta del tramo activo (`origen → destino`), hora del tramo etiquetada («Cita HH:MM» o «Real HH:MM») y `Avatar` de iniciales con `operador` y `economico`.
+- **R4**: WHEN `ColaViajes` se muestra en `/despacho` THE SYSTEM SHALL ofrecer `Filtros` (`toggle-group` con `aria-pressed`) con las opciones «Todos», «Con retraso» (`con_retraso=true`) y «Programados» (`estado=planificado`), sincronizados en la URL junto con `q`, `viaje`, `cliente_id`, `desde` y `hasta` (enviados por `migracion-notificaciones` R15 y los KPIs de `pantalla-inicio`, mapeados a `clientes`, `desde` y `hasta` de `GET /api/v2/viajes`), y dibujar cada tarjeta con `folio`, `ChipEstado` (mapeo de `estados.ts`), `cliente_nombre` y `fecha_inicio` en `America/Mexico_City`, ruta del tramo activo (`origen → destino`), hora del tramo etiquetada («Cita HH:MM» o «Real HH:MM») y `Avatar` de iniciales con `operador` y `economico`.
 - **R5**: WHEN el usuario selecciona una tarjeta de `ColaViajes` THE SYSTEM SHALL marcarla como activa con fondo `fondo`, borde de 2 px en `acento` y `aria-current="true"`, y actualizar la tarjeta de resumen central con el `folio`, `ChipEstado`, ruta del tramo activo, `operador`, `economico`, cita programada y enlace «Ver viaje» hacia el detalle del viaje.
 - **R6**: WHILE `mapa-en-vivo` (id 20) y `motor-reglas` (id 18) no estén implementados THE SYSTEM SHALL mostrar, sin datos simulados:
   - en el bloque de mapa de `/despacho`: un estado `Vacio` con «El mapa de despacho llegará con la integración de GPS en vivo.»;
@@ -59,14 +55,14 @@ es otra, se ajustan antes de aprobar.
 ### Listado paginado de viajes (`/viajes`)
 
 - **R7**: WHEN se renderiza `/viajes` THE SYSTEM SHALL mostrar:
-  - `Filtros` (`toggle-group` con `aria-pressed`) sincronizados con la URL (`filtro`) para las opciones soportadas por `GET /api/v2/viajes`: «Todos», «Activos» (`solo_activos=true`), «Con retraso» (`con_retraso=true`), «Con incidencias» (`con_incidencias=true`), «Programados» (`estado=planificado`), «En curso» (`estado=en_curso`) y «Completados» (`estado=completado`) **(pregunta 1)**;
+  - `Filtros` (`toggle-group` con `aria-pressed`) sincronizados con la URL (`filtro`) para las opciones soportadas por `GET /api/v2/viajes`: «Todos», «Activos» (`solo_activos=true`), «Con retraso» (`con_retraso=true`), «Con incidencias» (`con_incidencias=true`), «Programados» (`estado=planificado`), «En curso» (`estado=en_curso`) y «Completados» (`estado=completado`);
   - un `Campo` de búsqueda (`q`, sincronizado en la URL) y el conteo `"{total} viajes"`.
 - **R8**: WHEN `GET /api/v2/viajes` devuelve viajes en `/viajes` THE SYSTEM SHALL dibujarlos en `Tabla` con encabezado en `tarjeta` y separadores `separador`, y las columnas:
   - «Folio»: enlace (`EnlaceBoton` variante `enlace`) con el `folio` hacia el detalle del viaje y `fecha_inicio` debajo en `America/Mexico_City` (la fila completa no es el botón ni el enlace);
   - «Ruta»: `<origen> → <destino>` del tramo activo y `cliente_nombre` debajo;
   - «Operador»: `Avatar` de iniciales y `operador`;
   - «Unidad»: `economico`;
-  - «Cita»: hora de descarga programada del tramo activo en `America/Mexico_City` con `tabular-nums` (o «—» si falta) **(pregunta 2)**, omitiendo la columna `ETA` hasta `mapa-en-vivo` **(pregunta 3)**;
+  - «Cita»: hora de descarga programada del tramo activo (o `ultima_descarga` si concluyó) en `America/Mexico_City` con `tabular-nums` (o «—» si falta), omitiendo la columna `ETA` hasta `mapa-en-vivo`;
   - «Estado»: `ChipEstado` según `estados.ts`.
 - **R9**: WHEN `total` es mayor que los viajes cargados en `/despacho` o `/viajes` THE SYSTEM SHALL mostrar un `Boton` (variante `borde`) «Mostrar más» (o «Cargar más viajes» en `/viajes`) que solicita la siguiente página (`pagina + 1` con `limite=50`) de `GET /api/v2/viajes` y añade los resultados sin duplicarlos.
 
@@ -87,12 +83,12 @@ es otra, se ajustan antes de aprobar.
 - Notificaciones de campana (`migracion-notificaciones`, id 12).
 - Selector de vista «Monitoreo / Vista cliente» (`docs/visual-direction` §9).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **Filtros disponibles en `/despacho` y `/viajes` (R4, R7):** `06-viajes.webp` muestra «En ruta», «En riesgo» y «Sin GPS», y `02-despacho.webp` muestra «Alertas», pero `GET /api/v2/viajes` (R7 de `migracion-lectura-viajes`) solo filtra por `solo_activos`, `con_retraso`, `con_incidencias` y `estado` (`planificado`, `en_curso`, `completado`, `cancelado`). ¿Confirmas mostrar en `/despacho` «Todos», «Con retraso» y «Programados», y en `/viajes` los 7 filtros reales soportados por la API hoy («Todos», «Activos», «Con retraso», «Con incidencias», «Programados», «En curso», «Completados»)? **Recomiendo usar solo los filtros soportados por la API actual** y añadir «En riesgo» cuando llegue `motor-reglas` (18).
-2. **Columna `Cita` en `/viajes` para viajes con varios tramos (R8):** `06-viajes.webp` muestra una sola hora en `Cita`. ¿Confirmas mostrar la `descarga_programada` del tramo activo del viaje (o `ultima_descarga` si ya concluyó) para que coincida con la ruta mostrada? **Recomiendo usar la del tramo activo.**
-3. **Columna `ETA` en `/viajes` antes de `mapa-en-vivo` (R8):** `GET /api/v2/viajes` no devuelve `eta`. ¿Confirmas omitir la columna `ETA` hasta `mapa-en-vivo` (20) en lugar de mostrar una columna completa con «—»? **Recomiendo omitirla hasta `mapa-en-vivo` (20).**
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): en `/despacho` y `/viajes` se muestran solo los filtros soportados por `GET /api/v2/viajes` («Todos», «Con retraso», «Programados» en `/despacho`; los 7 filtros reales en `/viajes`); «En riesgo» llega con `motor-reglas` (18).
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): la columna `Cita` en `/viajes` muestra la `descarga_programada` del tramo activo (o `ultima_descarga` si ya concluyó).
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): la columna `ETA` se omite en `/viajes` hasta `mapa-en-vivo` (20).
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

@@ -1,6 +1,6 @@
 ---
 feature: "migracion-limpieza"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -20,24 +20,20 @@ el importador y los artefactos exclusivos de MariaDB, conserva los tests de
 paridad como regresión sobre PostgreSQL, registra las métricas finales y devuelve
 el proyecto a `mode: normal`.
 
-Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-esa pregunta (al final). Están redactados según la recomendación; si la respuesta
-es otra, se ajustan antes de aprobar.
-
 ## Requisitos funcionales
 
 ### Precondiciones, respaldo verificado y etiqueta git
 
-- **R1**: WHEN se inicia `migracion-limpieza` THE SYSTEM SHALL verificar que `migracion-corte` (id 17) está `done`, que transcurrió el periodo de estabilidad acordado **(pregunta 1: 14 días)** sin incidentes críticos de datos ni reversa, y que cada endpoint de `docs/api-legacy.md` tiene equivalente en `/api/v2` o decisión de retiro aprobada.
+- **R1**: WHEN se inicia `migracion-limpieza` THE SYSTEM SHALL verificar que `migracion-corte` (id 17) está `done`, que transcurrieron 14 días de estabilidad tras el corte sin incidentes críticos de datos ni reversa, y que cada endpoint de `docs/api-legacy.md` tiene equivalente en `/api/v2` o decisión de retiro aprobada.
 - **R2**: WHEN se prepara el retiro de MariaDB y `legacy/` THE SYSTEM SHALL:
   - generar un volcado completo de MariaDB de producción y **verificar su integridad** (suma de verificación + prueba de restauración en entorno aislado) antes de apagar o borrar nada;
-  - archivar dicho respaldo en el almacenamiento acordado durante el plazo aprobado **(pregunta 2: 1 año)**;
+  - archivar dicho respaldo durante 1 año en almacenamiento de respaldos fuera del servidor de producción, cifrado y con acceso restringido;
   - crear una etiqueta git anotada sobre el último commit que conserva `legacy/` (`docs/stack.md` §6.5).
   IF la verificación del respaldo falla THEN THE SYSTEM SHALL detener la limpieza sin apagar MariaDB ni eliminar `legacy/`.
 
 ### Apagado de PHP y retiro de sincronización, `legacy/` e importador
 
-- **R3**: WHEN el respaldo está verificado y el aviso previo a clientes **(pregunta 3)** fue enviado THE SYSTEM SHALL apagar los servicios PHP (`legacy/bitacora` y `legacy/planificador`) y retirar la sincronización periódica (`migracion-convivencia-lectura`), el subcomando `tracker-api clerk sincronizar` (cuando Clerk ya sea fuente única), el subcomando `tracker-api importar` y la variable `LEGACY_DATABASE_URL`.
+- **R3**: WHEN el respaldo está verificado, se avisó a los clientes con 7 días de anticipación y se configuró la redirección temporal de 30 días hacia la app nueva THE SYSTEM SHALL apagar los servicios PHP (`legacy/bitacora` y `legacy/planificador`) y retirar la sincronización periódica (`migracion-convivencia-lectura`), el subcomando `tracker-api clerk sincronizar` (cuando Clerk ya sea fuente única), el subcomando `tracker-api importar` y la variable `LEGACY_DATABASE_URL`.
 - **R4**: WHEN se limpia el repositorio THE SYSTEM SHALL retirar:
   - los submódulos `legacy/bitacora` y `legacy/planificador` (y `.gitmodules`);
   - `api/src/importador/`, la feature `mysql` de `sqlx` en `api/Cargo.toml` y la dependencia `regex-automata` si ya no tiene uso;
@@ -58,12 +54,12 @@ es otra, se ajustan antes de aprobar.
 - Borrar `api/tests/fixtures/paridad/` o los tests de paridad en PostgreSQL (se conservan como regresión).
 - Borrar los documentos históricos de `progress/` o `specs/` (quedan como bitácora del proyecto).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **Periodo de estabilidad antes de apagar PHP (R1):** después de `migracion-corte`, ¿cuántos días de operación estable en producción exigimos antes de ejecutar `migracion-limpieza`? **Recomiendo 14 días** (dos ciclos semanales completos de operación).
-2. **Retención y ubicación del archivo de respaldo de MariaDB (R2):** ¿dónde se guarda el respaldo final verificado de MariaDB y por cuánto tiempo? **Recomiendo guardarlo 1 año en almacenamiento de respaldos fuera del servidor de producción** (con acceso restringido y cifrado).
-3. **Aviso a los clientes al apagar los dominios/URLs viejas de PHP (R3):** ¿se avisa por correo/comunicado a los clientes antes de dar de baja las URLs viejas de Bitácora/Planificador (o se deja una redirección temporal)? **Recomiendo avisar con 7 días de anticipación y dejar redirección temporal hacia la app nueva durante 30 días.**
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N55): periodo de estabilidad de **14 días** tras `migracion-corte` antes de iniciar la limpieza.
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N56): respaldo final de MariaDB archivado **1 año** fuera del servidor de producción, cifrado y con acceso restringido.
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N57): aviso previo a clientes con **7 días** de anticipación y redirección temporal de **30 días** hacia la app nueva al apagar las URLs viejas de PHP.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

@@ -241,7 +241,7 @@ Web (presentación y sesión). Ninguno de `api/`, `db/`, Docker ni `web/src/lib/
   `separador`, sin tarjetas. Se sigue el documento, no el sombreado del prototipo.
 - **Navegar los KPIs a `/viajes`:** la lista paginada vive en `pantalla-despacho`
   (`/despacho`); duplicar la lista en otra ruta partiría los filtros en dos. Se
-  navega a `/despacho` (pregunta 6 para el humano).
+  navega a `/despacho` (decisión del 2026-12-16).
 - **Comparar píxeles con la captura:** el prototipo tiene datos de ejemplo
   (folios, horas, personas) que la pantalla real nunca muestra. Se revisa estructura
   con Playwright + axe y las capturas quedan como artefacto (regla de

@@ -11,8 +11,7 @@ tags: [harness, spec]
 >
 > **Antes de R1:**
 >
-> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas
->   en la spec aprobada.
+> - Las decisiones del 2026-12-16 de [[requirements]], ya reflejadas en la spec.
 > - `migracion-lectura-viajes` implementada (tipos y cliente en
 >   `web/src/lib/api/`), y `pantalla-inicio` (7) y `pantalla-despacho` (8)
 >   implementadas antes (orden 7 → 8 → 9 de `progress/pantallas-componentes.md`):

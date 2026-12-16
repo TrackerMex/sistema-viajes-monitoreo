@@ -1,6 +1,6 @@
 ---
 feature: "pantalla-detalle-viaje"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -40,9 +40,11 @@ tags: [harness, spec]
 > «Programado vs. real» y la bitácora del viaje en solo lectura, que reusa
 > `pantalla-mis-viajes` (10).
 >
-> Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-> esa pregunta (al final). Están escritos según la recomendación; si la respuesta
-> es otra, el leader los ajusta antes de aprobar.
+> Las decisiones del 2026-12-16 están en la sección «Decisiones (2026-12-16)» (al
+> final), con las recomendaciones aceptadas de `progress/preguntas-negocio.md` y
+> de `docs/product.md` §6. Esta spec es de solo lectura; los datos que solo tiene
+> el proveedor GPS (posiciones) llegan con `mapa-en-vivo` (20) y no bloquean esta
+> pantalla (ver R7 y R19).
 
 ## Términos
 
@@ -115,7 +117,7 @@ tags: [harness, spec]
   placas) y el operador con `Avatar` de iniciales, y la cita de descarga
   programada («Cita», dicha así). La imagen del tracto (`tracto.webp`) es
   ilustrativa con `alt=""`; si está dentro de un botón, el nombre va en el botón.
-- **R8** (pregunta 1): WHILE muestra la tarjeta para un rol cliente THE SYSTEM
+- **R8**: WHILE muestra la tarjeta para un rol cliente THE SYSTEM
   SHALL ocultar el `operador_monitoreo` (GEO-0x) y mostrar el resto igual que a
   monitoreo (reales, incidencias y operador de la unidad). El compuesto recibe
   el rol (o una bandera `ocultarMonitorista`) para aplicarlo; `pantalla-mis-viajes`
@@ -144,7 +146,7 @@ tags: [harness, spec]
 
 ### Bitácora del viaje (solo lectura)
 
-- **R12** (pregunta 2): WHEN el detalle trae incidencias THE SYSTEM SHALL
+- **R12**: WHEN el detalle trae incidencias THE SYSTEM SHALL
   mostrar la bitácora del viaje en solo lectura (hoja, `BitacoraViaje`) con una
   fila por incidencia: hora, tipo, severidad, fecha, dirección y notas, marcada
   o agrupada por tramo. Son de solo lectura: sin «Registrar incidencia», sin
@@ -251,37 +253,34 @@ tags: [harness, spec]
   histórico real (visual-direction §7).
 - Notificaciones y campana: `migracion-notificaciones` (12).
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **¿El cliente ve lo mismo que monitoreo en el detalle, salvo el monitorista
-   asignado?** (R8) La API ya trae `operador_monitoreo` (GEO-0x) por tramo.
-   T4 de product dice que el cliente consulta «el estado y las horas reales de
-   cada tramo», pero no dice si ve al monitorista asignado ni las incidencias.
-   **Recomiendo que el cliente vea reales e incidencias de sus viajes (solo
-   lectura) y que el `operador_monitoreo` se oculte al cliente** (es reparto
-   interno del centro de monitoreo). Aplica al compuesto mediante el rol (o la
-   bandera `ocultarMonitorista`), que `pantalla-mis-viajes` usa con rol cliente.
-2. **¿La bitácora completa del viaje (hora · título · actor · nota, con quién
-   cambió qué) espera a la feature dueña de `bitacora_eventos`?** (R12–R14,
-   hueco H1) Esta feature crea la bitácora en solo lectura con las incidencias
-   que ya trae el detalle. El historial con actor y regla lo expone
-   `migracion-escritura-monitoreo` y esta pantalla lo suma después sin moverse
-   nada. **Recomiendo esperar** (menos datos inventados y un solo dueño del
-   historial).
-3. **¿Qué datos GPS/ETA ve cada rol en esta pantalla?** (R7, huecos H2–H3) La
-   captura muestra Cita, ETA actual con `+55 min`, velocidad, último GPS y
-   restante, pero la API de lectura no da velocidad, restante ni ETA calculada
-   (solo `gps_estado` y `gps_timestamp` por tramo), y eso llega con
-   `mapa-en-vivo`. **Recomiendo mostrar en esta feature solo la cita
-   programada, el último reporte con su antigüedad («hace 42 min», en neutro)
-   o «Sin GPS», y nada de velocidad, restante ni ETA calculada** (ni a
-   monitoreo ni al cliente) hasta que el proveedor GPS dé posiciones.
-4. **¿La URL del detalle de monitoreo usa el `id` interno?** (R6) El folio no es
-   único (ver pregunta 1 de `migracion-lectura-viajes`, ya aprobada: el detalle
-   va por `id`). El título muestra solo el folio. **Recomiendo
-   `/viajes/$viajeId` en monitoreo**; el cliente lo ve embebido en
-   `/mis-viajes?viaje=<id>` (`pantalla-mis-viajes`), sin ruta aparte.
+1. **Decidido el 2026-12-16** (recomendación aceptada): el cliente ve lo mismo que
+   monitoreo en el detalle, salvo el monitorista asignado (R8). El cliente ve
+   reales e incidencias de sus viajes (solo lectura) y el `operador_monitoreo`
+   (GEO-0x) se oculta al cliente (es reparto interno del centro de monitoreo).
+   Aplica al compuesto mediante el rol (o la bandera `ocultarMonitorista`), que
+   `pantalla-mis-viajes` usa con rol cliente. Coincide con `docs/product.md` §6
+   «Qué ve el cliente».
+2. **Decidido el 2026-12-16** (recomendación aceptada): la bitácora completa del
+   viaje (hora · título · actor · nota, con quién cambió qué) espera a la feature
+   dueña de `bitacora_eventos` (R12–R14, hueco H1). Esta feature crea la bitácora
+   en solo lectura con las incidencias que ya trae el detalle; `migracion-escritura-monitoreo`
+   expone el historial con actor y regla y esta pantalla lo suma después sin
+   moverse nada.
+3. **Decidido el 2026-12-16** (recomendación aceptada): en esta pantalla se muestra
+   solo la cita programada, el último reporte con su antigüedad («hace 42 min»,
+   en neutro) o «Sin GPS», y nada de velocidad, restante ni ETA calculada (ni a
+   monitoreo ni al cliente) (R7, huecos H2–H3). La API no da velocidad, restante
+   ni ETA calculada (solo `gps_estado` y `gps_timestamp` por tramo); las
+   posiciones llegan con `mapa-en-vivo`, y el proveedor GPS es un **dato
+   pendiente antes del despliegue** de esa feature, que no bloquea esta pantalla.
+4. **Decidido el 2026-12-16** (recomendación aceptada): la URL del detalle de
+   monitoreo usa el `id` interno (R6): `/viajes/$viajeId` en monitoreo, con el
+   título solo en folio; el cliente lo ve embebido en
+   `/mis-viajes?viaje=<id>` (`pantalla-mis-viajes`), sin ruta aparte. El folio no
+   es único; la búsqueda por folio queda en el listado (`q`).
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

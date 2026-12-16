@@ -1,6 +1,6 @@
 ---
 feature: "pantalla-inicio"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -95,7 +95,7 @@ mientras esas features no existen, sin datos de mentira.
   - «Completados» con `estado=completado`;
   - «Con retraso» con `con_retraso=true`;
   - «Incidencias» con `con_incidencias=true`.
-- **R6**: (supuesto) WHILE el Inicio elige el viaje destacado THE SYSTEM SHALL pedir `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&con_retraso=true&orden=salida_asc&limite=1&con_tramos=true` y, si trae un viaje, destacarlo; si viene vacío, pedir `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&solo_activos=true&orden=salida_asc&limite=1&con_tramos=true` y destacar el primero; si también viene vacío, no mostrar tarjeta sino el vacío de R12. La regla usa solo filtros y orden de la API aprobada; el supuesto es que `salida_asc` con `con_retraso=true` es el viaje más urgente (si monitoreo define otra urgencia, se corrige este requisito antes de implementar).
+- **R6**: WHILE el Inicio elige el viaje destacado THE SYSTEM SHALL pedir `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&con_retraso=true&orden=salida_asc&limite=1&con_tramos=true` y, si trae un viaje, destacarlo; si viene vacío, pedir `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&solo_activos=true&orden=salida_asc&limite=1&con_tramos=true` y destacar el primero; si también viene vacío, no mostrar tarjeta sino el vacío de R12. Es la urgencia más simple con la API actual: el primer con retraso en `salida_asc`, y si no el primer activo en `salida_asc`; usa solo filtros y orden de la API aprobada.
 
 ### Tarjeta de viaje destacado (sin ETA ni mapa)
 
@@ -143,16 +143,16 @@ mientras esas features no existen, sin datos de mentira.
 - Cambiar la API de lectura: los huecos de [[design]] se proponen a otra feature, no se resuelven aquí.
 - Las piezas de `progress/pantallas-componentes.md` asignadas a otras pantallas (`Filtros`, `Tabla` y `ColaViajes` de la 8; `Segmentado`, «Programado vs. real» y bitácora de la 9): se reusan, no se crean aquí.
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **¿Cinco KPIs sin «En riesgo» hasta que exista el motor?** (R4) El prototipo trae seis; «En riesgo» lo calcula el motor (feature 18) y la API no lo da. **Recomiendo cinco KPIs** (activos, en ruta, completados, con retraso, incidencias) y agregar «En riesgo» con `motor-reglas`, sin tarjeta deshabilitada ni número inventado.
-2. **¿El destacado es el primer con retraso y si no el primer activo?** (R6) Es la urgencia más simple con la API actual. **Recomiendo esa regla** (`con_retraso=true` en `salida_asc`, si no `solo_activos=true` en `salida_asc`).
-3. **¿La tarjeta muestra Cita sin ETA y oculta velocidad y restantes?** (R7) La ETA, la velocidad y los km los da el mapa (features 20); la distancia además está fuera de alcance en `product.md` §9 y el «Desvío sugerido» también. **Recomiendo Cita + chip + operador + último GPS, sin ETA, sin «+55 min», sin velocidad, sin restantes y sin desvío**, con el hueco H3 propuesto a `mapa-en-vivo`.
-4. **¿El panel dice «Resumen de hoy» con conteos reales y avisa que las propuestas llegan con el motor?** (R9) La alternativa es ocultarlo hasta la feature 18. **Recomiendo mostrarlo** (conteos + aviso + «Abrir despacho»): el Inicio no queda con un hueco lila vacío y no inventa causas.
-5. **¿El nivel bajo es solo el cronograma hasta que exista el mapa?** (R10, R11) La alternativa es una tarjeta «Próximamente: mapa». **Recomiendo solo el cronograma a ancho completo**, sin promesas de mapa en la pantalla.
-6. **¿Los KPIs y el cronograma navegan a `/despacho` con los filtros de R5?** (R5, R10) La lista paginada vive en `pantalla-despacho` y `visual-direction` dice que cada KPI filtra Viajes. **Recomiendo `/despacho?desde=<hoy>&hasta=<hoy>&…`** (y «Abrir despacho» sin filtros para el cronograma).
-7. **¿El saludo usa el nombre de la sesión?** (R2) El prototipo dice «Buenos días, Andrea». **Recomiendo «Buenos días/tardes/noches, <nombre>»** con el nombre de `GET /api/v2/auth/yo` y la fecha en `America/Mexico_City`.
+1. **Decidido el 2026-12-16** (recomendación aceptada): cinco KPIs sin «En riesgo» hasta que exista el motor (R4). El prototipo trae seis; «En riesgo» lo calcula el motor (feature 18) y la API no lo da. Cinco KPIs (activos, en ruta, completados, con retraso, incidencias) y «En riesgo» se agrega con `motor-reglas`, sin tarjeta deshabilitada ni número inventado.
+2. **Decidido el 2026-12-16** (recomendación aceptada): el destacado es el primer con retraso y si no el primer activo (R6). Es la urgencia más simple con la API actual (`con_retraso=true` en `salida_asc`, si no `solo_activos=true` en `salida_asc`).
+3. **Decidido el 2026-12-16** (recomendación aceptada): la tarjeta muestra Cita sin ETA y oculta velocidad y restantes (R7). La ETA, la velocidad y los km los da el mapa (features 20); la distancia además está fuera de alcance en `product.md` §9 y el «Desvío sugerido» también. Cita + chip + operador + último GPS, sin ETA, sin «+55 min», sin velocidad, sin restantes y sin desvío, con el hueco H3 propuesto a `mapa-en-vivo`.
+4. **Decidido el 2026-12-16** (recomendación aceptada): el panel dice «Resumen de hoy» con conteos reales y avisa que las propuestas llegan con el motor (R9). Se muestra con conteos + aviso + «Abrir despacho»: el Inicio no queda con un hueco lila vacío y no inventa causas.
+5. **Decidido el 2026-12-16** (recomendación aceptada): el nivel bajo es solo el cronograma hasta que exista el mapa (R10, R11), a ancho completo, sin promesas de mapa en la pantalla.
+6. **Decidido el 2026-12-16** (recomendación aceptada): los KPIs y el cronograma navegan a `/despacho` con los filtros de R5 (R5, R10). `/despacho?desde=<hoy>&hasta=<hoy>&…` (y «Abrir despacho» sin filtros para el cronograma).
+7. **Decidido el 2026-12-16** (recomendación aceptada): el saludo usa el nombre de la sesión (R2), «Buenos días/tardes/noches, <nombre>» con el nombre de `GET /api/v2/auth/yo` y la fecha en `America/Mexico_City`.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

@@ -39,3 +39,7 @@
 - **Espacio reservado para «Compartir seguimiento» (`R8`, `design.md`):** se reservó el lugar en la tarjeta de resumen del viaje para que `enlace-publico-seguimiento` (19) coloque el botón, igual que en `pantalla-detalle-viaje` (9).
 - **Estados GPS y umbral de «Sin GPS» (`R10`):** «Sin GPS» y «En patio» se consumen directamente desde `estados.ts` (`pantalla-inicio`, 7) usando el parámetro de umbral que fija `mapa-en-vivo` (20), sin definir un umbral propio.
 - **Tramo activo (`Términos`):** se referenció la definición única de `web/src/lib/dominio/viajes.ts` (`progress/pantallas-componentes.md`).
+
+## Decisiones (2026-12-16)
+
+- **N3, N4 (`docs/product.md` §6) y Técnica (`R3`, `R10`, `R11`):** se cerraron las 3 preguntas: mismos textos de estado que monitoreo, incidencias en solo lectura (tipo, severidad, fecha y estado, sin notas internas), y miga con el nombre del cliente o «PORTAL DEL CLIENTE» si tiene varios. Se eliminaron las marcas `(pregunta N)`.
