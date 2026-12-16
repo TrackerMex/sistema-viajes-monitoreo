@@ -1,6 +1,7 @@
 //! DOMAIN: reglas de negocio puras (roles, estados, horarios, motor de
 //! reglas). Sin `sqlx`, `axum` ni `tokio`: se prueban sin base de datos.
 
+pub mod administracion;
 pub mod ciclo;
 pub mod estados;
 pub mod fechas;

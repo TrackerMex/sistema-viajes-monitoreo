@@ -64,6 +64,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             "servicio",
             "ajeno",
             "solicitudes",
+            "administracion",
         ]
         .into_iter()
         .fold(sql.to_owned(), |texto, rol| {
@@ -114,7 +115,67 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             .await
             .unwrap()
     );
+    // Lo mismo para las operaciones de administración (R18 de la 14).
+    let permisos = propio(
+        "SELECT pg_has_role('tracker_owner','tracker_administracion','SET')
+            OR pg_has_role('tracker_owner','tracker_administracion','USAGE')
+            OR has_schema_privilege('tracker_administracion','public','CREATE')
+            OR (SELECT count(*) FROM pg_proc WHERE proowner='tracker_administracion'::regrole AND prosecdef)<>8",
+    );
+    assert!(
+        !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap()
+    );
+    // Con un dueño que no es superusuario, sus permisos bastan y no sobran.
+    let mut ensayo = tx.begin().await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(propio(
+        "INSERT INTO usuarios (id, email, password_hash, nombre, role)
+              VALUES (1, 'admin@example.com', 'x', 'Admin', 'admin');
+         INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por)
+              VALUES (1, 'admin', 'admin', 'prueba');
+         UPDATE capacidad_escritura SET encendida = true, cambiada_at = now(), cambiada_por = 'prueba';
+         SELECT setval(pg_get_serial_sequence('usuarios', 'id'), 10);
+         SET LOCAL ROLE tracker_app;
+         SET LOCAL tracker.usuario_id = '1';
+         SELECT tracker_admin_crear_usuario('Nueva', 'nueva@example.com', 'cliente_lector',
+                    ARRAY[tracker_admin_crear_cliente('Uno', gen_random_uuid())], gen_random_uuid());
+         SELECT tracker_admin_editar_usuario(id, version, 'Otra', 'cliente_editor', gen_random_uuid()),
+                tracker_admin_editar_cliente((clientes->0->>'id')::bigint,
+                    (SELECT tracker_version_cliente(c) FROM clientes c), 'Dos', NULL, gen_random_uuid())
+           FROM tracker_admin_usuarios() WHERE correo = 'nueva@example.com';
+         SELECT tracker_admin_activar_usuario(id, version, false, gen_random_uuid())
+           FROM tracker_admin_usuarios() WHERE correo = 'nueva@example.com';
+         SELECT tracker_admin_asignar_clientes(id, version, '{}', gen_random_uuid())
+           FROM tracker_admin_usuarios() WHERE correo = 'nueva@example.com';",
+    )))
+    .execute(&mut *ensayo)
+    .await
+    .unwrap();
+    let acciones: Vec<String> =
+        sqlx::query_scalar("SELECT accion FROM bitacora_eventos ORDER BY id")
+            .fetch_all(&mut *ensayo)
+            .await
+            .unwrap();
+    assert_eq!(
+        acciones,
+        [
+            "cliente_creado",
+            "usuario_creado",
+            "rol_cambiado",
+            "usuario_renombrado",
+            "cliente_renombrado",
+            "usuario_desactivado",
+            "clientes_asignados",
+        ]
+    );
+    ensayo.rollback().await.unwrap();
     for (cambio, script) in [
+        (
+            "GRANT tracker_administracion TO tracker_owner WITH SET TRUE, INHERIT FALSE",
+            &arranque,
+        ),
         (
             "GRANT tracker_solicitudes TO tracker_owner WITH SET TRUE, INHERIT FALSE",
             &arranque,
@@ -301,6 +362,9 @@ async fn comprobar_rutas(pool: PgPool, limitada: PgPool) {
         "origen-destino",
         "openapi.json",
         "fase",
+        "admin/resumen",
+        "admin/clientes",
+        "admin/usuarios",
     ] {
         let ruta = format!("/api/v2/{recurso}");
         assert_eq!(

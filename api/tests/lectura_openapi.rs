@@ -42,6 +42,9 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "/api/v2/seguimiento",
         "/api/v2/origen-destino",
         "/api/v2/incidencias",
+        "/api/v2/admin/resumen",
+        "/api/v2/admin/clientes",
+        "/api/v2/admin/usuarios",
         "/api/v2/openapi.json",
     ] {
         let operacion = &rutas[ruta]["get"];
@@ -186,5 +189,89 @@ fn r44_monitoreo_publica_cada_mutacion_con_cabeceras_cuerpo_y_errores() {
         ] {
             assert!(op["responses"][code].is_object(), "{path} {code}");
         }
+    }
+}
+
+/// migracion-administracion, R15: cada alta lleva su clave y cada cambio su
+/// versión, nunca las dos, con los errores que puede dar.
+#[test]
+fn r15_administracion_publica_cada_mutacion_con_su_cabecera_y_sus_errores() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    for (ruta, metodo, cabecera, ajena, propios) in [
+        (
+            "clientes",
+            "post",
+            "Idempotency-Key",
+            "If-Match",
+            &["201"][..],
+        ),
+        ("usuarios", "post", "Idempotency-Key", "If-Match", &["201"]),
+        (
+            "cliente-usuario",
+            "post",
+            "Idempotency-Key",
+            "If-Match",
+            &["201"],
+        ),
+        (
+            "clientes/{id}",
+            "patch",
+            "If-Match",
+            "Idempotency-Key",
+            &["200", "404", "412", "428"],
+        ),
+        (
+            "usuarios/{id}",
+            "patch",
+            "If-Match",
+            "Idempotency-Key",
+            &["200", "404", "412", "428"],
+        ),
+        (
+            "usuarios/{id}/clientes",
+            "put",
+            "If-Match",
+            "Idempotency-Key",
+            &["200", "404", "412", "428"],
+        ),
+    ] {
+        let path = format!("/api/v2/admin/{ruta}");
+        let op = &contrato["paths"][&path][metodo];
+        assert!(
+            op["requestBody"]["content"]["application/json"]["schema"].is_object(),
+            "{path}"
+        );
+        let parametros = op["parameters"].as_array().unwrap();
+        assert!(
+            parametros
+                .iter()
+                .any(|p| p["name"] == cabecera && p["in"] == "header" && p["required"] == true),
+            "{path} {cabecera}"
+        );
+        assert!(
+            !parametros.iter().any(|p| p["name"] == ajena),
+            "{path} {ajena}"
+        );
+        for code in ["400", "401", "403", "409", "413", "415", "500", "503"]
+            .iter()
+            .chain(propios)
+        {
+            assert!(op["responses"][code].is_object(), "{path} {code}");
+        }
+    }
+    let codigos = contrato["components"]["schemas"]["CodigoDeError"]["enum"]
+        .as_array()
+        .unwrap();
+    for codigo in [
+        "version_requerida",
+        "ficha_actualizada",
+        "cliente_ya_existe",
+        "correo_ya_registrado",
+        "cliente_inactivo",
+        "sin_cliente_activo",
+        "reservado_al_operador",
+        "ultimo_admin",
+    ] {
+        assert!(codigos.contains(&json!(codigo)), "{codigo}");
     }
 }

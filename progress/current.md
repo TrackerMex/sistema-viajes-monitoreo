@@ -5,14 +5,7 @@
 
 ---
 
-## Plantilla (sesión sin iniciar)
-
-```
-feature: —
-inicio: —
-agentes lanzados: —
-estado: sin sesión activa
-```
+Sin sesión activa.
 
 ---
 

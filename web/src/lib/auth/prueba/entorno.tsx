@@ -2,7 +2,7 @@
 // aplicación con un router en memoria y la limpieza entre pruebas.
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { crearRouter } from "../../../router";
@@ -68,6 +68,12 @@ export function montar(ruta: string, clavePublicable = "clave-publicable-de-prue
  * monta en el mismo paso, como cuando ya está en memoria.
  */
 export function usarEntornoDePrueba() {
+  // La primera prueba de cada archivo paga la carga inicial de la aplicación
+  // (Clerk, sesión y consultas del marco); con la máquina ocupada eso pasa del
+  // segundo por defecto de waitFor/findBy y la prueba falla en «cargando» sin
+  // que la pantalla esté rota. Se sube a 4 s, por debajo del límite de 5 s por
+  // prueba de Vitest: un cuelgue real sigue fallando a tiempo, con su mensaje.
+  configure({ asyncUtilTimeout: 4000 });
   beforeAll(() => cargarClerk());
   beforeEach(() => {
     falso.reiniciar();

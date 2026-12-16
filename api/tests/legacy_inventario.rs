@@ -1336,11 +1336,15 @@ fn secretos(texto: &str, de_compose: &[String]) -> Vec<(usize, &'static str)> {
     encontrados
 }
 
-/// Archivos que R14 revisa: el inventario, `casos.json` y las fotografías.
+/// Archivos que R14 revisa: el inventario, `casos.json` y las fotografías, de
+/// lecturas y de escrituras (las de `src/admin/` tocan la tabla `usuarios`).
 fn archivos_r14() -> Vec<std::path::PathBuf> {
     let raiz = inventario::raiz();
     let mut archivos = vec![raiz.join(inventario::RUTA)];
-    let mut pendientes = vec![raiz.join("api/tests/fixtures/paridad")];
+    let mut pendientes = vec![
+        raiz.join("api/tests/fixtures/paridad"),
+        raiz.join("api/tests/fixtures/escrituras"),
+    ];
     while let Some(carpeta) = pendientes.pop() {
         let Ok(entradas) = std::fs::read_dir(&carpeta) else {
             continue;

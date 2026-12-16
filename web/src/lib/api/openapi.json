@@ -9,6 +9,1067 @@
     "version": "2"
   },
   "paths": {
+    "/api/v2/admin/cliente-usuario": {
+      "post": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Da de alta juntos un cliente (nuevo o elegido) y una cuenta con rol cliente.",
+        "operationId": "admin_crear_cliente_usuario",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteYUsuarioNuevos"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Los dos ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaClienteUsuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cliente_ya_existe`, `cliente_inactivo`, `correo_ya_registrado`, `reservado_al_operador` o `conflicto`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/clientes": {
+      "get": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Catálogo completo de clientes, también los inactivos, por nombre.",
+        "operationId": "admin_clientes",
+        "responses": {
+          "200": {
+            "description": "Clientes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaClientesAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Da de alta un cliente activo con un slug único.",
+        "operationId": "admin_crear_cliente",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Cliente creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cliente_ya_existe` o `conflicto`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/clientes/{id}": {
+      "patch": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Cambia el nombre o el estado de un cliente. El slug no cambia.",
+        "operationId": "admin_editar_cliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la ficha entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeCliente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cliente vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin cliente con ese id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cliente_ya_existe`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`ficha_actualizada`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "`version_requerida`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/resumen": {
+      "get": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Totales y altas recientes de clientes y usuarios.",
+        "operationId": "admin_resumen",
+        "responses": {
+          "200": {
+            "description": "Totales y recientes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/usuarios": {
+      "get": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Catálogo completo de cuentas, también las inactivas, con la más nueva primero.",
+        "operationId": "admin_usuarios",
+        "responses": {
+          "200": {
+            "description": "Cuentas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaCuentasAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Da de alta una cuenta pendiente de vincularse a Clerk.",
+        "operationId": "admin_crear_usuario",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CuentaNueva"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Cuenta creada, sin acceso hasta vincularse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuentaAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`correo_ya_registrado`, `cliente_inactivo`, `sin_cliente_activo`, `reservado_al_operador` o `conflicto`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/usuarios/{id}": {
+      "patch": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Cambia el nombre y/o el rol de una cuenta, o la activa y desactiva.",
+        "operationId": "admin_editar_usuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la ficha entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeCuenta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cuenta vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuentaAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin cuenta con ese id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`reservado_al_operador`, `ultimo_admin`, `sin_cliente_activo` o `conflicto`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`ficha_actualizada`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "`version_requerida`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/usuarios/{id}/clientes": {
+      "put": {
+        "tags": [
+          "administracion"
+        ],
+        "summary": "Reemplaza el conjunto de clientes asignados de una cuenta.",
+        "operationId": "admin_asignar_clientes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la ficha entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AsignacionDeClientes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cuenta con sus clientes vigentes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuentaAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin cuenta con ese id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cliente_inactivo`, `sin_cliente_activo` o `reservado_al_operador`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`ficha_actualizada`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "`version_requerida`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/auth/yo": {
       "get": {
         "tags": [
@@ -3923,6 +4984,24 @@
   },
   "components": {
     "schemas": {
+      "AltaClienteUsuario": {
+        "type": "object",
+        "description": "Los dos ids del alta combinada (R10).",
+        "required": [
+          "cliente_id",
+          "usuario_id"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuario_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AnulacionIncidencia": {
         "type": "object",
         "required": [
@@ -3946,6 +5025,23 @@
               "null"
             ],
             "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "AsignacionDeClientes": {
+        "type": "object",
+        "required": [
+          "cliente_ids"
+        ],
+        "properties": {
+          "cliente_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "El conjunto completo: lo que no está se retira."
           }
         },
         "additionalProperties": false
@@ -4001,6 +5097,39 @@
           }
         }
       },
+      "CambioDeCliente": {
+        "type": "object",
+        "description": "Exactamente uno de los dos campos.",
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "CambioDeCuenta": {
+        "type": "object",
+        "description": "`nombre` y/o `rol`, o solo `activo`.",
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolAsignable"
+          }
+        },
+        "additionalProperties": false
+      },
       "CapturaReal": {
         "type": "object",
         "properties": {
@@ -4049,6 +5178,73 @@
         },
         "additionalProperties": false
       },
+      "ClienteAdmin": {
+        "type": "object",
+        "description": "Un cliente del catálogo, activo o no (R2).",
+        "required": [
+          "id",
+          "nombre",
+          "slug",
+          "activo",
+          "created_at",
+          "unidades_activas",
+          "usuarios_asignados",
+          "version"
+        ],
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "unidades_activas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuarios_asignados": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Usuarios con este cliente asignado, también los inactivos."
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión opaca de la ficha para `If-Match`."
+          }
+        }
+      },
+      "ClienteAsignado": {
+        "type": "object",
+        "description": "Un cliente asignado a una cuenta, activo o no (R3).",
+        "required": [
+          "id",
+          "nombre",
+          "activo"
+        ],
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
       "ClienteDeSesion": {
         "type": "object",
         "required": [
@@ -4065,6 +5261,80 @@
           }
         }
       },
+      "ClienteNuevo": {
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClienteReciente": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "activo",
+          "created_at"
+        ],
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "ClienteYUsuarioNuevos": {
+        "type": "object",
+        "description": "Exactamente uno de `cliente_id` (activo) o `cliente_nombre` (nuevo).",
+        "required": [
+          "nombre",
+          "correo",
+          "rol"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "cliente_nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "correo": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolDeCliente"
+          }
+        },
+        "additionalProperties": false
+      },
       "CodigoDeError": {
         "type": "string",
         "description": "`code` estable de un error (docs/conventions.md, «Manejo de errores»).",
@@ -4078,6 +5348,14 @@
           "metodo_no_permitido",
           "solo_lectura",
           "conflicto",
+          "version_requerida",
+          "ficha_actualizada",
+          "cliente_ya_existe",
+          "correo_ya_registrado",
+          "cliente_inactivo",
+          "sin_cliente_activo",
+          "reservado_al_operador",
+          "ultimo_admin",
           "cuerpo_demasiado_grande",
           "tipo_no_admitido",
           "autenticacion_no_disponible",
@@ -4124,6 +5402,161 @@
           }
         },
         "additionalProperties": false
+      },
+      "CuentaAdmin": {
+        "type": "object",
+        "description": "Una cuenta del catálogo, activa o no (R3).",
+        "required": [
+          "id",
+          "nombre",
+          "correo",
+          "activo",
+          "created_at",
+          "rol",
+          "origen",
+          "motivo",
+          "vinculado",
+          "clientes",
+          "version"
+        ],
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "clientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteAsignado"
+            },
+            "description": "Por nombre, con los inactivos que conserva como historial."
+          },
+          "correo": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MotivoDeRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "origen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrigenDeRol"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rol": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RolEfectivo",
+                "description": "Rol efectivo: `null` si la cuenta está inactiva o pendiente de revisión."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión opaca de la ficha para `If-Match`."
+          },
+          "vinculado": {
+            "type": "boolean",
+            "description": "Si tiene vínculo con Clerk. Sin él, la cuenta no puede entrar."
+          }
+        }
+      },
+      "CuentaNueva": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "correo",
+          "rol",
+          "cliente_ids"
+        ],
+        "properties": {
+          "cliente_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Al menos un cliente activo para un rol cliente; vacío para `monitorista`."
+          },
+          "correo": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 190
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolAsignable"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CuentaReciente": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "correo",
+          "rol",
+          "activo",
+          "created_at"
+        ],
+        "properties": {
+          "activo": {
+            "type": "boolean"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "rol": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RolEfectivo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "DecisionEdicion": {
         "type": "object",
@@ -4994,6 +6427,44 @@
           }
         }
       },
+      "ListaClientesAdmin": {
+        "type": "object",
+        "required": [
+          "clientes",
+          "escritura_nativa"
+        ],
+        "properties": {
+          "clientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteAdmin"
+            }
+          },
+          "escritura_nativa": {
+            "type": "boolean",
+            "description": "Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`)."
+          }
+        }
+      },
+      "ListaCuentasAdmin": {
+        "type": "object",
+        "required": [
+          "usuarios",
+          "escritura_nativa"
+        ],
+        "properties": {
+          "escritura_nativa": {
+            "type": "boolean",
+            "description": "Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`)."
+          },
+          "usuarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuentaAdmin"
+            }
+          }
+        }
+      },
       "ListaIncidencias": {
         "type": "object",
         "required": [
@@ -5187,6 +6658,16 @@
           }
         }
       },
+      "MotivoDeRevision": {
+        "type": "string",
+        "description": "Por qué una cuenta activa no tiene rol efectivo.",
+        "enum": [
+          "admin_legacy",
+          "editor_legacy",
+          "lector_sin_clientes",
+          "rol_legacy_cambio"
+        ]
+      },
       "MotivoPapelera": {
         "type": "object",
         "required": [
@@ -5224,6 +6705,14 @@
           "salida_desc",
           "estado",
           "incidencias"
+        ]
+      },
+      "OrigenDeRol": {
+        "type": "string",
+        "description": "De dónde sale el rol efectivo de una cuenta.",
+        "enum": [
+          "decision",
+          "automatico"
         ]
       },
       "OrigenDestino": {
@@ -5511,6 +7000,56 @@
           }
         }
       },
+      "ResumenAdmin": {
+        "type": "object",
+        "description": "Totales y altas recientes (R4).",
+        "required": [
+          "clientes_activos",
+          "usuarios_activos",
+          "unidades_activas",
+          "despachos_hoy",
+          "clientes_recientes",
+          "usuarios_recientes",
+          "escritura_nativa"
+        ],
+        "properties": {
+          "clientes_activos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clientes_recientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteReciente"
+            },
+            "description": "Hasta cinco, también inactivos."
+          },
+          "despachos_hoy": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Despachos programados para hoy en Ciudad de México, con la papelera."
+          },
+          "escritura_nativa": {
+            "type": "boolean",
+            "description": "Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`)."
+          },
+          "unidades_activas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuarios_activos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuarios_recientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuentaReciente"
+            },
+            "description": "Hasta cinco, también inactivos."
+          }
+        }
+      },
       "ResumenDeViajes": {
         "type": "object",
         "description": "Conteos sobre todos los viajes que cumplen los filtros (R11).",
@@ -5614,6 +7153,23 @@
             "type": "string"
           }
         }
+      },
+      "RolAsignable": {
+        "type": "string",
+        "description": "Roles que concede la web. `admin` queda en el canal de operador.",
+        "enum": [
+          "monitorista",
+          "cliente_editor",
+          "cliente_lector"
+        ]
+      },
+      "RolDeCliente": {
+        "type": "string",
+        "description": "Roles del alta combinada de cliente y usuario.",
+        "enum": [
+          "cliente_editor",
+          "cliente_lector"
+        ]
       },
       "RolEfectivo": {
         "type": "string",
