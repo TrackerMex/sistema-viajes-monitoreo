@@ -11,7 +11,18 @@ import {
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-export const RUTAS_DE_PRUEBA = ["/", "/inicio", "/viajes", "/mis-viajes", "/incidencias"];
+export const RUTAS_DE_PRUEBA = [
+  "/",
+  "/inicio",
+  "/despacho",
+  "/seguimiento",
+  "/viajes",
+  "/incidencias",
+  "/bitacora",
+  "/kpis",
+  "/informes",
+  "/mis-viajes",
+];
 
 export async function montarConRouter(contenido: () => ReactNode, inicial = "/") {
   const raiz = createRootRoute({
