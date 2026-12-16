@@ -15,6 +15,12 @@ Docker está reservado para la 11. Revisión independiente pendiente.
 
 ---
 
+A las 11:26 quedaron entregadas las dos rutas. El listado cubre los estados
+vacío, error y carga. Se comprobaron los identificadores de otras páginas,
+el rechazo de fechas inexistentes y la distinción entre señal y validación
+manual. Los tres componentes tienen 19 pruebas y las rutas 37 pruebas.
+Se ejecutan Chromium y la suite del proyecto sobre la entrega.
+
 ## Plantilla (sesión sin iniciar)
 
 ```
