@@ -52,7 +52,7 @@ tags: [harness, spec]
   - `POST /api/v2/notificaciones/planificaciones/marcar-leida` → cuerpo `{ "id": i64 }`.
   - `POST /api/v2/notificaciones/planificaciones/marcar-leidas` → cuerpo `{ "ids": Vec<i64> }`.
   - `POST /api/v2/notificaciones/planificaciones/marcar-todas` → cuerpo vacío o `{}`.
-- **`AppError`:** suma `AppError::Invalido` (400 `invalido`) y `AppError::SoloLectura` (503 `solo_lectura`).
+- **`AppError`:** usa `Invalido` (400 `datos_invalidos`) y `SoloLecturaNotificaciones` (503 `solo_lectura` con el mensaje de R9), que ya existen en `api/src/error.rs`. No agrega variantes (enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16).
 - **Formato de fecha:** `registrado_at` en `America/Mexico_City` (`-06:00`); `lote_fecha`, `fecha_viaje_desde` y `fecha_viaje_hasta` como `YYYY-MM-DD`.
 
 ### 5. Migración SQL para RLS de `notificacion_lecturas` (R11)
@@ -93,10 +93,11 @@ tags: [harness, spec]
   - `api/tests/notificaciones_planificaciones.rs` — R1–R11 (detección, concurrencia, no doble conteo, pureza del GET, convivencia `solo_lectura`, ventana 14 días, límite 30, reapertura, roles, RLS).
   - `api/tests/notificaciones_paridad.rs` — R12 (paridad contra fixtures PHP con `FECHA_ANCLA`).
 - **Web (`web/src/`):**
-  - `web/src/lib/notificaciones/api.ts`, `useNotificaciones.ts`, `CampanaNotificaciones.tsx`, `CampanaNotificaciones.test.tsx` (R13–R16).
+  - `web/src/lib/api/notificaciones.ts` (consulta, marcado y sondeo) y `web/src/lib/ui/CampanaNotificaciones.tsx` con sus pruebas (R13–R16). `sistema-de-diseno` ya existe, así que los componentes van en `web/src/lib/ui/` con su acabado definitivo (enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16).
+  - `web/src/lib/ui/MarcoApp.tsx`: un espacio para la campana en la barra superior. `Confirmaciones` pasa a envolver también al marco para que la campana pueda mostrar avisos.
   - `web/src/lib/auth/marco.tsx` y `web/src/routes/_monitoreo.tsx` (R13).
 - **Configuración y documentación:**
-  - `docs/conventions.md` (códigos `invalido` y `solo_lectura`) y `docs/security.md` (entradas nuevas).
+  - `docs/api-v2.md` (rutas nuevas) y `docs/security.md` (entradas nuevas).
 
 ## Alternativas descartadas
 

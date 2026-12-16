@@ -202,7 +202,7 @@
   {
     "id": 12,
     "name": "migracion-notificaciones",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P2",
     "description": "Notificaciones de «planificación registrada» de la rama feat/paginacion-notificaciones (lotes por cliente, usuario y día; leídas por usuario).",
     "acceptance_criteria": [

@@ -5,6 +5,23 @@
 
 ---
 
+## Sesión en curso
+
+```
+feature: migracion-notificaciones
+id: 12
+inicio: 2026-12-16 14:25 (America/Mexico_City)
+plan:
+  - contrato de la API primero, para que la web avance a la vez
+  - API, web y pruebas por partes (progress/migracion-notificaciones/)
+  - integración, ./init.sh completo y revisión independiente
+estado: in_progress
+bloqueos: ninguno
+spec_author: done
+implementer: en curso: codex (API) y antigravity (web)
+reviewer: pendiente
+```
+
 ## Plantilla (sesión sin iniciar)
 
 ```
