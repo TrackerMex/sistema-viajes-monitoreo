@@ -58,7 +58,9 @@ export function TarjetaViajeDestacado({
             {viaje.folio} · Ver viaje
           </EnlaceBoton>
         ) : (
-          <span>{viaje.folio}</span>
+          <span className="min-w-0 text-cuerpo-chico font-medium wrap-anywhere">
+            <span>{viaje.folio}</span> · {viaje.economico} · {viaje.placas || "Sin placas"}
+          </span>
         )}
         <ChipEstado tono={estado.tono} icono={estado.icono}>
           {estado.texto}
