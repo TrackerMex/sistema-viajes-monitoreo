@@ -1,0 +1,497 @@
+// @vitest-environment happy-dom
+// pantalla-bitacora, R5–R13: navegación, validación de búsqueda, tabla de
+// eventos, filtros, paginación, estados, debounce de folio y escape de texto.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { components } from "../../lib/api/tipos";
+import type { ClienteApi } from "../../lib/auth/api";
+import { DESTINOS_DE_CLIENTE, destinosDeMonitoreo } from "../../lib/navegacion";
+import { BitacoraGeneral, type FiltrosBitacora } from "../../lib/ui/BitacoraGeneral";
+import { montarConRouter } from "../../lib/ui/prueba/router";
+import { Route as RouteBitacora, validarBusquedaBitacora } from "./bitacora";
+
+type PaginaBitacora = components["schemas"]["PaginaBitacora"];
+type FacetasBitacora = components["schemas"]["FacetasBitacora"];
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
+
+const FACETAS: FacetasBitacora = {
+  clientes: [
+    { id: 1, nombre: "Transportes del Norte" },
+    { id: 2, nombre: "Logística Bajío" },
+  ],
+  usuarios: [
+    { id: 7, nombre: "Ana Pérez" },
+    { id: 8, nombre: "Carlos Ruiz" },
+  ],
+  tipos: ["seguimiento", "cliente_creado", "nota_agregada"],
+};
+
+const RESPUESTA_BASE: PaginaBitacora = {
+  total: 2,
+  pagina: 1,
+  limite: 50,
+  facetas: FACETAS,
+  eventos: [
+    {
+      id: 101,
+      instante: "2026-12-16T12:30:00-06:00",
+      actor_id: 7,
+      actor_nombre: "Ana Pérez",
+      accion: "seguimiento",
+      entidad: "tramo",
+      entidad_id: 501,
+      cliente_id: 1,
+      cliente_nombre: "Transportes del Norte",
+      viaje_id: 42,
+      folio: "TN-48291",
+      tramo_numero: 2,
+      antes: { descarga_real: null },
+      despues: { descarga_real: "2026-12-16T12:30:00-06:00" },
+      motivo: null,
+      regla_proponente: "cita-en-riesgo",
+    },
+    {
+      id: 100,
+      instante: "2026-12-16T10:15:00-06:00",
+      actor_id: 8,
+      actor_nombre: "Carlos Ruiz",
+      accion: "cliente_creado",
+      entidad: "cliente",
+      entidad_id: 9,
+      cliente_id: 9,
+      cliente_nombre: "Carga Express",
+      viaje_id: null,
+      folio: null,
+      tramo_numero: null,
+      antes: null,
+      despues: { nombre: "Carga Express" },
+      motivo: "Alta de nuevo cliente",
+      regla_proponente: null,
+    },
+  ],
+};
+
+async function montar(
+  parcial: Partial<{
+    datos: PaginaBitacora | undefined;
+    cargando: boolean;
+    consultando: boolean;
+    error: Error | null;
+    filtros: FiltrosBitacora;
+    alCambiarFiltros: (s: FiltrosBitacora) => void;
+    alLimpiarFiltros: () => void;
+    alReintentar: () => void;
+  }> = {},
+) {
+  const alCambiarFiltros = parcial.alCambiarFiltros ?? vi.fn();
+  const alLimpiarFiltros = parcial.alLimpiarFiltros ?? vi.fn();
+  const alReintentar = parcial.alReintentar ?? vi.fn();
+  const resultado = await montarConRouter(
+    () => (
+      <BitacoraGeneral
+        datos={"datos" in parcial ? parcial.datos : RESPUESTA_BASE}
+        cargando={parcial.cargando ?? false}
+        consultando={parcial.consultando ?? false}
+        error={parcial.error ?? null}
+        filtros={parcial.filtros ?? {}}
+        alCambiarFiltros={alCambiarFiltros}
+        alLimpiarFiltros={alLimpiarFiltros}
+        alReintentar={alReintentar}
+      />
+    ),
+    "/bitacora",
+  );
+  return { resultado, alCambiarFiltros, alLimpiarFiltros, alReintentar };
+}
+
+describe("R5: navegación y validación de parámetros", () => {
+  it("R5: incluye Bitácora en destinos de monitoreo y nunca en clientes", () => {
+    const monitoreo = destinosDeMonitoreo(false, undefined).flat();
+    const admin = destinosDeMonitoreo(true, 3).flat();
+    const cliente = DESTINOS_DE_CLIENTE.flat();
+
+    expect(monitoreo.some((d) => d.a === "/bitacora" && d.nombre === "Bitácora")).toBe(true);
+    expect(admin.some((d) => d.a === "/bitacora" && d.nombre === "Bitácora")).toBe(true);
+    expect(cliente.some((d) => d.a === "/bitacora")).toBe(false);
+  });
+
+  it("R7: validarBusquedaBitacora conserva folios numéricos y ceros a la izquierda, y rechaza fechas imposibles", () => {
+    expect(
+      validarBusquedaBitacora({
+        desde: "2026-12-01",
+        hasta: "2026-12-16",
+        folio: "  TN-48291  ",
+        cliente: "12",
+        usuario: 7,
+        tipo: "seguimiento",
+        pagina: "2",
+      }),
+    ).toEqual({
+      desde: "2026-12-01",
+      hasta: "2026-12-16",
+      folio: "TN-48291",
+      cliente: 12,
+      usuario: 7,
+      tipo: "seguimiento",
+      pagina: 2,
+    });
+
+    // Folios numéricos (como los convierte TanStack Router) y con ceros a la izquierda
+    expect(validarBusquedaBitacora({ folio: 48291, tipo: 123 })).toEqual(
+      expect.objectContaining({ folio: 48291, tipo: 123 }),
+    );
+    expect(validarBusquedaBitacora({ folio: "00123" })).toEqual(
+      expect.objectContaining({ folio: "00123" }),
+    );
+
+    // Fechas imposibles como 2026-02-30 o 2026-04-31 se descartan, y página > 10000
+    expect(
+      validarBusquedaBitacora({
+        desde: "2026-02-30",
+        hasta: "2026-04-31",
+        folio: "   ",
+        cliente: "-5",
+        usuario: "abc",
+        pagina: 10001,
+      }),
+    ).toEqual({
+      desde: undefined,
+      hasta: undefined,
+      folio: undefined,
+      cliente: undefined,
+      usuario: undefined,
+      tipo: undefined,
+      pagina: undefined,
+    });
+  });
+});
+
+describe("R6–R9: tabla de BitácoraGeneral, filtros y paginación", () => {
+  it("R6 y R8: dibuja columnas de tabla, enlace a viaje y «—» en evento administrativo", async () => {
+    await montar();
+    const tabla = screen.getByRole("table", { name: "Tabla de eventos de bitácora" });
+    const encabezados = within(tabla)
+      .getAllByRole("columnheader")
+      .map((el) => el.textContent);
+    expect(encabezados).toEqual(["Hora", "Folio", "Cliente", "Evento", "Usuario", "Cambios"]);
+
+    const enlaceViaje = within(tabla).getByRole("link", { name: "TN-48291" });
+    expect(enlaceViaje.getAttribute("href")).toBe("/viajes/42");
+    expect(within(tabla).getByText("Transportes del Norte")).toBeTruthy();
+    expect(within(tabla).getByText(/Tramo 2/)).toBeTruthy();
+    expect(within(tabla).getByText("Regla: cita-en-riesgo")).toBeTruthy();
+    expect(within(tabla).getByText("Descarga real: — → 16/12/2026 12:30")).toBeTruthy();
+
+    expect(within(tabla).getByText("Cliente creado")).toBeTruthy();
+    expect(within(tabla).getByText("Carga Express")).toBeTruthy();
+    expect(within(tabla).getByText("Motivo: Alta de nuevo cliente")).toBeTruthy();
+    expect(within(tabla).getByText("—")).toBeTruthy();
+
+    expect(screen.queryByRole("button", { name: /Añadir nota/i })).toBeNull();
+    expect(screen.queryByText(/Nuevo viaje/i)).toBeNull();
+  });
+
+  it("R8 y R13: escapa HTML literalmente sin interpretarlo y parte textos largos", async () => {
+    await montar({
+      datos: {
+        ...RESPUESTA_BASE,
+        total: 1,
+        eventos: [
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            actor_nombre: "OperadorConNombreMuyLargoSinEspaciosParaProbarDesborde",
+            motivo: '<script>alert("xss")</script> texto largo',
+            despues: { texto: "<b>no html</b>" },
+            accion: "nota_agregada",
+          },
+        ],
+      },
+    });
+    expect(screen.getByText("1 evento")).toBeTruthy();
+    expect(
+      screen.getByText('<script>alert("xss")</script> texto largo', { exact: false }),
+    ).toBeTruthy();
+    expect(screen.getByText("<b>no html</b>")).toBeTruthy();
+    expect(document.querySelector("script")).toBeNull();
+  });
+
+  it("R7: filtros sincronizados y botón Limpiar filtros cuando hay filtro activo", async () => {
+    const { alCambiarFiltros, alLimpiarFiltros } = await montar({
+      filtros: { tipo: "seguimiento" },
+    });
+    const usuario = userEvent.setup();
+
+    await usuario.selectOptions(screen.getByLabelText("Cliente"), "2");
+    expect(alCambiarFiltros).toHaveBeenCalledWith(
+      expect.objectContaining({ cliente: 2, tipo: "seguimiento", pagina: undefined }),
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(alLimpiarFiltros).toHaveBeenCalledTimes(1);
+  });
+
+  it("R9: muestra conteo de eventos y paginación sincronizada", async () => {
+    const { alCambiarFiltros } = await montar({
+      datos: { ...RESPUESTA_BASE, total: 120, pagina: 2, limite: 50 },
+      filtros: { pagina: 2 },
+    });
+    expect(screen.getByText("120 eventos")).toBeTruthy();
+    expect(screen.getByText("Página 2 de 3")).toBeTruthy();
+
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Página anterior" }));
+    expect(alCambiarFiltros).toHaveBeenCalledWith(expect.objectContaining({ pagina: undefined }));
+
+    await usuario.click(screen.getByRole("button", { name: "Página siguiente" }));
+    expect(alCambiarFiltros).toHaveBeenCalledWith(expect.objectContaining({ pagina: 3 }));
+  });
+});
+
+describe("R10–R12: estados cargando, vacío, error y rango invertido", () => {
+  it("R10: muestra Esqueleto solo en la carga inicial sin datos", async () => {
+    await montar({ datos: undefined, cargando: true });
+    expect(screen.getByText("Cargando filtros de la bitácora")).toBeTruthy();
+    expect(screen.getByText("Cargando eventos de la bitácora")).toBeTruthy();
+  });
+
+  it("R11: muestra mensajes de vacío con y sin filtros activos", async () => {
+    await montar({
+      datos: { eventos: [], total: 0, pagina: 1, limite: 50, facetas: FACETAS },
+      filtros: {},
+    });
+    expect(screen.getByText("0 eventos")).toBeTruthy();
+    expect(screen.getByText("Aún no hay eventos registrados en la bitácora.")).toBeTruthy();
+
+    cleanup();
+    await montar({
+      datos: { eventos: [], total: 0, pagina: 1, limite: 50, facetas: FACETAS },
+      filtros: { folio: "NO-EXISTE" },
+    });
+    expect(screen.getByText("No hay eventos que coincidan con estos filtros.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Limpiar filtros" }).length).toBeGreaterThan(0);
+  });
+
+  it("R12: ante error conserva la barra de filtros visible y muestra Aviso en lugar de la tabla", async () => {
+    const { alReintentar } = await montar({
+      datos: undefined,
+      error: new Error("Fallo de red"),
+      filtros: { folio: "TN-48291" },
+    });
+    expect(screen.getByLabelText("Folio")).toBeTruthy();
+    expect(screen.getByLabelText("Desde")).toBeTruthy();
+
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toContain(
+      "No pudimos cargar la bitácora. Revisa tu conexión o vuelve a intentarlo.",
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(alReintentar).toHaveBeenCalledTimes(1);
+  });
+
+  it("R7: con rango de fechas invertido muestra error del campo y conserva la tabla anterior sin mostrar 0 eventos", async () => {
+    await montar({
+      datos: RESPUESTA_BASE,
+      filtros: { desde: "2026-12-20", hasta: "2026-12-10" },
+    });
+    expect(screen.getByText("La fecha hasta debe ser igual o posterior a desde.")).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Tabla de eventos de bitácora" })).toBeTruthy();
+    expect(screen.queryByText("0 eventos")).toBeNull();
+  });
+});
+
+describe("R7 y R10: ruta real /_monitoreo/bitacora conserva foco en Folio y espera 300 ms", () => {
+  it("mantiene el foco en Folio al escribir letra por letra y hace una sola consulta final", async () => {
+    const llamadas: Array<{ folio?: string | undefined }> = [];
+    const api = {
+      GET: vi.fn(
+        async (
+          _ruta: string,
+          opciones?: { params?: { query?: { folio?: string } } },
+        ): Promise<{ data: PaginaBitacora }> => {
+          const folio = opciones?.params?.query?.folio;
+          llamadas.push({ folio });
+          await new Promise((resolver) => setTimeout(resolver, 40));
+          return { data: RESPUESTA_BASE };
+        },
+      ),
+    } as unknown as ClienteApi;
+
+    const rootRoute = createRootRouteWithContext<{
+      auth: { api: ClienteApi };
+    }>()();
+    const monitoreoRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      id: "_monitoreo",
+    });
+    const bitacoraRoute = createRoute({
+      getParentRoute: () => monitoreoRoute,
+      path: "/bitacora",
+      validateSearch: validarBusquedaBitacora,
+      component: RouteBitacora.options.component!,
+    });
+    const routeTree = rootRoute.addChildren([monitoreoRoute.addChildren([bitacoraRoute])]);
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/bitacora"] }),
+      context: { auth: { api } },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    await router.load();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    const campoFolio = await screen.findByLabelText("Folio");
+    await screen.findByRole("table", { name: "Tabla de eventos de bitácora" });
+    llamadas.length = 0;
+
+    const usuario = userEvent.setup();
+    await usuario.click(campoFolio);
+    await usuario.type(campoFolio, "TN48");
+
+    expect(document.activeElement).toBe(campoFolio);
+    expect((campoFolio as HTMLInputElement).value).toBe("TN48");
+
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 380));
+    });
+
+    await waitFor(() => {
+      expect(llamadas.some((c) => c.folio === "TN48")).toBe(true);
+    });
+    expect(llamadas).toHaveLength(1);
+    expect(document.activeElement).toBe(campoFolio);
+  });
+
+  it("no pierde cambios de Cliente hechos antes de vencer los 300 ms del Folio", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cambios: FiltrosBitacora[] = [];
+    function Contenedor() {
+      const [filtrosActuales, setFiltrosActuales] = useState<FiltrosBitacora>({});
+      return (
+        <BitacoraGeneral
+          datos={RESPUESTA_BASE}
+          cargando={false}
+          error={null}
+          filtros={filtrosActuales}
+          alCambiarFiltros={(siguiente) => {
+            setFiltrosActuales(siguiente);
+            cambios.push(siguiente);
+          }}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={vi.fn()}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora");
+
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await usuario.type(screen.getByLabelText("Folio"), "TN48");
+    await usuario.selectOptions(screen.getByLabelText("Cliente"), "2");
+
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+
+    expect(cambios.at(-1)).toEqual(
+      expect.objectContaining({ folio: "TN48", cliente: 2, pagina: undefined }),
+    );
+  });
+
+  it("pide facetas aparte con limite=1; si fallan las facetas la tabla funciona, y si falla la tabla las facetas sobreviven", async () => {
+    const llamadas: Array<Record<string, unknown>> = [];
+    let fallarEventos = false;
+    let fallarFacetas = true;
+
+    const api = {
+      GET: vi.fn(
+        async (
+          _ruta: string,
+          opciones?: { params?: { query?: Record<string, unknown> } },
+        ): Promise<{ data: PaginaBitacora }> => {
+          const q = opciones?.params?.query ?? {};
+          llamadas.push(q);
+          if (q.incluir_facetas) {
+            if (fallarFacetas) throw new Error("Error en facetas");
+            return { data: { eventos: [], total: 2, pagina: 1, limite: 1, facetas: FACETAS } };
+          }
+          if (fallarEventos) throw new Error("Error en eventos");
+          const { facetas: _f, ...sinFacetas } = RESPUESTA_BASE;
+          return { data: sinFacetas };
+        },
+      ),
+    } as unknown as ClienteApi;
+
+    const rootRoute = createRootRouteWithContext<{ auth: { api: ClienteApi } }>()();
+    const monitoreoRoute = createRoute({ getParentRoute: () => rootRoute, id: "_monitoreo" });
+    const bitacoraRoute = createRoute({
+      getParentRoute: () => monitoreoRoute,
+      path: "/bitacora",
+      validateSearch: validarBusquedaBitacora,
+      component: RouteBitacora.options.component!,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([monitoreoRoute.addChildren([bitacoraRoute])]),
+      history: createMemoryHistory({ initialEntries: ["/bitacora"] }),
+      context: { auth: { api } },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    await router.load();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    // Aunque fallen las facetas, la tabla carga y no envía incluir_facetas
+    await screen.findByRole("table", { name: "Tabla de eventos de bitácora" });
+    const consultaFacetas = llamadas.find((q) => q.incluir_facetas === true);
+    const consultaEventos = llamadas.find((q) => q.incluir_facetas === undefined);
+    expect(consultaFacetas).toEqual(expect.objectContaining({ limite: 1, incluir_facetas: true }));
+    expect(consultaEventos).toBeTruthy();
+
+    // Ahora cargan facetas y falla la tabla: las opciones de Cliente siguen disponibles
+    fallarFacetas = false;
+    fallarEventos = true;
+    await queryClient.invalidateQueries({ queryKey: ["bitacora"] });
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("option", { name: "Logística Bajío" })).toBeTruthy();
+  });
+
+  it("R9: si total > 0 y la página queda vacía, ofrece volver a la última página en vez de decir que no hay coincidencias", async () => {
+    const alCambiarFiltros = vi.fn();
+    await montar({
+      datos: { eventos: [], total: 120, pagina: 5, limite: 50 },
+      filtros: { pagina: 5 },
+      alCambiarFiltros,
+    });
+    expect(screen.queryByText("No hay eventos que coincidan con estos filtros.")).toBeNull();
+    const boton = screen.getByRole("button", { name: /última página/i });
+    const usuario = userEvent.setup();
+    await usuario.click(boton);
+    expect(alCambiarFiltros).toHaveBeenCalledWith(expect.objectContaining({ pagina: 3 }));
+  });
+});

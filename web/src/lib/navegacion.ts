@@ -1,7 +1,15 @@
 // Los destinos del marco por grupo (sistema-de-diseno, R33). Cada feature que
 // agrega una pantalla agrega aquí su destino, en el grupo que le toca
 // (docs/visual-direction.md §4).
-import { LayoutGrid, Package, Send, CircleAlert, Trash2, ClipboardList } from "lucide-react";
+import {
+  BookOpen,
+  CircleAlert,
+  ClipboardList,
+  LayoutGrid,
+  Package,
+  Send,
+  Trash2,
+} from "lucide-react";
 
 import type { Destino } from "./ui/MarcoApp";
 
@@ -12,6 +20,7 @@ export const DESTINOS_DE_MONITOREO: Destino[][] = [
     { nombre: "Viajes", a: "/viajes", icono: Package },
     { nombre: "Despacho", a: "/despacho", icono: Send },
     { nombre: "Incidencias", a: "/incidencias", icono: CircleAlert },
+    { nombre: "Bitácora", a: "/bitacora", icono: BookOpen },
     { nombre: "Papelera", a: "/papelera", icono: Trash2 },
   ],
 ];

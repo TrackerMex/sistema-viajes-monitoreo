@@ -17,6 +17,7 @@ import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as ClienteMisSolicitudesRouteImport } from './routes/_cliente/mis-solicitudes'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
+import { Route as MonitoreoBitacoraRouteImport } from './routes/_monitoreo/bitacora'
 import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despacho'
 import { Route as MonitoreoIncidenciasRouteImport } from './routes/_monitoreo/incidencias'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
@@ -63,6 +64,11 @@ const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
   path: '/mis-viajes',
   getParentRoute: () => ClienteRoute,
 } as any)
+const MonitoreoBitacoraRoute = MonitoreoBitacoraRouteImport.update({
+  id: '/bitacora',
+  path: '/bitacora',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoDespachoRoute = MonitoreoDespachoRouteImport.update({
   id: '/despacho',
   path: '/despacho',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/sin-acceso': typeof SinAccesoRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
   '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/sin-acceso': typeof SinAccesoRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
   '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/sin-acceso': typeof SinAccesoRoute
   '/_cliente/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
+  '/_monitoreo/bitacora': typeof MonitoreoBitacoraRoute
   '/_monitoreo/despacho': typeof MonitoreoDespachoRoute
   '/_monitoreo/incidencias': typeof MonitoreoIncidenciasRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/sin-acceso'
     | '/mis-solicitudes'
     | '/mis-viajes'
+    | '/bitacora'
     | '/despacho'
     | '/incidencias'
     | '/inicio'
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
     | '/sin-acceso'
     | '/mis-solicitudes'
     | '/mis-viajes'
+    | '/bitacora'
     | '/despacho'
     | '/incidencias'
     | '/inicio'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/sin-acceso'
     | '/_cliente/mis-solicitudes'
     | '/_cliente/mis-viajes'
+    | '/_monitoreo/bitacora'
     | '/_monitoreo/despacho'
     | '/_monitoreo/incidencias'
     | '/_monitoreo/inicio'
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClienteMisViajesRouteImport
       parentRoute: typeof ClienteRoute
     }
+    '/_monitoreo/bitacora': {
+      id: '/_monitoreo/bitacora'
+      path: '/bitacora'
+      fullPath: '/bitacora'
+      preLoaderRoute: typeof MonitoreoBitacoraRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/despacho': {
       id: '/_monitoreo/despacho'
       path: '/despacho'
@@ -331,6 +350,7 @@ const ClienteRouteWithChildren =
   ClienteRoute._addFileChildren(ClienteRouteChildren)
 
 interface MonitoreoRouteChildren {
+  MonitoreoBitacoraRoute: typeof MonitoreoBitacoraRoute
   MonitoreoDespachoRoute: typeof MonitoreoDespachoRoute
   MonitoreoIncidenciasRoute: typeof MonitoreoIncidenciasRoute
   MonitoreoInicioRoute: typeof MonitoreoInicioRoute
@@ -341,6 +361,7 @@ interface MonitoreoRouteChildren {
 }
 
 const MonitoreoRouteChildren: MonitoreoRouteChildren = {
+  MonitoreoBitacoraRoute: MonitoreoBitacoraRoute,
   MonitoreoDespachoRoute: MonitoreoDespachoRoute,
   MonitoreoIncidenciasRoute: MonitoreoIncidenciasRoute,
   MonitoreoInicioRoute: MonitoreoInicioRoute,
