@@ -64,6 +64,34 @@ pub async fn transaccion_de_usuario(
     Ok(TransaccionDeUsuario { tx })
 }
 
+/// Zona horaria de las rutas de lectura: los instantes salen con su desfase
+/// (specs/migracion-lectura-viajes, R4).
+pub const ZONA_HORARIA: &str = "America/Mexico_City";
+
+/// La transacción de usuario de las rutas de lectura
+/// (specs/migracion-lectura-viajes, design): de solo lectura y `REPEATABLE
+/// READ`, para que las fases de un listado (página, total, tramos, resumen)
+/// vean la misma foto de la base, y con `TimeZone` en `America/Mexico_City`.
+pub async fn transaccion_de_lectura(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    let mut tx = pool
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .await?;
+    sqlx::query("SET LOCAL ROLE tracker_app")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "SELECT set_config('tracker.usuario_id', $1, true), set_config('TimeZone', $2, true)",
+    )
+    .bind(usuario.id.to_string())
+    .bind(ZONA_HORARIA)
+    .execute(&mut *tx)
+    .await?;
+    Ok(TransaccionDeUsuario { tx })
+}
+
 impl TransaccionDeUsuario {
     /// La conexión, para las consultas de `db/`.
     pub fn conexion(&mut self) -> &mut PgConnection {

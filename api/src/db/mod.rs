@@ -2,9 +2,15 @@
 
 pub mod accesos;
 pub mod clientes;
+pub mod despachos;
+pub mod formato;
+pub mod origen_destino;
 pub mod salud;
+pub mod seguimiento;
 pub mod sesion;
+pub mod unidades;
 pub mod usuarios;
+pub mod viajes;
 pub mod vinculos;
 
 use sqlx::migrate::Migrator;

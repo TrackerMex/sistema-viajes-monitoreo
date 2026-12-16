@@ -4,4 +4,10 @@
 pub mod accesos;
 pub mod auth;
 pub mod clerk;
+pub mod despachos;
+pub mod kpis;
+pub mod origen_destino;
 pub mod salud;
+pub mod seguimiento;
+pub mod unidades;
+pub mod viajes;

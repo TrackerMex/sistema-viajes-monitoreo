@@ -1,0 +1,199 @@
+//! `GET /api/v2/seguimiento` (specs/migracion-lectura-viajes, R17).
+
+use axum::Json;
+use axum::extract::{RawQuery, State};
+use serde::Serialize;
+use utoipa::{IntoParams, ToSchema};
+
+use crate::casos::seguimiento::listar_seguimiento::{
+    PeticionDeSeguimiento, SeguimientoLeido, listar_seguimiento,
+};
+use crate::db::seguimiento::FilaIncidenciaDeSeguimiento;
+use crate::domain::roles::Usuario;
+use crate::error::AppError;
+use crate::routes::AppState;
+use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
+use crate::routes::respuestas::ErroresDeLectura;
+
+/// Una incidencia del seguimiento legacy.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct IncidenciaDeSeguimiento {
+    pub tipo: String,
+    pub severidad: Option<String>,
+    #[schema(format = DateTime)]
+    pub fecha: Option<String>,
+    pub direccion: Option<String>,
+}
+
+impl From<FilaIncidenciaDeSeguimiento> for IncidenciaDeSeguimiento {
+    fn from(i: FilaIncidenciaDeSeguimiento) -> Self {
+        Self {
+            tipo: i.tipo,
+            severidad: i.severidad,
+            fecha: i.fecha,
+            direccion: i.direccion,
+        }
+    }
+}
+
+/// Una fila del seguimiento legacy.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Seguimiento {
+    pub id: i64,
+    /// El suyo o, si no tiene, el de su despacho.
+    pub cliente_id: Option<i64>,
+    pub despacho_id: Option<i64>,
+    /// El del despacho, o `null` sin despacho.
+    pub tramo_numero: Option<i64>,
+    pub folio: String,
+    pub unidad: String,
+    #[schema(format = Date)]
+    pub fecha_programada: String,
+    pub operador_monitoreo: Option<String>,
+    pub gps_estado: Option<String>,
+    #[schema(format = DateTime)]
+    pub gps_timestamp: Option<String>,
+    #[schema(format = DateTime)]
+    pub real_salida_unidad: Option<String>,
+    #[schema(format = DateTime)]
+    pub real_carga: Option<String>,
+    #[schema(format = DateTime)]
+    pub real_salida: Option<String>,
+    #[schema(format = DateTime)]
+    pub real_descarga: Option<String>,
+    #[schema(format = DateTime)]
+    pub real_vacio: Option<String>,
+    pub requiere_regreso_origen: bool,
+    #[schema(format = DateTime)]
+    pub regreso_origen_programado: Option<String>,
+    #[schema(format = DateTime)]
+    pub regreso_origen_real: Option<String>,
+    #[schema(format = DateTime)]
+    pub cita_salida_unidad: Option<String>,
+    #[schema(format = DateTime)]
+    pub cita_carga: Option<String>,
+    #[schema(format = DateTime)]
+    pub cita_salida: Option<String>,
+    #[schema(format = DateTime)]
+    pub cita_descarga: Option<String>,
+    pub confirmacion_entrega: Option<String>,
+    pub estatus: Option<String>,
+    pub estatus_especial: Option<String>,
+    pub observaciones: Option<String>,
+    /// Por `fecha` e `id`.
+    pub incidencias: Vec<IncidenciaDeSeguimiento>,
+}
+
+impl From<SeguimientoLeido> for Seguimiento {
+    fn from(leido: SeguimientoLeido) -> Self {
+        let s = leido.fila;
+        Self {
+            id: s.id,
+            cliente_id: s.cliente_id,
+            despacho_id: s.despacho_id,
+            tramo_numero: s.tramo_numero,
+            folio: s.folio,
+            unidad: s.unidad,
+            fecha_programada: s.fecha_programada,
+            operador_monitoreo: s.operador_monitoreo,
+            gps_estado: s.gps_estado,
+            gps_timestamp: s.gps_timestamp,
+            real_salida_unidad: s.real_salida_unidad,
+            real_carga: s.real_carga,
+            real_salida: s.real_salida,
+            real_descarga: s.real_descarga,
+            real_vacio: s.real_vacio,
+            requiere_regreso_origen: s.requiere_regreso_origen,
+            regreso_origen_programado: s.regreso_origen_programado,
+            regreso_origen_real: s.regreso_origen_real,
+            cita_salida_unidad: s.cita_salida_unidad,
+            cita_carga: s.cita_carga,
+            cita_salida: s.cita_salida,
+            cita_descarga: s.cita_descarga,
+            confirmacion_entrega: s.confirmacion_entrega,
+            estatus: s.estatus,
+            estatus_especial: s.estatus_especial,
+            observaciones: s.observaciones,
+            incidencias: leido
+                .incidencias
+                .into_iter()
+                .map(IncidenciaDeSeguimiento::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListadoDeSeguimiento {
+    pub seguimientos: Vec<Seguimiento>,
+    pub total: i64,
+    pub pagina: i64,
+    pub limite: i64,
+}
+
+const PARAMETROS: &[Parametro] = &[
+    CLIENTES,
+    ("despachos", Formato::Ids),
+    DESDE,
+    HASTA,
+    LIMITE,
+    PAGINA,
+];
+
+/// Parámetros de `GET /api/v2/seguimiento`.
+#[derive(IntoParams)]
+#[into_params(parameter_in = Query)]
+#[allow(dead_code)]
+pub struct ParametrosDeSeguimiento {
+    /// Ids de cliente separados por comas (1 a 100), sobre el cliente de la fila.
+    #[param(pattern = r"^[0-9]+(,[0-9]+){0,99}$")]
+    clientes: Option<String>,
+    /// Ids de despacho separados por comas (1 a 100).
+    #[param(pattern = r"^[0-9]+(,[0-9]+){0,99}$")]
+    despachos: Option<String>,
+    /// `fecha_programada` desde este día.
+    #[param(format = Date)]
+    desde: Option<String>,
+    /// `fecha_programada` hasta este día.
+    #[param(format = Date)]
+    hasta: Option<String>,
+    #[param(minimum = 1, maximum = 500)]
+    limite: Option<i64>,
+    #[param(minimum = 1, maximum = 10000)]
+    pagina: Option<i64>,
+}
+
+/// `GET /api/v2/seguimiento`: el seguimiento legacy (R17).
+#[utoipa::path(
+    get,
+    path = "/api/v2/seguimiento",
+    tag = "seguimiento",
+    params(ParametrosDeSeguimiento),
+    responses(
+        (status = 200, description = "Una página del seguimiento", body = ListadoDeSeguimiento),
+        ErroresDeLectura,
+    ),
+)]
+pub async fn listar(
+    State(estado): State<AppState>,
+    usuario: Usuario,
+    RawQuery(cruda): RawQuery,
+) -> Result<Json<ListadoDeSeguimiento>, AppError> {
+    let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let peticion = PeticionDeSeguimiento {
+        clientes: p.ids("clientes"),
+        despachos: p.ids("despachos"),
+        desde: p.fecha("desde"),
+        hasta: p.fecha("hasta"),
+        paginacion: p.paginacion(),
+    };
+    let (filas, total) = listar_seguimiento(&estado.pool, &usuario, &peticion)
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+    Ok(Json(ListadoDeSeguimiento {
+        seguimientos: filas.into_iter().map(Seguimiento::from).collect(),
+        total,
+        pagina: peticion.paginacion.pagina,
+        limite: peticion.paginacion.limite,
+    }))
+}

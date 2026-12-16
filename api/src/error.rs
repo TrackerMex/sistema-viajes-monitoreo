@@ -5,12 +5,16 @@
 //! El mensaje nunca lleva detalles internos: esos van a `tracing` donde se
 //! produce el error.
 
+use std::borrow::Cow;
+
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Ya no es `Copy` (migracion-lectura-viajes): `Invalido` nombra un
+/// parámetro de la URL, que puede ser uno que la ruta no conoce.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppError {
     /// PostgreSQL no respondió a tiempo o rechazó la conexión.
     BaseNoDisponible,
@@ -24,12 +28,21 @@ pub enum AppError {
     DobleFactorRequerido,
     /// El rol no está en la lista de la guarda de la ruta (R12).
     SinPermiso,
+    /// El recurso no existe o el usuario no puede verlo (migracion-lectura-viajes,
+    /// R13): la misma respuesta en los dos casos, para no confirmar que existe.
+    NoEncontrado,
+    /// Un parámetro de la URL no cumple su regla (migracion-lectura-viajes,
+    /// R2). El mensaje nombra el parámetro y la regla, nunca el valor.
+    Invalido {
+        parametro: String,
+        regla: &'static str,
+    },
     /// Un error que no es culpa del usuario; el detalle va a la traza.
     Interno,
 }
 
 impl AppError {
-    pub fn estado(self) -> StatusCode {
+    pub fn estado(&self) -> StatusCode {
         match self {
             Self::BaseNoDisponible | Self::AutenticacionNoDisponible => {
                 StatusCode::SERVICE_UNAVAILABLE
@@ -38,11 +51,13 @@ impl AppError {
             Self::SinAcceso | Self::DobleFactorRequerido | Self::SinPermiso => {
                 StatusCode::FORBIDDEN
             }
+            Self::NoEncontrado => StatusCode::NOT_FOUND,
+            Self::Invalido { .. } => StatusCode::BAD_REQUEST,
             Self::Interno => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
-    pub fn codigo(self) -> &'static str {
+    pub fn codigo(&self) -> &'static str {
         match self {
             Self::BaseNoDisponible => "base_no_disponible",
             Self::SinSesion => "sin_sesion",
@@ -50,12 +65,14 @@ impl AppError {
             Self::SinAcceso => "sin_acceso",
             Self::DobleFactorRequerido => "doble_factor_requerido",
             Self::SinPermiso => "sin_permiso",
+            Self::NoEncontrado => "no_encontrado",
+            Self::Invalido { .. } => "datos_invalidos",
             Self::Interno => "error_interno",
         }
     }
 
-    pub fn mensaje(self) -> &'static str {
-        match self {
+    pub fn mensaje(&self) -> Cow<'static, str> {
+        let texto = match self {
             Self::BaseNoDisponible => "La base de datos no responde.",
             Self::SinSesion => "Tu sesión no es válida o ya venció. Vuelve a iniciar sesión.",
             Self::AutenticacionNoDisponible => {
@@ -69,7 +86,21 @@ impl AppError {
                 "Para entrar como monitoreo activa el doble factor en tu cuenta."
             }
             Self::SinPermiso => "Tu rol no tiene permiso para esta sección.",
+            Self::NoEncontrado => "No encontramos ese viaje.",
+            Self::Invalido { parametro, regla } => {
+                return Cow::Owned(format!("Revisa «{parametro}»: {regla}."));
+            }
             Self::Interno => "Ocurrió un error inesperado. Vuelve a intentarlo.",
+        };
+        Cow::Borrowed(texto)
+    }
+
+    /// Un parámetro de URL inválido. El nombre llega de la petición: se
+    /// recorta a 40 caracteres.
+    pub fn invalido(parametro: &str, regla: &'static str) -> Self {
+        Self::Invalido {
+            parametro: parametro.chars().take(40).collect(),
+            regla,
         }
     }
 }
@@ -82,7 +113,7 @@ struct Cuerpo {
 #[derive(Serialize)]
 struct Detalle {
     code: &'static str,
-    message: &'static str,
+    message: Cow<'static, str>,
 }
 
 impl IntoResponse for AppError {

@@ -275,8 +275,32 @@ pub fn pool_sin_base() -> PgPool {
         .unwrap()
 }
 
+/// Un reloj que no avanza.
+pub struct RelojFijo(pub SystemTime);
+
+impl Reloj for RelojFijo {
+    fn ahora(&self) -> SystemTime {
+        self.0
+    }
+}
+
+/// El reloj de la API en la fecha ancla de las fotografías: 2026-12-11
+/// 12:00:00 -06:00 (`maria::FECHA_ANCLA`; migracion-lectura-viajes).
+pub fn reloj_en_fecha_ancla() -> Arc<RelojFijo> {
+    Arc::new(RelojFijo(
+        UNIX_EPOCH + Duration::from_secs(super::maria::FECHA_ANCLA.unsigned_abs()),
+    ))
+}
+
+/// El estado de la API de las pruebas: el reloj de la API, el que da «ahora»
+/// a las rutas de lectura, queda en la fecha ancla. El verificador lleva su
+/// propio reloj (el de los tokens).
 pub fn estado(pool: PgPool, verificador: Arc<Verificador>) -> AppState {
-    AppState { pool, verificador }
+    AppState {
+        pool,
+        verificador,
+        reloj: reloj_en_fecha_ancla(),
+    }
 }
 
 // ── Trazas ──────────────────────────────────────────────────────────────

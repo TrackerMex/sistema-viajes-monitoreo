@@ -16,6 +16,7 @@ use axum::http::header;
 use axum::http::request::Parts;
 use axum::response::IntoResponse;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::casos::auth::sesion_actual::sesion_actual;
 use crate::clerk::verificador::{ErrorDeVerificacion, SesionClerk};
@@ -23,6 +24,7 @@ use crate::db::sesion::acceso_por_clerk;
 use crate::domain::roles::{Rol, Usuario};
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::respuestas::ErroresConSesion;
 
 impl FromRequestParts<AppState> for SesionClerk {
     type Rejection = AppError;
@@ -123,27 +125,49 @@ impl FromRequestParts<AppState> for UsuarioCliente {
     }
 }
 
-#[derive(Serialize)]
-struct Yo {
+/// Rol efectivo de un usuario.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+pub enum RolEfectivo {
+    Admin,
+    Monitorista,
+    ClienteEditor,
+    ClienteLector,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Yo {
     usuario: UsuarioDeSesion,
 }
 
-#[derive(Serialize)]
-struct UsuarioDeSesion {
+#[derive(Serialize, ToSchema)]
+pub struct UsuarioDeSesion {
     nombre: String,
     correo: String,
+    #[schema(value_type = RolEfectivo)]
     rol: &'static str,
+    /// Sus clientes activos por nombre; vacío para monitoreo.
     clientes: Vec<ClienteDeSesion>,
 }
 
-#[derive(Serialize)]
-struct ClienteDeSesion {
+#[derive(Serialize, ToSchema)]
+pub struct ClienteDeSesion {
     id: i64,
     nombre: String,
 }
 
 /// `GET /api/v2/auth/yo` (R1): sin guarda; cualquier usuario con rol
 /// efectivo. No se guarda en caché.
+#[utoipa::path(
+    get,
+    path = "/api/v2/auth/yo",
+    tag = "auth",
+    responses(
+        (status = 200, description = "El usuario de la sesión", body = Yo),
+        ErroresConSesion,
+    ),
+)]
 pub async fn yo(
     State(estado): State<AppState>,
     usuario: Usuario,
