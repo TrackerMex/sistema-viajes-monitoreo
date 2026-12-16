@@ -200,3 +200,10 @@ Los dos pases completos dieron 373 pruebas Rust y 255 web. Se ejecutaron
 28 pruebas de Inicio, 14 del servidor en navegador y el ensayo de Docker.
 R27 y R28 siguen abiertos hasta la comprobación real. No se publicó la
 imagen ni se modificó producción. En la web sigue Detalle de viaje (9).
+
+
+## 2026-12-16 · pantalla-detalle-viaje (9)
+
+El equipo integró el detalle en `/viajes/$viajeId` y corrigió la proyección de incidencias y la numeración de tramos. Pasaron 327 pruebas de Rust, 320 de Vitest y los 20 casos de Chromium de esta pantalla.
+Revisión independiente aprobada. Comprobaciones con datos sintéticos.
+Mis viajes (10) y ensayos reales de convivencia (11).
