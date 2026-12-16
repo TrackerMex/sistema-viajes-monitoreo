@@ -293,3 +293,44 @@ La feature `migracion-escritura-monitoreo` cubre **26 entradas** del [inventario
 | 24 | `DELETE P:api/viajes.php?action=eliminar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/incidencias/{origen}/{incidencia_id}/anulaciones` | Anula con motivo en vez de `DELETE` físico; comprueba relación completa de tramo y viaje (P6). | Igual que #6; `405` a `DELETE`/`?_method=DELETE`. |
 | 25 | `DELETE P:api/viajes.php?action=eliminar_tramo` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/estado` (`cancelado`) o `POST …/papelera` | En `P` «eliminar» cancelaba incluso completados sin papelera; en v2 cancelación y papelera se separan y preservan completados (P1, P4, P7). | `200` cancelando solo si está abierto (si era el último no cancelado, cancela el viaje) o enviando a papelera con motivo; `409` en cerrado al cancelar. |
 | 26 | `DELETE P:api/viajes.php?action=eliminar_viaje` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/estado` (`cancelado`) o `POST /api/v2/viajes/{id}/papelera` | En `P` sobrescribía tramos completados; en v2 conserva tramos completados y papelera (P1, P4, P7). | `200` cancelando abiertos (o `409` si todo completado) o enviando viaje y abiertos a papelera con motivo; `405` a `DELETE`. |
+
+## Planificaciones registradas por clientes
+
+Las cuatro rutas de `/notificaciones/planificaciones` requieren una sesión de
+`admin` o `monitorista` con segundo factor. No admiten parámetros de consulta.
+Responden con `Cache-Control: no-store`. Las marcas son por usuario y no requieren
+`If-Match` ni `Idempotency-Key`.
+
+| Método y sufijo | Cuerpo y efecto |
+|---|---|
+| GET sin sufijo | Devuelve los lotes de los últimos 14 días. Nunca detecta viajes ni modifica lecturas. |
+| POST `/marcar-leida` | `{"id":42}` marca un lote. Si el id positivo no existe, devuelve 200 sin insertar una lectura. |
+| POST `/marcar-leidas` | `{"ids":[42,43]}` toma los primeros 100 enteros positivos. Un id repetido se marca una sola vez. |
+| POST `/marcar-todas` | Sin cuerpo o con `{}` marca todos los lotes de la ventana, incluidos los que no aparecen en la lista. |
+
+Cada respuesta 200 contiene `notificaciones`, `no_leidas` y `solo_lectura`.
+Las marcas devuelven el listado actualizado. Se muestran hasta 30 lotes de
+`planificacion_registrada`, del más reciente al más antiguo por `registrado_at`,
+con desempate por id descendente. El contador incluye todos los lotes sin leer
+desde hace 14 días, con el instante inicial incluido.
+
+Cada lote lleva `id`, `cliente_id`, `cliente`, `creador` (nombre, correo o
+`null`), `lote_fecha`, `total_viajes`, `viajes_nuevos`, `leida`,
+`fecha_viaje_desde`, `fecha_viaje_hasta` y `registrado_at`. Los extremos del
+intervalo pueden ser `null` en datos importados. Al marcar se guarda el total
+del momento. Si crece, la diferencia vuelve a aparecer como viajes nuevos
+y el lote queda sin leer para quien aún no conoce esos viajes.
+
+La API responde 401 `sin_sesion` o 403 `sin_acceso`, `sin_permiso` (roles
+cliente) o `doble_factor_requerido` antes de comprobar la fase. En convivencia
+o ante una fase desconocida el listado indica `solo_lectura: true`. Las tres
+marcas devuelven 503 `solo_lectura` antes de leer el cuerpo. Con escritura activa,
+un id ausente o inválido, una lista sin enteros positivos o un cuerpo incorrecto
+producen 400 `datos_invalidos`. Se acepta JSON de hasta 64 KiB (413 al excederlo,
+415 para otro tipo de contenido).
+
+En la paridad con `src/notificaciones/planificaciones.php`, `data` pasa a
+`notificaciones`, `registrado_at` usa RFC 3339 en Ciudad de México y la fase
+se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografías.
+El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
+`marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.

@@ -338,3 +338,26 @@ correcta. El índice parcial `idx_importador_corridas_ultimo_refresco` cubre
 el orden por inicio e id con código cero. El rol del servidor carece de
 SELECT sobre el historial. Las pruebas de fase, escritura y rol de la API
 comprueban el límite de permisos en bases desechables.
+
+## 0014_notificaciones.sql
+
+Las cuatro tablas ya existen en 0001. La migración conserva la lectura con RLS
+de 0004 y usa la capacidad de 0006. No necesita las migraciones 0012 ni 0013.
+
+Después de la carga final, con la escritura nativa encendida y antes de admitir
+altas, la primera pasada de `tracker_detectar_planificaciones(timestamptz)`
+conserva la referencia importada. Si falta, la fija en el mayor id de viaje
+(o cero si la tabla está vacía). Así el histórico queda fuera de los avisos.
+
+La función tiene `SECURITY DEFINER`, ruta de búsqueda fija y permiso de ejecución
+para `tracker_servicio`. Usa el bloqueo compartido de fase y un bloqueo exclusivo
+de transacción sin espera para el detector. Las marcas toman esta última clave
+en modo compartido para mantener estables los totales hasta devolver la lista.
+Una pasada toma hasta 2,000 viajes
+en orden de id, revisa un margen de 500 y excluye los ya vinculados. Agrupa por
+cliente, creador y día de Ciudad de México. La suma del lote y sus vínculos se
+confirman juntos. Un conflicto en un vínculo revierte todo.
+
+`tracker_app` puede insertar y actualizar en `notificacion_lecturas` con la fase
+encendida, rol de monitoreo e id de usuario propio. La carga del importador
+conserva sus marcas originales.

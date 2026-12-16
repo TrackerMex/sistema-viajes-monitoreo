@@ -6,7 +6,7 @@
 //! salida estándar, sin leer el entorno ni conectarse a nada).
 
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use std::sync::Arc;
 
@@ -270,6 +270,18 @@ async fn servidor() -> ExitCode {
         guardia.emisor.clone(),
         Arc::new(RelojDelSistema),
     ));
+    let detector = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            let mut intervalo = tokio::time::interval(Duration::from_secs(30));
+            intervalo.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                intervalo.tick().await;
+                tracker_api::casos::notificaciones::pasada_periodica(&pool, SystemTime::now())
+                    .await;
+            }
+        }
+    });
     let app = router(AppState {
         pool,
         verificador,
@@ -281,6 +293,7 @@ async fn servidor() -> ExitCode {
     let resultado = axum::serve(listener, app)
         .with_graceful_shutdown(senal_de_apagado())
         .await;
+    detector.abort();
     vigia.abort();
     guardia.cerrar().await;
     if let Err(error) = resultado {

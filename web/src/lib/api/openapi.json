@@ -945,6 +945,366 @@
         }
       }
     },
+    "/api/v2/notificaciones/planificaciones": {
+      "get": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "planificaciones",
+        "responses": {
+          "200": {
+            "description": "Hasta 30 lotes ordenados del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaPlanificaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible o, al marcar, solo_lectura durante la convivencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/notificaciones/planificaciones/marcar-leida": {
+      "post": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "marcar_leida",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaPlanificacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Hasta 30 lotes ordenados del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaPlanificaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_demasiado_grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "tipo_no_admitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible o, al marcar, solo_lectura durante la convivencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/notificaciones/planificaciones/marcar-leidas": {
+      "post": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "marcar_leidas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcasPlanificaciones"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Hasta 30 lotes ordenados del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaPlanificaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_demasiado_grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "tipo_no_admitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible o, al marcar, solo_lectura durante la convivencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/notificaciones/planificaciones/marcar-todas": {
+      "post": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "marcar_todas",
+        "responses": {
+          "200": {
+            "description": "Hasta 30 lotes ordenados del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaPlanificaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_demasiado_grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "tipo_no_admitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible o, al marcar, solo_lectura durante la convivencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/openapi.json": {
       "get": {
         "tags": [
@@ -5028,6 +5388,30 @@
           }
         }
       },
+      "ListaPlanificaciones": {
+        "type": "object",
+        "required": [
+          "notificaciones",
+          "no_leidas",
+          "solo_lectura"
+        ],
+        "properties": {
+          "no_leidas": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lotes sin leer en los últimos 14 días, incluidos los que exceden el límite de 30."
+          },
+          "notificaciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotePlanificacion"
+            }
+          },
+          "solo_lectura": {
+            "type": "boolean"
+          }
+        }
+      },
       "ListadoDeDespachos": {
         "type": "object",
         "required": [
@@ -5186,6 +5570,106 @@
             }
           }
         }
+      },
+      "LotePlanificacion": {
+        "type": "object",
+        "required": [
+          "id",
+          "cliente_id",
+          "cliente",
+          "creador",
+          "lote_fecha",
+          "total_viajes",
+          "viajes_nuevos",
+          "leida",
+          "fecha_viaje_desde",
+          "fecha_viaje_hasta",
+          "registrado_at"
+        ],
+        "properties": {
+          "cliente": {
+            "type": "string"
+          },
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_viaje_desde": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "fecha_viaje_hasta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "leida": {
+            "type": "boolean"
+          },
+          "lote_fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "registrado_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_viajes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viajes_nuevos": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MarcaPlanificacion": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "MarcasPlanificaciones": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Se toman los primeros 100 enteros positivos.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
       },
       "MotivoPapelera": {
         "type": "object",
