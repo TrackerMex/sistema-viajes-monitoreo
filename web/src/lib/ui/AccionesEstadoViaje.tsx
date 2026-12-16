@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { components } from "../api/tipos";
+import { CLAVES_GPS, gpsDe } from "../dominio/gpsManual";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 import { Campo } from "./Campo";
@@ -49,24 +50,43 @@ function tieneReales(tramo: Tramo): boolean {
   );
 }
 
-function advertenciasAlCompletarTramo(viaje: Viaje, tramo: Tramo): string[] {
+// Una marca de hora puede corresponder a seis conceptos pendientes.
+function advertenciaGps(tramo: Tramo): string | null {
+  const estados = gpsDe(tramo);
+  if (CLAVES_GPS.some(({ clave }) => estados[clave] === "ok")) return null;
+  const pendientes = CLAVES_GPS.filter(({ clave }) => estados[clave] === "pending").map(
+    ({ etiqueta }) => etiqueta,
+  );
+  return pendientes.length
+    ? `Falta validación GPS: ${pendientes.join(", ")}.`
+    : "Falta validación GPS.";
+}
+
+function faltantesDeTramo(tramo: Tramo): string[] {
   const avisos: string[] = [];
-  const faltaRegreso = tramo.requiere_regreso_origen && !tramo.regreso_origen_real;
-  if (
-    !tramo.salida_patio_real ||
-    !tramo.cita_carga_real ||
-    !tramo.salida_carga_real ||
-    !tramo.descarga_real ||
-    faltaRegreso
-  ) {
-    avisos.push("Faltan horarios reales en este tramo.");
-  }
-  if (!tramo.gps_timestamp) {
-    avisos.push("Falta validación GPS en este tramo.");
-  }
+  const horarios: [string, string | null | undefined][] = [
+    ["Salida de patio", tramo.salida_patio_real],
+    ["Cita de carga", tramo.cita_carga_real],
+    ["Salida de carga", tramo.salida_carga_real],
+    ["Descarga", tramo.descarga_real],
+    ["Vacío", tramo.vacio_real],
+  ];
+  if (tramo.requiere_regreso_origen) horarios.push(["Regreso a origen", tramo.regreso_origen_real]);
+  const faltantes = horarios.filter(([, hora]) => !hora?.trim()).map(([nombre]) => nombre);
+  if (faltantes.length) avisos.push(`Faltan horarios reales: ${faltantes.join(", ")}.`);
+  const gps = advertenciaGps(tramo);
+  if (gps) avisos.push(gps);
   if (!tramo.operador_monitoreo?.trim()) {
     avisos.push("Falta asignar operador de monitoreo.");
   }
+  if (!tramo.incidencias.length) {
+    avisos.push("Sin incidencias registradas. Confirma que no aplica antes de cerrar.");
+  }
+  return avisos;
+}
+
+function advertenciasAlCompletarTramo(viaje: Viaje, tramo: Tramo): string[] {
+  const avisos = faltantesDeTramo(tramo);
   const otrosAbiertos = (viaje.tramos ?? []).filter(
     (t) => t.id !== tramo.id && (t.estado === "pendiente" || t.estado === "en_curso"),
   );
@@ -257,7 +277,9 @@ export function AccionesEstadoViaje({
             "Se completarán los tramos abiertos y se cerrará el viaje.",
             ...(viaje.tramos ?? [])
               .filter((t) => t.estado === "pendiente" || t.estado === "en_curso")
-              .flatMap((t) => advertenciasAlCompletarTramo(viaje, t).slice(0, 3)),
+              .flatMap((t) =>
+                faltantesDeTramo(t).map((aviso) => `Tramo ${t.tramo_numero} · ${aviso}`),
+              ),
           ]
         : estadoViajeDestino === "cancelado"
           ? ["Se cancelarán los tramos abiertos y se conservarán los ya completados."]
@@ -337,7 +359,7 @@ export function AccionesEstadoViaje({
               {advertenciasViaje.length > 0 ? (
                 <Aviso tono="info" titulo="Advertencia de cierre">
                   <ul className="list-disc space-y-1 pl-4">
-                    {[...new Set(advertenciasViaje)].map((texto, i) => (
+                    {advertenciasViaje.map((texto, i) => (
                       <li key={i} className="wrap-break-word">
                         {texto}
                       </li>

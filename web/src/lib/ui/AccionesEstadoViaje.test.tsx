@@ -103,6 +103,119 @@ describe("R13–R16, R30, R34–R42: AccionesEstadoViaje", () => {
     });
   });
 
+  it("R30: avisa de Vacío, GPS pendiente con sello y ausencia de incidencias sin impedir el cierre", async () => {
+    const tramo = crearTramo({
+      salida_patio_real: "2026-12-16T08:00:00-06:00",
+      cita_carga_real: "2026-12-16T09:00:00-06:00",
+      salida_carga_real: "2026-12-16T10:00:00-06:00",
+      descarga_real: "2026-12-16T11:00:00-06:00",
+      vacio_real: null,
+      operador_monitoreo: "GEO-01",
+      gps_timestamp: "2026-12-16T11:05:00-06:00",
+      gps_estado: JSON.stringify(
+        [
+          "desactivar_puerta",
+          "paro_motor",
+          "boton_panico",
+          "motor_puerta",
+          "camara",
+          "ubicacion_correcta",
+        ].map((key) => ({ key, status: "pending", ok: false })),
+      ),
+    });
+    const enviar = vi.fn(async () => true);
+    render(
+      <AccionesEstadoViaje
+        viaje={crearViaje([tramo])}
+        tramo={tramo}
+        deshabilitado={false}
+        guardando={false}
+        enviar={enviar}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Completar tramo" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    expect(dialogo.getByText(/Faltan horarios reales.*Vacío\.$/)).toBeTruthy();
+    expect(dialogo.queryByText(/Regreso a origen/)).toBeNull();
+    expect(dialogo.getByText(/Falta validación GPS.*Cámaras.*Ubicación correcta/)).toBeTruthy();
+    expect(dialogo.getByText(/Sin incidencias registradas/)).toBeTruthy();
+    fireEvent.click(dialogo.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() =>
+      expect(enviar).toHaveBeenCalledWith("estadoTramo", { estado: "completado" }),
+    );
+  });
+
+  it.each([
+    ['{"camara":"pending","ubicacion_correcta":"ok"}', true],
+    ['["camaras"]', true],
+    ['[{"key":"ubicacion","ok":true}]', true],
+    ['[{"key":"camara","status":"ok","ok":true}]', true],
+    ['{"camara":"na","extra":"ok"}', false],
+    ['[{"key":"camara","status":"pending","ok":true}]', false],
+    ["texto anterior", false],
+  ] as const)(
+    "R30: solo una validación GPS reconocida evita el aviso (%s)",
+    async (gps_estado, validado) => {
+      const tramo = crearTramo({
+        gps_estado,
+        incidencias: [
+          {
+            fecha: "2026-12-16T08:00:00-06:00",
+            tipo: "Demora",
+            estado: "resuelta",
+            severidad: "baja",
+          },
+        ],
+      });
+      render(
+        <AccionesEstadoViaje
+          viaje={crearViaje([tramo])}
+          tramo={tramo}
+          deshabilitado={false}
+          guardando={false}
+          enviar={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Completar tramo" }));
+      const dialogo = within(await screen.findByRole("dialog"));
+      expect(dialogo.queryByText(/Falta validación GPS/) === null).toBe(validado);
+      expect(dialogo.queryByText(/Sin incidencias registradas/)).toBeNull();
+    },
+  );
+
+  it("R30: el cierre del viaje muestra todos los faltantes de cada tramo abierto sin anunciar activaciones", async () => {
+    const tramo = crearTramo();
+    const viaje = crearViaje([
+      tramo,
+      crearTramo({ id: 1002, tramo_numero: 2, estado: "pendiente", requiere_regreso_origen: true }),
+      crearTramo({ id: 1003, tramo_numero: 3, estado: "cancelado" }),
+      crearTramo({ id: 1004, tramo_numero: 4, estado: "completado" }),
+    ]);
+    render(
+      <AccionesEstadoViaje
+        viaje={viaje}
+        tramo={tramo}
+        deshabilitado={false}
+        guardando={false}
+        enviar={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar estado" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    for (const numero of [1, 2]) {
+      for (const aviso of [
+        "Vacío",
+        "Falta validación GPS",
+        "Falta asignar operador",
+        "Sin incidencias registradas",
+      ]) {
+        expect(dialogo.getByText(new RegExp(`Tramo ${numero}.*${aviso}`))).toBeTruthy();
+      }
+    }
+    expect(dialogo.getByText(/Tramo 2.*Regreso a origen/)).toBeTruthy();
+    expect(dialogo.queryByText(/Tramo 1.*Regreso a origen|Tramo [34]|se activará/)).toBeNull();
+  });
+
   it("R13: oculta «Devolver a pendiente» cuando el tramo ya tiene reales", () => {
     const tramoConReal = crearTramo({
       id: 1001,
