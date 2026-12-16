@@ -1,0 +1,316 @@
+// API sintética para las pruebas de navegador: `page.route` responde las
+// rutas de `/api/v2` con datos inventados y deterministas (sin red, sin
+// secretos, sin .env). Las fechas de hoy salen de la zona America/Mexico_City
+// en tiempo de ejecución, como las calcularía la API real.
+import type { Page, Route } from "@playwright/test";
+
+import type { components } from "../src/lib/api/tipos";
+
+type Viaje = components["schemas"]["Viaje"];
+type Tramo = components["schemas"]["Tramo"];
+
+/** Hoy en America/Mexico_City, `AAAA-MM-DD`. */
+export function hoyEnCdmx(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function instante(hoy: string, hora: string): string {
+  return `${hoy}T${hora}-06:00`;
+}
+
+function tramo(base: Partial<Tramo> & Pick<Tramo, "id" | "viaje_id" | "tramo_numero">): Tramo {
+  return {
+    con_retraso: false,
+    created_at: instante(hoyEnCdmx(), "07:00:00"),
+    updated_at: instante(hoyEnCdmx(), "07:00:00"),
+    estado: "pendiente",
+    es_favorito: false,
+    es_ruta_frecuente: false,
+    incidencias: [],
+    requiere_regreso_origen: false,
+    veces_usada: 0,
+    ...base,
+  };
+}
+
+function viajeDestacado(hoy: string): Viaje {
+  const tramo1 = tramo({
+    id: 1001,
+    viaje_id: 101,
+    tramo_numero: 1,
+    ruta: "Ruta Uno",
+    origen: "Patio León",
+    lugar_carga: "Planta Silao",
+    destino: "Patio Querétaro",
+    estado: "completado",
+    con_retraso: false,
+    salida_patio: instante(hoy, "06:00:00"),
+    cita_carga: instante(hoy, "07:00:00"),
+    salida_carga: instante(hoy, "08:00:00"),
+    descarga_programada: instante(hoy, "10:00:00"),
+    salida_patio_real: instante(hoy, "06:12:00"),
+    cita_carga_real: instante(hoy, "07:41:00"),
+    salida_carga_real: instante(hoy, "09:52:00"),
+    descarga_real: instante(hoy, "10:05:00"),
+  });
+  const tramo2 = tramo({
+    id: 1002,
+    viaje_id: 101,
+    tramo_numero: 2,
+    ruta: "Ruta Dos",
+    origen: "Patio Querétaro",
+    lugar_carga: "Patio Querétaro",
+    destino: "Bodega Celaya",
+    estado: "en_curso",
+    con_retraso: true,
+    salida_patio: instante(hoy, "11:00:00"),
+    cita_carga: instante(hoy, "12:00:00"),
+    salida_carga: instante(hoy, "13:00:00"),
+    descarga_programada: instante(hoy, "18:00:00"),
+    salida_patio_real: instante(hoy, "11:05:00"),
+    cita_carga_real: instante(hoy, "12:12:00"),
+    gps_estado: "En ruta",
+    gps_timestamp: instante(hoy, "11:45:00"),
+  });
+  return {
+    id: 101,
+    folio: "TN-48291",
+    cliente_id: 1,
+    cliente_nombre: "Transportes del Norte",
+    unidad_id: 11,
+    economico: "TN-101",
+    operador: "Juan Pérez",
+    estado: "en_curso",
+    con_retraso: true,
+    con_incidencias: false,
+    fecha_inicio: hoy,
+    fecha_fin: hoy,
+    es_multi_dia: false,
+    total_tramos: 2,
+    tramos_completados: 1,
+    primera_salida: instante(hoy, "06:00:00"),
+    ultima_descarga: instante(hoy, "18:00:00"),
+    created_at: instante(hoy, "05:00:00"),
+    updated_at: instante(hoy, "11:45:00"),
+    tramos: [tramo1, tramo2],
+  };
+}
+
+function viajeEnCurso(hoy: string): Viaje {
+  return {
+    id: 102,
+    folio: "TN-48305",
+    cliente_id: 2,
+    cliente_nombre: "Logística Bajío",
+    unidad_id: 12,
+    economico: "LB-201",
+    operador: "Ana Torres",
+    estado: "en_curso",
+    con_retraso: false,
+    con_incidencias: false,
+    fecha_inicio: hoy,
+    fecha_fin: hoy,
+    es_multi_dia: false,
+    total_tramos: 1,
+    tramos_completados: 0,
+    primera_salida: instante(hoy, "07:00:00"),
+    ultima_descarga: instante(hoy, "15:00:00"),
+    created_at: instante(hoy, "06:00:00"),
+    updated_at: instante(hoy, "10:00:00"),
+    tramos: [
+      tramo({
+        id: 1003,
+        viaje_id: 102,
+        tramo_numero: 1,
+        ruta: "Ruta Tres",
+        origen: "Patio Querétaro",
+        destino: "Patio León",
+        estado: "en_curso",
+        salida_patio: instante(hoy, "07:00:00"),
+        cita_carga: instante(hoy, "08:00:00"),
+        salida_carga: instante(hoy, "09:00:00"),
+        descarga_programada: instante(hoy, "15:00:00"),
+        salida_patio_real: instante(hoy, "07:02:00"),
+      }),
+    ],
+  };
+}
+
+function viajePlanificado(hoy: string): Viaje {
+  return {
+    id: 103,
+    folio: "TN-48311",
+    cliente_id: 1,
+    cliente_nombre: "Transportes del Norte",
+    unidad_id: 13,
+    economico: "TN-105",
+    operador: "Luis Hernández",
+    estado: "planificado",
+    con_retraso: false,
+    con_incidencias: true,
+    fecha_inicio: hoy,
+    fecha_fin: hoy,
+    es_multi_dia: false,
+    total_tramos: 1,
+    tramos_completados: 0,
+    primera_salida: instante(hoy, "16:00:00"),
+    ultima_descarga: instante(hoy, "21:00:00"),
+    created_at: instante(hoy, "06:30:00"),
+    updated_at: instante(hoy, "06:30:00"),
+    tramos: [
+      tramo({
+        id: 1004,
+        viaje_id: 103,
+        tramo_numero: 1,
+        ruta: "Ruta Cuatro",
+        origen: "Patio León",
+        destino: "Almacén Aguascalientes",
+        estado: "pendiente",
+        salida_patio: instante(hoy, "16:00:00"),
+        cita_carga: instante(hoy, "17:00:00"),
+        salida_carga: instante(hoy, "18:00:00"),
+        descarga_programada: instante(hoy, "21:00:00"),
+      }),
+    ],
+  };
+}
+
+/** Los conteos que devuelve `GET /api/v2/kpis/hoy` en las pruebas. */
+export const RESUMEN_HOY = {
+  total: 3,
+  planificados: 1,
+  en_curso: 2,
+  completados: 0,
+  cancelados: 0,
+  activos: 3,
+  en_curso_con_retraso: 1,
+  completados_con_retraso: 0,
+  activos_con_incidencias: 1,
+} as const;
+
+export const INCIDENCIAS_HOY = { total: 9, alta: 2, media: 4, baja: 3 } as const;
+
+function cumpleFiltros(viaje: Viaje, q: URLSearchParams): boolean {
+  const estado = q.get("estado");
+  if (estado && viaje.estado !== estado) return false;
+  if (q.get("solo_activos") === "true" && viaje.estado === "completado") return false;
+  if (q.get("con_retraso") === "true" && !viaje.con_retraso) return false;
+  if (q.get("con_incidencias") === "true" && !viaje.con_incidencias) return false;
+  const desde = q.get("desde");
+  if (desde && (viaje.fecha_fin ?? viaje.fecha_inicio) < desde) return false;
+  const hasta = q.get("hasta");
+  if (hasta && viaje.fecha_inicio > hasta) return false;
+  const texto = q.get("q")?.trim().toLowerCase();
+  if (texto) {
+    const rutas = (viaje.tramos ?? []).flatMap((t) => [t.ruta, t.origen, t.lugar_carga, t.destino]);
+    const campos = [viaje.folio, viaje.economico, viaje.operador, viaje.cliente_nombre, ...rutas];
+    if (!campos.some((c) => (c ?? "").toLowerCase().includes(texto))) return false;
+  }
+  return true;
+}
+
+async function responder(route: Route, estado: number, cuerpo: unknown): Promise<void> {
+  await route.fulfill({
+    status: estado,
+    contentType: "application/json",
+    body: JSON.stringify(cuerpo),
+  });
+}
+
+/** Instala en `page` las respuestas sintéticas de `/api/v2/**`. */
+export async function instalarApiSintetica(page: Page): Promise<void> {
+  const hoy = hoyEnCdmx();
+  const dataset: Viaje[] = [viajeDestacado(hoy), viajeEnCurso(hoy), viajePlanificado(hoy)];
+
+  await page.route("**/api/v2/**", async (route) => {
+    const url = new URL(route.request().url());
+    const ruta = url.pathname;
+    const q = url.searchParams;
+
+    if (ruta === "/api/v2/salud") {
+      await responder(route, 200, { estado: "ok", base: "ok" });
+      return;
+    }
+    if (ruta === "/api/v2/auth/yo") {
+      await responder(route, 200, {
+        usuario: {
+          nombre: "Ana Pérez",
+          correo: "ana@example.com",
+          rol: "monitorista",
+          clientes: [],
+        },
+      });
+      return;
+    }
+    if (ruta === "/api/v2/kpis/hoy") {
+      await responder(route, 200, {
+        fecha: hoy,
+        viajes: RESUMEN_HOY,
+        tramos_en_curso: 2,
+        incidencias: INCIDENCIAS_HOY,
+      });
+      return;
+    }
+    if (ruta === "/api/v2/viajes") {
+      const filtrados = dataset.filter((viaje) => cumpleFiltros(viaje, q));
+      const limite = Number(q.get("limite") ?? 50);
+      const pagina = Number(q.get("pagina") ?? 1);
+      const inicio = (pagina - 1) * limite;
+      const sinTramos = q.get("con_tramos") === "false";
+      const viajes = filtrados.slice(inicio, inicio + limite).map((viaje) => {
+        if (!sinTramos) return viaje;
+        const copia = { ...viaje };
+        delete copia.tramos;
+        return copia;
+      });
+      const cuerpo: Record<string, unknown> = {
+        viajes,
+        total: filtrados.length,
+        pagina,
+        limite,
+        orden: q.get("orden") ?? "reciente",
+      };
+      if (q.get("incluir_resumen") === "true") {
+        cuerpo.resumen = {
+          total: filtrados.length,
+          planificados: filtrados.filter((v) => v.estado === "planificado").length,
+          en_curso: filtrados.filter((v) => v.estado === "en_curso").length,
+          completados: filtrados.filter((v) => v.estado === "completado").length,
+          cancelados: filtrados.filter((v) => v.estado === "cancelado").length,
+          activos: filtrados.filter((v) => v.estado === "planificado" || v.estado === "en_curso")
+            .length,
+          en_curso_con_retraso: filtrados.filter((v) => v.estado === "en_curso" && v.con_retraso)
+            .length,
+          completados_con_retraso: filtrados.filter(
+            (v) => v.estado === "completado" && v.con_retraso,
+          ).length,
+          activos_con_incidencias: filtrados.filter(
+            (v) => (v.estado === "planificado" || v.estado === "en_curso") && v.con_incidencias,
+          ).length,
+        };
+      }
+      await responder(route, 200, cuerpo);
+      return;
+    }
+    const detalle = /^\/api\/v2\/viajes\/(\d+)$/.exec(ruta);
+    if (detalle) {
+      const viaje = dataset.find((v) => v.id === Number(detalle[1]));
+      if (viaje) {
+        await responder(route, 200, { viaje });
+      } else {
+        await responder(route, 404, {
+          error: { code: "no_encontrado", message: "No encontramos ese viaje." },
+        });
+      }
+      return;
+    }
+    await responder(route, 404, {
+      error: { code: "no_encontrado", message: "No existe esa ruta." },
+    });
+  });
+}
