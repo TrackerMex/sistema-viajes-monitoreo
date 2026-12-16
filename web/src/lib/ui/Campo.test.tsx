@@ -8,7 +8,8 @@ import { Campo } from "./Campo";
 
 afterEach(cleanup);
 
-const clases = (elemento: Element | null) => elemento?.getAttribute("class")?.split(/\s+/) ?? [];
+const clases = (elemento: Element | null | undefined) =>
+  elemento?.getAttribute("class")?.split(/\s+/) ?? [];
 const campoDe = (control: HTMLElement) => control.closest('[data-slot="field"]');
 const describedby = (control: HTMLElement) =>
   (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
