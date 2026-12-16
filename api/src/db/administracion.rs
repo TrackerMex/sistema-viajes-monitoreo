@@ -8,6 +8,7 @@ use sqlx::FromRow;
 
 use super::formato::instante;
 use super::sesion::TransaccionDeUsuario as Tx;
+use crate::domain::administracion::CuentaNueva;
 use crate::domain::roles::Rol;
 use crate::error::AppError;
 
@@ -251,18 +252,15 @@ pub async fn editar_cliente(
 pub async fn crear_usuario(
     tx: &mut Tx,
     operacion: &str,
-    nombre: &str,
-    correo: &str,
-    rol: Rol,
-    clientes: &[i64],
+    nueva: &CuentaNueva,
 ) -> Result<i64, AppError> {
     sqlx::query_scalar(
         "SELECT tracker_admin_crear_usuario($1, $2, $3::text::rol_usuario, $4, $5::text::uuid)",
     )
-    .bind(nombre)
-    .bind(correo)
-    .bind(rol.como_texto())
-    .bind(clientes)
+    .bind(&nueva.nombre)
+    .bind(&nueva.correo)
+    .bind(nueva.rol.como_texto())
+    .bind(&nueva.clientes)
     .bind(operacion)
     .fetch_one(tx.conexion())
     .await

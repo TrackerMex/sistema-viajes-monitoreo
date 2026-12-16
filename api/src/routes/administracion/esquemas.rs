@@ -4,6 +4,9 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use crate::casos::administracion::crear_cliente_usuario::AltaCombinada;
+use crate::casos::administracion::resumen::Resumen;
+use crate::db::administracion as db;
 use crate::routes::auth::RolEfectivo;
 
 /// Un cliente del catálogo, activo o no (R2).
@@ -20,6 +23,21 @@ pub struct ClienteAdmin {
     pub usuarios_asignados: i64,
     /// Versión opaca de la ficha para `If-Match`.
     pub version: String,
+}
+
+impl From<db::Cliente> for ClienteAdmin {
+    fn from(c: db::Cliente) -> Self {
+        Self {
+            id: c.id,
+            nombre: c.nombre,
+            slug: c.slug,
+            activo: c.activo,
+            created_at: c.created_at,
+            unidades_activas: c.unidades_activas,
+            usuarios_asignados: c.usuarios_asignados,
+            version: c.version,
+        }
+    }
 }
 
 /// Un cliente asignado a una cuenta, activo o no (R3).
@@ -74,6 +92,32 @@ pub struct CuentaAdmin {
     pub version: String,
 }
 
+impl From<db::Cuenta> for CuentaAdmin {
+    fn from(c: db::Cuenta) -> Self {
+        Self {
+            id: c.id,
+            nombre: c.nombre,
+            correo: c.correo,
+            activo: c.activo,
+            created_at: c.created_at,
+            rol: c.rol,
+            origen: c.origen,
+            motivo: c.motivo,
+            vinculado: c.vinculado,
+            clientes: c
+                .clientes
+                .into_iter()
+                .map(|cliente| ClienteAsignado {
+                    id: cliente.id,
+                    nombre: cliente.nombre,
+                    activo: cliente.activo,
+                })
+                .collect(),
+            version: c.version,
+        }
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct ListaClientesAdmin {
     pub clientes: Vec<ClienteAdmin>,
@@ -125,11 +169,54 @@ pub struct ResumenAdmin {
     pub escritura_nativa: bool,
 }
 
+impl From<Resumen> for ResumenAdmin {
+    fn from(r: Resumen) -> Self {
+        Self {
+            clientes_activos: r.totales.clientes_activos,
+            usuarios_activos: r.totales.usuarios_activos,
+            unidades_activas: r.totales.unidades_activas,
+            despachos_hoy: r.totales.despachos_hoy,
+            clientes_recientes: r
+                .clientes
+                .into_iter()
+                .map(|c| ClienteReciente {
+                    id: c.id,
+                    nombre: c.nombre,
+                    activo: c.activo,
+                    created_at: c.created_at,
+                })
+                .collect(),
+            usuarios_recientes: r
+                .cuentas
+                .into_iter()
+                .map(|c| CuentaReciente {
+                    id: c.id,
+                    nombre: c.nombre,
+                    correo: c.correo,
+                    rol: c.rol,
+                    activo: c.activo,
+                    created_at: c.created_at,
+                })
+                .collect(),
+            escritura_nativa: r.escritura_nativa,
+        }
+    }
+}
+
 /// Los dos ids del alta combinada (R10).
 #[derive(Serialize, ToSchema)]
 pub struct AltaClienteUsuario {
     pub cliente_id: i64,
     pub usuario_id: i64,
+}
+
+impl From<AltaCombinada> for AltaClienteUsuario {
+    fn from(a: AltaCombinada) -> Self {
+        Self {
+            cliente_id: a.cliente_id,
+            usuario_id: a.usuario_id,
+        }
+    }
 }
 
 /// Roles que concede la web. `admin` queda en el canal de operador.

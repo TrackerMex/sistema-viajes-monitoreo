@@ -2,7 +2,7 @@
 
 use crate::{error::AppError, routes::AppState};
 use axum::{
-    body::to_bytes,
+    body::{Bytes, to_bytes},
     extract::{FromRequest, Request},
     http::{HeaderMap, header},
 };
@@ -19,37 +19,83 @@ pub struct Envio {
     pub cuerpo: Value,
 }
 
+/// Un alta que no parte de nada leído: solo lleva la clave del intento
+/// (migracion-administracion, R5, R7 y R10).
+pub struct EnvioDeAlta {
+    pub clave: String,
+    pub cuerpo: Value,
+}
+
+/// Un cambio a una ficha leída, sin recibo: la versión ya evita repetirlo
+/// (migracion-administracion, «Contrato HTTP»).
+pub struct EnvioDeCambio {
+    pub version: String,
+    pub cuerpo: Value,
+}
+
+impl FromRequest<AppState> for EnvioDeAlta {
+    type Rejection = AppError;
+    async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
+        exigir_json(&req)?;
+        let clave = clave(req.headers())?;
+        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        Ok(Self { clave, cuerpo })
+    }
+}
+
+impl FromRequest<AppState> for EnvioDeCambio {
+    type Rejection = AppError;
+    async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
+        exigir_json(&req)?;
+        if !req.headers().contains_key(header::IF_MATCH) {
+            return Err(AppError::VersionRequerida);
+        }
+        let version = version(req.headers())?;
+        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        Ok(Self { version, cuerpo })
+    }
+}
+
+/// Sin parámetros de URL y con un solo `Content-Type` de JSON.
+fn exigir_json(req: &Request) -> Result<(), AppError> {
+    if req.uri().query().is_some() {
+        return Err(AppError::datos("URL", "no admite parámetros"));
+    }
+    let h = req.headers();
+    if h.get_all(header::CONTENT_TYPE).iter().count() != 1
+        || !h
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
+    {
+        return Err(AppError::TipoNoAdmitido);
+    }
+    Ok(())
+}
+
+async fn contenido(req: Request) -> Result<Bytes, AppError> {
+    to_bytes(req.into_body(), 65536)
+        .await
+        .map_err(|_| AppError::CuerpoGrande)
+}
+
 impl FromRequest<AppState> for Envio {
     type Rejection = AppError;
     async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
-        if req.uri().query().is_some() {
-            return Err(AppError::datos("URL", "no admite parámetros"));
-        }
-        let h = req.headers();
-        if h.get_all(header::CONTENT_TYPE).iter().count() != 1
-            || !h
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.split(';').next())
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
-        {
-            return Err(AppError::TipoNoAdmitido);
-        }
+        exigir_json(&req)?;
         let es_propuesta = req
             .extensions()
             .get::<axum::extract::MatchedPath>()
             .is_some_and(|p| p.as_str() == "/api/v2/despachos/{id}/solicitudes-edicion");
-        let campos = cabeceras(h);
+        let campos = cabeceras(req.headers());
         // La aplicación puede aceptar la propuesta sin comentario. El destino
         // se decide con la ruta registrada en Axum, no con un sufijo de la URL.
         let admite_vacio = req
             .extensions()
             .get::<axum::extract::MatchedPath>()
             .is_some_and(|p| p.as_str() == "/api/v2/solicitudes-edicion/{id}/aplicaciones");
-        let datos = to_bytes(req.into_body(), 65536)
-            .await
-            .map_err(|_| AppError::CuerpoGrande)?;
-        let cuerpo = leer_json(&datos, admite_vacio)?;
+        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
         if es_propuesta && crate::casos::solicitudes::incluye_monitoreo(&cuerpo) {
             return Err(AppError::SinPermiso);
         }
@@ -63,14 +109,19 @@ impl FromRequest<AppState> for Envio {
 }
 
 fn cabeceras(h: &HeaderMap) -> Result<(String, String), AppError> {
-    let unica = |nombre: &'static str| {
-        let mut valores = h.get_all(nombre).iter();
-        let valor = valores.next().and_then(|v| v.to_str().ok());
-        valor
-            .filter(|_| valores.next().is_none())
-            .ok_or_else(|| AppError::datos(nombre, "se requiere una sola cabecera"))
-    };
-    let clave = unica("idempotency-key")?;
+    Ok((clave(h)?, version(h)?))
+}
+
+fn unica<'a>(h: &'a HeaderMap, nombre: &str) -> Result<&'a str, AppError> {
+    let mut valores = h.get_all(nombre).iter();
+    let valor = valores.next().and_then(|v| v.to_str().ok());
+    valor
+        .filter(|_| valores.next().is_none())
+        .ok_or_else(|| AppError::datos(nombre, "se requiere una sola cabecera"))
+}
+
+fn clave(h: &HeaderMap) -> Result<String, AppError> {
+    let clave = unica(h, "idempotency-key")?;
     if clave.len() != 36
         || !clave.bytes().enumerate().all(|(i, b)| {
             if matches!(i, 8 | 13 | 18 | 23) {
@@ -82,7 +133,11 @@ fn cabeceras(h: &HeaderMap) -> Result<(String, String), AppError> {
     {
         return Err(AppError::datos("Idempotency-Key", "debe ser un UUID"));
     }
-    let version = unica("if-match")?
+    Ok(clave.to_ascii_lowercase())
+}
+
+fn version(h: &HeaderMap) -> Result<String, AppError> {
+    unica(h, "if-match")?
         .strip_prefix('"')
         .and_then(|s| s.strip_suffix('"'))
         .filter(|s| {
@@ -91,8 +146,8 @@ fn cabeceras(h: &HeaderMap) -> Result<(String, String), AppError> {
                 && s.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
         })
-        .ok_or_else(|| AppError::datos("If-Match", "se requiere una versión entre comillas"))?;
-    Ok((clave.to_ascii_lowercase(), version.to_owned()))
+        .map(str::to_owned)
+        .ok_or_else(|| AppError::datos("If-Match", "se requiere una versión entre comillas"))
 }
 
 // Un Value estándar descartaría en silencio las claves repetidas, incluso
