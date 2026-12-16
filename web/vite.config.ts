@@ -23,6 +23,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Evita que los montajes simultáneos de happy-dom y las pruebas de la API
+    // agoten el tiempo de espera del router cuando se verifican dos ramas.
+    maxWorkers: 4,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Vitest deja vacío todo CSS que no esté aquí, también con `?raw`.
     // lib/ui/tokens.ts lee tokens.css con `?raw` (sistema-de-diseno, R29).

@@ -143,6 +143,26 @@ describe("R35: la muestra", () => {
     expect(USUARIO_DE_MUESTRA.length).toBeGreaterThan(40);
   });
 
+  it("R25, R35: la muestra larga lleva la miga y el mismo destino al tooltip y a Más", async () => {
+    const anterior = location.href;
+    history.replaceState(null, "", "?largo=1");
+    try {
+      await montarMuestra();
+      const destino = `Bitácora de ${CLIENTE_LARGO}`;
+      expect(
+        screen.getByText(`Muestra del sistema visual / Clientes / ${CLIENTE_LARGO}`),
+      ).toBeTruthy();
+      screen.getByRole("link", { name: destino }).focus();
+      expect(
+        await screen.findByText(destino, { selector: '[data-slot="tooltip-content"]' }),
+      ).toBeTruthy();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Más" }));
+      expect(within(await screen.findByRole("menu")).getByText(destino)).toBeTruthy();
+    } finally {
+      history.replaceState(null, "", anterior);
+    }
+  });
+
   it("R35: sin datos de operación inventados; el único número es el del contador", async () => {
     await montarMuestra();
     const numeros = new Set(document.body.textContent?.match(/\d+/g) ?? []);

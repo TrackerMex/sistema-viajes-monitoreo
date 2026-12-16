@@ -64,17 +64,30 @@ const nada = () => {};
 const VIAJES: string = "/viajes";
 
 export function Muestra() {
+  // En /muestra.html?largo=1 se comprueba el mismo nombre en el riel y en Más.
+  const largo = new URLSearchParams(window.location.search).get("largo") === "1";
+  const miga = "Muestra del sistema visual / Clientes";
+  const destinos = largo
+    ? DESTINOS_DE_MUESTRA.map((grupo) =>
+        grupo.map((destino) =>
+          destino.a === "/bitacora"
+            ? { ...destino, nombre: `${destino.nombre} de ${CLIENTE_LARGO}` }
+            : destino,
+        ),
+      )
+    : DESTINOS_DE_MUESTRA;
+
   return (
     <MarcoApp
       usuario={{ nombre: USUARIO_DE_MUESTRA }}
-      destinos={DESTINOS_DE_MUESTRA}
+      destinos={destinos}
       alAbrirMiCuenta={nada}
       alCerrarSesion={nada}
     >
       <div className="flex flex-col gap-6">
         <EncabezadoPagina
           titulo={CLIENTE_LARGO}
-          miga="Muestra del sistema visual / Clientes"
+          miga={largo ? `${miga} / ${CLIENTE_LARGO}` : miga}
           descripcion="Cada componente de lib/ui en sus variantes y estados. Solo en desarrollo."
           volver={{ a: "/inicio", etiqueta: "Volver a Inicio" }}
           herramientas={
