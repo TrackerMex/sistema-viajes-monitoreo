@@ -587,3 +587,69 @@ async fn r21_e1_la_funcion_de_origen_no_expone_ids_ajenos(pool: PgPool) {
     assert_eq!(visibles, [false, true, false, false]);
     tx.rollback().await.unwrap();
 }
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r19_ambos_roles_solo_reciben_filas_conteos_y_facetas_propios(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool).await;
+    for usuario in [LECTOR_BAJIO, EDITOR_BAJIO] {
+        for (recurso, campo, esperados) in [
+            ("viajes", "viajes", vec![3, 5, 6]),
+            ("despachos", "despachos", vec![6, 7, 12, 14, 15]),
+            ("seguimiento", "seguimientos", vec![2, 3]),
+        ] {
+            for filtro in ["", "clientes=1,2", "clientes=1"] {
+                let ruta = format!("/api/v2/{recurso}?{filtro}");
+                let cuerpo = api.ok(&ruta, usuario).await;
+                let ids = if filtro == "clientes=1" {
+                    &[][..]
+                } else {
+                    &esperados[..]
+                };
+                assert_eq!(ids_de(&cuerpo, campo), ids, "{ruta}");
+                assert_eq!(cuerpo["total"], ids.len(), "{ruta}");
+            }
+        }
+        let viajes = api
+            .ok("/api/v2/viajes?incluir_resumen=true&limite=1", usuario)
+            .await;
+        assert_eq!(viajes["resumen"]["total"], 3);
+        let facetas = viajes["facetas"]["unidades"].as_array().unwrap();
+        assert_eq!(facetas.len(), 2);
+        assert!(
+            facetas
+                .iter()
+                .all(|u| u["cliente_nombre"] == "Logística Bajío")
+        );
+        let ajeno = api
+            .ok("/api/v2/viajes?clientes=1&incluir_resumen=true", usuario)
+            .await;
+        assert_eq!(ajeno["facetas"]["unidades"], serde_json::json!([]));
+        assert!(
+            ajeno["resumen"]
+                .as_object()
+                .unwrap()
+                .values()
+                .all(|v| v == 0)
+        );
+        let por_id = api.get("/api/v2/viajes/2", usuario).await;
+        assert_eq!(por_id.estado, axum::http::StatusCode::NOT_FOUND);
+        assert_eq!(
+            por_id.texto,
+            api.get("/api/v2/viajes/99999", usuario).await.texto
+        );
+        let unidades = api.ok("/api/v2/unidades?cliente=1", usuario).await;
+        assert_eq!(unidades["unidades"], serde_json::json!([]));
+        let kpis = api.ok("/api/v2/kpis/hoy?clientes=1", usuario).await;
+        assert_eq!(kpis["tramos_en_curso"], 0);
+        for grupo in ["viajes", "incidencias"] {
+            assert!(kpis[grupo].as_object().unwrap().values().all(|v| v == 0));
+        }
+        let seguimiento = api.ok("/api/v2/seguimiento?despachos=3", usuario).await;
+        assert_eq!(seguimiento["total"], 0);
+        assert_eq!(seguimiento["seguimientos"], serde_json::json!([]));
+        let origen = api.ok("/api/v2/origen-destino", usuario).await;
+        assert_eq!(ids_de(&origen, "registros"), [2]);
+        assert_eq!(origen["total"], 1);
+    }
+}
