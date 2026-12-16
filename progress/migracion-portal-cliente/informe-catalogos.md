@@ -66,20 +66,22 @@ De los requisitos comunes, en catálogos: R1 y R2 (`C::r1_r2_…`), R3 (`C::r3_�
 | Comando (desde `api/`) | Resultado |
 |---|---|
 | `cargo test` de mis cuatro archivos, `lectura_paridad`, `lectura_recursos`, `legacy_inventario` y `legacy_fotografias`, dos veces | 110 pasan, 0 fallan, las dos |
+| Los mismos ocho archivos en el PostgreSQL propio de la 15 (`localhost:5435`), a las 17:21, sobre `1fc117d` | 110 pasan, 0 fallan |
+| `esquema_paridad` y `lectura_comun`, en esa misma corrida | 23 pasan, 0 fallan · 11 pasan, 1 falla (el 405 de abajo) |
 | `cargo clippy --all-targets -- -D warnings` | Sin avisos |
 | `bash scripts/format --check` de mis archivos | Al día |
 | `node --test scripts/grabar-fixtures.test.mjs` | 17 pasan, 0 fallan |
 | `grabar-fixtures --escrituras --verificar`, al grabarlas | Todas iguales. No lo repetí al final |
-| `cargo test` completo, a las 16:50, con A todavía editando | 592 pasan, 15 fallan, 6 ignoradas |
+| `cargo test` completo en el servidor compartido (5433), a las 16:50, con A todavía editando | 592 pasan, 15 fallan, 6 ignoradas |
 
 De esas 15 fallas, ninguna es de mis archivos:
 
 - 11 de `portal_cliente_concurrencia` y `portal_cliente_permisos`: las repetí con el árbol más nuevo y pasan (12 y 7).
-- 1 de `esquema_paridad`, por el índice nuevo de folios: A lo está cambiando ahora. No la repetí.
+- 1 de `esquema_paridad`, por el índice nuevo de folios: A la corrigió en `fc955a2` y ya pasa.
 - 2 de `entorno_dev`: la base compartida tiene otras migraciones y Docker la marca `unhealthy`. No la recreé, como pide el encargo.
-- 1 de `lectura_comun`: sigue fallando. Es la de abajo.
+- 1 de `lectura_comun`: sigue fallando, también en 5435, así que no venía del choque de bases entre worktrees. Es la de abajo.
 
-No corrí `./init.sh` ni las pruebas de la web.
+No repetí el `cargo test` completo en 5435. No corrí `./init.sh` ni las pruebas de la web.
 
 ## Lo que falta
 
@@ -88,7 +90,7 @@ No corrí `./init.sh` ni las pruebas de la web.
 
 ## Dudas
 
-1. **Dos diferencias con el PHP que R46 no nombra.** Salen de R25: corregir una ruta también la guarda en el catálogo, y un folio nuevo marca todos los despachos que cambió. Están en `docs/api-v2.md` y probadas. Convendría agregarlas a R46.
+1. **Resuelta.** Las dos diferencias con el PHP que salen de R25 (la ruta corregida se guarda en el catálogo y el folio marca todos los despachos que cambió) ya están nombradas en R46 desde `1fc117d`, y coinciden con `docs/api-v2.md` y sus pruebas.
 2. **Mayúsculas con acento.** En los números de emergencia damos «QUERÉTARO» y el PHP daba «QUERéTARO». R41 pide «los valores» del PHP. Lo tomé como defecto suyo.
 3. **Observaciones y acciones de un contacto** quedan con su valor en la bitácora. R7 solo protege teléfonos y correos, pero alguien puede escribir un teléfono ahí.
 4. **Rutas con tres lugares casi llenos** (firma de más de 700 caracteres): ocultarlas responde 204 sin ocultarlas, porque no caben en el catálogo. Lo decidió A en la función.
