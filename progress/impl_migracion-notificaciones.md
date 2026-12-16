@@ -1,0 +1,30 @@
+# Planificaciones registradas
+
+16 de diciembre de 2026 · `feat/migracion-notificaciones` · versión `a7ae1cd`
+
+## Qué hace
+
+- **Detección.** Una tarea del servidor revisa cada 30 segundos los viajes nuevos que capturaron los clientes y los agrupa por cliente, creador y día de Ciudad de México. Con la escritura nativa apagada no hace nada. Si dos procesos coinciden, el segundo omite su turno.
+- **API.** `GET /api/v2/notificaciones/planificaciones` nunca escribe. Las tres marcas (un lote, varios o todos) devuelven la lista actualizada. Solo entra monitoreo con segundo factor, y cada persona guarda solo su propio avance, también por RLS.
+- **Web.** La campana aparece en todas las pantallas de monitoreo, junto al aviso del estado de los datos. El panel lleva a Despacho con el cliente y las fechas del lote. Un cliente no la ve ni la consulta.
+
+## Decisiones
+
+- La agrupación de R1 vive en `tracker_detectar_planificaciones` (`SECURITY DEFINER`). `tracker_servicio` solo puede ejecutar la pasada completa: no elige viajes ni escribe las tablas.
+- Las marcas y la detección no dejan eventos en `bitacora_eventos`. La spec no los pide y el alta del viaje ya tiene el suyo.
+- Marcar cancela la consulta del sondeo en curso. Una respuesta vieja no puede volver a mostrar como nuevo algo ya leído.
+- Si el navegador no permite crear el aviso de escritorio (Chrome en Android), queda el aviso dentro de la app.
+
+## Comprobaciones
+
+- PostgreSQL: 19 pruebas de la feature, 1 de paridad con las cuatro fotografías del PHP y 16 de permisos.
+- Web: 602 pruebas de Vitest. Playwright completo: 224 a 1440, 1024, 768 y 390 px. Después de esa corrida solo cambiaron pruebas de Vitest.
+- La primera verificación completa falló en una prueba de «Mis viajes» por una espera de un segundo con la máquina ocupada. La causa y lo medido están en `informe-espera.md`.
+
+## Para el corte (17)
+
+Después de la carga final, una primera pasada tiene que fijar la referencia antes de abrir las altas de viajes, si no viene importada. Está escrito en la migración.
+
+## Verificación integral
+
+`./init.sh` completo sobre `a7ae1cd`, con la base `tracker_dev_12`: código de salida 0. 508 pruebas de Rust y 602 de la web, todas pasan.
