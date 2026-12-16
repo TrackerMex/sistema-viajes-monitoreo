@@ -39,6 +39,8 @@ fn contiene_datos_reservados(valor: &Value) -> bool {
                         | "telefonos"
                         | "teléfono"
                         | "teléfonos"
+                        | "correo"
+                        | "correos"
                 )
             }) || contiene_datos_reservados(valor)
         }),
@@ -85,6 +87,56 @@ pub async fn registrar(
     .bind(&evento.motivo)
     .fetch_one(tx.conexion())
     .await
+}
+
+/// Un evento de los catálogos del cliente: unidad, operador, contacto o ruta
+/// (migracion-portal-cliente, R7). No pertenece a ningún viaje.
+pub struct EventoDeCatalogo<'a> {
+    pub accion: &'a str,
+    pub entidad: &'a str,
+    pub entidad_id: i64,
+    pub cliente_id: i64,
+    pub antes: Option<Value>,
+    pub despues: Option<Value>,
+}
+
+/// Sin `RETURNING`: el cliente_editor escribe eventos, pero no los lee.
+pub async fn registrar_en_catalogo(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &EventoDeCatalogo<'_>,
+) -> Result<(), sqlx::Error> {
+    if [&evento.antes, &evento.despues]
+        .into_iter()
+        .flatten()
+        .any(contiene_datos_reservados)
+    {
+        return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
+    }
+    let filas = sqlx::query(
+        "INSERT INTO bitacora_eventos
+            (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id, cliente_id,
+             antes, despues)
+         SELECT $1::text::uuid, u.id, u.nombre, $2, $3, $4, c.id, $6::text::jsonb, $7::text::jsonb
+           FROM usuarios u, clientes c
+          WHERE u.id = tracker_usuario_actual() AND c.id = $5
+            AND (tracker_es_monitoreo() OR c.id = ANY(tracker_clientes_del_usuario()))",
+    )
+    .bind(operacion)
+    .bind(evento.accion)
+    .bind(evento.entidad)
+    .bind(evento.entidad_id)
+    .bind(evento.cliente_id)
+    .bind(evento.antes.as_ref().map(Value::to_string))
+    .bind(evento.despues.as_ref().map(Value::to_string))
+    .execute(tx.conexion())
+    .await?
+    .rows_affected();
+    if filas == 1 {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
 }
 
 /// El histórico de seguimiento puede carecer de cliente o despacho.

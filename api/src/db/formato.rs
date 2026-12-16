@@ -6,6 +6,32 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use sqlx::{Postgres, QueryBuilder};
+
+use crate::domain::viajes::FiltroDeCliente;
+
+/// El filtro explícito de cliente de una consulta, además de RLS
+/// (`docs/conventions.md`): agrega ` AND <columna> = ANY(...)` con los
+/// clientes del usuario. Con `Todos` (monitoreo) no agrega nada.
+pub(crate) fn solo_de(
+    consulta: &mut QueryBuilder<Postgres>,
+    columna: &str,
+    clientes: &FiltroDeCliente,
+) {
+    if let FiltroDeCliente::Clientes(ids) = clientes {
+        consulta.push(format!(" AND {columna} = ANY("));
+        consulta.push_bind(ids.clone());
+        consulta.push(")");
+    }
+}
+
+/// Versión opaca de una fila para `If-Match` (migracion-portal-cliente, R9):
+/// `partes` son la fila entera y lo que también deba cambiarla. El formato
+/// binario de PostgreSQL no depende de la zona horaria de la transacción.
+pub(crate) fn version(partes: &str) -> String {
+    format!("encode(sha256(record_send(ROW({partes}))), 'hex')")
+}
+
 /// `to_char` de un instante en RFC 3339 con segundos y el desfase de la zona
 /// de la transacción, p. ej. `2026-12-11T05:00:00-06:00`.
 pub(crate) fn instante(expresion: &str) -> String {
