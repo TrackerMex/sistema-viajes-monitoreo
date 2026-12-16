@@ -13,6 +13,9 @@ const aliasBase = fileURLToPath(new URL("../src", import.meta.url));
 export default defineConfig({
   ...base,
   cacheDir: "node_modules/.vite-e2e",
+  // El router separa las pantallas en módulos. Descubrirlas desde el arranque
+  // evita dos versiones de la caché de React al abrir rutas en paralelo.
+  optimizeDeps: { entries: ["index.html", "src/routes/**/*.tsx"] },
   envDir: false,
   resolve: {
     alias: [

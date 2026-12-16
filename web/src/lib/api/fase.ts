@@ -29,10 +29,20 @@ export interface FaseDeLaApp {
   reintentar: () => void;
 }
 
-const ContextoClienteApi = createContext<ClienteApi | null>(null);
+interface ContextoDeApi {
+  api: ClienteApi;
+  alCambiarCopia: () => void;
+  revisandoSesion: boolean;
+}
 
-export function ProveedorDeApi({ api, children }: { api: ClienteApi; children: ReactNode }) {
-  return createElement(ContextoClienteApi.Provider, { value: api }, children);
+const ContextoClienteApi = createContext<ContextoDeApi | null>(null);
+
+export function ProveedorDeApi({ children, ...contexto }: ContextoDeApi & { children: ReactNode }) {
+  return createElement(ContextoClienteApi.Provider, { value: contexto }, children);
+}
+
+export function useRevisandoSesion() {
+  return useContext(ContextoClienteApi)?.revisandoSesion ?? false;
 }
 
 function esRegistro(valor: unknown): valor is Record<string, unknown> {
@@ -65,7 +75,7 @@ function validarRespuestaFase(dato: unknown): RespuestaFase {
 
 export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
   const apiDelContexto = useContext(ContextoClienteApi);
-  const api = apiExplicita ?? apiDelContexto;
+  const api = apiExplicita ?? apiDelContexto?.api;
   if (!api) {
     throw new Error("useFase requiere ProveedorDeApi o el cliente de API.");
   }
@@ -85,14 +95,19 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
         (anterior.ultimo_refresco !== actual.ultimo_refresco ||
           anterior.escritura_nativa !== actual.escritura_nativa)
       ) {
-        void queryClient.invalidateQueries({
-          predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
-        });
+        // En la aplicación, primero se desmontan las vistas protegidas y
+        // se vuelven a ejecutar las guardas. No recargar viajes en paralelo.
+        if (apiDelContexto) apiDelContexto.alCambiarCopia();
+        else
+          void queryClient.invalidateQueries({
+            predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
+          });
       }
       return actual;
     },
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
     // Al montar el primer consumidor, incluso con datos recientes.
     refetchOnMount: (consulta) => (consulta.getObserversCount() <= 1 ? "always" : false),
     staleTime: 30_000,

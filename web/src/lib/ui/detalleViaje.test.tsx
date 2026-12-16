@@ -202,5 +202,5 @@ it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo 
   await screen.findByText("Andén actualizado");
   expect(screen.queryByText("Andén 1")).toBeNull();
   expect(router.state.location.searchStr).toBe("?tramo=1");
-  expect(rutasPedidas().sort()).toEqual([YO, fase, fase, detalle, detalle].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, detalle, detalle].sort());
 });

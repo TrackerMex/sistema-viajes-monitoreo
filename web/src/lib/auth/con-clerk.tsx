@@ -96,6 +96,14 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       api: crearClienteApi({
         obtenerToken: () => getToken(),
         alPerderLaSesion: () => cerrar("sesion_vencida"),
+        alRevocarAcceso: (codigo) => {
+          if (anterior.current !== idSesion || cerrada) return;
+          queryClient.clear();
+          void router.navigate({
+            to: codigo === "sin_acceso" ? "/sin-acceso" : "/doble-factor",
+            replace: true,
+          });
+        },
         alResponderSoloLectura: () => {
           void queryClient.invalidateQueries({ queryKey: CLAVE_FASE });
         },
@@ -118,6 +126,22 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
     void router.invalidate();
   }, [router, auth]);
 
+  const [revision, revisar] = useState<string | null>(null);
+  const revisandoSesion = revision !== null && revision === idSesion;
+  useEffect(() => {
+    if (!revisandoSesion) return;
+    // El marco ya retiró las pantallas de la copia anterior. No conservar
+    // consultas inactivas de otro rol o de clientes que ya no son suyos.
+    queryClient.removeQueries({ predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0] });
+    let vigente = true;
+    void router.invalidate({ sync: true }).finally(() => {
+      if (vigente) revisar(null);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [revisandoSesion, queryClient, router]);
+
   // Clerk que no termina de cargar (su script no responde): aviso en el límite
   // que fijó Aplicacion al montarse, con la descarga del chunk incluida.
   const [vencido, setVencido] = useState(false);
@@ -133,7 +157,11 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
   if (!isLoaded) return <CargandoSesion />;
   return (
     <SesionActiva value={idSesion}>
-      <ProveedorDeApi api={auth.api}>
+      <ProveedorDeApi
+        api={auth.api}
+        revisandoSesion={revisandoSesion}
+        alCambiarCopia={() => revisar(idSesion)}
+      >
         <RouterProvider router={router} context={{ queryClient, auth }} />
       </ProveedorDeApi>
     </SesionActiva>

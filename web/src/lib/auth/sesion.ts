@@ -43,7 +43,7 @@ export async function cargarSesion(context: {
   auth: EstadoDeAuth;
 }): Promise<Sesion> {
   try {
-    return await context.queryClient.ensureQueryData(consultaDeSesion(context.auth.api));
+    return await context.queryClient.fetchQuery(consultaDeSesion(context.auth.api));
   } catch (error) {
     if (error instanceof ErrorDeApi && error.estado === 401) {
       throw redirect({ to: "/entrar", search: { aviso: "sesion_vencida" }, replace: true });

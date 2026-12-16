@@ -4,7 +4,7 @@
 // factor) y «Cerrar sesión».
 import { useContext, type ReactNode } from "react";
 
-import { useAhora, useFase } from "../api/fase";
+import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
 import { DESTINOS_DE_CLIENTE, DESTINOS_DE_MONITOREO } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { MarcoApp } from "../ui/MarcoApp";
@@ -31,6 +31,7 @@ export function MarcoDeUsuario(props: PropsDeMarco) {
 function MarcoDeSesion({ grupo, nombre, auth, children }: PropsDeMarco) {
   const fase = useFase(auth.api);
   const ahora = useAhora();
+  if (useRevisandoSesion()) return <CargandoSesion />;
   const aviso = fase.escrituraNativa ? undefined : (
     <EstadoDatos
       estado={fase.estado}

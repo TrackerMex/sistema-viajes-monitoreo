@@ -29,12 +29,15 @@ export interface OpcionesDelCliente {
   alPerderLaSesion: () => void | Promise<void>;
   /** Se llama ante 503 `solo_lectura` para refrescar la fase de inmediato (R24). */
   alResponderSoloLectura?: () => void;
+  /** Una respuesta 403 de sesión en cualquier consulta protegida retira la vista. */
+  alRevocarAcceso?: (codigo: "sin_acceso" | "doble_factor_requerido") => void;
 }
 
 export function crearCliente({
   obtenerToken,
   alPerderLaSesion,
   alResponderSoloLectura,
+  alRevocarAcceso,
 }: OpcionesDelCliente) {
   const cliente = createClient<paths>({ redirect: "error" });
   let perdida = false;
@@ -59,13 +62,23 @@ export function crearCliente({
       request.headers.set("Authorization", `Bearer ${token}`);
       request.headers.set("Accept", "application/json");
     },
-    async onResponse({ response }) {
+    async onResponse({ request, response }) {
       if (response.status === 401) return perder();
       if (response.ok) return;
       const cuerpo = (await response.json().catch(() => null)) as CuerpoDeError | null;
       const detalle = cuerpo?.error;
       const codigo = typeof detalle?.code === "string" ? detalle.code : "desconocido";
       const mensaje = typeof detalle?.message === "string" ? detalle.message : "";
+      // La guarda procesa los errores de /auth/yo. Las demás rutas también
+      // pueden detectar una revocación antes del siguiente sondeo de fase.
+      if (response.status === 403 && !request.signal.aborted) {
+        const ruta = new URL(request.url).pathname;
+        if (ruta !== "/api/v2/auth/yo") {
+          if (codigo === "doble_factor_requerido") alRevocarAcceso?.(codigo);
+          else if (codigo === "sin_acceso" || ruta === "/api/v2/fase")
+            alRevocarAcceso?.("sin_acceso");
+        }
+      }
       if (response.status === 503 && codigo === "solo_lectura") {
         alResponderSoloLectura?.();
       }

@@ -325,5 +325,5 @@ it("R22 R24 R5 el cambio de copia recarga la cola una vez y retira el enlace del
   await screen.findByText(/El viaje seleccionado no está disponible/);
   expect(screen.queryByRole("link", { name: "Ver viaje" })).toBeNull();
   expect(rutasPedidas().filter((ruta) => ruta === fase)).toHaveLength(2);
-  expect(rutasSinFase()).toEqual([YO, lista(), lista()]);
+  expect(rutasSinFase()).toEqual([YO, lista(), YO, lista()]);
 });

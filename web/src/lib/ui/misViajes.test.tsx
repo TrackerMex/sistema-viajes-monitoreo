@@ -393,5 +393,133 @@ it("R22 R24 R2 una copia nueva retira el viaje que ya no pertenece al cliente si
   sinDetalle();
   expect(document.body.textContent).not.toContain(segundo.folio);
   expect(router.state.location.search.viaje).toBe(segundo.id);
-  expect(rutasPedidas().sort()).toEqual([YO, fase, fase, lista(), lista()].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, lista(), lista()].sort());
+});
+
+it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir viajes", async () => {
+  respuestas.set(YO, yo("admin"));
+  const { router, queryClient } = montar("/despacho");
+  await region("Viaje seleccionado");
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, yo("cliente_lector"));
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Esta sección es solo para el centro de monitoreo.");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+  await act(() => router.navigate({ to: "/viajes" }));
+  await screen.findByText("Esta sección es solo para el centro de monitoreo.");
+  expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);
+});
+
+it("R24 oculta la copia anterior mientras el servidor verifica la sesión", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, "pendiente");
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Cargando tu sesión…");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+});
+
+it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, {
+    estado: 200,
+    cuerpo: {
+      usuario: {
+        nombre: "Luis",
+        correo: "luis@example.com",
+        rol: "cliente_lector",
+        clientes: [{ id: 2, nombre: "Empresa Sur" }],
+      },
+    },
+  });
+  respuestas.set(lista(), datos([{ ...segundo, cliente_id: 2, cliente_nombre: "Empresa Sur" }]));
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Empresa Sur");
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: resumen }).textContent).toContain(segundo.folio),
+  );
+  expect(document.body.textContent).not.toContain("Transportes Uno");
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO, lista()]);
+});
+
+it.each([YO, fase, lista()])(
+  "R24 R30 un 403 sin_acceso de %s oculta la lista, resumen y caché",
+  async (ruta) => {
+    const { queryClient } = montar("/mis-viajes");
+    await region(resumen);
+    await screen.findByText(/Solo lectura. Datos/);
+    respuestas.set(fase, copia(ahora));
+    respuestas.set(ruta, error(403, "sin_acceso"));
+    fireEvent.focus(window);
+    await screen.findByText("Tu cuenta no tiene acceso");
+    sinDetalle();
+    expect(document.body.textContent).not.toContain(primero.folio);
+    expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
+    expect(falso.signOut).not.toHaveBeenCalled();
+  },
+);
+it("R24 un 403 de recurso al paginar retira las filas reservadas al grupo", async () => {
+  respuestas.set(lista(), datos([primero], 2));
+  respuestas.set(lista("", 2), error(403, "sin_permiso"));
+  montar("/mis-viajes");
+  await region(resumen);
+  fireEvent.click(boton("Mostrar más"));
+  await screen.findByRole("alert");
+  sinDetalle();
+  expect(document.body.textContent).not.toContain(primero.folio);
+  respuestas.set(lista(), "red");
+  respuestas.set(lista("", 2), "red");
+  fireEvent.click(boton("Reintentar"));
+  await waitFor(() =>
+    expect(rutasPedidas().filter((r) => r.startsWith("/api/v2/viajes"))).toHaveLength(3),
+  );
+  await screen.findByRole("alert");
+  sinDetalle();
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(rutasPedidas().at(-1)).toBe(lista());
+  respuestas.set(lista(), datos([segundo]));
+  fireEvent.click(boton("Reintentar"));
+  expect((await region(resumen)).textContent).toContain(segundo.folio);
+});
+
+it("R24 al volver de otra pestaña espera la fase antes de consultar datos protegidos", async () => {
+  const { queryClient } = montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, "pendiente");
+  await act(async () => window.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(rutasPedidas().filter((url) => url === fase)).toHaveLength(2));
+  expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);
+  await queryClient.cancelQueries();
+});
+
+it("R24 el 403 de fase también retira los viajes cuando no trae un código conocido", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, error(403, "sin_permiso"));
+  fireEvent.focus(window);
+  await screen.findByText("Tu cuenta no tiene acceso");
+  sinDetalle();
+});
+
+it("R24 R31 si se exige doble factor al consultar la fase no se conservan los viajes", async () => {
+  respuestas.set(YO, yo("admin"));
+  montar("/despacho");
+  await region("Viaje seleccionado");
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, error(403, "doble_factor_requerido"));
+  fireEvent.focus(window);
+  await screen.findByText("Activa el doble factor");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(falso.signOut).not.toHaveBeenCalled();
 });
