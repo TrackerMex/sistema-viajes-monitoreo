@@ -195,6 +195,31 @@ es otra, el leader los ajusta antes de aprobar.
 - **R27**: WHILE el repositorio tiene `web/src/lib/api/openapi.json` y `web/src/lib/api/tipos.ts` THE SYSTEM SHALL mantenerlos al día: una prueba de Rust falla si `openapi.json` no es igual a lo que genera la API, y una de Vitest falla si `tipos.ts` no es igual a lo que genera openapi-typescript desde `openapi.json`. `pnpm generar:api` (en `web/`) regenera los dos.
 - **R28**: WHEN la web llama a `/api/v2` THE SYSTEM SHALL usar un cliente de openapi-fetch tipado con `tipos.ts`, cuyo middleware pone el token de Clerk en `Authorization: Bearer` y, ante un 401, cierra la sesión una sola vez, como el cliente de `web/src/lib/auth/api.ts` de `migracion-auth-roles`. La sesión (`GET /api/v2/auth/yo`) pasa a usarlo, y las pruebas de R27 de `migracion-auth-roles` siguen pasando sin cambiar su expectativa.
 
+### Enmienda del 2026-12-16 (decisión del leader con la aprobación general del humano)
+
+Sale de `progress/revision-temprana_migracion-lectura-viajes.md` (hallazgos 1, 2 y 5) y de la
+decisión de negocio del 2026-12-16 en `docs/product.md` §6 («Qué ve el cliente»). Los R-ids no
+cambian; estas reglas mandan sobre el texto de R5, R7, R12, R13, R17, R18 y R21 donde choquen.
+
+- **E1 (aislamiento por encima de la equivalencia con el PHP):** WHILE un rol cliente lee
+  `seguimiento_despacho` o `despacho_origen_destino` THE SYSTEM SHALL dejar ver una fila solo si
+  su `cliente_id` es de un cliente del usuario, o si su `cliente_id` es nulo **y** su despacho
+  asociado es visible y del mismo cliente. Una fila con `cliente_id` de otro cliente no se ve
+  aunque su despacho coincida. Lo aplican la política RLS de R21 y las consultas de R17 y R18.
+- **E2 (vínculos inconsistentes):** WHEN para un rol cliente el despacho asociado a una fila de
+  seguimiento u origen-destino no es visible o es de otro cliente THE SYSTEM SHALL responder
+  `despacho_id` y los campos tomados del despacho como `null` (nunca el id de un despacho
+  invisible). Monitoreo sigue viendo el vínculo tal cual. La unidad solo se asocia si es del
+  mismo cliente que el viaje o el despacho.
+- **E3 (campos internos):** WHILE el rol es `cliente_editor` o `cliente_lector` THE SYSTEM SHALL
+  omitir de las respuestas (listas, detalle, seguimiento, origen-destino y KPI): `operador_monitoreo`,
+  las notas de las incidencias (`viaje_incidencias.notas`) y las `observaciones` de seguimiento.
+  El filtro `monitorista` responde 403 `sin_permiso` a los roles cliente, y las facetas y totales
+  no lo cuentan. Se conservan `viajes.notas` e `instrucciones`: las captura el cliente en el
+  Planificador. Ocultarlo en la pantalla no basta: el dato no sale en el JSON.
+- **E4 (paridad):** las fotografías del PHP para roles cliente se comparan sin esos campos; la
+  desviación queda anotada en el caso de paridad y en `progress/impl_migracion-lectura-viajes.md`.
+
 ## Entregables sin requisito EARS (los revisa el reviewer)
 
 - **`docs/api-v2.md`** (nuevo): por cada ruta nueva, sus parámetros, su respuesta y sus errores; y por cada endpoint PHP reemplazado, el mapeo de parámetros y campos (incluidos los omitidos, como `tramo_origen`, `tramo_destino` y `ruta_tramo` de las incidencias de Bitácora, y `created_by_usuario_id` del Planificador), las normalizaciones de la comparación y las diferencias intencionales de R23 con el caso que las prueba.

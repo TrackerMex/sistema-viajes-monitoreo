@@ -198,3 +198,27 @@ tags: [harness, spec]
 - [ ] (1) Escribir test que falla para R28
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
+
+## E1 — Aislamiento por encima de la equivalencia con el PHP (enmienda)
+
+- [ ] (1) Escribir test que falla para E1
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## E2 — Vínculos inconsistentes: `despacho_id` nulo y unidad del mismo cliente (enmienda)
+
+- [ ] (1) Escribir test que falla para E2
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## E3 — Campos internos fuera del JSON de los roles cliente (enmienda)
+
+- [ ] (1) Escribir test que falla para E3
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## E4 — Paridad sin los campos internos para los roles cliente (enmienda)
+
+- [ ] (1) Escribir test que falla para E4
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes

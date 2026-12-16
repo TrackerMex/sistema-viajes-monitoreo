@@ -36,6 +36,10 @@ tags: [harness, spec]
 | R26 | pendiente | pendiente |
 | R27 | pendiente | pendiente |
 | R28 | pendiente | pendiente |
+| E1 | pendiente | pendiente |
+| E2 | pendiente | pendiente |
+| E3 | pendiente | pendiente |
+| E4 | pendiente | pendiente |
 
 Regla: el reviewer no aprueba si alguna fila queda "pendiente".
 Convención de commit: `feat(migracion-lectura-viajes): <desc> (R1,R2)`.
