@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useAhora } from "../../lib/useAhora";
+import { clientesValidos } from "../../lib/dominio/filtrosViajes";
 import type { ClienteApi } from "../../lib/auth/api";
 import { encabezadoDeHoy, hoyEnCdmx, saludo } from "../../lib/dominio/fechas";
 import { BuscadorViajes } from "../../lib/ui/BuscadorViajes";
@@ -16,25 +17,10 @@ import { Vacio } from "../../lib/ui/Vacio";
 
 export const Route = createFileRoute("/_monitoreo/inicio")({
   component: Inicio,
-  validateSearch: ({ clientes }: Record<string, unknown>): { clientes?: string | undefined } => {
-    // TanStack convierte los números de la URL y agrupa los parámetros repetidos.
-    const ids =
-      typeof clientes === "string" || Number.isSafeInteger(clientes) ? String(clientes) : "";
-    const validos =
-      /^[1-9]\d{0,18}(,[1-9]\d{0,18}){0,99}$/.test(ids) &&
-      ids.split(",").every((id) => BigInt(id) <= 9223372036854775807n);
-    return { clientes: validos ? ids : undefined };
-  },
+  validateSearch: ({ clientes }: Record<string, unknown>): { clientes?: string | undefined } => ({
+    clientes: clientesValidos(clientes),
+  }),
 });
-
-function useAhora() {
-  const [ahora, actualizar] = useState(() => new Date());
-  useEffect(() => {
-    const reloj = setTimeout(() => actualizar(new Date()), 60000 - (Date.now() % 60000));
-    return () => clearTimeout(reloj);
-  }, [ahora]);
-  return ahora;
-}
 
 async function viajesDeHoy(
   api: ClienteApi,
@@ -69,7 +55,7 @@ async function viajesDeHoy(
 
 function SinViajes({ sinProgramados }: { sinProgramados: boolean }) {
   return (
-    <Vacio accion={<EnlaceBoton to={"/despacho" as string}>Abrir despacho</EnlaceBoton>}>
+    <Vacio accion={<EnlaceBoton to="/despacho">Abrir despacho</EnlaceBoton>}>
       {sinProgramados
         ? "No hay viajes programados para hoy. Cuando un cliente registre uno, aparecerá aquí."
         : "No hay viajes activos para destacar."}

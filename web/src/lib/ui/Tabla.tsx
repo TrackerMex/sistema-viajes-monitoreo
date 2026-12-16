@@ -16,7 +16,7 @@ export function Tabla({ viajes }: PropsDeTabla) {
   const ahora = new Date();
 
   return (
-    <div className="w-full min-w-0 rounded-tarjeta border border-borde bg-fondo">
+    <div className="w-full min-w-0 overflow-hidden rounded-tarjeta border border-borde bg-fondo">
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-tarjeta">
