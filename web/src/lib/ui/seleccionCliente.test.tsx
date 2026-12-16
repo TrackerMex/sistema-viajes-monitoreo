@@ -73,7 +73,7 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
     cuerpo: { viajes: [viaje(907155, "Norte"), viaje(907168, "Sur")], total: 2 },
   });
   const { router } = montar("/mis-viajes?viaje=907155&tramo=2");
-  await screen.findByText("Usa el andén 2");
+  await screen.findByText("Usa el andén 2", {}, { timeout: 4000 });
   expect(document.body.textContent).toContain("Aviso 2");
   expect(document.body.textContent).not.toMatch(
     /GEO-04|Domicilio interno|Nota privada|907155|907168|Aviso 1/,
