@@ -64,7 +64,7 @@ Las fotografías de R45 ya están en el commit `20c15ec` (`api/tests/fixtures/es
 ## Pendiente de tu parte
 
 1. **405 de las rutas compartidas.** Falla `lectura_comun.rs::r1_otro_metodo_es_405_sin_consultar_la_base` en `HEAD /api/v2/viajes`: `respuestas::sin_head` contesta 405 sin la cabecera `Allow`. Además la prueba espera `Allow: GET` y que POST y PATCH den 405 en `/viajes`, `/viajes/{id}` y `/unidades`, que ahora los declaran. Propuesta: en `sin_head`, pasar la petición con un método que nadie declara (`OPTIONS`) y devolver esa respuesta sin cuerpo, así Axum pone el `Allow` correcto; y en la prueba, la lista de métodos permitidos por ruta. `respuestas.rs` es tuyo: dime si prefieres que lo haga yo.
-2. **Contrato.** Cambié los comentarios de `ListadoDeRutas.total` y de `Unidad.operador_id`, así que hay que regenerar `openapi.json` y `tipos.ts` si aún no lo hiciste.
+2. **Contrato.** Resuelto: lo regeneraste en `6535b43` y `lectura_openapi` pasa.
 
 ## Toqué archivos tuyos, solo con agregados
 
