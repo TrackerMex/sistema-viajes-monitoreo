@@ -310,15 +310,21 @@ async fn r14_unidades_activas_por_economico_cliente_obligatorio_y_lista_vacia(po
     )
     .await;
     let api = Api::nueva(pool).await;
-    let propias = api.ok("/api/v2/unidades?cliente=2", LECTOR_BAJIO).await;
+    let mut propias = api.ok("/api/v2/unidades?cliente=2", LECTOR_BAJIO).await;
+    // R36 de migracion-portal-cliente: cada unidad lleva su versión.
+    for unidad in propias["unidades"].as_array_mut().unwrap() {
+        let version = unidad.as_object_mut().unwrap().remove("version").unwrap();
+        assert_eq!(version.as_str().unwrap().len(), 64);
+    }
     assert_eq!(
         propias,
         json!({"unidades": [
-            {"id": 80, "economico": "LB-100", "placas": null, "operador": null, "telefonos": null, "equipos": null},
+            {"id": 80, "economico": "LB-100", "placas": null, "operador": null,
+             "operador_id": null, "telefonos": null, "equipos": null},
             {"id": 3, "economico": "LB-201", "placas": "GTO2015", "operador": "Carlos Ramírez Vega",
-             "telefonos": "4775550101", "equipos": "GPS-77120"},
+             "operador_id": 2, "telefonos": "4775550101", "equipos": "GPS-77120"},
             {"id": 4, "economico": "LB-202", "placas": "GTO2026", "operador": "Alberto Nava Ruiz",
-             "telefonos": null, "equipos": "GPS-77121"}
+             "operador_id": 3, "telefonos": null, "equipos": "GPS-77121"}
         ]})
     );
     for (id, usuario) in [(1, EDITOR_BAJIO), (9999, ADMIN)] {

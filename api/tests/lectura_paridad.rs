@@ -741,6 +741,20 @@ async fn r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2(pool
                     );
                 }
             }
+            // R36 de migracion-portal-cliente: la versión y el operador.
+            if id == UNIDADES && respuesta.estado.as_u16() == 200 {
+                for u in real["unidades"].as_array_mut().unwrap() {
+                    assert_eq!(quitar(u, "version").as_str().unwrap().len(), 64);
+                    let operador = match u["economico"].as_str().unwrap() {
+                        "TN-101" => json!(1),
+                        "TN-102" => Value::Null,
+                        "LB-201" => json!(2),
+                        "LB-202" => json!(3),
+                        otro => panic!("{contexto}: falta el operador de {otro}"),
+                    };
+                    assert_eq!(quitar(u, "operador_id"), operador, "{contexto}");
+                }
+            }
             if correo.is_some() {
                 comprobar_campos_de_cliente(&real, &contexto);
             }
