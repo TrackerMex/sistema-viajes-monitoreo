@@ -1,6 +1,6 @@
 // sistema-de-diseno: lo que tiene que estar (y lo que no) en la salida de
-// `vite build`. Inter servida desde la salida (R5), su licencia (R6) y el logo
-// con el favicon (R43).
+// `vite build`. Inter servida desde la salida (R5), su licencia (R6), el logo
+// con el favicon (R43) y la muestra fuera (R36).
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +13,16 @@ import { RAIZ, WEB } from "./styles/prueba/documento";
 
 let salida = "";
 
+/** Un chunk de JavaScript de la salida, con los módulos que lleva. */
+interface Trozo {
+  archivo: string;
+  esEntrada: boolean;
+  importa: string[];
+  modulos: string[];
+  bytes: number;
+}
+let trozos: Trozo[] = [];
+
 async function archivos(carpeta: string): Promise<string[]> {
   const entradas = await readdir(carpeta, { recursive: true, withFileTypes: true });
   return entradas.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
@@ -23,13 +33,31 @@ beforeAll(async () => {
   const antes = { ...process.env };
   process.env["NODE_ENV"] = "production";
   try {
-    await build({
+    const resultado = await build({
       root: WEB,
       mode: "production",
       configFile: join(WEB, "vite.config.ts"),
       logLevel: "silent",
       build: { outDir: salida, emptyOutDir: true },
     });
+    const salidas = Array.isArray(resultado) ? resultado : [resultado];
+    trozos = salidas.flatMap((r) =>
+      "output" in r
+        ? r.output.flatMap((o) =>
+            o.type === "chunk"
+              ? [
+                  {
+                    archivo: o.fileName,
+                    esEntrada: o.isEntry,
+                    importa: o.imports,
+                    modulos: o.moduleIds,
+                    bytes: Buffer.byteLength(o.code),
+                  },
+                ]
+              : [],
+          )
+        : [],
+    );
   } finally {
     process.env = antes;
   }
@@ -147,5 +175,15 @@ describe("salida del build", () => {
     expect(html).toMatch(
       /<link rel="icon" type="image\/svg\+xml" href="\/marca\/tracker\.svg"\s*\/?>/,
     );
+  });
+
+  it("R36: la muestra no llega a la salida: ni muestra.html ni chunks con módulos de src/muestra/", async () => {
+    expect(trozos.length).toBeGreaterThan(0);
+    const nombres = (await archivos(salida)).map((a) => relative(salida, a));
+    expect(nombres.filter((n) => n.includes("muestra"))).toEqual([]);
+    const conMuestra = trozos.flatMap((t) =>
+      t.modulos.filter((m) => m.includes("/src/muestra/")).map((m) => `${t.archivo}: ${m}`),
+    );
+    expect(conMuestra).toEqual([]);
   });
 });

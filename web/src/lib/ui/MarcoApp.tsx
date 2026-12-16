@@ -134,7 +134,7 @@ export function MarcoApp({
             <Link
               to={primero.a}
               aria-label="TrackerMex"
-              className="rounded-icono outline-none focus-visible:foco max-md:hidden md:mb-2"
+              className="inline-flex size-11 shrink-0 rounded-icono outline-none focus-visible:foco max-md:hidden md:mb-2"
             >
               <Logo decorativo />
             </Link>
