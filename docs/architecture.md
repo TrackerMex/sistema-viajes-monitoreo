@@ -88,7 +88,7 @@ web/src/
 │   ├── sin-acceso.tsx, doble-factor.tsx  ← sesión sin rol en Tracker; monitoreo sin doble factor
 │   ├── index.tsx                 ← / lleva a /inicio o /mis-viajes según el rol de la API
 │   ├── _monitoreo.tsx            ← layout y guarda de rol (admin, monitorista)
-│   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.$folio.tsx,
+│   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.$viajeId.tsx,
 │   │   incidencias.tsx, kpis.tsx, informes.tsx, importar.tsx, papelera.tsx, admin/…
 │   ├── _cliente.tsx              ← layout y guarda de rol (cliente_editor, cliente_lector)
 │   ├── _cliente/mis-viajes.tsx, planificar.tsx, unidades.tsx, contactos.tsx, informes.tsx

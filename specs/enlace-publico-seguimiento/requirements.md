@@ -21,13 +21,15 @@ tags: [harness, spec]
 > seguimiento), [[../migracion-auth-roles/requirements|migracion-auth-roles]]
 > (extractor `Usuario`, guardas, doble factor), [[../migracion-lectura-viajes/requirements|migracion-lectura-viajes]]
 > con su [[../migracion-lectura-viajes/design|design]] (qué datos del viaje da la API:
-> folio, tramos con programados y reales, unidad, incidencias), el mecanismo de fase de
-> [[../migracion-notificaciones/design|migracion-notificaciones]] §1 (lo confirma
-> [[design]]), y `progress/pantallas-componentes.md` (el `Dialogo` es de
+> folio, tramos con programados y reales, unidad, incidencias), la capacidad de
+> escritura nativa de [[../migracion-convivencia-lectura/requirements|migracion-convivencia-lectura]] (id 11, dueña),
+> los recibos de idempotencia y `bitacora_eventos` de
+> [[../migracion-escritura-monitoreo/requirements|migracion-escritura-monitoreo]] (id 13, dueño),
+> y el reparto de `progress/orden-api.md` y `progress/pantallas-componentes.md` (el `Dialogo` es de
 > `pantalla-inicio`, 7; esta feature crea `Interruptor` y reusa `Casilla` y `Toast` de
-> `migracion-escritura-monitoreo` (13), que
-> reusan `motor-reglas` y `mensajes-viaje`; los botones «Compartir» los ponen el
-> detalle del viaje, 9, y Mis viajes, 10).
+> `migracion-escritura-monitoreo` (13), que reusan `motor-reglas` y `mensajes-viaje`;
+> los botones «Compartir» los ponen las pantallas huésped: detalle del viaje 9,
+> Mis viajes 10 y `FichaUnidad` de `mapa-en-vivo` 20).
 
 Esta feature crea el enlace público de seguimiento de un viaje: lo generan monitoreo
 (`admin`, `monitorista`) y el `cliente_editor` (función nueva, solo de viajes de sus
@@ -59,11 +61,11 @@ cómo se agrega el mapa después.
 
 ### Crear, ver, actualizar y revocar (con sesión)
 
-- **R1**: WHEN un usuario de monitoreo o un `cliente_editor` pide `POST /api/v2/viajes/{id}/enlaces` con `{ mostrar_mapa, mostrar_horarios, mostrar_operador, vigencia }` THE SYSTEM SHALL: validar que el viaje existe y no está en la papelera (si no, 404 `no_encontrado`, el mismo que un viaje de otro cliente); validar permisos y vigencia (R5); generar un token nuevo de 32 bytes, guardarlo con su huella, y responder 201 con `{ "enlace": { "url", "mostrar_mapa", "mostrar_horarios", "mostrar_operador", "vence_el" } }` y el evento en la bitácora (R12). IF la capacidad de escritura nativa está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura` (ver [[design]]).
+- **R1**: WHEN un usuario de monitoreo o un `cliente_editor` pide `POST /api/v2/viajes/{id}/enlaces` con cabecera `Idempotency-Key` (UUID, recibos de `migracion-escritura-monitoreo`, 13) y cuerpo `{ mostrar_mapa, mostrar_horarios, mostrar_operador, vigencia }` THE SYSTEM SHALL: validar que el viaje existe y no está en la papelera (si no, 404 `no_encontrado`, el mismo que un viaje de otro cliente); validar permisos y vigencia (R5); aplicar idempotencia por `(actor, Idempotency-Key)` de modo que un reintento tras pérdida de respuesta devuelva el mismo enlace ya creado sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 `conflicto` y nunca recupera un token revocado); generar un token nuevo de 32 bytes, guardarlo con su huella, registrar el evento en `bitacora_eventos` (13, sin el token) y responder 201 con `{ "enlace": { "url", "mostrar_mapa", "mostrar_horarios", "mostrar_operador", "vence_el" } }`. IF la capacidad de escritura nativa (`migracion-convivencia-lectura`, 11) está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura` (ver [[design]]).
 - **R2**: WHEN un usuario con permiso de crear pide `GET /api/v2/viajes/{id}/enlaces` THE SYSTEM SHALL responder 200 con el enlace activo de ese viaje (`url`, permisos y `vence_el`) o 404 `no_encontrado` si no hay ninguno. Un viaje de otro cliente responde 404, nunca 403, para no confirmar que existe.
-- **R3**: WHEN un usuario con permiso de crear pide `PATCH /api/v2/viajes/{id}/enlaces` con permisos o vigencia nuevos THE SYSTEM SHALL actualizar el enlace activo (el token y la creación no cambian), responder 200 con el enlace y el evento en la bitácora (R12). Sin enlace activo responde 404 `no_encontrado`. IF la capacidad de escritura nativa está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura`.
-- **R4**: WHEN un usuario con permiso de crear pide `DELETE /api/v2/viajes/{id}/enlaces` THE SYSTEM SHALL revocar el enlace activo, responder 204 y registrar el evento (R12). Desde ese momento el token responde 404 en la vista pública (R8). Sin enlace activo responde 404 `no_encontrado`. IF la capacidad de escritura nativa está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura`.
-- **R5**: IF el cuerpo de crear o actualizar trae permisos que no son booleanos o una vigencia distinta de `24h`, `7d` o `30d` THEN THE SYSTEM SHALL responder 400 `datos_invalidos` que nombra el parámetro y su regla («Revisa «vigencia»: usa 24h, 7d o 30d.»), sin crear ni cambiar nada. Los permisos omitidos valen `mostrar_mapa: true`, `mostrar_horarios: true`, `mostrar_operador: false`; la vigencia omitida vale `24h`.
+- **R3**: WHEN un usuario con permiso de crear pide `PATCH /api/v2/viajes/{id}/enlaces` con permisos o vigencia nuevos THE SYSTEM SHALL actualizar el enlace activo conservando los valores previos de los permisos y vigencia omitidos (R5; el token y la creación no cambian), registrar el evento en `bitacora_eventos` (13, sin el token) y responder 200 con el enlace. Sin enlace activo responde 404 `no_encontrado`. IF la capacidad de escritura nativa (`migracion-convivencia-lectura`, 11) está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura`.
+- **R4**: WHEN un usuario con permiso de crear pide `DELETE /api/v2/viajes/{id}/enlaces` THE SYSTEM SHALL revocar el enlace activo, registrar el evento en `bitacora_eventos` (13, sin el token) y responder 204. Desde ese momento el token responde 404 en la vista pública (R8). Sin enlace activo responde 404 `no_encontrado`. IF la capacidad de escritura nativa (`migracion-convivencia-lectura`, 11) está apagada THEN THE SYSTEM SHALL responder 503 `solo_lectura`.
+- **R5**: IF el cuerpo de crear o actualizar trae permisos que no son booleanos o una vigencia distinta de `24h`, `7d` o `30d` THEN THE SYSTEM SHALL responder 400 `datos_invalidos` que nombra el parámetro y su regla («Revisa «vigencia»: usa 24h, 7d o 30d.»), sin crear ni cambiar nada. En `POST` (crear), los permisos omitidos valen `mostrar_mapa: true`, `mostrar_horarios: true`, `mostrar_operador: false` y la vigencia omitida vale `24h`. En `PATCH` (actualizar), los permisos y vigencia omitidos conservan el valor que ya tenía el enlace activo.
 - **R6**: WHILE un `cliente_editor` crea, lee, actualiza o revoca un enlace THE SYSTEM SHALL filtrar por los clientes del usuario: un viaje de otro cliente responde 404 `no_encontrado` (R1–R4) y RLS lo refuerza como segunda barrera. Un `cliente_lector` recibe 403 `sin_permiso` en las cuatro rutas.
 
 ### Vista pública (sin sesión)
@@ -71,7 +73,7 @@ cómo se agrega el mapa después.
 - **R7**: WHEN alguien abre `GET /api/v2/s/{token}` con un token con formato válido de un enlace activo THE SYSTEM SHALL responder 200 con el viaje filtrado por sus permisos y nada más: `folio`, `economico` (sin placas), ruta por tramo (origen, lugar de carga, destino, `tramo_numero`), `estado` con su `con_retraso`, y según permisos: el nombre del operador solo con `mostrar_operador`, y los programados, reales y diferencias por tramo solo con `mostrar_horarios`. Nunca devuelve el `id` interno, `cliente_id`, `unidad_id`, placas, teléfonos, equipos, `operador_monitoreo`, correos ni incidencias con datos internos.
 - **R8**: IF el token no tiene el formato de Términos, no existe, está revocado o venció THEN THE SYSTEM SHALL responder 404 con el mismo cuerpo en todos los casos (`{"error":{"code":"no_encontrado","message":"Este enlace venció o no está disponible."}}`), sin decir cuál de los cuatro pasó. La comparación del token usa tiempo constante.
 - **R9**: WHILE se sirve la vista pública THE SYSTEM SHALL: no indexarla (`X-Robots-Tag: noindex` en la API pública y `<meta name="robots" content="noindex">` en `s.$token.tsx`, fuera del mapa del sitio); limitarla a 120 peticiones por minuto por IP (pasado el límite, 429 `limite` con `Retry-After` y mensaje «Espera un minuto y vuelve a intentarlo.»); y no registrar ningún acceso en la bitácora (las lecturas anónimas no dejan rastro de quién miró).
-- **R10**: (supuesto) WHILE `mapa-en-vivo` no existe THE SYSTEM SHALL mostrar en la vista pública la ruta, el folio, el económico, el chip de estado y, con `mostrar_horarios`, la tabla de programado contra real por tramo (reusa el compuesto de `pantalla-detalle-viaje`, 9); la Cita en lugar de la ETA; y en el lugar del mapa el `Vacio` de `pantalla-inicio` con «El mapa en vivo todavía no está disponible.» WHEN `mapa-en-vivo` exista y el permiso `mostrar_mapa` esté activo THE SYSTEM SHALL mostrar el mapa con la leyenda siempre visible y la ETA. El supuesto es que el detalle 9 va antes (es P2 y esta es P3); si esta feature se adelanta, el compuesto lo introduce ella y la 9 lo reusa.
+- **R10**: WHILE `mapa-en-vivo` no existe THE SYSTEM SHALL mostrar en la vista pública la ruta, el folio, el económico, el chip de estado y, con `mostrar_horarios`, la tabla de programado contra real por tramo (reusa el compuesto de `pantalla-detalle-viaje`, 9); la Cita en lugar de la ETA; y en el lugar del mapa el `Vacio` de `pantalla-inicio` con «El mapa en vivo todavía no está disponible.» WHEN `mapa-en-vivo` exista y el permiso `mostrar_mapa` esté activo THE SYSTEM SHALL mostrar el mapa con la leyenda siempre visible y la ETA.
 
 ### Diálogo «Compartir seguimiento» (reusa `Dialogo` de la 7)
 
@@ -106,6 +108,7 @@ cómo se agrega el mapa después.
 5. **¿Textos «Crear enlace», «Guardar cambios», «Desactivar enlace» y el aviso sin envíos?** (R11, R12) El prototipo dice «Simular envío» porque es demo. **Recomiendo los textos de R11 y R12.**
 6. **¿La vista pública omite el nombre del cliente y las placas?** (R7) La captura 15 muestra folio y económico, sin cliente ni placas. **Recomiendo folio y económico, sin cliente, sin placas y sin teléfonos.**
 7. **¿Sin sección de destinatarios ni envío desde la app?** (R11) El prototipo simula destinatarios y envío. **Recomiendo omitirla: la app no envía correos ni mensajes.**
+8. **¿Qué pasa con el enlace activo cuando un viaje se envía a la papelera y luego se restaura?** (`migracion-escritura-monitoreo`, 13 R24) Mientras está en papelera responde 404 (R7/R8), pero al restaurar el viaje podría volver a quedar activo si no se revoca al eliminar. **Recomiendo revocar el enlace activo al enviar el viaje a la papelera y exigir crear uno nuevo tras restaurar.**
 
 ## Aprobación
 

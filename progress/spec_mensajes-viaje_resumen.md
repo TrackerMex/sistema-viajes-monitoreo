@@ -29,3 +29,12 @@
 - **Ruta del detalle (`R10`, `R11`, `design.md`):** se actualizó `/viajes/$folio` y `viajes.$folio.tsx` a `/viajes/$viajeId` y `viajes.$viajeId.tsx`.
 - **Pregunta 1 (`requirements.md`):** se dejó como confirmación del criterio ya fijado en `12`, `13`, `14` y `19` (escrituras apagadas hasta `migracion-corte` con la capacidad común), sin ofrecer alternativa en convivencia.
 - **Dueño de `Toast` (`R10`, `design.md`):** se actualizó la referencia de reutilización a `migracion-escritura-monitoreo` (13).
+
+## Revisión (cruzada API)
+
+- **Dueños y dependencias (`progress/orden-api.md`):** capacidad de escritura nativa y `AppError::SoloLectura` asignados a `migracion-convivencia-lectura` (11); recibos `Idempotency-Key` y `bitacora_eventos` a `migracion-escritura-monitoreo` (13); `Campana` de monitoreo a `migracion-notificaciones` (12); sin número fijo de migración («migración de esta feature»).
+- **RLS de `viaje_mensaje_lecturas` (`R8`, `design.md`):** exige propiedad por `usuario_id` **y** viaje visible del cliente activo (probado también con viaje ajeno, papelera y cliente desasignado sin filtro explícito).
+- **Idempotencia (`R3`, `R6`, `design.md`):** `Idempotency-Key` UUID con recibos de la 13 para evitar duplicar mensajes, avisos al operador o eventos ante pérdida de respuesta (`409` si cambia el contenido).
+- **Ruta `avisos-operador` (`R5`, `R6`):** se retira `GET .../avisos-operador` dejando solo `POST` (`403` cliente, `405` otros métodos), validación de `tramo_id` perteneciente al viaje y exclusión explícita de teléfono/URL `wa.me` en `bitacora_eventos`.
+- **Campana y SSE (`R7`, `R12`):** autorización propia de `/notificaciones/mensajes*` para los 4 roles, y sondeo de 30 s mantenido hasta SSE autorizado (nunca SSE interno a clientes).
+- **Esperando al humano:** preguntas 1 (confirmación de fase unificada), 2 (respaldo de teléfono en `unidades.telefonos`) y 3 (composición de campana en monitoreo, enlazada con 12 y 18).

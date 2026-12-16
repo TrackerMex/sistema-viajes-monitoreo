@@ -111,6 +111,19 @@ usuario, qué se deja de migrar, qué ven los clientes), se la pregunta al
 humano antes de marcar. El leader avisa al humano en una línea de cada spec
 que aprueba, y el humano puede revisarla y revocarla cuando quiera.
 
+**Ampliación del 2026-12-16 (decisión del humano):** el humano aceptó todas
+las recomendaciones de `progress/preguntas-negocio.md` y delegó en el leader
+también las decisiones de negocio, de dinero y de alcance: «en cuestión de
+todas las cosas que tenga que responder yo, mejor tú escoge siempre lo que
+recomiendes y lo que dé mejor resultado». Desde entonces el leader escoge la
+opción recomendada y aprueba la spec con la nota «aprobada por el leader con
+la aprobación general del humano del 2026-12-16». Cada decisión queda escrita
+en la spec (o en `docs/product.md` si cambia una regla del negocio) y el
+leader la resume al humano al terminar. Siguen siendo del humano los **datos**
+que solo él tiene (dominio y DNS, accesos de Hostinger, proveedor de GPS,
+credenciales, la fecha del corte) y cualquier paso que toque producción o los
+datos reales: esos se le piden o se le avisan antes.
+
 ---
 
 ## 4. Reglas duras (no negociables)
@@ -284,7 +297,7 @@ api/                 Rust (crate binario); capas en docs/architecture.md
   src/importador/    MariaDB → Postgres (se retira en migracion-limpieza)
   tests/             integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
 web/                 React + Vite
-  src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$folio, incidencias, bitacora, kpis, informes, importar, papelera, admin
+  src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$viajeId, incidencias, bitacora, kpis, informes, importar, papelera, admin
   src/routes/_cliente/     mis-viajes, planificar, unidades, contactos, informes
   src/routes/s.$token.tsx  enlace público de seguimiento
   src/lib/ui/        componentes del sistema visual: los de shadcn/ui (código del proyecto, generado con su CLI) y los del dominio

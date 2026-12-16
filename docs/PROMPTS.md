@@ -103,7 +103,7 @@ Al terminar toma capturas con Playwright a 1440 y 390 de ancho y compáralas con
 
 Repite cambiando la pantalla:
 - `pantalla-despacho` → `02-despacho.webp`, `03-propuesta-motor-reglas.webp`, `06-viajes.webp` → `_monitoreo/despacho.tsx`
-- `pantalla-detalle-viaje` → `07-detalle-viaje.webp`, `17-movil-detalle-viaje.webp` → `_monitoreo/viajes.$folio.tsx`
+- `pantalla-detalle-viaje` → `07-detalle-viaje.webp`, `17-movil-detalle-viaje.webp` → `_monitoreo/viajes.$viajeId.tsx`
 - Seguimiento en vivo (en `mapa-en-vivo`) → `04-seguimiento-en-vivo.webp`, `05-seguimiento-panel-unidad.webp` (MapLibre + OpenFreeMap)
 - `pantalla-mis-viajes` → `13-cliente-mis-viajes.webp`, `18-movil-cliente.webp` → `_cliente/mis-viajes.tsx`
 - Planificar viaje (en `migracion-portal-cliente`) → `14-cliente-planificar.webp` → `_cliente/planificar.tsx`

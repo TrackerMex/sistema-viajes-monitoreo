@@ -9,14 +9,14 @@ Borrador del 2026-12-16. [Requisitos y preguntas](../specs/migracion-escritura-m
 - **2, 3 y 22** aportan importación, escenario de paridad y esquema de producción. Conservar el catálogo y las huellas durante las recargas de incidencias.
 - **4 y 5** aportan sesión de Clerk, segundo factor, rol efectivo, transacción con RLS, filtros de cliente, detalle por id, otras lecturas y contrato OpenAPI.
 - **6 y 9** aportan los componentes y el detalle. La 13 añade acciones al tramo elegido y al encabezado, estados a las incidencias y la bitácora del viaje a la columna lateral. Coordinar con 8 y 10 los accesos desde Viajes y Mis viajes. Comparar las capturas 07, 17, 09 y 10. La 11 ilustra la página de la feature 24.
-- **11, 12, 14 y 17** comparten la capacidad de escritura nativa en PostgreSQL. Apagada por omisión, 503 `solo_lectura` tras autorizar el rol. El importador manda hasta el corte. Probar escritura únicamente en copia aislada antes del corte de producción. La 14 reutiliza la auditoría.
-- **15 y 16** deben compartir reglas de horarios, empalmes y vínculo de despacho y consumir los reales nativos. **18, 23 y 24** reutilizan `bitacora_eventos` para reglas, mensajes y consulta global.
+- **11** instala la capacidad, guarda y estado de fase para todas las features. La 17 coordina la activación y reversa. Probar las escrituras antes del corte solo en copia aislada.
+- **13** entrega auditoría, recibos, versión del viaje, validación de horarios, ocupación y vínculo de despacho. La 14 reutiliza la auditoría, la 15 y la 16 consumen el núcleo de programación y la 17 verifica. La 18, la 19 y la 23 amplían eventos en su ámbito. La 24 los consulta.
 
 ## Huecos de API
 
 La web parte de los GET de la 5. Diseño §3 distingue los campos presentes de las ampliaciones propuestas.
 
-- La 13 propone añadir fase y versión en los recursos operables, eventos paginados del viaje para monitoreo (H1 de la 9), estado y conteo de abiertas (H3) e identificación por origen. La validación GPS no aporta ETA, velocidad ni posición (20).
+- La 13 propone proyectar la fase de 11 y añadir versión en los recursos operables, eventos paginados del viaje para monitoreo (H1 de la 9), estado y conteo de abiertas (H3) e identificación por origen. La validación GPS no aporta ETA, velocidad ni posición (20).
 - Falta paginar por incidencia y contar activas por origen. Propuesta en la 13 de una consulta de Incidencias y otra para Papelera, ausente de las lecturas operativas.
 - Faltan la ventana de edición del despacho y las vistas de solicitudes propias y de admin con originales, cambios, vigentes y totales. Propuesta en la 13 para reutilizar en la 15.
 - La coincidencia inversa entre despacho y tramo y el estado previo a un borrado histórico pueden ser indeterminados. La 13 bloquea operaciones ambiguas según la recomendación. La 17 debe revisar esos casos y decidir los retiros con el humano.
@@ -32,6 +32,7 @@ La web parte de los GET de la 5. Diseño §3 distingue los campos presentes de l
 7. **¿Cómo restaurar?** Mantener estados, agrupar por operación y restaurar únicamente ese conjunto. Mostrar «Requiere revisión» cuando falte evidencia histórica. Sin eliminación directa del cliente.
 8. **¿Qué puede hacer cada parte en solicitudes?** Editor solicita pasado el día de captura, ambos roles cliente consultan las propias y solo admin revisa, aplica exactamente lo solicitado o rechaza con motivo. Sin forzar conflictos. Conservar canceladas históricas. Incluir el flujo cliente en la 13.
 9. **¿Qué se puede aplicar y cómo se comprueban empalmes?** Mantener los diez campos PHP con vínculo único y tramo abierto. Validar al aplicar, reabrir y restaurar, incluido regreso requerido. Permitir extremos contiguos entre viajes. Revisar los casos sin horarios o sin identidad de operador suficiente.
+10. **¿Se auditan detecciones y marcas personales?** Distinguirlas de cambios al catálogo y recuperar todo lo confirmado en la 17, cualquiera que sea la decisión de auditoría.
 
 El tuteo de los mensajes es un supuesto de producto §7 (R31, R35, R37 y R39). Las decisiones de negocio y posibles retiros impiden una aprobación exclusivamente técnica.
 
@@ -67,3 +68,11 @@ No se tocó nada más: el resto de la 13 y sus 9 preguntas quedan como están.
   `aviso_operador_whatsapp`, y `regla_proponente` en `viaje_mensajes`), no usa
   `Casilla`, y su `Toast` ya decía «reusado de `migracion-escritura-monitoreo`»
   (requirements y design). Queda anotado aquí a pedido del leader.
+
+## Revisión (cruzada API)
+
+- Apliqué [orden de API](orden-api.md) y [revisión §§2–4 y 6–8](revision-cruzada-api.md). La 13 consume `EscrituraNativa` y `GET /api/v2/refresco` de la 11. Crea `UsuarioEditor`, `db/eventos.rs`, política por origen y acción, `db/recibos.rs`, versión opaca del viaje, `domain/horarios.rs`, `db/programacion.rs`, resolvedor de escritura y grabación de paridad. También entrega `Toast`, `Casilla`, `Campo` multilínea y formularios.
+- Añadí pruebas de reintento autorizado, cabeceras, eventos atómicos, versiones, bloqueos y vínculos antes y después del cambio. La función de admin para solicitudes queda separada de las entradas del portal y de Excel.
+- **Pendiente del humano.** P2–P4 y P7–P10 enlazan visibilidad, operaciones antiguas, uso de rutas, papelera, ventana y campos solicitables, folio, operador, horarios pasados o incompletos, regreso y alcance de auditoría. Cruzar especialmente con 15 P2–P6, 16 P2–P5 y 17 P6/P11. Las demás preguntas siguen abiertas.
+- **Coordinación.** Al revisar, 15D §1 aún describía `UsuarioEditor` como nueva. La integración debe consumir la guarda de 13 según el reparto del leader.
+- Formato y `--check` con salida 0. `validate-feature-gates` para `spec_ready` devolvió 1 al exigir `status: approved` antes de evaluar la casilla. Se conserva el borrador sin aprobación. Las pruebas descritas son tareas de implementación.

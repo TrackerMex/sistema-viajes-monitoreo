@@ -9,7 +9,7 @@ tags: [harness, spec]
 > Disciplina TDD. Cada tarea corresponde a un requisito de [[requirements]] y
 > tiene siempre los mismos 3 sub-items, en este orden.
 
-Antes de portar cada acción escribir primero su caso de paridad de R40, incluso si el PHP requiere una corrección de seguridad. Nombrar los tests con su R-id. Usar escenarios sintéticos y reloj fijo. Resolver las preguntas y coordinar la dependencia de la 15 antes de implementar.
+Antes de portar cada acción escribir primero su caso de paridad de R40, incluso si el PHP requiere una corrección de seguridad. Nombrar los tests con su R-id. Usar escenarios sintéticos y reloj fijo. Resolver las preguntas y verificar dependencias de 11, 13, 14, 12 y 15 según [[../../progress/orden-api|orden de API]] antes de implementar.
 
 ## R1 — Sesión y segundo factor
 
@@ -19,14 +19,14 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R2 — Importar solo como admin
 
-- [ ] (1) Escribir test que falla para R2 al enviar un libro inválido como monitorista o cliente y cruzar plantilla, cliente inactivo y lote ajeno como admin.
+- [ ] (1) Escribir test que falla para R2 al enviar un libro inválido como monitorista o cliente y cruzar plantilla, cliente inactivo y lote ajeno como admin. Probar por SQL suplantación de editor, aplicación de solicitud y ejecución sin lote autorizado.
 - [ ] (2) Implementación mínima para cerrar todas las rutas de importación y validar pertenencia.
 - [ ] (3) Refactor con tests verdes.
 
 ## R3 — Capacidad de escritura común
 
-- [ ] (1) Escribir test que falla para R3 al alternar la fase antes de leer un cuerpo inválido y durante la confirmación, y ensayar recargas y sincronización en ambas fases.
-- [ ] (2) Implementación mínima para usar la capacidad de la 12 y conservar GET puros durante convivencia.
+- [ ] (1) Escribir test que falla para R3 al alternar la fase antes de leer un cuerpo inválido y durante la confirmación, y ensayar recargas y sincronización en ambas fases. Verificar fase ilegible y denegación de rol antes de procesar multipart.
+- [ ] (2) Implementación mínima para usar la guarda y el bloqueo de fase de la 11 y conservar GET puros durante convivencia.
 - [ ] (3) Refactor con tests verdes.
 
 ## R4 — Aislamiento de usuarios
@@ -37,13 +37,13 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R5 — Operación y auditoría
 
-- [ ] (1) Escribir test que falla para R5 al inducir un fallo en el último evento de un lote y comparar filas y eventos de cada acción exitosa y rechazada.
+- [ ] (1) Escribir test que falla para R5 al inducir un fallo en el último evento de un lote y comparar filas y eventos de cada acción exitosa y rechazada. Incluir alta y reactivación de ruta, despacho y rollback del recibo.
 - [ ] (2) Implementación mínima para persistir cambios, eventos de la 13 y recibo en la misma transacción.
 - [ ] (3) Refactor con tests verdes.
 
 ## R6 — Validación del contrato
 
-- [ ] (1) Escribir test que falla para R6 al repetir campos, forzar cabeceras inválidas, exceso de cuerpo, método ajeno y base caída y revisar la salida y las trazas.
+- [ ] (1) Escribir test que falla para R6 al repetir campos, forzar cabeceras inválidas, exceso de cuerpo, método ajeno y base caída y revisar la salida y las trazas. Probar por operación UUID, versión y huella con otro id, archivo o actor, respuesta perdida tras commit y denegación tras revocar acceso.
 - [ ] (2) Implementación mínima para validar DTO cerrados y traducir fallas sin exponer la entrada.
 - [ ] (3) Refactor con tests verdes.
 
@@ -79,13 +79,13 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R12 — Reglas del portal
 
-- [ ] (1) Escribir test que falla para R12 al repetir casos de la 15 con horarios iguales, cruce de día, operador ambiguo y empalmes de unidad u operador dentro y fuera del libro.
-- [ ] (2) Implementación mínima para invocar las reglas de la 15 sobre viajes completos y relacionar conflictos con filas.
+- [ ] (1) Escribir test que falla para R12 al repetir casos de la 13 compartidos con 15 con horarios iguales, cruce de día, operador ambiguo y empalmes de unidad u operador dentro y fuera del libro. Comparar 20 y 21 tramos, regreso al día siguiente, datos históricos incompletos, origen alternativo y fechas pasadas según P2–P4.
+- [ ] (2) Implementación mínima para invocar el núcleo de la 13 sobre viajes completos y relacionar conflictos con filas.
 - [ ] (3) Refactor con tests verdes.
 
 ## R13 — Duplicados y papelera
 
-- [ ] (1) Escribir test que falla para R13 al repetir número con otra ruta y comparar viaje ambiguo, cerrado, importado y eliminado.
+- [ ] (1) Escribir test que falla para R13 al repetir número con otra ruta y comparar viaje ambiguo, cerrado, importado y eliminado. Incluir folio reutilizado según P2 y P4.
 - [ ] (2) Implementación mínima para clasificar por identidad completa sin modificar existentes.
 - [ ] (3) Refactor con tests verdes.
 
@@ -97,14 +97,14 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R15 — Confirmación concurrente
 
-- [ ] (1) Escribir test que falla para R15 al alterar bytes, mapeo o plantilla, competir con el portal y repetir dos envíos simultáneos con la misma clave.
-- [ ] (2) Implementación mínima para bloquear, revalidar y comparar huellas, versiones y recibos.
+- [ ] (1) Escribir test que falla para R15 al alterar bytes, mapeo o plantilla, competir con el portal y repetir dos envíos simultáneos con la misma clave. Incluir reasignación de operador, competencia por económico nuevo, alta contra restauración y versiones de unidad y viaje.
+- [ ] (2) Implementación mínima para bloquear, revalidar y comparar huellas, versiones y recibos. Aplicar el orden de 13 §5 y reautorizar antes de repetir el resultado.
 - [ ] (3) Refactor con tests verdes.
 
 ## R16 — Alta atómica de programación
 
-- [ ] (1) Escribir test que falla para R16 al comparar antes y después de un lote mixto con unidad nueva y existente, tramos omitidos y fallo de catálogo.
-- [ ] (2) Implementación mínima para aplicar altas compartidas, contar viajes y tramos, auditar y cerrar el lote.
+- [ ] (1) Escribir test que falla para R16 al comparar antes y después de un lote mixto con unidad nueva y existente, tramos omitidos y fallo de catálogo. Verificar vínculo en ambos sentidos y detector de 12 sobre altas de admin.
+- [ ] (2) Implementación mínima para usar la entrada de admin para lote validado con la persistencia interna de 15, contar viajes y tramos, auditar y cerrar el lote.
 - [ ] (3) Refactor con tests verdes.
 
 ## R17 — KPI de periodo
@@ -193,8 +193,8 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R31 — Interfaz en convivencia
 
-- [ ] (1) Escribir test que falla para R31 al abrir con fase desconocida y recibir 503 de solo lectura al confirmar.
-- [ ] (2) Implementación mínima para desactivar envíos y sincronizar el aviso con la fase común.
+- [ ] (1) Escribir test que falla para R31 al abrir con fase desconocida y recibir 503 de solo lectura al confirmar. Probar pérdida de consulta y fase cambiada con igual hora de refresco.
+- [ ] (2) Implementación mínima para desactivar envíos y sincronizar el aviso con la fase común. Usar `useRefresco()` de 11.
 - [ ] (3) Refactor con tests verdes.
 
 ## R32 — Estados vacíos
@@ -247,7 +247,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R40 — Paridad de las nueve acciones
 
-- [ ] (1) Escribir test que falla para R40 al contrastar las 20 fotografías, las escrituras pendientes y los cálculos del frontend sobre el escenario común.
+- [ ] (1) Escribir test que falla para R40 al contrastar las 20 fotografías, las escrituras pendientes y los cálculos del frontend sobre el escenario común. Comparar con la grabación de 13 y acreditar en 17 P6 que reales nativos e históricos no se duplican.
 - [ ] (2) Implementación mínima para registrar mapeos y verificar correcciones y decisiones de retiro autorizadas.
 - [ ] (3) Refactor con tests verdes.
 

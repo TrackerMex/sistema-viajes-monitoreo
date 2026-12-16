@@ -9,7 +9,7 @@ tags: [harness, spec]
 > Disciplina TDD. Cada tarea corresponde a un requisito de [[requirements]] y
 > tiene siempre los mismos 3 sub-items, en este orden.
 
-Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada paso. Las pruebas fallan y pasan primero en entornos aislados. Los cambios de PHP y hosting de R15 son tareas externas de sus responsables. En este repo se prueba la barrera y se comprueba su evidencia. La ejecución productiva requiere la autorización de R8 y R24.
+Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada paso. Las pruebas fallan y pasan primero en entornos aislados. Los cambios de PHP y hosting de R15 son tareas externas de sus responsables. En este repo se prueba la barrera y se comprueba su evidencia. La ejecución productiva requiere la autorización de R8 y R24. Verificar las dependencias de [[../../progress/orden-api|orden de API]] y usar la paridad de escrituras de 13.
 
 ## R1 — Inventario íntegro
 
@@ -19,8 +19,8 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R2 — Equivalente o retiro autorizado
 
-- [ ] (1) Escribir test que falla para R2 al presentar una spec sin ruta, un retiro sin fecha y una operación con solo una parte cubierta.
-- [ ] (2) Implementación mínima para validar evidencia por id, versión, prueba y decisión individual.
+- [ ] (1) Escribir test que falla para R2 al presentar una spec sin ruta, un retiro sin fecha y una operación con solo una parte cubierta. Probar las siete lecturas de 5, decisiones independientes de 48, 51, 56 y 57 y coincidencia entre inventario y acta para los cinco retiros propuestos por 15.
+- [ ] (2) Implementación mínima para validar evidencia por id, versión, prueba y decisión individual. Separar 39, 41 y 42 y exigir las pruebas de histórico y reales de 13 y 16 sin duplicar hechos.
 - [ ] (3) Refactor con tests verdes.
 
 ## R3 — Paridad antes y después
@@ -37,13 +37,13 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R5 — Casos sin equivalencia directa
 
-- [ ] (1) Escribir test que falla para R5 al duplicar un folio entre fechas, dejar un despacho sin tramo y una solicitud y una baja sin destino.
-- [ ] (2) Implementación mínima para emitir conteos y exigir resolución verificable de cada caso.
+- [ ] (1) Escribir test que falla para R5 al duplicar un folio entre fechas, dejar un despacho sin tramo y una solicitud y una baja sin destino. Probar vecinos históricos incompletos, operador desconocido, paso de día y regreso, y distinguir 65–66, 76 y 77–78. Cubrir 62 y 72 con 13 y 15.
+- [ ] (2) Implementación mínima para emitir conteos y exigir resolución verificable de cada caso. Reusar sin mutar el núcleo de programación y vínculos de la 13 según P11.
 - [ ] (3) Refactor con tests verdes.
 
 ## R6 — Google Sheets
 
-- [ ] (1) Escribir test que falla para R6 al dejar activo el ajuste de fecha, una descarga, una tarea histórica o un consumidor sin decisión.
+- [ ] (1) Escribir test que falla para R6 al dejar activo el ajuste de fecha, una descarga, una tarea histórica o un consumidor sin decisión. Exigir decisiones separadas para 9, 28, 55 y la limpieza de 11 P4.
 - [ ] (2) Implementación mínima para cotejar por flujo la decisión, aislamiento y evidencia de proveedor simulado.
 - [ ] (3) Refactor con tests verdes.
 
@@ -91,7 +91,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R14 — Drenaje
 
-- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar.
+- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar. Interrumpir con SIGTERM antes y después del commit y entre usuarios de Clerk.
 - [ ] (2) Implementación mínima para suspender lanzamientos y comprobar fin de las operaciones activas.
 - [ ] (3) Refactor con tests verdes.
 
@@ -109,7 +109,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R17 — Última corrida
 
-- [ ] (1) Escribir test que falla para R17 al inyectar códigos 1 a 4, marca anterior, reporte perdido y commit incierto.
+- [ ] (1) Escribir test que falla para R17 al inyectar códigos 1 a 5 y cualquier salida no nula adicional, marca anterior, reporte perdido y commit incierto.
 - [ ] (2) Implementación mínima para coordinar importación completa y verificar contra la corrida registrada.
 - [ ] (3) Refactor con tests verdes.
 
@@ -139,31 +139,31 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R22 — Falla de Clerk
 
-- [ ] (1) Escribir test que falla para R22 al interrumpir después de crear una cuenta, simular 429, instancia equivocada y falla de login.
+- [ ] (1) Escribir test que falla para R22 al interrumpir después de crear una cuenta, simular 429, instancia equivocada y falla de login. Verificar resultados por usuario y prohibir reintento o congelación con resultado incierto.
 - [ ] (2) Implementación mínima para recuperar resultados parciales con la 4 y activar la contingencia sin eludir identidad.
 - [ ] (3) Refactor con tests verdes.
 
 ## R23 — Escrituras apagadas
 
 - [ ] (1) Escribir test que falla para R23 al enviar cuerpos inválidos con y sin sesión y ejecutar detector y tareas nativas con fase apagada o ilegible.
-- [ ] (2) Implementación mínima para aplicar una sola comprobación de fase y repetirla antes de confirmar en todas las familias.
+- [ ] (2) Implementación mínima para reutilizar `EscrituraNativa` de 11 y releer la capacidad bajo el bloqueo asesor compartido hasta confirmar.
 - [ ] (3) Refactor con tests verdes.
 
 ## R24 — Activación indivisible
 
-- [ ] (1) Escribir test que falla para R24 al intentar activar sin permiso, sin protección durable, con una transacción concurrente y desde una réplica obsoleta.
-- [ ] (2) Implementación mínima para serializar el cambio por despliegue y comprobar que nunca haya dos escritores.
+- [ ] (1) Escribir test que falla para R24 al intentar activar sin permiso, sin protección durable, con una transacción concurrente y desde una réplica obsoleta. Probar que el servicio no puede cambiar la capacidad y que el exclusivo de despliegue espera al último escritor.
+- [ ] (2) Implementación mínima para serializar el cambio por despliegue y comprobar que nunca haya dos escritores. Reusar el protocolo de 11 en ambas direcciones.
 - [ ] (3) Refactor con tests verdes.
 
 ## R25 — Procesos incompatibles
 
-- [ ] (1) Escribir test que falla para R25 al ejecutar importaciones y sincronización heredadas tras activar e iniciar dos detectores.
+- [ ] (1) Escribir test que falla para R25 al ejecutar importaciones y sincronización heredadas tras activar e iniciar dos detectores. Cubrir `clerk importar`, reintentos y refresco con código 5, denegación ante fase desconocida, referencia presente o ausente, primer viaje inmediato, reinicio y reversa con dos réplicas.
 - [ ] (2) Implementación mínima para impedir accesos heredados antes de efectos y probar la operación nativa de 12 y 14.
 - [ ] (3) Refactor con tests verdes.
 
 ## R26 — Apertura y tráfico
 
-- [ ] (1) Escribir test que falla para R26 al mantener un cliente antiguo, una réplica sin actualizar y un evento faltante.
+- [ ] (1) Escribir test que falla para R26 al mantener un cliente antiguo, una réplica sin actualizar y un evento faltante. Comprobar `GET /api/v2/refresco` con cuatro roles, fase con hora fija, fallo de consulta, 503 y ausencia de instrucciones de escritura en PHP durante la pausa.
 - [ ] (2) Implementación mínima para comprobar proxy, navegación, roles y resultados persistidos por réplica y flujo.
 - [ ] (3) Refactor con tests verdes.
 
@@ -181,19 +181,19 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R29 — Detención nativa
 
-- [ ] (1) Escribir test que falla para R29 al perder la respuesta de un commit mientras hay un trabajo y una operación remota pendientes.
+- [ ] (1) Escribir test que falla para R29 al perder la respuesta de un commit mientras hay un trabajo y una operación remota pendientes. Mantener suspendidos refresco y sincronización aun después de apagar.
 - [ ] (2) Implementación mínima para drenar y cerrar todas las vías antes de fijar la imagen final.
 - [ ] (3) Refactor con tests verdes.
 
 ## R30 — Vuelta sin cambios
 
-- [ ] (1) Escribir test que falla para R30 al comparar aborto anterior a la activación con una ventana sin tráfico en que escribió el detector.
+- [ ] (1) Escribir test que falla para R30 al comparar aborto anterior a la activación con una ventana sin tráfico en que escribió el detector. Rechazar el procedimiento de retirada de convivencia desde la congelación.
 - [ ] (2) Implementación mínima para probar ausencia de cambios tanto locales como remotos antes de omitir la exportación.
 - [ ] (3) Refactor con tests verdes.
 
 ## R31 — Exportar todas las confirmaciones
 
-- [ ] (1) Escribir test que falla para R31 al mezclar altas, bajas, compensaciones, marcas sin evento, un rollback y cambios con la misma hora.
+- [ ] (1) Escribir test que falla para R31 al mezclar altas, bajas, compensaciones, marcas sin evento, un rollback y cambios con la misma hora. Incluir referencia, detecciones y lecturas de la 12 con o sin evento.
 - [ ] (2) Implementación mínima para capturar movimientos transaccionales, contrastar imágenes y sellar el paquete.
 - [ ] (3) Refactor con tests verdes.
 

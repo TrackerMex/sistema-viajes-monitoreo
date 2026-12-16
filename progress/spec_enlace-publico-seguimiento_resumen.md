@@ -83,3 +83,11 @@ status: draft
    económico, sin cliente, placas ni teléfonos.
 7. **¿Sin destinatarios ni envío desde la app?** (R11) — Recomiendo omitirlos: la
    app no envía correos ni mensajes.
+
+## Revisión (cruzada API)
+
+- **Dueños y dependencias (`progress/orden-api.md`):** capacidad de escritura nativa y `AppError::SoloLectura` asignados a `migracion-convivencia-lectura` (11); `bitacora_eventos`, recibos `Idempotency-Key`, `Casilla` y `Toast` a `migracion-escritura-monitoreo` (13); compuesto «Programado vs. real» a `pantalla-detalle-viaje` (9). Se eliminaron H2 y H3 (alternativa mínima de `bitacora_eventos`) y la numeración fija de migración (`migración de esta feature`).
+- **Idempotencia en `POST` (`R1`, `design.md`):** `POST /api/v2/viajes/{id}/enlaces` exige `Idempotency-Key` UUID con los recibos de la 13 para que una pérdida de respuesta no rote el token ni recupere enlaces revocados (`409` si cambia la huella).
+- **`PATCH` conserva permisos omitidos (`R3`, `R5`):** los valores por defecto (`true`/`true`/`false`, `24h`) aplican solo en `POST`; en `PATCH`, los permisos y vigencia omitidos conservan su valor actual.
+- **Sin FK física hacia `viajes` (`design.md`):** `enlaces.viaje_id` se valida en transacción y la FK física se aplaza hasta `migracion-limpieza` para no interferir con recargas del importador en ensayos.
+- **Esperando al humano:** preguntas 1–7 existentes, más pregunta 8 sobre revocar el enlace activo al enviar el viaje a la papelera y exigir uno nuevo tras restaurar (`13` R24).

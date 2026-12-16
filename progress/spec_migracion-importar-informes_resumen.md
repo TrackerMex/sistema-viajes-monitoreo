@@ -8,15 +8,15 @@ Borrador de Fase 4 para el leader, 2026-12-16. Ver [[../specs/migracion-importar
 
 - **2 y 22** aportan el esquema importado. La tabla de errores de lote llega vacía. Mantener intactas las recargas y huellas de convivencia.
 - **4 y 5** aportan sesión, rol efectivo, segundo factor, RLS, lecturas, reloj, retraso y cliente OpenAPI. Estrechar las políticas existentes de plantillas, lotes, errores e informes.
-- **6–9** aportan componentes de tracker, Playwright, fila de KPIs, diálogos, Tabla y Filtros de Despacho y Segmentado de Detalle. Coordinar Toast y Casilla con el dueño previsto en la 19 si se requieren antes. Sin capturas propias de estas vistas. Revisar con dirección visual y DISENO. Tuteo supuesto de producto §7 en R32, R34 y R36.
-- **11, 12, 13, 14 y 17** comparten una sola capacidad de escritura nativa en PostgreSQL. Antes del corte se bloquean también inspección y vista previa. Esta última persiste un lote. Reusar bitacora_eventos, recibos, GPS e incidencias de la 13, selección administrativa de la 14 y exclusión de viajes de admin del aviso de planificación de la 12.
-- **15, migracion-portal-cliente**, aún sin directorio al verificar. Alinear antes de aprobar las reglas comunes de identificación de operador, orden entre tramos, intervalos, empalmes, bloqueos, despachos y catálogo. Probar carreras entre Excel y portal.
+- **6–9** aportan componentes de tracker, Playwright, fila de KPIs, diálogos, Tabla y Filtros de Despacho y Segmentado de Detalle. Reusar Toast, Casilla, Campo multilínea y formularios de 13. Sin capturas propias de estas vistas. Revisar con dirección visual y DISENO. Tuteo supuesto de producto §7 en R32, R34 y R36.
+- **11** instala la capacidad y su guarda. La 17 controla la transición. Antes del corte se bloquean también inspección y vista previa. Esta última persiste un lote. Reusar bitacora_eventos, recibos, GPS e incidencias de la 13, selección administrativa de la 14 y exclusión de viajes de admin del aviso de planificación de la 12.
+- **13 y 15.** La 13 aporta horarios, empalmes, bloqueos, versión de viaje y resolución de despacho. La 15 aporta versiones y operador de unidad y la persistencia interna de altas y catálogo. Probar carreras entre Excel y portal.
 - **Stack §5 y §6** fija calamine 0.40.0. Se propone PDF en servidor con **printpdf 0.8.2, versión a verificar por el leader**. Verificar licencia, fuente incrustable, compatibilidad y paginación. Alternativas en diseño §9 y al final del documento.
 
 ## Huecos de API
 
 - El listado de la 5 da viajes y tramos, pero su resumen no da clasificación de tramos por periodo, tipos de incidencia ni versión de consulta. La 16 propone extender GET /api/v2/viajes con vista de KPIs o ejecutivo, agregados previos a paginar y formatos de descarga. GET /api/v2/kpis/hoy queda intacto.
-- Para clientes activos sin viajes, usar la lista de admin de la 14. La 16 añadiría faceta de clientes a la consulta de periodo. La 4 aporta asignaciones. Las features 12 y 13 aportan la fase, estado y anulación de incidencias.
+- Para clientes activos sin viajes, usar la lista de admin de la 14. La 16 añadiría faceta de clientes a la consulta de periodo. La 4 aporta asignaciones. La 11 aporta la fase. La 13 aporta estado y anulación de incidencias.
 - La 16 propone plantillas, inspección del libro, vista previa, confirmación y errores por lote, lista y detalle de copias, guardado, reemplazo, retiro y archivos PDF y CSV. El histórico por despacho conserva las lecturas de la 5 por separado.
 
 ## Preguntas para el humano y recomendaciones
@@ -36,3 +36,10 @@ Borrador de Fase 4 para el leader, 2026-12-16. Ver [[../specs/migracion-importar
 
 - Formato aplicado y comprobado con scripts/format y --check, ambos con salida 0. Verificados ids continuos R1–R41, 123 pasos TDD y correspondencia exacta con la tabla.
 - El gate spec_ready terminó con salida 1 por aprobación pendiente. scripts/validate-feature-gates exige primero status: approved en requirements.md y se detiene antes de inspeccionar la casilla. Manteniendo status: draft no puede fallar exclusivamente por la casilla. Los cuatro archivos siguen en draft y «Aprobado por humano» sigue sin marcar. No se modificó feature_list.json.
+
+## Revisión (cruzada API)
+
+- Según [orden de API](orden-api.md) y [revisión §§2–4 y 6–8](revision-cruzada-api.md), la fase se consulta con `GET /api/v2/refresco` de la 11. La 16 usa los componentes de 13, amplía `Campo` para archivo y reserva a admin la entrada del lote validado, separada de las funciones `tracker_prog_*` del editor y de la aplicación de solicitudes.
+- Precisé versiones, cabeceras por operación, huella con los bytes del libro, autorización antes de repetir, eventos por entidad y orden común de bloqueos. Añadí pruebas de carreras, límites por viaje, operador y vínculos, pérdida de respuesta y paridad de informes con histórico sin doble conteo.
+- **Pendiente del humano.** P1–P5 y P7 conectan con 11 P4, 13 P2–P4 y P7–P9, 15 P1–P6 y 17 P6–P7/P11. Quedan por decidir formatos y Sheets, folio, fechas pasadas, regreso, origen, límite de tramos, vecinos incompletos, unidades y operador, ampliación y papelera, despacho, uso de rutas, aviso y visibilidad. Se conservan las propuestas y las demás preguntas.
+- Formato y `--check` con salida 0. `validate-feature-gates` para `spec_ready` devolvió 1 al exigir `status: approved` antes de evaluar la casilla. Se conserva el borrador sin aprobación. Las pruebas descritas son tareas de implementación.

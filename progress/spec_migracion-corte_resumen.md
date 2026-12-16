@@ -10,14 +10,14 @@ Borrador del 2026-12-16. [[../specs/migracion-corte/requirements|37 requisitos E
 
 - **1–5 y 22.** Salud, importador, inventario, identidad y RLS, consultas y esquema real. Corrida final completa antes de añadir FK externas. Exigir las 29 tablas, conteos normalizados y huellas con JSON. El reporte actual expone el resultado conjunto, la 17 debe conservar ambas sumas. Revisar omisiones y fechas aun con código 0. Última sincronización heredada de Clerk y segunda pasada sin cambios. Validar vínculos, decisiones de rol y contingencia de acceso.
 - **6–10.** Reusar las pantallas existentes para las pruebas de apertura. Sin nueva interfaz.
-- **11.** La spec de convivencia aún no estaba disponible al cotejar. Verificar con su entrega el proxy, el último refresco, la parada del programador, reintentos, sincronización de Clerk, permisos y uso de la limpieza histórica de Sheets.
+- **11.** Instala la capacidad de fase, guarda y consulta de refresco. Verificar permisos, proxy, separación de servidor y refresco, parada del programador, reintentos, sincronización de Clerk y uso de la limpieza histórica de Sheets.
 - **12, 13, 14, 15, 16 y 23.** Todas las specs consultadas usan la capacidad común en PostgreSQL. Exigir comprobación por réplica y dentro de cada operación. En la 12 verificar también el detector al cambiar de fase, en la 14 los comandos nativos y efectos pendientes de Clerk, en la 16 la inspección y la vista previa, en la 23 la publicación desde reglas si se despliega. La 23 es posterior según stack. El borrador de la 15 confirma la fase y cinco propuestas de retiro. La 14 deja fuera la gestión insegura de usuarios del Planificador y sigue pendiente su retiro explícito.
 - **21.** Recibe evidencia de la congelación, cobertura de endpoints y estabilidad. El cierre de la vuelta no autoriza limpieza.
 - **Fuera del repositorio.** Los responsables externos de ambos PHP y del hosting deben bloquear entradas, DDL, tareas y efectos externos, acreditar la vuelta segura y probar que pueden conectar a una copia conciliada. Bloquear solo métodos de escritura HTTP dejaría vías abiertas.
 
 ## Huecos de API
 
-La 5 cubre las lecturas de viajes, detalle, despachos, seguimiento, unidades, origen y destino y KPI de hoy. Salud y sesión vienen de 1 y 4. La fase para todos los roles se propone en la 15 R42 mediante GET /api/v2/fase, coherente con solo_lectura de la 12. La 11 aporta el último refresco y la 13 los eventos y la papelera. El drenaje, las sumas, las decisiones y la recuperación requieren CLI y acta restringida en la 17. No se proponen endpoints públicos de despliegue.
+La 5 cubre las lecturas de viajes, detalle, despachos, seguimiento, unidades, origen y destino y KPI de hoy. Salud y sesión vienen de 1 y 4. La 11 expone fase y último refresco para todos los roles por `GET /api/v2/refresco`. La 13 aporta los eventos y la papelera. El drenaje, las sumas, las decisiones y la recuperación requieren CLI y acta restringida en la 17. No se proponen endpoints públicos de despliegue.
 
 ## Preguntas para el humano y recomendaciones
 
@@ -37,3 +37,12 @@ La 5 cubre las lecturas de viajes, detalle, despachos, seguimiento, unidades, or
 ## Validación del borrador
 
 Formato aplicado y comprobado, ambas salidas 0. Verificados 37 ids continuos, 111 pasos TDD, aprobación sin marcar y correspondencia de la matriz completa con el inventario. El gate spec_ready terminó con salida 1 por la aprobación pendiente. El script exige primero status: approved en requirements.md y sale antes de leer la casilla. Con los cuatro documentos en status: draft no puede fallar exclusivamente por la casilla. No se alteró el gate ni feature_list.json.
+
+## Revisión (cruzada API)
+
+- Apliqué [orden de API](orden-api.md) y [revisión §§2–4 y 6–8](revision-cruzada-api.md). La 17 consume la fase de 11, conserva `GET /api/v2/refresco` y asume el bloqueo exclusivo en ambos sentidos. El retiro del despliegue en convivencia de 11 R28 termina al congelar. Desde entonces se usa la reversa de 17.
+- Amplié los ensayos de SIGTERM y conciliación de Clerk, salida distinta de cero incluido 5, `clerk importar` y reintentos, activación del detector con primera alta inmediata y dos réplicas, invalidación por fase y conservación de marcas incluso sin evento. La 13 aporta diagnóstico de programación y vínculos.
+- Corregí la referencia a 13 P7 en 65–66 y distinguí cancelación, anulación y casos mixtos. El acta exige una resolución por id. Los siete equivalentes de 5 requieren prueba de la candidata. Se conservan las 84 filas y los 15 retiros **propuestos**.
+- **Pendiente del humano.** P5–P8, P10 y P11 remiten a las preguntas de 11, 13, 14, 15 y 16 sobre retiros, históricos, Sheets, Make, excepciones de programación y recuperación. Siguen pendientes los responsables, plazos, avisos, consulta de PHP y contingencia de acceso. Nada autoriza una ventana real.
+- **Coordinación.** Al revisar, 11D §6 todavía describía bloqueo de fila y no enumeraba `clerk importar`. Antes de integrar, contrastar con el bloqueo asesor compartido y el rechazo de todos los comandos heredados de la revisión §3. La 17 exige ambas comprobaciones.
+- Formato y `--check` con salida 0. `validate-feature-gates` para `spec_ready` devolvió 1 al exigir `status: approved` antes de evaluar la casilla. Se conserva el borrador sin aprobación. Las pruebas descritas son tareas de implementación.

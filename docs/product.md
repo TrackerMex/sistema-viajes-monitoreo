@@ -90,6 +90,14 @@ Estados de un viaje: `planificado`, `en_curso`, `completado`, `cancelado`. Estad
 - El enlace público no muestra datos del operador salvo que se active, vence y se puede revocar. Lo generan monitoreo y el `cliente_editor` (este, solo de viajes de sus clientes y con las mismas opciones); `cliente_lector` no (decisión del humano del 2026-12-15).
 - Mensajes (decisión del humano del 2026-12-15): monitoreo y el cliente se escriben dentro de la app, en una conversación por viaje, con aviso en la campana. Al operador, que no tiene cuenta, monitoreo le escribe por WhatsApp con un enlace que abre el chat con el mensaje listo (sin API ni costo). Los mensajes no se editan ni se borran, y cada mensaje y cada aviso al operador quedan en la bitácora.
 - Bitácora general: `admin` y `monitorista` consultan los eventos de todos los viajes; los clientes no la ven. Las notas manuales de monitoreo en la bitácora del viaje no se editan ni se borran (decisión del humano del 2026-12-15).
+- Decisiones del 2026-12-16 (el humano aceptó las recomendaciones de `progress/preguntas-negocio.md`):
+  - **Qué ve el cliente:** horarios reales e incidencias de sus viajes (tipo, severidad, fecha y estado), con los mismos textos de estado que monitoreo. No ve el monitorista asignado (GEO), las notas internas ni la bitácora completa. Los informes no llevan contactos, GEO, notas ni texto libre de incidencias. El enlace público no muestra cliente, placas ni teléfonos, y el operador va apagado por defecto.
+  - **Folio y obligatorios:** el folio es único por cliente (sin distinguir mayúsculas ni acentos, fuera de la papelera). Son obligatorios el folio, la unidad, el operador, el origen, el destino y los cuatro horarios de cada tramo. El operador va con la unidad.
+  - **Ventana de edición:** el `cliente_editor` cambia lo programado directamente el día de captura (hora de Ciudad de México). Después, solo con una solicitud, que `admin` aplica tal cual o rechaza con motivo.
+  - **Regreso a origen:** opcional; si se captura, cuenta en la ocupación de la unidad.
+  - **Operadores:** un operador asignado a una unidad no se da de baja hasta tener reemplazo. Una unidad puede quedar sin operador mientras no tenga viajes activos.
+  - **Incidencias:** las importadas del PHP empiezan como abiertas y marcadas como importadas. La capturada por error se anula con motivo, sin borrarse.
+  - **Papelera:** restaurar devuelve junto lo que se eliminó en la misma operación. El enlace público de un viaje restaurado no revive: se crea uno nuevo.
 
 ## 7. Voz y tono
 

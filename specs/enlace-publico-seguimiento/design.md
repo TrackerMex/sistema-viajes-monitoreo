@@ -15,22 +15,19 @@ tags: [harness, spec]
 > vs. real, mapa y leyenda), las capturas `08-compartir-seguimiento.webp` y
 > `15-enlace-publico.webp`, el prototipo (`share()`, `publicTrip()` y `keepLink()`
 > en `app.js`), [[../../docs/stack|stack]] §6.2 (estrategia y fase de escritura),
-> [[../migracion-notificaciones/design|migracion-notificaciones]] §1 (mecanismo de
-> fase, lo confirma «Fase» abajo), [[../../docs/security|security]] (superficie
-> pública), [[../migracion-auth-roles/requirements|migracion-auth-roles]] (extractor
+> [[../migracion-convivencia-lectura/requirements|migracion-convivencia-lectura]] (id 11, dueño de la capacidad de escritura nativa),
+> [[../migracion-escritura-monitoreo/design|migracion-escritura-monitoreo]] (id 13, dueño de `bitacora_eventos` y recibos),
+> [[../../docs/security|security]] (superficie pública), [[../migracion-auth-roles/requirements|migracion-auth-roles]] (extractor
 > y guardas), [[../migracion-lectura-viajes/design|migracion-lectura-viajes]]
-> (visibilidad, retraso, cliente tipado) y `progress/pantallas-componentes.md`
+> (visibilidad, retraso, cliente tipado), `progress/orden-api.md` y `progress/pantallas-componentes.md`
 > (reparto con las pantallas 7–10 y con 18/23).
 
 ## Fase: escritura nativa y por qué el corte no la bloquea
 
 `docs/stack.md` §6.2 dice que las tablas nuevas (`bitacora_eventos`, reglas,
 **enlaces**, `posiciones_gps`) viven solo en PostgreSQL desde que se crean, y que
-el importador nunca las toca. Confirmado contra el mecanismo de
-`migracion-notificaciones` §1: la capacidad de escritura nativa es **una sola**,
-guardada en la base; se instala apagada y solo el rol de despliegue la enciende en
-`migracion-corte`. Esta feature **la reutiliza** (la introduce si llega primero, con
-la misma migración, lectura en el estado y `AppError::SoloLectura`):
+el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
+`AppError::SoloLectura` creadas por `migracion-convivencia-lectura` (id 11, dueño):
 
 - Capacidad apagada (convivencia): `POST`, `PATCH` y `DELETE` del enlace responden
   503 `solo_lectura` con mensaje claro, **después** del extractor y las guardas
@@ -53,14 +50,13 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
   `cliente_lector` recibe 403 `sin_permiso`. Ruta pública `GET /api/v2/s/{token}`
   sin extractor ni guarda, fuera de la transacción de usuario (como `salud`).
   `s.$token.tsx` la consume sin sesión y nunca envía el Bearer. Sirve a R1–R9 y R18.
-- **Token y custodia (R1, R8):** 32 bytes del generador del sistema (`getrandom`,
+- **Token, custodia e idempotencia (R1, R8):** 32 bytes del generador del sistema (`getrandom`,
   ya en el árbol vía otras dependencias), URL en base64url sin relleno (43
   caracteres). En base: `token_hash` (sha256 hex, `UNIQUE`, para buscar en una sola
   consulta con la misma respuesta 404 siempre) y `token` (para reconstruir la URL
   al reabrir el diálogo). Ambas columnas solo las lee `tracker_app`; nunca salen
-  en trazas, reportes ni en la bitácora (el evento guarda permisos y vigencia, no el
-  token). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone
-  `revocado_en` sin borrar la fila (auditoría). Sirve a R1, R4, R8 y R12.
+  en trazas, reportes ni en la bitácora (el evento usa el esquema de `bitacora_eventos` de la 13 y guarda permisos y vigencia, nunca el
+  token ni la URL). `POST /api/v2/viajes/{id}/enlaces` exige `Idempotency-Key` UUID con los recibos de la 13: un reintento tras pérdida de respuesta devuelve el mismo enlace sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 y nunca recupera un token revocado). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone `revocado_en` sin borrar la fila (auditoría). Al enviar un viaje a papelera en la 13, se integra la revocación si se confirma la pregunta 8. Sirve a R1, R4, R8 y R12.
 - **Permisos y visibilidad (R5, R7, R10):** `domain/enlaces.rs` decide qué sale por
   permiso; la ruta pública arma el DTO con `GET /api/v2/viajes/{id}` más tramos
   (mismos fragmentos de visibilidad de `db/viajes.rs` de lectura) y recorta: sin
@@ -77,8 +73,7 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
   no entra al mapa del sitio ni a ningún listado. Sirve a R9.
 - **Interino sin mapa (R7, R10):** la vista pública reusa `estados.ts`, `viajes.ts`
   (diferencia en minutos) y el `Vacio` de la 7, y el compuesto «Programado vs.
-  real» de la 9 (dependencia: la 9 es P2 y esta P3; si esta se adelanta, el
-  compuesto lo introduce ella y la 9 lo reusa). Muestra Cita en lugar de ETA y el
+  real» de `pantalla-detalle-viaje` (9, ya implementado antes que esta feature). Muestra Cita en lugar de ETA y el
   `Vacio` «El mapa en vivo todavía no está disponible.» donde irá el mapa. Con
   `mapa-en-vivo` (20): mapa con leyenda siempre visible + lista equivalente y ETA
   por viaje cuando `mostrar_mapa` está activo; sin el permiso, la sección no se
@@ -112,30 +107,23 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
 - **H1 — Mapa, posiciones y ETA:** la vista pública con `mostrar_mapa` muestra el
   `Vacio` hasta `mapa-en-vivo` (20). Propuesta: esa feature rellena la sección
   (mapa + leyenda + ETA) sin cambiar este contrato.
-- **H2 — Compuesto «Programado vs. real»:** lo crea `pantalla-detalle-viaje` (9).
-  Propuesta: si esta feature se implementa antes, lo introduce ella con la misma
-  API y la 9 lo reusa (regla de `pantallas-componentes.md`).
-- **H3 — Tabla `bitacora_eventos`:** la introduce `migracion-escritura-monitoreo`
-  (13). Propuesta: si esta feature llega primero, su migración la crea mínima
-  (`quien`, `cuando`, `accion`, `antes`, `después`) y la 13 la reutiliza.
-- **H4 — `%` de avance y velocidad:** solo existen con posiciones GPS. Propuesta:
+- **H2 — `%` de avance y velocidad:** solo existen con posiciones GPS. Propuesta:
   `mapa-en-vivo` (20); la vista pública no los inventa.
 
 ## Archivos afectados
 
-- **Migración:** `db/migrations/000X_enlaces.sql` (nuevo, `infrastructure`):
-  tabla `enlaces` (`viaje_id` FK, `token_hash` único, `token`, permisos,
+- **Migración:** migración de esta feature en `db/migrations/` (nuevo, `infrastructure`):
+  tabla `enlaces` (`viaje_id` bigint sin FK física hacia `viajes` — siguiendo `migracion-escritura-monitoreo` 13 §5 y `mensajes-viaje` 23 para no bloquear recargas del importador en ensayos; se valida en transacción y la FK física se aplaza a `migracion-limpieza`, `token_hash` único, `token`, permisos,
   `vence_el`, `creado_por`, `creado_en`, `revocado_en`), índice en `viaje_id`,
   índices parciales de activos, RLS (`tracker_app` con filtro de cliente para
   roles cliente; la ruta pública lee por huella fuera de la transacción de
-  usuario), y la capacidad de escritura nativa si esta feature la introduce
-  (reusa la de notificaciones/administración si ya existe).
+  usuario). Reusa la capacidad de escritura nativa de la 11 y `bitacora_eventos`/recibos de la 13.
 - **API (`domain` → `application` → `infrastructure`):**
   `api/src/domain/enlaces.rs` (vigencias, recorte por permiso), `api/src/casos/enlaces/*.rs`
   (cinco casos, uno por archivo), `api/src/db/enlaces.rs` (consultas por huella y
   por viaje + cliente), `api/src/routes/seguimiento_publico.rs` (cuatro rutas con
   sesión + una pública, DTOs + utoipa), `api/src/routes/mod.rs` y `api/src/error.rs`
-  (reusa códigos; `SoloLectura` si lo introduce).
+  (reusa `SoloLectura` de la 11 y `NoEncontrado`, `Invalido`, `SinPermiso`, `Conflicto`).
 - **Pruebas API:** `api/tests/enlaces_{acceso,validacion,publico,limite,fase}.rs`
   (aislamiento por cliente, 404 sin oráculo, vencidos, revocados, 429, 503).
 - **Web:** `web/src/routes/s.$token.tsx` (nueva, `PantallaDePaso`, sin sesión,
