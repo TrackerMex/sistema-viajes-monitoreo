@@ -42,3 +42,7 @@ de Vitest, además de compilación, Clippy, lint, tipos, formato y auditorías d
 Cargo y pnpm. Se repitieron tipos y compilación de la web tras los ajustes
 de sesión y regreso. Se omitieron la sesión real de Clerk y la regrabación
 de cuatro pruebas de PHP. Las pruebas de navegador usan un entorno sintético.
+
+Chromium pasó 152 casos a 390, 768, 1024 y 1440 px en la versión 206838d,
+incluyendo teclado, contraste AA, objetivos táctiles y ausencia de desbordamiento
+de página. Se conservan las dos vistas por ancho en `progress/pantalla-mis-viajes/`.
