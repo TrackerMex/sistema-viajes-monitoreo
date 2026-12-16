@@ -10,16 +10,19 @@
 Workspace `tracker` de herdr (w5). El leader (Claude) coordina, revisa, hace los commits y además
 implementa con sus subagentes (petición del humano del 2026-12-16).
 
-| Agente | Trabajo | Escribe en |
+| Agente | Trabajo | Estado |
 |---|---|---|
-| Claude: implementer en worktree | `migracion-lectura-viajes` (5), rama `feat/migracion-lectura-viajes`; dueño de Docker | worktree propio |
-| Claude: implementer en worktree | `sistema-de-diseno` (6), rama `feat/sistema-de-diseno`; no toca Docker | worktree propio |
-| `tracker-codex` (Codex) | spec_author de `migracion-escritura-monitoreo` (13) | `specs/migracion-escritura-monitoreo/` |
-| `tracker-oc` (OpenCode) | spec_author de `pantalla-inicio` (7) | `specs/pantalla-inicio/` |
-| `tracker-oc2` (OpenCode) | spec_author de `pantalla-detalle-viaje` (9) | `specs/pantalla-detalle-viaje/` |
-| `tracker-agy` (Antigravity) | spec_author de `pantalla-mis-viajes` (10) | `specs/pantalla-mis-viajes/` |
+| Claude: implementer en worktree | `migracion-lectura-viajes` (5), rama `feat/migracion-lectura-viajes`; dueño de Docker | en curso |
+| Claude: implementer en worktree | `sistema-de-diseno` (6), rama `feat/sistema-de-diseno`; no toca Docker | en curso |
+| Claude: spec_author | `migracion-portal-cliente` (15) | en curso |
+| Claude: spec_author | `migracion-convivencia-lectura` (11) | en curso |
+| `tracker-codex` (Codex) | specs 13 (borrador listo) y 16 | 16 en curso |
+| `tracker-oc` (OpenCode) | specs 7 (borrador, revisión 1 lista) y 19 | 19 en curso |
+| `tracker-oc2` (OpenCode) | specs 9 (borrador, revisión 1 lista) y 18 | 18 en curso |
+| `tracker-agy` (Antigravity) | specs 10 (revisión 1 lista), 8 y 24 (borradores listos) y 23 | 23 en curso |
 
-Siguientes specs en cola: 8, 15, 11, 16, 24, 23, 19.
+Orden y dueño de las piezas compartidas de las pantallas: `progress/pantallas-componentes.md`.
+Quedan sin spec: 17 (corte), 20 (mapa en vivo, espera acceso al proveedor GPS) y 21 (limpieza).
 
 Los agentes de herdr no tienen el guardián del harness. Se les dio por escrito: no leer archivos de
 entorno ni secretos, no hacer commit, push ni cambios de rama, no tocar `legacy/`, `api/`, `web/`,
