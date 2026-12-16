@@ -41,39 +41,39 @@ tags: [harness, spec]
 
 ## R1 — Los tokens de color y los alias de shadcn/ui, exactos y sin la paleta de Tailwind
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R2 — Tipografía solo con tokens: Inter, tres pesos y ocho roles con su valor de celular
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R3 — Espaciado, medidas del marco, radios, sombras, ancho de página, movimiento, foco y trazo de íconos
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R38 — `cn()` con `tailwind-merge` configurado con los tokens de tracker
 
-- [ ] (1) Escribir test que falla para R38
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R38
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R37 — Límites de shadcn: `components.json`, clases semánticas e importaciones
 
-- [ ] (1) Escribir test que falla para R37
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R37
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — La prueba de valores sueltos falla con archivo, línea y valor (incluido `lib/ui/shadcn/` y el lima fuera del logo)
 
-- [ ] (1) Escribir test que falla para R4 (con su tabla de ejemplos prohibidos y permitidos; el recorrido de `web/src` falla hasta R33)
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R4 (con su tabla de ejemplos prohibidos y permitidos; el recorrido de `web/src` falla hasta R33)
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R5 — Inter servida desde la salida del build
 
@@ -263,9 +263,9 @@ tags: [harness, spec]
 
 ## R29 — La apariencia de Clerk sale de los tokens
 
-- [ ] (1) Escribir test que falla para R29
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R29
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R30 — Clerk en un chunk aparte
 
