@@ -12,12 +12,12 @@ tags: [harness, spec]
 | R2 | `api/tests/lectura_comun.rs::r2_parametro_desconocido_repetido_vacio_o_fuera_de_formato_es_400`, `::r2_los_formatos_validos_se_aceptan`; `api/src/routes/parametros.rs::pruebas::r2_lee_cada_formato`, `::r2_nombra_el_primer_invalido_sin_su_valor`, `::r2_rechaza_lo_que_sale_de_cada_formato`; `api/src/domain/fechas.rs::pruebas::r2_acepta_solo_dias_que_existen_en_aaaa_mm_dd` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
 | R3 | `api/tests/lectura_comun.rs::r3_una_tabla_que_falta_es_500_sin_texto_de_la_base`, `::r3_sin_postgresql_es_503` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
 | R4 | `api/tests/lectura_comun.rs::r4_instantes_con_el_desfase_de_mexico_fechas_booleanos_y_nulos` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
-| R5 | pendiente | pendiente |
-| R6 | pendiente | pendiente |
-| R7 | pendiente | pendiente |
-| R8 | pendiente | pendiente |
-| R9 | pendiente | pendiente |
-| R10 | pendiente | pendiente |
+| R5 | `api/tests/viajes_listado.rs::r5_forma_del_listado_y_campos_de_cada_viaje` | `71ad4fd` feat(migracion-lectura-viajes): forma del listado y campos de cada viaje (R5); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
+| R6 | `api/tests/viajes_listado.rs::r6_solo_viajes_y_tramos_visibles_en_listado_conteos_filtros_y_orden` | `146f1cf` feat(migracion-lectura-viajes): solo viajes y tramos visibles en listado, conteos, filtros y orden (R6); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
+| R7 | `api/tests/viajes_listado.rs::r7_cada_filtro_por_separado_y_todos_a_la_vez` | `d2a057a` feat(migracion-lectura-viajes): filtros del listado con q sin mayúsculas, acentos ni comodines (R7); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
+| R8 | `api/tests/viajes_listado.rs::r8_cinco_ordenes_con_sus_desempates_y_el_id_al_final` | `eb292a6` feat(migracion-lectura-viajes): cinco órdenes con sus desempates y el id al final (R8); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
+| R9 | `api/tests/viajes_listado.rs::r9_cada_viaje_una_sola_vez_en_las_paginas_de_los_cinco_ordenes`; `api/src/domain/paginacion.rs::pruebas::r9_la_pagina_n_empieza_despues_de_las_anteriores` | `c9adf31` feat(migracion-lectura-viajes): páginas sin repetir ni perder viajes en los cinco órdenes (R9); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
+| R10 | `api/tests/viajes_listado.rs::r10_cada_condicion_del_retraso_con_el_reloj_de_la_api` | `bed13b8` feat(migracion-lectura-viajes): retraso e incidencias con el reloj de la API en cada condición (R10); la regla, en `1863a29` (rojo por mutación anotado en progress/impl_migracion-lectura-viajes.md) |
 | R11 | pendiente | pendiente |
 | R12 | pendiente | pendiente |
 | R13 | pendiente | pendiente |
