@@ -36,14 +36,14 @@ es otra, el leader los ajusta antes de aprobar.
 ### Detección periódica de planificaciones registradas (API)
 
 - **R1**: WHEN el detector periódico de planificaciones se ejecuta (en fase post-corte, `solo_lectura = false`) THE SYSTEM SHALL detectar hasta 2,000 viajes por pasada (en orden ascendente de `viajes.id`) que cumplan todas estas condiciones:
-  - `viajes.id > max(planificacion_baseline_viaje_id, max(notificacion_viajes.viaje_id) - 500)`;
+  - `viajes.id > max(planificacion_baseline_viaje_id, max(notificacion_viajes.viaje_id) - 10000)` (Enmienda técnica del 2026-12-16 (revisión independiente): margen ampliado de 500 a 10,000 para cubrir hasta cinco lotes simultáneos de 2,000 filas);
   - `viajes.eliminado_at IS NULL`;
   - no existe fila para `viajes.id` en `notificacion_viajes`;
   - el cliente del viaje está activo (`clientes.activo = true`);
   - el creador del viaje no es de monitoreo (`created_by_usuario_id` es nulo, o el usuario creador no tiene `usuarios.role = 'admin'` ni rol efectivo `admin` o `monitorista`).
 
   Si `planificacion_baseline_viaje_id` no existe en `notificaciones_estado`, lo inicializa atómicamente con `COALESCE(MAX(id), 0)` de `viajes`. Agrupa los candidatos por `(tipo = 'planificacion_registrada', cliente_id, COALESCE(created_by_usuario_id, 0), lote_fecha)`, donde `registrado_at` es `LEAST(viajes.created_at, ahora)` y `lote_fecha` es la fecha calendario de `registrado_at` en `America/Mexico_City`. Hace upsert de cada lote en `notificaciones` (sumando `total_viajes`, tomando `LEAST` de `fecha_viaje_desde` y `GREATEST` de `fecha_viaje_hasta`, `ultimo_viaje_id` y `registrado_at`) e inserta sus viajes en `notificacion_viajes` dentro de la misma transacción. Enmienda técnica del 2026-12-16 (revisión cruzada API): tras la carga final se verifica o inicializa la referencia (conserva la importada si existe); cada pasada y cada confirmación comprueban la capacidad.
-- **R2**: WHEN dos o más ejecuciones del detector intentan correr simultáneamente THE SYSTEM SHALL serializar la detección con un bloqueo asesor de PostgreSQL (`pg_try_advisory_xact_lock`) sin esperar ni fallar: quien no obtiene el bloqueo omite la pasada sin error. Un `viaje_id` ya registrado en `notificacion_viajes` nunca se vuelve a contar en ningún lote, aunque el margen de revisión de 500 IDs lo vuelva a evaluar.
+- **R2**: WHEN dos o más ejecuciones del detector intentan correr simultáneamente THE SYSTEM SHALL serializar la detección con un bloqueo asesor de PostgreSQL (`pg_try_advisory_xact_lock`) sin esperar ni fallar: quien no obtiene el bloqueo omite la pasada sin error. Un `viaje_id` ya registrado en `notificacion_viajes` nunca se vuelve a contar en ningún lote, aunque el margen de revisión de 10,000 IDs lo vuelva a evaluar (Enmienda técnica del 2026-12-16 (revisión independiente)).
 - **R3**: IF una pasada de la tarea periódica de detección falla por un error de base de datos THEN THE SYSTEM SHALL registrar el fallo en `tracing` y continuar el ciclo en la siguiente iteración sin detener el servidor. Además, `GET /api/v2/notificaciones/planificaciones` SHALL ser una lectura pura sin efectos secundarios: nunca inserta ni actualiza `notificaciones`, `notificacion_viajes` ni `notificaciones_estado`, ni siquiera ante reintentos o prefetch.
 
 ### Listado y marcado de lectura (API)

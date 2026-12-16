@@ -133,6 +133,52 @@ async fn r11_rls_solo_monitoreo_y_solo_la_lectura_propia(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r11_insert_en_notificacion_lecturas_exige_capacidad_encendida(pool: PgPool) {
+    sembrar(&pool).await;
+    lotes(&pool, 1).await;
+    let mut tx = pool.begin().await.unwrap();
+    tx.execute("SET LOCAL ROLE tracker_app").await.unwrap();
+    sqlx::query("SELECT set_config('tracker.usuario_id',$1,true)")
+        .bind(ADMIN.to_string())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    denegado(
+        tx.execute("INSERT INTO notificacion_lecturas(usuario_id,notificacion_id) VALUES (1,1)")
+            .await
+            .unwrap_err(),
+    );
+    tx.rollback().await.unwrap();
+}
+
+#[tokio::test]
+async fn r11_casos_de_uso_rechazan_clientes_antes_de_abrir_transaccion() {
+    use comun::clerk::pool_sin_base;
+    use tracker_api::{
+        casos::notificaciones::{Marca, listar_planificaciones, marcar_lectura},
+        domain::roles::{Rol, Usuario},
+        error::AppError,
+    };
+    let pool = pool_sin_base();
+    pool.close().await;
+    for rol in [Rol::ClienteEditor, Rol::ClienteLector] {
+        let usuario = Usuario {
+            id: EDITOR_BAJIO,
+            rol,
+            clientes: vec![1],
+        };
+        assert!(matches!(
+            listar_planificaciones(&pool, &usuario, std::time::SystemTime::now()).await,
+            Err(AppError::SinPermiso)
+        ));
+        assert!(matches!(
+            marcar_lectura(&pool, &usuario, Marca::Una(1), std::time::SystemTime::now()).await,
+            Err(AppError::SinPermiso)
+        ));
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r11_servicio_solo_puede_ejecutar_la_pasada(pool: PgPool) {
     sembrar(&pool).await;
     corte(&pool).await;
@@ -238,8 +284,7 @@ async fn r1_r2_tope_margen_y_sin_doble_conteo(pool: PgPool) {
     corte(&pool).await;
     pool.execute(
         "INSERT INTO viajes(id,cliente_id,unidad_id,folio,fecha_inicio,created_at)
-        SELECT n,1,1,n::text,'2026-12-10','2026-12-11 11:00-06' FROM generate_series(1001,3003) n
-        WHERE n NOT IN (2502,2503)",
+        SELECT n,1,1,n::text,'2026-12-10','2026-12-11 11:00-06' FROM generate_series(10001,12001) n",
     )
     .await
     .unwrap();
@@ -249,11 +294,11 @@ async fn r1_r2_tope_margen_y_sin_doble_conteo(pool: PgPool) {
     );
     assert_eq!(
         cantidad(&pool, "SELECT max(viaje_id) FROM notificacion_viajes").await,
-        3002
+        12000
     );
     pool.execute(
         "INSERT INTO viajes(id,cliente_id,unidad_id,folio,fecha_inicio,created_at)
-        SELECT n,1,1,n::text,'2026-12-09','2026-12-11 10:00-06' FROM generate_series(2502,2503) n",
+        SELECT n,1,1,n::text,'2026-12-09','2026-12-11 10:00-06' FROM generate_series(2000,2001) n",
     )
     .await
     .unwrap();
@@ -262,7 +307,7 @@ async fn r1_r2_tope_margen_y_sin_doble_conteo(pool: PgPool) {
     assert_eq!(
         cantidad(
             &pool,
-            "SELECT total_viajes FROM notificaciones WHERE ultimo_viaje_id=3003
+            "SELECT total_viajes FROM notificaciones WHERE ultimo_viaje_id=12001
         AND fecha_viaje_desde='2026-12-09' AND fecha_viaje_hasta='2026-12-10'
         AND registrado_at='2026-12-11 11:00-06'"
         )
@@ -272,10 +317,43 @@ async fn r1_r2_tope_margen_y_sin_doble_conteo(pool: PgPool) {
     assert_eq!(
         cantidad(
             &pool,
-            "SELECT count(*) FROM notificacion_viajes WHERE viaje_id=2502"
+            "SELECT count(*) FROM notificacion_viajes WHERE viaje_id=2000"
         )
         .await,
         0
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_r2_margen_diez_mil_cubre_lote_grande_confirmado_tarde(pool: PgPool) {
+    sembrar(&pool).await;
+    corte(&pool).await;
+    let mut tx_lote = pool.begin().await.unwrap();
+    tx_lote
+        .execute(
+            "INSERT INTO viajes(id,cliente_id,unidad_id,folio,fecha_inicio,created_at)
+             SELECT n,1,1,'L'||n,'2026-12-10','2026-12-11 10:00-06'
+             FROM generate_series(1,2000) n",
+        )
+        .await
+        .unwrap();
+
+    pool.execute(
+        "INSERT INTO viajes(id,cliente_id,unidad_id,folio,fecha_inicio,created_at)
+         VALUES (2001,1,1,'P2001','2026-12-10','2026-12-11 11:00-06')",
+    )
+    .await
+    .unwrap();
+    assert_eq!(detectar_planificaciones(&pool, ahora()).await.unwrap(), 1);
+
+    tx_lote.commit().await.unwrap();
+    assert_eq!(
+        detectar_planificaciones(&pool, ahora()).await.unwrap(),
+        2000
+    );
+    assert_eq!(
+        cantidad(&pool, "SELECT total_viajes FROM notificaciones").await,
+        2001
     );
 }
 

@@ -354,9 +354,12 @@ para `tracker_servicio`. Usa el bloqueo compartido de fase y un bloqueo exclusiv
 de transacción sin espera para el detector. Las marcas toman esta última clave
 en modo compartido para mantener estables los totales hasta devolver la lista.
 Una pasada toma hasta 2,000 viajes
-en orden de id, revisa un margen de 500 y excluye los ya vinculados. Agrupa por
+en orden de id, revisa un margen de 10,000 y excluye los ya vinculados. Agrupa por
 cliente, creador y día de Ciudad de México. La suma del lote y sus vínculos se
-confirman juntos. Un conflicto en un vínculo revierte todo.
+confirman juntos. Un conflicto en un vínculo revierte todo. En medición sobre
+100,000 viajes y 100,000 vínculos sin viajes nuevos (`EXPLAIN (ANALYZE, BUFFERS)`,
+2.ª ejecución tras `VACUUM ANALYZE`), la consulta de candidatos tardó 49.480 ms
+(`shared hit=30149`).
 
 `tracker_app` puede insertar y actualizar en `notificacion_lecturas` con la fase
 encendida, rol de monitoreo e id de usuario propio. La carga del importador

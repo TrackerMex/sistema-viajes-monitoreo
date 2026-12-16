@@ -46,7 +46,7 @@ BEGIN
     FROM viajes
     ON CONFLICT (clave) DO NOTHING;
 
-    SELECT GREATEST(valor, (SELECT MAX(viaje_id) - 500 FROM notificacion_viajes))
+    SELECT GREATEST(valor, (SELECT MAX(viaje_id) - 10000 FROM notificacion_viajes))
     INTO STRICT referencia
     FROM notificaciones_estado
     WHERE clave = 'planificacion_baseline_viaje_id';
