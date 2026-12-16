@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "API de Tracker",
-    "description": "Bitácora y planificador de flotas unificados. Toda ruta salvo `/api/v2/salud` pide el token de sesión de Clerk en `Authorization: Bearer`. Los instantes van en RFC 3339 con el desfase de America/Mexico_City.",
+    "description": "Bitácora y planificador de flotas unificados. Toda ruta salvo `/api/v2/salud` y `/api/v2/s/{token}` pide el token de sesión de Clerk en `Authorization: Bearer`. Los instantes van en RFC 3339 con el desfase de America/Mexico_City.",
     "license": {
       "name": ""
     },
@@ -2419,6 +2419,59 @@
         }
       }
     },
+    "/api/v2/s/{token}": {
+      "get": {
+        "tags": [
+          "seguimiento-publico"
+        ],
+        "summary": "`GET /api/v2/s/{token}` (R7–R9): sin sesión, con límite por IP. Los\ncuatro casos de R8 responden el mismo 404.",
+        "operationId": "ver_seguimiento_publico",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Token del enlace (43 caracteres base64url)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El viaje filtrado por los permisos del enlace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaDelEnlace"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El mismo cuerpo para token malo, inexistente, revocado o vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: 120 peticiones por minuto desde la misma IP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/api/v2/salud": {
       "get": {
         "tags": [
@@ -3507,6 +3560,463 @@
           },
           "404": {
             "description": "`no_encontrado`: no existe, está en la papelera, no es visible o es de un cliente que el usuario no puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/enlaces": {
+      "get": {
+        "tags": [
+          "enlaces"
+        ],
+        "summary": "El enlace activo del viaje. Funciona también en modo de solo lectura.",
+        "operationId": "ver_enlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enlace activo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDeEnlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin enlace activo, o un viaje que no se puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "enlaces"
+        ],
+        "summary": "Crea el enlace del viaje. Si ya había uno activo, lo reemplaza: el anterior\ndeja de funcionar. Repetir la misma clave devuelve el mismo enlace; si ese\nenlace ya se revocó o venció, 409.",
+        "operationId": "crear_enlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnlaceNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Enlace creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDeEnlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El viaje no existe, está en la papelera o es de otro cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la clave ya se usó con otros datos o su enlace dejó de estar activo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "enlaces"
+        ],
+        "summary": "Desactiva el enlace activo: la URL deja de funcionar al momento. Sin cuerpo.",
+        "operationId": "revocar_enlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Enlace desactivado"
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin enlace activo, o un viaje que no se puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "enlaces"
+        ],
+        "summary": "Cambia los permisos o la vigencia del enlace activo. La URL no cambia.",
+        "operationId": "actualizar_enlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeEnlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Enlace vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDeEnlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sin enlace activo, o un viaje que no se puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la clave ya se usó con otros datos o su enlace dejó de estar activo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -5130,6 +5640,25 @@
         },
         "additionalProperties": false
       },
+      "CambioDeEnlace": {
+        "type": "object",
+        "description": "Lo que cambia en el enlace activo, al menos un campo. Lo omitido conserva su\nvalor. `vigencia` cuenta desde la creación del enlace, no desde el cambio:\nenvíala solo si la persona la cambió.",
+        "properties": {
+          "mostrar_horarios": {
+            "type": "boolean"
+          },
+          "mostrar_mapa": {
+            "type": "boolean"
+          },
+          "mostrar_operador": {
+            "type": "boolean"
+          },
+          "vigencia": {
+            "$ref": "#/components/schemas/VigenciaDeEnlace"
+          }
+        },
+        "additionalProperties": false
+      },
       "CapturaReal": {
         "type": "object",
         "properties": {
@@ -5345,6 +5874,7 @@
           "doble_factor_requerido",
           "sin_permiso",
           "no_encontrado",
+          "limite",
           "metodo_no_permitido",
           "solo_lectura",
           "conflicto",
@@ -5922,6 +6452,60 @@
           }
         }
       },
+      "EnlaceDelViaje": {
+        "type": "object",
+        "description": "El enlace activo de un viaje.",
+        "required": [
+          "url",
+          "mostrar_mapa",
+          "mostrar_horarios",
+          "mostrar_operador",
+          "vence_el"
+        ],
+        "properties": {
+          "mostrar_horarios": {
+            "type": "boolean"
+          },
+          "mostrar_mapa": {
+            "type": "boolean"
+          },
+          "mostrar_operador": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string",
+            "description": "Ruta relativa `/s/<token>`; la web la completa con su origen.",
+            "example": "/s/<token>"
+          },
+          "vence_el": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EnlaceNuevo": {
+        "type": "object",
+        "description": "Un enlace nuevo. Lo omitido toma su valor por defecto; `{}` es válido.",
+        "properties": {
+          "mostrar_horarios": {
+            "type": "boolean",
+            "description": "Por defecto, `true`."
+          },
+          "mostrar_mapa": {
+            "type": "boolean",
+            "description": "Por defecto, `true`."
+          },
+          "mostrar_operador": {
+            "type": "boolean",
+            "description": "Por defecto, `false`."
+          },
+          "vigencia": {
+            "$ref": "#/components/schemas/VigenciaDeEnlace",
+            "description": "Por defecto, `24h`."
+          }
+        },
+        "additionalProperties": false
+      },
       "ErrorDeLaApi": {
         "type": "object",
         "description": "El cuerpo de todo error: `{ \"error\": { \"code\", \"message\" } }`.",
@@ -6123,6 +6707,80 @@
           "resueltas",
           "todas"
         ]
+      },
+      "HorariosDelEnlace": {
+        "type": "object",
+        "description": "Horarios de un tramo: solo con `mostrar_horarios` (R7). Sin el permiso el\ncampo `horarios` ni siquiera se serializa.",
+        "required": [
+          "requiere_regreso_origen"
+        ],
+        "properties": {
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cita_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descarga_programada": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descarga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "diferencia_descarga_minutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Descarga real menos programada, en minutos, si están ambas."
+          },
+          "regreso_origen_programado": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requiere_regreso_origen": {
+            "type": "boolean"
+          },
+          "salida_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_patio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_patio_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "Incidencia": {
         "type": "object",
@@ -6930,6 +7588,17 @@
         },
         "additionalProperties": false
       },
+      "RespuestaDeEnlace": {
+        "type": "object",
+        "required": [
+          "enlace"
+        ],
+        "properties": {
+          "enlace": {
+            "$ref": "#/components/schemas/EnlaceDelViaje"
+          }
+        }
+      },
       "Restauracion": {
         "type": "object",
         "required": [
@@ -7711,6 +8380,53 @@
           }
         }
       },
+      "TramoDelEnlace": {
+        "type": "object",
+        "description": "Un tramo de la vista pública.",
+        "required": [
+          "tramo_numero"
+        ],
+        "properties": {
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "horarios": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HorariosDelEnlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lugar_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ruta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramo_numero": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Unidad": {
         "type": "object",
         "description": "Una unidad activa.",
@@ -7949,6 +8665,52 @@
           }
         ],
         "description": "Las ampliaciones de monitoreo se omiten para ambos roles de cliente."
+      },
+      "VigenciaDeEnlace": {
+        "type": "string",
+        "description": "Cuánto vale el enlace desde que se creó.",
+        "enum": [
+          "24h",
+          "7d",
+          "30d"
+        ]
+      },
+      "VistaDelEnlace": {
+        "type": "object",
+        "description": "La vista pública: folio y económico, estado y ruta por tramo; el operador\nsolo con su permiso. Nunca ids internos, placas ni teléfonos (R7).",
+        "required": [
+          "folio",
+          "economico",
+          "estado",
+          "con_retraso",
+          "tramos"
+        ],
+        "properties": {
+          "con_retraso": {
+            "type": "boolean"
+          },
+          "economico": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TramoDelEnlace"
+            }
+          }
+        }
       },
       "Yo": {
         "type": "object",

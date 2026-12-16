@@ -29,6 +29,7 @@ use crate::routes::respuestas::ErrorDeLaApi;
 /// Horarios de un tramo: solo con `mostrar_horarios` (R7). Sin el permiso el
 /// campo `horarios` ni siquiera se serializa.
 #[derive(Debug, Serialize, ToSchema)]
+#[schema(as = HorariosDelEnlace)]
 pub struct Horarios {
     pub salida_patio: Option<String>,
     pub cita_carga: Option<String>,
@@ -64,6 +65,7 @@ impl From<HorariosPublicos> for Horarios {
 
 /// Un tramo de la vista pública.
 #[derive(Debug, Serialize, ToSchema)]
+#[schema(as = TramoDelEnlace)]
 pub struct Tramo {
     pub tramo_numero: i64,
     pub ruta: Option<String>,

@@ -5,6 +5,7 @@ pub mod administracion;
 pub mod auth;
 pub mod cabeceras;
 pub mod despachos;
+pub mod enlaces;
 mod envio;
 pub mod escritura;
 pub mod fase;
@@ -70,6 +71,7 @@ pub fn router(state: AppState) -> Router {
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
         .merge(administracion::rutas())
+        .merge(enlaces::rutas())
         .merge(seguimiento_publico::rutas())
         .with_state(state)
 }
