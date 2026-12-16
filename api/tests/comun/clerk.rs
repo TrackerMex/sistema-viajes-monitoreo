@@ -137,6 +137,10 @@ impl RelojDePrueba {
         })
     }
 
+    pub fn poner(&self, ahora: SystemTime) {
+        *self.ahora.lock().unwrap() = ahora;
+    }
+
     pub fn avanzar(&self, cuanto: Duration) {
         *self.ahora.lock().unwrap() += cuanto;
     }

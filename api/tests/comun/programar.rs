@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 use tracker_api::domain::horarios::segundos_de;
 use tracker_api::routes::{AppState, router};
 
@@ -236,4 +236,108 @@ pub async fn heredado(
         ids.push(tramo_id);
     }
     ids
+}
+
+// ── Peticiones a la vez (R10) ───────────────────────────────────────────
+
+/// Una conexión propia. Las de `pool` salen de un cupo que comparten todas las
+/// pruebas del archivo: si quien retiene y quien observa las tomaran de ahí,
+/// podrían dejar sin conexión a las peticiones que esperan.
+async fn conexion_aparte(pool: &PgPool) -> PgConnection {
+    PgConnection::connect_with(&pool.connect_options())
+        .await
+        .expect("no se pudo abrir otra conexión")
+}
+
+/// Espera a que `cuantas` conexiones de esta base estén detenidas en un
+/// bloqueo. Si no llegan, la prueba falla.
+async fn detenidas(pool: &PgPool, cuantas: i64) {
+    let mut conexion = conexion_aparte(pool).await;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let ahora: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity \
+                 WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+            .fetch_one(&mut conexion)
+            .await
+            .expect("no se pudo leer quién espera");
+            if ahora >= cuantas {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("no llegaron {cuantas} peticiones a esperar a la vez"));
+}
+
+/// Atiende las dos peticiones a la vez: la prueba retiene `recurso` hasta que
+/// las dos están dentro de su transacción, detenidas, y entonces lo suelta.
+/// PostgreSQL da los bloqueos en el orden de llegada, así que `primera` es la
+/// que pasa antes.
+pub async fn a_la_vez<A, B>(
+    pool: &PgPool,
+    recurso: &str,
+    primera: impl Future<Output = A>,
+    segunda: impl Future<Output = B>,
+) -> (A, B) {
+    let retenido = retener(pool, recurso).await;
+    let (a, b, ()) = tokio::join!(
+        primera,
+        async {
+            detenidas(pool, 1).await;
+            segunda.await
+        },
+        async {
+            detenidas(pool, 2).await;
+            soltar(retenido).await;
+        }
+    );
+    (a, b)
+}
+
+/// Detiene `peticion` en `recurso`, aplica `mientras` y confirma las dos
+/// cosas juntas: la petición sigue con lo que encuentra después.
+pub async fn mientras_espera<A>(
+    pool: &PgPool,
+    recurso: &str,
+    peticion: impl Future<Output = A>,
+    mientras: impl AsyncFnOnce(&mut PgConnection),
+) -> A {
+    let mut retenido = retener(pool, recurso).await;
+    let (a, ()) = tokio::join!(peticion, async {
+        detenidas(pool, 1).await;
+        mientras(&mut retenido).await;
+        soltar(retenido).await;
+    });
+    a
+}
+
+/// El mismo bloqueo asesor que toman los escritores: `unidad:201` u
+/// `operador:21`, o `folio:2:TN-1`, que no distingue mayúsculas ni acentos.
+async fn retener(pool: &PgPool, recurso: &str) -> PgConnection {
+    let mut conexion = conexion_aparte(pool).await;
+    sqlx::query("BEGIN")
+        .execute(&mut conexion)
+        .await
+        .expect("no se pudo abrir la transacción");
+    let clave = if recurso.starts_with("folio:") {
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text COLLATE ci_ai, 0))"
+    } else {
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))"
+    };
+    sqlx::query(clave)
+        .bind(recurso)
+        .execute(&mut conexion)
+        .await
+        .expect("no se pudo retener el recurso");
+    conexion
+}
+
+async fn soltar(mut retenido: PgConnection) {
+    sqlx::query("COMMIT")
+        .execute(&mut retenido)
+        .await
+        .expect("no se soltó el bloqueo");
 }
