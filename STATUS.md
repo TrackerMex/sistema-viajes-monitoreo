@@ -2,7 +2,7 @@
 
 **Última actualización**: 2026-12-16
 **Features completadas**: 13/24 (`feature_list.json`)
-**Siguiente entrega local** — Administración de usuarios, clientes y asignaciones (14).
+**Siguiente entrega local** — Administración de usuarios, clientes y asignaciones (14). [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -124,6 +124,55 @@ prueba. Hay 44 requisitos trazados, 486 pruebas Rust y 581 de Vitest
 aprobadas en cada ejecución integral. Pasaron los 208 casos Playwright.
 Sigue Administración (14). La salida a producción y las conexiones reales
 quedan al final por decisión del usuario.
+
+### Continuar con Claude Code
+
+**Punto de partida del 16 de diciembre de 2026.** Abre la raíz de Tracker
+en `main`. La 13 se integró en `bbcc0ae` y el grafo se actualizó en
+`92818c7`. Los commits siguen en este equipo, sin publicar. Al entregar,
+[la sesión](progress/current.md) quedó cerrada y ninguna tarea estaba
+en curso. La prioridad del usuario es que todo funcione **en local con
+datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS,
+los datos reales y el corte quedan para el final.
+
+1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta
+   `./init.sh --harness-only`. Comprueba la rama, los worktrees y
+   [el estado de las tareas](feature_list.json) por si otra sesión avanzó.
+2. Si el estado sigue igual, empieza **14 · Administración** en
+   `feat/migracion-administracion`, con su propio worktree. Ya está en
+   `spec_ready` y la aprobación consta al pie de los
+   [requisitos](specs/migracion-administracion/requirements.md).
+   El [orden acordado](progress/orden-api.md) es 13 → 14 → 12 → 15.
+   Revisa el [diseño](specs/migracion-administracion/design.md) y empieza
+   por la [prueba de acceso R1](specs/migracion-administracion/tasks.md#r1--guarda-de-administración)
+   para administrador con segundo factor y los casos de denegación.
+3. Coordina Herdr desde la consola líder. `herdr agent list` mostraba
+   `tracker-codex`, `tracker-oc`, `tracker-oc2` y `tracker-agy` libres
+   en `w5`. Confirma su estado y asigna a cada uno el nuevo worktree y
+   archivos distintos. Sus instrucciones anteriores apuntaban a la 13.
+   Reserva la revisión para un agente independiente.
+
+**Servicios verificados en el traspaso**
+
+| Servicio de usuario | Uso | Directorio de arranque |
+|---|---|---|
+| `tracker-local.service` | [Lectura, dos perfiles](http://127.0.0.1:5174/) | Raíz de `main` |
+| `tracker-monitoreo.service` | [Escritura, cuatro perfiles](http://127.0.0.1:5175/) | `.claude/worktrees/monitoreo-13` |
+
+Antes de arrancar otra instancia, comprueba
+`systemctl --user is-active tracker-local.service tracker-monitoreo.service`.
+Conserva el worktree de la 13 mientras sirva la web de 5175. Detener esa
+instancia elimina su copia temporal. Para probarla, entra como monitorista
+y abre **LB-0202**. En **LB-0701** el editor puede solicitar un cambio y
+el administrador aplicarlo. El [README](README.md#probar-tracker-en-local)
+explica cómo arrancar los servicios si están apagados.
+
+La base de desarrollo `tracker` quedó con las migraciones 0001–0011.
+Ejecuta [las grabaciones PHP](docs/verification.md#paridad-con-php) por
+separado de `./init.sh` y Playwright para evitar interferencias en los
+puertos 8083 y 8084 y en la red de Chromium. Además de la suite normal
+pasaron las cuatro grabaciones y la prueba de nonce del HTML de Vite.
+La prueba de Clerk real quedó aplazada.
 
 ### Entrega anterior de convivencia
 
