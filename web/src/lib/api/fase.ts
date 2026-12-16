@@ -1,0 +1,159 @@
+// migracion-convivencia-lectura, R24: consulta compartida de GET /api/v2/fase.
+// Es la única consulta de fase de la web: MarcoDeUsuario y las pantallas que
+// escriben la comparten sin pedir la fase por su cuenta.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import type { ClienteApi } from "../auth/api";
+import type { components } from "./tipos";
+
+export const CLAVE_FASE = ["fase"] as const;
+
+export type RespuestaFase = components["schemas"]["EstadoFase"];
+
+export type EstadoFase = "cargando" | "error" | "al_dia" | "atrasado" | "sin_copia";
+
+export interface FaseDeLaApp {
+  escrituraNativa: boolean;
+  soloLectura: boolean;
+  ultimoRefresco: string | null;
+  atrasado: boolean;
+  estado: EstadoFase;
+  reintentar: () => void;
+}
+
+const ContextoClienteApi = createContext<ClienteApi | null>(null);
+
+export function ProveedorDeApi({ api, children }: { api: ClienteApi; children: ReactNode }) {
+  return createElement(ContextoClienteApi.Provider, { value: api }, children);
+}
+
+function esRegistro(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+function validarRespuestaFase(dato: unknown): RespuestaFase {
+  if (!esRegistro(dato)) {
+    throw new Error("La respuesta de /api/v2/fase no es un objeto.");
+  }
+  const { escritura_nativa, solo_lectura, ultimo_refresco, atrasado } = dato;
+  if (
+    typeof escritura_nativa !== "boolean" ||
+    typeof solo_lectura !== "boolean" ||
+    typeof atrasado !== "boolean"
+  ) {
+    throw new Error("La respuesta de /api/v2/fase tiene campos faltantes o de tipo inválido.");
+  }
+  if (solo_lectura !== !escritura_nativa || (escritura_nativa && atrasado)) {
+    throw new Error("La respuesta de /api/v2/fase es incoherente.");
+  }
+  if (
+    ultimo_refresco !== null &&
+    (typeof ultimo_refresco !== "string" || Number.isNaN(Date.parse(ultimo_refresco)))
+  ) {
+    throw new Error("La respuesta de /api/v2/fase tiene ultimo_refresco inválido.");
+  }
+  return { escritura_nativa, solo_lectura, ultimo_refresco, atrasado };
+}
+
+export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
+  const apiDelContexto = useContext(ContextoClienteApi);
+  const api = apiExplicita ?? apiDelContexto;
+  if (!api) {
+    throw new Error("useFase requiere ProveedorDeApi o el cliente de API.");
+  }
+
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: CLAVE_FASE,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/v2/fase");
+      return validarRespuestaFase(data);
+    },
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: "always",
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const previoRef = useRef<{
+    ultimo_refresco: string | null;
+    escritura_nativa: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!query.data || query.isError) return;
+    const actual = {
+      ultimo_refresco: query.data.ultimo_refresco,
+      escritura_nativa: query.data.escritura_nativa,
+    };
+    const anterior = previoRef.current;
+    previoRef.current = actual;
+    if (
+      anterior !== null &&
+      (anterior.ultimo_refresco !== actual.ultimo_refresco ||
+        anterior.escritura_nativa !== actual.escritura_nativa)
+    ) {
+      void queryClient.invalidateQueries({
+        predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
+      });
+    }
+  }, [query.data, query.isError, queryClient]);
+
+  const reintentar = () => {
+    void query.refetch();
+  };
+
+  if (query.isPending) {
+    return {
+      escrituraNativa: false,
+      soloLectura: true,
+      ultimoRefresco: null,
+      atrasado: false,
+      estado: "cargando",
+      reintentar,
+    };
+  }
+
+  if (query.isError || !query.data) {
+    return {
+      escrituraNativa: false,
+      soloLectura: true,
+      ultimoRefresco: null,
+      atrasado: false,
+      estado: "error",
+      reintentar,
+    };
+  }
+
+  const { escritura_nativa, solo_lectura, ultimo_refresco, atrasado } = query.data;
+  const estado: EstadoFase =
+    ultimo_refresco === null ? "sin_copia" : atrasado ? "atrasado" : "al_dia";
+
+  return {
+    escrituraNativa: escritura_nativa,
+    soloLectura: solo_lectura,
+    ultimoRefresco: ultimo_refresco,
+    atrasado,
+    estado,
+    reintentar,
+  };
+}
+
+/** Reloj local que avanza cada minuto para recalcular la antigüedad sin pedir nada a la API. */
+export function useAhora(intervaloMs = 60_000): Date {
+  const [ahora, setAhora] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(new Date()), intervaloMs);
+    return () => clearInterval(id);
+  }, [intervaloMs]);
+  return ahora;
+}

@@ -27,9 +27,15 @@ export interface OpcionesDelCliente {
   obtenerToken: () => Promise<string | null>;
   /** Se llama una sola vez, con el primer 401 o sin token. */
   alPerderLaSesion: () => void | Promise<void>;
+  /** Se llama ante 503 `solo_lectura` para refrescar la fase de inmediato (R24). */
+  alResponderSoloLectura?: () => void;
 }
 
-export function crearCliente({ obtenerToken, alPerderLaSesion }: OpcionesDelCliente) {
+export function crearCliente({
+  obtenerToken,
+  alPerderLaSesion,
+  alResponderSoloLectura,
+}: OpcionesDelCliente) {
   const cliente = createClient<paths>({ redirect: "error" });
   let perdida = false;
 
@@ -60,6 +66,9 @@ export function crearCliente({ obtenerToken, alPerderLaSesion }: OpcionesDelClie
       const detalle = cuerpo?.error;
       const codigo = typeof detalle?.code === "string" ? detalle.code : "desconocido";
       const mensaje = typeof detalle?.message === "string" ? detalle.message : "";
+      if (response.status === 503 && codigo === "solo_lectura") {
+        alResponderSoloLectura?.();
+      }
       throw new ErrorDeApi(response.status, codigo, mensaje);
     },
     onError() {

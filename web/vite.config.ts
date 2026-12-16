@@ -8,6 +8,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // El plugin del router va antes que el de React: genera src/routeTree.gen.ts.
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  // Marcador que el servidor en Rust reemplaza por el nonce de cada respuesta (R7, R10).
+  html: { cspNonce: "__TRACKER_CSP_NONCE__" },
   // `@/` → src/: lo usan los componentes que copia el CLI de shadcn
   // (web/components.json). Vitest lo hereda.
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },

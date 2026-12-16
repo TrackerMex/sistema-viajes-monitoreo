@@ -2,6 +2,7 @@
 // importa @clerk/react y @clerk/localizations, además de la ruta /entrar.
 // aplicacion.tsx lo carga con import(). La lógica de la sesión es la de
 // migracion-auth-roles (R26–R34).
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import { esMX } from "@clerk/localizations";
 import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -9,6 +10,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import type { crearRouter } from "../../router";
+import { CLAVE_FASE, ProveedorDeApi } from "../api/fase";
+import { leerNonce } from "../csp";
 import { crearClienteApi } from "./api";
 import { aparienciaDeClerk } from "./apariencia";
 import type { EstadoDeAuth } from "./estado";
@@ -35,19 +38,29 @@ export function ConClerk({
   recargar,
   limite,
 }: PropsDeConClerk) {
+  const nonce = leerNonce();
   return (
     <ClerkProvider
       publishableKey={clavePublicable}
       localization={esMX}
       appearance={APARIENCIA}
+      {...(nonce ? { nonce } : {})}
+      telemetry={false}
       signInUrl="/entrar"
       afterSignOutUrl="/entrar"
       routerPush={(destino) => router.navigate({ href: destino })}
       routerReplace={(destino) => router.navigate({ href: destino, replace: true })}
     >
-      <QueryClientProvider client={queryClient}>
-        <ConSesion router={router} queryClient={queryClient} recargar={recargar} limite={limite} />
-      </QueryClientProvider>
+      <CSPProvider nonce={nonce}>
+        <QueryClientProvider client={queryClient}>
+          <ConSesion
+            router={router}
+            queryClient={queryClient}
+            recargar={recargar}
+            limite={limite}
+          />
+        </QueryClientProvider>
+      </CSPProvider>
     </ClerkProvider>
   );
 }
@@ -69,7 +82,8 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       cerrada = true;
       queryClient.clear();
       await signOut();
-      void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+      await router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+      queryClient.clear();
     };
     return {
       get conSesion() {
@@ -78,6 +92,9 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       api: crearClienteApi({
         obtenerToken: () => getToken(),
         alPerderLaSesion: () => cerrar("sesion_vencida"),
+        alResponderSoloLectura: () => {
+          void queryClient.invalidateQueries({ queryKey: CLAVE_FASE });
+        },
       }),
       cerrarSesion: () => cerrar(),
       abrirMiCuenta: () => clerk.openUserProfile(),
@@ -102,5 +119,9 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
     return <FallaDeClerk alReintentar={recargar} />;
   }
   if (!isLoaded) return <CargandoSesion />;
-  return <RouterProvider router={router} context={{ queryClient, auth }} />;
+  return (
+    <ProveedorDeApi api={auth.api}>
+      <RouterProvider router={router} context={{ queryClient, auth }} />
+    </ProveedorDeApi>
+  );
 }
