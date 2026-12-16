@@ -27,7 +27,7 @@ reusa de las features anteriores:
 - **Mapeo de estado, fechas y tramo activo (R4, R8–R10):** se consumen directamente `web/src/lib/dominio/estados.ts`, `viajes.ts` y `fechas.ts` creados/ampliados en `pantalla-inicio` (7), sin duplicar lógica en `_cliente/mis-viajes.tsx`.
 - **Composición de la pantalla (R5–R9, R11–R16):**
   - Columna izquierda: `ColaViajes` + `Filtros` + `Campo` de búsqueda + botón «Mostrar más» (de `pantalla-despacho`).
-  - Columna derecha: tarjeta de resumen del viaje seleccionado (con `Tarjeta`, `ChipEstado`, `Avatar` y `LineaAvance` de `pantalla-inicio`) arriba, y el compuesto «Programado vs. real» (de `pantalla-detalle-viaje`, que ya incluye `Segmentado` por tramo, `Tabla` de hitos y `Aviso` de `instrucciones`) debajo, más `Aviso` de solo lectura para `incidencias` si aplica (R11).
+  - Columna derecha: tarjeta de resumen del viaje seleccionado (con `Tarjeta`, `ChipEstado`, `Avatar`, `LineaAvance` de `pantalla-inicio` y espacio reservado para el botón «Compartir seguimiento» de `enlace-publico-seguimiento`, 19) arriba, y el compuesto «Programado vs. real» (de `pantalla-detalle-viaje`, que ya incluye `Segmentado` por tramo, `Tabla` de hitos y `Aviso` de `instrucciones`) debajo, más `Aviso` de solo lectura para `incidencias` si aplica (R11).
 - **Pruebas (R1–R17):**
   - Pruebas de componente/integración con Vitest + Testing Library y mock del cliente tipado (`web/src/routes/_cliente/mis-viajes.test.tsx`) cubriendo R1–R16.
   - Pruebas E2E con Playwright + axe (`web/e2e/mis-viajes.spec.ts`) a 1440 × 900 y 390 × 844 px verificando regiones estructurales, contraste AA, ausencia de desbordamiento horizontal y objetivos de 44 × 44 px, guardando las capturas para revisión (C11).

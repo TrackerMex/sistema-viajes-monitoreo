@@ -76,10 +76,10 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R7 — Tarjeta del destacado con Cita, chip de `estados.ts`, operador y último GPS, sin ETA ni desvío
+## R7 — Tarjeta del destacado con Cita, chip de `estados.ts` (con Sin GPS/En patio), prop `folioComoEnlace`, operador y último GPS, sin ETA ni desvío
 
-- [ ] (1) Escribir test que falla para R7 (`estados.ts` viaje + `viajes.ts` tramo en curso, sin ETA futura)
-- [ ] (2) Implementación mínima que lo pasa (`TarjetaViajeDestacado` con Cita, diferencia de hitos registrados, tracto `alt=""`)
+- [ ] (1) Escribir test que falla para R7 (`estados.ts` viaje + `viajes.ts` tramo en curso —primero `en_curso`, si no primero `pendiente`, si no último—, sin ETA futura)
+- [ ] (2) Implementación mínima que lo pasa (`TarjetaViajeDestacado` con Cita, diferencia de hitos registrados, tracto `alt=""`, folio como enlace o texto según la prop)
 - [ ] (3) Refactor con tests verdes
 
 ## R8 — Línea de avance con `viajes.ts`: real, programado y diferencia con texto
@@ -94,9 +94,9 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R10 — Cronograma con tres viajes en 06:00–18:00, «ahora» y etiquetas en texto
+## R10 — `CronogramaOperadores` con título y enlace configurables, tres viajes en 06:00–18:00, «ahora» y etiquetas en texto
 
-- [ ] (1) Escribir test que falla para R10
+- [ ] (1) Escribir test que falla para R10 (título «Cronograma de viajes» + «Abrir despacho»; variante «Turno de operadores» + «Ver viajes» de la 8)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 

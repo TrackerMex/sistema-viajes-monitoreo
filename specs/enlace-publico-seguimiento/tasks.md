@@ -26,8 +26,10 @@ tags: [harness, spec]
 >   `bitacora_eventos` es de `migracion-escritura-monitoreo` (13); si no está, se
 >   crea mínima y la 13 la reutiliza.
 > - Con el CLI fijado (`pnpm exec shadcn add` desde `web/`, solo registro oficial):
->   `switch`, `checkbox` y `toast` a `web/src/lib/ui/shadcn/`, adaptados (44 px,
->   `borde-control`, foco 2 px en `acento`).
+>   `switch` a `web/src/lib/ui/shadcn/`, adaptado (44 px, `borde-control`, foco 2 px
+>   en `acento`). `checkbox` y `toast` los agrega `migracion-escritura-monitoreo`
+>   (13), que se implementa antes; si faltaran, se avisa al leader en vez de
+>   duplicarlos.
 >
 > **Orden sugerido:**
 >
@@ -35,7 +37,7 @@ tags: [harness, spec]
 > 2. R1–R6 (crear, ver, actualizar, revocar, validación, aislamiento) con `domain`,
 >    casos y `db`.
 > 3. R7–R10 (vista pública, 404 único, límite, `noindex`, interino sin mapa).
-> 4. R13 (`Interruptor`, `Casilla`, `Toast`) y R11–R12 (diálogo + toasts).
+> 4. R13 (`Interruptor`; `Casilla` y `Toast` reusados de la 13) y R11–R12 (diálogo + toasts).
 > 5. R14 (contrato con las pantallas 9 y 10), R15–R16 (estados y accesibilidad).
 > 6. R18 (cliente tipado), R17 (Playwright + axe).
 > 7. Entregables: `docs/security.md`, `docs/api-v2.md` y los demás de [[design]].
@@ -106,19 +108,19 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R12 — `Toast` de creado, guardado, copiado y desactivado; alternativa sin portapapeles
+## R12 — `Toast` (de la 13) de creado, guardado, copiado y desactivado; alternativa sin portapapeles
 
 - [ ] (1) Escribir test que falla para R12
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R13 — `Interruptor`, `Casilla` y `Toast` sobre Base UI para la 18 y la 23
+## R13 — `Interruptor` sobre Base UI para la 18 (`Casilla` y `Toast` son de la 13)
 
 - [ ] (1) Escribir test que falla para R13
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R14 — Contrato con las pantallas 9 y 10: botón único y diálogo con el viaje
+## R14 — Contrato con cualquier pantalla huésped (9, 10, ficha de la 20): botón único y diálogo con el viaje
 
 - [ ] (1) Escribir test que falla para R14
 - [ ] (2) Implementación mínima que lo pasa

@@ -69,15 +69,21 @@ con datos reales lo que dan `GET /api/v2/kpis/hoy` y `GET /api/v2/viajes`:
   («Viajes activos de hoy», «Viajes en curso de hoy»…). La variación no se dibuja:
   ni `delta-positiva` ni texto comparativo. Sirve a R4, R5, R18 y R19.
 - **Viaje destacado por regla fija (R6–R8):** el componente `TarjetaViajeDestacado`
-  recibe el viaje y su tramo en curso de `viajes.ts` (`tramoEnCurso`: el primer tramo
-  no `completado` ni `cancelado`; si todos lo están, el último). El mapa de estado a
-  texto, tono e ícono vive en `web/src/lib/dominio/estados.ts` y cubre el viaje **y**
-  el tramo con la tabla de `visual-direction` §6 (viaje: `con_retraso` → «Con retraso»
-  `retraso` `Clock3`, `en_curso` sin retraso → «En tiempo» `ok` `Check`,
-  `planificado` → «Programado» `programado` `CalendarDays`, `completado` →
-  «Completado» `ok` `CircleCheck`, `cancelado` → «Cancelado» `neutro` `Ban`; tramo:
-  `pendiente` → «Programado», `en_curso` → «En tiempo» salvo retraso, `completado` →
-  «Completado», `cancelado` → «Cancelado», con la misma tabla). Lo reusan las
+  recibe el viaje, su tramo en curso de `viajes.ts` (`tramoEnCurso`: el primer tramo
+  visible `en_curso`; si no hay ninguno, el primero `pendiente`; si todos están
+  `completado` o `cancelado`, el último por `tramo_numero`) y la prop
+  `folioComoEnlace` (verdadera: folio como enlace «<folio> · Ver viaje»; falsa: folio
+  como texto, lo que usa `pantalla-detalle-viaje`). El mapa de estado a texto, tono e
+  ícono vive en `web/src/lib/dominio/estados.ts` y cubre el viaje **y** el tramo con
+  la tabla de `visual-direction` §6 (viaje: `con_retraso` → «Con retraso» `retraso`
+  `Clock3`, `en_curso` sin retraso con GPS y salida de patio → «En tiempo» `ok`
+  `Check`, `en_curso` con GPS sin salida de patio → «En patio» `neutro` `Warehouse`,
+  `en_curso` sin señal GPS → «Sin GPS» `neutro` `WifiOff`, `planificado` →
+  «Programado» `programado` `CalendarDays`, `completado` → «Completado» `ok`
+  `CircleCheck`, `cancelado` → «Cancelado» `neutro` `Ban`; tramo: `pendiente` →
+  «Programado», `en_curso` → «En tiempo» salvo retraso, `completado` →
+  «Completado», `cancelado` → «Cancelado», con la misma tabla). El umbral de «Sin
+  GPS» es un parámetro y su valor lo fija `mapa-en-vivo` (20). Lo reusan las
   pantallas 8–10. `ChipEstado` recibe tono, ícono y texto (R19–R20 de
   `sistema-de-diseno`). `viajes.ts` también da `diferenciaMinutos(programada, real)`:
   resta de horas «HH:MM» en minutos con signo, con prueba de cruce de medianoche
@@ -90,9 +96,12 @@ con datos reales lo que dan `GET /api/v2/kpis/hoy` y `GET /api/v2/viajes`:
   R17 y R19.
 - **Panel provisional y cronograma sin minutos (R9–R11):** `PanelOperativo` (tarjeta
   `acento`, sin degradado ni esfera) con los conteos de R4, el `Aviso` informativo
-  del motor y `EnlaceBoton` «Abrir despacho». `CronogramaViajes` con eje 06:00–18:00
-  y marca «ahora» en píldora `acento`; barras en `control` + tono oscuro del estado;
-  etiquetas de estado en texto (también en celular, como etiqueta debajo si no cabe).
+  del motor y `EnlaceBoton` «Abrir despacho». `CronogramaOperadores` (título y enlace
+  configurables por props; aquí «Cronograma de viajes» y «Abrir despacho» hacia
+  `/despacho`; `pantalla-despacho` lo reusa como «Turno de operadores» con «Ver
+  viajes» hacia `/viajes`) con eje 06:00–18:00 y marca «ahora» en píldora `acento`;
+  barras en `control` + tono oscuro del estado; etiquetas de estado en texto
+  (también en celular, como etiqueta debajo si no cabe).
   Sin mapa: el `lowgrid` del prototipo queda en una columna con el cronograma a ancho
   completo. Sirve a R9–R11.
 - **Buscador y `Dialogo` reutilizable (R3):** el buscador del encabezado y su diálogo
@@ -173,17 +182,21 @@ Web (presentación y sesión). Ninguno de `api/`, `db/`, Docker ni `web/src/lib/
 - `web/src/lib/ui/LineaAvance.tsx` (+ prueba) — línea de R8 (usa `estados.ts` y
   `viajes.ts`; la reusa `pantalla-detalle-viaje`, la 9).
 - `web/src/lib/ui/PanelOperativo.tsx` (+ prueba) — «Resumen de hoy» de R9.
-- `web/src/lib/ui/CronogramaViajes.tsx` (+ prueba) — cronograma de R10 (lo reusa
-  `pantalla-despacho`, la 8).
+- `web/src/lib/ui/CronogramaOperadores.tsx` (+ prueba) — cronograma de R10, con
+  título y enlace configurables (aquí «Cronograma de viajes» y «Abrir despacho»;
+  lo reusa `pantalla-despacho`, la 8, como «Turno de operadores» con «Ver viajes»).
 - `web/src/lib/ui/BuscadorViajes.tsx` (+ prueba) — buscador de R3 sobre `Dialogo`.
 - `web/src/lib/ui/Dialogo.tsx` (+ prueba) — diálogo reutilizable sobre el `dialog`
   de shadcn (R3; lo reusan `motor-reglas` y `enlace-publico-seguimiento`).
 - `web/src/lib/ui/Esqueleto.tsx` y `web/src/lib/ui/Vacio.tsx` (+ pruebas) — sobre
   `skeleton` y `empty` de shadcn (R12, R13; los reusan las pantallas 8–10).
 - `web/src/lib/dominio/estados.ts` (+ prueba) — estado del viaje **y** del tramo →
-  texto, tono e ícono (R7, R8; lo reusan las pantallas 8–10).
-- `web/src/lib/dominio/viajes.ts` (+ prueba) — tramo en curso y diferencia en minutos,
-  con cruce de medianoche y varios días (R7, R8; lo reusan las pantallas 8–10).
+  texto, tono e ícono (R7, R8; lo reusan las pantallas 8–10). Incluye «Sin GPS»
+  (umbral parametrizado, valor de `mapa-en-vivo`) y «En patio».
+- `web/src/lib/dominio/viajes.ts` (+ prueba) — tramo en curso (primero `en_curso`,
+  si no primero `pendiente`, si no último por `tramo_numero`) y diferencia en
+  minutos, con cruce de medianoche y varios días (R7, R8; lo reusan las pantallas
+  8–10).
 - `web/src/lib/dominio/fechas.ts` (se agregan funciones + pruebas) — `hoyEnCdmx()`,
   «hace <n> min» y formatos de hora (R2, R7); ya existe por `migracion-preparacion` R12.
 - `web/src/lib/ui/shadcn/` — `skeleton.tsx`, `empty.tsx` y `dialog.tsx` generados con

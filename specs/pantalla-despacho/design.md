@@ -15,7 +15,7 @@ tags: [harness, spec]
 - **Rutas en TanStack Router (R1, R2):**
   - `web/src/routes/_monitoreo/despacho.tsx` (`/despacho`) y `web/src/routes/_monitoreo/viajes.tsx` (`/viajes`), ambas bajo `_monitoreo.tsx` (guarda `exigirGrupo(context, "monitoreo")` y `MarcoApp`).
   - `_monitoreo.tsx` registra en `MarcoApp` los destinos «Viajes» (`Package`, `/viajes`) y «Despacho» (`Send`, `/despacho`) en el orden de `docs/visual-direction.md` §4 (junto a «Inicio» de `pantalla-inicio`).
-  - Los parámetros de búsqueda en la URL (`filtro`, `q`, `viaje` en `/despacho`) se validan en `validateSearch` de cada ruta.
+  - En `/despacho`, `validateSearch` declara y honra `filtro`, `q`, `viaje`, `cliente_id`, `desde` y `hasta` (estos tres últimos recibidos desde la campana de `migracion-notificaciones` R15 y los KPIs de `pantalla-inicio`), mapeándolos a `clientes`, `desde` y `hasta` de `GET /api/v2/viajes`; `/viajes` valida `filtro`, `q`, `desde`, `hasta`, `cliente_id`.
 - **Reutilización de `pantalla-inicio` (7):**
   - Se reutilizan sin duplicar: `web/src/lib/dominio/{estados,viajes,fechas}.ts`, `Esqueleto`, `Vacio`, el buscador ⌘K / Ctrl K en `EncabezadoPagina`, `CronogramaOperadores` y la configuración de Playwright (`web/e2e/`, `web/playwright.config.ts`).
 - **Piezas nuevas que crea esta feature (R4, R5, R7–R9):**

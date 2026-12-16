@@ -38,7 +38,7 @@ es otra, se ajustan antes de aprobar.
 
 - **Usuario cliente:** usuario autenticado cuyo rol efectivo en PostgreSQL es `cliente_editor` o `cliente_lector` (`migracion-auth-roles`).
 - **Viajes visibles del usuario:** los devueltos por `GET /api/v2/viajes` para la sesión actual (filtrados por `Usuario.clientes` y RLS, fuera de la papelera, de cliente activo y unidad activa, según `migracion-lectura-viajes`).
-- **Tramo activo del viaje:** el primer tramo visible en estado `en_curso`; si no hay ninguno `en_curso`, el primero en estado `pendiente`; si todos están `completado` o `cancelado`, el último tramo visible por `tramo_numero`.
+- **Tramo activo del viaje:** se reusa la definición única de `web/src/lib/dominio/viajes.ts` (`progress/pantallas-componentes.md`).
 - **Hora programada vs. real:** todo horario mostrado al usuario indica explícitamente si corresponde a lo programado («Cita HH:MM», «Programado») o a lo registrado por monitoreo («Real HH:MM», «Real»), en zona horaria `America/Mexico_City`.
 
 ## Requisitos funcionales
@@ -69,7 +69,8 @@ es otra, se ajustan antes de aprobar.
   - `ChipEstado` del viaje (R10);
   - `Avatar` de iniciales y nombre del `operador`;
   - hora de descarga programada del tramo activo etiquetada explícitamente como «Cita HH:MM» en `America/Mexico_City`, sin mostrar valores de ETA ni porcentajes de avance ficticios mientras no provengan de la API (`visual-direction` §7);
-  - la línea de avance por hitos del tramo activo (Salida de patio, Cita de carga, Salida de carga, Descarga y, si `requiere_regreso_origen` es verdadero, Regreso a origen), mostrando los hitos con hora real en `texto`, los hitos pendientes punteados en `acento`, los hitos con retraso en `retraso` acompañados de su diferencia («+N min»), e indicando en texto si cada hito es programado o real.
+  - la línea de avance por hitos del tramo activo (Salida de patio, Cita de carga, Salida de carga, Descarga y, si `requiere_regreso_origen` es verdadero, Regreso a origen), mostrando los hitos con hora real en `texto`, los hitos pendientes punteados en `acento`, los hitos con retraso en `retraso` acompañados de su diferencia («+N min»), e indicando en texto si cada hito es programado o real;
+  - un espacio reservado en la zona de acciones de la tarjeta para el botón «Compartir seguimiento» (que coloca `enlace-publico-seguimiento`, id 19, pasando el viaje seleccionado).
 
 ### Tabla «Programado vs. real» por tramo
 
@@ -81,14 +82,7 @@ es otra, se ajustan antes de aprobar.
 
 ### Estados visibles al cliente
 
-- **R10**: WHILE se representa el estado de un viaje o tramo en `ChipEstado` **(pregunta 1)** THE SYSTEM SHALL mapear los campos de `GET /api/v2/viajes` a los estados de `visual-direction` §6 con ícono de Lucide y texto:
-  - `estado === "cancelado"` → «Cancelado» (`neutro`, `Ban`);
-  - `estado === "completado"` → «Completado» (`ok`, `CircleCheck`);
-  - `estado === "planificado"` → «Programado» (`programado`, `CalendarDays`);
-  - `estado === "en_curso"` y `con_retraso === true` → «Con retraso» (`retraso`, `Clock3`);
-  - `estado === "en_curso"`, `con_retraso === false` y sin señal GPS (`gps_timestamp` nulo o `gps_estado` nulo/sin reporte) → «Sin GPS» (`neutro`, `WifiOff`);
-  - `estado === "en_curso"`, `con_retraso === false`, con GPS y `salida_patio_real` nulo → «En patio» (`neutro`, `Warehouse`);
-  - `estado === "en_curso"`, `con_retraso === false`, con GPS y `salida_patio_real` presente → «En tiempo» (`ok`, `Check`).
+- **R10**: WHILE se representa el estado de un viaje o tramo en `ChipEstado` **(pregunta 1)** THE SYSTEM SHALL consumir el mapeo compartido de `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para los estados de `visual-direction` §6 con ícono de Lucide y texto («Cancelado», «Completado», «Programado», «Con retraso», «Sin GPS», «En patio» y «En tiempo»), usando para «Sin GPS» el parámetro de umbral que fija `mapa-en-vivo` (id 20), sin definir un umbral propio en esta pantalla.
 - **R11**: WHILE el tramo seleccionado tiene `incidencias` registradas **(pregunta 2)** THE SYSTEM SHALL mostrar un `Aviso` informativo de solo lectura con el resumen de incidencias del tramo (tipo, severidad y fecha), sin controles para crear, editar ni cambiar su estado.
 
 ### Estados de pantalla, texto largo y responsive
@@ -103,7 +97,7 @@ es otra, se ajustan antes de aprobar.
 ## Fuera de alcance
 
 - Crear, editar o duplicar viajes y mostrar el botón o destino «Planificar viaje» (`migracion-portal-cliente`, id 15).
-- Botón «Compartir con mi equipo» / «Compartir seguimiento» y generación de enlaces públicos (`enlace-publico-seguimiento`, id 19).
+- Implementación del botón y diálogo «Compartir seguimiento» (`enlace-publico-seguimiento`, id 19; aquí solo se reserva el espacio en la tarjeta de resumen).
 - Botón «Escribir a monitoreo» y mensajería en tiempo real (`mensajes-viaje`, id 23).
 - Mapa del trayecto con posiciones GPS y cálculo de ETA (`mapa-en-vivo`, id 20).
 - Estado «En riesgo» propuesto por reglas (`motor-reglas`, id 18).

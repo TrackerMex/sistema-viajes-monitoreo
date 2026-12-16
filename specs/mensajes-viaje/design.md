@@ -27,8 +27,8 @@ tags: [harness, spec]
   - `api/src/casos/mensajes/publicar_aviso_regla.rs` recibe una transacción activa, inserta en `viaje_mensajes` con `origen = 'regla'` y `regla_proponente = Some(...)`, y registra el evento en `bitacora_eventos`.
 - **Web (`ConversacionViaje`, `DialogoAvisoOperador`, `CampanaMensajes`) (R10–R13):**
   - `web/src/lib/ui/shadcn/textarea.tsx` (si aún no fue creado por `migracion-escritura-monitoreo`) y soporte `textarea` en `web/src/lib/ui/Campo.tsx` (`docs/DISENO.md`).
-  - `web/src/lib/ui/ConversacionViaje.tsx`: compuesto reutilizado en `web/src/routes/_monitoreo/viajes.$folio.tsx` (feature 9) y `web/src/routes/_cliente/mis-viajes.tsx` (feature 10), usando `Tarjeta`, `Avatar`, `Campo`, `Boton`, `Aviso`, `Esqueleto`, `Vacio` y `Toast` (reusado de `enlace-publico-seguimiento`, 19).
-  - `web/src/routes/_monitoreo/viajes.$folio.tsx` agrega el botón y `Dialogo` (reusado de `pantalla-inicio`) para «Avisar al operador por WhatsApp».
+  - `web/src/lib/ui/ConversacionViaje.tsx`: compuesto reutilizado en `web/src/routes/_monitoreo/viajes.$viajeId.tsx` (feature 9) y `web/src/routes/_cliente/mis-viajes.tsx` (feature 10), usando `Tarjeta`, `Avatar`, `Campo`, `Boton`, `Aviso`, `Esqueleto`, `Vacio` y `Toast` (reusado de `migracion-escritura-monitoreo`, 13).
+  - `web/src/routes/_monitoreo/viajes.$viajeId.tsx` agrega el botón y `Dialogo` (reusado de `pantalla-inicio`) para «Avisar al operador por WhatsApp».
   - `web/src/lib/notificaciones/CampanaMensajes.tsx` en `_cliente.tsx` (sondeo 30 s en primer plano con TanStack Query) y extensión del panel de campana en `_monitoreo.tsx`.
 - **Pruebas:**
   - Rust (`api/tests/mensajes_viaje.rs`): `cliente_lector` y `cliente_editor` leen y escriben solo en sus clientes (404 en viaje ajeno, RLS sin filtro); imposibilidad de UPDATE/DELETE en `viaje_mensajes`; `403` para cliente en `avisos-operador`; generación de `wa.me` y registro en `bitacora_eventos`; campana de no leídos por «otra parte»; `503 solo_lectura` en convivencia; `publicar_aviso_regla`.
@@ -44,7 +44,7 @@ tags: [harness, spec]
 - **domain / application / db / routes (API):** `api/src/domain/mensajes.rs`, `api/src/casos/mensajes/{listar_mensajes,enviar_mensaje,publicar_aviso_regla,avisar_operador,notificaciones_mensajes}.rs`, `api/src/db/mensajes.rs`, `api/src/routes/{mensajes,mod,openapi}.rs`.
 - **migraciones y pruebas API:** `db/migrations/00XX_mensajes_viaje.sql`, `db/migrations/README.md`, `api/tests/mensajes_viaje.rs`.
 - **contrato:** `web/src/lib/api/{openapi.json,tipos.ts}`.
-- **web:** `web/src/lib/ui/{Campo,ConversacionViaje}.tsx`, `web/src/lib/notificaciones/CampanaMensajes.tsx`, `web/src/routes/_cliente.tsx`, `web/src/routes/_cliente/mis-viajes.tsx`, `web/src/routes/_monitoreo.tsx`, `web/src/routes/_monitoreo/viajes.$folio.tsx`, pruebas Vitest y `web/e2e/mensajes-viaje.spec.ts`.
+- **web:** `web/src/lib/ui/{Campo,ConversacionViaje}.tsx`, `web/src/lib/notificaciones/CampanaMensajes.tsx`, `web/src/routes/_cliente.tsx`, `web/src/routes/_cliente/mis-viajes.tsx`, `web/src/routes/_monitoreo.tsx`, `web/src/routes/_monitoreo/viajes.$viajeId.tsx`, pruebas Vitest y `web/e2e/mensajes-viaje.spec.ts`.
 
 ## Alternativas descartadas
 

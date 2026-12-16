@@ -84,6 +84,30 @@ status: draft
   - `bash scripts/validate-feature-gates pantalla-inicio spec_ready` → falla solo
     por el gate de aprobación (`status: draft` y casilla sin marcar).
 
+## Revisión 2
+
+- **Origen:** `progress/pantallas-componentes.md` actualizado por el leader
+  (decisiones 2026-12-16): `CronogramaOperadores` con título y enlace
+  configurables, prop de folio en la tarjeta, definición única de tramo activo y
+  estados GPS con umbral parametrizado.
+- **Qué cambió (mismos 21 requisitos, sin ids nuevos):**
+  1. `CronogramaViajes` → `CronogramaOperadores`, con props de título y enlace:
+     aquí «Cronograma de viajes» + «Abrir despacho» (`/despacho`); la 8 lo reusa
+     como «Turno de operadores» + «Ver viajes» (`/viajes`). Archivos, R10 y tareas
+     renombrados.
+  2. `TarjetaViajeDestacado` con prop `folioComoEnlace` (enlace o texto; el detalle
+     9 usa texto). R7, diseño y tareas.
+  3. Tramo activo, definición única en `viajes.ts`: primero `en_curso`, si no
+     primero `pendiente`, si no último por `tramo_numero`. Términos, R7–R8, diseño
+     y tareas.
+  4. `estados.ts` cubre «Sin GPS» (umbral parametrizado, valor de la 20) y
+     «En patio». Términos, R7, diseño.
+- **Validaciones:**
+  - `bash scripts/format specs/pantalla-inicio` → OK
+  - `bash scripts/format --check specs/pantalla-inicio` → OK
+  - `bash scripts/validate-feature-gates pantalla-inicio spec_ready` → falla solo
+    por el gate de aprobación (`status: draft` y casilla sin marcar).
+
 ## Preguntas para el humano (con recomendación)
 
 1. **¿Cinco KPIs sin «En riesgo» hasta el motor?** (R4) — Recomiendo cinco

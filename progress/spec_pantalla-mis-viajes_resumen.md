@@ -33,3 +33,9 @@
 - **Reutilización según `progress/pantallas-componentes.md` (7 → 8 → 9 → 10):** se agregaron como dependencias explícitas los componentes y utilidades de `pantalla-inicio` (7: `estados.ts`, `viajes.ts`, `fechas.ts`, `Esqueleto`, `Vacio`, `LineaAvance`, Playwright + axe), `pantalla-despacho` (8: `Filtros`, `Tabla`, lista paginada, `ColaViajes`) y `pantalla-detalle-viaje` (9: `Segmentado`, «Programado vs. real»), quitándolos de «Archivos afectados» y eliminando los componentes de shadcn que ya crean esas features.
 - **Detalle dentro de `/mis-viajes`:** se explicitó que el cliente no tiene ruta de detalle aparte; la selección usa `?viaje=<id>` dentro de `/mis-viajes` con el compuesto de 9.
 - **Ajuste de `R2` y `R17`:** `R2` permite `?viaje=<id>` en la URL sin mostrar el `id` como texto visible; `R17` precisa que la comparación con las capturas es estructural (regiones, axe AA, sin desbordamiento horizontal, objetivos 44 × 44 y capturas como artefacto C11), no de píxeles.
+
+## Revisión 2
+
+- **Espacio reservado para «Compartir seguimiento» (`R8`, `design.md`):** se reservó el lugar en la tarjeta de resumen del viaje para que `enlace-publico-seguimiento` (19) coloque el botón, igual que en `pantalla-detalle-viaje` (9).
+- **Estados GPS y umbral de «Sin GPS» (`R10`):** «Sin GPS» y «En patio» se consumen directamente desde `estados.ts` (`pantalla-inicio`, 7) usando el parámetro de umbral que fija `mapa-en-vivo` (20), sin definir un umbral propio.
+- **Tramo activo (`Términos`):** se referenció la definición única de `web/src/lib/dominio/viajes.ts` (`progress/pantallas-componentes.md`).

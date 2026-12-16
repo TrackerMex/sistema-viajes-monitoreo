@@ -33,7 +33,7 @@ es otra, se ajustan antes de aprobar.
 
 - **Ubicación geocodificada (`ubicaciones`):** lugar fijo (patio, planta, CEDIS o destino) con `texto_normalizado`, `punto` (`geography(Point, 4326)`), `geocerca` (`geography(Polygon, 4326)` opcional), `fuente` y bandera `verificado`.
 - **Posición GPS (`posiciones_gps`):** reporte de una unidad con `unidad_id`, `cliente_id`, instante `ts`, `punto` (`geography(Point, 4326)`), `velocidad` (km/h) y `rumbo` (0–360°).
-- **Sin GPS:** unidad cuyo último reporte supera el umbral de antigüedad **(pregunta 2: 30 min)** o carece de reportes, mostrada en `neutro` con su antigüedad («hace 42 min»).
+- **Sin GPS:** unidad cuyo último reporte supera el umbral de antigüedad **(pregunta 2: 30 min)** o carece de reportes, mostrada en `neutro` con su antigüedad («hace 42 min»). Este umbral fijado por `mapa-en-vivo` es el parámetro que consume `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para todas las pantallas (`progress/pantallas-componentes.md`).
 - **Detenido:** unidad con señal GPS reciente cuya velocidad es menor o igual a 2 km/h.
 
 ## Requisitos funcionales
@@ -41,8 +41,8 @@ es otra, se ajustan antes de aprobar.
 ### Esquema PostGIS, adaptador GPS y retención
 
 - **R1**: WHEN se aplica la migración de `mapa-en-vivo` THE SYSTEM SHALL crear en PostgreSQL las tablas `ubicaciones` y `posiciones_gps` con columnas `geography(Point, 4326)` (y `geocerca geography(Polygon, 4326)` en `ubicaciones`), índices espaciales GIST, índice `(unidad_id, ts DESC)`, clave de deduplicación `(unidad_id, ts)` en `posiciones_gps`, y políticas RLS que permiten a monitoreo leer todo y a un rol cliente leer únicamente `posiciones_gps` de sus `usuario_clientes`.
-- **R2**: WHEN el adaptador de ingesta recibe un reporte GPS (de la fuente configurada **(pregunta 1)** o del proveedor falso en pruebas) THE SYSTEM SHALL validar rango de latitud (`-90..90`), longitud (`-180..180`), velocidad (`>= 0`), rumbo (`0..360`) e instante válido, rechazar reportes inválidos o de proveedor no autenticado, e insertar en `posiciones_gps` de forma idempotente (sin duplicar `(unidad_id, ts)`).
-- **R3**: WHEN corre la tarea de retención de `posiciones_gps` THE SYSTEM SHALL eliminar únicamente las posiciones anteriores al plazo aprobado **(pregunta 3: 90 días)** sin bloquear las lecturas en vivo.
+- **R2**: WHEN el adaptador de ingesta recibe un reporte GPS (de la fuente configurada **(pregunta 1)** o del proveedor falso en pruebas) THE SYSTEM SHALL validar rango de latitud (`-90..90`), longitud (`-180..180`), velocidad (`>= 0`), rumbo (`0..360`) e instante válido, rechazar reportes inválidos o de proveedor no autenticado, e insertar en `posiciones_gps` de forma idempotente (sin duplicar `(unidad_id, ts)`). Esta ingesta corre **siempre**, también durante la convivencia (con la capacidad de escritura nativa apagada), porque `posiciones_gps` es una tabla nueva sin contraparte en MariaDB ni conflicto con el importador.
+- **R3**: WHEN corre la tarea de retención de `posiciones_gps` THE SYSTEM SHALL eliminar únicamente las posiciones anteriores al plazo aprobado **(pregunta 3: 90 días)** sin bloquear las lecturas en vivo. Esta purga corre **siempre**, también durante la convivencia, por tratarse de una tabla exclusiva de PostgreSQL.
 
 ### Cálculo de ETA, avance, velocidad y APIs de mapa
 

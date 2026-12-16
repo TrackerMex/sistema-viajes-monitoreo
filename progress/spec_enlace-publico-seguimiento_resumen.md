@@ -48,6 +48,24 @@ status: draft
   mínima.
 - **H4 — `%` de avance y velocidad:** solo con posiciones GPS; propuesta a la 20.
 
+## Revisión 1
+
+- **Origen:** `progress/pantallas-componentes.md` actualizado por el leader
+  (decisiones 2026-12-16): `Toast` y `Casilla` los crea `migracion-escritura-monitoreo`
+  (13), anterior a esta feature.
+- **Qué cambió (mismos 18 requisitos, sin ids nuevos):**
+  1. R14: contrato con «cualquier pantalla huésped» (detalle 9, Mis viajes 10 y
+     ficha de unidad de `mapa-en-vivo` 20), no solo 9 y 10. Diseño y tareas.
+  2. Rutas de la API unificadas en `/api/v2/viajes/{id}/enlaces` (`GET` devuelve el
+     activo o 404). R2–R4, diseño y menciones.
+  3. `Toast` y `Casilla` los crea la 13 y esta feature los reusa; aquí solo se crea
+     `Interruptor`. R12, R13, diseño («Archivos afectados») y tareas.
+- **Validaciones:**
+  - `bash scripts/format specs/enlace-publico-seguimiento` → OK
+  - `bash scripts/format --check specs/enlace-publico-seguimiento` → OK
+  - `bash scripts/validate-feature-gates enlace-publico-seguimiento spec_ready` →
+    falla solo por el gate de aprobación (`status: draft` y casilla sin marcar).
+
 ## Preguntas para el humano (con recomendación)
 
 1. **¿Vigencias 24 horas, 7 días y 30 días, con 24 horas por defecto?** (R5) —

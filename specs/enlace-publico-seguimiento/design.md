@@ -47,8 +47,8 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
   DTOs serde con utoipa) → `api/src/casos/enlaces/{crear_enlace, ver_enlace,
   actualizar_enlace, revocar_enlace, ver_publico}.rs` → `api/src/domain/enlaces.rs`
   (reglas puras: vigencia a `vence_el`, qué campos deja ver cada permiso) →
-  `api/src/db/enlaces.rs` (SQLx). Rutas con sesión bajo `/api/v2/viajes/{id}/enlace`
-  (`POST`, `GET`, `PATCH`, `DELETE`) con extractor `Usuario` y guardas de monitoreo
+  `api/src/db/enlaces.rs` (SQLx). Rutas con sesión bajo `/api/v2/viajes/{id}/enlaces` (`POST` crea, `GET` devuelve
+  el activo o 404, `PATCH` actualiza, `DELETE` revoca) con extractor `Usuario` y guardas de monitoreo
   más filtro de cliente para `cliente_editor` (404 ajeno, RLS de segunda barrera);
   `cliente_lector` recibe 403 `sin_permiso`. Ruta pública `GET /api/v2/s/{token}`
   sin extractor ni guarda, fuera de la transacción de usuario (como `salud`).
@@ -85,12 +85,14 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
   dibuja. Sirve a R7 y R10.
 - **Diálogo y componentes (R11–R14):** `DialogoCompartir` sobre el `Dialogo` de la
   7 (título obligatorio, `Esc` con foco devuelto); `Campo` selección de la 6 para
-  la vigencia; `Interruptor`, `Casilla` y `Toast` nuevos sobre `switch`,
-  `checkbox` y `toast` de Base UI (los reusan la 18 y la 23); `ChipEstado`,
-  `EnlaceBoton` y `Aviso` de la 6. «Copiar» usa el portapapeles con alternativa de
-  selección manual (R12). Sin destinatarios ni envío: diferencia intencional contra
-  el prototipo, que simula envío de demo. Las pantallas 9 y 10 solo colocan el botón
-  «Compartir seguimiento» y pasan el viaje (R14). Sirve a R11–R14.
+  la vigencia; `Interruptor` nuevo sobre el `switch` de Base UI (lo reusa la 18);
+  `Casilla` y `Toast` reusados de `migracion-escritura-monitoreo` (13), que se
+  implementa antes; `ChipEstado`, `EnlaceBoton` y `Aviso` de la 6. «Copiar» usa el
+  portapapeles con alternativa de selección manual (R12). Sin destinatarios ni
+  envío: diferencia intencional contra el prototipo, que simula envío de demo.
+  Cualquier pantalla huésped (detalle 9, Mis viajes 10, ficha de unidad de la 20)
+  solo coloca el botón «Compartir seguimiento» y pasa el viaje (R14). Sirve a
+  R11–R14.
 - **Estados y verificación (R15–R17):** `Esqueleto` y `Vacio` de la 7; errores con
   «Reintentar» junto a donde ocurrieron (`role="alert"`), nunca solo toast.
   Playwright con la infraestructura de la 7 (regla de `pantallas-componentes.md`):
@@ -138,9 +140,10 @@ la misma migración, lectura en el estado y `AppError::SoloLectura`):
   (aislamiento por cliente, 404 sin oráculo, vencidos, revocados, 429, 503).
 - **Web:** `web/src/routes/s.$token.tsx` (nueva, `PantallaDePaso`, sin sesión,
   `noindex`), `web/src/lib/ui/DialogoCompartir.tsx` (+ prueba y gancho
-  `useEnlaceDeViaje`), `web/src/lib/ui/{Interruptor,Casilla,Toast}.tsx` (+
-  pruebas), `web/src/lib/ui/shadcn/{switch,checkbox,toast}.tsx` (CLI fijado,
-  adaptados), `web/e2e/enlace-publico.spec.ts` (estructura + axe, artefactos
+  `useEnlaceDeViaje`), `web/src/lib/ui/Interruptor.tsx` (+ prueba; `Casilla` y
+  `Toast` reusados de la 13), `web/src/lib/ui/shadcn/switch.tsx` (CLI fijado,
+  adaptado; `checkbox` y `toast` los agrega la 13),
+  `web/e2e/enlace-publico.spec.ts` (estructura + axe, artefactos
   1440/390).
 - **Docs:** `docs/security.md` (filas de las cinco rutas), `docs/api-v2.md`
   (contrato del enlace), `docs/conventions.md` si hay código de error nuevo;

@@ -29,3 +29,8 @@
 1. **Filtros disponibles en `/despacho` y `/viajes` (`R4`, `R7`):** ¿confirmas mostrar solo los filtros soportados hoy por `GET /api/v2/viajes` («Todos», «Con retraso», «Programados» en `/despacho`; y los 7 filtros reales en `/viajes`) y agregar «En riesgo» cuando llegue `motor-reglas` (18)? **Recomendación:** sí, usar solo los filtros reales de la API actual.
 2. **Columna `Cita` en `/viajes` para viajes multi-tramo (`R8`):** ¿mostramos la `descarga_programada` del tramo activo (o `ultima_descarga` si concluyó) para que coincida con la ruta mostrada? **Recomendación:** sí, usar la del tramo activo.
 3. **Columna `ETA` en `/viajes` antes de `mapa-en-vivo` (`R8`):** ¿confirmas omitirla hasta `mapa-en-vivo` (20) en lugar de mostrar una columna llena de «—»? **Recomendación:** omitirla hasta `mapa-en-vivo` (20).
+
+## Revisión 1
+
+- **Parámetros de URL en `/despacho` (`R4`, `design.md`):** se agregaron `cliente_id`, `desde` y `hasta` a `validateSearch` de `/despacho` (además de `filtro`, `q`, `viaje`), mapeados a `GET /api/v2/viajes`, para honrar los enlaces de `migracion-notificaciones` (12) y los KPIs de `pantalla-inicio` (7).
+- **Nombre de pieza compartida y tramo activo:** se confirmó `CronogramaOperadores` (de `pantalla-inicio`, 7) y se referenció la definición única de tramo activo en `progress/pantallas-componentes.md`.

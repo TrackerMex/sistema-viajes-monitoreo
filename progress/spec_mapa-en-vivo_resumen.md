@@ -18,3 +18,9 @@
 2. **Frecuencia de reporte y umbral de «Sin GPS» (`R2`):** ¿cada cuántos minutos reportan las unidades y a partir de cuántos minutos sin reporte se marca «Sin GPS»? **Recomendación:** marcar «Sin GPS» a partir de 30 minutos sin reporte.
 3. **Retención de `posiciones_gps` (`R3`):** ¿cuánto tiempo se conservan las posiciones históricas antes de purgarlas? **Recomendación:** 90 días.
 4. **Costo y credenciales del proveedor GPS:** ¿el acceso a las posiciones tiene costo adicional o requiere contrato/credenciales nuevas? **Pendiente de confirmar con el proveedor.**
+
+## Revisión 1
+
+- **Mecanismo de fase en ingesta y purga (`R2`, `R3`, `design.md`):** se explicitó que la ingesta de `posiciones_gps` y la purga por retención corren **siempre**, también durante la convivencia con la capacidad de escritura nativa apagada, por ser tablas nuevas sin contraparte en MariaDB.
+- **Ruta del detalle (`design.md`):** se corrigió `viajes.$folio.tsx` por `viajes.$viajeId.tsx` (según `pantalla-detalle-viaje`, 9).
+- **Umbral de «Sin GPS» (`Términos`, `design.md`):** se explicitó que el umbral de `mapa-en-vivo` es el parámetro que consume `web/src/lib/dominio/estados.ts`.

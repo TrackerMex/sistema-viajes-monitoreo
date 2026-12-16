@@ -53,11 +53,16 @@ mientras esas features no existen, sin datos de mentira.
   `orden`, `limite`, `con_tramos`) que la lista de `pantalla-despacho` entiende.
 - **Estados (viaje y tramo):** el mapa de estado a texto, tono e ícono de
   `visual-direction` §6, en `web/src/lib/dominio/estados.ts` (lo crea esta feature;
-  lo reusan las pantallas 8–10).
+  lo reusan las pantallas 8–10). Cubre también «Sin GPS» y «En patio» para el viaje
+  (los usa `pantalla-mis-viajes` R10): el umbral de «Sin GPS» es un parámetro y su
+  valor lo fija `mapa-en-vivo` (20).
 - **Tramo en curso y diferencia en minutos:** el tramo en curso de un viaje y la
   diferencia programado–real en minutos de cada hito ya registrado, en
   `web/src/lib/dominio/viajes.ts` (lo crea esta feature; lo reusan las pantallas
-  8–10). Solo hitos con hora real: la ETA futura llega con `mapa-en-vivo`.
+  8–10). Tramo en curso, definición única: el primer tramo visible `en_curso`; si
+  no hay ninguno, el primero `pendiente`; si todos están `completado` o
+  `cancelado`, el último por `tramo_numero`. Solo hitos con hora real: la ETA futura
+  llega con `mapa-en-vivo`.
 - **Esqueleto y Vacio:** los componentes de `web/src/lib/ui/` sobre `skeleton` y
   `empty` de shadcn (los crea esta feature; los reusan las pantallas 8–10).
 - **Dialogo:** el diálogo reutilizable de `web/src/lib/ui/` sobre el `dialog` de
@@ -95,7 +100,7 @@ mientras esas features no existen, sin datos de mentira.
 ### Tarjeta de viaje destacado (sin ETA ni mapa)
 
 - **R7**: WHEN el Inicio muestra el viaje destacado THE SYSTEM SHALL mostrar su tarjeta (`Tarjeta` normal) con datos reales del viaje y de su tramo en curso (el de `viajes.ts`), y nada más:
-  - arriba el folio como enlace («<folio> · Ver viaje») y su `ChipEstado` con el estado del viaje de `estados.ts` (texto, tono e ícono de `visual-direction` §6 según `estado` y `con_retraso`: «Con retraso», «En tiempo», «Programado», «Completado» o «Cancelado»);
+  - arriba el folio (enlace «<folio> · Ver viaje» cuando la prop `folioComoEnlace` es verdadera; texto cuando es falsa, lo que usa `pantalla-detalle-viaje`) y su `ChipEstado` con el estado del viaje de `estados.ts` (texto, tono e ícono de `visual-direction` §6 según `estado` y `con_retraso`: «Con retraso», «En tiempo», «Programado», «Completado», «Cancelado», «Sin GPS» o «En patio»);
   - la ruta «Origen → Destino» en `titulo-tarjeta` y «<cliente_nombre> · Tramo <n> de <total_tramos>» en `cuerpo-chico`;
   - la Cita (`descarga_programada` del tramo en curso, dicha «Cita») en `hora`, sin ETA actual: la ETA llega con `mapa-en-vivo` (hueco H3 en [[design]]);
   - el operador de la unidad (nombre con avatar de iniciales, sin foto) y el último GPS real (`gps_estado` y `gps_timestamp` con su antigüedad, «hace <n> min», en `neutro` cuando no hay señal);
@@ -107,7 +112,7 @@ mientras esas features no existen, sin datos de mentira.
 ### Panel operativo provisional y cronograma (sin motor ni mapa)
 
 - **R9**: WHEN el Inicio muestra el panel operativo (tarjeta `acento`) THE SYSTEM SHALL titularlo «Resumen de hoy» con la hora de la respuesta de KPIs («Motor de reglas · pendiente» no aparece), mostrar los conteos reales de R4 («<n> viajes con retraso en curso», «<n> incidencias (<m> altas)», «<n> tramos en curso») y, debajo, el aviso informativo «Las acciones propuestas llegan con el motor de reglas.» con un solo botón «Abrir despacho» (principal). La pantalla no muestra causas («Salidas de carga tardías», «Unidades sin señal») ni propuestas («Desviar por el libramiento») inventadas.
-- **R10**: WHEN el Inicio muestra el cronograma de viajes THE SYSTEM SHALL pedir `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&orden=salida_asc&limite=3&con_tramos=true` y dibujar sus tres viajes (o los que haya) en el eje 06:00–18:00 con la marca «ahora» en píldora `acento`: por viaje, el operador con avatar de iniciales, el económico, la barra real en `control` con borde `borde-control` y la barra de estado en el tono oscuro de su estado con el folio en `blanco` y la etiqueta de estado en texto («Con retraso», «En tiempo», «Programado», sin minutos ni «Detenido»: llegan con `mapa-en-vivo`). El encabezado lleva el enlace «Abrir despacho». IF no hay viajes hoy THEN THE SYSTEM SHALL mostrar el vacío de R12 en su lugar.
+- **R10**: WHEN el Inicio muestra el cronograma de viajes THE SYSTEM SHALL mostrar el `CronogramaOperadores` (título y enlace configurables; aquí título «Cronograma de viajes» y enlace «Abrir despacho» hacia `/despacho`; `pantalla-despacho` lo reusa como «Turno de operadores» con «Ver viajes» hacia `/viajes`) con los tres viajes de `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>&orden=salida_asc&limite=3&con_tramos=true` (o los que haya) en el eje 06:00–18:00 con la marca «ahora» en píldora `acento`: por viaje, el operador con avatar de iniciales, el económico, la barra real en `control` con borde `borde-control` y la barra de estado en el tono oscuro de su estado con el folio en `blanco` y la etiqueta de estado en texto («Con retraso», «En tiempo», «Programado», sin minutos ni «Detenido»: llegan con `mapa-en-vivo`). IF no hay viajes hoy THEN THE SYSTEM SHALL mostrar el vacío de R12 en su lugar.
 - **R11**: WHILE `mapa-en-vivo` no existe THE SYSTEM SHALL no mostrar el mapa «Red en vivo» ni sus marcadores en el Inicio: el nivel bajo es solo el cronograma a ancho completo (debajo del destacado y del panel). Ningún texto promete un mapa ni una ETA.
 
 ### Estados de la pantalla

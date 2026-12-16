@@ -19,6 +19,8 @@ tags: [harness, spec]
 - **Adaptador `ProveedorGps` y pruebas sin proveedor real (R2):**
   - En `api/src/domain/gps.rs`: trait `ProveedorGps` y tipo validado `ReporteGps` (`lat`, `lng`, `velocidad`, `rumbo`, `ts`, `economico_o_equipo`).
   - En `api/src/gps/`: `ProveedorGpsFalso` para pruebas unitarias y de integración, más el receptor HTTP/tarea preparada para conectar las credenciales del proveedor cuando se confirmen.
+  - **Mecanismo de fase (convivencia vs. corte):** la ingesta en `posiciones_gps` y su tarea de retención/purga corren **siempre**, incluso durante la convivencia con la capacidad de escritura nativa apagada, porque `posiciones_gps` y `ubicaciones` son tablas nuevas sin contraparte en MariaDB (`docs/stack.md` §6.2) y no colisionan con el importador.
+  - **Umbral de «Sin GPS»:** el umbral configurado aquí (pregunta 2: 30 min) se pasa como parámetro a `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, 7).
 - **Cálculo técnico de ETA y avance sin servicios de pago (R4):**
   - Se calcula en `api/src/domain/eta.rs` + consulta PostGIS (`ST_Distance` sobre `geography(Point, 4326)`):
     - `distancia_restante_km = ST_Distance(pos_actual, destino_punto) * FACTOR_SINUOSIDAD / 1000.0` (con `FACTOR_SINUOSIDAD = 1.25` como constante documentada en `domain/eta.rs`).
@@ -46,7 +48,7 @@ Esta feature cierra los huecos que dejaron abiertos las features 7, 8, 9, 10 y 1
 - **domain / application / db / routes / gps (API):** `api/src/domain/{gps,eta}.rs`, `api/src/gps/{mod,falso}.rs`, `api/src/casos/mapa/*.rs`, `api/src/db/{ubicaciones,posiciones_gps}.rs`, `api/src/routes/{mapa,ubicaciones,seguimiento_publico,mod,openapi}.rs`.
 - **migraciones y pruebas API:** `db/migrations/00XX_mapa_en_vivo.sql`, `db/migrations/README.md`, `api/tests/mapa_en_vivo.rs`.
 - **contrato:** `web/src/lib/api/{openapi.json,tipos.ts}`.
-- **web:** `web/package.json` (`maplibre-gl`), `web/src/lib/ui/{MapaTracker,FichaUnidad}.tsx`, `web/src/routes/_monitoreo.tsx`, `web/src/routes/_monitoreo/seguimiento.tsx`, actualización de `inicio.tsx`, `despacho.tsx`, `viajes.tsx`, `viajes.$folio.tsx`, `_cliente/mis-viajes.tsx` y `s.$token.tsx`, pruebas Vitest y `web/e2e/seguimiento.spec.ts`.
+- **web:** `web/package.json` (`maplibre-gl`), `web/src/lib/ui/{MapaTracker,FichaUnidad}.tsx`, `web/src/routes/_monitoreo.tsx`, `web/src/routes/_monitoreo/seguimiento.tsx`, actualización de `inicio.tsx`, `despacho.tsx`, `viajes.tsx`, `viajes.$viajeId.tsx`, `_cliente/mis-viajes.tsx` y `s.$token.tsx`, pruebas Vitest y `web/e2e/seguimiento.spec.ts`.
 - **docs:** `docs/stack.md` §5 (`maplibre-gl`), `docs/security.md` (ingesta GPS y retención).
 
 ## Alternativas descartadas

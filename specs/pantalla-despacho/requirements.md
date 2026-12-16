@@ -31,7 +31,7 @@ es otra, se ajustan antes de aprobar.
 ## Términos
 
 - **Usuario de monitoreo:** usuario autenticado cuyo rol efectivo en PostgreSQL es `admin` o `monitorista` (`migracion-auth-roles`).
-- **Tramo activo del viaje:** definición compartida de `web/src/lib/dominio/viajes.ts` (`pantalla-inicio`, id 7): primer tramo visible `en_curso`, o primero `pendiente`, o último tramo visible.
+- **Tramo activo del viaje:** se reusa la definición única de `web/src/lib/dominio/viajes.ts` (`progress/pantallas-componentes.md`).
 - **Viaje seleccionado:** el viaje elegido en la cola de `/despacho` (por defecto el primero de la lista).
 
 ## Requisitos funcionales
@@ -50,7 +50,7 @@ es otra, se ajustan antes de aprobar.
   - columna izquierda: `ColaViajes` («Cola de viajes» junto al `total` de la API);
   - columna central: resumen del viaje seleccionado (arriba) con espacio reservado para el mapa de despacho, y `CronogramaOperadores` («Turno de operadores», reusado de `pantalla-inicio`, con enlace «Ver viajes» hacia `/viajes`) abajo;
   - columna derecha: `Tarjeta` acento «Acciones propuestas».
-- **R4**: WHEN `ColaViajes` se muestra en `/despacho` THE SYSTEM SHALL ofrecer `Filtros` (`toggle-group` con `aria-pressed`) con las opciones «Todos», «Con retraso» (`con_retraso=true`) y «Programados» (`estado=planificado`) **(pregunta 1)**, sincronizados en la URL, y dibujar cada tarjeta con `folio`, `ChipEstado` (mapeo de `estados.ts`), `cliente_nombre` y `fecha_inicio` en `America/Mexico_City`, ruta del tramo activo (`origen → destino`), hora del tramo etiquetada («Cita HH:MM» o «Real HH:MM») y `Avatar` de iniciales con `operador` y `economico`.
+- **R4**: WHEN `ColaViajes` se muestra en `/despacho` THE SYSTEM SHALL ofrecer `Filtros` (`toggle-group` con `aria-pressed`) con las opciones «Todos», «Con retraso» (`con_retraso=true`) y «Programados» (`estado=planificado`) **(pregunta 1)**, sincronizados en la URL junto con `q`, `viaje`, `cliente_id`, `desde` y `hasta` (enviados por `migracion-notificaciones` R15 y los KPIs de `pantalla-inicio`, mapeados a `clientes`, `desde` y `hasta` de `GET /api/v2/viajes`), y dibujar cada tarjeta con `folio`, `ChipEstado` (mapeo de `estados.ts`), `cliente_nombre` y `fecha_inicio` en `America/Mexico_City`, ruta del tramo activo (`origen → destino`), hora del tramo etiquetada («Cita HH:MM» o «Real HH:MM») y `Avatar` de iniciales con `operador` y `economico`.
 - **R5**: WHEN el usuario selecciona una tarjeta de `ColaViajes` THE SYSTEM SHALL marcarla como activa con fondo `fondo`, borde de 2 px en `acento` y `aria-current="true"`, y actualizar la tarjeta de resumen central con el `folio`, `ChipEstado`, ruta del tramo activo, `operador`, `economico`, cita programada y enlace «Ver viaje» hacia el detalle del viaje.
 - **R6**: WHILE `mapa-en-vivo` (id 20) y `motor-reglas` (id 18) no estén implementados THE SYSTEM SHALL mostrar, sin datos simulados:
   - en el bloque de mapa de `/despacho`: un estado `Vacio` con «El mapa de despacho llegará con la integración de GPS en vivo.»;
