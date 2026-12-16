@@ -38,7 +38,7 @@ export function Tabla({ viajes }: PropsDeTabla) {
 
             return (
               <TableRow key={viaje.id}>
-                <TableCell className="whitespace-normal">
+                <TableCell className="min-w-32 whitespace-normal">
                   <div className="flex min-w-0 flex-col items-start gap-1">
                     <EnlaceBoton
                       variante="enlace"

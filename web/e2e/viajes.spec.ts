@@ -48,6 +48,14 @@ test("R7 R8 R13 R15: tabla, tramo activo, horas de CDMX y contraste AA", async (
     "/viajes/101",
   );
   await expect(fila.getByRole("link")).toHaveCount(1);
+  const lineasFolio = await fila.getByRole("link").evaluate((enlace) => {
+    const rango = document.createRange();
+    const texto = document.createTreeWalker(enlace, NodeFilter.SHOW_TEXT).nextNode();
+    if (!texto) return 0;
+    rango.selectNodeContents(texto);
+    return rango.getClientRects().length;
+  });
+  expect(lineasFolio, "el folio corto cabe en una línea").toBe(1);
   await expect(fila.getByRole("button")).toHaveCount(0);
   await expect(celdas.nth(1)).toContainText("Patio Querétaro → Bodega Celaya");
   await expect(celdas.nth(1)).toContainText("Transportes del Norte");
