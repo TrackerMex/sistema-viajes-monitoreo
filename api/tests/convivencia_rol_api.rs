@@ -8,7 +8,7 @@ mod comun;
 
 use comun::lectura::{ADMIN, Api, EDITOR_BAJIO};
 use sqlx::postgres::PgPoolOptions;
-use sqlx::{AssertSqlSafe, Executor, PgPool};
+use sqlx::{Acquire, AssertSqlSafe, Executor, PgPool};
 use tracker_api::importador::catalogo::TABLAS;
 
 const ARRANQUE: &str = include_str!("../../db/produccion/arranque.sql");
@@ -18,21 +18,119 @@ const PRIVADAS: [&str; 3] = ["importador_corridas", "vinculos_clerk", "decisione
 async fn probar_arranque(pool: &PgPool) {
     // El cambio de dueño solo dura en esta transacción de la base de prueba.
     let mut tx = pool.begin().await.unwrap();
+    let nombre: String =
+        sqlx::query_scalar("SELECT 'tracker_owner_' || replace(gen_random_uuid()::text, '-', '')")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+    let script = ARRANQUE.replace("tracker_owner", &nombre);
     for _ in 0..2 {
-        sqlx::raw_sql(ARRANQUE).execute(&mut *tx).await.unwrap();
+        sqlx::raw_sql(AssertSqlSafe(script.as_str()))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
     }
     let correcto: bool = sqlx::query_scalar(
-        "SELECT rolname = 'tracker_owner' AND rolcanlogin AND rolcreaterole
+        "SELECT rolname = $1 AND rolcanlogin AND rolcreaterole
             AND NOT (rolsuper OR rolcreatedb OR rolreplication OR rolbypassrls)
             AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')
          FROM pg_database JOIN pg_roles ON pg_roles.oid = datdba
          WHERE datname = current_database()",
     )
+    .bind(nombre)
     .fetch_one(&mut *tx)
     .await
     .unwrap();
     tx.rollback().await.unwrap();
     assert!(correcto);
+}
+
+#[sqlx::test(migrations = false)]
+async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: PgPool) {
+    // Todos los roles son exclusivos de esta transacción, incluso los de las
+    // migraciones. Solo se interpolan identificadores generados y SQL fijo.
+    let mut tx = pool.begin().await.unwrap();
+    let prefijo: String =
+        sqlx::query_scalar("SELECT 'r25_' || replace(gen_random_uuid()::text, '-', '') || '_'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+    let propio = |sql: &str| {
+        ["owner", "api", "app", "importador", "servicio", "ajeno"]
+            .into_iter()
+            .fold(sql.to_owned(), |texto, rol| {
+                texto.replace(&format!("tracker_{rol}"), &format!("{prefijo}{rol}"))
+            })
+    };
+    let arranque = propio(ARRANQUE);
+    let api = propio(ROL_API);
+    sqlx::raw_sql(AssertSqlSafe(arranque.as_str()))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.execute(AssertSqlSafe(propio("CREATE ROLE tracker_ajeno NOLOGIN")))
+        .await
+        .unwrap();
+    tx.execute(AssertSqlSafe(propio("SET LOCAL ROLE tracker_owner")))
+        .await
+        .unwrap();
+    for migracion in tracker_api::db::MIGRATOR.iter() {
+        let sql = propio(migracion.sql.as_str());
+        sqlx::raw_sql(AssertSqlSafe(sql.as_str()))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    for _ in 0..2 {
+        sqlx::raw_sql(AssertSqlSafe(api.as_str()))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.execute("RESET ROLE").await.unwrap();
+    // El dueño ya tiene las membresías que le dejó la instalación.
+    sqlx::raw_sql(AssertSqlSafe(arranque.as_str()))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    for (cambio, script) in [
+        ("ALTER ROLE tracker_owner CREATEDB", &arranque),
+        ("GRANT tracker_ajeno TO tracker_owner", &arranque),
+        ("ALTER ROLE tracker_api CREATEDB", &api),
+        ("ALTER ROLE tracker_servicio LOGIN", &api),
+        ("ALTER ROLE tracker_app BYPASSRLS", &api),
+        ("GRANT tracker_importador TO tracker_api", &api),
+        ("GRANT tracker_importador TO tracker_servicio", &api),
+        ("GRANT SELECT ON clientes TO tracker_api", &api),
+        (
+            "GRANT UPDATE (nombre) ON clientes TO tracker_servicio",
+            &api,
+        ),
+    ] {
+        let mut intento = tx.begin().await.unwrap();
+        intento
+            .execute(AssertSqlSafe(propio(cambio)))
+            .await
+            .unwrap();
+        if script == &api {
+            intento
+                .execute(AssertSqlSafe(propio("SET LOCAL ROLE tracker_owner")))
+                .await
+                .unwrap();
+        }
+        let error = sqlx::raw_sql(AssertSqlSafe(script.as_str()))
+            .execute(&mut *intento)
+            .await
+            .expect_err(cambio);
+        intento.rollback().await.unwrap();
+        assert_eq!(
+            error.as_database_error().unwrap().code().as_deref(),
+            Some("P0001"),
+            "{cambio}: {error}"
+        );
+    }
+    tx.rollback().await.unwrap();
 }
 
 async fn conectar_como_api(pool: &PgPool) -> (PgPool, String) {
