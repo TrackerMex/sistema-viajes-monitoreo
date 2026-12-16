@@ -12,17 +12,19 @@ implementa con sus subagentes (petición del humano del 2026-12-16).
 
 | Agente | Trabajo | Estado |
 |---|---|---|
-| Claude: implementer en worktree | `migracion-lectura-viajes` (5), rama `feat/migracion-lectura-viajes`; dueño de Docker | en curso |
-| Claude: implementer en worktree | `sistema-de-diseno` (6), rama `feat/sistema-de-diseno`; no toca Docker | en curso |
-| Claude: spec_author | `migracion-portal-cliente` (15) | en curso |
-| Claude: spec_author | `migracion-convivencia-lectura` (11) | en curso |
-| `tracker-codex` (Codex) | specs 13 (borrador listo) y 16 | 16 en curso |
-| `tracker-oc` (OpenCode) | specs 7 (borrador, revisión 1 lista) y 19 | 19 en curso |
-| `tracker-oc2` (OpenCode) | specs 9 (borrador, revisión 1 lista) y 18 | 18 en curso |
-| `tracker-agy` (Antigravity) | specs 10 (revisión 1 lista), 8 y 24 (borradores listos) y 23 | 23 en curso |
+| Claude: implementer en worktree | `migracion-lectura-viajes` (5), rama `feat/migracion-lectura-viajes`; dueño de Docker. Corrige la revisión temprana de Codex y la enmienda E1–E4 | en curso |
+| Claude: implementer en worktree | `sistema-de-diseno` (6), rama `feat/sistema-de-diseno`; no toca Docker. Corrige la revisión temprana de OpenCode 2 | en curso |
+| `tracker-codex` (Codex) | revisión de coherencia de las decisiones entre specs → `progress/revision-coherencia-decisiones.md` | en curso |
+| `tracker-oc` (OpenCode, Muse Ember 1.1) | exploración de la 15 → `progress/explore_migracion-portal-cliente.md` | en curso |
+| `tracker-oc2` (OpenCode, Muse Ember 1.1) | decisiones en la spec 18 | en curso |
+| `tracker-agy` (Antigravity) | exploración de la 13 → `progress/explore_migracion-escritura-monitoreo.md` | en curso |
 
-Orden y dueño de las piezas compartidas de las pantallas: `progress/pantallas-componentes.md`.
-Quedan sin spec: 17 (corte), 20 (mapa en vivo, espera acceso al proveedor GPS) y 21 (limpieza).
+**Decisiones del día.**
+- El humano aceptó todas las recomendaciones de `progress/preguntas-negocio.md` y delegó en el leader las decisiones futuras (AGENTS.md §3). Las reglas que cambian están en `docs/product.md` §6.
+- Orden de la API y dueños de las piezas compartidas: `progress/orden-api.md` (5 → 11 → 13 → 14 → 12 → 15 → 16 → 17 → 19 → 23 → 18 → 20 → 24 → 21). Las pantallas, en `progress/pantallas-componentes.md` (6 → 7 → 8 → 9 → 10).
+- Specs aprobadas por el leader el 2026-12-16 (pasan a `spec_ready`): 7, 8, 9, 10, 11, 13, 15, 16, 17, 19, 20, 21, 23 y 24. Se reaprobaron las enmiendas de 12 y 14. Solo falta la 18.
+- Datos pendientes del humano (no bloquean specs, sí el despliegue): el subdominio y el DNS, el acceso remoto a la MariaDB de Hostinger, el proveedor de GPS y la fecha y los responsables del corte.
+- Siguiente oleada de implementación: la 11 al cerrar la 5, y la 7 al cerrar la 6.
 
 Los agentes de herdr no tienen el guardián del harness. Se les dio por escrito: no leer archivos de
 entorno ni secretos, no hacer commit, push ni cambios de rama, no tocar `legacy/`, `api/`, `web/`,
