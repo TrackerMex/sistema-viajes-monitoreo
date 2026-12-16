@@ -53,7 +53,7 @@ es otra, el leader los ajusta antes de aprobar.
 ### Reglas comunes de las rutas de lectura
 
 - **R1**: WHEN llega una petición a una de las rutas de lectura THE SYSTEM SHALL:
-  - pedir sesión con el extractor `Usuario` de `migracion-auth-roles`, con sus mismas respuestas (401 `sin_sesion`, 403 `sin_acceso`, 403 `doble_factor_requerido`, 503 `autenticacion_no_disponible`) y sin consultar los datos;
+  - verificar el token con `SesionClerk` y, tras validar la URL, resolver el mismo `Usuario` de `migracion-auth-roles` con `usuario_de_la_sesion`, con sus mismas respuestas (401 `sin_sesion`, 403 `sin_acceso`, 403 `doble_factor_requerido`, 503 `autenticacion_no_disponible`) y sin consultar los datos;
   - dejar pasar a los cuatro roles efectivos: monitoreo ve todos los clientes y los roles cliente solo los suyos (R19);
   - responder con `Content-Type: application/json` y `Cache-Control: no-store`;
   - responder 405 a cualquier método que no sea GET, sin consultar la base.
@@ -219,6 +219,22 @@ cambian; estas reglas mandan sobre el texto de R5, R7, R12, R13, R17, R18 y R21 
   Planificador. Ocultarlo en la pantalla no basta: el dato no sale en el JSON.
 - **E4 (paridad):** las fotografías del PHP para roles cliente se comparan sin esos campos; la
   desviación queda anotada en el caso de paridad y en `progress/impl_migracion-lectura-viajes.md`.
+
+### Precisión de R1, E1–E4 del 2026-12-16
+
+Aprobada por el leader con la aprobación general del humano del 2026-12-16.
+Prevalece sobre las descripciones de campos anteriores y sigue `docs/product.md` §6.
+
+- Se rechaza todo método distinto de GET antes de autenticar. Para GET se valida el token,
+  luego la URL y solo después se resuelven los permisos en PostgreSQL.
+- R18 conserva su proyección sin id de despacho. Si existe `despacho_id`, se exige ese mismo
+  despacho con folio, fecha, económico y cliente compatibles. Sin id se permite la asociación
+  textual heredada. Sin cliente explícito, todos los despachos coincidentes deben ser visibles
+  y debe existir al menos uno. El filtro explícito y RLS protegen el vínculo. Ninguna función
+  accesible a la aplicación devuelve ids de terceros.
+- En listado, detalle y seguimiento, cada incidencia para ambos roles cliente incluye solo
+  `tipo`, `severidad` y `fecha`. La 13 añade el estado cuando exista. E4 verifica la lista de
+  claves antes de normalizar la comparación. Monitoreo conserva sus campos.
 
 ## Entregables sin requisito EARS (los revisa el reviewer)
 
