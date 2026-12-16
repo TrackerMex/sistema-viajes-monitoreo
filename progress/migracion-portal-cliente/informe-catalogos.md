@@ -59,7 +59,7 @@ R28 a R41 y R44 a R47 están hechos, con sus pruebas en verde, dos corridas segu
 
 De los requisitos comunes, en catálogos: R1 y R2 (`C::r1_r2_…`), R3 (`C::r3_…`), R4 a R6 (`C::r4_r5_r6_…`), R8 (`C::r8_…`) y R9 (`C::r9_…`). R7 va en cada prueba de alta, cambio y baja.
 
-**R47 de verdad apaga el filtro.** Comprobé que la prueba distingue: con RLS desactivada en seis tablas fallan tres de las cuatro. La cuarta (programar viajes) siguió pasando, porque ahí quien rechaza es la comprobación de cliente de `tracker_prog_*`, no RLS.
+**R47 de verdad apaga el filtro.** Comprobé que la prueba distingue: con RLS desactivada en seis tablas fallan tres de las cuatro. La cuarta (programar viajes) siguió pasando, porque ahí no rechaza RLS: lo hacen la comprobación de cliente de `tracker_prog_*` y la falta de permisos de escritura sobre esas tablas.
 
 ## Comandos y resultado
 
