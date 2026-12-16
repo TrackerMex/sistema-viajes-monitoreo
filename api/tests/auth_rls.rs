@@ -390,6 +390,28 @@ async fn preparar_dos_clientes(pool: &PgPool) {
 /// Condición (como superusuario) de que una fila de `tabla` sea de alguno de
 /// los clientes de `$1`. `None` para las tablas de usuario.
 fn de_los_clientes(tabla: &str) -> Option<String> {
+    // migracion-lectura-viajes, R21 (0005_lectura_viajes.sql): seguimiento y
+    // origen-destino también se ven por su despacho.
+    match tabla {
+        "seguimiento_despacho" => {
+            return Some(
+                "(t.cliente_id = ANY($1) OR (t.cliente_id IS NULL AND EXISTS \
+                 (SELECT 1 FROM despachos d WHERE d.id = t.despacho_id \
+                 AND d.cliente_id = ANY($1))))"
+                    .to_owned(),
+            );
+        }
+        "despacho_origen_destino" => {
+            return Some(
+                "(t.cliente_id = ANY($1) OR EXISTS (SELECT 1 FROM despachos d \
+                 JOIN unidades u ON u.id = d.unidad_id WHERE d.cliente_id = ANY($1) \
+                 AND d.folio = t.folio AND d.fecha_programada = t.fecha_programada \
+                 AND u.economico = t.unidad))"
+                    .to_owned(),
+            );
+        }
+        _ => {}
+    }
     if let Some((_, columna)) = TABLAS_CON_CLIENTE.iter().find(|(t, _)| *t == tabla) {
         return Some(format!("t.{columna} = ANY($1)"));
     }
@@ -656,9 +678,16 @@ async fn r16_sin_usuario_o_con_uno_inactivo_o_sin_rol_no_se_ve_ninguna_fila(pool
 async fn r16_una_fila_sin_cliente_solo_la_ve_monitoreo(pool: PgPool) {
     preparar_dos_clientes(&pool).await;
     preparar_usuarios(&pool).await;
+    // Seguimiento: sin cliente ni despacho. Desde migracion-lectura-viajes
+    // (R21), una fila sin cliente con un despacho visible sí la ve el cliente.
     for tabla in ["contactos", "seguimiento_despacho", "informes_guardados"] {
+        let sin_despacho = if tabla == "seguimiento_despacho" {
+            " AND despacho_id IS NULL"
+        } else {
+            ""
+        };
         let sin_cliente: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT ctid::text FROM {tabla} WHERE cliente_id IS NULL"
+            "SELECT ctid::text FROM {tabla} WHERE cliente_id IS NULL{sin_despacho}"
         )))
         .fetch_all(&pool)
         .await

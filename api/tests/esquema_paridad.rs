@@ -197,6 +197,21 @@ const UNICAS_DE_PRODUCCION: &[&str] = &[
 /// también lleva `target_table` (`uk_migration_map_source`).
 const UNICAS_REEMPLAZADAS: &[&str] = &["uq_migration_map_source"];
 
+/// Índices de las claves foráneas de la 0003 que producción tiene y
+/// 01_schema.sql no; los agrega la 0005 con su nombre de producción
+/// (migracion-lectura-viajes, R24: toda clave foránea con su índice).
+const INDICES_DE_PRODUCCION: &[&str] = &[
+    "idx_despachos_created_by",
+    "idx_origen_destino_cliente",
+    "fk_viajes_created_by",
+    "idx_informes_cliente",
+];
+
+/// Índices de 01_schema.sql que la 0005 quita (migracion-lectura-viajes,
+/// R24): `idx_viaje_tramos_viaje_numero` (viaje_id, tramo_numero) repite a la
+/// única `uq_viaje_tramo` de la 0003, con las mismas columnas.
+const INDICES_QUITADOS: &[&str] = &["idx_viaje_tramos_viaje_numero"];
+
 /// Columnas de 01_schema.sql cuya nulidad y `DEFAULT` siguen a producción:
 /// (tabla, columna, admite NULL, `DEFAULT` normalizado).
 const NULIDAD_DE_PRODUCCION: &[(&str, &str, bool, Option<&str>)] = &[
@@ -277,7 +292,10 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
     let maria: BTreeSet<_> = indices_maria(&mut legacy().await)
         .await
         .into_iter()
-        .filter(|i| !UNICAS_REEMPLAZADAS.contains(&i.nombre.as_str()))
+        .filter(|i| {
+            !UNICAS_REEMPLAZADAS.contains(&i.nombre.as_str())
+                && !INDICES_QUITADOS.contains(&i.nombre.as_str())
+        })
         .collect();
     let pg: BTreeSet<_> = indices_pg(&pool)
         .await
@@ -285,6 +303,7 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
         .filter(|i| {
             !INDICES_EXTRA.contains(&i.nombre.as_str())
                 && !UNICAS_DE_PRODUCCION.contains(&i.nombre.as_str())
+                && !INDICES_DE_PRODUCCION.contains(&i.nombre.as_str())
         })
         .collect();
 
