@@ -1,6 +1,6 @@
 # Bitácora general
 
-16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `02e6104`
+16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `c20d95f`
 
 ## Qué hace
 
@@ -21,4 +21,16 @@
 
 ## Verificación integral
 
-Pendiente de anotar.
+`./init.sh` completo sobre `9a16718`, con la base `tracker_dev_24`: código de salida 0. 499 pruebas de Rust y 601 de la web, todas pasan.
+
+## Correcciones tras la primera revisión
+
+La primera revisión pidió cuatro cambios y anotó otros cinco. Se resolvieron todos:
+
+- **Fecha con índice (B1).** Los límites se convierten a `timestamptz`, porque la comparación con `date` no entra en el índice cuando hay RLS. Una prueba revisa el plan real con `tracker_app`.
+- **Cambios legibles (B2).** Los objetos se abren por campo, las listas de ids se leen como cantidad y los estados usan su etiqueta. No salen ids internos ni JSON.
+- **Filtros estables (B3, N3).** Un error inicial ya no desmonta la barra y una pausa al escribir no borra el espacio del folio.
+- **Textos largos (B4, N5).** Una prueba de navegador mide que se partan a 390 y 1440 px.
+- **Historial y límite (N2, N4).** «Atrás» regresa a la página o el filtro anterior. Al llegar a 10 000 páginas, la pantalla pide acotar los filtros.
+
+Detalle en [`informe-correccion-api.md`](pantalla-bitacora/informe-correccion-api.md), [`informe-correccion-web.md`](pantalla-bitacora/informe-correccion-web.md) e [`informe-correccion-web-2.md`](pantalla-bitacora/informe-correccion-web-2.md).
