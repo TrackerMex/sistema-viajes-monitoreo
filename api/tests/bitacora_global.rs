@@ -23,8 +23,12 @@ use tracker_api::{
         verificador::{SesionClerk, Verificador},
     },
     config::ConfigClerk,
-    db::{eventos::FiltrosBitacora, sesion::transaccion_de_lectura},
+    db::{
+        eventos::{FiltrosBitacora, plan_pagina_global},
+        sesion::transaccion_de_lectura,
+    },
     domain::{
+        fechas::Fecha,
         paginacion::Paginacion,
         roles::{Rol, Usuario},
     },
@@ -389,17 +393,95 @@ async fn r4_hasta_solo(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r4_r14_filtro_de_fecha_en_index_cond_bajo_rls(pool: PgPool) {
+    escenario(&pool).await;
+    let monitoreo = Usuario {
+        id: MONITORISTA,
+        rol: Rol::Monitorista,
+        clientes: vec![],
+    };
+    let mut tx = transaccion_de_lectura(&pool, &monitoreo).await.unwrap();
+    sqlx::query("SET LOCAL enable_seqscan = off")
+        .execute(tx.conexion())
+        .await
+        .unwrap();
+    let filtros = FiltrosBitacora {
+        desde: Fecha::desde_texto("2026-12-15"),
+        hasta: Fecha::desde_texto("2026-12-16"),
+        folio: None,
+        cliente: None,
+        usuario: None,
+        tipo: None,
+    };
+    let lineas = plan_pagina_global(&mut tx, &filtros, Paginacion::default())
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let plan = lineas.join("\n");
+    assert!(
+        plan.contains("idx_bitacora_eventos_instante"),
+        "se esperaba idx_bitacora_eventos_instante:\n{plan}"
+    );
+    let conds: Vec<&str> = lineas
+        .iter()
+        .map(String::as_str)
+        .filter(|l| l.contains("Index Cond:"))
+        .collect();
+    assert!(
+        conds
+            .iter()
+            .any(|l| l.contains("instante >=") && l.contains("instante <")),
+        "ambos límites deben estar en Index Cond y no en Filter:\n{plan}"
+    );
+    assert!(
+        !lineas
+            .iter()
+            .any(|l| l.contains("Filter:") && l.contains("instante")),
+        "instante no debe quedar en Filter:\n{plan}"
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r4_dia_23_horas_y_microsegundos_junto_a_medianoche(pool: PgPool) {
+    escenario(&pool).await;
+    // 2022-04-03 en America/Mexico_City tuvo 23 h (cambio de horario a las 02:00: -06 -> -05).
+    pool.execute(
+        "INSERT INTO bitacora_eventos
+            (operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id)
+         VALUES
+            (gen_random_uuid(), '2022-04-03 05:59:59.999999+00', 2, 'Bea', 'gps', 'tramo', 1),
+            (gen_random_uuid(), '2022-04-03 06:00:00+00',        2, 'Bea', 'gps', 'tramo', 2),
+            (gen_random_uuid(), '2022-04-04 04:59:59.999999+00', 2, 'Bea', 'gps', 'tramo', 3),
+            (gen_random_uuid(), '2022-04-04 05:00:00+00',        2, 'Bea', 'gps', 'tramo', 4)",
+    )
+    .await
+    .unwrap();
+    let api = Api::nueva(pool).await;
+    let r = api
+        .ok("/api/v2/bitacora?desde=2022-04-03&hasta=2022-04-03", ADMIN)
+        .await;
+    assert_eq!(r["total"], 2);
+    let ids: Vec<i64> = r["eventos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["entidad_id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![3, 2]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r4_facetas_acotadas_y_ultimo_nombre_por_actor(pool: PgPool) {
     escenario(&pool).await;
     pool.execute("
         INSERT INTO clientes(id,nombre,slug)
         SELECT n, 'Cliente '||n, 'cliente-'||n FROM generate_series(100,600) n;
         INSERT INTO bitacora_eventos(operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id, cliente_id)
-        SELECT gen_random_uuid(), '2026-01-01', n, 'Usuario '||n, 'tipo_'||n, 'cliente', n, n
+        SELECT gen_random_uuid(), '2026-01-01', n, 'Usuario '||n, 'tipo_'||n, 'tramo', n, n
         FROM generate_series(100,600) n;
         INSERT INTO bitacora_eventos(operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id)
-        VALUES (gen_random_uuid(), '2026-01-02', 100, 'Ana', 'tipo_100', 'usuario', 100),
-               (gen_random_uuid(), '2026-01-02', NULL, 'Sistema', 'tipo_100', 'usuario', 100)")
+        VALUES (gen_random_uuid(), '2026-01-02', 100, 'Ana', 'tipo_100', 'tramo', 100),
+               (gen_random_uuid(), '2026-01-02', NULL, 'Sistema', 'tipo_100', 'tramo', 100)")
         .await.unwrap();
     let api = Api::nueva(pool).await;
     let r = api

@@ -365,23 +365,23 @@ oculta la permanente solo en esta sesión. Se ensaya la selección de claves de
 `pagina_global` con las cinco formas de filtro, sin cambiar datos ni índices
 persistentes. No se fuerza ningún plan.
 
-Medido el 2026-12-16 en la base desechable `tracker_medicion_24` del contenedor
-`tracker-db-1` (PostgreSQL 18.7), ya borrada. Esa medición usó la tabla permanente
-con todas las migraciones del worktree, 100 000 eventos sintéticos con el reparto
-de abajo y `ANALYZE` tras la carga, sin `VACUUM` (por eso los `Index Only Scan`
-reportan `Heap Fetches`; el script con tabla temporal de más abajo no tiene los
-índices preexistentes de la 0007, así que su línea base «sin índice» de la fecha
-sería peor). Cada consulta se ejecutó una vez de calentamiento y la medida es la
-segunda ejecución. Planes completos y corrida suplementaria tras `VACUUM` en
-`progress/pantalla-bitacora/informe-medicion.md`.
+Medido el 2026-12-16 bajo `SET LOCAL ROLE tracker_app` (`tracker.usuario_id = '1'`,
+RLS activo) en una base desechable del contenedor `tracker-db-1` (PostgreSQL 18.7),
+ya borrada. Esa medición usó la tabla permanente con todas las migraciones del
+worktree, 100 000 eventos sintéticos con el reparto de abajo y `VACUUM ANALYZE`
+tras la carga (el script con tabla temporal de más abajo no tiene los índices
+preexistentes de la 0007 ni las políticas RLS de `tracker_app`). Cada consulta se
+ejecutó una vez de calentamiento y la medida es la segunda ejecución. Planes
+completos anteriores en `progress/pantalla-bitacora/informe-medicion.md` y
+planes bajo `tracker_app` en `progress/pantalla-bitacora/informe-correccion-api.md`.
 
-| Consulta                           | Con el índice de la 0013                                                                           | Sin los índices de la 0013                                                                                                                        |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fecha (`instante` en un día)       | `idx_bitacora_eventos_instante`, sin `Sort`, 0 filas descartadas, 5 bloques `shared hit`, 0.032 ms | `Bitmap` sobre `idx_bitacora_eventos_viaje` (preexistente, por skip scan sobre `instante`), con `Sort` top-N, 0 descartadas, 98 bloques, 0.310 ms |
-| Cliente (`cliente_id = 17`)        | `idx_bitacora_eventos_cliente`, sin `Sort`, 0 descartadas, 54 bloques, 0.029 ms                    | Recorrido secuencial, con `Sort` top-N, 99 601 descartadas, 5 883 bloques, 12.834 ms                                                              |
-| Actor (`actor_id = 31`)            | `idx_bitacora_eventos_actor`, sin `Sort`, 0 descartadas, 54 bloques, 0.027 ms                      | Recorrido secuencial, con `Sort` top-N, 98 969 descartadas, 5 883 bloques, 9.717 ms                                                               |
-| Acción (`accion = 'accion_7'`)     | `idx_bitacora_eventos_accion`, sin `Sort`, 0 descartadas, 53 bloques, 0.028 ms                     | Recorrido secuencial, con `Sort` top-N, 95 652 descartadas, 5 883 bloques, 11.810 ms                                                              |
-| Folio (`folio LIKE '%mexico-12%'`) | `idx_bitacora_eventos_folio`, sin `Sort`, 893 descartadas, 82 bloques, 1.562 ms                    | Recorrido secuencial, con `Sort` top-N, 99 168 descartadas, 5 883 bloques, 122.856 ms                                                             |
+| Consulta                           | Con el índice de la 0013 (`tracker_app`)                                                            | Sin los índices de la 0013 (`tracker_app`)                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Fecha (`instante` en un día)       | `idx_bitacora_eventos_instante`, sin `Sort`, 0 filas descartadas, 11 bloques `shared hit`, 0.197 ms | `Index Only Scan` (skip scan) sobre `idx_bitacora_eventos_viaje`, con `Sort` top-N, 0 descartadas, 22 bloques, 0.996 ms |
+| Cliente (`cliente_id = 17`)        | `idx_bitacora_eventos_cliente`, sin `Sort`, 0 descartadas, 13 bloques, 0.168 ms                     | Recorrido secuencial, con `Sort` top-N, 99 601 descartadas, 5 891 bloques, 30.863 ms                                    |
+| Actor (`actor_id = 31`)            | `idx_bitacora_eventos_actor`, sin `Sort`, 0 descartadas, 13 bloques, 0.177 ms                       | Recorrido secuencial, con `Sort` top-N, 98 969 descartadas, 5 891 bloques, 18.992 ms                                    |
+| Acción (`accion = 'accion_7'`)     | `idx_bitacora_eventos_accion`, sin `Sort`, 0 descartadas, 12 bloques, 0.184 ms                      | Recorrido secuencial, con `Sort` top-N, 95 652 descartadas, 5 891 bloques, 24.803 ms                                    |
+| Folio (`folio LIKE '%mexico-12%'`) | `idx_bitacora_eventos_folio`, sin `Sort`, 893 descartadas, 17 bloques, 3.204 ms                     | Recorrido secuencial, con `Sort` top-N, 99 168 descartadas, 5 891 bloques, 258.770 ms                                   |
 
 Los tiempos son el `Execution Time` de la segunda ejecución, con todo en caché
 (`shared hit`, sin lecturas de disco). El índice de folio es el único que no baja
@@ -408,7 +408,8 @@ FROM generate_series(1, 100000) AS g(n);
 ANALYZE bitacora_eventos;
 
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
-WHERE instante >= DATE '2026-12-10' AND instante < DATE '2026-12-11'
+WHERE instante >= ('2026-12-10'::date::timestamp AT TIME ZONE 'America/Mexico_City')
+  AND instante < (('2026-12-10'::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City')
 ORDER BY instante DESC, id DESC LIMIT 50;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
 WHERE cliente_id = 17 ORDER BY instante DESC, id DESC LIMIT 50;

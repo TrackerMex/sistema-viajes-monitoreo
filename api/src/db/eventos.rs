@@ -148,28 +148,28 @@ pub struct FilaBitacora {
     pub folio: Option<String>,
 }
 
-/// Se cuentan y paginan las claves antes de traer los cambios JSON y el
-/// cliente. NOT MATERIALIZED permite planes distintos para total y página.
-pub async fn pagina_global(
-    tx: &mut TransaccionDeUsuario,
+fn construir_pagina_global(
+    prefijo: &str,
     filtros: &FiltrosBitacora<'_>,
     pagina: Paginacion,
-) -> Result<(i64, Vec<FilaBitacora>), sqlx::Error> {
-    let mut sql = QueryBuilder::<Postgres>::new(
+) -> QueryBuilder<Postgres> {
+    let mut sql = QueryBuilder::<Postgres>::new(prefijo);
+    sql.push(
         "WITH visibles AS NOT MATERIALIZED (
             SELECT id, instante FROM bitacora_eventos
             WHERE (SELECT tracker_es_monitoreo())",
     );
-    // Los dos límites son medianoches locales, incluso en días de 23 o 25 horas.
+    // Los dos límites son medianoches de Ciudad de México como timestamptz
+    // (operador leakproof para entrar en el índice bajo RLS, incluso en días de 23 o 25 h).
     if let Some(desde) = filtros.desde {
-        sql.push(" AND instante >= ")
+        sql.push(" AND instante >= (")
             .push_bind(desde.to_string())
-            .push("::date");
+            .push("::date::timestamp AT TIME ZONE 'America/Mexico_City')");
     }
     if let Some(hasta) = filtros.hasta {
-        sql.push(" AND instante < (")
+        sql.push(" AND instante < ((")
             .push_bind(hasta.to_string())
-            .push("::date + 1)");
+            .push("::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City')");
     }
     if let Some(folio) = filtros.folio {
         sql.push(" AND folio IS NOT NULL AND folio COLLATE ci_ai LIKE ")
@@ -210,9 +210,31 @@ pub async fn pagina_global(
                                   ORDER BY original DESC, id DESC)::text, '[]')
         FROM detalle",
     );
+    sql
+}
+
+/// Se cuentan y paginan las claves antes de traer los cambios JSON y el
+/// cliente. NOT MATERIALIZED permite planes distintos para total y página.
+pub async fn pagina_global(
+    tx: &mut TransaccionDeUsuario,
+    filtros: &FiltrosBitacora<'_>,
+    pagina: Paginacion,
+) -> Result<(i64, Vec<FilaBitacora>), sqlx::Error> {
+    let mut sql = construir_pagina_global("", filtros, pagina);
     let (total, json): (i64, String) = sql.build_query_as().fetch_one(tx.conexion()).await?;
     let eventos = serde_json::from_str(&json).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
     Ok((total, eventos))
+}
+
+/// Plan de ejecución de `pagina_global` bajo la transacción activa (`tracker_app` + RLS).
+#[doc(hidden)]
+pub async fn plan_pagina_global(
+    tx: &mut TransaccionDeUsuario,
+    filtros: &FiltrosBitacora<'_>,
+    pagina: Paginacion,
+) -> Result<Vec<String>, sqlx::Error> {
+    let mut sql = construir_pagina_global("EXPLAIN (FORMAT TEXT) ", filtros, pagina);
+    sql.build_query_scalar().fetch_all(tx.conexion()).await
 }
 
 pub struct Facetas {
