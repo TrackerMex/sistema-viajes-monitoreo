@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-16 · pantalla-mis-viajes (10)
+
+Inicio 12:00 CDMX. En curso, con spec aprobada.
+La cola y el detalle comparten una sola consulta con alcance de cliente. Herdr reparte filtros, resumen, integración y navegador. Codex integra la ruta y revisa estados, selección y paginación.
+Revisión independiente pendiente.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

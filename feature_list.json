@@ -169,7 +169,7 @@
   {
     "id": 10,
     "name": "pantalla-mis-viajes",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P2",
     "description": "Mis viajes del portal del cliente según docs/referencia/capturas/13-cliente-mis-viajes.webp y 18-movil-cliente.webp.",
     "acceptance_criteria": [
