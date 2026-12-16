@@ -208,13 +208,15 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 - [x] (1) Escribir test que falla para R27
 - [x] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (3) Refactor con tests verdes
 
 ## R28 — Volver atrás durante la convivencia
 
-- [ ] (1) Escribir test que falla para R28
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+Aceptación local del 2026-12-16. El [control de lanzamiento](../../progress/produccion-pendiente.md) conserva las pruebas en el dominio real.
+
+- [x] (1) Comprobar en rojo el arranque y la retirada de R28 sin infraestructura real
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R29 — Job `imagen` en el CI
 
@@ -224,6 +226,6 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 
 ## R30 — Entorno local de lectura
 
-- [ ] (1) Probar en rojo el arranque sin servicios reales y el acceso de ambos perfiles.
-- [ ] (2) Implementar el entorno efímero y comprobar el aislamiento.
-- [ ] (3) Verificar los recorridos, la retirada y el reinicio.
+- [x] (1) Probar en rojo el arranque sin servicios reales y el acceso de ambos perfiles.
+- [x] (2) Implementar el entorno efímero y comprobar el aislamiento.
+- [x] (3) Verificar los recorridos, la retirada y el reinicio.

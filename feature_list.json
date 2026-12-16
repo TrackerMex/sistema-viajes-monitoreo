@@ -185,11 +185,12 @@
     "name": "migracion-convivencia-lectura",
     "status": "in_progress",
     "priority": "P2",
-    "description": "La app nueva en producción (Dokploy) en solo lectura, con sincronización incremental periódica desde MariaDB y proxy de /api/v2 a Rust.",
+    "description": "Convivencia en lectura con sincronización incremental periódica desde MariaDB y API Rust. Entrega local con dos perfiles. Despliegue real reservado para el lanzamiento por decisión del 2026-12-16.",
     "acceptance_criteria": [
       "Las rutas que escriben responden 503 con mensaje claro",
       "La interfaz muestra la hora del último refresco",
-      "Quitar la ruta del proxy deja todo como antes",
+      "El ensayo local demuestra retirada y reactivación sin afectar otras bases. El control de producción de R27 y R28 sigue en progress/produccion-pendiente.md",
+      "Las cinco pantallas abren en local con la API Rust y los perfiles de monitorista y cliente",
       "Decidir con el humano si limpiar_historico_google_sheets.php sigue en uso; si no, despachos y unidades pasan del recargo completo a la ventana por updated_at en el incremental (hoy ~10 s)",
       "Ante un código 2 del importador incremental, el job reintenta en modo completo antes de alertar (falso positivo conocido de R13, specs/migracion-importador/design.md)"
     ],

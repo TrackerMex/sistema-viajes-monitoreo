@@ -170,6 +170,10 @@ bash scripts/prueba-convivencia                 # dobles locales de curl/docker,
   `convivencia-verificar` por http y https, el uso incorrecto, y que un build
   fallido del ensayo limpia solo su proyecto `tracker-ensayo` y su temporal.
 
+### Lectura con usuarios locales
+
+Con 5174 y 8181 libres, ejecuta `bash scripts/prueba-tracker-local` para verificar el emisor, los dos perfiles en Chromium a 1440 y 390 px, el rechazo de un segundo arranque, la retirada y la reactivación. Crea y retira solo proyectos Docker efímeros. Si ya está abierta la aplicación, ejecuta `pnpm --dir web exec node local/verificar.mjs` para recorrer ambas sesiones sin reiniciar. El ensayo de sincronización periódica se comprueba aparte con `bash scripts/ensayo-convivencia`. El [control previo al lanzamiento](../progress/produccion-pendiente.md) requiere su propia evidencia.
+
 ## Verificación por feature
 
 ### Feature 1 — migracion-preparacion

@@ -2,12 +2,24 @@
 
 16 de diciembre de 2026 · rama `feat/migracion-convivencia-lectura`
 
-La versión local integra Inicio de monitoreo. El PHP conserva las escrituras.
+La versión local integra Inicio, Despacho, Viajes, Detalle del viaje y Mis viajes. El PHP conserva las escrituras.
 La migración 0006 crea la capacidad de escritura desactivada y separa los permisos
 de la API y del proceso de copia. La [trazabilidad](../specs/migracion-convivencia-lectura/traceability.md)
-vincula los 29 requisitos con sus pruebas y entregas.
+vincula los 30 requisitos con sus pruebas y entregas.
 
-## Evidencia local
+## Entrega local con las cinco pantallas
+
+La ampliación `8dbb1a3` recoge la decisión de probar primero en local. En `0716509`, la nueva copia retira los datos protegidos y revalida la sesión antes de volver a pedirlos. Un 403 elimina los registros anteriores incluso si el reintento falla. Las URL conservan filtros y selección. Las listas vuelven a la primera página, por lo que puede ser necesario volver a cargar páginas adicionales.
+
+- En `2df1a78`, `bash scripts/tracker-local` aplica las seis migraciones en una base efímera y usa el importador real. Prueba dos identidades simuladas sobre la API y los permisos de producción. La cuenta de la API tiene privilegios limitados. La pantalla pide habilitar el almacenamiento si la pestaña lo bloquea.
+- Se probaron entrada, salida, cambio entre grupos desde Mi cuenta, protección de clientes y campos internos, y las cinco pantallas en Chromium móvil y escritorio. Pasaron las cinco pruebas del emisor. Se probó la retirada y reactivación en dos rondas de `scripts/prueba-tracker-local`. El arranque en paralelo se rechazó sin afectar el primer proceso.
+- La batería integral pasó 373 pruebas Rust y 415 web. La de R7 pasó por separado. La grabación de cuatro grupos de PHP y la comprobación de Clerk real permanecen fuera de la ejecución ordinaria. Pasaron los 20 casos del binario con CSP. Al crear redes Docker se interrumpieron solicitudes de Chromium. Se repitieron los recorridos afectados por separado.
+- El ensayo final de sincronización pasó 31 comprobaciones contando el resultado final. La imagen local de 73 222 903 bytes corre como 65532. El cambio sintético en MariaDB llegó a la copia en la siguiente corrida. El origen mantuvo sus huellas. Pasaron los ocho casos con dobles de HTTP y Docker y 58 comprobaciones del empaquetado.
+- En `34eae6b`, el escaneo del historial admite dos cadenas literales de desarrollo solo en el script local. Se detectaron los cuatro controles negativos al cambiar los valores o la ruta. La compilación web habitual no contiene el selector ni el punto de emisión local.
+
+[Selector](convivencia/local/selector-390.png) · [Inicio](convivencia/local/inicio-1440.png) · [Despacho](convivencia/local/despacho-1440.png) · [Viajes](convivencia/local/viajes-1440.png) · [Detalle](convivencia/local/detalle-390.png) · [Mis viajes](convivencia/local/mis-viajes-390.png)
+
+## Evidencia local inicial
 
 - En la versión `538816f` pasaron compilación, 373 pruebas de Rust, 255 de
   Vitest, Clippy, lint de la web, tipos, formato y auditoría de dependencias.

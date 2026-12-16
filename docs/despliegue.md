@@ -49,6 +49,7 @@ Ninguno bloquea el código ni el ensayo local; el despliegue real los espera:
 
 ### 1. El subdominio y su DNS
 
+Comprueba con `uname -m` que el servidor de Dokploy sea `x86_64` para la imagen `linux/amd64`.
 Antes de desplegar, verifica con el administrador la versión de Traefik y la
 configuración efectiva. El compose supone Traefik v3, red `dokploy-network`,
 entradas `web` y `websecure` y resolución de certificados `letsencrypt`.
@@ -147,8 +148,9 @@ el rol de despliegue la enciende, en `migracion-corte`):
    `REFRESCO_DATABASE_URL` (rol dueño). Al arrancar aplica las migraciones
    pendientes y hace su primer ciclo contra MariaDB (la importación
    inicial va en modo incremental; el completo solo entra si el incremental
-   da código 2); espera a que
-   ese ciclo termine sin error en sus logs antes de seguir.
+   da código 2). Busca el mensaje `terminó el ciclo de refresco` en el registro.
+   Antes de seguir confirma `importador=0` y `clerk=0`. Revisa por separado
+   los avisos de usuarios sin vínculo durante la sincronización inicial.
 3. **Rol de la API:** con el rol dueño aplica `db/produccion/rol-api.sql`
    (crea `tracker_api`, miembro de `tracker_servicio`, con
    `statement_timeout` de 15 s e `idle_in_transaction_session_timeout` de 30 s) y ponle su contraseña con `\password`:

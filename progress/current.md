@@ -83,6 +83,8 @@ actualiza el grafo y mantiene pendientes los ensayos reales autorizados.
 
 A las 12:11 el usuario reservó infraestructura, servicios externos y GPS para el final. Se aprobó R30 para que la aplicación funcione en local con la API, las bases de ensayo y dos perfiles. Quedan pendientes las verificaciones reales, separadas del flujo local.
 
+A las 12:18 quedó lista la versión local `2df1a78`. Se confirmó el cambio de rol en la misma sesión, la retirada tras 403, el cambio desde Mi cuenta y el aviso si se bloquea el almacenamiento. Pasaron 373 pruebas de Rust, 415 web, la comprobación de R7 con el índice de Vite, 20 pruebas de CSP, las 5 del emisor y las dos rondas locales de arranque, navegación y retirada. Continúan la revisión independiente y la última comprobación de Docker.
+
 ## Plantilla (sesión sin iniciar)
 
 ```
