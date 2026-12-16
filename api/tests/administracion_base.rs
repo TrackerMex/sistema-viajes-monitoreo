@@ -282,7 +282,7 @@ async fn r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_iden
     let mut conn = pool.acquire().await.unwrap();
     let evento = |accion, despues| EventoDeOperador {
         operacion: UUID,
-        operador: "Francisco",
+        operador: "Ana",
         accion,
         usuario_id: 5,
         antes: None,
@@ -304,7 +304,7 @@ async fn r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_iden
     .unwrap();
     assert_eq!(
         (actor, nombre.as_str(), entidad),
-        (None, "Operador: Francisco", 5)
+        (None, "Operador: Ana", 5)
     );
 
     for malo in [
@@ -324,6 +324,27 @@ async fn r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_iden
             .await
             .unwrap_err();
         assert_eq!(error.as_database_error().unwrap().code().unwrap(), "23514");
+    }
+    // Tampoco se cuela en la bitácora de un viaje.
+    for (columna, valor) in [
+        ("viaje_id", "5"),
+        ("folio", "'LB-0202'"),
+        ("tramo_numero", "1"),
+    ] {
+        let error = sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO bitacora_eventos (operacion_id, actor_nombre, accion, entidad, \
+                                           entidad_id, {columna}) \
+                  VALUES (gen_random_uuid(), 'Ana', 'usuario_creado', 'usuario', 5, {valor})"
+        )))
+        .execute(&mut *conn)
+        .await
+        .unwrap_err();
+        let error = error.as_database_error().unwrap();
+        assert_eq!(
+            error.constraint(),
+            Some("ck_bitacora_eventos_administracion"),
+            "{columna}"
+        );
     }
 }
 

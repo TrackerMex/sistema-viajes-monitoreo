@@ -739,6 +739,11 @@ async fn r12_r16_la_baja_corta_el_acceso_al_instante_y_conserva_todo(pool: PgPoo
     );
     rechazada(&yo().await, 403, "sin_acceso");
     assert_eq!(contar(&pool, CONSERVADO).await, conservado);
+    // Repetirla no deja otro evento.
+    comprobar(
+        &cambiar(&api, USUARIOS, EDITOR_BAJIO, json!({"activo": false})).await,
+        200,
+    );
 
     // Sin cliente activo no vuelve; con uno, sí, y con su mismo rol.
     comprobar(

@@ -150,9 +150,13 @@ pub async fn asignar(api: &Api, id: i64, clientes: &[i64]) -> Respuesta {
     .await
 }
 
-/// Los eventos administrativos en orden: acción, entidad, id, antes y después.
-pub async fn eventos(pool: &PgPool) -> Vec<(String, String, i64, Value, Value)> {
-    let filas: Vec<(String, String, i64, Option<String>, Option<String>)> = sqlx::query_as(
+/// Acción, entidad, id, antes y después de un evento. SQLx va sin `json`: los
+/// dos últimos se leen como texto.
+type Evento<T> = (String, String, i64, T, T);
+
+/// Los eventos administrativos en orden.
+pub async fn eventos(pool: &PgPool) -> Vec<Evento<Value>> {
+    let filas: Vec<Evento<Option<String>>> = sqlx::query_as(
         "SELECT accion, entidad, entidad_id, antes::text, despues::text FROM bitacora_eventos \
           WHERE entidad IN ('cliente', 'usuario') ORDER BY id",
     )
