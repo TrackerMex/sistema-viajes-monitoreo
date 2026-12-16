@@ -12,6 +12,7 @@ interface Props {
   busqueda: BusquedaViajes;
   limpiar: () => void;
   cola?: boolean;
+  portal?: boolean;
   children: ReactNode;
 }
 
@@ -31,11 +32,18 @@ function contexto(b: BusquedaViajes, cola: boolean) {
     .join(" · ");
 }
 
-export function ListaViajesPaginada({ lista, busqueda, limpiar, cola = false, children }: Props) {
+export function ListaViajesPaginada({
+  lista,
+  busqueda,
+  limpiar,
+  cola = false,
+  portal = false,
+  children,
+}: Props) {
   const { consulta, viajes, filtrado } = lista;
   const { error, isPending, isError, hasNextPage, isFetchNextPageError, isFetchingNextPage } =
     consulta;
-  const adicionales = contexto(busqueda, cola);
+  const adicionales = portal ? undefined : contexto(busqueda, cola);
   const restablecer = (
     <Boton variante="borde" onClick={limpiar}>
       Limpiar filtros
@@ -54,7 +62,11 @@ export function ListaViajesPaginada({ lista, busqueda, limpiar, cola = false, ch
     return filtrado ? (
       <Vacio accion={restablecer}>No hay viajes que coincidan con este filtro.</Vacio>
     ) : (
-      <Vacio>No hay viajes registrados todavía.</Vacio>
+      <Vacio>
+        {portal
+          ? "No tienes viajes programados todavía. Cuando se registre uno para tu empresa, aparecerá aquí."
+          : "No hay viajes registrados todavía."}
+      </Vacio>
     );
   return (
     <>
@@ -77,7 +89,9 @@ export function ListaViajesPaginada({ lista, busqueda, limpiar, cola = false, ch
             </Boton>
           }
         >
-          No pudimos cargar los viajes. Revisa tu conexión o vuelve a intentarlo.
+          {portal
+            ? "No pudimos cargar tus viajes. Revisa tu conexión o vuelve a intentarlo."
+            : "No pudimos cargar los viajes. Revisa tu conexión o vuelve a intentarlo."}
         </Aviso>
       ) : hasNextPage ? (
         <Boton
