@@ -154,7 +154,9 @@ describe("R33: layouts con MarcoApp", () => {
       const destinos = within(nav)
         .getAllByRole("link")
         .filter((a) => a.getAttribute("aria-label") !== "TrackerMex");
-      expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual([titulo]);
+      expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual(
+        rol === "admin" ? ["Inicio", "Viajes", "Despacho"] : [titulo],
+      );
       const [destino] = destinos;
       expect(destino?.getAttribute("aria-current")).toBe("page");
       expect(destino?.querySelector("svg.lucide-layout-grid")).toBeTruthy();
