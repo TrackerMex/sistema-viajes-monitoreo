@@ -39,7 +39,7 @@ export function Tabla({ viajes }: PropsDeTabla) {
             return (
               <TableRow key={viaje.id}>
                 <TableCell className="whitespace-normal">
-                  <div className="flex min-w-0 flex-col items-start gap-0.5">
+                  <div className="flex min-w-0 flex-col items-start gap-1">
                     <EnlaceBoton
                       variante="enlace"
                       className="min-w-11 justify-start px-0"
@@ -53,7 +53,7 @@ export function Tabla({ viajes }: PropsDeTabla) {
                   </div>
                 </TableCell>
                 <TableCell className="min-w-48 whitespace-normal">
-                  <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <span className="font-medium text-texto wrap-anywhere">
                       {rutaDeTramo(tramo)}
                     </span>
