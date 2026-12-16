@@ -121,11 +121,14 @@ comprobaciones son las mismas.
 
 | R | Prueba en `api/tests/clerk_operador.rs` | Commit |
 |---|---|---|
-| R8 | `r8_una_importada_inactiva_al_corte_se_reactiva_se_invita_y_se_vincula`, `r8_una_importada_pasa_por_las_mismas_comprobaciones` (identidad ajena, `external_id` ajeno, correo distinto o sin verificar, y ya vinculada) | el de este cierre |
+| R8 | `r8_una_importada_inactiva_al_corte_se_reactiva_se_invita_y_se_vincula`, `r8_una_importada_pasa_por_las_mismas_comprobaciones` (identidad ajena, `external_id` ajeno, correo distinto o sin verificar, y ya vinculada) | `d008b34` |
 
 **Documentos.** `docs/despliegue.md`: cuentas importadas sin vínculo y el aviso para la 17. `docs/conventions.md`: fila
 `CLERK_SECRET_KEY`. `docs/security.md`: fila nueva para los trámites de `clerk`, otra para `accesos desactivar` y
 `reactivar`, y los campos que se leen de Clerk.
+
+Tres líneas de `docs/security.md` en `d008b34` no son mías: la fila «Catálogos y cambios de clientes y cuentas» y los
+controles R18 y R15/R16. Otro agente las estaba escribiendo en el mismo archivo y entraron completas en mi commit.
 
 **Comandos**
 
