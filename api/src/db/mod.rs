@@ -1,6 +1,7 @@
 //! INFRASTRUCTURE: acceso a PostgreSQL con SQLx.
 
 pub mod accesos;
+pub mod administracion;
 pub mod clientes;
 pub mod comando;
 pub mod despachos;
@@ -10,6 +11,7 @@ pub mod fase;
 pub mod formato;
 pub mod incidencias;
 pub mod monitoreo;
+pub mod operador;
 pub mod origen_destino;
 pub mod papelera;
 pub mod programacion;

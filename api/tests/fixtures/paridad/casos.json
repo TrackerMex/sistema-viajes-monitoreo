@@ -2103,6 +2103,245 @@
           "tablas": ["viajes", "viaje_tramos"]
         }
       ]
+    },
+    {
+      "id": "POST bitacora:src/admin/clientes.php",
+      "casos": [
+        {
+          "caso": "admin-alta",
+          "usuario": "admin",
+          "cuerpo": {
+            "nombre": "Autotransportes del Centro"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-alta-slug-repetido",
+          "usuario": "admin",
+          "cuerpo": {
+            "nombre": "Transportes / del Norte"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-alta-nombre-repetido",
+          "usuario": "admin",
+          "cuerpo": {
+            "nombre": "transportes sierra gorda"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-renombrar",
+          "usuario": "admin",
+          "cuerpo": {
+            "id": 2,
+            "nombre": "Logística Bajío Centro"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-desactivar",
+          "usuario": "admin",
+          "cuerpo": {
+            "id": 2,
+            "nombre": "Logística Bajío",
+            "activo": false
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-id-ausente",
+          "usuario": "admin",
+          "cuerpo": {
+            "id": 999,
+            "nombre": "Cliente Ausente"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "admin-nombre-vacio",
+          "usuario": "admin",
+          "cuerpo": {
+            "nombre": "   "
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "nombre": "Autotransportes del Centro"
+          },
+          "tablas": ["clientes"]
+        },
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {
+            "nombre": "Autotransportes del Centro"
+          },
+          "tablas": ["clientes"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/admin/usuarios.php",
+      "casos": [
+        {
+          "caso": "admin-alta",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "email": " Nueva.Cuenta@bitacora.local ",
+            "nombre": "Nueva Cuenta",
+            "role": "lector",
+            "clienteIds": [1, 2]
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-alta-cliente-inexistente",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "email": "nueva.cuenta@bitacora.local",
+            "nombre": "Nueva Cuenta",
+            "role": "editor",
+            "clienteIds": [1, 999]
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-correo-repetido",
+          "usuario": "admin",
+          "cuerpo": {
+            "email": "lector.bajio@bitacora.local",
+            "nombre": "Otra Persona",
+            "role": "editor",
+            "clienteIds": [1]
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-desactivar",
+          "usuario": "admin",
+          "cuerpo": {
+            "email": "lector.bajio@bitacora.local",
+            "nombre": "Lector Bajío",
+            "role": "lector",
+            "activo": false
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-rol-invalido",
+          "usuario": "admin",
+          "cuerpo": {
+            "email": "nueva.cuenta@bitacora.local",
+            "nombre": "Nueva Cuenta",
+            "role": "monitorista"
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "email": "nueva.cuenta@bitacora.local",
+            "nombre": "Nueva Cuenta",
+            "role": "admin"
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "cuerpo": {
+            "email": "nueva.cuenta@bitacora.local",
+            "nombre": "Nueva Cuenta",
+            "role": "admin"
+          },
+          "tablas": ["usuarios", "usuario_clientes", "usuario_tabs"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/admin/cliente_usuario.php",
+      "casos": [
+        {
+          "caso": "admin-alta",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Autotransportes del Centro",
+            "usuarioNombre": "Nueva Cuenta",
+            "email": "nueva.cuenta@bitacora.local",
+            "role": "lector"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-cliente-inactivo",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Transportes Sierra Gorda",
+            "usuarioNombre": "Nueva Cuenta",
+            "email": "nueva.cuenta@bitacora.local",
+            "role": "editor"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-correo-repetido",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Autotransportes del Centro",
+            "usuarioNombre": "Otra Persona",
+            "email": "lector.bajio@bitacora.local",
+            "role": "lector"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "admin-correo-invalido",
+          "usuario": "admin",
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Autotransportes del Centro",
+            "usuarioNombre": "Nueva Cuenta",
+            "email": "no-es-un-correo",
+            "role": "lector"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "lector-un-cliente",
+          "usuario": "lector-un-cliente",
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Autotransportes del Centro",
+            "usuarioNombre": "Nueva Cuenta",
+            "email": "nueva.cuenta@bitacora.local",
+            "role": "admin"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        },
+        {
+          "caso": "sin-sesion",
+          "usuario": null,
+          "clave_temporal": true,
+          "cuerpo": {
+            "clienteNombre": "Autotransportes del Centro",
+            "usuarioNombre": "Nueva Cuenta",
+            "email": "nueva.cuenta@bitacora.local",
+            "role": "admin"
+          },
+          "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
+        }
+      ]
     }
   ]
 }

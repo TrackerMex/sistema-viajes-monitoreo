@@ -1,6 +1,7 @@
 //! INFRASTRUCTURE: rutas HTTP con Axum. Un módulo por recurso; los handlers
 //! no escriben SQL: llaman a `casos`.
 
+pub mod administracion;
 pub mod auth;
 pub mod bitacora;
 pub mod cabeceras;
@@ -69,5 +70,6 @@ pub fn router(state: AppState) -> Router {
         .merge(solicitudes::rutas())
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
+        .merge(administracion::rutas())
         .with_state(state)
 }

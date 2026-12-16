@@ -1,0 +1,362 @@
+{
+  "endpoint": "POST bitacora:src/admin/usuarios.php",
+  "caso": "lector-un-cliente",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/admin/usuarios.php",
+    "consulta": {},
+    "cuerpo": {
+      "email": "nueva.cuenta@bitacora.local",
+      "nombre": "Nueva Cuenta",
+      "role": "admin"
+    },
+    "usuario": "lector-un-cliente"
+  },
+  "respuesta": {
+    "estado": 403,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": false,
+      "message": "Permisos de administrador requeridos"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": [],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/admin/usuarios.php": "0dbdcf19fbb89bc18847c811504aa5d02a9ef7bd4551b09755a2ee111de23456",
+      "bitacora/src/admin/admin_common.php": "2d71daa86fbe921f8fc4c59adacc5295204dbbd141f8c7bb3faf463a1c0b34cf"
+    }
+  },
+  "antes": {
+    "usuarios": [
+      {
+        "id": 1,
+        "email": "admin@bitacora.local",
+        "nombre": "Administrador",
+        "role": "admin",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "email": "editor@bitacora.local",
+        "nombre": "Editor Monitoreo",
+        "role": "editor",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "email": "lector@bitacora.local",
+        "nombre": "Lector Cliente",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "email": "lector.bajio@bitacora.local",
+        "nombre": "Lector Bajío",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 5,
+        "email": "editor.bajio@bitacora.local",
+        "nombre": "Editor Bajío",
+        "role": "editor",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 6,
+        "email": "sin.clientes@bitacora.local",
+        "nombre": "Lector Sin Clientes",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 7,
+        "email": "inactivo@bitacora.local",
+        "nombre": "Lector Inactivo",
+        "role": "lector",
+        "activo": 0,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      }
+    ],
+    "usuario_clientes": [
+      {
+        "usuario_id": 2,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 3,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 3,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 4,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 5,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 7,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      }
+    ],
+    "usuario_tabs": [
+      {
+        "usuario_id": 1,
+        "tab_index": 0
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 1
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 2
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 4
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 5
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 6
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 7
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 0
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 1
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 2
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 4
+      },
+      {
+        "usuario_id": 4,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 4,
+        "tab_index": 5
+      }
+    ]
+  },
+  "despues": {
+    "usuarios": [
+      {
+        "id": 1,
+        "email": "admin@bitacora.local",
+        "nombre": "Administrador",
+        "role": "admin",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "email": "editor@bitacora.local",
+        "nombre": "Editor Monitoreo",
+        "role": "editor",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "email": "lector@bitacora.local",
+        "nombre": "Lector Cliente",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "email": "lector.bajio@bitacora.local",
+        "nombre": "Lector Bajío",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 5,
+        "email": "editor.bajio@bitacora.local",
+        "nombre": "Editor Bajío",
+        "role": "editor",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 6,
+        "email": "sin.clientes@bitacora.local",
+        "nombre": "Lector Sin Clientes",
+        "role": "lector",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 7,
+        "email": "inactivo@bitacora.local",
+        "nombre": "Lector Inactivo",
+        "role": "lector",
+        "activo": 0,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      }
+    ],
+    "usuario_clientes": [
+      {
+        "usuario_id": 2,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 3,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 3,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 4,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 5,
+        "cliente_id": 2,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "usuario_id": 7,
+        "cliente_id": 1,
+        "created_at": "2026-12-11 12:00:00"
+      }
+    ],
+    "usuario_tabs": [
+      {
+        "usuario_id": 1,
+        "tab_index": 0
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 1
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 2
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 4
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 5
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 6
+      },
+      {
+        "usuario_id": 1,
+        "tab_index": 7
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 0
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 1
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 2
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 2,
+        "tab_index": 4
+      },
+      {
+        "usuario_id": 4,
+        "tab_index": 3
+      },
+      {
+        "usuario_id": 4,
+        "tab_index": 5
+      }
+    ]
+  }
+}

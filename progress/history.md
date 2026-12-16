@@ -316,3 +316,14 @@ Inicio 12:32 CDMX en rama propia. Trabajar primero las protecciones de escritura
 13:30 CDMX · Revisor independiente aprobó la 13 local, 486 Rust y 581 Vitest. Cinco de las seis pruebas opcionales se ejecutaron por separado y pasaron, incluidas las cuatro grabaciones PHP. Clerk real permanece aplazado. Se vuelve a verificar la suite ordinaria con los puertos de las grabaciones libres y Chromium con la red estable.
 
 Cierre local aprobado por el revisor independiente. Ambos `./init.sh` pasaron con 486 pruebas Rust y 581 web. Los 208 casos de navegador pasaron. En una repetición con cambios de red de Docker, dos recorridos móviles recibieron `ERR_NETWORK_CHANGED` y pasaron al repetirse de forma aislada. En la ejecución final con la red estable pasaron los 208 casos en 2.4 minutos. [Pruebas](impl_migracion-escritura-monitoreo.md) y [revisión](review_migracion-escritura-monitoreo.md). Sigue Administración (14).
+
+
+## 2026-12-16 · migracion-administracion (14)
+
+Inicio 13:50 CDMX en su propio worktree. API, base y trámites del operador con subagentes de Claude; las tres pantallas con agentes de herdr.
+
+La primera verificación completa falló en tres pruebas de la web: el paquete principal pasaba de 500 000 bytes, la lista del menú no incluía el destino nuevo y una espera de un segundo no alcanzaba con la máquina ocupada. Una ruta que exporta algo más que `Route` no se divide: las vistas pasaron a `web/src/lib/ui/admin/`.
+
+El ensayo de unión con la 24 mostró que la `0012` ocultaba a `monitorista` los eventos administrativos, contra la decisión N5 de `pantalla-bitacora`. Se quitó ese filtro.
+
+Verificación final: 575 pruebas de Rust y 647 de la web, dos veces (quien integra y el revisor), y 240 casos de navegador. El revisor rompió el código a propósito en 28 puntos y las pruebas detectaron 27. [Entrega](impl_migracion-administracion.md) y [revisión](review_migracion-administracion.md). Quedan dos detalles menores por corregir (O1 y O2 de la revisión). Clerk real se prueba en la 17.

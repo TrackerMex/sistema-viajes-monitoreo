@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Package,
   Send,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 
@@ -27,7 +28,10 @@ export const DESTINOS_DE_MONITOREO: Destino[][] = [
 
 export const DESTINOS_DE_ADMIN: Destino[][] = [
   ...DESTINOS_DE_MONITOREO,
-  [{ nombre: "Solicitudes de edición", a: "/solicitudes-edicion", icono: ClipboardList }],
+  [
+    { nombre: "Solicitudes de edición", a: "/solicitudes-edicion", icono: ClipboardList },
+    { nombre: "Administración", a: "/admin", icono: ShieldCheck },
+  ],
 ];
 
 /** Clientes (cliente_editor y cliente_lector). */

@@ -152,6 +152,7 @@ describe("R33: layouts con MarcoApp", () => {
         "Bitácora",
         "Papelera",
         "Solicitudes de edición",
+        "Administración",
       ],
     ],
     [

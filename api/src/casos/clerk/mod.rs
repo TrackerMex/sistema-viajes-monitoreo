@@ -4,10 +4,19 @@
 //!
 //! A Clerk solo viajan `external_id`, el correo y el hash (R19, R20): ni el
 //! rol, ni los clientes, ni el nombre.
+//!
+//! Y los trámites de operador de migracion-administracion (R8, R9, R12), que
+//! son de la app nueva y no comparten nada con la importación: `tramite` tiene
+//! lo común, y hay un archivo por trámite.
 
+pub mod cambiar_correo;
 pub mod importar_usuario;
+pub mod invitar_ficha;
 mod reconciliar;
+pub mod reconciliar_baneo;
 pub mod sincronizar_usuarios;
+pub mod tramite;
+pub mod vincular_ficha;
 
 use std::fmt;
 
@@ -20,6 +29,10 @@ pub enum Resultado {
     CorreoActualizado,
     ClaveActualizada,
     Baneado,
+    /// Clerk mandó la invitación.
+    Invitado,
+    /// Ya había una invitación sin usar: no se mandó otra.
+    InvitacionPendiente,
     SinCambios,
     /// `error <estado> <code>`, `error clave_no_importable` o `error
     /// vinculo_no_encontrado` (R21, R24).
@@ -36,6 +49,8 @@ impl Resultado {
             Self::CorreoActualizado => "correo_actualizado",
             Self::ClaveActualizada => "clave_actualizada",
             Self::Baneado => "baneado",
+            Self::Invitado => "invitado",
+            Self::InvitacionPendiente => "invitacion_pendiente",
             Self::SinCambios => "sin_cambios",
             Self::Error(_) => "error",
         }

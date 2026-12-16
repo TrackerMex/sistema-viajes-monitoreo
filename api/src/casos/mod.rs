@@ -2,6 +2,7 @@
 //! Validan con `domain`, leen y escriben con `db`.
 
 pub mod accesos;
+pub mod administracion;
 pub mod auth;
 pub mod bitacora;
 pub mod clerk;

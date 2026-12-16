@@ -109,6 +109,11 @@ pub const EXCLUSIONES: [Exclusion; 5] = [
     },
 ];
 
+/// Columnas de tablas importadas que solo existen en PostgreSQL: no se buscan
+/// en el origen ni se avisan, y cada fila importada toma su `DEFAULT`.
+/// - `usuarios.origen`: `legacy` por omisión (migracion-administracion).
+const COLUMNAS_NATIVAS: [(&str, &str); 1] = [("usuarios", "origen")];
+
 /// La tabla propia del importador en PostgreSQL (R22).
 pub const TABLA_CORRIDAS: &str = "importador_corridas";
 
@@ -117,6 +122,10 @@ pub const COLUMNA_SONDEO: &str = "updated_at";
 
 pub fn esta_en_catalogo(tabla: &str) -> bool {
     TABLAS.contains(&tabla)
+}
+
+pub fn es_nativa(tabla: &str, columna: &str) -> bool {
+    COLUMNAS_NATIVAS.contains(&(tabla, columna))
 }
 
 /// La exclusión que alcanza a `tabla`, si la hay.
