@@ -319,6 +319,84 @@ describe("R66: diálogos de unidad y operador", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("N2/R66: si el guardado sí llegó, «Seguir editando» adopta la fila recargada y el siguiente guardado usa su versión", async () => {
+    const escenario: Escenario = {
+      alMutar: async () => {
+        escenario.unidades = [{ ...UNIDAD, placas: "PRIMERO", version: "v-u7b" }];
+        throw new TypeError("Red caída");
+      },
+    };
+    const { mutaciones } = montar("cliente_editor", escenario);
+    void mutaciones;
+    await pulsar(await screen.findByRole("button", { name: "Editar unidad 101" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const placas = dialogo.getByLabelText(/Placas/) as HTMLInputElement;
+    fireEvent.change(placas, { target: { value: "PRIMERO" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar unidad" }));
+    expect(await dialogo.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    escenario.alMutar = async () => ({});
+    fireEvent.click(dialogo.getByRole("button", { name: "Seguir editando" }));
+    await waitFor(() => expect(placas.disabled).toBe(false));
+    expect(placas.value).toBe("PRIMERO");
+    fireEvent.change(placas, { target: { value: "DESPUES" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar unidad" }));
+    await waitFor(() => expect(mutaciones.length).toBe(2));
+    const cabeceras = mutaciones[1]?.init.headers as Record<string, string>;
+    expect(cabeceras["If-Match"]).toBe('"v-u7b"');
+    expect(JSON.parse(String(mutaciones[1]?.init.body))).toEqual({ placas: "DESPUES" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("N2/R66: si la fila cambió a otra cosa, no se adopta en silencio: conflicto con «Recargar datos»", async () => {
+    const escenario: Escenario = {
+      alMutar: async () => {
+        escenario.unidades = [{ ...UNIDAD, placas: "DE-OTRO", version: "v-u7b" }];
+        throw new TypeError("Red caída");
+      },
+    };
+    montar("cliente_editor", escenario);
+    await pulsar(await screen.findByRole("button", { name: "Editar unidad 101" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const placas = dialogo.getByLabelText(/Placas/) as HTMLInputElement;
+    fireEvent.change(placas, { target: { value: "PRIMERO" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar unidad" }));
+    expect(await dialogo.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    fireEvent.click(dialogo.getByRole("button", { name: "Seguir editando" }));
+    expect(await dialogo.findByText(/Alguien cambió estos datos/)).toBeTruthy();
+    expect((dialogo.getByLabelText(/Placas/) as HTMLInputElement).value).toBe("PRIMERO");
+    fireEvent.click(dialogo.getByRole("button", { name: "Recargar datos" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("N2/R66: el operador adopta su fila recargada tras «Seguir editando»", async () => {
+    const escenario: Escenario = {
+      alMutar: async () => {
+        escenario.operadores = [{ ...OPERADOR, nombre: "Juan P. Pérez", version: "v-o3b" }];
+        throw new TypeError("Red caída");
+      },
+    };
+    const { mutaciones } = montar("cliente_editor", escenario);
+    await pulsar(await screen.findByRole("button", { name: "Editar operador Juan Pérez" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const nombre = dialogo.getByLabelText(/Nombre/) as HTMLInputElement;
+    fireEvent.change(nombre, { target: { value: "Juan P. Pérez" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar operador" }));
+    expect(await dialogo.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    escenario.alMutar = async () => ({});
+    fireEvent.click(dialogo.getByRole("button", { name: "Seguir editando" }));
+    await waitFor(() => expect(nombre.disabled).toBe(false));
+    expect(nombre.value).toBe("Juan P. Pérez");
+    const telefonos = dialogo.getByLabelText(/Teléfonos/) as HTMLInputElement;
+    fireEvent.change(telefonos, { target: { value: "477 999 8877" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar operador" }));
+    await waitFor(() => expect(mutaciones.length).toBe(2));
+    const cabeceras = mutaciones[1]?.init.headers as Record<string, string>;
+    expect(cabeceras["If-Match"]).toBe('"v-o3b"');
+    expect(JSON.parse(String(mutaciones[1]?.init.body))).toEqual({
+      telefonos: "477 999 8877",
+    });
+  });
+
   it("un conflicto ofrece recargar; si la recarga falla, conserva lo capturado", async () => {
     const escenario: Escenario = {
       alMutar: async () => {

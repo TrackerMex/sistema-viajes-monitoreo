@@ -92,6 +92,8 @@ export interface ResultadoOperacionPortal {
    * los campos siguen bloqueados hasta que una recarga ande.
    */
   seguirEditando: () => Promise<boolean>;
+  /** Marca el conflicto de versión (R9) tras reconciliar una recarga (N2). */
+  forzarConflicto: () => void;
   /** Hay un reintento en espera o una recarga pendiente: los campos van bloqueados. */
   reintentoPendiente: boolean;
   guardando: boolean;
@@ -274,6 +276,11 @@ export function useOperacionPortal(api: ClienteApi): ResultadoOperacionPortal {
     if (!ocupado.current) setEsperandoRecarga(false);
   }, [cerrarPendiente]);
 
+  const forzarConflicto = useCallback(() => {
+    setConflicto(true);
+    setFallo({ estado: 409, codigo: "conflicto", mensaje: MENSAJE_CONFLICTO });
+  }, []);
+
   const limpiar = useCallback(() => {
     setFallo(null);
     setExito(null);
@@ -311,6 +318,7 @@ export function useOperacionPortal(api: ClienteApi): ResultadoOperacionPortal {
     limpiar,
     actualizar,
     seguirEditando,
+    forzarConflicto,
     reintentoPendiente,
     guardando,
     deshabilitado,

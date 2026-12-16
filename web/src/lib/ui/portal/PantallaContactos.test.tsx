@@ -156,6 +156,43 @@ describe("R67: pantalla Contactos de monitoreo", () => {
     await waitFor(() => expect(telefono.disabled).toBe(false));
   });
 
+  it("N2/R66: si el guardado sí llegó, «Seguir editando» adopta el contacto recargado y el siguiente guardado usa su versión", async () => {
+    const escenario: Escenario = {
+      alMutar: async () => {
+        escenario.contactos = [
+          {
+            ...CONTACTO,
+            telefonos: ["477 000 0000", "477 555 0101"],
+            correos: ["maria@ejemplo.com"],
+            version: "v-c5b",
+          },
+        ];
+        throw new TypeError("Red caída");
+      },
+    };
+    const { mutaciones } = montar("cliente_editor", escenario);
+    await pulsar(await screen.findByRole("button", { name: "Editar contacto María Salas" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialogo.getByLabelText(/Teléfono 1/), {
+      target: { value: "477 000 0000" },
+    });
+    fireEvent.change(dialogo.getByLabelText(/Correo 1/), {
+      target: { value: "maria@ejemplo.com" },
+    });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar contacto" }));
+    expect(await dialogo.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    escenario.alMutar = async () => ({});
+    fireEvent.click(dialogo.getByRole("button", { name: "Seguir editando" }));
+    const cargo = dialogo.getByLabelText(/Cargo/) as HTMLInputElement;
+    await waitFor(() => expect(cargo.disabled).toBe(false));
+    fireEvent.change(cargo, { target: { value: "Gerente" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar contacto" }));
+    await waitFor(() => expect(mutaciones.length).toBe(2));
+    const cabeceras = mutaciones[1]?.init.headers as Record<string, string>;
+    expect(cabeceras["If-Match"]).toBe('"v-c5b"');
+    expect(JSON.parse(String(mutaciones[1]?.init.body))).toEqual({ cargo: "Gerente" });
+  });
+
   it("sin nombre o sin ningún medio de contacto no envía", async () => {
     const { mutaciones } = montar("cliente_editor");
     await pulsar(await screen.findByRole("button", { name: "Agregar contacto" }));

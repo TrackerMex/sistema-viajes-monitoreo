@@ -6,7 +6,7 @@
 // cualquier valor importado que no esté entre ellas. Al editar se manda solo
 // lo que cambió.
 import { CircleAlert, Plus, X } from "lucide-react";
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import type { ResultadoOperacionPortal } from "../../api/portal";
 import { Aviso } from "../Aviso";
@@ -48,6 +48,24 @@ function conImportados(conocidos: readonly string[], guardados: readonly string[
   return [...conocidos, ...guardados.filter((valor) => !conocidos.includes(valor))];
 }
 
+function camposDe(fila: ContactoCatalogo): Record<string, unknown> {
+  const prioridad = fila.prioridad?.trim();
+  return {
+    nombre: fila.nombre.trim(),
+    cargo: textoParaEnviar(fila.cargo ?? ""),
+    area: textoParaEnviar(fila.area ?? ""),
+    prioridad: prioridad && prioridad !== "Normal" ? prioridad : null,
+    telefonos: [...fila.telefonos],
+    correos: [...fila.correos],
+    acciones: textoParaEnviar(fila.acciones ?? ""),
+    observaciones: textoParaEnviar(fila.observaciones ?? ""),
+  };
+}
+
+function mismoValor(a: unknown, b: unknown): boolean {
+  return Array.isArray(a) && Array.isArray(b) ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+}
+
 export interface PropsDeDialogoContacto {
   operacion: ResultadoOperacionPortal;
   clienteId: number;
@@ -63,6 +81,29 @@ export function DialogoContacto({
   alCerrar,
 }: PropsDeDialogoContacto) {
   const bloqueado = operacion.reintentoPendiente;
+  const [base, setBase] = useState(contacto);
+  const enviadoRef = useRef<Record<string, unknown> | null>(null);
+  const bloqueadoPrevio = useRef(bloqueado);
+  useEffect(() => {
+    const fueBloqueado = bloqueadoPrevio.current;
+    bloqueadoPrevio.current = bloqueado;
+    if (!fueBloqueado || bloqueado || !base) return;
+    if (!contacto) {
+      operacion.forzarConflicto();
+      return;
+    }
+    if (contacto.id !== base.id || contacto.version === base.version) return;
+    const esperado: Record<string, unknown> = {
+      ...camposDe(base),
+      ...enviadoRef.current,
+    };
+    const actual = camposDe(contacto);
+    const yaLlego = Object.keys(esperado).every((clave) =>
+      mismoValor(actual[clave], esperado[clave]),
+    );
+    if (yaLlego) setBase(contacto);
+    else operacion.forzarConflicto();
+  }, [bloqueado, contacto, base, operacion]);
   const [nombre, setNombre] = useState(contacto?.nombre ?? "");
   const [cargo, setCargo] = useState(contacto?.cargo ?? "");
   const [area, setArea] = useState(contacto?.area ?? "");
@@ -138,7 +179,7 @@ export function DialogoContacto({
       if (await promesa) alCerrar();
     };
 
-    if (!contacto) {
+    if (!base) {
       const cuerpo: components["schemas"]["ContactoNuevo"] = {
         cliente_id: clienteId,
         nombre: nombre.trim(),
@@ -163,27 +204,27 @@ export function DialogoContacto({
     }
 
     const cambios: components["schemas"]["CambioDeContacto"] = {};
-    if (nombre.trim() !== (contacto.nombre ?? "").trim()) cambios.nombre = nombre.trim();
-    if (textoParaEnviar(cargo) !== (contacto.cargo ?? null)) cambios.cargo = textoParaEnviar(cargo);
-    if (textoParaEnviar(area) !== (contacto.area ?? null)) cambios.area = textoParaEnviar(area);
-    if (prioridadTexto !== (contacto.prioridad ?? "").trim())
+    if (nombre.trim() !== (base.nombre ?? "").trim()) cambios.nombre = nombre.trim();
+    if (textoParaEnviar(cargo) !== (base.cargo ?? null)) cambios.cargo = textoParaEnviar(cargo);
+    if (textoParaEnviar(area) !== (base.area ?? null)) cambios.area = textoParaEnviar(area);
+    if (prioridadTexto !== (base.prioridad ?? "").trim())
       cambios.prioridad = prioridadTexto || null;
-    if (!mismaLista(telefonosLimpios, contacto.telefonos)) cambios.telefonos = telefonosLimpios;
-    if (!mismaLista(correosLimpios, contacto.correos)) cambios.correos = correosLimpios;
-    if (accionesTexto !== (contacto.acciones ?? "").trim())
-      cambios.acciones = accionesTexto || null;
-    if (textoParaEnviar(observaciones) !== (contacto.observaciones ?? null))
+    if (!mismaLista(telefonosLimpios, base.telefonos)) cambios.telefonos = telefonosLimpios;
+    if (!mismaLista(correosLimpios, base.correos)) cambios.correos = correosLimpios;
+    if (accionesTexto !== (base.acciones ?? "").trim()) cambios.acciones = accionesTexto || null;
+    if (textoParaEnviar(observaciones) !== (base.observaciones ?? null))
       cambios.observaciones = textoParaEnviar(observaciones);
     if (!Object.keys(cambios).length) {
       alCerrar();
       return;
     }
+    enviadoRef.current = { ...cambios };
     void cerrar(
       operacion.enviar(
         "PATCH",
-        `/api/v2/contactos/${contacto.id}`,
+        `/api/v2/contactos/${base.id}`,
         cambios,
-        contacto.version,
+        base.version,
         `Contacto ${nombre.trim()} guardado`,
       ),
     );
@@ -252,7 +293,7 @@ export function DialogoContacto({
 
   return (
     <DialogoCatalogo
-      titulo={contacto ? `Editar contacto ${contacto.nombre}` : "Agregar contacto"}
+      titulo={base ? `Editar contacto ${base.nombre}` : "Agregar contacto"}
       operacion={operacion}
       textoBoton="Guardar contacto"
       alCerrar={alCerrar}

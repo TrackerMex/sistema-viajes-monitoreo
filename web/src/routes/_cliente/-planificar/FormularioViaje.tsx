@@ -591,9 +591,11 @@ export function FormularioViajeInterno(props: PropsInternas) {
 
   function tratarErrorDeEnvio(error: unknown) {
     if (!(error instanceof ErrorDeApi)) {
+      // No vino de la API (el cliente ya envuelve la red en ErrorDeApi):
+      // es un error al preparar el envío en la propia web, no la conexión.
       setAvisoEnvio({
-        mensaje: "No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.",
-        reintentar: true,
+        mensaje: "No se pudo preparar el envío. Revisa los datos capturados e inténtalo de nuevo.",
+        reintentar: false,
       });
       return;
     }

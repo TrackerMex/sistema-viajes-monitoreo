@@ -3,7 +3,7 @@
 // «Reintentar» —nunca afirma que no hay operadores— y el operador ya asignado
 // se conserva entre las opciones. Al editar manda solo los campos cambiados;
 // el 409 `unidad_repetida` va bajo «Económico» y el de operador bajo «Operador».
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ResultadoOperacionPortal } from "../../api/portal";
 import { Aviso } from "../Aviso";
@@ -15,6 +15,16 @@ import type { components } from "../../api/tipos";
 type UnidadCatalogo = components["schemas"]["Unidad"];
 type OperadorCatalogo = components["schemas"]["Operador"];
 import { campoDelMensaje, textoParaEnviar } from "./validacion";
+
+function camposDe(fila: UnidadCatalogo): Record<string, unknown> {
+  return {
+    economico: fila.economico.trim(),
+    placas: textoParaEnviar(fila.placas ?? ""),
+    operador_id: fila.operador_id ?? null,
+    telefonos: textoParaEnviar(fila.telefonos ?? ""),
+    equipos: textoParaEnviar(fila.equipos ?? ""),
+  };
+}
 
 export interface PropsDeDialogoUnidad {
   operacion: ResultadoOperacionPortal;
@@ -37,6 +47,29 @@ export function DialogoUnidad({
   alCerrar,
 }: PropsDeDialogoUnidad) {
   const bloqueado = operacion.reintentoPendiente;
+  // La fila con la que se abrió el diálogo; solo se adopta la recargada tras
+  // «Seguir editando» cuando ya trae lo que se envió (N2).
+  const [base, setBase] = useState(unidad);
+  const enviadoRef = useRef<Record<string, unknown> | null>(null);
+  const bloqueadoPrevio = useRef(bloqueado);
+  useEffect(() => {
+    const fueBloqueado = bloqueadoPrevio.current;
+    bloqueadoPrevio.current = bloqueado;
+    if (!fueBloqueado || bloqueado || !base) return;
+    if (!unidad) {
+      operacion.forzarConflicto();
+      return;
+    }
+    if (unidad.id !== base.id || unidad.version === base.version) return;
+    const esperado: Record<string, unknown> = {
+      ...camposDe(base),
+      ...enviadoRef.current,
+    };
+    const actual = camposDe(unidad);
+    const yaLlego = Object.keys(esperado).every((clave) => actual[clave] === esperado[clave]);
+    if (yaLlego) setBase(unidad);
+    else operacion.forzarConflicto();
+  }, [bloqueado, unidad, base, operacion]);
   const [economico, setEconomico] = useState(unidad?.economico ?? "");
   const [placas, setPlacas] = useState(unidad?.placas ?? "");
   const [operadorId, setOperadorId] = useState<string>(
@@ -116,7 +149,7 @@ export function DialogoUnidad({
       if (await promesa) alCerrar();
     };
 
-    if (!unidad) {
+    if (!base) {
       const cuerpo: components["schemas"]["UnidadNueva"] = {
         cliente_id: clienteId,
         economico: economicoNuevo,
@@ -137,21 +170,22 @@ export function DialogoUnidad({
       return;
     }
     const cambios: components["schemas"]["CambioDeUnidad"] = {};
-    if (economicoNuevo !== (unidad.economico ?? "").trim()) cambios.economico = economicoNuevo;
-    if (placasNuevas !== (unidad.placas ?? null)) cambios.placas = placasNuevas;
-    if (operadorNuevo !== (unidad.operador_id ?? null)) cambios.operador_id = operadorNuevo;
-    if (telefonosNuevos !== (unidad.telefonos ?? null)) cambios.telefonos = telefonosNuevos;
-    if (equiposNuevos !== (unidad.equipos ?? null)) cambios.equipos = equiposNuevos;
+    if (economicoNuevo !== (base.economico ?? "").trim()) cambios.economico = economicoNuevo;
+    if (placasNuevas !== (base.placas ?? null)) cambios.placas = placasNuevas;
+    if (operadorNuevo !== (base.operador_id ?? null)) cambios.operador_id = operadorNuevo;
+    if (telefonosNuevos !== (base.telefonos ?? null)) cambios.telefonos = telefonosNuevos;
+    if (equiposNuevos !== (base.equipos ?? null)) cambios.equipos = equiposNuevos;
     if (!Object.keys(cambios).length) {
       alCerrar();
       return;
     }
+    enviadoRef.current = { ...cambios };
     void cerrar(
       operacion.enviar(
         "PATCH",
-        `/api/v2/unidades/${unidad.id}`,
+        `/api/v2/unidades/${base.id}`,
         cambios,
-        unidad.version,
+        base.version,
         `Unidad ${economicoNuevo} guardada`,
       ),
     );
@@ -159,7 +193,7 @@ export function DialogoUnidad({
 
   return (
     <DialogoCatalogo
-      titulo={unidad ? `Editar unidad ${unidad.economico}` : "Agregar unidad"}
+      titulo={base ? `Editar unidad ${base.economico}` : "Agregar unidad"}
       operacion={operacion}
       textoBoton="Guardar unidad"
       alCerrar={alCerrar}

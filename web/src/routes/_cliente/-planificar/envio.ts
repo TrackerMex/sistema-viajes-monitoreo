@@ -141,7 +141,13 @@ function mismoInstante(a: string | null | undefined, b: string | null | undefine
   return Date.parse(a) === Date.parse(b);
 }
 
-/** R62: PATCH con solo lo que cambió respecto del viaje guardado. */
+/**
+ * R62: PATCH con solo lo que cambió respecto del viaje guardado. Compara
+ * campo por campo con valores anulables: un tramo sin cambios nunca entra
+ * en el cuerpo, aunque le falten horarios guardados (N1). Un horario que la
+ * persona borró en un tramo editable sí va como cambio (a nulo), y la
+ * validación del formulario lo marca junto a su campo antes de enviar.
+ */
 export function cuerpoCorregir(
   datos: DatosDeProgramacion,
   original: ViajeDetalle,
@@ -154,7 +160,22 @@ export function cuerpoCorregir(
   datos.tramos.forEach((tramo, indice) => {
     const guardado = porNumero.get(indice + 1);
     if (!guardado) return;
-    const payload = tramoAPayload(tramo);
+    const payload = {
+      ruta: tramo.ruta.trim(),
+      origen: tramo.origen.trim(),
+      lugar_carga: tramo.lugar_carga.trim(),
+      destino: tramo.destino.trim(),
+      instrucciones: tramo.instrucciones.trim(),
+      salida_patio: rfc(tramo.salida_patio),
+      cita_carga: rfc(tramo.cita_carga),
+      salida_carga: rfc(tramo.salida_carga),
+      descarga_programada: rfc(tramo.descarga),
+      regreso_origen_programado:
+        tramo.requiere_regreso_origen &&
+        (tramo.regreso_origen.fecha.trim() !== "" || tramo.regreso_origen.hora.trim() !== "")
+          ? rfc(tramo.regreso_origen)
+          : null,
+    };
     const cambiosDelTramo: Record<string, unknown> = { id: guardado.id };
     for (const campo of CAMPOS_DE_TEXTO) {
       const valor = payload[campo];

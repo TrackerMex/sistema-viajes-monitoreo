@@ -128,6 +128,18 @@ describe("R62: cuerpo de corrección solo con lo que cambió", () => {
     expect(cuerpoCorregir(datos, original)).toMatchObject({ folio: "TN-NUEVO" });
   });
 
+  it("N1/R62: un tramo sin cambios con un horario faltante no lanza ni entra en el cuerpo", () => {
+    const original = viaje();
+    original.tramos = [{ ...original.tramos![0]!, cita_carga: null, estado: "completado" }];
+    const datos = datosDesdeViaje(original, { folio: original.folio });
+    expect(() => cuerpoCorregir(datos, original)).not.toThrow();
+    expect(cuerpoCorregir(datos, original)).toEqual({});
+    datos.tramos[0]!.ruta = "Ruta nueva";
+    expect(cuerpoCorregir(datos, original)).toEqual({
+      tramos: [{ id: 1001, ruta: "Ruta nueva" }],
+    });
+  });
+
   it("R62: un tramo nuevo vacío no entra en la corrección", () => {
     const original = viaje();
     const datos: DatosDeProgramacion = {

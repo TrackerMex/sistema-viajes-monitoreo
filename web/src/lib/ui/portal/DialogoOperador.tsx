@@ -1,7 +1,7 @@
 // migracion-portal-cliente (15, parte D, R66): alta y cambio de un operador
 // del catálogo. Al editar manda solo los campos que cambiaron frente a la
 // fila que se abrió; el 409 `operador_repetido` va bajo «Nombre».
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ResultadoOperacionPortal } from "../../api/portal";
 import { Campo } from "../Campo";
@@ -10,6 +10,13 @@ import type { components } from "../../api/tipos";
 
 type OperadorCatalogo = components["schemas"]["Operador"];
 import { campoDelMensaje, textoParaEnviar } from "./validacion";
+
+function camposDe(fila: OperadorCatalogo): Record<string, unknown> {
+  return {
+    nombre: fila.nombre.trim(),
+    telefonos: textoParaEnviar(fila.telefonos ?? ""),
+  };
+}
 
 export interface PropsDeDialogoOperador {
   operacion: ResultadoOperacionPortal;
@@ -28,6 +35,27 @@ export function DialogoOperador({
   const [nombre, setNombre] = useState(operador?.nombre ?? "");
   const [telefonos, setTelefonos] = useState(operador?.telefonos ?? "");
   const bloqueado = operacion.reintentoPendiente;
+  const [base, setBase] = useState(operador);
+  const enviadoRef = useRef<Record<string, unknown> | null>(null);
+  const bloqueadoPrevio = useRef(bloqueado);
+  useEffect(() => {
+    const fueBloqueado = bloqueadoPrevio.current;
+    bloqueadoPrevio.current = bloqueado;
+    if (!fueBloqueado || bloqueado || !base) return;
+    if (!operador) {
+      operacion.forzarConflicto();
+      return;
+    }
+    if (operador.id !== base.id || operador.version === base.version) return;
+    const esperado: Record<string, unknown> = {
+      ...camposDe(base),
+      ...enviadoRef.current,
+    };
+    const actual = camposDe(operador);
+    const yaLlego = Object.keys(esperado).every((clave) => actual[clave] === esperado[clave]);
+    if (yaLlego) setBase(operador);
+    else operacion.forzarConflicto();
+  }, [bloqueado, operador, base, operacion]);
   const [errorNombre, setErrorNombre] = useState<string | undefined>();
   const [errorTelefonos, setErrorTelefonos] = useState<string | undefined>();
 
@@ -68,7 +96,7 @@ export function DialogoOperador({
       if (await promesa) alCerrar();
     };
 
-    if (!operador) {
+    if (!base) {
       const cuerpo: components["schemas"]["OperadorNuevo"] = {
         cliente_id: clienteId,
         nombre: nombreNuevo,
@@ -86,18 +114,19 @@ export function DialogoOperador({
       return;
     }
     const cambios: components["schemas"]["CambioDeOperador"] = {};
-    if (nombreNuevo !== (operador.nombre ?? "").trim()) cambios.nombre = nombreNuevo;
-    if (telefonosNuevos !== (operador.telefonos ?? null)) cambios.telefonos = telefonosNuevos;
+    if (nombreNuevo !== (base.nombre ?? "").trim()) cambios.nombre = nombreNuevo;
+    if (telefonosNuevos !== (base.telefonos ?? null)) cambios.telefonos = telefonosNuevos;
     if (!Object.keys(cambios).length) {
       alCerrar();
       return;
     }
+    enviadoRef.current = { ...cambios };
     void cerrar(
       operacion.enviar(
         "PATCH",
-        `/api/v2/operadores/${operador.id}`,
+        `/api/v2/operadores/${base.id}`,
         cambios,
-        operador.version,
+        base.version,
         `Operador ${nombreNuevo} guardado`,
       ),
     );
@@ -105,7 +134,7 @@ export function DialogoOperador({
 
   return (
     <DialogoCatalogo
-      titulo={operador ? `Editar operador ${operador.nombre}` : "Agregar operador"}
+      titulo={base ? `Editar operador ${base.nombre}` : "Agregar operador"}
       operacion={operacion}
       textoBoton={operador ? "Guardar operador" : "Guardar operador"}
       alCerrar={alCerrar}

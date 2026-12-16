@@ -292,7 +292,11 @@ export function PantallaUnidades({ api, rol, clientes }: PropsDePantallaUnidades
         <DialogoUnidad
           operacion={operacion}
           clienteId={idCliente}
-          unidad={dialogo.unidad}
+          unidad={
+            dialogo.unidad
+              ? (unidades.data?.unidades.find((u) => u.id === dialogo.unidad?.id) ?? null)
+              : null
+          }
           operadores={operadores.data?.operadores ?? []}
           operadoresFallaron={operadores.isError}
           alReintentarOperadores={() => void operadores.refetch()}
@@ -303,7 +307,11 @@ export function PantallaUnidades({ api, rol, clientes }: PropsDePantallaUnidades
         <DialogoOperador
           operacion={operacion}
           clienteId={idCliente}
-          operador={dialogo.operador}
+          operador={
+            dialogo.operador
+              ? (operadores.data?.operadores.find((o) => o.id === dialogo.operador?.id) ?? null)
+              : null
+          }
           alCerrar={cerrar}
         />
       ) : null}
@@ -313,12 +321,13 @@ export function PantallaUnidades({ api, rol, clientes }: PropsDePantallaUnidades
           operacion={operacion}
           descripcion={`El operador ${dialogo.operador.nombre} dejará de aparecer en el catálogo. Si está asignado a una unidad activa, la baja se rechazará.`}
           textoBoton="Dar de baja"
-          alConfirmar={() =>
+          fila={operadores.data?.operadores.find((o) => o.id === dialogo.operador.id) ?? null}
+          alConfirmar={(version) =>
             operacion.enviar(
               "DELETE",
               `/api/v2/operadores/${dialogo.operador.id}`,
               null,
-              dialogo.operador.version,
+              version,
               `Operador ${dialogo.operador.nombre} dado de baja`,
             )
           }

@@ -549,6 +549,55 @@ describe("R62: agregar tramo y corregir programación", () => {
       tramos: [{ id: 1002, cita_carga: "2026-12-16T14:30:00-06:00" }],
     });
   });
+
+  it("N1/R62: un tramo terminado sin un horario no revienta el guardado ni se disfraza de falla de conexión", async () => {
+    const { api, llamadas } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH") return { viaje: { id: 201, folio: "TN-48340" } };
+      return undefined;
+    });
+    const viaje = viajePrecargado();
+    viaje.tramos = (viaje.tramos ?? []).map((tramo, indice) =>
+      indice === 0 ? { ...tramo, cita_carga: null } : tramo,
+    );
+    const { alTerminar } = montar(api, { modo: "corregir", viajePrecargado: viaje });
+    expect(await screen.findByText("Terminado o cancelado")).toBeTruthy();
+    const citas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
+    fireEvent.change(citas[1]!, { target: { value: "14:30" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    await waitFor(() => expect(alTerminar).toHaveBeenCalled());
+    expect(llamadas.some((llamada) => llamada.init?.method === "PATCH")).toBe(true);
+    expect(screen.queryByText(/Revisa tu conexión/)).toBeNull();
+  });
+
+  it("N1/R55: borrar un horario en un tramo editable es error junto a su campo, sin PATCH", async () => {
+    const { api, llamadas } = apiFalsa();
+    montar(api, { modo: "corregir", viajePrecargado: viajePrecargado() });
+    expect(await screen.findByText("Terminado o cancelado")).toBeTruthy();
+    const citas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
+    fireEvent.change(citas[1]!, { target: { value: "" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    expect(await screen.findByText(/Escribe la fecha y hora de la cita de carga/)).toBeTruthy();
+    expect(llamadas.some((llamada) => llamada.init?.method === "PATCH")).toBe(false);
+    expect(screen.queryByText(/Revisa tu conexión/)).toBeNull();
+  });
+
+  it("N1/R58: un error de la propia web no se presenta como falla de conexión con «Reintentar»", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH") throw new Error("Falta un horario completo.");
+      return undefined;
+    });
+    montar(api, { modo: "corregir", viajePrecargado: viajePrecargado() });
+    expect(await screen.findByText("Terminado o cancelado")).toBeTruthy();
+    const citas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
+    fireEvent.change(citas[1]!, { target: { value: "14:30" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    expect(await screen.findByText(/No se pudo preparar el envío/)).toBeTruthy();
+    expect(screen.queryByText(/Revisa tu conexión/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
 });
 
 describe("REV 1/3/5: nada sale mientras haya un error visible", () => {

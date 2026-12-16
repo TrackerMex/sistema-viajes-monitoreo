@@ -223,7 +223,11 @@ export function PantallaContactos({ api, rol, clientes }: PropsDePantallaContact
         <DialogoContacto
           operacion={operacion}
           clienteId={idCliente}
-          contacto={dialogo.contacto}
+          contacto={
+            dialogo.contacto
+              ? (contactos.data?.contactos.find((c) => c.id === dialogo.contacto?.id) ?? null)
+              : null
+          }
           alCerrar={cerrar}
         />
       ) : null}
@@ -233,12 +237,13 @@ export function PantallaContactos({ api, rol, clientes }: PropsDePantallaContact
           operacion={operacion}
           descripcion={`El contacto ${dialogo.contacto.nombre} dejará de aparecer en el directorio de monitoreo.`}
           textoBoton="Quitar"
-          alConfirmar={() =>
+          fila={contactos.data?.contactos.find((c) => c.id === dialogo.contacto.id) ?? null}
+          alConfirmar={(version) =>
             operacion.enviar(
               "DELETE",
               `/api/v2/contactos/${dialogo.contacto.id}`,
               null,
-              dialogo.contacto.version,
+              version,
               `Contacto ${dialogo.contacto.nombre} quitado`,
             )
           }
