@@ -5,12 +5,14 @@
 
 mod comun;
 
+use std::time::Duration;
+
 use comun::lectura::{ADMIN, Api, BAJIO, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, NORTE};
 use comun::portal::{
     Envio, clave_nueva, con_id, esperar, eventos, mandar, preparar, rechazo, resumen, version,
 };
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 use tracker_api::casos::catalogos;
 use tracker_api::domain::roles::{Rol, Usuario};
 use tracker_api::error::AppError;
@@ -847,23 +849,36 @@ async fn r4_r5_r6_el_cuerpo_se_rechaza_sin_repetir_lo_recibido(pool: PgPool) {
     assert!(eventos(&pool).await.is_empty());
 }
 
+/// Una conexión fuera del cupo de `pool`, que comparten todas las pruebas del
+/// archivo: quien frena y quien observa no se lo quitan a las peticiones.
+async fn conexion_aparte(pool: &PgPool) -> PgConnection {
+    PgConnection::connect_with(&pool.connect_options())
+        .await
+        .unwrap()
+}
+
 /// Espera a que `cuantas` sesiones de esta base estén detenidas por un bloqueo
 /// y da el tipo de cada uno, en orden.
 async fn esperando(pool: &PgPool, cuantas: usize) -> Vec<String> {
-    for _ in 0..400 {
-        let tipos: Vec<String> = sqlx::query_scalar(
-            "SELECT l.locktype FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid \
-             WHERE NOT l.granted AND a.datname = current_database() ORDER BY 1",
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap();
-        if tipos.len() == cuantas {
-            return tipos;
+    let mut conexion = conexion_aparte(pool).await;
+    let detenidas = async {
+        loop {
+            let tipos: Vec<String> = sqlx::query_scalar(
+                "SELECT l.locktype FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid \
+                 WHERE NOT l.granted AND a.datname = current_database() ORDER BY 1",
+            )
+            .fetch_all(&mut conexion)
+            .await
+            .unwrap();
+            if tipos.len() == cuantas {
+                return tipos;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
-    panic!("no llegaron a esperar {cuantas} sesiones");
+    };
+    tokio::time::timeout(Duration::from_secs(30), detenidas)
+        .await
+        .unwrap_or_else(|_| panic!("no llegaron a esperar {cuantas} sesiones"))
 }
 
 /// Dos escrituras a la vez que dejarían el mismo nombre escrito distinto. La
@@ -875,7 +890,8 @@ async fn intercalar<T>(
     primera: impl Future<Output = T>,
     segunda: impl Future<Output = T>,
 ) -> [T; 2] {
-    let mut freno = pool.begin().await.unwrap();
+    let mut freno = conexion_aparte(pool).await;
+    let mut freno = freno.begin().await.unwrap();
     sqlx::query("LOCK TABLE bitacora_eventos IN SHARE MODE")
         .execute(&mut *freno)
         .await
