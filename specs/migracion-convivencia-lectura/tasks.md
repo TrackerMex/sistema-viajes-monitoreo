@@ -29,166 +29,189 @@ tags: [harness, spec]
 > 10. R10: al final, con la configuración de Playwright de `pantalla-inicio` (si esa feature no está en `done`, R10 es lo único que espera).
 > 11. R28 y los entregables: `docs/despliegue.md` y los demás documentos de [[requirements]]; la prueba real en producción la hace el humano con el implementer después de aprobar la feature en el ensayo.
 
+## Avance local del 16 de diciembre
+
+La [trazabilidad](traceability.md) identifica la prueba y el commit de cada requisito.
+Las casillas reflejan el último resultado local disponible para cada bloque. Las que
+siguen abiertas requieren la comprobación indicada antes de dar por verificada la entrega.
+
+- La ejecución de Rust anterior a la integración de Inicio registró 366 pruebas aprobadas,
+  cinco ignoradas y una excluida. Se excluyó únicamente la comprobación de migraciones de
+  `api/tests/entorno_dev.rs`. Las 30 pruebas de los siete archivos `convivencia_*.rs`
+  pasaron, incluida la de cabeceras de R8.
+- En el volumen sintético, el incremental terminó con código 0 en 11.2 s y un máximo de
+  14 MiB. El ensayo aislado previo a Inicio pasó 30 comprobaciones según el registro
+  de coordinación. La imagen de ese ensayo pesó 72 891 162 bytes. Los ocho casos con
+  dobles de `scripts/prueba-convivencia` pasaron. Zizmor informó cero hallazgos y una
+  supresión.
+- Falta repetir la entrega integrada sin excluir migraciones, verificar los cambios de
+  bloqueo, alertas y permisos, pasar Vitest y Playwright con Inicio, revisar la línea de
+  datos a 390 y 1440 px y repetir la construcción y el ensayo con la misma versión.
+- La prueba real se realiza por separado, con autorización y los datos de DNS, Hostinger,
+  Dokploy, Clerk y Sentry. Se documentarán las verificaciones HTTPS con límite, diez ciclos
+  de refresco, consumo en reposo, CSP con Clerk real, vuelta atrás y reactivación.
+  El ensayo local y los dobles no demuestran estos resultados.
+
 ## R1 — Imagen de varias etapas, sin root ni shell, menos de 100 MB
 
-- [ ] (1) Escribir test que falla para R1
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R1
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R2 — Contexto de construcción por lista blanca, sin secretos en la imagen
 
-- [ ] (1) Escribir test que falla para R2
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R2
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R3 — `tracker-api salud` como chequeo del servidor
 
-- [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R4 — `compose.produccion.yml`: servidor y refresco endurecidos
 
-- [ ] (1) Escribir test que falla para R4
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R4
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R5 — Servir `web/dist`: archivos, `index.html`, 404 y rutas que salen de `WEB_DIR`
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — Compresión brotli y gzip
 
-- [ ] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R6
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R7 — Nonce por respuesta y CSP de `index.html`
 
-- [ ] (1) Escribir test que falla para R7
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R7
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R8 — Cabeceras de seguridad en toda respuesta
 
-- [ ] (1) Escribir test que falla para R8
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R8
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R9 — Sin CORS
 
-- [ ] (1) Escribir test que falla para R9
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R9
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R10 — La web pasa el nonce a Clerk y a Base UI, sin violaciones de CSP (Playwright)
 
-- [ ] (1) Escribir test que falla para R10
+- [x] (1) Escribir test que falla para R10
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R11 — Capacidad de escritura nativa apagada, `tracker_cambiar_fase` y bloqueo de fase
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Guarda común 503 `solo_lectura` con mensaje neutro y relectura en la transacción
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — Comandos heredados con bloqueo de fase: códigos 1, 4 y 5
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R14 — `tracker-api refrescar`: argumentos, entorno y TLS
 
-- [ ] (1) Escribir test que falla para R14
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R14
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R15 — Arranque del refresco: migraciones y cuenta de MariaDB de solo `SELECT`
 
-- [ ] (1) Escribir test que falla para R15
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R15
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R16 — Ciclo: incremental, completo ante 2, Clerk y limpieza
 
-- [ ] (1) Escribir test que falla para R16
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R16
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R17 — Alertas del ciclo, sin datos personales
 
-- [ ] (1) Escribir test que falla para R17
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R17
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R18 — SIGTERM: lo confirmado queda, Clerk no se deshace y se concilia
 
-- [ ] (1) Escribir test que falla para R18
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R18
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R19 — `despachos` y `unidades` por `updated_at`
 
-- [ ] (1) Escribir test que falla para R19
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R19
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R20 — `GET /api/v2/fase`
 
-- [ ] (1) Escribir test que falla para R20
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R20
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R21 — Alertas del servidor: atraso del refresco y errores 500
 
-- [ ] (1) Escribir test que falla para R21
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R21
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R22 — Línea de solo lectura con la hora de los datos
 
-- [ ] (1) Escribir test que falla para R22
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R22
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R23 — Estados de la línea: atrasado, sin copia, cargando, error y contenido largo
 
-- [ ] (1) Escribir test que falla para R23
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R23
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R24 — `useFase()`: una sola consulta, invalidación y 503
 
-- [ ] (1) Escribir test que falla para R24
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R24
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R25 — Rol de la API y `tracker_servicio`: identidad dentro y fuera de sesión
 
-- [ ] (1) Escribir test que falla para R25
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R25
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R26 — `scripts/ensayo-convivencia`
 
-- [ ] (1) Escribir test que falla para R26
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R26
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R27 — `scripts/convivencia-verificar`
 
-- [ ] (1) Escribir test que falla para R27
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R27
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R28 — Volver atrás durante la convivencia
@@ -199,6 +222,6 @@ tags: [harness, spec]
 
 ## R29 — Job `imagen` en el CI
 
-- [ ] (1) Escribir test que falla para R29
-- [ ] (2) Implementación mínima que lo pasa
+- [x] (1) Escribir test que falla para R29
+- [x] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
