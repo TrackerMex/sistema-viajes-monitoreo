@@ -70,3 +70,14 @@ condition = "AND"
 paths = ['''^progress/impl_herramientas-seguridad\.md$''']
 regexTarget = "match"
 regexes = ['''^mysql://usuario:contraseña@host$''']
+
+[[allowlists]]
+description = "Marcadores literales de los dos roles de ejemplo en convivencia (6a467b6)"
+targetRules = ["credencial-en-url-de-base"]
+condition = "AND"
+paths = ['''^\.env\.example$''']
+regexTarget = "match"
+regexes = [
+  '''^postgres://tracker_api:<secreto>@<host-interno>$''',
+  '''^postgres://tracker_owner:<secreto>@<host-interno>$''',
+]
