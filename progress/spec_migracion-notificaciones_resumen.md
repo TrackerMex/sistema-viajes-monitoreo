@@ -27,6 +27,32 @@ status: draft
 4. **¿A dónde lleva el clic en una notificación mientras `pantalla-despacho` no está implementada?** (`R14`)
    - **Recomendación:** marcar como leída y navegar a `/despacho?cliente_id=<id>&desde=<fecha>&hasta=<fecha>`.
 
+## Revisión (cruzada API, 2026-12-16)
+
+Enmiendas técnicas de `progress/revision-cruzada-api.md` (§§2, 3, 5, 7) sobre
+la spec aprobada; `status: approved` y la casilla quedan como están (el leader
+las vuelve a aprobar). No se renumeró ni borró ningún R-id. El negocio (§§4, 8)
+queda como pregunta para el humano.
+
+- **Guarda acotada a planificaciones (R10, lo más importante)**: el 403 de roles
+  cliente vale solo para `/api/v2/notificaciones/planificaciones` y sus marcas;
+  la familia `/api/v2/notificaciones/mensajes` de `mensajes-viaje` (23) funciona
+  con los cuatro roles (23 define su autorización).
+- **Capacidad y `SoloLectura`: dueña 11** (`progress/orden-api.md`; R9, design
+  §1, `main.rs`, `error.rs`): esta feature la reutiliza y es su dependencia;
+  tarea con comprobación de capacidad en cada pasada y referencia verificada
+  tras la carga final.
+- **Migración sin número fijo** («migración de esta feature»; design §5 y
+  Archivos afectados).
+- **Detector**: inicializa o conserva la referencia, operaciones internas
+  acotadas bajo la autorización de servicio de la 11 (R1, R11, design §2/§5).
+- **Campana**: con la pestaña oculta el sondeo solo sigue con permiso de avisos
+  concedido; al migrar a SSE (18, dueña) se quita el sondeo (R16, design §7,
+  Alternativas).
+- **Dejado al humano**: preguntas 1–4 tal como están (destinatarios, canales,
+  qué ve el cliente, destino del clic); la composición de la campana con
+  mensajes la coordina 23.
+
 ## Revisión 1
 
 - **Requisitos actualizados:** 16 (`R1`–`R16`).

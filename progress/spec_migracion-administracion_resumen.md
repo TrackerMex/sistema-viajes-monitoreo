@@ -11,6 +11,26 @@ Feature 14. Borrador en [[../specs/migracion-administracion/requirements|Requisi
 5. **Clerk y correo.** ¿El admin web crea la ficha y el operador invita, vincula y gestiona cambios de correo? **Recomendación:** sí. Habilitar el acceso tras verificar la identidad en la instancia correcta de Clerk y conservar el vínculo al cambiar de correo.
 6. **Bajas.** ¿Las bajas son reversibles y la reactivación restaura los vínculos conservados? **Recomendación:** sí. Revocar el acceso en Tracker de inmediato, completar el baneo en Clerk por operador y proteger al último admin con acceso.
 
+## Revisión (cruzada API, 2026-12-16)
+
+Enmiendas técnicas de `progress/revision-cruzada-api.md` (§§2, 3) sobre la spec
+aprobada; `status` y la casilla quedan como están (el leader las vuelve a
+aprobar). No se renumeró ni borró ningún R-id. El negocio (§§4, 8) queda como
+pregunta para el humano.
+
+- **Capacidad: dueña 11** (`progress/orden-api.md`; R17, design «Identidad,
+  operación y corte» p.5, Archivos): esta feature la reutiliza y es su
+  dependencia (ya no «la primera de las dos que se implemente»).
+- **Auditoría: dueña 13** (R16, design «Auditoría»; 13 define `bitacora_eventos`
+  y su política base; esta feature amplía acciones y políticas mínimas).
+- **Reintentos**: altas con `Idempotency-Key` UUID reutilizando los recibos de
+  la 13; cabeceras por operación (`If-Match` con versión para cambios; 428/412
+  vigentes) en R5, R7, R10 y design «Contrato de la API».
+- **`Toast` (de la 13, dueña)** en design «Pantallas y pruebas»;
+  **migración sin número fijo** («migración de esta feature»).
+- **Dejado al humano**: preguntas 1–6 tal como están (permisos, resumen,
+  altas, asignaciones, Clerk, bajas).
+
 La voz en tuteo usada en los estados de interfaz sigue el supuesto de producto documentado en [[../docs/product|Producto]] §7.
 
 ## Verificación
