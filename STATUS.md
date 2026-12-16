@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 6/24 (`feature_list.json`)
-**Pendientes**: cerrar la lectura de viajes (5), después Inicio (7) y convivencia de lectura (11).
+**Features completadas**: 7/24 (`feature_list.json`)
+**Pendientes**: Inicio (7) en la web y convivencia de lectura (11) en la API.
 **En producción**: no
 
 ---
@@ -43,8 +43,12 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Sistema de diseño (6) aprobado el 2026-12-16. Hay 43 requisitos verificados,
   una muestra en `/muestra.html` durante el desarrollo y capturas en
   `progress/sistema-de-diseno/`. La siguiente pantalla es Inicio (7).
-- Las 18 features restantes tienen spec aprobada, incluida la 18. La 5 está en
-  implementación en su rama. La 11 necesita su contrato de lectura.
+- Lectura de viajes (5) aprobada el 2026-12-16. Siete consultas de lectura,
+  aislamiento por cliente, contrato OpenAPI y cliente web tipado. La paridad
+  cubre 52 casos del PHP. El p95 local del listado fue 35.49 ms y el de
+  detalle 2.99 ms sobre 73 154 viajes sintéticos.
+- Las 17 features restantes tienen spec aprobada. La 7 y la 11 pueden avanzar en
+  ramas separadas. Consultar `progress/history.md` y `progress/orden-api.md`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -66,12 +70,9 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   sintético (73 154 viajes): completo ~22 s, incremental sin cambios ~10.5 s.
 - Línea base del PHP medida (`docs/stack.md` §6.3): listado del día p95 122 ms,
   detalle p95 4 ms; memoria en reposo 24.5 MiB (Bitácora) y 17.7 MiB (Planificador).
-- `./init.sh` completo en verde (256 pruebas de Rust, 41 de Vitest; feature 4).
-- Hay `api/` (Rust, Axum 0.8, SQLx 0.9) con `GET /api/v2/salud`, `web/` (React 19,
-  Vite 8, TanStack) mínima, `db/migrations/0001_base.sql` (esquema de la Bitácora
-  traducido a PostgreSQL + 12 diferencias del Planificador, con paridad probada
-  contra MariaDB) y `compose.dev.yml` con las dos bases. `./init.sh` completo en
-  verde (53 pruebas de Rust, 5 de Vitest).
+- Las dos verificaciones de la integración pasaron con 327 pruebas Rust y
+  197 web. Cinco pruebas optativas quedan excluidas por defecto.
+  El entorno de desarrollo usa las cinco migraciones hasta `0005_lectura_viajes.sql`.
 - Diseño (decisiones del humano del 2026-12-15): se adoptó el **prototipo nuevo** hecho con
   ChatGPT (`docs/referencia/`, con capturas de cada pantalla) por su estructura, con los
   valores de color vigentes; **shadcn/ui** como base de los componentes (skill `shadcn`
@@ -107,6 +108,11 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Lectura de viajes y sistema de diseño integrados en `main`.
+Revisión independiente aprobada en `progress/review_migracion-lectura-viajes.md`.
+Se verificaron las pruebas del listado con seis fallos controlados.
+Siguen Inicio y convivencia. Las escrituras permanecen en PHP hasta el corte.
 
 **2026-12-16** — Relevo de Claude a Codex y cierre de sistema de diseño.
 Se verificaron la navegación por teclado, el menú móvil, el contraste y el
