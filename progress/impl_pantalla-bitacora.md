@@ -34,3 +34,7 @@ La primera revisión pidió cuatro cambios y anotó otros cinco. Se resolvieron 
 - **Historial y límite (N2, N4).** «Atrás» regresa a la página o el filtro anterior. Al llegar a 10 000 páginas, la pantalla pide acotar los filtros.
 
 Detalle en [`informe-correccion-api.md`](pantalla-bitacora/informe-correccion-api.md), [`informe-correccion-web.md`](pantalla-bitacora/informe-correccion-web.md) e [`informe-correccion-web-2.md`](pantalla-bitacora/informe-correccion-web-2.md).
+
+## Verificación de la versión unida
+
+`./init.sh` completo sobre `6850c25`, que ya incluye Administración (14), con un PostgreSQL propio: código de salida 0. Los conteos están en la revisión. La primera corrida falló en `entorno_dev` porque la base compartida de desarrollo no tenía aplicada la `0012`; se aplicó y se repitió.
