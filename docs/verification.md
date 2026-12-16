@@ -129,6 +129,14 @@ bash scripts/grabar-fixtures --verificar      # regraba aparte y compara: 0 si t
 cd api && cargo test --test legacy_grabacion -- --ignored   # R15, R20, R23 y R25
 ```
 
+Ejecuta la grabación de PHP por separado de la suite normal y de Playwright.
+R16 sustituye Docker por un doble y comprueba que el PHP queda inaccesible.
+Si ya hay una grabación escuchando en 8083 y 8084, el doble puede recibir
+una respuesta del PHP real de la prueba. Además, al crear o retirar la red
+de Docker, Chromium puede interrumpir la descarga de módulos locales con
+`ERR_NETWORK_CHANGED`. Espera al cierre de los contenedores de
+`compose.fixtures.yml` antes de repetir esos casos.
+
 Si cambia un PHP de `legacy/` o el escenario,
 `cargo test --test legacy_fotografias` nombra las fotografías con huellas viejas
 (R18). Entonces se regraba, se revisa el diff y, si la respuesta cambió, se

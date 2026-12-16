@@ -17,6 +17,10 @@ Inicio 12:32 CDMX en rama propia. Trabajar primero las protecciones de escritura
 
 13:20 CDMX · Versión funcional 41cfd4c con corrección de cierre aa9ee02. Se comparte la interpretación del GPS entre el formulario y los avisos al cerrar. Pruebas de ambos componentes 30/30, selector desde Incidencias 4/4. Trazabilidad disponible para los 44 requisitos. En curso la segunda comprobación del implementer y revisión independiente.
 
+13:25 CDMX · El recorrido adicional de LB-0701 pasó con 11 eventos. Corregido el conteo de tramos importados y acotada la excepción de Gitleaks a la huella exacta del PHP. El escaneo de ocho commits, controles negativos, tipos y formato pasaron. Las 208 pruebas de navegador pasaron y se repitieron las 52 afectadas por la presentación. Tras el aviso de formato en .gitleaks.toml, se programó otra ejecución integral en cuanto la revisión libere la base de pruebas.
+
+13:30 CDMX · Revisor independiente aprobó la 13 local, 486 Rust y 581 Vitest. Cinco de las seis pruebas opcionales se ejecutaron por separado y pasaron, incluidas las cuatro grabaciones PHP. Clerk real permanece aplazado. Se vuelve a verificar la suite ordinaria con los puertos de las grabaciones libres y Chromium con la red estable.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

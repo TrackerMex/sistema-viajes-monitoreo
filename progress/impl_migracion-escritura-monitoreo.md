@@ -19,6 +19,7 @@ despachos y un administrador puede revisarlos y aplicarlos.
 | Monitorista | En LB-0202 guardar nota y los seis conceptos GPS, recargar y confirmar que «No aplica» se conserva. Crear una incidencia, pasarla a seguimiento y resolverla. |
 | Editor y administrador | En LB-0701 proponer otro destino, aplicar la solicitud y comprobar el destino en el detalle. |
 | Monitorista | Enviar LB-0701 a la papelera y restaurarlo. Verificar el tramo y los horarios. |
+| Monitorista | Iniciar LB-0701, devolverlo a pendiente, completar, reabrir con motivo y devolverlo a pendiente. La recarga confirmó el viaje planificado con el tramo pendiente y 11 eventos nuevos. |
 | Lector | Comprobar que la consulta del cliente excluye controles, historial y datos internos de monitoreo. |
 
 El servicio de 5175 solo activa la escritura de su copia sintética. Las
@@ -56,6 +57,22 @@ observados queda registrada aquí y en las pruebas de regresión.
   contenido sensible en las tres fotografías que lo incluyen. Solo se permite
   esa huella en las tres rutas. Los tres controles negativos cambiaron
   la ruta, el hash o el nombre de la propiedad y siguieron detectándose.
+
+## Verificaciones adicionales
+
+Pasaron las 208 pruebas Playwright y se repitieron los 20 casos de detalle y
+cola y los 32 de listas al ajustar el conteo y las capturas. También pasaron
+las 20 pruebas de Node de la identidad local y el grabador de fotografías,
+la comprobación de tipos TypeScript y el escaneo de los ocho commits de
+la rama hasta `ba7e5e1`. La ejecución completa usa la base sintética
+`tracker_dev_13c` en el servidor de desarrollo.
+
+Fuera de la ejecución normal pasaron la prueba de nonce con el HTML de Vite
+y las cuatro de `legacy_grabacion` contra `compose.fixtures.yml`. Estas últimas
+incluyen la regrabación de todo el inventario y la detección de una captura
+alterada. La prueba de acceso a Clerk real se reservó para el lanzamiento.
+La [guía de verificación](../docs/verification.md#paridad-con-php) indica por
+qué hay que separar la grabación de las comprobaciones de puertos y red.
 
 ## Revisión visual
 
