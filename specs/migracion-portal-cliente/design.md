@@ -9,6 +9,17 @@ tags: [harness, spec]
 > Decisiones técnicas para cumplir [[requirements]]. Las de negocio están en
 > «Preguntas para el humano» de [[requirements]]; aquí solo se decide lo técnico,
 > con su alternativa descartada al final.
+>
+> **Dueños de las piezas compartidas** ([[../../progress/orden-api|orden de la API]],
+> decisión del leader del 2026-12-16; la API se implementa 5 → 11 → 13 → 14 → 12 → 15
+> → 16 → …): esta feature **usa** sin crear la capacidad de escritura, su guarda,
+> `AppError::SoloLectura` y `GET /api/v2/refresco` de la 11, y `UsuarioEditor`,
+> `bitacora_eventos` con `db/eventos.rs`, los recibos (`db/recibos.rs`), la versión
+> del viaje, `domain/horarios.rs`, `db/programacion.rs`, el resolvedor de despacho de
+> escritura y la grabación de escrituras de la 13. **Es dueña** de las funciones
+> `tracker_prog_*` del editor y de `GET /api/v2/unidades` con `version` y
+> `operador_id` (más las versiones de operadores y contactos). Si a una pieza ajena
+> le falta algo, se le pide a su dueño; no se crea aquí.
 
 ## Rutas
 
@@ -33,39 +44,51 @@ Prefijo `/api/v2`. `B` es `legacy/bitacora/src/`, `P` es `legacy/planificador/sr
 | `POST /contactos`, `PATCH /contactos/{id}` | P `planificador.php?action=write#tipo=directorio_monitoreo` | R39 |
 | `DELETE /contactos/{id}` | P `planificador.php?action=delete_contact` | R40 |
 | `GET /numeros-emergencia` | B `contactos/obtener_numeros_emergencia.php` | R41 |
-| `GET /fase` | nueva | R42 |
 | `GET /viajes/{id}` (ampliada) | la de `migracion-lectura-viajes` | R43 |
 
 Retiro propuesto, sin ruta propia (pregunta 11): P `planificador.php` `read` de
-`clientes` y de `logistica`, `write` de `logistica`, y `viajes.php` `duplicar` y
-`actualizar`. Así los 21 endpoints de esta feature en el inventario quedan con
-ruta nueva o con retiro.
+`clientes` (fila 47 de la matriz de `migracion-corte`) y de `logistica` (fila 50),
+`write` de `logistica` (fila 52), y `viajes.php` `duplicar` (fila 69) y
+`actualizar` (fila 71). Cada uno se resuelve por separado en el acta de la 17
+(pregunta 5 de esa spec). Así los 21 endpoints de esta feature en el inventario
+quedan con ruta nueva o con retiro propuesto. La lectura y la escritura de
+`usuarios` del Planificador (filas 48 y 51) no están entre ellos: tampoco son de
+`migracion-administracion`; las decide la 17 en la misma pregunta 5.
+
+El estado de fase para la web no tiene ruta propia: es `GET /api/v2/refresco` de
+la 11 (R42).
 
 ## Decisiones técnicas
 
 ### 1. Fase, guarda y orden de evaluación (R1–R5, R42)
 
-- **Capacidad de escritura nativa:** la misma de `migracion-notificaciones` §1 y
-  `migracion-administracion` (`docs/stack.md` §6.2). Si esta feature se implementa
-  antes que las otras tres que la usan, la introduce: la migración que la guarda
-  apagada, su lectura y `AppError::SoloLectura` (503 `solo_lectura`). Si no, la
-  reutiliza. Se lee de la base al principio de cada petición de escritura, con una
-  consulta corta antes de abrir la transacción de escritura (R2), y se vuelve a
-  leer con `FOR SHARE` dentro de ella para que nada se confirme si cambió en
-  medio. No se guarda en memoria: cambia una sola vez, en el corte, y así la API y
-  el importador nunca ven valores distintos.
-- **`GET /fase` (R42):** sin guarda de grupo, para cualquier rol efectivo; si
-  otra feature ya expuso la capacidad a todos los roles con otra ruta, se usa esa
-  y R42 se cumple con ella.
-- **Guarda nueva `UsuarioEditor`** en `routes/`, junto a las tres de
-  `migracion-auth-roles` (R12 de esa spec), con el mismo cuerpo 403 `sin_permiso`.
+- **Capacidad de escritura nativa (dependencia de la 11, R11–R13 de esa spec):**
+  la migración que la guarda apagada, su lectura, el bloqueo consultivo de fase y
+  `AppError::SoloLectura` (503 `solo_lectura`) son de
+  `migracion-convivencia-lectura`; la enciende `migracion-corte`. Esta feature
+  solo la consulta con el mismo protocolo que la 13: una lectura corta antes de
+  extraer el cuerpo (R2) y, dentro de la transacción, el bloqueo consultivo
+  compartido de transacción de la 11 antes de releerla, mantenido hasta el commit
+  (la conmutación toma el exclusivo). Una falla al leerla cuenta como apagada. No
+  se guarda en memoria y el servicio no recibe `UPDATE` sobre ella.
+- **Fase en la web (R42):** `GET /api/v2/refresco` de la 11 (R20 de esa spec,
+  `{ solo_lectura, ultimo_refresco, atrasado }`), que `MarcoApp` ya consulta cada
+  60 s (R24 de esa spec). La web deja escribir solo con la última respuesta
+  válida en `solo_lectura: false`; sin respuesta o con error la trata como
+  apagada. Un 503 `solo_lectura` de una escritura vuelve a pedir la fase e
+  invalida las consultas del portal, y un cambio de `solo_lectura` las invalida
+  aunque no cambie `ultimo_refresco`, como hace la 13 (§8 de su diseño, «Fase»).
+- **Guarda `UsuarioEditor`:** la agrega la 13 sobre el extractor de la 4 (§1 de
+  su diseño); esta feature la reutiliza con el mismo cuerpo 403 `sin_permiso` de
+  R12 de `migracion-auth-roles`.
 - **Orden en cada ruta de escritura:** `Usuario` (401/403/503 de sesión) →
   `UsuarioEditor` (403) → capacidad (503 `solo_lectura`) → cabeceras
-  `Idempotency-Key` o `If-Match` (400) → cuerpo: primero se busca cualquier campo
+  `Idempotency-Key` e `If-Match` (400) → cuerpo: primero se busca cualquier campo
   reservado (R4, 403) en la raíz y en cada tramo, después se deserializa al DTO
-  con `deny_unknown_fields` y se aplican formatos y límites (R5, 400) → caso de
-  uso en la transacción de usuario. Las claves repetidas en el JSON se rechazan
-  con un deserializador propio (serde_json se queda con la última sin avisar).
+  con `deny_unknown_fields` y se aplican formatos y límites (R5, 400) → recibo
+  (R8) → caso de uso en la transacción de usuario. Las claves repetidas en el
+  JSON se rechazan con un deserializador propio (serde_json se queda con la última
+  sin avisar).
 
 ### 2. Contrato de escritura (R5, R8, R9, R11, R25, R35, R39)
 
@@ -99,8 +122,8 @@ ruta nueva o con retiro.
   | `correos` de un contacto | 0–10, cada uno de hasta 254 caracteres, con una sola `@`, sin espacios y con un punto en el dominio |
   | `q`, `limite` | 0–100 caracteres; 1–10 |
 
-- **Respuestas:** `{ "viaje": … }` con la forma de `GET /viajes/{id}` más
-  `version` y `dia_captura` (R43); `{ "operador": … }`, `{ "unidad": … }` y
+- **Respuestas:** `{ "viaje": … }` con la forma de `GET /viajes/{id}`, con la
+  `version` de la 13 y `dia_captura` (R43); `{ "operador": … }`, `{ "unidad": … }` y
   `{ "contacto": … }` con los campos de su lista (R31, R36, R38). Las bajas y
   `ocultar` responden 204 sin cuerpo.
 - **Errores nuevos** (todos con `{ "error": { "code", "message" } }`):
@@ -109,104 +132,153 @@ ruta nueva o con retiro.
   | --- | --- | --- |
   | `empalme` | 409 | R17, R18, R37 |
   | `folio_repetido` | 409 | R19, R20 |
-  | `estado_no_permite` | 409 | R24 |
+  | `estado_no_permite` | 409 | R24, R26 |
+  | `sin_despacho` | 409 | R26, R27 |
   | `fuera_de_ventana` | 409 | R26 |
   | `operador_repetido` | 409 | R32, R33 |
   | `operador_asignado` | 409 | R34 |
+  | `operador_requerido` | 409 | R37 |
   | `unidad_repetida` | 409 | R35, R37 |
-  | `conflicto` | 409 | R8, R9 (el mismo de `migracion-escritura-monitoreo` R7) |
-  | `solo_lectura` | 503 | R2 |
+  | `conflicto` | 409 | R8, R9 (el de la 13, R7 de esa spec) |
+  | `solo_lectura` | 503 | R2 (el de la 11, R12 de esa spec) |
 
-- **Idempotencia (R8):** la tabla de recibos de `migracion-escritura-monitoreo`
-  §5 (la crea la primera de las dos que se implemente): por usuario y clave, la
-  huella SHA-256 de método, ruta y cuerpo normalizado, el estado y el cuerpo de la
-  respuesta. Se guarda solo al confirmar, en la misma transacción, con RLS por
-  actor. Un reintento con la misma clave se resuelve antes de validar el
-  contenido contra la base, pero después de R1 y R2 (los permisos se vuelven a
-  comprobar).
-- **Versión (R9, R36, R43):** texto opaco derivado de `updated_at` (que el
-  trigger `tocar_updated_at()` ya mueve en cada `UPDATE` de estas tablas). Para un
-  viaje, el mayor `updated_at` entre el viaje, sus tramos y sus despachos: si
-  monitoreo registra un real mientras el cliente corrige, el cliente recibe 409 y
-  vuelve a cargar. Si `migracion-escritura-monitoreo` se implementa antes con otra
-  forma de versión, se usa la suya en los mismos recursos.
+- **Idempotencia (R8), con los recibos de la 13 (`db/recibos.rs`, §5 de su
+  diseño):** todas las rutas de escritura exigen `Idempotency-Key`; las que actúan
+  sobre un recurso o un padre existente (`PATCH` y `DELETE` de viaje, unidad,
+  operador y contacto, y `POST /viajes/{id}/tramos`) exigen además `If-Match`.
+  Recibo único por actor y clave; huella SHA-256 de método, ruta con ids, versión
+  de `If-Match` si la hay y cuerpo normalizado. Tras R1 y R2 se serializa por actor
+  y clave; con una confirmación previa de la misma huella se vuelve a autorizar
+  (R1–R3 con los permisos vigentes) y se devuelve el estado y el resultado
+  originales **antes** de comprobar la versión, aunque el recurso haya cambiado
+  después; otra huella da 409 `conflicto`. El recibo guarda solo el estado y los
+  ids (referencia inmutable): el cuerpo de la repetición se vuelve a leer con la
+  autorización vigente, sin copias de teléfonos, correos ni instrucciones. Recibo,
+  cambios y eventos se confirman juntos, con RLS por actor. Esta feature solo
+  documenta sus operaciones en `docs/api-v2.md`.
+- **Versiones (R9, R36, R38, R43):**
+  - **Viaje:** la `version` de la 13 en `GET /viajes/{id}` (§5 de su diseño:
+    derivada del agregado con tramos, despachos vinculados, marcas de papelera,
+    estado y último evento pertinente; sin reloj ni indicadores calculados). Las
+    respuestas de R11, R23 y R25 la devuelven ya recalculada.
+  - **Unidad, operador y contacto (de esta feature):** con la misma convención que
+    la 13 (texto opaco, calculado bajo bloqueo con el mismo criterio para leer y
+    escribir), derivada del estado persistido de la fila en orden estable. La de
+    la unidad incluye `operador_id` y el nombre de su operador, así que cambia al
+    reasignarlo o al renombrarlo (R18, R33, R37). La del operador y la del contacto
+    incluyen `activo`, así que una baja la cambia.
 
 ### 3. Reglas de dominio puras (R12–R17, R22, R27, R28)
 
-- `api/src/domain/horarios.rs` (previsto en [[../../docs/architecture|architecture]]):
-  `validar_programacion(tramos, hoy)` devuelve el primer error como
-  `{ campo, regla }`, en este orden: obligatorios (R12), orden dentro del tramo
-  (R13), tramos encadenados (R14), regreso (R15) y fechas pasadas (R16), tramo por
-  tramo; `ocupacion(tramos)`, `se_empalman(a, b)` (`a.inicio < b.fin && b.inicio < a.fin`)
-  y `fechas_del_viaje(tramos)` (R22). Sin `sqlx`, `axum` ni `tokio`.
-- Es el mismo módulo que usan R29 de `migracion-escritura-monitoreo` y R12 de
-  `migracion-importar-informes`: la primera feature que lo implementa lo crea y
-  las demás lo reutilizan.
-- **Casos compartidos con la web:** `api/tests/fixtures/programacion/casos.json`
-  (entrada de tramos con horarios y «hoy», y el error esperado o ninguno). Los
-  leen las pruebas de `domain/horarios.rs` y las de Vitest del esquema Zod de la
-  web (R55), así las dos validaciones no se separan.
+- **Dependencia de la 13 («Contrato de programación», §7 de su diseño):**
+  `api/src/domain/horarios.rs` con el orden dentro y entre tramos, `ocupacion`,
+  `se_empalman` (`a.inicio < b.fin && b.inicio < a.fin`) y `fechas_del_viaje`
+  (R22), y los casos compartidos de Rust y Zod en
+  `api/tests/fixtures/programacion/casos.json`. La 13 los crea con este contrato;
+  esta feature los usa y le aporta casos del alta, del tramo agregado y de la
+  corrección.
+- **Lo que aporta esta feature** (como caso de uso o restricción de alta, no como
+  invariante del dominio, que la 13 separa): el orden de los errores para la
+  pantalla (obligatorios R12, orden dentro del tramo R13, tramos encadenados R14,
+  regreso R15, fechas pasadas R16, tramo por tramo) y la regla de fechas pasadas
+  solo sobre tramos nuevos y horarios que cambian de valor (R16, pregunta 12), de
+  modo que corregir un dato de hoy no invalide un horario de ayer que no cambia.
+- **Viaje que se escribe contra vecinos:** el viaje que se crea o cambia tiene
+  horarios completos en sus tramos nuevos o cambiados (R12, R27); sus tramos
+  heredados sin horarios y los viajes vecinos incompletos usan la estimación por
+  días completos de «Ocupación», marcada como `estimada`, que solo deja pasar lo
+  que no puede empalmarse (pregunta 5, con 13 P9 y 17 P11).
 
-### 4. Empalmes y concurrencia (R10, R17, R18, R28, R37)
+### 4. Empalmes, despachos vinculados y concurrencia (R10, R17, R18, R20, R26–R28, R37, R43)
 
-- **Consulta:** viajes activos con su ocupación calculada en SQL (mínimo de
-  `salida_patio` y máximo de `descarga_programada` y, si se requiere,
-  `regreso_origen_programado`, de sus tramos fuera de la papelera que no están
-  `cancelado`; sin ellos, el día completo de `fecha_inicio` a `fecha_fin` en
-  `America/Mexico_City`, como `rango_ocupacion_desde_tramos`, L411), de la unidad
-  o de unidades con el mismo `operador_id`, sin el viaje excluido. Unidades y
-  operadores son de un solo cliente, así que RLS por cliente no esconde ningún
-  viaje que importe.
-- **Bloqueos:** al abrir la transacción, antes de comprobar,
-  `pg_advisory_xact_lock(hashtextextended('unidad:<id>', 0))` y luego el del
-  operador (`'operador:<id>'`), y para el folio
-  `'folio:<cliente_id>:<folio normalizado>'`, siempre en ese orden. Las mismas
-  llaves las usan `migracion-escritura-monitoreo` (§5, «bloquear primero los
-  recursos de programación») y `migracion-importar-informes`; viven en
-  `db/programacion.rs` para que nadie las escriba distinto. Así dos altas
-  simultáneas no pasan las dos (R10).
-- **Operador de la unidad (R18, R37):** cambiarlo revisa los viajes activos de la
-  unidad contra los del operador nuevo con la misma consulta. El texto
+- **Consulta de ocupación (dependencia de la 13, `db/programacion.rs`):** viajes
+  activos de la unidad o de unidades con el mismo `operador_id`, sin el viaje
+  excluido, con la ocupación del término «Ocupación» (como
+  `rango_ocupacion_desde_tramos`, L411, para lo heredado). Unidades y operadores
+  son de un solo cliente, así que RLS por cliente no esconde ningún viaje que
+  importe. `GET /empalmes` (R28) la usa sin bloquear; cada escritura la repite bajo
+  bloqueo.
+- **Bloqueos (orden común de la 13, §5 de su diseño):** para cada operación se
+  reúnen los recursos anteriores y nuevos y se toman bloqueos consultivos de
+  transacción por económico normalizado con cliente, unidad, operador (el
+  anterior y el nuevo al reasignar) y folio normalizado con cliente, en ese orden
+  y ordenados por clave dentro de cada grupo; después viajes, tramos, despachos,
+  solicitudes e incidencias por id ascendente. Luego se releen relaciones, estado,
+  versión y permisos; si cambió el conjunto (otro operador, otro viaje activo de
+  la unidad), se deshace y se reinicia la adquisición completa. Las claves y la
+  normalización de folio y económico son las de `db/programacion.rs`; esta feature
+  no define otras.
+- **Operador de la unidad (R18, R33, R37):** reasignar revisa todos los viajes
+  activos de la unidad contra los del operador nuevo. Una unidad sin operador solo
+  se acepta si no tiene viajes activos (R37, `operador_requerido`), así que
+  ninguna ocupación nueva queda sin operador identificable. El texto
   `unidades.operador` se copia del catálogo para que `GET /unidades` y Mis viajes
-  muestren el nombre vigente.
+  muestren el nombre vigente. Los viajes heredados de unidades sin operador son
+  excepción heredada de la 17 (R5 y pregunta 11 de esa spec).
+- **Despacho vinculado (R20, R26, R27, R43):** el resolvedor de escritura de la 13
+  (§7 de su diseño, «Identidad»): fecha local de la salida de patio del tramo, unicidad en los
+  dos sentidos y fuera de la papelera; nunca por folio solo. El mismo cálculo da
+  `dia_captura` en la lectura (R43) y decide la corrección directa (R26). Un tramo
+  sin vínculo único o con su despacho en la papelera no se corrige aquí: responde
+  `sin_despacho`.
+- **Matriz de corrección por tramo (R26, R62):** abierto, con despacho vinculado
+  y día de captura hoy → corrección directa (R25); abierto, vinculado y capturado
+  otro día → solicitud de edición de la 13 (`fuera_de_ventana`); cerrado →
+  `estado_no_permite`; sin despacho vinculado, ambiguo o en la papelera →
+  `sin_despacho`. El folio solo se corrige directo si todos los tramos abiertos
+  califican. La API decide con la hora de su reloj al confirmar: si el día cambió
+  con el formulario abierto, responde 409 y la pantalla vuelve a cargar (prueba
+  con el reloj fijado a las 23:59 y a las 00:00).
 
 ### 5. Escritura en la base (R4, R7, R47, R48)
 
-- **Programación (viajes, tramos, despachos y catálogo de rutas):** `tracker_app`
-  no recibe `INSERT` ni `UPDATE` directos en estas tablas, como pide
-  `migracion-escritura-monitoreo` §5. Se escriben con funciones `SECURITY DEFINER`
-  pequeñas, una por operación de fila: `tracker_prog_insertar_viaje`,
-  `tracker_prog_insertar_tramo`, `tracker_prog_actualizar_tramo`,
-  `tracker_prog_actualizar_folio`, `tracker_prog_insertar_despacho`,
-  `tracker_prog_actualizar_despacho`, `tracker_prog_registrar_ruta` y
-  `tracker_prog_ocultar_ruta`. Su dueño es un rol `NOLOGIN` sin `BYPASSRLS` ni
-  propiedad de tablas, con los privilegios de columna justos; `search_path` fijo
-  (`pg_catalog, public`), nombres calificados y `EXECUTE` solo para `tracker_app`.
-  Cada una comprueba `tracker_rol_actual() = 'cliente_editor'`, que el cliente esté
-  en `tracker_clientes_del_usuario()`, que el viaje o tramo no esté en la papelera
-  y su estado, y solo recibe columnas programadas y de ruta: la regla de oro queda
-  en la base aunque la API fallara (R48). `migracion-importar-informes` agregará
-  el camino de `admin`. El orden y los empalmes los valida Rust (§3) antes de
-  llamarlas, dentro de la misma transacción y con los bloqueos de §4.
+- **Programación (viajes, tramos, despachos y catálogo de rutas), de esta
+  feature:** `tracker_app` no recibe `INSERT` ni `UPDATE` directos en estas
+  tablas, como pide la 13 (§5 de su diseño). Se escriben con funciones
+  `SECURITY DEFINER` pequeñas, una por operación de fila, que son de esta feature:
+  `tracker_prog_insertar_viaje`, `tracker_prog_insertar_tramo`,
+  `tracker_prog_actualizar_tramo`, `tracker_prog_actualizar_folio`,
+  `tracker_prog_insertar_despacho`, `tracker_prog_actualizar_despacho`,
+  `tracker_prog_registrar_ruta` y `tracker_prog_ocultar_ruta`. Su dueño es un rol
+  `NOLOGIN` sin `BYPASSRLS` ni propiedad de tablas, con los privilegios de columna
+  justos; `search_path` fijo (`pg_catalog, public`), nombres calificados y
+  `EXECUTE` solo para `tracker_app`. Cada una comprueba
+  `tracker_rol_actual() = 'cliente_editor'`, que el cliente esté en
+  `tracker_clientes_del_usuario()`, que el viaje o tramo no esté en la papelera y
+  su estado, y solo recibe columnas programadas y de ruta: la regla de oro queda
+  en la base aunque la API fallara (R48). Hay tres entradas restringidas y
+  separadas: estas del editor, la de `admin` de la 13 al aplicar una solicitud y
+  la de `admin` de la 16 ligada al lote validado, que reutiliza estas
+  operaciones; ninguna acepta la autorización de otra ni deja suplantar al
+  editor. El orden y los empalmes los valida Rust (§3) antes de llamarlas, dentro
+  de la misma transacción y con los bloqueos de §4.
 - **Catálogos del cliente (unidades, operadores y directorio de monitoreo):** no
   tienen columnas de monitoreo, así que reciben `INSERT` y `UPDATE` por columna
   para `tracker_app` y políticas nuevas de inserción y actualización con
   `USING`/`WITH CHECK (tracker_rol_actual() = 'cliente_editor' AND cliente_id = ANY (tracker_clientes_del_usuario()))`.
   Monitoreo y `cliente_lector` no tienen política de escritura: la base les niega
   el cambio. Sin `DELETE`: las bajas son `activo = false`.
-- **Eventos (R7):** `db/eventos.rs` sobre `bitacora_eventos` de
-  `migracion-escritura-monitoreo` (§5; la crea la primera de las dos). Esta
-  feature amplía la política de inserción para que un `cliente_editor` inserte
-  eventos con él como actor, de sus clientes y con las acciones del portal
-  (`viaje_creado`, `tramo_creado`, `tramo_corregido`, `folio_corregido`,
-  `despacho_creado`, `despacho_corregido`, `unidad_creada`, `unidad_reactivada`,
-  `unidad_cambiada`, `operador_creado`, `operador_cambiado`, `operador_baja`,
-  `contacto_creado`, `contacto_cambiado`, `contacto_baja`, `ruta_oculta`). El
+- **Eventos (R7), dependencia de la 13:** `bitacora_eventos` y su escritor
+  `db/eventos.rs` son de la 13 (§5 de su diseño), con sus columnas (`operacion_id`,
+  `instante`, `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`,
+  `cliente_id`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo`
+  y `regla_proponente`). La migración de esta feature solo habilita, para el
+  origen sesión de un `cliente_editor` como actor y de sus clientes, las acciones
+  del portal: `viaje_creado`, `tramo_creado`, `tramo_corregido`,
+  `folio_corregido`, `despacho_creado`, `despacho_corregido`, `unidad_creada`,
+  `unidad_reactivada`, `unidad_cambiada`, `operador_creado`, `operador_cambiado`,
+  `operador_baja`, `contacto_creado`, `contacto_cambiado`, `contacto_baja`,
+  `ruta_agregada`, `ruta_cambiada` y `ruta_oculta`. Sin eventos de recibos ni de
+  versiones; teléfonos y correos se anotan como cambiados, sin su valor. El
   cliente no lee eventos.
-- **Migración:** una sola, con el siguiente número libre al integrar (`0005` ya
-  lo toma `migracion-lectura-viajes`). Las pruebas de permisos y políticas de
-  `migracion-auth-roles` (R14–R17 de esa spec) se actualizan con cada permiso
-  nuevo y su motivo.
+- **Migración de esta feature:** una sola, con funciones, permisos, políticas e
+  índices. Las pruebas de permisos y políticas de `migracion-auth-roles` (R14–R17
+  de esa spec) se actualizan con cada permiso nuevo y su motivo.
+- **R48 por rol:** la prueba entra con SQL directo en la transacción de usuario
+  de cada rol y comprueba que cada uno falla fuera de su camino: `monitorista` y
+  `admin` reciben `42501` al llamar a `tracker_prog_*`; `cliente_lector`, `42501`
+  o cero filas en todo; el `cliente_editor` no puede usar la entrada de `admin` de
+  la 13 ni la de la 16, ni escribir columnas reservadas o filas de otro cliente.
 
 ### 6. Despachos, catálogo y fechas (R20–R22, R25, R29, R30)
 
@@ -217,11 +289,18 @@ ruta nueva o con retiro.
   usaba el upsert del PHP) y `created_by` es el usuario. Al corregir, se ponen
   `planificador_editado_at`, `planificador_editado_por_usuario_id` y
   `planificador_campos_editados` (la lista de campos, como el PHP); si cambia la
-  fecha de la salida de patio, cambia `fecha_programada` con la revisión de R20.
+  fecha de la salida de patio, cambia `fecha_programada` con la revisión de R20 y
+  se vuelve a resolver el vínculo (R27).
 - **Catálogo:** la etiqueta es «<origen> → <destino>» recortada a 100 caracteres,
   como el PHP; si otra firma del cliente ya la tiene (es `UNIQUE` por cliente), se
   le agrega « · <lugar de carga>» y después « (2)», « (3)»…, siempre dentro de
   100 caracteres. El PHP pisaba la otra ruta con su `ON DUPLICATE KEY`.
+- **Uso de una ruta (R21):** al guardar un tramo solo se registra la firma: se
+  agrega con `veces_usada` 0, se completan los campos vacíos de una activa, y una
+  oculta sigue oculta (el PHP la reactivaba: diferencia de R46). Cada alta o
+  cambio de una fila del catálogo deja su evento (`ruta_agregada`,
+  `ruta_cambiada`). La suma de `veces_usada` no la hace esta feature (ver «Para
+  las features siguientes»).
 - **Rutas frecuentes (R29):** la misma consulta de
   `handle_buscar_rutas_historial` (catálogo más tramos agregados por firma) con
   sus prioridades, sin tramos en la papelera. `q` se busca como texto (sin
@@ -245,8 +324,12 @@ ruta nueva o con retiro.
   («Alta», «Normal»), y la pantalla muestra el valor guardado aunque no sea una
   de las opciones.
 - `GET /numeros-emergencia`: lectura de `numeros_emergencia_estado` con el orden
-  del PHP; la puede pedir cualquier rol.
-- `dia_captura` (R43) usa el mismo despacho de R12 de `migracion-lectura-viajes`.
+  del PHP, con la guarda de monitoreo de `migracion-auth-roles` (pregunta 9).
+- `dia_captura` (R43) usa el resolvedor de escritura de la 13 (§4), no el de
+  lectura de R12 de `migracion-lectura-viajes`, para que la pantalla y la API
+  decidan igual la corrección directa.
+- `GET /empalmes` devuelve `estimada` para que la pantalla diga que la ocupación
+  de un viaje heredado se tomó por días completos (R56).
 
 ### 8. Paridad (R44–R46)
 
@@ -254,22 +337,27 @@ ruta nueva o con retiro.
   traduce parámetros que cambiaron de forma: en `verificar_conflictos`,
   `fecha_inicio` y `fecha_fin` sin hora pasan a `inicio` (00:00) y `fin` (23:59:59)
   en `America/Mexico_City`, y `inicio_ocupacion`/`fin_ocupacion` a `inicio`/`fin`.
-- **Escrituras:** casos nuevos en `casos.json` con un tipo de escritura que
-  restaura la base antes de cada caso y guarda, además de la respuesta, las filas
-  que cambiaron en las siete tablas de R45, con ids y horas normalizados. Es la
-  extensión de `scripts/grabar-fixtures.mjs` que propone
-  `migracion-escritura-monitoreo` (§2); la hace la primera de las dos. El PHP de
-  las fotografías tiene el reloj de su sistema, no el de la fecha ancla, y `crear`
-  rechaza fechas pasadas: los casos de escritura usan fechas de 2030, y la prueba
-  de Rust fija el reloj de la API en la fecha ancla.
+- **Escrituras:** la grabación de escrituras es de la 13 (§9 de su diseño; extensión de
+  `scripts/grabar-fixtures` que restaura la base antes de cada caso y guarda,
+  además de la respuesta, las filas que cambiaron con ids y horas normalizados).
+  Esta feature solo le agrega sus casos a `casos.json` sobre las siete tablas de
+  R45. El PHP de las fotografías tiene el reloj de su sistema, no el de la fecha
+  ancla, y `crear` rechaza fechas pasadas: los casos de escritura usan fechas de
+  2030, y la prueba de Rust fija el reloj de la API en la fecha ancla.
+- **Límites:** casos con 20 tramos (se acepta) y 21 (400) al crear y al agregar.
+- **Concurrencia (R10):** alta del portal contra confirmación de Excel de la 16
+  sobre la misma unidad, reasignación de operador contra reapertura de la 13, y
+  alta contra restauración de la papelera de la 13; en cada par solo confirma el
+  que no se empalma.
 
 ### 9. Huecos de API
 
 | Hueco | Lo cubre |
 | --- | --- |
 | `GET /unidades` no trae `operador_id` ni versión | esta feature (R36) |
-| `GET /viajes/{id}` no trae versión ni día de captura | esta feature (R43) |
-| La web no puede saber si la escritura está encendida | esta feature (R42), salvo que otra lo exponga antes |
+| `GET /viajes/{id}` no trae versión | la 13 (§3 de su diseño, «Fase y versión de escritura») |
+| `GET /viajes/{id}` no trae día de captura | esta feature (R43), con el resolvedor de la 13 |
+| La web no puede saber si la escritura está encendida | la 11 (`GET /api/v2/refresco`, R20 de esa spec); esta feature lo usa (R42) |
 | Catálogo de operadores, rutas frecuentes, directorio y números de emergencia | esta feature (R29, R31, R38, R41) |
 | Pantalla de monitoreo con contactos y números de emergencia | la feature que haga ese diálogo (en el PHP, el modal de contactos de emergencia de Bitácora) |
 | Solicitudes de edición fuera del día de captura | `migracion-escritura-monitoreo` (R25–R27) |
@@ -282,24 +370,22 @@ ruta nueva o con retiro.
   `web/src/routes/_cliente/-planificar/` (TanStack Router no hace rutas de las
   carpetas con `-`). `/planificar` comprueba el rol en `beforeLoad` y muestra el
   estado sin permiso de R50.
-- **Formularios:** TanStack Form + Zod (`sistema-de-diseno`, «Fuera de alcance»:
-  llegan con el primer formulario). Si esta feature es la primera, agrega
-  `@tanstack/react-form` y `zod` con `pnpm add` y versión exacta, y los anota en
-  `docs/stack.md` §5. El esquema de programación vive en
-  `web/src/lib/dominio/programacion.ts` y se prueba con los casos compartidos (§3).
+- **Formularios:** TanStack Form y Zod los incorpora la 13 (con su versión en
+  `docs/stack.md` §5); esta feature los usa. El esquema de programación vive en
+  `web/src/lib/dominio/programacion.ts` y se prueba con los casos compartidos de
+  la 13 (§3).
 - **Horas:** la pantalla captura fecha y hora por separado (`Campo` fecha y hora) y
   arma el RFC 3339 con el desplazamiento de `America/Mexico_City` de esa fecha,
   calculado con `Intl.DateTimeFormat` (`timeZoneName: "longOffset"`), en
   `web/src/lib/dominio/fechas.ts`. Sin dependencias nuevas de fechas.
-- **Componentes:** solo los de `web/src/lib/ui/` (nunca shadcn directo): `Campo`,
-  `Boton`, `EnlaceBoton`, `Tarjeta` (hoja para el formulario, acento para el
-  resumen), `Aviso`, `EncabezadoPagina`, `ChipEstado`, y los que traen otras
-  features: `Tabla`, `Vacio` y `Esqueleto` (`pantalla-despacho`, `pantalla-inicio`),
-  `Dialogo` y `Toast` (`motor-reglas` y `enlace-publico-seguimiento`) y `Casilla`.
-  El que todavía no exista lo agrega esta feature en `lib/ui` sobre su base de
-  shadcn, con los tokens y en la muestra, como pide `sistema-de-diseno`; también
-  `CampoTextoLargo` (`textarea`), que `docs/DISENO.md` deja «para el primer
-  formulario que lo pida».
+- **Componentes** (solo de `web/src/lib/ui/`, nunca shadcn directo, con el
+  dueño de [[../../progress/pantallas-componentes|reparto web]]): `Campo`, `Boton`,
+  `EnlaceBoton`, `Tarjeta` (hoja para el formulario, acento para el resumen),
+  `Aviso`, `EncabezadoPagina`, `ChipEstado` y el marco de `sistema-de-diseno` (6);
+  `Dialogo`, `Vacio` y `Esqueleto` de `pantalla-inicio` (7); `Tabla` de
+  `pantalla-despacho` (8); `Toast`, `Casilla` y `Campo` multilínea de la 13. Esta
+  feature no crea componentes base; si le falta una variante, se la pide a su
+  dueño.
 - **Compuestos de Planificar** (en `-planificar/`): `FormularioViaje`,
   `DatosGenerales`, `TarjetaTramo`, `BuscadorRutaFrecuente` (búsqueda con lista de
   resultados, no `select`, porque busca en el servidor y cada resultado tiene
@@ -308,6 +394,10 @@ ruta nueva o con retiro.
 - **Destinos del riel:** «Unidades» con `Truck` y «Contactos» con `Contact` de
   Lucide (visual-direction §4 no les fija ícono); «Planificar viaje» con
   `CalendarPlus`.
+- **Fase (R42, R59):** la consulta de `GET /api/v2/refresco` que ya hace
+  `MarcoApp` (11), leída con su misma clave de TanStack Query; sin consulta
+  propia. Los botones deshabilitados llevan el texto neutro de R59; la línea de
+  fase de la 11 en `MarcoApp` es la única que habla de la aplicación anterior.
 - **Datos:** queries de TanStack Query sobre el cliente de openapi-fetch
   (`web/src/lib/api/`); tras una escritura confirmada se invalidan las de viajes,
   unidades, operadores, contactos o rutas que cambió.
@@ -322,8 +412,11 @@ ruta nueva o con retiro.
   Planificador ya no deja escribir al lector ni toma el cliente de la fila (R1,
   R3; falla Alta de `docs/security.md`); ninguna lectura sale sin filtro de cliente
   (R47); los errores no traen texto de la base (R6); un id ajeno da 404 igual que
-  uno inexistente (R3). El `write` de `usuarios` (escalada Grave) no es de esta
-  feature: lo retira `migracion-administracion`.
+  uno inexistente (R3). La lectura y la escritura de `usuarios` del Planificador
+  (filas 48 y 51 de la matriz de la 17; la escritura es la escalada Grave) no son
+  de esta feature ni las retira `migracion-administracion`, que solo da la
+  administración restringida que las sustituye en lo necesario: su retiro se
+  decide por separado en la pregunta 5 de `migracion-corte`.
 - La regla de oro está en tres capas: la API (R4), las funciones de §5 y RLS
   (R47, R48).
 - No se repite ningún valor recibido en un error (R5). Correos y teléfonos de
@@ -346,9 +439,10 @@ Ninguna.
 
 ## Cambios a documentos y pruebas aprobados
 
-- `docs/api-v2.md`, `docs/api-legacy.md`, `docs/security.md`, `docs/conventions.md`,
-  `docs/stack.md` §5, `docs/verification.md` y `db/migrations/README.md`, según
-  «Entregables» de [[requirements]].
+- `docs/api-v2.md`, `docs/api-legacy.md`, `docs/security.md`, `docs/conventions.md`
+  y `db/migrations/README.md`, según «Entregables» de [[requirements]]
+  (`docs/stack.md` §5 y `docs/verification.md` los actualiza la 13 con TanStack
+  Form, Zod y la grabación de escrituras).
 - Pruebas de `migracion-auth-roles` (listas de permisos y políticas) y de
   `migracion-lectura-viajes` (forma de `GET /unidades` y `GET /viajes/{id}`), con su
   motivo en `progress/impl_migracion-portal-cliente.md`.
@@ -357,34 +451,37 @@ Ninguna.
 
 ## Para las features siguientes
 
-- `migracion-escritura-monitoreo` y `migracion-importar-informes` usan
-  `domain/horarios.rs`, las llaves de bloqueo de `db/programacion.rs` y las
-  funciones `tracker_prog_*` (16 agrega el camino de `admin`).
-- `migracion-corte` confirma los retiros de la pregunta 11 y enciende la capacidad.
+- `migracion-importar-informes` reutiliza las funciones `tracker_prog_*` con su
+  propia entrada de `admin` ligada al lote, la identificación de operador activo
+  por cliente y el caso de alta (§5 de su diseño).
+- `veces_usada`: esta feature no la suma. Lo hace una sola actualización en el
+  hecho que acuerden la pregunta 4 de la 13 y la 5 de la 16 (el PHP la suma
+  cuando monitoreo completa el tramo); la 13, dueña del cierre, la coordina en el
+  primer cierre efectivo.
+- `migracion-corte` resuelve uno por uno los retiros de la pregunta 11 (filas 47,
+  50, 52, 69 y 71 de su matriz) y enciende la capacidad; lista los viajes
+  heredados sin operador o con horarios incompletos (R5 de esa spec).
 - La pantalla de monitoreo de contactos usa `GET /contactos` y
   `GET /numeros-emergencia`.
 
 ## Archivos afectados
 
-- **Domain:** `api/src/domain/horarios.rs` (o lo amplía), `api/src/domain/roles.rs`
-  (campos reservados por rol).
+- **Domain:** `api/src/domain/roles.rs` (campos reservados por rol) y las
+  restricciones de alta de §3 (`domain/horarios.rs` es de la 13).
 - **Casos:** `api/src/casos/viajes/{programar,agregar_tramo,corregir_programacion}.rs`,
   `api/src/casos/catalogos/{operadores,unidades,contactos,rutas}.rs`.
-- **DB:** `api/src/db/{programacion,operadores,unidades,contactos,rutas,eventos,recibos,fase}.rs`
-  y `.sqlx/` si cambia; `db/migrations/<n>_portal_cliente.sql` y su sección en
-  `db/migrations/README.md`.
-- **Rutas:** `api/src/routes/{viajes,unidades,operadores,contactos,rutas_frecuentes,empalmes,numeros_emergencia,fase,parametros}.rs`,
-  la guarda `UsuarioEditor`, `api/src/error.rs` (códigos nuevos) y el OpenAPI.
+- **DB:** `api/src/db/{operadores,unidades,contactos,rutas}.rs` y `.sqlx/` si
+  cambia (usa `programacion`, `eventos` y `recibos` de la 13); la migración de
+  esta feature y su sección en `db/migrations/README.md`.
+- **Rutas:** `api/src/routes/{viajes,unidades,operadores,contactos,rutas_frecuentes,empalmes,numeros_emergencia,parametros}.rs`,
+  `api/src/error.rs` (códigos nuevos) y el OpenAPI.
 - **Pruebas API:** `api/tests/portal_cliente_*.rs` (escrituras, aislamiento, RLS,
-  paridad), `api/tests/fixtures/programacion/casos.json`, casos y fotografías
-  nuevas en `api/tests/fixtures/paridad/`, y `scripts/grabar-fixtures.mjs` si falta
-  el tipo de escritura.
+  paridad, concurrencia), casos nuevos en `api/tests/fixtures/programacion/casos.json`
+  y casos y fotografías nuevas en `api/tests/fixtures/paridad/`.
 - **Web:** `web/src/routes/_cliente/{planificar,unidades,contactos}.tsx`,
   `web/src/routes/_cliente/-planificar/`, `web/src/routes/_cliente.tsx` (destinos),
   `web/src/routes/_cliente/mis-viajes.tsx` (botones), `web/src/lib/dominio/{programacion,fechas}.ts`,
-  `web/src/lib/ui/` (los componentes que falten y la muestra),
-  `web/src/lib/api/{openapi.json,tipos.ts}` y `web/package.json` y
-  `pnpm-lock.yaml` si se agregan TanStack Form y Zod.
+  y `web/src/lib/api/{openapi.json,tipos.ts}`.
 - **Docs:** los de «Cambios a documentos».
 
 ## Alternativas descartadas
@@ -408,9 +505,20 @@ Ninguna.
 - **`428`/`412` para versiones (como `migracion-administracion`):** el cliente web
   comparte el manejo de errores con `migracion-escritura-monitoreo`, que usa 409
   `conflicto`; se elige lo mismo para no tener dos formas.
-- **Versión como huella de todos los campos:** igual de correcta, pero `updated_at`
-  ya existe con trigger en todas estas tablas y no hay que mantener la lista de
-  campos.
+- **Versión por el mayor `updated_at` (primera versión de esta spec):** no
+  cambia si se elimina un hijo y no ve cambios de papelera o eventos; se usa la
+  versión del agregado de la 13, y para unidades, operadores y contactos la misma
+  convención.
+- **Una ruta propia `GET /api/v2/fase` (primera versión de esta spec):** duplicaba
+  `GET /api/v2/refresco` de la 11 y podía contradecirlo; la web usa la de la 11.
+- **Crear aquí las piezas compartidas si esta feature llegaba primero:** con el
+  orden de la API fijo, cada pieza tiene un dueño; crearlas en dos lugares
+  produce dos contratos.
+- **Guardar en el recibo el cuerpo completo de la respuesta:** copiaría
+  teléfonos, correos e instrucciones fuera de su tabla; se guarda la referencia y
+  se vuelve a leer con la autorización vigente.
+- **Corregir un tramo cuyo despacho se encuentra solo por folio:** podría tocar
+  el despacho de otro viaje; sin vínculo único no hay corrección directa.
 - **`GET /viajes/empalmes`:** compartiría segmento con `GET /viajes/{id}`; una ruta
   propia evita depender de la prioridad del enrutador.
 - **`select` nativo para «Ruta frecuente» (como la captura):** no busca en el

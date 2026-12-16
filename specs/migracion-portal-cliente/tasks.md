@@ -12,32 +12,32 @@ tags: [harness, spec]
 > **Antes de R1:**
 >
 > - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas en la spec aprobada.
-> - Revisar qué dejaron ya `migracion-notificaciones`, `migracion-administracion` y `migracion-escritura-monitoreo`: la capacidad de escritura nativa, `bitacora_eventos`, la tabla de recibos, `domain/horarios.rs`, la grabación de escrituras en `scripts/grabar-fixtures.mjs`, los componentes (`Tabla`, `Dialogo`, `Toast`, `Casilla`, `Vacio`, `Esqueleto`) y TanStack Form + Zod. Lo que falte lo introduce esta feature como dice [[design]].
+> - Comprobar que están en la rama las piezas de sus dueños ([[../../progress/orden-api|orden de la API]] y [[../../progress/pantallas-componentes|reparto web]]): de la 11, la capacidad de escritura nativa, su guarda, `AppError::SoloLectura` y `GET /api/v2/refresco`; de la 13, `UsuarioEditor`, `bitacora_eventos` con `db/eventos.rs`, los recibos, la `version` del viaje, `domain/horarios.rs` con `api/tests/fixtures/programacion/casos.json`, `db/programacion.rs`, el resolvedor de despacho, la grabación de escrituras, `Toast`, `Casilla`, `Campo` multilínea, TanStack Form y Zod; de la 7, `Dialogo`, `Vacio` y `Esqueleto`; de la 8, `Tabla`. Si falta una, se para y se avisa al leader: esta feature no la crea.
 > - `docker compose -f compose.dev.yml down -v` y volver a levantar las bases cuando llegue la migración de esta feature.
 > - Para R45: grabar los casos de escritura con `bash scripts/grabar-fixtures --solo '<ID>'` (necesita Docker y no corre en el CI).
 >
 > **Orden sugerido:**
 >
-> 1. R48: la migración (funciones `tracker_prog_*`, permisos y políticas de catálogos, eventos, recibos y, si falta, la capacidad), con sus pruebas en rojo primero.
-> 2. R1, R2, R3, R4, R5, R6 y R42: guarda, fase, errores y `GET /api/v2/fase`.
-> 3. R12, R13, R14, R15, R16 y R22: `domain/horarios.rs` con los casos compartidos; después R17 y R28 (empalmes).
+> 1. R48: la migración de esta feature (funciones `tracker_prog_*`, permisos y políticas de catálogos y acciones del portal en `bitacora_eventos`), con sus pruebas en rojo primero.
+> 2. R1, R2, R3, R4, R5 y R6: guarda, fase y errores.
+> 3. R12, R13, R14, R15, R16 y R22: casos nuevos sobre `domain/horarios.rs` de la 13 y las restricciones de alta; después R17 y R28 (empalmes con `db/programacion.rs`).
 > 4. R11, R18, R19, R20, R21, R7, R8, R9 y R10: el alta completa.
 > 5. R23, R24, R25, R26, R27 y R43: agregar tramo y corregir.
 > 6. R29 a R41: rutas frecuentes y catálogos.
 > 7. R47, R44, R45, R46 y R49: aislamiento, paridad y contrato.
-> 8. R50 a R64: pantalla Planificar; R65, R66 y R67: Unidades y Contactos.
+> 8. R42 y R50 a R64: fase en la web y pantalla Planificar; R65, R66 y R67: Unidades y Contactos.
 > 9. Entregables de [[requirements]].
 >
 > Cada prueba aprobada que cambia de expectativa se anota con su motivo en
 > `progress/impl_migracion-portal-cliente.md` (lista de partida en [[design]]).
 
-## R1 — Guarda de edición de cliente: solo `cliente_editor` escribe; los demás roles, 403 `sin_permiso`
+## R1 — Guarda `UsuarioEditor` de la 13: solo `cliente_editor` escribe; los demás roles, 403 `sin_permiso`
 
 - [ ] (1) Escribir test que falla para R1
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R2 — Capacidad de escritura apagada: 503 `solo_lectura` antes de validar; las lecturas siguen
+## R2 — Capacidad de escritura de la 11 apagada: 503 `solo_lectura` antes de validar y relectura con su bloqueo; las lecturas siguen
 
 - [ ] (1) Escribir test que falla para R2
 - [ ] (2) Implementación mínima que lo pasa
@@ -67,25 +67,25 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R7 — Un evento por entidad en `bitacora_eventos`, en la misma transacción
+## R7 — Un evento por entidad en `bitacora_eventos` de la 13, también del catálogo de rutas, en la misma transacción
 
 - [ ] (1) Escribir test que falla para R7
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R8 — `Idempotency-Key`: el reintento igual devuelve lo mismo; con otro contenido, 409 `conflicto`
+## R8 — `Idempotency-Key` en toda escritura con los recibos de la 13: reautoriza y repite antes de la versión; con otra huella, 409 `conflicto`
 
 - [ ] (1) Escribir test que falla para R8
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R9 — `If-Match`: sin versión, 400; con versión vieja, 409 `conflicto`
+## R9 — `If-Match` con la versión del viaje de la 13 o de la fila: sin versión, 400; con versión vieja, 409 `conflicto`
 
 - [ ] (1) Escribir test que falla para R9
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R10 — Dos peticiones simultáneas que se empalman: solo se confirma la primera
+## R10 — Bloqueos de `db/programacion.rs` en el orden de la 13: solo se confirma la primera de dos que se empalman
 
 - [ ] (1) Escribir test que falla para R10
 - [ ] (2) Implementación mínima que lo pasa
@@ -121,7 +121,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R16 — Ningún horario en una fecha anterior a hoy
+## R16 — Ningún horario nuevo o que cambia en una fecha anterior a hoy
 
 - [ ] (1) Escribir test que falla para R16
 - [ ] (2) Implementación mínima que lo pasa
@@ -145,13 +145,13 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R20 — Un despacho por tramo con la fecha de su salida de patio, sin pisar otro
+## R20 — Un despacho por tramo con la fecha de su salida de patio, vinculable por el resolvedor de la 13, sin pisar otro
 
 - [ ] (1) Escribir test que falla para R20
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R21 — La ruta del tramo entra al catálogo como en el PHP
+## R21 — La firma del tramo entra al catálogo sin reactivar rutas ocultas ni sumar usos
 
 - [ ] (1) Escribir test que falla para R21
 - [ ] (2) Implementación mínima que lo pasa
@@ -181,13 +181,13 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R26 — Fuera del día de captura o tramo cerrado: 409 `fuera_de_ventana`
+## R26 — Matriz por tramo: cerrado, sin despacho vinculado u otro día de captura, 409 con su causa
 
 - [ ] (1) Escribir test que falla para R26
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R27 — La corrección valida el viaje resultante y conserva lo real
+## R27 — La corrección valida lo que cambia, vuelve a resolver el despacho y conserva lo real
 
 - [ ] (1) Escribir test que falla para R27
 - [ ] (2) Implementación mínima que lo pasa
@@ -247,7 +247,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R37 — `PATCH /api/v2/unidades/{id}`: económico repetido y empalme al cambiar el operador
+## R37 — `PATCH /api/v2/unidades/{id}`: económico repetido, empalme al cambiar el operador y 409 al quitarlo con viajes activos
 
 - [ ] (1) Escribir test que falla para R37
 - [ ] (2) Implementación mínima que lo pasa
@@ -271,19 +271,19 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R41 — `GET /api/v2/numeros-emergencia`
+## R41 — `GET /api/v2/numeros-emergencia` solo para monitoreo
 
 - [ ] (1) Escribir test que falla para R41
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R42 — `GET /api/v2/fase`
+## R42 — La web usa `solo_lectura` de `GET /api/v2/refresco` de la 11 para dejar escribir
 
 - [ ] (1) Escribir test que falla para R42
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R43 — `GET /api/v2/viajes/{id}` con `version` y `dia_captura`
+## R43 — `GET /api/v2/viajes/{id}` con `dia_captura` del resolvedor de la 13
 
 - [ ] (1) Escribir test que falla para R43
 - [ ] (2) Implementación mínima que lo pasa
@@ -313,7 +313,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R48 — Regla de oro y escritura de cliente impedidas también en la base
+## R48 — Regla de oro, escritura de cliente y entradas de otros roles impedidas también en la base
 
 - [ ] (1) Escribir test que falla para R48
 - [ ] (2) Implementación mínima que lo pasa
@@ -379,7 +379,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R59 — Escritura apagada: aviso y botones deshabilitados
+## R59 — Escritura apagada: botones deshabilitados con el texto neutro de solo lectura
 
 - [ ] (1) Escribir test que falla para R59
 - [ ] (2) Implementación mínima que lo pasa

@@ -13,20 +13,24 @@ tags: [harness, spec]
 >
 > - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas
 >   en la spec aprobada (en especial la 1: conjunto inicial y umbrales).
-> - `migracion-lectura-viajes`, `migracion-escritura-monitoreo` (`Toast` y
->   `Casilla` a reusar; casos a reusar), `sistema-de-diseno`, pantallas 7–10,
->   `migracion-notificaciones` y `enlace-publico-seguimiento` (19: `Interruptor`)
->   implementadas; `mensajes-viaje` (23) implementada antes de probar
->   `avisar_cliente` (pregunta 3).
-> - Migración `NNNN` aplicada en dev (`compose.dev.yml down -v` y levantar si
+> - `migracion-lectura-viajes`, `migracion-escritura-monitoreo` (13: `Toast` y
+>   `Casilla` a reusar; `bitacora_eventos`, recibos y casos a reusar),
+>   `sistema-de-diseno`, pantallas 7–9, `migracion-notificaciones` (12: detector
+>   y panel a migrar), `migracion-administracion` (14: layout y guardas del admin)
+>   y `enlace-publico-seguimiento` (19: `Interruptor`)
+>   implementadas; `mensajes-viaje` (23, su R9 `publicar_aviso_regla`)
+>   implementada antes de probar
+>   `avisar_cliente` (pregunta 3). Capacidad y autorización de servicio: dueña 11
+>   (`progress/orden-api.md`); sus dependencias se declaran arriba.
+> - Migración de esta feature aplicada en dev (`compose.dev.yml down -v` y levantar si
 >   cambia una migración en la rama).
 >
 > **Orden sugerido:**
 >
 > 1. R1–R3, R25–R26: tablas, RLS, reglas y capacidad.
-> 2. R4–R8: job, dedupe, límites, auto-resolución (primero domain puro).
-> 3. R9–R16: alertas, acciones, aprobar/editar/descartar, idempotencia, En riesgo.
-> 4. R17–R19: SSE + hook + migración de la campana.
+> 2. R4–R8: job, dedupe por alcance, límites por comparador, auto-resolución (primero domain puro).
+> 3. R9–R16: alertas, acciones, aprobar/editar/descartar con `Idempotency-Key` e `If-Match`, idempotencia, En riesgo (7–9).
+> 4. R17–R19: SSE con Bearer (sin URL) + hook + migración de la campana (solo planificaciones).
 > 5. R20–R24: panel, diálogo, admin y estados web.
 > 6. Entregables: `docs/api-v2.md` y demás documentos, `impl` con capturas.
 >
@@ -57,13 +61,13 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R5 — Sin alerta activa igual: crea alerta + acción + evento; sin duplicados
+## R5 — Sin alerta activa con el mismo alcance: crea alerta + acción + evento; sin duplicados
 
 - [ ] (1) Escribir test que falla para R5
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R6 — Límite del umbral: igual no dispara, mayor dispara (por regla)
+## R6 — Comparador por regla: debajo no dispara, igual no dispara, encima dispara
 
 - [ ] (1) Escribir test que falla para R6
 - [ ] (2) Implementación mínima que lo pasa
@@ -99,19 +103,19 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R12 — Aprobar: ejecuta escritura reusada + evento con regla, en una transacción
+## R12 — Aprobar con Idempotency-Key: revalida, ejecuta escritura reusada + evento, sin duplicar
 
 - [ ] (1) Escribir test que falla para R12
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R13 — Editar parámetros por tipo: valida, sigue pendiente, evento
+## R13 — Editar parámetros por tipo con If-Match: valida, sigue pendiente, evento
 
 - [ ] (1) Escribir test que falla para R13
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R14 — Descartar con motivo opcional: cierra alerta y registra evento
+## R14 — Descartar con motivo opcional e If-Match: cierra alerta y registra evento
 
 - [ ] (1) Escribir test que falla para R14
 - [ ] (2) Implementación mínima que lo pasa
@@ -129,13 +133,13 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R17 — GET /api/v2/eventos: SSE con sesión, tipos y latido, sin reenvío
+## R17 — GET /api/v2/eventos: SSE con Bearer, sin URL, tipos y latido, sin reenvío
 
 - [ ] (1) Escribir test que falla para R17
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R18 — useEventos invalida queries; campana deja el sondeo
+## R18 — useEventos invalida queries; campana deja el sondeo (solo planificaciones)
 
 - [ ] (1) Escribir test que falla para R18
 - [ ] (2) Implementación mínima que lo pasa

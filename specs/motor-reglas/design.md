@@ -22,15 +22,16 @@ tags: [harness, spec]
 ## Condiciones exactas de las 4 reglas iniciales (pregunta 1)
 
 Todas evalúan con el reloj del motor y el desfase de `America/Mexico_City` donde
-haya fechas. `>` es estricto; `== umbral` no dispara (R6). Severidad y textos en
-español de México, sin jerga (product §7).
+haya fechas. Cada regla fija su comparador: `>` estricto para retrasos y
+conteos, `<` para cercanía de citas (R6); las pruebas cubren debajo, igual y
+encima. Severidad y textos en español de México, sin jerga (product §7).
 
 | Clave | Alcance | Dispara si | Acción (`tipo` + parámetros iniciales) |
 |---|---|---|---|
 | `salida_tarde` | tramos `en_curso` | `salida_carga_real − salida_carga` > U1 (30 min) | `abrir_incidencia` `{tipo: "Salida de carga tardía", severidad: "media", notas: "…+N min…"}` |
 | `retraso_acumulado` | viajes `en_curso` con descarga pendiente | Σ(max(0, real − programado) de hitos con real) > U2 (45 min) | `avisar_cliente` `{mensaje: borrador sin ETA, incluir_detalle: true}` |
 | `citas_empalmadas` | tramos `pendiente`/`en_curso`, mismo `lugar_carga`, mismo día | existe un par con `\|cita_a − cita_b\|` < U3 (30 min), de clientes o viajes distintos | `avisar_cliente` `{mensaje: borrador con las dos citas}` |
-| `monitorista_saturado` | GEO (`operador_monitoreo`) con tramos activos | conteo > U4 (40) | `reasignar_monitorista` `{de: GEO, a: GEO con menos carga (propuesto)}` |
+| `monitorista_saturado` | GEO (`operador_monitoreo`) con tramos activos | conteo > U4 (40) | `reasignar_monitorista` `{de: GEO, a: GEO con menos carga (propuesto), tramo_ids: tramos elegibles}` |
 
 Rangos de validación (R2): U1 5–240, U2 15–480, U3 5–120, U4 5–200 (minutos o
 tramos según la regla). La `activa` de cada regla también se edita. El seed de
@@ -68,10 +69,17 @@ la migración deja las 4 `activa` con estos umbrales.
   encendida; llama a `evaluar_reglas(&pool, ahora)` fuera de `TransaccionDeUsuario`
   (igual que el detector de notificaciones). `SELECT pg_try_advisory_xact_lock`
   con constante propia: sin bloqueo, omite la pasada.
-- **Dedupe (R5, R15):** única parcial en `alertas(regla_id, viaje_id, tramo_id)`
-  donde `activa` + única en `acciones_propuestas(alerta_id)`; aprobar usa
+- **Dedupe (R5, R15):** clave de alcance estable `alcance` (`viaje:<id>`,
+  `tramo:<id>` o `geo:<geo>`, también para tramos nulos); única parcial en
+  `alertas(regla_id, alcance)` donde `activa` + única en
+  `acciones_propuestas(alerta_id)`; aprobar usa
   `UPDATE ... WHERE estado = 'pendiente'` y comprueba filas afectadas (409 si 0).
-  Las pruebas cubren doble pasada, dos réplicas (lock) y doble clic.
+  Las filas cerradas se conservan como registro hasta que la condición
+  desaparece. Las pruebas cubren doble pasada, dos réplicas (lock) y doble clic.
+- **Autorización del job y del detector (R4, R26):** corren fuera de
+  `TransaccionDeUsuario` con operaciones internas acotadas bajo la autorización
+  de servicio de la 11 (dueña de roles); la prueba deniega el mismo DML directo
+  sin sesión.
 - **Reloj (R6):** `AppState.reloj` (trait de `clerk::verificador`, como en
   lectura): `RelojDelSistema` en `main.rs`, fijo en pruebas (fecha ancla
   2026-12-11 12:00 `-06:00` donde aplique).
@@ -88,13 +96,21 @@ motor solo arma sus parámetros y añade la regla:
 | `tipo` | Ejecuta (reusado) | Parámetros editables (R13) |
 |---|---|---|
 | `abrir_incidencia` | `migracion-escritura-monitoreo`: alta `abierta` en el tramo (su R18) | `severidad` (`alta`/`media`/`baja`), `notas` |
-| `reasignar_monitorista` | `migracion-escritura-monitoreo`: cambiar `operador_monitoreo` (su R10, GEO-01…GEO-06) | `a` (GEO destino válido y distinto) |
-| `avisar_cliente` | `mensajes-viaje` (23): publicar aviso en la conversación del viaje | `mensaje` (1–2000), `incluir_detalle` (bool) |
+| `reasignar_monitorista` | `migracion-escritura-monitoreo`: cambiar `operador_monitoreo` (su R10, GEO-01…GEO-06) | `a` (GEO destino válido y distinto), `tramo_ids` (tramos elegibles de la propuesta, activos del GEO `de`) |
+| `avisar_cliente` | `mensajes-viaje` (23 R9 `publicar_aviso_regla`): publicar aviso en la conversación del viaje | `mensaje` (1–2000, solo datos de ese viaje), `incluir_detalle` (bool) |
 | `tarea` | nada en la base (constancia humana); aprobar la marca aceptada | `texto` (1–500) — reservado a reglas futuras |
 
 Todo en una transacción: escritura + acción `aprobada` + alerta resuelta +
-evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
-`pendiente` y el error vuelve tal cual.
+evento con actor y regla (el `avisar_cliente` de `citas_empalmadas` se parte en
+una acción por viaje, cada una solo con sus datos). Aprobar acepta
+`Idempotency-Key` UUID y reutiliza los recibos de la 13 (dueña): repetir el
+mismo UUID devuelve el resultado sin duplicar. Antes de ejecutar se revalidan
+condición, estado, papelera y versión; propuesta caducada → 409 sin efectos. Si
+el caso reusado rechaza (409/400), la acción sigue
+`pendiente` y el error vuelve tal cual. Editar y descartar exigen `If-Match`
+con la `version` de la acción (sube en 1 con cada edición); desactualizada →
+409. La propuesta de `reasignar_monitorista` lista sus tramos elegibles y al
+aprobar se valida que cada uno siga activo y con el GEO `de`.
 
 ### Diálogo, panel y admin (web)
 
@@ -124,12 +140,12 @@ evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
   del viaje en v1, mapa con 20, «Descartar» destructivo); resuelta: «… ·
   registrada en la bitácora».
 - **Admin (R22):** `_monitoreo/admin/reglas.tsx` sobre el layout y las guardas
-  de 14: `Tabla` con regla, condición (texto fijo), umbral (`Campo` numérico +
+  de 14 (dependencia): `Tabla` con regla, condición (texto fijo), umbral (`Campo` numérico +
   unidad), `activa` (`Interruptor`); «Guardar» por fila (PUT), error junto al
   campo, `Toast` «Regla guardada.». Sin venue para crear tipos (fuera de alcance).
 - **En riesgo en pantallas (R16):** `estados.ts` (7) gana entrada opcional
-  `alertasActivas` (0 por omisión; no rompe a 7–10): con > 0 y sin retraso →
-  «En riesgo» (`riesgo`/`TriangleAlert`). Las pantallas piden
+  `alertasActivas` (0 por omisión; no rompe a 7–9): con > 0 y sin retraso →
+  «En riesgo» (`riesgo`/`TriangleAlert`). Las pantallas 7–9 piden
   `alertas/resumen` para sus viajes visibles y lo pasan al mapper; el SSE lo
   mantiene fresco. El KPI «En riesgo» de Inicio navega a
   `/despacho?en_riesgo=true` (filtro nuevo, arriba).
@@ -137,18 +153,23 @@ evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
 ### SSE (R17–R19)
 
 - **`GET /api/v2/eventos`:** `text/event-stream`, `no-store`, latido `: ping`
-  cada 15 s, evento `{"tipo":"alerta"|"accion"|"planificacion","viaje_id":…,
-  ...ids}`. Sesión por `Authorization: Bearer` o `?token=` (verificado igual;
-  el token no se registra en trazas; fila en `docs/security.md`). Sin `Last-Event-ID`:
-  al conectar o reconectar, la web recarga sus queries (el evento solo avisa).
-- **Emisión:** un `broadcast::channel` en `AppState`; casos publican tras
-  confirmar la transacción (alerta creada/resuelta, acción decidida, lote de
-  notificaciones). Capacidad de emisión acotada; receptor lento pierde eventos
-  viejos y recarga (documentado, no es error).
-- **Cliente:** `useEventos(mapaTipo→queryKeys)` con `EventSource` y `?token=`
-  del `obtenerToken`; reconexión con retroceso; 401 cierra la sesión una sola
-  vez. La campana deja el sondeo (sustituye R16 de notificaciones, con motivo en
-  `impl`).
+  cada 15 s, evento `{"tipo":"alerta"|"accion"|"planificacion",...ids}` con
+  invalidación mínima (sin el contenido). Sesión solo en cabecera
+  `Authorization: Bearer`; credenciales en la URL responden 400. Sin
+  `Last-Event-ID`: al conectar o reconectar, la web recarga sus queries (el
+  evento solo avisa). Ante baja de rol (14 R12) el flujo se cierra.
+- **Emisión:** casos publican tras confirmar la transacción (alerta
+  creada/resuelta, acción decidida, lote de notificaciones) con `NOTIFY` de
+  PostgreSQL; cada réplica escucha y emite a sus suscriptores por su
+  `broadcast::channel` en `AppState` (distribuye entre réplicas). Capacidad de
+  emisión acotada; receptor lento pierde eventos viejos y recarga (documentado,
+  no es error).
+- **Cliente:** `useEventos(mapaTipo→queryKeys)` con `fetch` y streaming
+  (`ReadableStream`, no `EventSource`: no admite cabeceras) y
+  `Authorization: Bearer` del `obtenerToken`; reconexión con retroceso y recarga
+  al (re)conectar; 401 cierra la sesión una sola vez. La campana deja el sondeo
+  para planificaciones (sustituye R16 de notificaciones, con motivo en `impl`);
+  los mensajes de 23 mantienen su sondeo.
 
 ### Seguridad: qué dispara y quién aprueba (para `docs/security.md`)
 
@@ -158,7 +179,9 @@ evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
   monitoreo y deja evento con actor y regla; el descarte también queda.
 - Entradas nuevas: `PUT reglas/{clave}` (umbral por rango, solo admin),
   `PATCH acciones/{id}` (parámetros por tipo), `motivo` (≤500), filtros de
-  listado y `viajes=` del resumen (formato de lectura R2), `?token=` del SSE.
+  listado y `viajes=` del resumen (formato de lectura R2),
+  `Idempotency-Key` en aprobar y `If-Match` con `version` en editar/descartar.
+  El SSE no acepta credenciales en URL (400).
   Nada se concatena en SQL; `q` no existe aquí.
 
 ### Supuestos
@@ -166,12 +189,11 @@ evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
 - (supuesto) `gps_timestamp`/`gps_estado` de lectura no bastan para reglas de
   silencio: sin posiciones en vivo el dato es ruidoso; por eso `gps_silencio`
   se difiere a 20 aunque el campo exista.
-- (supuesto) `bitacora_eventos` de 13 acepta eventos del motor con usuario NULL
-  y `regla_id`: el job no tiene sesión. Si 13 (borrador) lo cierra de otra
-  forma, se ajusta este diseño antes de implementar.
+- Eventos del motor: actor de sistema + regla obligatoria (extiende la lista de
+  la 13, dueña de `bitacora_eventos`).
 - (supuesto) `mensajes-viaje` (23, en spec) expone caso o ruta para publicar el
-  aviso con regla; 18 lo reusa sin duplicarlo. Orden recomendado: 23 antes de
-  probar `avisar_cliente`.
+  aviso con regla (su R9 `publicar_aviso_regla`); 18 lo reusa sin duplicarlo.
+  Orden recomendado: 23 antes de probar `avisar_cliente`.
 
 ### Variables de entorno nuevas
 
@@ -181,8 +203,10 @@ Ninguna.
 
 - `docs/conventions.md`: nada nuevo (códigos reusados); el hook SSE en
   `web/src/lib/tiempo-real/`.
-- `docs/security.md`: filas de las rutas nuevas (con `?token=` y «ninguna
-  acción se aplica sola»); sin riesgos nuevos que aceptar.
+- `docs/security.md`: filas de las rutas nuevas (SSE con Bearer por streaming,
+  rechazo de credenciales en URL con 400, revalidación al reconectar y cierre
+  ante baja de rol; «ninguna acción se aplica sola»); sin riesgos nuevos que
+  aceptar.
 - `docs/stack.md` §6.3: nota de medición si el job lo pide (no se prevé).
 - Pruebas: las de notificaciones R16 (sondeo → SSE) y, si comparan parámetros,
   las de listado de lectura (`en_riesgo` nuevo). Cada cambio con su motivo en
@@ -208,13 +232,16 @@ Ninguna.
 - **db:** `api/src/db/{reglas,alertas}.rs`, `api/src/db/mod.rs`, `api/src/db/viajes.rs` (filtro `en_riesgo` aditivo + reuso de visibilidad).
 - **routes:** `api/src/routes/{reglas,alertas,acciones,eventos}.rs`, `api/src/routes/mod.rs` (rutas + canal SSE en `AppState`), `api/src/error.rs` (nada nuevo: códigos reusados), `api/src/routes/viajes.rs` (parámetro `en_riesgo`, anotación utoipa).
 - **resto API:** `api/src/main.rs` (job 60 s + canal), `api/tests/{reglas_evaluacion,reglas_acciones,reglas_aislamiento,reglas_sse}.rs`, `api/tests/comun/reloj.rs` (reloj fijo, si no existe).
-- **migraciones:** `db/migrations/NNNN_motor_reglas.sql` (número al implementar) + `README.md`.
+- **migraciones:** migración de esta feature (`motor_reglas`) + `README.md`
+  (dueñas 13 de `bitacora_eventos` y 11 de capacidad y `SoloLectura`; dependencias).
 - **web:** `web/src/lib/tiempo-real/{useEventos.ts,useEventos.test.ts}` (nuevo),
   `web/src/lib/ui/{PanelReglas,AccionPropuesta,DialogoPropuesta}.tsx` (+ pruebas),
   `web/src/routes/_monitoreo/{inicio,despacho}.tsx` (panel real + columna real),
-  `web/src/routes/_monitoreo/admin/reglas.tsx` (nueva), `web/src/lib/dominio/estados.ts`
-  (parámetro opcional `alertasActivas`), pantallas 7–10 (chip En riesgo + resumen),
-  `web/src/lib/notificaciones/CampanaNotificaciones.tsx` (SSE, sin sondeo),
+  `web/src/routes/_monitoreo/admin/reglas.tsx` (nueva, sobre layout y guardas de
+  14, dependencia), `web/src/lib/dominio/estados.ts`
+  (parámetro opcional `alertasActivas`), pantallas 7–9 (chip En riesgo + resumen),
+  `web/src/lib/notificaciones/CampanaNotificaciones.tsx` (SSE para
+  planificaciones, sin sondeo),
   `web/e2e/motor-reglas.spec.ts` (1440/390 sobre config de 7).
 - **docs:** `docs/api-v2.md`, `docs/security.md`, `docs/conventions.md`,
   `docs/architecture.md`; `AGENTS.md` §9.4 lo edita el leader si hay comando nuevo.
