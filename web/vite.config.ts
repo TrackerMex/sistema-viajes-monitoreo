@@ -24,5 +24,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // Vitest deja vacío todo CSS que no esté aquí, también con `?raw`.
+    // lib/ui/tokens.ts lee tokens.css con `?raw` (sistema-de-diseno, R29).
+    css: { include: [/\/styles\/tokens\.css/] },
   },
 });

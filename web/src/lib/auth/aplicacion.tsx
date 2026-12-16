@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { crearRouter } from "../../router";
 import { crearClienteApi } from "./api";
+import { aparienciaDeClerk } from "./apariencia";
 import type { EstadoDeAuth } from "./estado";
 import { CargandoSesion, FallaDeClerk } from "./pantallas";
 
@@ -17,8 +18,8 @@ type Router = ReturnType<typeof crearRouter>;
 /** Si Clerk no cargó en este tiempo, se avisa (R33). */
 export const LIMITE_DE_CARGA_DE_CLERK = 10_000;
 
-/** `--color-acento` de docs/visual-direction.md. */
-export const COLOR_ACENTO = "#5B41F2";
+/** Los colores de Clerk salen de tokens.css (sistema-de-diseno, R29). */
+const APARIENCIA = aparienciaDeClerk();
 
 export interface PropsDeAplicacion {
   /** `VITE_CLERK_PUBLISHABLE_KEY`. */
@@ -41,7 +42,7 @@ export function Aplicacion({
     <ClerkProvider
       publishableKey={clavePublicable}
       localization={esMX}
-      appearance={{ variables: { colorPrimary: COLOR_ACENTO } }}
+      appearance={APARIENCIA}
       signInUrl="/entrar"
       afterSignOutUrl="/entrar"
       routerPush={(destino) => router.navigate({ href: destino })}

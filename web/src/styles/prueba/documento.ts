@@ -2,10 +2,11 @@
 // que son la fuente de los tokens. Las pruebas de tokens.css las comparan con
 // el archivo, así que la tabla y el código no pueden quedar distintos.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-export const RAIZ = fileURLToPath(new URL("../../../../", import.meta.url));
-export const WEB = fileURLToPath(new URL("../../../", import.meta.url));
+// Sin `new URL(…, import.meta.url)`: en happy-dom, URL es la de happy-dom.
+export const RAIZ = join(import.meta.dirname, "../../../../");
+export const WEB = join(import.meta.dirname, "../../../");
 
 export function leer(rutaDesdeLaRaiz: string): string {
   return readFileSync(RAIZ + rutaDesdeLaRaiz, "utf8");
