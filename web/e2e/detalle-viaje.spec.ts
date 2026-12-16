@@ -1,0 +1,406 @@
+// pantalla-detalle-viaje, R1–R20: detalle de viaje en /viajes/$viajeId?tramo=n
+// en cuatro anchuras (1440, 1024, 768, 390), contraste AA con axe, tabs de
+// tramos, Programado vs. real, Bitácora del viaje, teclado, textos largos,
+// guardas de rol y 404.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+import type { components } from "../src/lib/api/tipos";
+import { hoyEnCdmx, instalarApiSintetica, viajesDeOperacion } from "./api-sintetica";
+
+type Viaje = components["schemas"]["Viaje"];
+type Tramo = components["schemas"]["Tramo"];
+
+test.use({ timezoneId: "UTC" });
+
+const DETALLE_API = /\/api\/v2\/viajes\/\d+$/;
+
+function viajeDeDetalle(conIncidencias = true): Viaje {
+  const hoy = hoyEnCdmx();
+  const base = viajesDeOperacion()[0]!;
+  const tramoBase = base.tramos![0]!;
+
+  const tramo1: Tramo = {
+    ...tramoBase,
+    id: 2001,
+    viaje_id: 123,
+    tramo_numero: 1,
+    estado: "completado",
+    con_retraso: false,
+    origen: "Patio León",
+    lugar_carga: "Planta Silao",
+    destino: "Patio Querétaro",
+    ruta: "Ruta Uno",
+    operador_monitoreo: "GEO-02",
+    instrucciones: "Presentar pase de salida en caseta 2.",
+    salida_patio: `${hoy}T06:00:00-06:00`,
+    salida_patio_real: `${hoy}T05:57:00-06:00`,
+    cita_carga: `${hoy}T07:00:00-06:00`,
+    cita_carga_real: `${hoy}T07:00:00-06:00`,
+    salida_carga: `${hoy}T08:00:00-06:00`,
+    salida_carga_real: `${hoy}T08:10:00-06:00`,
+    descarga_programada: `${hoy}T10:00:00-06:00`,
+    descarga_real: `${hoy}T10:05:00-06:00`,
+    incidencias: conIncidencias
+      ? [
+          {
+            id: 501,
+            tramo_id: 2001,
+            tipo: "Demora en caseta",
+            severidad: "baja",
+            fecha: `${hoy}T06:20:00-06:00`,
+            direccion: "Caseta León Sur",
+            notas: "Fila de 15 minutos en báscula.",
+            created_at: `${hoy}T06:25:00-06:00`,
+          },
+        ]
+      : [],
+  };
+
+  const tramo2: Tramo = {
+    ...tramoBase,
+    id: 2002,
+    viaje_id: 123,
+    tramo_numero: 2,
+    estado: "en_curso",
+    con_retraso: true,
+    origen: "Patio Querétaro",
+    lugar_carga: "Bodega Norte",
+    destino: "Bodega Celaya",
+    ruta: "Ruta Dos",
+    operador_monitoreo: "GEO-04",
+    instrucciones: null,
+    salida_patio: `${hoy}T11:00:00-06:00`,
+    salida_patio_real: `${hoy}T11:52:00-06:00`,
+    cita_carga: `${hoy}T12:00:00-06:00`,
+    cita_carga_real: `${hoy}T11:57:00-06:00`,
+    salida_carga: `${hoy}T13:00:00-06:00`,
+    salida_carga_real: null,
+    descarga_programada: `${hoy}T18:00:00-06:00`,
+    descarga_real: null,
+    gps_timestamp: null,
+    incidencias: conIncidencias
+      ? [
+          {
+            id: 502,
+            tramo_id: 2002,
+            tipo: "Retraso en tránsito",
+            severidad: "alta",
+            fecha: `${hoy}T11:45:00-06:00`,
+            direccion: "Carretera 45D km 32",
+            notas: "Tráfico denso por obra vial.",
+            created_at: `${hoy}T11:46:00-06:00`,
+          },
+        ]
+      : [],
+  };
+
+  const tramo3: Tramo = {
+    ...tramoBase,
+    id: 2003,
+    viaje_id: 123,
+    tramo_numero: 3,
+    estado: "cancelado",
+    con_retraso: false,
+    origen: "Bodega Celaya",
+    lugar_carga: "Bodega Celaya",
+    destino: "Patio Irapuato",
+    ruta: "Ruta Tres",
+    salida_patio: `${hoy}T19:00:00-06:00`,
+    salida_patio_real: null,
+    descarga_programada: `${hoy}T21:00:00-06:00`,
+    descarga_real: null,
+    incidencias: [],
+  };
+
+  return {
+    ...base,
+    id: 123,
+    folio: "TN-48123",
+    cliente_id: 1,
+    cliente_nombre: "Transportes del Norte",
+    economico: "TN-101",
+    placas: "45-AB-12",
+    operador: "Juan Pérez",
+    estado: "en_curso",
+    con_retraso: true,
+    con_incidencias: conIncidencias,
+    total_tramos: 3,
+    tramos_completados: 1,
+    tramos: [tramo1, tramo2, tramo3],
+  };
+}
+
+async function instalarDetalle(
+  page: Page,
+  opciones: {
+    viaje?: Viaje;
+    rol?: components["schemas"]["RolEfectivo"];
+    onDetalle?: (ruta: string, headers: Record<string, string>) => void;
+  } = {},
+) {
+  await instalarApiSintetica(page, {
+    rol: opciones.rol ?? "monitorista",
+    viajes: opciones.viaje ? [opciones.viaje] : viajesDeOperacion(),
+  });
+  await page.route(DETALLE_API, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    opciones.onDetalle?.(url.pathname, req.headers());
+    if (url.pathname === "/api/v2/viajes/123") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ viaje: opciones.viaje ?? viajeDeDetalle() }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "no_encontrado", message: "No encontramos ese viaje." },
+      }),
+    });
+  });
+}
+
+test("R1 R6 R7 R9 R10 R12 R14 R17 R19 R20: /viajes/123?tramo=2, estructura, Programado vs. real, Bitácora y axe", async ({
+  page,
+}, testInfo) => {
+  const peticionesDetalle: { ruta: string; auth?: string }[] = [];
+  await instalarDetalle(page, {
+    onDetalle: (ruta, headers) => {
+      peticionesDetalle.push({ ruta, auth: headers["authorization"] });
+    },
+  });
+
+  await page.goto("/viajes/123?tramo=2");
+
+  // R1 y R6: cabecera, miga, folio sin mostrar el id interno.
+  await expect(page.getByRole("heading", { name: "Viaje TN-48123" })).toBeVisible();
+  await expect(page.getByText("VIAJES / Transportes del Norte")).toBeVisible();
+  const volver = page.getByRole("link", { name: "Volver a Viajes" });
+  await expect(volver).toBeVisible();
+  expect(peticionesDetalle).toHaveLength(1);
+  expect(peticionesDetalle[0]?.ruta).toBe("/api/v2/viajes/123");
+  expect(peticionesDetalle[0]?.auth).toMatch(/^Bearer /);
+
+  // R7 y R19: tarjeta del viaje con folio como texto, unidad, operador, Cita y Sin GPS.
+  const tarjeta = page.getByRole("region", { name: "Viaje destacado" });
+  await expect(tarjeta).toContainText("TN-48123");
+  await expect(tarjeta.getByRole("link", { name: "TN-48123" })).toHaveCount(0);
+  await expect(tarjeta).toContainText("Patio Querétaro → Bodega Celaya");
+  await expect(tarjeta).toContainText("Transportes del Norte · Tramo 2 de 3");
+  await expect(tarjeta).toContainText("TN-101");
+  await expect(tarjeta).toContainText("Juan Pérez");
+  await expect(tarjeta).toContainText("Cita");
+  await expect(tarjeta).toContainText("Sin GPS");
+  const imgTracto = tarjeta.locator('img[src="/tracto.webp"]');
+  await expect(imgTracto).toHaveAttribute("alt", "");
+
+  // R9 y R10: Programado vs. real con ?tramo=2 activo, diferencias y tabular-nums.
+  const programadoVsReal = page.getByRole("region", { name: "Programado vs. real" });
+  await expect(programadoVsReal).toBeVisible();
+  const tab1 = programadoVsReal.getByRole("button", { name: "Tramo 1" });
+  const tab2 = programadoVsReal.getByRole("button", { name: "Tramo 2" });
+  await expect(tab1).toHaveAttribute("aria-pressed", "false");
+  await expect(tab2).toHaveAttribute("aria-pressed", "true");
+
+  const tabla = programadoVsReal.getByRole("table");
+  await expect(tabla.getByRole("columnheader")).toHaveText([
+    "Hito",
+    "Programado",
+    "Real",
+    "Diferencia",
+  ]);
+  for (const th of await tabla.getByRole("columnheader").all()) {
+    await expect(th).toHaveAttribute("scope", "col");
+  }
+  await expect(tabla).toContainText("+52 min");
+  await expect(tabla).toContainText("−3 min");
+  await expect(tabla).toContainText("Pendiente");
+  await expect(tabla).toContainText("—");
+  await expect(tabla.getByText("11:00")).toHaveCSS("font-variant-numeric", /tabular-nums/);
+
+  // R12: Bitácora del viaje en solo lectura.
+  const bitacora = page.getByRole("region", { name: "Bitácora del viaje" });
+  await expect(bitacora).toBeVisible();
+  await expect(bitacora).toContainText("Retraso en tránsito");
+  await expect(bitacora).toContainText("Tráfico denso por obra vial.");
+
+  // R14: fuera de alcance de solo lectura no aparece ningún control de escritura/mapa.
+  for (const prohibido of [
+    "Ver en mapa",
+    "Registrar incidencia",
+    "Compartir seguimiento",
+    "Compartir ETA",
+    "Revisar propuesta",
+    "Avisar al cliente",
+    "Añadir nota",
+    "Registrar horario real",
+  ]) {
+    await expect(page.getByRole("button", { name: prohibido })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: prohibido })).toHaveCount(0);
+  }
+
+  // R17 y R20: contraste AA, 44x44 y sin desbordamiento horizontal en los 4 anchos.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const axe = await new AxeBuilder({ page })
+    .withRules([
+      "color-contrast",
+      "aria-allowed-attr",
+      "aria-required-parent",
+      "aria-required-children",
+    ])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+
+  await page.screenshot({
+    path: testInfo.outputDir + "/detalle-viaje-" + testInfo.project.name + ".png",
+    fullPage: true,
+  });
+  // El enlace de salto se muestra a tamaño completo al recibir el foco.
+  await page.getByRole("link", { name: "Ir al contenido" }).focus();
+  const controles = page.getByRole("button").or(page.getByRole("link"));
+  const pequenos = await controles.evaluateAll((nodos) =>
+    nodos.flatMap((nodo) => {
+      const { width, height } = nodo.getBoundingClientRect();
+      return width < 44 || height < 44
+        ? [{ nombre: nodo.getAttribute("aria-label") ?? nodo.textContent, width, height }]
+        : [];
+    }),
+  );
+  expect(pequenos).toEqual([]);
+});
+
+test("R9 R10 R11 R17: cambio entre Tramo 1 y Tramo 2 por teclado, tramo cancelado e inválido", async ({
+  page,
+}) => {
+  await instalarDetalle(page);
+  await page.goto("/viajes/123?tramo=2");
+
+  const programadoVsReal = page.getByRole("region", { name: "Programado vs. real" });
+  const tab1 = programadoVsReal.getByRole("button", { name: "Tramo 1" });
+  const tab3 = programadoVsReal.getByRole("button", { name: "Tramo 3" });
+
+  await tab1.focus();
+  await expect(tab1).toBeFocused();
+  await tab1.press("Enter");
+  await expect(page).toHaveURL(/\/viajes\/123\?tramo=1/);
+  await expect(tab1).toHaveAttribute("aria-pressed", "true");
+  await expect(tab1).toBeFocused();
+  await expect(programadoVsReal).toContainText("Presentar pase de salida en caseta 2.");
+  await expect(programadoVsReal).toContainText("0 min");
+
+  // R11: tramo cancelado conserva sus horas y muestra chip Cancelado.
+  await tab3.press("Enter");
+  await expect(page).toHaveURL(/\/viajes\/123\?tramo=3/);
+  await expect(programadoVsReal).toContainText("Cancelado");
+  await expect(programadoVsReal).toContainText("19:00");
+
+  // R9: ?tramo inválido cae al tramo activo (Tramo 2).
+  await page.goto("/viajes/123?tramo=99");
+  await expect(
+    page.getByRole("region", { name: "Programado vs. real" }).getByRole("button", {
+      name: "Tramo 2",
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("R3 R4 R5 R13: esqueleto, reintentar tras error, 404 y bitácora vacía", async ({ page }) => {
+  // R4: error 503 y botón Reintentar.
+  let fallar = true;
+  await instalarDetalle(page);
+  await page.route("**/api/v2/viajes/123", async (route) => {
+    if (fallar) {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "base_no_disponible", message: "Sin conexión" } }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ viaje: viajeDeDetalle(false) }),
+    });
+  });
+
+  await page.goto("/viajes/123");
+  await expect(
+    page.getByText("No se pudo cargar el viaje. Revisa tu conexión y vuelve a intentarlo."),
+  ).toBeVisible();
+  const reintentar = page.getByRole("button", { name: "Reintentar" });
+  fallar = false;
+  await reintentar.click();
+  await expect(page.getByRole("heading", { name: "Viaje TN-48123" })).toBeVisible();
+
+  // R13: sin incidencias muestra texto vacío en Bitácora del viaje.
+  await expect(page.getByRole("region", { name: "Bitácora del viaje" })).toContainText(
+    "No hay incidencias registradas en este viaje.",
+  );
+
+  // R5: 404 muestra «No encontramos ese viaje.» y «Volver a Viajes».
+  await page.goto("/viajes/999");
+  await expect(page.getByText("No encontramos ese viaje.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Volver a Viajes" })).toBeVisible();
+});
+
+test("R16: rol cliente en ruta de monitoreo ve aviso de sin permiso y no pide el detalle", async ({
+  page,
+}) => {
+  let pidioDetalle = false;
+  await instalarDetalle(page, {
+    rol: "cliente_lector",
+    onDetalle: () => {
+      pidioDetalle = true;
+    },
+  });
+
+  await page.goto("/viajes/123");
+  await expect(page.getByRole("heading", { name: "Viaje TN-48123" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Mis viajes/i })).toBeVisible();
+  expect(pidioDetalle).toBe(false);
+});
+
+test("R17 R18: textos largos se parten sin truncar ni desbordar la página", async ({ page }) => {
+  const largo = viajeDeDetalle();
+  const origenLargo = "Parque Industrial Querétaro Norte, acceso de unidades pesadas, andén veinte";
+  const instruccionLarga =
+    "Verificar sello metálico en caseta principal antes de ingresar al patio de maniobras sur";
+  const notaLarga =
+    "Operador reporta cierre parcial por mantenimiento en carretera federal durante 40 minutos.";
+  largo.cliente_nombre =
+    "Distribuidora Logística Internacional del Centro y Norte de México S.A. de C.V.";
+  largo.tramos![1]!.origen = origenLargo;
+  largo.tramos![1]!.instrucciones = instruccionLarga;
+  largo.tramos![1]!.incidencias[0]!.notas = notaLarga;
+
+  await instalarDetalle(page, { viaje: largo });
+  await page.goto("/viajes/123?tramo=2");
+
+  for (const texto of [origenLargo, instruccionLarga, notaLarga]) {
+    const campo = page.getByText(texto).first();
+    await expect(campo).toBeVisible();
+    expect(
+      await campo.evaluate((el) => {
+        const estilo = getComputedStyle(el);
+        return (
+          estilo.textOverflow !== "ellipsis" &&
+          estilo.whiteSpace !== "nowrap" &&
+          el.scrollWidth <= el.clientWidth + 1
+        );
+      }),
+      texto,
+    ).toBe(true);
+  }
+
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+});

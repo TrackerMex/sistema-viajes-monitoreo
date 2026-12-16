@@ -75,8 +75,9 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
     "/viajes",
   );
   const tarjeta = within(screen.getByRole("region", { name: "Viaje destacado" }));
-  for (const texto of ["T-901", "León → Toluca", "Cita", "Ana Ruiz", "Sin GPS"])
+  for (const texto of ["T-901", "León → Toluca", "Cita", "Ana Ruiz"])
     expect(tarjeta.getByText(texto)).toBeTruthy();
+  expect(tarjeta.getAllByText("Sin GPS").length).toBeGreaterThan(0);
   expect(tarjeta.queryByRole("link")).toBeNull();
   expect(tarjeta.getByAltText("").getAttribute("src")).toBe("/tracto.webp");
   expect(document.body.textContent).toContain("MX-115");
