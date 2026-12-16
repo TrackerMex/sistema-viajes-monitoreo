@@ -6,10 +6,13 @@
 
 mod comun;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use axum::http::Method;
 use comun::inventario;
 use comun::lectura::{ADMIN, Api, EDITOR_BAJIO, LECTOR_BAJIO, SIN_CLIENTES, escenario};
 use comun::portal::{Envio, con_id, mandar, preparar, version};
+use comun::programar::api_a_las;
 use serde_json::{Map, Value, json};
 use sqlx::{AssertSqlSafe, PgPool};
 use url::form_urlencoded::Serializer;
@@ -495,10 +498,11 @@ impl Escritura {
                     }
                 }
             }
-            assert_eq!(
-                solo_columnas(&reales, esperadas),
-                *esperadas,
-                "filas finales de {tabla}"
+            let distintas = diferencias(&solo_columnas(&reales, esperadas), esperadas);
+            assert!(
+                distintas.is_empty(),
+                "filas finales de {tabla}:\n{}",
+                distintas.join("\n")
             );
         }
     }
@@ -510,24 +514,63 @@ impl Escritura {
     }
 }
 
-/// Las columnas de la fotografía: PostgreSQL no agrega ninguna que el PHP
-/// tuviera con otro nombre, y si falta una, falla.
+/// Las columnas de la fotografía: si falta una, falla. Las que PostgreSQL
+/// agrega no se comparan. Donde la fotografía dice `<hora-php>`, la hora real
+/// tiene que existir.
 fn solo_columnas(reales: &Value, grabadas: &Value) -> Value {
     let Some(modelo) = grabadas.get(0).and_then(Value::as_object) else {
         return reales.clone();
     };
     let filas = reales.as_array().unwrap().iter().map(|fila| {
+        let grabada = grabadas
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|grabada| grabada["id"] == fila["id"]);
         modelo
             .keys()
             .map(|columna| {
                 let valor = fila
                     .get(columna)
                     .unwrap_or_else(|| panic!("falta la columna {columna}"));
-                (columna.clone(), valor.clone())
+                let hora_php = grabada.is_some_and(|grabada| grabada[columna] == "<hora-php>");
+                let valor = if hora_php && valor.is_string() {
+                    json!("<hora-php>")
+                } else {
+                    valor.clone()
+                };
+                (columna.clone(), valor)
             })
             .collect::<Map<_, _>>()
     });
     json!(filas.collect::<Vec<_>>())
+}
+
+/// Cada columna que no coincide, como `id.columna: real ≠ esperada`.
+fn diferencias(reales: &Value, esperadas: &Value) -> Vec<String> {
+    let por_id = |filas: &Value| -> BTreeMap<i64, Value> {
+        let filas = filas.as_array().unwrap().iter();
+        filas
+            .map(|fila| (fila["id"].as_i64().unwrap(), fila.clone()))
+            .collect()
+    };
+    let (reales, esperadas) = (por_id(reales), por_id(esperadas));
+    let ids: BTreeSet<_> = reales.keys().chain(esperadas.keys()).collect();
+    let mut distintas = Vec::new();
+    for id in ids {
+        match (reales.get(id), esperadas.get(id)) {
+            (Some(real), Some(esperada)) => {
+                for (columna, valor) in esperada.as_object().unwrap() {
+                    if real[columna] != *valor {
+                        distintas.push(format!("{id}.{columna}: {} ≠ {valor}", real[columna]));
+                    }
+                }
+            }
+            (Some(real), None) => distintas.push(format!("{id}: sobra {real}")),
+            (_, esperada) => distintas.push(format!("{id}: falta {esperada:?}")),
+        }
+    }
+    distintas
 }
 
 /// La fila con ese id, para corregirla.
@@ -827,4 +870,366 @@ async fn r45_dar_de_baja_un_contacto(pool: PgPool) {
     e.mandar(Envio::baja(&format!("contactos/{id}"), &leida), 204)
         .await;
     e.comparar(|_| {}).await;
+}
+
+// ── Viajes (R45) ────────────────────────────────────────────────────────────
+
+const CREAR: &str = "POST planificador:src/api/viajes.php?action=crear";
+const AGREGAR_TRAMO: &str = "POST planificador:src/api/viajes.php?action=agregar_tramo";
+const CORREGIR: &str = "PUT planificador:src/api/viajes.php?action=actualizar_despacho";
+
+const HORARIOS: [&str; 5] = [
+    "salida_patio",
+    "cita_carga",
+    "salida_carga",
+    "descarga_programada",
+    "regreso_origen_programado",
+];
+
+/// Un tramo enviado al PHP, como lo pide la ruta nueva: los mismos campos, con
+/// los horarios en `-06:00` y el regreso como booleano.
+fn tramo_nuevo(php: &Value) -> Value {
+    let mut tramo = php.clone();
+    for campo in HORARIOS {
+        if php.get(campo).is_some() {
+            tramo[campo] = iso(&php[campo]);
+        }
+    }
+    if php.get("requiere_regreso_origen").is_some() {
+        tramo["requiere_regreso_origen"] = json!(php["requiere_regreso_origen"] == 1);
+    }
+    tramo
+}
+
+/// El cuerpo de `crear` sin los datos de la unidad: la fecha sale de los
+/// tramos (R22) y la unidad va por su `id`.
+fn viaje_nuevo(php: &Value, unidad: i64) -> Value {
+    let tramos = php["tramos"].as_array().unwrap();
+    json!({
+        "cliente_id": php["cliente_id"], "folio": php["folio"], "unidad_id": unidad,
+        "operador_id": php["operador_id"],
+        "tramos": tramos.iter().map(tramo_nuevo).collect::<Vec<_>>(),
+    })
+}
+
+/// El PHP daba de alta o reactivaba la unidad dentro de `crear`.
+fn unidad_nueva(php: &Value) -> Value {
+    let campos = [
+        "cliente_id",
+        "economico",
+        "placas",
+        "operador_id",
+        "telefonos",
+        "equipos",
+    ];
+    let presentes = campos
+        .iter()
+        .filter_map(|campo| Some(((*campo).to_owned(), php.get(campo)?.clone())));
+    Value::Object(presentes.collect())
+}
+
+/// Cada campo del tramo del PHP está en el de la ruta nueva.
+fn contiene_tramo(real: &Value, php: &Value) {
+    for (campo, valor) in php.as_object().unwrap() {
+        let valor = match campo.as_str() {
+            // El reloj de PostgreSQL no está anclado.
+            "created_at" | "updated_at" => continue,
+            "requiere_regreso_origen" => json!(*valor == 1),
+            campo if HORARIOS.contains(&campo) || campo.ends_with("_real") => iso(valor),
+            _ => valor.clone(),
+        };
+        assert_eq!(real[campo], valor, "tramo: {campo}");
+    }
+}
+
+fn contiene_viaje(real: &Value, php: &Value) {
+    for (campo, valor) in php.as_object().unwrap() {
+        match campo.as_str() {
+            "created_at" | "updated_at" => {}
+            // El cliente no lo recibe. La fila final sí se compara.
+            "created_by_usuario_id" => assert!(real.get(campo).is_none()),
+            "tramos" => {
+                let (reales, php) = (
+                    real["tramos"].as_array().unwrap(),
+                    valor.as_array().unwrap(),
+                );
+                assert_eq!(reales.len(), php.len());
+                for (real, php) in reales.iter().zip(php) {
+                    contiene_tramo(real, php);
+                }
+            }
+            _ => assert_eq!(real[campo], *valor, "viaje: {campo}"),
+        }
+    }
+}
+
+/// Lo que cambia a propósito en los despachos nuevos: sin `legacy_key`, con la
+/// que el PHP pisaba despachos ajenos (R20).
+fn sin_llave(despues: &mut Value, ids: &[i64]) {
+    for id in ids {
+        let despacho = fila(&mut despues["despachos"], *id);
+        assert!(quitar(despacho, "legacy_key").is_string());
+        despacho["legacy_key"] = Value::Null;
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_crear_un_viaje(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "editor").await;
+    let r = e
+        .mandar(Envio::alta("viajes", viaje_nuevo(e.cuerpo(), 3)), 201)
+        .await;
+    contiene_viaje(&r["viaje"], &e.foto["respuesta"]["cuerpo"]["viaje"]);
+    e.comparar(|despues| {
+        sin_llave(despues, &[22, 23]);
+        // MariaDB gastaba un id del catálogo al actualizar la ruta del tramo 1.
+        fila(&mut despues["tramos_catalogo"], 6)["id"] = json!(5);
+    })
+    .await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_crear_con_el_operador_de_otra_unidad(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "editor-operador-de-otra-unidad").await;
+    let cuerpo = viaje_nuevo(e.cuerpo(), 4);
+    // LB-202 ya tiene un viaje esta noche, a la hora del de Carlos en LB-201:
+    // el PHP le cambiaba el operador sin revisarlo.
+    let r = e.mandar(Envio::alta("viajes", cuerpo.clone()), 409).await;
+    assert_eq!(r["error"]["code"], "empalme");
+    e.comparar_sin_cambios().await;
+
+    sqlx::query("UPDATE viajes SET estado = 'completado' WHERE id = 5")
+        .execute(&e.pool)
+        .await
+        .unwrap();
+    let r = e.mandar(Envio::alta("viajes", cuerpo), 201).await;
+    contiene_viaje(&r["viaje"], &e.foto["respuesta"]["cuerpo"]["viaje"]);
+    e.comparar(|despues| {
+        sin_llave(despues, &[22]);
+        let completado = fila(&mut despues["viajes"], 5);
+        completado["estado"] = json!("completado");
+        completado["updated_at"] = json!(ANCLA);
+    })
+    .await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_crear_con_una_unidad_nueva(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "editor-unidad-nueva").await;
+    crear_con_su_unidad(&e, 6).await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_crear_con_una_unidad_dada_de_baja(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "editor-unidad-dada-de-baja").await;
+    crear_con_su_unidad(&e, 5).await;
+}
+
+/// Alta de la unidad y después la del viaje: lo que el PHP hacía en una.
+async fn crear_con_su_unidad(e: &Escritura, id: i64) {
+    let r = e
+        .mandar(Envio::alta("unidades", unidad_nueva(e.cuerpo())), 201)
+        .await;
+    assert_eq!(r["unidad"]["id"], id);
+    let r = e
+        .mandar(Envio::alta("viajes", viaje_nuevo(e.cuerpo(), id)), 201)
+        .await;
+    contiene_viaje(&r["viaje"], &e.foto["respuesta"]["cuerpo"]["viaje"]);
+    e.comparar(|despues| sin_llave(despues, &[22])).await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_crear_con_un_folio_repetido_responde_409(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "editor-folio-repetido").await;
+    assert_eq!(e.foto["respuesta"]["estado"], 201);
+    let r = e
+        .mandar(Envio::alta("viajes", viaje_nuevo(e.cuerpo(), 3)), 409)
+        .await;
+    assert_eq!(r["error"]["code"], "folio_repetido");
+    e.comparar_sin_cambios().await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_un_lector_no_crea_viajes(pool: PgPool) {
+    let e = Escritura::nueva(pool, CREAR, "lector").await;
+    let envio = Envio::alta("viajes", viaje_nuevo(e.cuerpo(), 3)).como(LECTOR_BAJIO);
+    let r = e.mandar(envio, 403).await;
+    assert_eq!(r["error"]["code"], "sin_permiso");
+    e.comparar(|_| {}).await;
+}
+
+async fn version_del_viaje(api: &Api, id: i64) -> String {
+    version(&api.ok(&format!("/api/v2/viajes/{id}"), EDITOR_BAJIO).await["viaje"])
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_agregar_un_tramo_no_reactiva_su_ruta(pool: PgPool) {
+    let e = Escritura::nueva(pool, AGREGAR_TRAMO, "editor").await;
+    assert_eq!(e.cuerpo()["viaje_id"], 6);
+    let leida = version_del_viaje(&e.api, 6).await;
+    let envio = Envio {
+        version: Some(&leida),
+        ..Envio::alta("viajes/6/tramos", tramo_nuevo(&e.cuerpo()["tramo"]))
+    };
+    let r = e.mandar(envio, 201).await;
+    contiene_tramo(
+        &con_id(&r["viaje"]["tramos"], 22),
+        &e.foto["respuesta"]["cuerpo"]["tramo"],
+    );
+    e.comparar(|despues| {
+        sin_llave(despues, &[22]);
+        // R20: la fecha del despacho es la de su salida, no la del viaje.
+        let despacho = fila(&mut despues["despachos"], 22);
+        assert_eq!(despacho["fecha_programada"], "2026-12-11");
+        despacho["fecha_programada"] = json!("2030-03-05");
+        // R21: la ruta AGS-LEO que el cliente ocultó sigue oculta.
+        let ruta = fila(&mut despues["tramos_catalogo"], 3);
+        assert_eq!(ruta["activo"], 1);
+        ruta["activo"] = json!(0);
+        ruta["instrucciones"] = Value::Null;
+    })
+    .await;
+}
+
+/// El cuerpo de `actualizar_despacho`: el despacho 14 es el del tramo 14.
+fn correccion(php: &Value) -> Value {
+    let mut tramo = php.clone();
+    let id = quitar(&mut tramo, "despacho_id");
+    assert_eq!(id, 14);
+    if tramo.get("folio").is_some() {
+        return json!({"folio": tramo["folio"]});
+    }
+    let mut tramo = tramo_nuevo(&tramo);
+    tramo["id"] = id;
+    json!({"tramos": [tramo]})
+}
+
+/// `despacho` del PHP, en el tramo de la ruta nueva.
+fn contiene_despacho(viaje: &Value, php: &Value) {
+    assert_eq!(viaje["folio"], php["folio"]);
+    let tramo = con_id(&viaje["tramos"], 14);
+    assert_eq!(tramo["despacho_id"], php["id"]);
+    for (campo, nuevo) in [
+        ("tramo_numero", "tramo_numero"),
+        ("ruta", "ruta"),
+        ("origen", "origen"),
+        ("lugar_carga", "lugar_carga"),
+        ("destino", "destino"),
+        ("instrucciones", "instrucciones"),
+    ] {
+        assert_eq!(tramo[nuevo], php[campo], "{campo}");
+    }
+    for (campo, nuevo) in [
+        ("salida_patio_programada", "salida_patio"),
+        ("cita_carga", "cita_carga"),
+        ("salida_carga_programada", "salida_carga"),
+        ("descarga_programada", "descarga_programada"),
+    ] {
+        assert_eq!(tramo[nuevo], iso(&php[campo]), "{campo}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_corregir_un_tramo_el_dia_de_captura(pool: PgPool) {
+    let e = Escritura::nueva(pool, CORREGIR, "editor").await;
+    let leida = version_del_viaje(&e.api, 6).await;
+    let r = e
+        .mandar(
+            Envio::cambio("viajes/6", &leida, correccion(e.cuerpo())),
+            200,
+        )
+        .await;
+    contiene_despacho(&r["viaje"], &e.foto["respuesta"]["cuerpo"]["despacho"]);
+    e.comparar(|despues| {
+        // R25: la ruta corregida también queda en el catálogo, como al crear.
+        // El PHP solo la guardaba en `crear` y `agregar_tramo`.
+        let catalogo = despues["tramos_catalogo"].as_array_mut().unwrap();
+        let mut ruta = catalogo[0].clone();
+        for (campo, valor) in [
+            ("id", json!(5)),
+            ("cliente_id", json!(2)),
+            ("etiqueta", json!("Patio León → Bodega Calvillo")),
+            ("ruta", json!("LEO-AGS")),
+            ("origen", json!("Patio León")),
+            ("lugar_carga", json!("Planta Silao")),
+            ("destino", json!("Bodega Calvillo")),
+            (
+                "firma_ruta",
+                json!("patio león|planta silao|bodega calvillo"),
+            ),
+            ("instrucciones", json!("Llamar antes de llegar.")),
+            ("duracion_estimada_horas", Value::Null),
+            ("veces_usada", json!(0)),
+            ("es_favorito", json!(0)),
+            ("activo", json!(1)),
+            ("created_at", json!(ANCLA)),
+            ("updated_at", json!(ANCLA)),
+            ("origen_tipo", json!("historial")),
+            ("ultima_vez_usada", Value::Null),
+        ] {
+            assert!(ruta.get(campo).is_some(), "{campo}");
+            ruta[campo] = valor;
+        }
+        catalogo.push(ruta);
+    })
+    .await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_corregir_el_folio_el_dia_de_captura(pool: PgPool) {
+    let e = Escritura::nueva(pool, CORREGIR, "editor-folio").await;
+    let leida = version_del_viaje(&e.api, 6).await;
+    let r = e
+        .mandar(
+            Envio::cambio("viajes/6", &leida, correccion(e.cuerpo())),
+            200,
+        )
+        .await;
+    contiene_despacho(&r["viaje"], &e.foto["respuesta"]["cuerpo"]["despacho"]);
+    e.comparar(|despues| {
+        // El folio del despacho 15 también cambió: queda dicho quién y cuándo.
+        // El PHP solo marcaba el despacho del cuerpo.
+        let otro = fila(&mut despues["despachos"], 15);
+        assert_eq!(otro["folio"], "LB-0299");
+        otro["planificador_campos_editados"] = json!("[\"folio\"]");
+        otro["planificador_editado_at"] = json!(ANCLA);
+        otro["planificador_editado_por_usuario_id"] = json!(EDITOR_BAJIO);
+    })
+    .await;
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r45_r46_corregir_otro_dia_responde_409(pool: PgPool) {
+    let e = Escritura::nueva(pool, CORREGIR, "editor-otro-dia").await;
+    assert_eq!(e.foto["respuesta"]["estado"], 403);
+    let leida = version_del_viaje(&e.api, 6).await;
+    let manana = api_a_las(&e.pool, "2026-12-12T00:00:00-06:00").await;
+    let respuesta = mandar(
+        &manana,
+        Envio::cambio("viajes/6", &leida, correccion(e.cuerpo())),
+    )
+    .await;
+    assert_eq!(respuesta.estado, 409, "{}", respuesta.texto);
+    assert_eq!(respuesta.error().0, "fuera_de_ventana");
+    e.comparar(|_| {}).await;
+}
+
+/// Un caso nuevo en `casos.json` obliga a escribir aquí su prueba.
+#[test]
+fn r45_cada_escritura_grabada_del_portal_tiene_su_prueba() {
+    let grabados = [
+        (CREAR, 6),
+        (AGREGAR_TRAMO, 1),
+        (CORREGIR, 3),
+        (CREAR_OPERADOR, 2),
+        (ACTUALIZAR_OPERADOR, 1),
+        (ELIMINAR_OPERADOR, 1),
+        (ACTUALIZAR_UNIDAD, 4),
+        (OCULTAR_RUTA, 3),
+        (GUARDAR_CONTACTOS, 3),
+        (ELIMINAR_CONTACTO, 1),
+    ];
+    for (id, cuantos) in grabados {
+        assert_eq!(casos("escrituras", id).len(), cuantos, "{id}");
+    }
 }
