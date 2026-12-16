@@ -1,0 +1,434 @@
+---
+feature: "migracion-portal-cliente"
+status: draft # draft | approved
+tags: [harness, spec]
+---
+
+# Tareas — [[migracion-portal-cliente]]
+
+> Disciplina TDD. Cada tarea corresponde a un requisito de [[requirements]] y
+> tiene siempre los mismos 3 sub-items, en este orden.
+>
+> **Antes de R1:**
+>
+> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas en la spec aprobada.
+> - Revisar qué dejaron ya `migracion-notificaciones`, `migracion-administracion` y `migracion-escritura-monitoreo`: la capacidad de escritura nativa, `bitacora_eventos`, la tabla de recibos, `domain/horarios.rs`, la grabación de escrituras en `scripts/grabar-fixtures.mjs`, los componentes (`Tabla`, `Dialogo`, `Toast`, `Casilla`, `Vacio`, `Esqueleto`) y TanStack Form + Zod. Lo que falte lo introduce esta feature como dice [[design]].
+> - `docker compose -f compose.dev.yml down -v` y volver a levantar las bases cuando llegue la migración de esta feature.
+> - Para R45: grabar los casos de escritura con `bash scripts/grabar-fixtures --solo '<ID>'` (necesita Docker y no corre en el CI).
+>
+> **Orden sugerido:**
+>
+> 1. R48: la migración (funciones `tracker_prog_*`, permisos y políticas de catálogos, eventos, recibos y, si falta, la capacidad), con sus pruebas en rojo primero.
+> 2. R1, R2, R3, R4, R5, R6 y R42: guarda, fase, errores y `GET /api/v2/fase`.
+> 3. R12, R13, R14, R15, R16 y R22: `domain/horarios.rs` con los casos compartidos; después R17 y R28 (empalmes).
+> 4. R11, R18, R19, R20, R21, R7, R8, R9 y R10: el alta completa.
+> 5. R23, R24, R25, R26, R27 y R43: agregar tramo y corregir.
+> 6. R29 a R41: rutas frecuentes y catálogos.
+> 7. R47, R44, R45, R46 y R49: aislamiento, paridad y contrato.
+> 8. R50 a R64: pantalla Planificar; R65, R66 y R67: Unidades y Contactos.
+> 9. Entregables de [[requirements]].
+>
+> Cada prueba aprobada que cambia de expectativa se anota con su motivo en
+> `progress/impl_migracion-portal-cliente.md` (lista de partida en [[design]]).
+
+## R1 — Guarda de edición de cliente: solo `cliente_editor` escribe; los demás roles, 403 `sin_permiso`
+
+- [ ] (1) Escribir test que falla para R1
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R2 — Capacidad de escritura apagada: 503 `solo_lectura` antes de validar; las lecturas siguen
+
+- [ ] (1) Escribir test que falla para R2
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R3 — Recurso ajeno, inexistente, dado de baja o en la papelera: 404 indistinguible
+
+- [ ] (1) Escribir test que falla para R3
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R4 — Campos reservados a monitoreo en el cuerpo: 403 `sin_permiso` antes que el 400
+
+- [ ] (1) Escribir test que falla para R4
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R5 — Cuerpo o parámetros inválidos: 400 `datos_invalidos` sin repetir el valor
+
+- [ ] (1) Escribir test que falla para R5
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R6 — Errores de la base: 503 o 500 sin texto interno y con todo revertido
+
+- [ ] (1) Escribir test que falla para R6
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R7 — Un evento por entidad en `bitacora_eventos`, en la misma transacción
+
+- [ ] (1) Escribir test que falla para R7
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R8 — `Idempotency-Key`: el reintento igual devuelve lo mismo; con otro contenido, 409 `conflicto`
+
+- [ ] (1) Escribir test que falla para R8
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R9 — `If-Match`: sin versión, 400; con versión vieja, 409 `conflicto`
+
+- [ ] (1) Escribir test que falla para R9
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R10 — Dos peticiones simultáneas que se empalman: solo se confirma la primera
+
+- [ ] (1) Escribir test que falla para R10
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R11 — `POST /api/v2/viajes`: viaje planificado, tramos pendientes, despachos, catálogo, eventos y 201
+
+- [ ] (1) Escribir test que falla para R11
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R12 — Campos obligatorios al programar
+
+- [ ] (1) Escribir test que falla para R12
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R13 — Horarios de cada tramo en orden estricto
+
+- [ ] (1) Escribir test que falla para R13
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R14 — Cada tramo sale después de la descarga del anterior; viajes de varios días
+
+- [ ] (1) Escribir test que falla para R14
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R15 — Regreso a origen programado: opcional y posterior a la descarga
+
+- [ ] (1) Escribir test que falla para R15
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R16 — Ningún horario en una fecha anterior a hoy
+
+- [ ] (1) Escribir test que falla para R16
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R17 — Empalme por unidad o por operador: 409 `empalme`
+
+- [ ] (1) Escribir test que falla para R17
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R18 — El operador elegido se asigna a la unidad y se revisan sus otros viajes
+
+- [ ] (1) Escribir test que falla para R18
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R19 — Folio repetido en el cliente: 409 `folio_repetido`
+
+- [ ] (1) Escribir test que falla para R19
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R20 — Un despacho por tramo con la fecha de su salida de patio, sin pisar otro
+
+- [ ] (1) Escribir test que falla para R20
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R21 — La ruta del tramo entra al catálogo como en el PHP
+
+- [ ] (1) Escribir test que falla para R21
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R22 — `fecha_inicio` y `fecha_fin` salen de los horarios
+
+- [ ] (1) Escribir test que falla para R22
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R23 — `POST /api/v2/viajes/{id}/tramos`: agregar un tramo validando el viaje completo
+
+- [ ] (1) Escribir test que falla para R23
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R24 — Viaje terminado, cancelado o sin tramos vivos: 409 `estado_no_permite`
+
+- [ ] (1) Escribir test que falla para R24
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R25 — `PATCH /api/v2/viajes/{id}`: corregir folio y tramos en una sola transacción
+
+- [ ] (1) Escribir test que falla para R25
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R26 — Fuera del día de captura o tramo cerrado: 409 `fuera_de_ventana`
+
+- [ ] (1) Escribir test que falla para R26
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R27 — La corrección valida el viaje resultante y conserva lo real
+
+- [ ] (1) Escribir test que falla para R27
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R28 — `GET /api/v2/empalmes`
+
+- [ ] (1) Escribir test que falla para R28
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R29 — `GET /api/v2/rutas-frecuentes`
+
+- [ ] (1) Escribir test que falla para R29
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R30 — `POST /api/v2/rutas-frecuentes/ocultar`
+
+- [ ] (1) Escribir test que falla para R30
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R31 — `GET /api/v2/operadores`
+
+- [ ] (1) Escribir test que falla para R31
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R32 — `POST /api/v2/operadores` y nombre repetido
+
+- [ ] (1) Escribir test que falla para R32
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R33 — `PATCH /api/v2/operadores/{id}` y el nombre copiado a sus unidades
+
+- [ ] (1) Escribir test que falla para R33
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R34 — `DELETE /api/v2/operadores/{id}` y 409 si está asignado a una unidad
+
+- [ ] (1) Escribir test que falla para R34
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R35 — `POST /api/v2/unidades`: alta, económico repetido y reactivación
+
+- [ ] (1) Escribir test que falla para R35
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R36 — `GET /api/v2/unidades` con `operador_id` y `version`
+
+- [ ] (1) Escribir test que falla para R36
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R37 — `PATCH /api/v2/unidades/{id}`: económico repetido y empalme al cambiar el operador
+
+- [ ] (1) Escribir test que falla para R37
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R38 — `GET /api/v2/contactos`
+
+- [ ] (1) Escribir test que falla para R38
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R39 — `POST` y `PATCH /api/v2/contactos`: nombre y al menos un medio de contacto
+
+- [ ] (1) Escribir test que falla para R39
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R40 — `DELETE /api/v2/contactos/{id}`
+
+- [ ] (1) Escribir test que falla para R40
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R41 — `GET /api/v2/numeros-emergencia`
+
+- [ ] (1) Escribir test que falla para R41
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R42 — `GET /api/v2/fase`
+
+- [ ] (1) Escribir test que falla para R42
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R43 — `GET /api/v2/viajes/{id}` con `version` y `dia_captura`
+
+- [ ] (1) Escribir test que falla para R43
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R44 — Paridad de lecturas contra las fotografías
+
+- [ ] (1) Escribir test que falla para R44
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R45 — Paridad de escrituras: misma respuesta y mismas filas
+
+- [ ] (1) Escribir test que falla para R45
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R46 — Diferencias intencionales con el PHP
+
+- [ ] (1) Escribir test que falla para R46
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R47 — Aislamiento por cliente con filtro y con RLS
+
+- [ ] (1) Escribir test que falla para R47
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R48 — Regla de oro y escritura de cliente impedidas también en la base
+
+- [ ] (1) Escribir test que falla para R48
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R49 — OpenAPI y tipos de la web con las rutas nuevas
+
+- [ ] (1) Escribir test que falla para R49
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R50 — Destinos del portal por rol y «Sin permiso» del lector en `/planificar`
+
+- [ ] (1) Escribir test que falla para R50
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R51 — Encabezado y estructura de `/planificar`
+
+- [ ] (1) Escribir test que falla para R51
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R52 — Datos generales
+
+- [ ] (1) Escribir test que falla para R52
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R53 — Tarjetas de tramo, «Agregar tramo» y «Quitar tramo»
+
+- [ ] (1) Escribir test que falla para R53
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R54 — Buscador de ruta frecuente y «Ocultar ruta»
+
+- [ ] (1) Escribir test que falla para R54
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R55 — Validación en vivo con las reglas del servidor
+
+- [ ] (1) Escribir test que falla para R55
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R56 — Resumen del viaje y validaciones con empalmes en vivo
+
+- [ ] (1) Escribir test que falla para R56
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R57 — «Enviar a monitoreo»: foco en el primer error, o alta con toast y regreso a Mis viajes
+
+- [ ] (1) Escribir test que falla para R57
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R58 — Errores del envío junto a donde ocurren
+
+- [ ] (1) Escribir test que falla para R58
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R59 — Escritura apagada: aviso y botones deshabilitados
+
+- [ ] (1) Escribir test que falla para R59
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R60 — Diálogo al salir con cambios sin enviar
+
+- [ ] (1) Escribir test que falla para R60
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R61 — «Duplicar viaje» desde Mis viajes
+
+- [ ] (1) Escribir test que falla para R61
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R62 — «Agregar tramo» y «Corregir programación» desde Mis viajes
+
+- [ ] (1) Escribir test que falla para R62
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R63 — Celular, textos largos y teclado
+
+- [ ] (1) Escribir test que falla para R63
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R64 — Playwright a 1440 y 390 px contra la captura 14
+
+- [ ] (1) Escribir test que falla para R64
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R65 — Pantalla Unidades con su catálogo de operadores, por rol
+
+- [ ] (1) Escribir test que falla para R65
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R66 — Diálogos de unidad y de operador
+
+- [ ] (1) Escribir test que falla para R66
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
+
+## R67 — Pantalla Contactos de monitoreo
+
+- [ ] (1) Escribir test que falla para R67
+- [ ] (2) Implementación mínima que lo pasa
+- [ ] (3) Refactor con tests verdes
