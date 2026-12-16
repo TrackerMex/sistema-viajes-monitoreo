@@ -9,6 +9,7 @@ use crate::domain::estados::instante_valido;
 use crate::domain::roles::campo_reservado_a_monitoreo;
 use crate::error::AppError;
 
+const OBLIGATORIO: &str = "es obligatorio";
 const DESCONOCIDO: &str = "no es un campo de esta ruta";
 const OBJETO: &str = "debe ser un objeto";
 const TEXTO: &str = "debe ser un texto";
@@ -142,6 +143,13 @@ impl<'a> Objeto<'a> {
         }
     }
 
+    /// El valor de un campo ya leído; 400 si no vino o vino nulo o vacío.
+    pub fn requerido<T>(&self, campo: &str, valor: Campo<T>) -> Result<T, AppError> {
+        valor
+            .flatten()
+            .ok_or_else(|| self.error(campo, OBLIGATORIO))
+    }
+
     pub fn bandera(&self, campo: &str) -> Result<Option<bool>, AppError> {
         self.valor(campo)
             .map(|valor| valor.as_bool().ok_or_else(|| self.error(campo, BANDERA)))
@@ -220,6 +228,13 @@ mod pruebas {
         let objeto = Objeto::raiz(&cuerpo, &["a", "b", "c", "d", "e"]).unwrap();
         assert_eq!(objeto.texto("z", HASTA_100), Ok(None));
         assert_eq!(objeto.texto("a", HASTA_100), Ok(Some(None)));
+        for campo in ["a", "b", "z"] {
+            let valor = objeto.texto(campo, HASTA_100).unwrap();
+            assert_eq!(
+                objeto.requerido(campo, valor).err().unwrap().mensaje(),
+                format!("Revisa «{campo}»: es obligatorio.")
+            );
+        }
         assert_eq!(objeto.texto("b", HASTA_100), Ok(Some(None)));
         assert!(objeto.texto("c", HASTA_100).is_err());
         assert_eq!(

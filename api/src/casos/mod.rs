@@ -3,7 +3,9 @@
 
 pub mod accesos;
 pub mod auth;
+pub mod catalogos;
 pub mod clerk;
+pub mod consultar_empalmes;
 pub mod consultar_fase;
 pub mod despachos;
 pub mod guardar_viaje;

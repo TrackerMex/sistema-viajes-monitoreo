@@ -8,12 +8,18 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
+use crate::casos::catalogos::contactos::{self, correo_valido, partes, telefono_valido};
 use crate::clerk::verificador::SesionClerk;
+use crate::db::contactos::FilaContacto;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::auth::{UsuarioEditor, usuario_de_la_sesion};
+use crate::routes::captura::{
+    self, HASTA_150, HASTA_190, HASTA_255, HASTA_500, HASTA_2000, Objeto,
+};
 use crate::routes::envio::{Envio, EnvioDeAlta, EnvioDeBaja};
 use crate::routes::escritura::EscrituraNativa;
+use crate::routes::parametros::{self, Formato, Parametro};
 use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura, ErroresDelPortal};
 
 /// Un contacto activo del directorio.
@@ -33,6 +39,28 @@ pub struct Contacto {
     pub observaciones: Option<String>,
     /// Versión opaca para `If-Match`.
     pub version: String,
+}
+
+impl From<FilaContacto> for Contacto {
+    fn from(fila: FilaContacto) -> Self {
+        Self {
+            id: fila.id,
+            cliente_id: fila.cliente_id,
+            cliente: fila.cliente,
+            nombre: fila.nombre,
+            cargo: fila.cargo,
+            area: fila.area,
+            prioridad: fila
+                .prioridad
+                .filter(|prioridad| !prioridad.trim().is_empty())
+                .unwrap_or_else(|| "Normal".to_owned()),
+            telefonos: partes(fila.telefonos.as_deref()),
+            correos: partes(fila.correos.as_deref()),
+            acciones: fila.acciones,
+            observaciones: fila.observaciones,
+            version: fila.version,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -98,6 +126,8 @@ pub struct CambioDeContacto {
     observaciones: Option<String>,
 }
 
+const PARAMETROS: &[Parametro] = &[("cliente", Formato::Id)];
+
 /// Parámetros de `GET /api/v2/contactos`.
 #[derive(IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -124,10 +154,84 @@ pub struct ParametrosDeContactos {
 pub async fn listar(
     State(estado): State<AppState>,
     sesion: SesionClerk,
-    RawQuery(_cruda): RawQuery,
+    RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeContactos>, AppError> {
-    usuario_de_la_sesion(&estado, sesion).await?;
-    Err(AppError::Interno)
+    let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
+    let contactos = contactos::listar(&estado.pool, &usuario, p.id("cliente")).await?;
+    Ok(Json(ListadoDeContactos {
+        contactos: contactos.into_iter().map(Contacto::from).collect(),
+    }))
+}
+
+const CAMPOS: [&str; 8] = [
+    "nombre",
+    "cargo",
+    "area",
+    "prioridad",
+    "telefonos",
+    "correos",
+    "acciones",
+    "observaciones",
+];
+
+/// Hasta 10 teléfonos o correos, cada uno con su formato.
+fn lista(
+    cuerpo: &Objeto,
+    campo: &str,
+    valido: fn(&str) -> bool,
+    regla: &'static str,
+) -> Result<Option<Vec<String>>, AppError> {
+    let Some(valor) = cuerpo.valor(campo) else {
+        return Ok(None);
+    };
+    let valores = valor
+        .as_array()
+        .ok_or_else(|| cuerpo.error(campo, "debe ser una lista"))?;
+    if valores.len() > 10 {
+        return Err(cuerpo.error(campo, "admite como máximo 10"));
+    }
+    valores
+        .iter()
+        .enumerate()
+        .map(|(i, valor)| {
+            let nombre = format!("{campo}[{}]", i + 1);
+            captura::texto(valor, HASTA_255)
+                .map_err(|regla| cuerpo.error(&nombre, regla))?
+                .filter(|texto| valido(texto))
+                .ok_or_else(|| cuerpo.error(&nombre, regla))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+fn cambio(cuerpo: &Objeto) -> Result<contactos::CambioDeContacto, AppError> {
+    Ok(contactos::CambioDeContacto {
+        nombre: cuerpo
+            .texto("nombre", HASTA_150)?
+            .map(|nombre| cuerpo.requerido("nombre", Some(nombre)))
+            .transpose()?,
+        cargo: cuerpo.texto("cargo", HASTA_150)?,
+        area: cuerpo.texto("area", HASTA_150)?,
+        prioridad: cuerpo.texto("prioridad", HASTA_190)?,
+        telefonos: lista(
+            cuerpo,
+            "telefonos",
+            telefono_valido,
+            "debe tener de 7 a 20 caracteres entre dígitos, espacios, +, -, ( y ), con al menos \
+             7 dígitos",
+        )?,
+        // Como los guarda el PHP: en minúsculas.
+        correos: lista(
+            cuerpo,
+            "correos",
+            correo_valido,
+            "debe ser un correo de hasta 254 caracteres",
+        )?
+        .map(|correos| correos.iter().map(|correo| correo.to_lowercase()).collect()),
+        acciones: cuerpo.texto("acciones", HASTA_500.con_lineas())?,
+        observaciones: cuerpo.texto("observaciones", HASTA_2000.con_lineas())?,
+    })
 }
 
 /// `POST /api/v2/contactos` (R39). Solo `cliente_editor`.
@@ -146,12 +250,23 @@ pub async fn listar(
     ),
 )]
 pub async fn crear(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _envio: EnvioDeAlta,
+    envio: EnvioDeAlta,
 ) -> Result<(StatusCode, Json<ContactoGuardado>), AppError> {
-    Err(AppError::Interno)
+    let mut campos = vec!["cliente_id"];
+    campos.extend(CAMPOS);
+    let cuerpo = Objeto::raiz(&envio.cuerpo, &campos)?;
+    let cliente = cuerpo.requerido("cliente_id", cuerpo.id("cliente_id")?)?;
+    let cambio = cambio(&cuerpo)?;
+    let contacto = contactos::crear(&estado.pool, &usuario, envio.into(), cliente, cambio).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(ContactoGuardado {
+            contacto: contacto.into(),
+        }),
+    ))
 }
 
 /// `PATCH /api/v2/contactos/{id}` (R39). Solo `cliente_editor`.
@@ -173,13 +288,18 @@ pub async fn crear(
     ),
 )]
 pub async fn cambiar(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _ruta: Result<Path<String>, PathRejection>,
-    _envio: Envio,
+    ruta: Result<Path<String>, PathRejection>,
+    envio: Envio,
 ) -> Result<Json<ContactoGuardado>, AppError> {
-    Err(AppError::Interno)
+    let cambio = cambio(&Objeto::raiz(&envio.cuerpo, &CAMPOS)?)?;
+    let id = parametros::id_de_la_ruta(ruta).ok_or(contactos::NO_ENCONTRADO)?;
+    let contacto = contactos::cambiar(&estado.pool, &usuario, id, envio.into(), cambio).await?;
+    Ok(Json(ContactoGuardado {
+        contacto: contacto.into(),
+    }))
 }
 
 /// `DELETE /api/v2/contactos/{id}`: lo da de baja (R40). Sin cuerpo. Solo
@@ -201,11 +321,13 @@ pub async fn cambiar(
     ),
 )]
 pub async fn dar_de_baja(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _ruta: Result<Path<String>, PathRejection>,
-    _envio: EnvioDeBaja,
+    ruta: Result<Path<String>, PathRejection>,
+    envio: EnvioDeBaja,
 ) -> Result<StatusCode, AppError> {
-    Err(AppError::Interno)
+    let id = parametros::id_de_la_ruta(ruta).ok_or(contactos::NO_ENCONTRADO)?;
+    contactos::dar_de_baja(&estado.pool, &usuario, id, envio.into()).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

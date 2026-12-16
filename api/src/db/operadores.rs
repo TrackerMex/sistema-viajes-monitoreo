@@ -7,8 +7,10 @@
 use sqlx::{FromRow, Postgres, QueryBuilder};
 
 use crate::db::formato::{instante, solo_de, version};
+use crate::db::programacion::{bloquear_asesor, clave_operador};
 use crate::db::sesion::TransaccionDeUsuario;
 use crate::domain::viajes::FiltroDeCliente;
+use crate::error::AppError;
 
 #[derive(Clone, PartialEq, Eq, FromRow)]
 pub struct FilaOperador {
@@ -59,6 +61,18 @@ pub async fn leer(
     sql.push_bind(id);
     solo_de(&mut sql, "o.cliente_id", clientes);
     sql.build_query_as().fetch_optional(tx.conexion()).await
+}
+
+/// Bloqueos por operador de `db/programacion.rs`, en orden. Van después de los
+/// de económico y unidad.
+pub async fn bloquear(tx: &mut TransaccionDeUsuario, ids: &[i64]) -> Result<(), AppError> {
+    let mut ids = ids.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        bloquear_asesor(tx, &clave_operador(id)).await?;
+    }
+    Ok(())
 }
 
 /// Hay otro operador activo del cliente con ese nombre, sin distinguir

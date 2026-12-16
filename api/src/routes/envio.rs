@@ -1,6 +1,6 @@
 //! Validaciones comunes a las escrituras con versión e idempotencia.
 
-use crate::{error::AppError, routes::AppState};
+use crate::{casos::catalogos, error::AppError, routes::AppState};
 use axum::{
     body::{Bytes, to_bytes},
     extract::{FromRequest, Request},
@@ -54,6 +54,36 @@ impl FromRequest<AppState> for EnvioDeBaja {
             return Err(AppError::datos("cuerpo", "no se admite en esta ruta"));
         }
         Ok(Self { clave, version })
+    }
+}
+
+impl From<Envio> for catalogos::Envio {
+    fn from(envio: Envio) -> Self {
+        Self {
+            clave: envio.clave,
+            version: envio.version,
+            cuerpo: envio.cuerpo,
+        }
+    }
+}
+
+impl From<EnvioDeAlta> for catalogos::Envio {
+    fn from(envio: EnvioDeAlta) -> Self {
+        Self {
+            clave: envio.clave,
+            version: String::new(),
+            cuerpo: envio.cuerpo,
+        }
+    }
+}
+
+impl From<EnvioDeBaja> for catalogos::Envio {
+    fn from(envio: EnvioDeBaja) -> Self {
+        Self {
+            clave: envio.clave,
+            version: envio.version,
+            cuerpo: Value::Null,
+        }
     }
 }
 

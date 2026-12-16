@@ -7,12 +7,17 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
+use crate::casos::catalogos::rutas;
 use crate::clerk::verificador::SesionClerk;
+use crate::db::rutas::FilaRuta;
+use crate::domain::viajes::RUTA_FRECUENTE_MIN_USOS;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::auth::{UsuarioEditor, usuario_de_la_sesion};
+use crate::routes::captura::{HASTA_255, Objeto};
 use crate::routes::envio::EnvioDeAlta;
 use crate::routes::escritura::EscrituraNativa;
+use crate::routes::parametros::{self, Formato, Parametro};
 use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura, ErroresDelPortal};
 
 /// Una ruta del catálogo del cliente o de sus tramos.
@@ -34,11 +39,46 @@ pub struct RutaFrecuente {
     pub es_ruta_frecuente: bool,
 }
 
+impl From<FilaRuta> for RutaFrecuente {
+    fn from(fila: FilaRuta) -> Self {
+        Self {
+            id: fila.id,
+            ruta: fila.ruta,
+            origen: fila.origen,
+            lugar_carga: fila.lugar_carga,
+            destino: fila.destino,
+            instrucciones: fila.instrucciones,
+            etiqueta: fila.etiqueta,
+            es_ruta_frecuente: fila.veces_usada >= RUTA_FRECUENTE_MIN_USOS,
+            veces_usada: fila.veces_usada,
+            ultima_vez_usada: fila.ultima_vez_usada,
+            es_favorito: fila.es_favorito,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ListadoDeRutas {
     pub rutas: Vec<RutaFrecuente>,
+    /// Cuántas trae `rutas`.
     pub total: i64,
 }
+
+/// Máximo y valor por omisión de `limite`.
+const LIMITE: i64 = 10;
+
+const PARAMETROS: &[Parametro] = &[
+    ("cliente", Formato::Id),
+    ("q", Formato::Texto),
+    (
+        "limite",
+        Formato::Entero {
+            minimo: 1,
+            maximo: LIMITE,
+            regla: "debe ser un número del 1 al 10",
+        },
+    ),
+];
 
 /// Parámetros de `GET /api/v2/rutas-frecuentes`.
 #[derive(IntoParams)]
@@ -88,10 +128,22 @@ pub struct RutaPorOcultar {
 pub async fn listar(
     State(estado): State<AppState>,
     sesion: SesionClerk,
-    RawQuery(_cruda): RawQuery,
+    RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeRutas>, AppError> {
-    usuario_de_la_sesion(&estado, sesion).await?;
-    Err(AppError::Interno)
+    let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let cliente = p.id_obligatorio("cliente")?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
+    let limite = p.id("limite").unwrap_or(LIMITE);
+    let rutas: Vec<RutaFrecuente> =
+        rutas::frecuentes(&estado.pool, &usuario, cliente, p.texto("q"), limite)
+            .await?
+            .into_iter()
+            .map(RutaFrecuente::from)
+            .collect();
+    Ok(Json(ListadoDeRutas {
+        total: i64::try_from(rutas.len()).unwrap_or(i64::MAX),
+        rutas,
+    }))
 }
 
 /// `POST /api/v2/rutas-frecuentes/ocultar` (R30). Solo `cliente_editor`.
@@ -110,10 +162,21 @@ pub async fn listar(
     ),
 )]
 pub async fn ocultar(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _envio: EnvioDeAlta,
+    envio: EnvioDeAlta,
 ) -> Result<StatusCode, AppError> {
-    Err(AppError::Interno)
+    let cuerpo = Objeto::raiz(
+        &envio.cuerpo,
+        &["cliente_id", "origen", "lugar_carga", "destino"],
+    )?;
+    let ruta = rutas::RutaPorOcultar {
+        cliente_id: cuerpo.requerido("cliente_id", cuerpo.id("cliente_id")?)?,
+        origen: cuerpo.texto("origen", HASTA_255)?.flatten(),
+        lugar_carga: cuerpo.texto("lugar_carga", HASTA_255)?.flatten(),
+        destino: cuerpo.texto("destino", HASTA_255)?.flatten(),
+    };
+    rutas::ocultar(&estado.pool, &usuario, envio.into(), ruta).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

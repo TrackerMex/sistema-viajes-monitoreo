@@ -6,10 +6,14 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use super::viajes::EstadoDeViaje;
+use crate::casos::consultar_empalmes::{Consulta, consultar_empalmes};
 use crate::clerk::verificador::SesionClerk;
+use crate::db::programacion::{self, Motivo};
+use crate::domain::horarios::texto_cdmx;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::auth::usuario_de_la_sesion;
+use crate::routes::parametros::{self, Formato, Parametro, Parametros};
 use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura};
 
 /// Por qué se empalma un viaje.
@@ -42,10 +46,55 @@ pub struct Empalme {
     pub estimada: bool,
 }
 
+impl From<programacion::Empalme> for Empalme {
+    fn from(empalme: programacion::Empalme) -> Self {
+        Self {
+            viaje_id: empalme.viaje_id,
+            folio: empalme.folio,
+            estado: empalme.estado,
+            unidad_id: empalme.unidad_id,
+            economico: empalme.economico,
+            operador_id: empalme.operador_id,
+            operador: empalme.operador,
+            ocupacion_inicio: texto_cdmx(empalme.inicio),
+            ocupacion_fin: texto_cdmx(empalme.fin),
+            motivo: match empalme.motivo {
+                Motivo::Unidad => "unidad",
+                Motivo::Operador => "operador",
+            },
+            estimada: empalme.estimada,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ListadoDeEmpalmes {
     /// Por inicio de ocupación e id.
     pub empalmes: Vec<Empalme>,
+}
+
+const PARAMETROS: &[Parametro] = &[
+    ("unidad", Formato::Id),
+    ("operador", Formato::Id),
+    ("inicio", Formato::Instante),
+    ("fin", Formato::Instante),
+    ("excluir_viaje", Formato::Id),
+];
+
+fn leer(p: &Parametros) -> Result<Consulta, AppError> {
+    let unidad = p.id_obligatorio("unidad")?;
+    let inicio = p.instante_obligatorio("inicio")?;
+    let fin = p.instante_obligatorio("fin")?;
+    if inicio >= fin {
+        return Err(AppError::invalido("inicio", "debe ser anterior a «fin»"));
+    }
+    Ok(Consulta {
+        unidad,
+        operador: p.id("operador"),
+        inicio,
+        fin,
+        excluir_viaje: p.id("excluir_viaje"),
+    })
 }
 
 /// Parámetros de `GET /api/v2/empalmes`.
@@ -85,8 +134,12 @@ pub struct ParametrosDeEmpalmes {
 pub async fn listar(
     State(estado): State<AppState>,
     sesion: SesionClerk,
-    RawQuery(_cruda): RawQuery,
+    RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeEmpalmes>, AppError> {
-    usuario_de_la_sesion(&estado, sesion).await?;
-    Err(AppError::Interno)
+    let consulta = leer(&parametros::leer(cruda.as_deref(), PARAMETROS)?)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
+    let empalmes = consultar_empalmes(&estado.pool, &usuario, &consulta).await?;
+    Ok(Json(ListadoDeEmpalmes {
+        empalmes: empalmes.into_iter().map(Empalme::from).collect(),
+    }))
 }

@@ -9,12 +9,14 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
+use crate::casos::catalogos::unidades;
 use crate::casos::unidades::listar_unidades::listar_unidades;
 use crate::clerk::verificador::SesionClerk;
 use crate::db::unidades::FilaUnidad;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::auth::{UsuarioEditor, usuario_de_la_sesion};
+use crate::routes::captura::{HASTA_100, HASTA_255, Objeto};
 use crate::routes::envio::{Envio, EnvioDeAlta};
 use crate::routes::escritura::EscrituraNativa;
 use crate::routes::parametros::{self, Formato, Parametro};
@@ -29,8 +31,8 @@ pub struct Unidad {
     pub operador: Option<String>,
     pub telefonos: Option<String>,
     pub equipos: Option<String>,
-    /// El operador del catálogo asignado; nulo si no tiene (R36 de
-    /// migracion-portal-cliente).
+    /// El operador del catálogo asignado; nulo si no tiene o está dado de baja
+    /// (R36 de migracion-portal-cliente).
     pub operador_id: Option<i64>,
     /// Versión opaca para `If-Match`. Cambia también al reasignar o renombrar
     /// su operador.
@@ -46,9 +48,8 @@ impl From<FilaUnidad> for Unidad {
             operador: fila.operador,
             telefonos: fila.telefonos,
             equipos: fila.equipos,
-            // Provisionales hasta R36.
-            operador_id: None,
-            version: String::new(),
+            operador_id: fila.operador_id,
+            version: fila.version,
         }
     }
 }
@@ -159,12 +160,37 @@ pub struct CambioDeUnidad {
     ),
 )]
 pub async fn crear(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _envio: EnvioDeAlta,
+    envio: EnvioDeAlta,
 ) -> Result<(StatusCode, Json<UnidadGuardada>), AppError> {
-    Err(AppError::Interno)
+    let cuerpo = Objeto::raiz(
+        &envio.cuerpo,
+        &[
+            "cliente_id",
+            "economico",
+            "placas",
+            "operador_id",
+            "telefonos",
+            "equipos",
+        ],
+    )?;
+    let datos = unidades::AltaDeUnidad {
+        cliente_id: cuerpo.requerido("cliente_id", cuerpo.id("cliente_id")?)?,
+        economico: cuerpo.requerido("economico", cuerpo.texto("economico", HASTA_100)?)?,
+        placas: cuerpo.texto("placas", HASTA_100)?.flatten(),
+        operador_id: cuerpo.id("operador_id")?.flatten(),
+        telefonos: cuerpo.texto("telefonos", HASTA_255)?.flatten(),
+        equipos: cuerpo.texto("equipos", HASTA_255)?.flatten(),
+    };
+    let unidad = unidades::crear(&estado.pool, &usuario, envio.into(), datos).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(UnidadGuardada {
+            unidad: unidad.into(),
+        }),
+    ))
 }
 
 /// `PATCH /api/v2/unidades/{id}` (R37). Solo `cliente_editor`.
@@ -187,11 +213,29 @@ pub async fn crear(
     ),
 )]
 pub async fn cambiar(
-    State(_estado): State<AppState>,
-    UsuarioEditor(_usuario): UsuarioEditor,
+    State(estado): State<AppState>,
+    UsuarioEditor(usuario): UsuarioEditor,
     _fase: EscrituraNativa,
-    _ruta: Result<Path<String>, PathRejection>,
-    _envio: Envio,
+    ruta: Result<Path<String>, PathRejection>,
+    envio: Envio,
 ) -> Result<Json<UnidadGuardada>, AppError> {
-    Err(AppError::Interno)
+    let cuerpo = Objeto::raiz(
+        &envio.cuerpo,
+        &["economico", "placas", "operador_id", "telefonos", "equipos"],
+    )?;
+    let cambio = unidades::CambioDeUnidad {
+        economico: cuerpo
+            .texto("economico", HASTA_100)?
+            .map(|economico| cuerpo.requerido("economico", Some(economico)))
+            .transpose()?,
+        placas: cuerpo.texto("placas", HASTA_100)?,
+        operador_id: cuerpo.id("operador_id")?,
+        telefonos: cuerpo.texto("telefonos", HASTA_255)?,
+        equipos: cuerpo.texto("equipos", HASTA_255)?,
+    };
+    let id = parametros::id_de_la_ruta(ruta).ok_or(unidades::NO_ENCONTRADA)?;
+    let unidad = unidades::cambiar(&estado.pool, &usuario, id, envio.into(), cambio).await?;
+    Ok(Json(UnidadGuardada {
+        unidad: unidad.into(),
+    }))
 }

@@ -5,6 +5,7 @@ use axum::extract::{RawQuery, State};
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use crate::casos::catalogos::contactos;
 use crate::error::AppError;
 use crate::routes::AppState;
 use crate::routes::auth::UsuarioMonitoreo;
@@ -38,10 +39,20 @@ pub struct ListadoDeNumeros {
     ),
 )]
 pub async fn listar(
-    State(_estado): State<AppState>,
-    UsuarioMonitoreo(_usuario): UsuarioMonitoreo,
+    State(estado): State<AppState>,
+    UsuarioMonitoreo(usuario): UsuarioMonitoreo,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeNumeros>, AppError> {
     parametros::leer(cruda.as_deref(), &[])?;
-    Err(AppError::Interno)
+    let numeros = contactos::numeros_de_emergencia(&estado.pool, &usuario).await?;
+    Ok(Json(ListadoDeNumeros {
+        numeros: numeros
+            .into_iter()
+            .map(|numero| NumeroDeEmergencia {
+                estado: numero.estado,
+                municipio: numero.municipio,
+                telefono: numero.telefono,
+            })
+            .collect(),
+    }))
 }

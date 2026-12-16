@@ -7,8 +7,10 @@
 use sqlx::{FromRow, Postgres, QueryBuilder};
 
 use crate::db::formato::{solo_de, version};
+use crate::db::programacion::{bloquear_asesor, clave_unidad};
 use crate::db::sesion::TransaccionDeUsuario;
 use crate::domain::viajes::FiltroDeCliente;
+use crate::error::AppError;
 
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct FilaUnidad {
@@ -105,6 +107,18 @@ pub async fn con_economico(
     sql.build_query_as().fetch_optional(tx.conexion()).await
 }
 
+/// Bloqueos por unidad de `db/programacion.rs`, en orden. Van después del de
+/// económico y antes de los de operador.
+pub async fn bloquear(tx: &mut TransaccionDeUsuario, ids: &[i64]) -> Result<(), AppError> {
+    let mut ids = ids.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        bloquear_asesor(tx, &clave_unidad(id)).await?;
+    }
+    Ok(())
+}
+
 /// Las unidades con ese operador asignado, por `id`; con `solo_activas`, sin
 /// las dadas de baja (R33, R34).
 pub async fn del_operador(
@@ -128,17 +142,17 @@ pub async fn del_operador(
 pub async fn con_viajes_activos(
     tx: &mut TransaccionDeUsuario,
     unidad: i64,
+    clientes: &FiltroDeCliente,
 ) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM viajes v \
-         WHERE v.unidad_id = $1 AND v.eliminado_at IS NULL \
-           AND v.estado IN ('planificado', 'en_curso') \
+    let mut sql = QueryBuilder::new("SELECT EXISTS (SELECT FROM viajes v WHERE v.unidad_id = ");
+    sql.push_bind(unidad);
+    solo_de(&mut sql, "v.cliente_id", clientes);
+    sql.push(
+        " AND v.eliminado_at IS NULL AND v.estado IN ('planificado', 'en_curso') \
            AND EXISTS (SELECT FROM viaje_tramos t WHERE t.viaje_id = v.id \
                AND t.eliminado_at IS NULL AND t.estado <> 'cancelado'))",
-    )
-    .bind(unidad)
-    .fetch_one(tx.conexion())
-    .await
+    );
+    sql.build_query_scalar().fetch_one(tx.conexion()).await
 }
 
 pub async fn insertar(
