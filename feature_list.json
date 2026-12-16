@@ -84,7 +84,7 @@
   {
     "id": 5,
     "name": "migracion-lectura-viajes",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P1",
     "description": "Fase 2. GET de viajes (paginado y con filtros), detalle por id, tramos, incidencias, unidades, KPIs del día y catálogo de tramos, con paridad contra PHP y OpenAPI.",
     "acceptance_criteria": [
@@ -102,7 +102,7 @@
   {
     "id": 6,
     "name": "sistema-de-diseno",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P1",
     "description": "Tokens de docs/visual-direction.md en web/src/styles/tokens.css (sin la paleta por defecto de Tailwind) y componentes base en web/src/lib/ui/ sobre shadcn/ui (decisión del humano del 2026-12-15), con la estructura del prototipo nuevo (docs/referencia/): riel lateral, barra inferior en celular y encabezado.",
     "acceptance_criteria": [
