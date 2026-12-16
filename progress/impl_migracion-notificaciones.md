@@ -44,3 +44,7 @@ La base y la API salieron sin hallazgos que bloquearan. La web tuvo cinco, ya re
 También se corrigieron N1 y de N3 a N8. En N1 el margen del detector pasó de 500 a 10 000 ids: un alta de cientos de viajes que confirmaba tarde perdía avisos. N2 se queda igual, porque R11 pide conservar esa política de lectura.
 
 Detalle en [`informe-correccion-api.md`](migracion-notificaciones/informe-correccion-api.md), [`informe-correccion-web.md`](migracion-notificaciones/informe-correccion-web.md) e [`informe-correccion-web-2.md`](migracion-notificaciones/informe-correccion-web-2.md).
+
+## Verificación de la versión unida
+
+`./init.sh` completo sobre `32235b0`, que ya incluye la 14 y la 24: pasaron las 615 pruebas de Rust, las 720 de la web y el lint. Se detuvo en el formato, por el orden de dos líneas de `api/src/db/mod.rs` que dejó la unión. Se corrigió y pasaron por separado formato, clippy, tipos y auditoría. La corrida completa sobre la versión final es la del revisor.
