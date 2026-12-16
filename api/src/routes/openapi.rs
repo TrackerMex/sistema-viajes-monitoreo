@@ -12,6 +12,7 @@ use utoipa::{Modify, OpenApi};
 use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
 use crate::routes::auth::usuario_de_la_sesion;
+use crate::routes::bitacora;
 use crate::routes::incidencias;
 use crate::routes::papelera;
 use crate::routes::parametros;
@@ -36,6 +37,7 @@ const SEGURIDAD: &str = "clerk";
     paths(
         salud::salud,
         auth::yo,
+        bitacora::listar,
         fase::fase,
         viajes::listar,
         viajes::obtener,

@@ -2,8 +2,12 @@
 //! de la misma transacción que la mutación y su recibo de idempotencia.
 
 use serde_json::Value;
+use sqlx::{Postgres, QueryBuilder};
 
+use crate::db::formato::{instante, patron_que_contiene};
 use crate::db::sesion::TransaccionDeUsuario;
+use crate::db::viajes::FilaEvento;
+use crate::domain::{fechas::Fecha, paginacion::Paginacion};
 
 /// El caso de uso construye la proyección de campos modificados, nunca el
 /// cuerpo HTTP ni una fila completa. No recibe identidad, folio ni cliente.
@@ -120,4 +124,133 @@ pub async fn registrar_en_seguimiento(
     .bind(motivo)
     .fetch_one(tx.conexion())
     .await
+}
+
+/// Parámetros validados de la lectura global (pantalla-bitacora, R4).
+pub struct FiltrosBitacora<'a> {
+    pub desde: Option<Fecha>,
+    pub hasta: Option<Fecha>,
+    pub folio: Option<&'a str>,
+    pub cliente: Option<i64>,
+    pub usuario: Option<i64>,
+    pub tipo: Option<&'a str>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct FilaBitacora {
+    #[serde(flatten)]
+    pub evento: FilaEvento,
+    pub actor_id: Option<i64>,
+    pub entidad_id: i64,
+    pub cliente_id: Option<i64>,
+    pub cliente_nombre: Option<String>,
+    pub viaje_id: Option<i64>,
+    pub folio: Option<String>,
+}
+
+/// Se cuentan y paginan las claves antes de traer los cambios JSON y el
+/// cliente. NOT MATERIALIZED permite planes distintos para total y página.
+pub async fn pagina_global(
+    tx: &mut TransaccionDeUsuario,
+    filtros: &FiltrosBitacora<'_>,
+    pagina: Paginacion,
+) -> Result<(i64, Vec<FilaBitacora>), sqlx::Error> {
+    let mut sql = QueryBuilder::<Postgres>::new(
+        "WITH visibles AS NOT MATERIALIZED (
+            SELECT id, instante FROM bitacora_eventos
+            WHERE (SELECT tracker_es_monitoreo())",
+    );
+    // Los dos límites son medianoches locales, incluso en días de 23 o 25 horas.
+    if let Some(desde) = filtros.desde {
+        sql.push(" AND instante >= ")
+            .push_bind(desde.to_string())
+            .push("::date");
+    }
+    if let Some(hasta) = filtros.hasta {
+        sql.push(" AND instante < (")
+            .push_bind(hasta.to_string())
+            .push("::date + 1)");
+    }
+    if let Some(folio) = filtros.folio {
+        sql.push(" AND folio IS NOT NULL AND folio COLLATE ci_ai LIKE ")
+            .push_bind(patron_que_contiene(folio))
+            .push(r" ESCAPE '\'");
+    }
+    if let Some(cliente) = filtros.cliente {
+        sql.push(" AND cliente_id = ").push_bind(cliente);
+    }
+    if let Some(usuario) = filtros.usuario {
+        sql.push(" AND actor_id = ").push_bind(usuario);
+    }
+    if let Some(tipo) = filtros.tipo {
+        sql.push(" AND accion = ").push_bind(tipo);
+    }
+    sql.push(
+        "), pagina AS (
+            SELECT id, instante FROM visibles ORDER BY instante DESC, id DESC LIMIT ",
+    )
+    .push_bind(pagina.limite)
+    .push(" OFFSET ")
+    .push_bind(pagina.desplazamiento())
+    .push(
+        "), detalle AS (
+            SELECT e.id, p.instante AS original, ",
+    )
+    .push(instante("p.instante"))
+    .push(
+        " AS instante, e.actor_id, e.actor_nombre, e.accion, e.entidad, e.entidad_id,
+                   e.cliente_id, c.nombre AS cliente_nombre, e.viaje_id, e.folio,
+                   e.tramo_numero, e.antes, e.despues, e.motivo, e.regla_proponente
+            FROM pagina p
+            JOIN bitacora_eventos e ON e.id = p.id
+            LEFT JOIN clientes c ON c.id = e.cliente_id
+        )
+        SELECT (SELECT count(*) FROM visibles),
+               COALESCE(jsonb_agg(to_jsonb(detalle) - 'original'
+                                  ORDER BY original DESC, id DESC)::text, '[]')
+        FROM detalle",
+    );
+    let (total, json): (i64, String) = sql.build_query_as().fetch_one(tx.conexion()).await?;
+    let eventos = serde_json::from_str(&json).map_err(|e| sqlx::Error::Decode(Box::new(e)))?;
+    Ok((total, eventos))
+}
+
+pub struct Facetas {
+    pub clientes: Vec<(i64, String)>,
+    pub usuarios: Vec<(i64, String)>,
+    pub tipos: Vec<String>,
+}
+
+/// Opciones presentes en el historial completo. El último nombre registrado
+/// evita duplicar al mismo actor cuando cambió de nombre.
+pub async fn facetas(tx: &mut TransaccionDeUsuario) -> Result<Facetas, sqlx::Error> {
+    const MAXIMO: i64 = 500;
+    let clientes = sqlx::query_as(
+        "SELECT c.id, c.nombre FROM clientes c
+         WHERE EXISTS (SELECT 1 FROM bitacora_eventos e WHERE e.cliente_id = c.id)
+         ORDER BY c.nombre, c.id LIMIT $1",
+    )
+    .bind(MAXIMO)
+    .fetch_all(tx.conexion())
+    .await?;
+    let usuarios = sqlx::query_as(
+        "SELECT actor_id, actor_nombre FROM (
+             SELECT DISTINCT ON (actor_id) actor_id, actor_nombre
+             FROM bitacora_eventos WHERE actor_id IS NOT NULL
+             ORDER BY actor_id, instante DESC, id DESC
+         ) ultimos ORDER BY actor_nombre COLLATE ci_ai, actor_id LIMIT $1",
+    )
+    .bind(MAXIMO)
+    .fetch_all(tx.conexion())
+    .await?;
+    let tipos =
+        sqlx::query_scalar("SELECT DISTINCT accion FROM bitacora_eventos ORDER BY accion LIMIT $1")
+            .bind(MAXIMO)
+            .fetch_all(tx.conexion())
+            .await?;
+    Ok(Facetas {
+        clientes,
+        usuarios,
+        tipos,
+    })
 }

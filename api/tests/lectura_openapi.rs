@@ -34,6 +34,7 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "/api/v2/salud",
         "/api/v2/auth/yo",
         "/api/v2/fase",
+        "/api/v2/bitacora",
         "/api/v2/viajes",
         "/api/v2/viajes/{id}",
         "/api/v2/unidades",

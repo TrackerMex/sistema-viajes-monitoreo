@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/bitacora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eventos de viajes y de administración. Solo admin y monitorista con segundo factor. */
+        get: operations["listar_bitacora"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/despachos": {
         parameters: {
             query?: never;
@@ -727,6 +744,35 @@ export interface components {
         };
         /** @enum {string} */
         EstadoIncidencia: "abierta" | "en_seguimiento" | "resuelta";
+        EventoBitacora: {
+            accion: string;
+            /** Format: int64 */
+            actor_id: number | null;
+            actor_nombre: string;
+            antes: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: int64 */
+            cliente_id: number | null;
+            cliente_nombre: string | null;
+            despues: {
+                [key: string]: unknown;
+            } | null;
+            entidad: string;
+            /** Format: int64 */
+            entidad_id: number;
+            folio: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            instante: string;
+            motivo: string | null;
+            regla_proponente: string | null;
+            /** Format: int32 */
+            tramo_numero: number | null;
+            /** Format: int64 */
+            viaje_id: number | null;
+        };
         EventoViaje: {
             accion: string;
             actor_nombre: string;
@@ -742,6 +788,11 @@ export interface components {
             /** Format: int32 */
             tramo_numero?: number | null;
         };
+        FacetaBitacora: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
         /** @description Una unidad con viajes, para el filtro de unidad (R11). */
         FacetaDeUnidad: {
             cliente_nombre: string;
@@ -750,6 +801,12 @@ export interface components {
             unidad_id: number;
             /** Format: int64 */
             viajes: number;
+        };
+        /** @description Opciones globales, independientes de la página y los filtros actuales. */
+        FacetasBitacora: {
+            clientes: components["schemas"]["FacetaBitacora"][];
+            tipos: string[];
+            usuarios: components["schemas"]["FacetaBitacora"][];
         };
         /**
          * @description Facetas del listado (R11): con todos los filtros menos `unidad`, como
@@ -939,6 +996,16 @@ export interface components {
         };
         /** @enum {string} */
         OrigenIncidencia: "viaje" | "seguimiento";
+        PaginaBitacora: {
+            eventos: components["schemas"]["EventoBitacora"][];
+            facetas?: components["schemas"]["FacetasBitacora"];
+            /** Format: int64 */
+            limite: number;
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginaDeEventos: {
             eventos: components["schemas"]["EventoViaje"][];
             /** Format: int64 */
@@ -1317,6 +1384,104 @@ export interface operations {
              *     `doble_factor_requerido` (monitoreo sin segundo factor).
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_bitacora: {
+        parameters: {
+            query?: {
+                /** @description Primer día incluido en Ciudad de México. */
+                desde?: string;
+                /** @description Último día incluido en Ciudad de México. */
+                hasta?: string;
+                /** @description Fragmento literal sin distinguir mayúsculas ni acentos. */
+                folio?: string;
+                cliente?: number;
+                /** @description Id del actor. */
+                usuario?: number;
+                /** @description Acción exacta. */
+                tipo?: string;
+                /** @description Por omisión false. */
+                incluir_facetas?: boolean;
+                /** @description Por omisión 50. */
+                limite?: number;
+                /** @description Por omisión 1. */
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eventos por instante e id descendentes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaBitacora"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Solo se permite GET */
+            405: {
                 headers: {
                     [name: string]: unknown;
                 };

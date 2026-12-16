@@ -70,6 +70,185 @@
         }
       }
     },
+    "/api/v2/bitacora": {
+      "get": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Eventos de viajes y de administración. Solo admin y monitorista con segundo factor.",
+        "operationId": "listar_bitacora",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "description": "Primer día incluido en Ciudad de México.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "description": "Último día incluido en Ciudad de México.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "folio",
+            "in": "query",
+            "description": "Fragmento literal sin distinguir mayúsculas ni acentos.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cliente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "usuario",
+            "in": "query",
+            "description": "Id del actor.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Acción exacta.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "incluir_facetas",
+            "in": "query",
+            "description": "Por omisión false.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Por omisión 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Por omisión 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Eventos por instante e id descendentes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaBitacora"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Solo se permite GET",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/despachos": {
       "get": {
         "tags": [
@@ -4580,6 +4759,122 @@
           "resuelta"
         ]
       },
+      "EventoBitacora": {
+        "type": "object",
+        "required": [
+          "id",
+          "instante",
+          "actor_id",
+          "actor_nombre",
+          "accion",
+          "entidad",
+          "entidad_id",
+          "cliente_id",
+          "cliente_nombre",
+          "viaje_id",
+          "folio",
+          "tramo_numero",
+          "antes",
+          "despues",
+          "motivo",
+          "regla_proponente"
+        ],
+        "properties": {
+          "accion": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "actor_nombre": {
+            "type": "string"
+          },
+          "antes": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "cliente_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "cliente_nombre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "despues": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "entidad": {
+            "type": "string"
+          },
+          "entidad_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "instante": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regla_proponente": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "EventoViaje": {
         "type": "object",
         "required": [
@@ -4640,6 +4935,22 @@
           }
         }
       },
+      "FacetaBitacora": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
       "FacetaDeUnidad": {
         "type": "object",
         "description": "Una unidad con viajes, para el filtro de unidad (R11).",
@@ -4663,6 +4974,38 @@
           "viajes": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "FacetasBitacora": {
+        "type": "object",
+        "description": "Opciones globales, independientes de la página y los filtros actuales.",
+        "required": [
+          "clientes",
+          "usuarios",
+          "tipos"
+        ],
+        "properties": {
+          "clientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetaBitacora"
+            },
+            "maxItems": 500
+          },
+          "tipos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500
+          },
+          "usuarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetaBitacora"
+            },
+            "maxItems": 500
           }
         }
       },
@@ -5276,6 +5619,38 @@
           "viaje",
           "seguimiento"
         ]
+      },
+      "PaginaBitacora": {
+        "type": "object",
+        "required": [
+          "eventos",
+          "total",
+          "pagina",
+          "limite"
+        ],
+        "properties": {
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoBitacora"
+            }
+          },
+          "facetas": {
+            "$ref": "#/components/schemas/FacetasBitacora"
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "PaginaDeEventos": {
         "type": "object",

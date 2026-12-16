@@ -3,6 +3,7 @@
 
 pub mod accesos;
 pub mod auth;
+pub mod bitacora;
 pub mod clerk;
 pub mod consultar_fase;
 pub mod despachos;
