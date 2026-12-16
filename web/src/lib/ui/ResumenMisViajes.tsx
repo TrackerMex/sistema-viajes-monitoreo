@@ -41,12 +41,13 @@ export function ResumenMisViajes({ viaje, ahora, acciones }: PropsDeResumenMisVi
             <span className="min-w-0">{viaje.operador || "Sin operador asignado"}</span>
           </p>
         </div>
-        {tramo?.descarga_programada && (
-          <div className="flex items-center gap-2 sm:flex-col sm:items-end sm:gap-0">
-            <span className="text-cuerpo-chico text-texto-2">Cita</span>{" "}
-            <span className="text-hora tabular-nums">{hora(tramo.descarga_programada)}</span>
-          </div>
-        )}
+
+        <div className="flex items-center gap-2 sm:flex-col sm:items-end sm:gap-0">
+          <span className="text-cuerpo-chico text-texto-2">Cita</span>{" "}
+          <span className="text-hora tabular-nums">
+            {tramo?.descarga_programada ? hora(tramo.descarga_programada) : "—"}
+          </span>
+        </div>
       </div>
       {tramo && <LineaAvance tramo={tramo} economico={viaje.economico} />}
       {acciones ? <div className="flex flex-wrap items-center gap-2">{acciones}</div> : null}
@@ -54,13 +55,25 @@ export function ResumenMisViajes({ viaje, ahora, acciones }: PropsDeResumenMisVi
   );
 }
 
-/**
- * Resumen de incidencias del tramo para el cliente (R11): aviso informativo
- * de solo lectura con tipo, severidad y fecha. Sin dirección, notas, GEO ni
- * ids (E3 de la API). El estado de la incidencia aún no está en el contrato
- * de lectura, así que no se muestra ni se simula; llegará con
- * migracion-escritura-monitoreo.
- */
+// En lectura (E3) no llega estado. Cuando la API de escritura lo incluya
+// solo se muestran los tres valores del contrato, sin inferirlos de las notas.
+function EstadoDeIncidencia({ estado }: { estado: unknown }) {
+  const texto =
+    estado === "abierta"
+      ? "Abierta"
+      : estado === "en_seguimiento"
+        ? "En seguimiento"
+        : estado === "resuelta"
+          ? "Resuelta"
+          : null;
+  return texto ? (
+    <>
+      {" "}
+      · <span className="font-medium">{texto}</span>
+    </>
+  ) : null;
+}
+
 export function AvisoIncidenciasCliente({ tramo }: { tramo: Tramo | undefined }) {
   if (!tramo || tramo.incidencias.length === 0) return null;
 
@@ -70,6 +83,7 @@ export function AvisoIncidenciasCliente({ tramo }: { tramo: Tramo | undefined })
         {tramo.incidencias.map((incidencia, indice) => (
           <li key={incidencia.id ?? `${tramo.id}-${indice}`}>
             {`${incidencia.tipo} · Severidad ${incidencia.severidad} · ${formatearFechaHora(incidencia.fecha)}`}
+            {"estado" in incidencia && <EstadoDeIncidencia estado={incidencia.estado} />}
           </li>
         ))}
       </ul>

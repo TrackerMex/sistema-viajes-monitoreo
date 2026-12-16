@@ -62,7 +62,7 @@ function MisViajes() {
             tipo="busqueda"
             etiqueta="Buscar por folio, unidad, operador o ruta"
             etiquetaOculta
-            placeholder="Buscar por folio, unidad, operador o ruta"
+            placeholder="Buscar viajes"
             name="q"
             maxLength={100}
             autoComplete="off"
