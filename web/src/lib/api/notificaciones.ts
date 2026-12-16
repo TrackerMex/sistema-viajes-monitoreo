@@ -80,11 +80,32 @@ function actualizarVistos(notificaciones: NotificacionPlanificacion[]): Map<numb
   return new Map(notificaciones.map((n) => [n.id, n.viajes_nuevos]));
 }
 
+interface VistosDeSesion {
+  idSesion: string | null;
+  vistos: Map<number, number> | null;
+}
+
+/**
+ * Lo ya visto vive junto al QueryClient (uno por sesión de Clerk), no en el
+ * componente: el marco desmonta la campana al cambiar la copia y al volver
+ * los lotes nuevos no deben tomarse como ya vistos (R16/B1). Al cambiar de
+ * cuenta la entrada se reinicia.
+ */
+const vistosPorCliente = new WeakMap<object, VistosDeSesion>();
+
+function entradaVistos(queryClient: object, idSesion: string | null): VistosDeSesion {
+  const existente = vistosPorCliente.get(queryClient);
+  if (existente && existente.idSesion === idSesion) return existente;
+  const nueva: VistosDeSesion = { idSesion, vistos: null };
+  vistosPorCliente.set(queryClient, nueva);
+  return nueva;
+}
+
 export interface OpcionesNotificaciones {
   api: ClienteApi;
   idSesion: string | null;
   habilitado: boolean;
-  confirmar?: (texto: string) => void;
+  confirmar?: (texto: string, esAviso?: boolean) => void;
 }
 
 export function useNotificacionesPlanificacion({
@@ -100,17 +121,43 @@ export function useNotificacionesPlanificacion({
 
   const [permisoEscritorio, setPermisoEscritorio] =
     useState<PermisoEscritorio>(leerPermisoEscritorio);
-  const vistosRef = useRef<Map<number, number> | null>(null);
   const ultimaAccionFallidaRef = useRef<{ tipo: "lote"; id: number } | { tipo: "todas" } | null>(
     null,
   );
+  // B5: un hook desmontado (cambio de cuenta, cierre de sesión o remontaje del
+  // marco) no escribe respuestas tardías en la caché que ya se vació.
+  const activoRef = useRef(false);
+  useEffect(() => {
+    activoRef.current = true;
+    return () => {
+      activoRef.current = false;
+    };
+  }, []);
+
+  function avisarDeNuevas(nuevas: NotificacionPlanificacion[]) {
+    if (nuevas.length === 0) return;
+    const mensaje = resumenDeNuevas(nuevas);
+    // Aviso informativo, no éxito: el Toast lo distingue por su ícono (N5).
+    avisar?.(mensaje, true);
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState === "hidden" &&
+      typeof Notification !== "undefined" &&
+      Notification.permission === "granted"
+    ) {
+      try {
+        new Notification("TrackerMex · Planificaciones", { body: mensaje, tag: "planificaciones" });
+      } catch {
+        // Algunos navegadores móviles lanzan TypeError al construir Notification; queda el toast.
+      }
+    }
+  }
 
   const sincronizarPermisoEscritorio = useCallback(() => {
     setPermisoEscritorio(leerPermisoEscritorio());
   }, []);
 
   useEffect(() => {
-    vistosRef.current = null;
     ultimaAccionFallidaRef.current = null;
   }, [idSesion]);
 
@@ -133,11 +180,31 @@ export function useNotificacionesPlanificacion({
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey, exact: true });
     },
-    onSuccess: async (respuesta) => {
+    onSuccess: async (respuesta, id) => {
+      if (!activoRef.current) return;
+      // Si la cuenta cambió mientras la marca estaba pendiente, su respuesta
+      // no pisa la caché ni los vistos de la sesión nueva (B5).
+      if (
+        vistosPorCliente.has(queryClient) &&
+        vistosPorCliente.get(queryClient)?.idSesion !== idSesion
+      )
+        return;
       ultimaAccionFallidaRef.current = null;
       await queryClient.cancelQueries({ queryKey, exact: true });
-      vistosRef.current = actualizarVistos(respuesta.notificaciones);
+      const entrada = entradaVistos(queryClient, idSesion);
+      const previos = entrada.vistos;
+      // Un lote que llega por primera vez en esta respuesta sí avisa; el que
+      // se acaba de marcar, no (B2).
+      const nuevas =
+        previos === null
+          ? []
+          : respuesta.notificaciones.filter(
+              (n) =>
+                n.id !== id && n.viajes_nuevos > 0 && n.viajes_nuevos > (previos.get(n.id) ?? 0),
+            );
+      entrada.vistos = actualizarVistos(respuesta.notificaciones);
       queryClient.setQueryData(queryKey, respuesta);
+      avisarDeNuevas(nuevas);
     },
     onError: (_err, id) => {
       ultimaAccionFallidaRef.current = { tipo: "lote", id };
@@ -150,9 +217,15 @@ export function useNotificacionesPlanificacion({
       await queryClient.cancelQueries({ queryKey, exact: true });
     },
     onSuccess: async (respuesta) => {
+      if (!activoRef.current) return;
+      if (
+        vistosPorCliente.has(queryClient) &&
+        vistosPorCliente.get(queryClient)?.idSesion !== idSesion
+      )
+        return;
       ultimaAccionFallidaRef.current = null;
       await queryClient.cancelQueries({ queryKey, exact: true });
-      vistosRef.current = actualizarVistos(respuesta.notificaciones);
+      entradaVistos(queryClient, idSesion).vistos = actualizarVistos(respuesta.notificaciones);
       queryClient.setQueryData(queryKey, respuesta);
       avisar?.("Planificaciones marcadas como leídas.");
     },
@@ -176,35 +249,34 @@ export function useNotificacionesPlanificacion({
   useEffect(() => {
     if (!query.data) return;
     const actuales = query.data.notificaciones;
-    if (vistosRef.current === null) {
-      vistosRef.current = actualizarVistos(actuales);
+    const entrada = entradaVistos(queryClient, idSesion);
+    if (entrada.vistos === null) {
+      entrada.vistos = actualizarVistos(actuales);
       return;
     }
 
-    const previos = vistosRef.current;
+    const previos = entrada.vistos;
     const nuevas = actuales.filter(
       (n) => n.viajes_nuevos > 0 && n.viajes_nuevos > (previos.get(n.id) ?? 0),
     );
-    vistosRef.current = actualizarVistos(actuales);
+    entrada.vistos = actualizarVistos(actuales);
+    avisarDeNuevas(nuevas);
+  }, [query.data, queryClient, idSesion, avisarDeNuevas]);
 
-    if (nuevas.length === 0) return;
-
-    const mensaje = resumenDeNuevas(nuevas);
-    avisar?.(mensaje);
-
-    if (
-      typeof document !== "undefined" &&
-      document.visibilityState === "hidden" &&
-      typeof Notification !== "undefined" &&
-      Notification.permission === "granted"
-    ) {
-      try {
-        new Notification("TrackerMex · Planificaciones", { body: mensaje });
-      } catch {
-        // Algunos navegadores móviles lanzan TypeError al construir Notification; queda el toast.
-      }
-    }
-  }, [query.data, avisar]);
+  // B4: TanStack Query escucha visibilitychange; focus también se dispara al
+  // volver desde otra ventana sin ocultar la pestaña. Si ya hay una petición
+  // en curso, la comparten en vez de salir dos (mismo patrón que fase.ts).
+  useEffect(() => {
+    if (!habilitado) return;
+    const alVolver = () => {
+      void queryClient.refetchQueries(
+        { queryKey: claveNotificaciones(idSesion), type: "active" },
+        { cancelRefetch: false },
+      );
+    };
+    window.addEventListener("focus", alVolver);
+    return () => window.removeEventListener("focus", alVolver);
+  }, [habilitado, queryClient, idSesion]);
 
   const solicitarPermisoEscritorio = useCallback(async () => {
     if (typeof Notification === "undefined") {
@@ -237,6 +309,22 @@ export function useNotificacionesPlanificacion({
     await refetch();
   }, [resetearLeida, resetearTodas, ejecutarMarcarLeida, ejecutarMarcarTodas, refetch]);
 
+  // N3: un error de marcado deja de mostrarse en cuanto un sondeo POSTERIOR
+  // al fallo sale bien (el éxito que ya había no lo borra al aparecer). Las
+  // marcas son instantes: el éxito debe ser estrictamente posterior al error.
+  const hayErrorDeAccion = marcarLeidaMutation.isError || marcarTodasMutation.isError;
+  const [exitoEn, setExitoEn] = useState(0);
+  const [errorDeAccionEn, setErrorDeAccionEn] = useState<number | null>(null);
+  useEffect(() => {
+    if (query.isSuccess) setExitoEn(Date.now());
+  }, [query.dataUpdatedAt, query.isSuccess]);
+  useEffect(() => {
+    if (hayErrorDeAccion && errorDeAccionEn === null) setErrorDeAccionEn(Date.now());
+    if (!hayErrorDeAccion && errorDeAccionEn !== null) setErrorDeAccionEn(null);
+  }, [hayErrorDeAccion, errorDeAccionEn]);
+  const errorVisible =
+    query.isError || (hayErrorDeAccion && !(errorDeAccionEn !== null && exitoEn > errorDeAccionEn));
+
   const notificaciones = query.data?.notificaciones ?? [];
   const noLeidas = query.data?.no_leidas ?? 0;
   const soloLectura = query.data?.solo_lectura ?? false;
@@ -246,7 +334,7 @@ export function useNotificacionesPlanificacion({
     noLeidas,
     soloLectura,
     cargando: query.isLoading,
-    error: query.isError || marcarLeidaMutation.isError || marcarTodasMutation.isError,
+    error: errorVisible,
     marcandoLeida: marcarLeidaMutation.isPending,
     marcandoTodas: marcarTodasMutation.isPending,
     marcarLeida: ejecutarMarcarLeida,

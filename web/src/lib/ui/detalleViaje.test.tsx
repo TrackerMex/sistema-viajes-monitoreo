@@ -223,6 +223,7 @@ it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo 
       contador,
       RUTA_PLANIFICACIONES,
       RUTA_PLANIFICACIONES,
+      RUTA_PLANIFICACIONES,
       detalle,
       detalle,
     ].sort(),

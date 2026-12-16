@@ -418,7 +418,9 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
     rutasPedidas()
       .filter((url) => url !== fase)
       .sort(),
-  ).toEqual([YO, lista(), RUTA_CONTADOR_INCIDENCIAS, RUTA_PLANIFICACIONES, YO].sort());
+  ).toEqual(
+    [YO, lista(), RUTA_CONTADOR_INCIDENCIAS, RUTA_PLANIFICACIONES, RUTA_PLANIFICACIONES, YO].sort(),
+  );
   await act(() => router.navigate({ to: "/viajes" }));
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
   expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);

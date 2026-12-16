@@ -2,7 +2,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, BellRing } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useAhora } from "../api/fase";
 import {
@@ -44,6 +44,18 @@ function rangoDeViajes(desde: string | null, hasta: string | null): string | nul
 
 export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificaciones) {
   const [abierto, setAbierto] = useState(false);
+  const abiertoRef = useRef(false);
+  const idSesionRef = useRef(idSesion);
+  idSesionRef.current = idSesion;
+  // B5: si la campana se desmonta (cambio de cuenta o cierre de sesión), una
+  // marca que responde después ya no navega ni cierra nada.
+  const montadoRef = useRef(false);
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
   const botonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const tituloId = useId();
@@ -71,6 +83,7 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
   });
 
   async function alAbrirLote(lote: NotificacionPlanificacion) {
+    const sesionAlPulsar = idSesionRef.current;
     if (!soloLectura) {
       try {
         await marcarLeida(lote.id);
@@ -79,6 +92,12 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
         return;
       }
     }
+    // B5: si la persona cerró el panel, cambió de cuenta o la campana se
+    // desmontó mientras la marca estaba pendiente, no se navega ni se cierra
+    // lo que ya no pidió.
+    if (!montadoRef.current || !abiertoRef.current || idSesionRef.current !== sesionAlPulsar)
+      return;
+    abiertoRef.current = false;
     setAbierto(false);
     void navigate({
       to: "/despacho",
@@ -99,6 +118,7 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
   }
 
   function alCambiarAbierto(siguiente: boolean) {
+    abiertoRef.current = siguiente;
     setAbierto(siguiente);
     if (siguiente) {
       sincronizarPermisoEscritorio();
@@ -186,14 +206,8 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
                     etiqueta="Cargando planificaciones"
                     className="h-16 w-full rounded-chip"
                   />
-                  <Esqueleto
-                    etiqueta="Cargando planificaciones"
-                    className="h-16 w-full rounded-chip"
-                  />
-                  <Esqueleto
-                    etiqueta="Cargando planificaciones"
-                    className="h-16 w-full rounded-chip"
-                  />
+                  <Esqueleto etiqueta="" className="h-16 w-full rounded-chip" />
+                  <Esqueleto etiqueta="" className="h-16 w-full rounded-chip" />
                 </div>
               ) : null}
 
@@ -251,6 +265,7 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
                               </span>
                               {mostrarChipNuevos ? (
                                 <Badge variant="programado">
+                                  <BellRing aria-hidden="true" className="size-3.5" />
                                   {lote.viajes_nuevos} {nuevosTexto}
                                 </Badge>
                               ) : null}
@@ -280,7 +295,7 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
             <div className="px-4 py-2">
               {permisoEscritorio === "granted" ? (
                 <p className="flex min-h-11 items-center gap-2 text-cuerpo-chico text-texto-tenue">
-                  <BellRing aria-hidden="true" className="size-4 shrink-0 text-ok" />
+                  <BellRing aria-hidden="true" className="size-4 shrink-0" />
                   <span>Avisos de escritorio activados</span>
                 </p>
               ) : permisoEscritorio === "denied" ? (

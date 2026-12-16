@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LayoutGrid } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,11 +10,17 @@ import {
   type NotificacionPlanificacion,
   type RespuestaPlanificaciones,
 } from "../api/notificaciones";
+import { falso } from "../auth/prueba/clerk-falso";
+import { YO, montar, respuestas, usarEntornoDePrueba, yo } from "../auth/prueba/entorno";
 import type { ClienteApi } from "../auth/api";
 import { CampanaNotificaciones } from "./CampanaNotificaciones";
 import { MarcoApp } from "./MarcoApp";
 import { montarConRouter } from "./prueba/router";
 import { Confirmaciones } from "./Toast";
+
+vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
+
+usarEntornoDePrueba();
 
 function lote(parcial: Partial<NotificacionPlanificacion> = {}): NotificacionPlanificacion {
   return {
@@ -515,5 +521,347 @@ describe("Correcciones: permiso al abrir y fila compartida con aviso", () => {
     expect(aviso.parentElement?.className).toContain("flex-1");
     expect(aviso.parentElement?.className).toContain("min-w-0");
     expect(campana.parentElement?.className).toContain("shrink-0");
+  });
+});
+
+describe("B5/N4/N5/N7/N8: marca, íconos y carga", () => {
+  it("R15/B5: si la persona cierra el panel con la marca pendiente, al responder no navega", async () => {
+    let resolverMarcado!: (valor: RespuestaPlanificaciones) => void;
+    const { router } = await montarCampana(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) {
+        return new Promise<RespuestaPlanificaciones>((resolve) => {
+          resolverMarcado = resolve;
+        });
+      }
+      return respuesta([lote({ id: 42 })]);
+    });
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+    await usuario.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /Planificaciones/i })).toBeNull();
+
+    // La marca responde cuando la persona ya se fue del panel.
+    await act(async () => {
+      resolverMarcado(
+        respuesta([lote({ id: 42, viajes_nuevos: 0, leida: true })], { no_leidas: 0 }),
+      );
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/inicio");
+    });
+  });
+
+  it("R15/N8: si la marca falla no navega y el panel conserva el lote con el aviso", async () => {
+    const { router } = await montarCampana(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) throw new Error("500 al marcar");
+      return respuesta([lote({ id: 42 })]);
+    });
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/inicio");
+    expect(screen.getByRole("dialog", { name: /Planificaciones/i })).toBeTruthy();
+  });
+
+  it("R14/N4: «Avisos de escritorio activados» no usa el verde de estado", async () => {
+    const NotificationOriginal = globalThis.Notification;
+    const mockNotification = vi.fn();
+    Object.defineProperty(mockNotification, "permission", { value: "granted", configurable: true });
+    Object.defineProperty(globalThis, "Notification", {
+      configurable: true,
+      writable: true,
+      value: mockNotification,
+    });
+    try {
+      await montarCampana(async () => respuesta([lote()]));
+      const usuario = userEvent.setup();
+      await usuario.click(
+        await screen.findByRole("button", {
+          name: "Planificaciones registradas por clientes: 1 sin leer",
+        }),
+      );
+      const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+      const texto = await within(panel).findByText("Avisos de escritorio activados");
+      const icono = texto.parentElement?.querySelector("svg");
+      expect(icono?.getAttribute("class") ?? "").not.toContain("text-ok");
+    } finally {
+      if (NotificationOriginal) {
+        Object.defineProperty(globalThis, "Notification", {
+          configurable: true,
+          writable: true,
+          value: NotificationOriginal,
+        });
+      } else {
+        delete (globalThis as Record<string, unknown>).Notification;
+      }
+    }
+  });
+
+  it("R14/N5: el chip de nuevos lleva ícono y el aviso de lote nuevo no usa el de éxito", async () => {
+    const { router } = await montarCampana(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) {
+        return respuesta([
+          lote({ id: 1, viajes_nuevos: 0, leida: true }),
+          lote({ id: 2, cliente: "Lote Nuevo", viajes_nuevos: 3 }),
+        ]);
+      }
+      return respuesta([lote({ id: 1, total_viajes: 5, viajes_nuevos: 2 })]);
+    });
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    const chip = await within(panel).findByText("2 nuevos");
+    expect(chip.querySelector("svg")).not.toBeNull();
+
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/despacho");
+    });
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toContain("Lote Nuevo");
+    const icono = aviso.querySelector("svg");
+    expect(icono?.getAttribute("class") ?? "").toContain("lucide-bell-ring");
+    expect(icono?.getAttribute("class") ?? "").not.toContain("lucide-circle-check");
+  });
+
+  it("R14/N7: la carga se anuncia una sola vez", async () => {
+    await montarCampana(
+      () =>
+        new Promise<RespuestaPlanificaciones>(() => {
+          // Nunca resuelve: el panel queda cargando.
+        }),
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(await within(panel).findByText("Cargando planificaciones")).toBeTruthy();
+    expect(within(panel).getAllByText("Cargando planificaciones")).toHaveLength(1);
+  });
+
+  it("R13/N8: 99 sin leer se muestra como «99», no «99+»", async () => {
+    await montarCampana(async () => respuesta([lote()], { no_leidas: 99 }));
+    const boton = await screen.findByRole("button", {
+      name: "Planificaciones registradas por clientes: 99 sin leer",
+    });
+    expect(boton.textContent).toContain("99");
+    expect(boton.textContent).not.toContain("99+");
+  });
+});
+
+describe("R16/B1 con el marco real: la copia nueva no se traga el aviso", () => {
+  const FASE = "/api/v2/fase";
+  const LOTES = "/api/v2/notificaciones/planificaciones";
+  const faseConRefresco = (ultimo: string) => ({
+    estado: 200,
+    cuerpo: {
+      escritura_nativa: true,
+      solo_lectura: false,
+      ultimo_refresco: ultimo,
+      atrasado: false,
+    },
+  });
+  const listaCon = (extra: NotificacionPlanificacion[]) => ({
+    estado: 200,
+    cuerpo: respuesta([lote({ id: 1 }), ...extra]),
+  });
+  const AVISO = "Planificación de Logística Bajío: 3 viajes nuevos";
+
+  it("R16/B1: si la fase responde antes que los lotes, sale un solo aviso", async () => {
+    respuestas.set(YO, yo("monitorista"));
+    respuestas.set(FASE, faseConRefresco("2026-12-16T10:00:00-06:00"));
+    respuestas.set(LOTES, listaCon([]));
+    montar("/inicio");
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    ).toBeTruthy();
+
+    // Copia nueva: primero cambia la fase (el marco desmonta la campana) y ya
+    // con eso montan los lotes nuevos.
+    respuestas.set(FASE, faseConRefresco("2026-12-16T11:00:00-06:00"));
+    respuestas.set(
+      LOTES,
+      listaCon([lote({ id: 2, cliente_id: 20, cliente: "Logística Bajío", viajes_nuevos: 3 })]),
+    );
+    fireEvent.focus(window);
+
+    expect(await screen.findByText(AVISO)).toBeTruthy();
+    expect(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 2 sin leer",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("R16/B1: si los lotes llegan antes que la fase, sale un solo aviso y no se repite al remontar", async () => {
+    respuestas.set(YO, yo("monitorista"));
+    respuestas.set(FASE, faseConRefresco("2026-12-16T10:00:00-06:00"));
+    respuestas.set(LOTES, listaCon([]));
+    montar("/inicio");
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    ).toBeTruthy();
+
+    // Primero llegan los lotes nuevos (aviso), después cambia la fase y el
+    // marco remonta la campana con los mismos datos: sin segundo aviso.
+    respuestas.set(
+      LOTES,
+      listaCon([lote({ id: 2, cliente_id: 20, cliente: "Logística Bajío", viajes_nuevos: 3 })]),
+    );
+    fireEvent(document, new Event("visibilitychange", { bubbles: true }));
+    expect(await screen.findByText(AVISO)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar confirmación" }));
+    await waitFor(() => {
+      expect(screen.queryByText(AVISO)).toBeNull();
+    });
+
+    respuestas.set(FASE, faseConRefresco("2026-12-16T11:00:00-06:00"));
+    fireEvent.focus(window);
+    expect(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 2 sin leer",
+      }),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(document.body.textContent).not.toContain(AVISO);
+    });
+  });
+});
+
+describe("R15/B5 con la aplicación real: marca pendiente y cambio de cuenta o cierre de sesión", () => {
+  const FASE_REAL = "/api/v2/fase";
+  const LOTES_REAL = "/api/v2/notificaciones/planificaciones";
+
+  async function montarConMarcaPendiente() {
+    let rolActual: "monitorista" | "cliente_editor" = "monitorista";
+    let resolverMarcado!: (valor: Response) => void;
+    const json = (cuerpo: unknown, estado = 200) =>
+      new Response(JSON.stringify(cuerpo), {
+        status: estado,
+        headers: { "Content-Type": "application/json" },
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+        const ruta = url.pathname;
+        if (ruta === "/api/v2/auth/yo") return json((yo(rolActual) as { cuerpo: unknown }).cuerpo);
+        if (ruta === FASE_REAL)
+          return json({
+            escritura_nativa: true,
+            solo_lectura: false,
+            ultimo_refresco: "2026-12-16T10:00:00-06:00",
+            atrasado: false,
+          });
+        if (ruta === LOTES_REAL)
+          return json(respuesta([lote({ id: 77, cliente_id: 77 })], { no_leidas: 1 }));
+        if (ruta.endsWith("/marcar-leida"))
+          return new Promise<Response>((resolve) => {
+            resolverMarcado = resolve;
+          });
+        return json({}, 404);
+      }),
+    );
+    const { router, queryClient } = montar("/inicio");
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+    return {
+      router,
+      queryClient,
+      cambiarRol: (rol: typeof rolActual) => {
+        rolActual = rol;
+      },
+      responderMarca: () =>
+        resolverMarcado(
+          json(
+            respuesta([lote({ id: 77, cliente_id: 77, viajes_nuevos: 0, leida: true })], {
+              no_leidas: 0,
+            }),
+          ),
+        ),
+    };
+  }
+
+  const sinClavesDeNotificaciones = (queryClient: {
+    getQueryCache: () => { findAll: (f: { queryKey: string[] }) => unknown[] };
+  }) => queryClient.getQueryCache().findAll({ queryKey: ["notificaciones"] });
+
+  it("R15/B5: cambiar a cliente_editor con la marca pendiente no navega ni repinta la sesión anterior", async () => {
+    const { router, queryClient, cambiarRol, responderMarca } = await montarConMarcaPendiente();
+
+    // Cambio de cuenta en la misma pestaña: la campana de monitoreo ya no se monta.
+    cambiarRol("cliente_editor");
+    falso.poner({ sessionId: "sess_prueba_2", isSignedIn: true });
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: /Planificaciones registradas por clientes/ }),
+      ).toBeNull();
+    });
+    const ubicacionAlCambiar = `${router.state.location.pathname}${router.state.location.searchStr}`;
+
+    responderMarca();
+    await waitFor(() => {
+      expect(sinClavesDeNotificaciones(queryClient)).toHaveLength(0);
+    });
+    expect(`${router.state.location.pathname}${router.state.location.searchStr}`).toBe(
+      ubicacionAlCambiar,
+    );
+    expect(router.state.location.searchStr).not.toContain("cliente_id");
+    expect(document.body.textContent).not.toContain("Planificaciones marcadas como leídas.");
+  });
+
+  it("R15/B5: cerrar sesión con la marca pendiente no navega ni repinta la sesión anterior", async () => {
+    const { router, queryClient, responderMarca } = await montarConMarcaPendiente();
+
+    await act(async () => {
+      await falso.signOut();
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/entrar");
+    });
+
+    responderMarca();
+    await waitFor(() => {
+      expect(sinClavesDeNotificaciones(queryClient)).toHaveLength(0);
+    });
+    expect(router.state.location.pathname).toBe("/entrar");
+    expect(router.state.location.searchStr).not.toContain("cliente_id");
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../auth/api";
 import {
+  claveNotificaciones,
   type NotificacionPlanificacion,
   type RespuestaPlanificaciones,
   useNotificacionesPlanificacion,
@@ -363,11 +364,16 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     });
     await avanzarYVaciar(0);
 
-    // Mientras el marcado sigue pendiente, ocurre un refetch por foco de ventana.
+    // Mientras el marcado sigue pendiente, ocurre un refetch: TanStack Query
+    // escucha visibilitychange, no focus. En happy-dom el documento no tiene
+    // el foco, y sin eso el gestor de foco ignora el regreso.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     act(() => {
-      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     });
-    await avanzarYVaciar(0);
+    await avanzarYVaciar(1);
+    // El segundo GET tuvo que salir de verdad (si no, la prueba no prueba nada).
+    expect(llamadaGet).toBe(2);
 
     // Termina el marcado primero.
     await act(async () => {
@@ -377,13 +383,11 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     await avanzarYVaciar(1);
     expect(result.current.noLeidas).toBe(0);
 
-    // Si el sondeo que inició durante el marcado llegó a ejecutarse y responde después, no pisa.
-    if (resolverSondeoDuranteMarcado) {
-      await act(async () => {
-        resolverSondeoDuranteMarcado(respuesta([lote({ id: 1, viajes_nuevos: 2, leida: false })]));
-      });
-      await avanzarYVaciar(1);
-    }
+    // El sondeo que inició durante el marcado responde después y no pisa.
+    await act(async () => {
+      resolverSondeoDuranteMarcado(respuesta([lote({ id: 1, viajes_nuevos: 2, leida: false })]));
+    });
+    await avanzarYVaciar(1);
     expect(result.current.noLeidas).toBe(0);
   });
 
@@ -569,5 +573,237 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(result.current.notificaciones).toHaveLength(1);
     expect(result.current.notificaciones[0]?.cliente).toBe("Cuenta Dos");
     expect(confirmar).not.toHaveBeenCalled();
+  });
+
+  it("R16/B1: al remontar el hook con el mismo QueryClient y sesión, lo ya visto se conserva y el lote nuevo avisa una vez", async () => {
+    let conSegundoLote = false;
+    const api = crearApiFalsa(async () =>
+      conSegundoLote
+        ? respuesta([
+            lote({ id: 1, viajes_nuevos: 2 }),
+            lote({ id: 2, cliente_id: 20, cliente: "Logística Bajío", viajes_nuevos: 3 }),
+          ])
+        : respuesta([lote({ id: 1, viajes_nuevos: 2 })]),
+    );
+    const confirmar = vi.fn();
+    const { queryClient, Wrapper } = crearEnvoltorio();
+    const opciones = () => ({ api, idSesion: "ses-1", habilitado: true, confirmar });
+
+    const primero = renderHook(() => useNotificacionesPlanificacion(opciones()), {
+      wrapper: Wrapper,
+    });
+    await avanzarYVaciar(0);
+    expect(primero.result.current.notificaciones).toHaveLength(1);
+    expect(confirmar).not.toHaveBeenCalled();
+    primero.unmount();
+    // Como el marco al revisar la sesión con una copia nueva: la caché de
+    // lotes se vacía y la campana se remonta con la sesión intacta.
+    queryClient.removeQueries({ queryKey: claveNotificaciones("ses-1") });
+
+    // El marco desmonta la campana (copia nueva) y vuelve a montarla: mismo
+    // QueryClient y misma sesión, pero la copia ya trae el lote nuevo.
+    conSegundoLote = true;
+    renderHook(() => useNotificacionesPlanificacion(opciones()), { wrapper: Wrapper });
+    await avanzarYVaciar(0);
+    await avanzarYVaciar(1);
+
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining("Logística Bajío"), true);
+  });
+
+  it("R16/B2: un lote que llega en la respuesta de una marca avisa una vez y marcar todas no repite", async () => {
+    const api = crearApiFalsa(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) {
+        return respuesta([
+          lote({ id: 1, viajes_nuevos: 0, leida: true }),
+          lote({ id: 2, cliente_id: 20, cliente: "Lote Nuevo", viajes_nuevos: 5 }),
+        ]);
+      }
+      if (ruta.endsWith("/marcar-todas")) {
+        return respuesta([
+          lote({ id: 1, viajes_nuevos: 0, leida: true }),
+          lote({ id: 2, cliente_id: 20, cliente: "Lote Nuevo", viajes_nuevos: 0, leida: true }),
+        ]);
+      }
+      return respuesta([lote({ id: 1, viajes_nuevos: 2 })]);
+    });
+    const confirmar = vi.fn();
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true, confirmar }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    await act(async () => {
+      await result.current.marcarLeida(1);
+    });
+    await avanzarYVaciar(1);
+    // Avisa solo del lote nuevo que trajo la respuesta, no del marcado.
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining("Lote Nuevo"), true);
+
+    await act(async () => {
+      await result.current.marcarTodas();
+    });
+    await avanzarYVaciar(1);
+    // Marcar todas confirma una vez y no repite el aviso del lote nuevo.
+    const avisosDeNuevas = confirmar.mock.calls.filter(([texto]) =>
+      String(texto).includes("Lote Nuevo"),
+    );
+    expect(avisosDeNuevas).toHaveLength(1);
+  });
+
+  it("R16/B4: volver desde otra ventana sin ocultar la pestaña refresca una sola vez", async () => {
+    const api = crearApiFalsa(async () => respuesta([lote()]));
+    const { Wrapper } = crearEnvoltorio();
+    renderHook(() => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true }), {
+      wrapper: Wrapper,
+    });
+    await avanzarYVaciar(0);
+    expect(api).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await avanzarYVaciar(1);
+    expect(api).toHaveBeenCalledTimes(2);
+
+    // Con foco y visibilidad a la vez (el regreso normal) sale una sola consulta.
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await avanzarYVaciar(1);
+    expect(api).toHaveBeenCalledTimes(3);
+  });
+
+  it("R15/B5 (hook): si la cuenta cambia con la marca pendiente, su respuesta no pisa la caché ni avisa", async () => {
+    let resolverMarcado!: (valor: RespuestaPlanificaciones) => void;
+    const api = crearApiFalsa(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) {
+        return new Promise<RespuestaPlanificaciones>((resolve) => {
+          resolverMarcado = resolve;
+        });
+      }
+      return respuesta([lote({ id: 1, viajes_nuevos: 2 })]);
+    });
+    const api2 = crearApiFalsa(async () => respuesta([lote({ id: 2, cliente: "Cuenta Dos" })]));
+    const confirmar = vi.fn();
+    const { queryClient, Wrapper } = crearEnvoltorio();
+    const { result, rerender } = renderHook(
+      ({ sesion, clienteApi }) =>
+        useNotificacionesPlanificacion({
+          api: clienteApi,
+          idSesion: sesion,
+          habilitado: true,
+          confirmar,
+        }),
+      { wrapper: Wrapper, initialProps: { sesion: "ses-1", clienteApi: api } },
+    );
+
+    await avanzarYVaciar(0);
+    let promesaMarcado!: Promise<RespuestaPlanificaciones>;
+    act(() => {
+      promesaMarcado = result.current.marcarLeida(1);
+    });
+    await avanzarYVaciar(0);
+
+    rerender({ sesion: "ses-2", clienteApi: api2 });
+    await avanzarYVaciar(1);
+
+    await act(async () => {
+      resolverMarcado(respuesta([lote({ id: 1, viajes_nuevos: 0, leida: true })]));
+      await promesaMarcado;
+    });
+    await avanzarYVaciar(1);
+
+    const cacheAnterior = queryClient.getQueryData<RespuestaPlanificaciones>(
+      claveNotificaciones("ses-1"),
+    );
+    expect(cacheAnterior?.notificaciones[0]?.leida).not.toBe(true);
+    expect(confirmar).not.toHaveBeenCalled();
+  });
+
+  it("R14/N3: el aviso de error se quita cuando un sondeo posterior sale bien", async () => {
+    let fallarSondeos = false;
+    const api = crearApiFalsa(async (ruta) => {
+      if (ruta.endsWith("/marcar-leida")) throw new Error("500 al marcar");
+      if (fallarSondeos) throw new Error("500 al sondear");
+      return respuesta([lote({ id: 7, viajes_nuevos: 2 })]);
+    });
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    await act(async () => {
+      await expect(result.current.marcarLeida(7)).rejects.toThrow("500 al marcar");
+    });
+    await avanzarYVaciar(0);
+    expect(result.current.error).toBe(true);
+
+    fallarSondeos = false;
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(result.current.error).toBe(false);
+  });
+
+  it("R16/N6+N8: el aviso de escritorio lleva tag y no sale con la pestaña visible; sondear lo mismo no repite el aviso", async () => {
+    const mockNotification = vi.fn();
+    Object.defineProperty(mockNotification, "permission", { value: "granted", configurable: true });
+    Object.defineProperty(mockNotification, "requestPermission", {
+      value: vi.fn().mockResolvedValue("granted"),
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, "Notification", {
+      configurable: true,
+      writable: true,
+      value: mockNotification,
+    });
+
+    let llamada = 0;
+    const api = crearApiFalsa(async () => {
+      llamada += 1;
+      if (llamada === 1) return respuesta([lote({ id: 1, viajes_nuevos: 1 })]);
+      if (llamada === 4)
+        return respuesta([
+          lote({ id: 1, viajes_nuevos: 3, total_viajes: 4 }),
+          lote({ id: 9, cliente: "Oculta", viajes_nuevos: 2 }),
+        ]);
+      return respuesta([lote({ id: 1, viajes_nuevos: 3, total_viajes: 4 })]);
+    });
+    const confirmar = vi.fn();
+    const { Wrapper } = crearEnvoltorio();
+    renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true, confirmar }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    // Sondeo con la pestaña visible: hay aviso (toast) pero no aviso de escritorio.
+    visibilidad = "visible";
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(mockNotification).not.toHaveBeenCalled();
+
+    // Otro sondeo con los mismos datos: no repite ninguno de los dos avisos.
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(mockNotification).not.toHaveBeenCalled();
+
+    // Oculta y con un lote nuevo: el aviso de escritorio sale una vez, con tag.
+    visibilidad = "hidden";
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(mockNotification).toHaveBeenCalledTimes(1);
+    expect(mockNotification).toHaveBeenCalledWith(
+      "TrackerMex · Planificaciones",
+      expect.objectContaining({ tag: "planificaciones" }),
+    );
   });
 });
