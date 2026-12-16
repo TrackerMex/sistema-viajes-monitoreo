@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tracker_api::clerk::backend::{ClienteClerk, es_id_de_usuario};
 use tracker_api::clerk::http::ClienteHttp;
+use tracker_api::db::operador::{self, EventoDeOperador};
 
 fn cliente(falso: &ClerkFalso) -> ClienteClerk {
     ClienteClerk::nuevo(
@@ -882,4 +883,91 @@ async fn r8_si_clerk_no_responde_termina_con_1_y_no_cambia_nada(pool: PgPool) {
     assert_eq!(codigo, 1, "{texto}");
     assert!(texto.contains("Clerk no respondió"), "{texto}");
     assert_eq!(vinculos(&pool).await, []);
+}
+
+/// En producción el operador entra con el dueño de las tablas, que no es
+/// superusuario y por eso sí pasa por RLS donde no es dueño.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r14_r16_el_operador_trabaja_con_un_rol_dueno_sin_superusuario(pool: PgPool) {
+    sqlx::raw_sql(FICHAS).execute(&pool).await.unwrap();
+    unir(&pool, 1, "user_2control", "control@example.com").await;
+    // Los roles son globales: este solo existe dentro de la transacción.
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::raw_sql(
+        "DO $$
+         DECLARE
+             rol text := 'operador_' || replace(gen_random_uuid()::text, '-', '');
+             objeto record;
+         BEGIN
+             EXECUTE format('CREATE ROLE %I NOSUPERUSER NOBYPASSRLS', rol);
+             EXECUTE format('GRANT USAGE, CREATE ON SCHEMA public TO %I', rol);
+             FOR objeto IN
+                 SELECT c.oid::regclass AS nombre FROM pg_class c
+                  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v')
+                    AND NOT EXISTS (SELECT FROM pg_depend d
+                                     WHERE d.objid = c.oid AND d.deptype = 'e')
+             LOOP
+                 EXECUTE format('ALTER TABLE %s OWNER TO %I', objeto.nombre, rol);
+             END LOOP;
+             FOR objeto IN
+                 SELECT p.oid::regprocedure AS nombre FROM pg_proc p
+                  WHERE p.pronamespace = 'public'::regnamespace AND starts_with(p.proname, 'tracker_')
+                    AND p.proowner = current_user::regrole
+             LOOP
+                 EXECUTE format('ALTER FUNCTION %s OWNER TO %I', objeto.nombre, rol);
+             END LOOP;
+             PERFORM set_config('role', rol, true);
+         END
+         $$",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    let restringido: bool = sqlx::query_scalar(
+        "SELECT NOT (rolsuper OR rolbypassrls) FROM pg_roles WHERE rolname = current_user",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert!(restringido);
+
+    operador::bloquear_administracion(&mut tx).await.unwrap();
+    assert!(operador::es_ultimo_admin(&mut tx, 1).await.unwrap());
+    let ficha = operador::ficha(&mut tx, 10).await.unwrap().unwrap();
+    assert!(ficha.nativa && ficha.activo && !ficha.es_admin && ficha.clerk_user_id.is_none());
+    operador::vincular(&mut tx, 10, "user_2nueva", "nueva@example.com")
+        .await
+        .unwrap();
+    operador::guardar_correo(&mut tx, 10, "cambiada@example.com")
+        .await
+        .unwrap();
+    operador::guardar_estado(&mut tx, 10, false).await.unwrap();
+    operador::guardar_baneo(&mut tx, 10, true).await.unwrap();
+    let operacion = operador::nueva_operacion(&mut tx).await.unwrap();
+    for accion in ["usuario_vinculado", "correo_cambiado"] {
+        operador::registrar_evento(
+            &mut tx,
+            &EventoDeOperador {
+                operacion: &operacion,
+                operador: "Ana",
+                accion,
+                usuario_id: 10,
+                antes: None,
+                despues: None,
+                motivo: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let ficha = operador::ficha(&mut tx, 10).await.unwrap().unwrap();
+    assert_eq!(ficha.correo, "cambiada@example.com");
+    assert!(!ficha.activo && ficha.baneado);
+    assert_eq!(
+        operador::usuario_de_identidad(&mut tx, "user_2nueva")
+            .await
+            .unwrap(),
+        Some(10)
+    );
+    tx.rollback().await.unwrap();
 }
