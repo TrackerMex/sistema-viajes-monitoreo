@@ -206,6 +206,163 @@
         }
       }
     },
+    "/api/v2/despachos/{id}/solicitudes-edicion": {
+      "post": {
+        "tags": [
+          "solicitudes"
+        ],
+        "summary": "Solo editor. Solicitar cambios tras el día de captura.",
+        "operationId": "crear",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de despacho entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropuestaEdicion"
+              },
+              "example": {
+                "cambios": {
+                  "destino": "Patio 2"
+                },
+                "motivo": "Cambió el andén"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Solicitud confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudConfirmada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, envío o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/fase": {
       "get": {
         "tags": [
@@ -245,6 +402,435 @@
           },
           "403": {
             "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/incidencias": {
+      "get": {
+        "tags": [
+          "incidencias"
+        ],
+        "summary": "Cola de monitoreo. Por omisión devuelve las activas de viaje. El total\ncorresponde al filtro y las activas a todo el origen, incluso fuera de página.",
+        "operationId": "listar_incidencias",
+        "parameters": [
+          {
+            "name": "origen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrigenIncidencia"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FiltroIncidencias"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de incidencias visibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaIncidencias"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/incidencias/{origen}/{incidencia_id}/anulaciones": {
+      "post": {
+        "tags": [
+          "incidencias"
+        ],
+        "summary": "Anula una captura equivocada sin borrar su contenido ni el historial.",
+        "operationId": "anular_incidencia",
+        "parameters": [
+          {
+            "name": "origen",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrigenIncidencia"
+            }
+          },
+          {
+            "name": "incidencia_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la incidencia entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnulacionIncidencia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Anulación confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Incidencia no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/incidencias/{origen}/{incidencia_id}/estado": {
+      "put": {
+        "tags": [
+          "incidencias"
+        ],
+        "summary": "Avanza de abierta a en seguimiento o de en seguimiento a resuelta.",
+        "operationId": "avanzar_incidencia",
+        "parameters": [
+          {
+            "name": "origen",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrigenIncidencia"
+            }
+          },
+          {
+            "name": "incidencia_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la incidencia entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvanceIncidencia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Nueva versión de la incidencia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Incidencia no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -525,6 +1111,253 @@
         }
       }
     },
+    "/api/v2/papelera": {
+      "get": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Viajes y tramos de la papelera, incluidos los importados. Solo monitoreo.",
+        "operationId": "listar_papelera",
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conjuntos en orden de eliminación descendente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaPapelera"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/papelera/{operacion}/restauraciones": {
+      "post": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Restaurar todas las filas de una eliminación comprobada. Solo monitoreo en fase de escritura.\nCuerpo JSON de hasta 64 KiB. Conservar ambas cabeceras al reintentar.",
+        "operationId": "restaurar",
+        "parameters": [
+          {
+            "name": "operacion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del conjunto entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Restauracion"
+              },
+              "example": {
+                "operacion": "9514a6d9-9813-45fa-88c9-bbb7cc603845"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPapelera"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, vínculo o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/salud": {
       "get": {
         "tags": [
@@ -661,6 +1494,533 @@
           },
           "403": {
             "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/solicitudes-edicion": {
+      "get": {
+        "tags": [
+          "solicitudes"
+        ],
+        "summary": "Solo administración. El resumen se calcula antes del filtro de estado.",
+        "operationId": "listar",
+        "parameters": [
+          {
+            "name": "cliente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "grupo",
+            "in": "query",
+            "description": "pendientes o atendidas",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "Estado del grupo seleccionado",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitudes y totales del cliente o globales",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandejaSolicitudes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/solicitudes-edicion/propias": {
+      "get": {
+        "tags": [
+          "solicitudes"
+        ],
+        "summary": "Historial propio del lector o editor en sus clientes activos.",
+        "operationId": "propias",
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitudes propias más recientes primero",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandejaSolicitudes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/solicitudes-edicion/{id}/aplicaciones": {
+      "post": {
+        "tags": [
+          "solicitudes"
+        ],
+        "summary": "Solo admin. Aplicar exactamente la propuesta vigente.",
+        "operationId": "aplicar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de solicitud entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AplicacionEdicion"
+              },
+              "example": {
+                "comentario": "Confirmado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitud confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudConfirmada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, envío o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/solicitudes-edicion/{id}/estado": {
+      "put": {
+        "tags": [
+          "solicitudes"
+        ],
+        "summary": "Solo admin. Tomar o rechazar con motivo.",
+        "operationId": "revisar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de solicitud entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionEdicion"
+              },
+              "example": {
+                "comentario": "Cambio no autorizado",
+                "estado": "rechazada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitud confirmada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudConfirmada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, envío o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -1017,6 +2377,30 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "pagina_eventos",
+            "in": "query",
+            "description": "Página de la bitácora. Solo monitoreo. Por omisión 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite_eventos",
+            "in": "query",
+            "description": "Eventos por página. Solo monitoreo. Por omisión 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -1092,10 +2476,1579 @@
           }
         }
       }
+    },
+    "/api/v2/viajes/{id}/estado": {
+      "put": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Cambiar estado del viaje. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "estado_viaje",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoDelViaje"
+              },
+              "example": {
+                "estado": "en_curso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/notas": {
+      "post": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Añadir una nota permanente. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "notas",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotaNueva"
+              },
+              "example": {
+                "texto": "Llegó al patio."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/papelera": {
+      "post": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Enviar a papelera el viaje y sus tramos visibles. Solo monitoreo en fase de escritura.\nCuerpo JSON de hasta 64 KiB. Conservar ambas cabeceras al reintentar.",
+        "operationId": "eliminar_viaje",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotivoPapelera"
+              },
+              "example": {
+                "motivo": "Viaje duplicado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPapelera"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, vínculo o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/reaperturas": {
+      "post": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Reabrir viaje o tramos con motivo. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "reaperturas",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reapertura"
+              },
+              "example": {
+                "motivo": "Corrección del cierre",
+                "tramos": [
+                  5
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/tramos/{tramo_id}/estado": {
+      "put": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Cambiar estado del tramo. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "estado_tramo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tramo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoDelTramo"
+              },
+              "example": {
+                "estado": "completado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/tramos/{tramo_id}/gps": {
+      "put": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Guardar validación GPS manual. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "gps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tramo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidacionGps"
+              },
+              "example": {
+                "gps_estado": {
+                  "boton_panico": "na",
+                  "camara": "na",
+                  "desactivar_puerta": "ok",
+                  "motor_puerta": "ok",
+                  "paro_motor": "ok",
+                  "ubicacion_correcta": "pending"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/tramos/{tramo_id}/incidencias": {
+      "post": {
+        "tags": [
+          "incidencias"
+        ],
+        "summary": "Registra una incidencia en un tramo abierto. Severidad media por omisión.",
+        "operationId": "registrar_incidencia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tramo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidenciaNueva"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Incidencia abierta y versión del viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tramo no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/tramos/{tramo_id}/papelera": {
+      "post": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Enviar a papelera el tramo y su despacho vinculado. Solo monitoreo en fase de escritura.\nCuerpo JSON de hasta 64 KiB. Conservar ambas cabeceras al reintentar.",
+        "operationId": "eliminar_tramo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tramo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotivoPapelera"
+              },
+              "example": {
+                "motivo": "Tramo duplicado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cambio confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPapelera"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, vínculo o programación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/tramos/{tramo_id}/seguimiento": {
+      "patch": {
+        "tags": [
+          "monitoreo"
+        ],
+        "summary": "Guardar seguimiento. Solo monitoreo con segundo factor y escritura nativa.\nJSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.",
+        "operationId": "seguimiento",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tramo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID único por operación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión del viaje entre comillas dobles",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturaReal"
+              },
+              "example": {
+                "operador_monitoreo": "GEO-01"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado confirmado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Destino no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnulacionIncidencia": {
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "AplicacionEdicion": {
+        "type": "object",
+        "properties": {
+          "comentario": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "AvanceIncidencia": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoIncidencia"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BandejaSolicitudes": {
+        "type": "object",
+        "required": [
+          "solicitudes",
+          "pagina",
+          "limite",
+          "total"
+        ],
+        "properties": {
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resumen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ResumenSolicitudes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "solicitudes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolicitudEdicion"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CapturaReal": {
+        "type": "object",
+        "properties": {
+          "cita_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descarga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operador_monitoreo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regreso_origen_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_patio_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vacio_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "ClienteDeSesion": {
         "type": "object",
         "required": [
@@ -1123,145 +4076,223 @@
           "sin_permiso",
           "no_encontrado",
           "metodo_no_permitido",
+          "solo_lectura",
+          "conflicto",
+          "cuerpo_demasiado_grande",
+          "tipo_no_admitido",
           "autenticacion_no_disponible",
           "base_no_disponible",
           "error_interno"
         ]
       },
-      "Despacho": {
+      "Comprobacion": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "pending",
+          "na"
+        ]
+      },
+      "ConceptosGps": {
         "type": "object",
-        "description": "Un despacho fuera de la papelera.",
         "required": [
-          "id",
-          "cliente_id",
-          "cliente_nombre",
-          "unidad_id",
-          "economico",
-          "folio",
-          "fecha_programada",
-          "tramo_numero",
-          "lectores"
+          "desactivar_puerta",
+          "paro_motor",
+          "boton_panico",
+          "motor_puerta",
+          "camara",
+          "ubicacion_correcta"
         ],
         "properties": {
-          "cita_carga": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+          "boton_panico": {
+            "$ref": "#/components/schemas/Comprobacion"
           },
-          "cliente_id": {
-            "type": "integer",
-            "format": "int64"
+          "camara": {
+            "$ref": "#/components/schemas/Comprobacion"
           },
-          "cliente_nombre": {
-            "type": "string"
+          "desactivar_puerta": {
+            "$ref": "#/components/schemas/Comprobacion"
           },
-          "descarga_programada": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
+          "motor_puerta": {
+            "$ref": "#/components/schemas/Comprobacion"
           },
-          "destino": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "paro_motor": {
+            "$ref": "#/components/schemas/Comprobacion"
           },
-          "economico": {
-            "type": "string"
-          },
-          "equipos": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "fecha_programada": {
-            "type": "string",
-            "format": "date"
-          },
-          "folio": {
-            "type": "string"
-          },
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "instrucciones": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lectores": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Correos de sus lectores, ordenados. Un rol cliente solo ve el suyo."
-          },
-          "lugar_carga": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "operador": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "origen": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "placas": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "ruta": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "salida_carga_programada": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "salida_patio_programada": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "telefonos": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "tramo_numero": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "unidad_id": {
-            "type": "integer",
-            "format": "int64"
+          "ubicacion_correcta": {
+            "$ref": "#/components/schemas/Comprobacion"
           }
-        }
+        },
+        "additionalProperties": false
+      },
+      "DecisionEdicion": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "comentario": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "estado": {
+            "type": "string",
+            "pattern": "^(en_revision|rechazada)$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Despacho": {
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EdicionDisponible"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "cliente_id",
+              "cliente_nombre",
+              "unidad_id",
+              "economico",
+              "folio",
+              "fecha_programada",
+              "tramo_numero",
+              "lectores"
+            ],
+            "properties": {
+              "cita_carga": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "cliente_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "cliente_nombre": {
+                "type": "string"
+              },
+              "descarga_programada": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "destino": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "economico": {
+                "type": "string"
+              },
+              "equipos": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fecha_programada": {
+                "type": "string",
+                "format": "date"
+              },
+              "folio": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "instrucciones": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lectores": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Correos de sus lectores, ordenados. Un rol cliente solo ve el suyo."
+              },
+              "lugar_carga": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "operador": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "origen": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "placas": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ruta": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "salida_carga_programada": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "salida_patio_programada": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "telefonos": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tramo_numero": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "unidad_id": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ],
+        "description": "Un despacho fuera de la papelera."
       },
       "DetalleDeViaje": {
         "type": "object",
@@ -1271,7 +4302,7 @@
         ],
         "properties": {
           "viaje": {
-            "$ref": "#/components/schemas/Viaje",
+            "$ref": "#/components/schemas/ViajeDetallado",
             "description": "Con `tramos` siempre: todos los que están fuera de la papelera."
           }
         }
@@ -1289,6 +4320,172 @@
           "message": {
             "type": "string",
             "description": "Texto para el usuario, en español; nunca trae detalles internos."
+          }
+        }
+      },
+      "EdicionDisponible": {
+        "type": "object",
+        "description": "El detalle de edición se aplana solo en despachos del editor. Para el\nresto de roles, ninguna de estas propiedades forma parte del objeto.",
+        "properties": {
+          "campos_solicitables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "motivo_no_disponible": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "puede_solicitar_edicion": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Efecto": {
+        "type": "object",
+        "required": [
+          "entidad",
+          "entidad_id",
+          "accion"
+        ],
+        "properties": {
+          "accion": {
+            "type": "string"
+          },
+          "despues": {},
+          "entidad": {
+            "type": "string"
+          },
+          "entidad_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EfectoEdicion": {
+        "type": "object",
+        "required": [
+          "entidad",
+          "entidad_id",
+          "accion"
+        ],
+        "properties": {
+          "accion": {
+            "type": "string"
+          },
+          "entidad": {
+            "type": "string"
+          },
+          "entidad_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ElementoPapelera": {
+        "type": "object",
+        "required": [
+          "operacion",
+          "version",
+          "viaje_id",
+          "entidad",
+          "id",
+          "folio",
+          "cliente",
+          "economico",
+          "estado",
+          "total_tramos",
+          "eliminado_at",
+          "tramos",
+          "despachos",
+          "puede_restaurar"
+        ],
+        "properties": {
+          "bloqueo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cliente": {
+            "type": "string"
+          },
+          "despachos": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "economico": {
+            "type": "string"
+          },
+          "eliminado_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eliminado_motivo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eliminado_por": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entidad": {
+            "type": "string",
+            "pattern": "^(viaje|tramo)$"
+          },
+          "estado": {
+            "type": "string"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operacion": {
+            "type": "string"
+          },
+          "puede_restaurar": {
+            "type": "boolean"
+          },
+          "total_tramos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tramos": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "version": {
+            "type": "string"
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1324,6 +4521,30 @@
           "cancelado"
         ]
       },
+      "EstadoDelTramo": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeTramo"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EstadoDelViaje": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeViaje"
+          }
+        },
+        "additionalProperties": false
+      },
       "EstadoFase": {
         "type": "object",
         "required": [
@@ -1348,6 +4569,74 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "EstadoIncidencia": {
+        "type": "string",
+        "enum": [
+          "abierta",
+          "en_seguimiento",
+          "resuelta"
+        ]
+      },
+      "EventoViaje": {
+        "type": "object",
+        "required": [
+          "id",
+          "instante",
+          "actor_nombre",
+          "accion",
+          "entidad"
+        ],
+        "properties": {
+          "accion": {
+            "type": "string"
+          },
+          "actor_nombre": {
+            "type": "string"
+          },
+          "antes": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "despues": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "entidad": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "instante": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regla_proponente": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1392,10 +4681,21 @@
           }
         }
       },
+      "FiltroIncidencias": {
+        "type": "string",
+        "enum": [
+          "activas",
+          "abiertas",
+          "en_seguimiento",
+          "resueltas",
+          "todas"
+        ]
+      },
       "Incidencia": {
         "type": "object",
         "description": "Una incidencia de un tramo (R12).",
         "required": [
+          "estado",
           "tipo",
           "severidad",
           "fecha"
@@ -1411,6 +4711,9 @@
               "null"
             ]
           },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoIncidencia"
+          },
           "fecha": {
             "type": "string",
             "format": "date-time"
@@ -1418,6 +4721,9 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "importada": {
+            "type": "boolean"
           },
           "notas": {
             "type": [
@@ -1435,6 +4741,9 @@
           "tramo_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -1442,6 +4751,7 @@
         "type": "object",
         "description": "Una incidencia del seguimiento legacy.",
         "required": [
+          "estado",
           "tipo"
         ],
         "properties": {
@@ -1451,12 +4761,22 @@
               "null"
             ]
           },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoIncidencia"
+          },
           "fecha": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "importada": {
+            "type": "boolean"
           },
           "severidad": {
             "type": [
@@ -1466,8 +4786,156 @@
           },
           "tipo": {
             "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
+      },
+      "IncidenciaEnCola": {
+        "type": "object",
+        "required": [
+          "id",
+          "origen",
+          "estado",
+          "importada",
+          "version",
+          "folio",
+          "unidad",
+          "tipo",
+          "severidad",
+          "fecha",
+          "direccion",
+          "notas",
+          "viaje_id",
+          "tramo_id",
+          "tramo_numero",
+          "despacho_id",
+          "fecha_programada"
+        ],
+        "properties": {
+          "despacho_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "direccion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoIncidencia"
+          },
+          "fecha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "fecha_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "importada": {
+            "type": "boolean"
+          },
+          "notas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origen": {
+            "$ref": "#/components/schemas/OrigenIncidencia"
+          },
+          "severidad": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "tramo_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "unidad": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "IncidenciaNueva": {
+        "type": "object",
+        "required": [
+          "tipo",
+          "fecha"
+        ],
+        "properties": {
+          "direccion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notas": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "severidad": {
+            "$ref": "#/components/schemas/Severidad"
+          },
+          "tipo": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "IncidenciasDeHoy": {
         "type": "object",
@@ -1523,6 +4991,40 @@
           "viajes": {
             "$ref": "#/components/schemas/ResumenDeViajes",
             "description": "El `resumen` de `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>`."
+          }
+        }
+      },
+      "ListaIncidencias": {
+        "type": "object",
+        "required": [
+          "incidencias",
+          "total",
+          "activas",
+          "pagina",
+          "limite"
+        ],
+        "properties": {
+          "activas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incidencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidenciaEnCola"
+            }
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1685,6 +5187,34 @@
           }
         }
       },
+      "MotivoPapelera": {
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotaNueva": {
+        "type": "object",
+        "required": [
+          "texto"
+        ],
+        "properties": {
+          "texto": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "OrdenDeViajes": {
         "type": "string",
         "description": "Orden del listado (R8).",
@@ -1740,6 +5270,247 @@
           }
         }
       },
+      "OrigenIncidencia": {
+        "type": "string",
+        "enum": [
+          "viaje",
+          "seguimiento"
+        ]
+      },
+      "PaginaDeEventos": {
+        "type": "object",
+        "required": [
+          "pagina",
+          "limite",
+          "total",
+          "eventos"
+        ],
+        "properties": {
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoViaje"
+            }
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginaPapelera": {
+        "type": "object",
+        "required": [
+          "pagina",
+          "limite",
+          "total",
+          "elementos"
+        ],
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementoPapelera"
+            }
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProgramaSolicitado": {
+        "type": "object",
+        "properties": {
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descarga_programada": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instrucciones": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lugar_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ruta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga_programada": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_patio_programada": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PropuestaEdicion": {
+        "type": "object",
+        "required": [
+          "motivo",
+          "cambios"
+        ],
+        "properties": {
+          "cambios": {
+            "$ref": "#/components/schemas/ProgramaSolicitado"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5
+          }
+        },
+        "additionalProperties": false
+      },
+      "Reapertura": {
+        "type": "object",
+        "required": [
+          "motivo",
+          "tramos"
+        ],
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10
+          },
+          "tramos": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Restauracion": {
+        "type": "object",
+        "required": [
+          "operacion"
+        ],
+        "properties": {
+          "operacion": {
+            "type": "string",
+            "description": "Operación devuelta por la lista y confirmada en su totalidad."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Resultado": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "efectos"
+        ],
+        "properties": {
+          "efectos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Efecto"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "siguiente_tramo_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultadoPapelera": {
+        "type": "object",
+        "required": [
+          "id",
+          "operacion",
+          "version",
+          "efectos"
+        ],
+        "properties": {
+          "efectos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Efecto"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operacion": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "ResumenDeViajes": {
         "type": "object",
         "description": "Conteos sobre todos los viajes que cumplen los filtros (R11).",
@@ -1791,6 +5562,56 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ResumenSolicitudes": {
+        "type": "object",
+        "required": [
+          "por_atender",
+          "atendidas"
+        ],
+        "properties": {
+          "atendidas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "por_atender": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RevisionSolicitud": {
+        "type": "object",
+        "description": "Propiedades exclusivas de la bandeja de administración. El historial\ndel cliente conserva el mismo esquema base sin esta ampliación.",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "despacho_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revisado_por": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "solicitado_por": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tiene_conflicto": {
+            "type": "boolean"
+          },
+          "valores_vigentes": {},
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -2011,6 +5832,125 @@
           "alta",
           "media",
           "baja"
+        ]
+      },
+      "SolicitudConfirmada": {
+        "type": "object",
+        "required": [
+          "id",
+          "estado",
+          "version",
+          "efectos"
+        ],
+        "properties": {
+          "efectos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EfectoEdicion"
+            },
+            "description": "Solo para administración. Crear la propuesta no altera la programación."
+          },
+          "estado": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión de la solicitud con el estado resultante de sus destinos."
+          }
+        }
+      },
+      "SolicitudEdicion": {
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RevisionSolicitud"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "estado",
+              "cliente",
+              "motivo",
+              "campos_solicitados",
+              "valores_actuales",
+              "created_at"
+            ],
+            "properties": {
+              "applied_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "campos_solicitados": {},
+              "cancelled_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cliente": {
+                "type": "string"
+              },
+              "comentario_admin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "estado": {
+                "type": "string"
+              },
+              "folio": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "motivo": {
+                "type": "string"
+              },
+              "reviewed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tramo_numero": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "unidad": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "valores_actuales": {},
+              "valores_aplicados": {}
+            }
+          }
         ]
       },
       "Tramo": {
@@ -2283,6 +6223,18 @@
           }
         }
       },
+      "ValidacionGps": {
+        "type": "object",
+        "required": [
+          "gps_estado"
+        ],
+        "properties": {
+          "gps_estado": {
+            "$ref": "#/components/schemas/ConceptosGps"
+          }
+        },
+        "additionalProperties": false
+      },
       "Viaje": {
         "type": "object",
         "description": "Un viaje (R5).",
@@ -2419,6 +6371,28 @@
             "format": "date-time"
           }
         }
+      },
+      "ViajeDetallado": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Viaje"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "eventos": {
+                "$ref": "#/components/schemas/PaginaDeEventos",
+                "description": "Bitácora del viaje. Solo monitoreo."
+              },
+              "version": {
+                "type": "string",
+                "description": "Versión opaca para If-Match. Solo monitoreo.",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        ],
+        "description": "Las ampliaciones de monitoreo se omiten para ambos roles de cliente."
       },
       "Yo": {
         "type": "object",

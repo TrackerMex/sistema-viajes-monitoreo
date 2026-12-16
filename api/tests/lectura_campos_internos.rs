@@ -58,8 +58,8 @@ async fn r5_r12_r13_r17_e3_los_roles_cliente_no_reciben_campos_internos(pool: Pg
             for objeto in listas {
                 for incidencia in objeto["incidencias"].as_array().unwrap() {
                     let campos = incidencia.as_object().unwrap();
-                    assert_eq!(campos.len(), 3, "{ruta}: {incidencia}");
-                    for campo in ["tipo", "severidad", "fecha"] {
+                    assert_eq!(campos.len(), 4, "{ruta}: {incidencia}");
+                    for campo in ["tipo", "severidad", "fecha", "estado"] {
                         assert!(campos.contains_key(campo), "{ruta}: {incidencia}");
                     }
                     cantidad += 1;

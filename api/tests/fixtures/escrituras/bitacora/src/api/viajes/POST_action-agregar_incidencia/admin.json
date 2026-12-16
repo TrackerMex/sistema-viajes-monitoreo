@@ -1,0 +1,150 @@
+{
+  "endpoint": "POST bitacora:src/api/viajes.php?action=agregar_incidencia",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/api/viajes.php",
+    "consulta": {
+      "action": "agregar_incidencia"
+    },
+    "cuerpo": {
+      "tramo_id": 12,
+      "tipo": "Demora",
+      "fecha": "2026-12-11 09:15:00",
+      "severidad": "media",
+      "notas": "Retén"
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "ok": true,
+      "incidencia": {
+        "id": 4,
+        "viaje_id": 5,
+        "tramo_id": 12,
+        "tramo_numero": 1,
+        "tramo_origen": "Patio León",
+        "tramo_destino": "Patio Querétaro",
+        "ruta_tramo": "LEO-QRO",
+        "tipo": "Demora",
+        "severidad": "media",
+        "fecha": "2026-12-11 09:15:00",
+        "direccion": null,
+        "notas": "Retén"
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["viaje_incidencias"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/api/viajes.php": "592d6e9a0e6b7f205897bc1e3470fc3f333289fd72009a6cf181861fe1127aaf",
+      "bitacora/src/auth/jwt.php": "29dfd794c944a5a3e86bd10ca0dc75e2f14f853b594e15c66c4caca6d04cf7ee",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68"
+    }
+  },
+  "antes": {
+    "viaje_incidencias": [
+      {
+        "id": 1,
+        "viaje_id": 2,
+        "tramo_id": 4,
+        "tipo": "Tráfico intenso",
+        "severidad": "media",
+        "fecha": "2026-12-11 12:40:00",
+        "direccion": "Carr. 45 km 32, Celaya, Gto.",
+        "notas": "Retraso estimado 20 min",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "viaje_id": 3,
+        "tramo_id": 7,
+        "tipo": "Retén de revisión",
+        "severidad": "baja",
+        "fecha": "2026-12-09 16:00:00",
+        "direccion": "Carr. 45 km 80, Ags.",
+        "notas": "Revisión de rutina, 15 min",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "viaje_id": 5,
+        "tramo_id": 12,
+        "tipo": "Falla mecánica",
+        "severidad": "alta",
+        "fecha": "2026-12-11 09:30:00",
+        "direccion": "Carr. 45D km 110, Gto.",
+        "notas": "Cambio de llanta",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      }
+    ]
+  },
+  "despues": {
+    "viaje_incidencias": [
+      {
+        "id": 1,
+        "viaje_id": 2,
+        "tramo_id": 4,
+        "tipo": "Tráfico intenso",
+        "severidad": "media",
+        "fecha": "2026-12-11 12:40:00",
+        "direccion": "Carr. 45 km 32, Celaya, Gto.",
+        "notas": "Retraso estimado 20 min",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "viaje_id": 3,
+        "tramo_id": 7,
+        "tipo": "Retén de revisión",
+        "severidad": "baja",
+        "fecha": "2026-12-09 16:00:00",
+        "direccion": "Carr. 45 km 80, Ags.",
+        "notas": "Revisión de rutina, 15 min",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "viaje_id": 5,
+        "tramo_id": 12,
+        "tipo": "Falla mecánica",
+        "severidad": "alta",
+        "fecha": "2026-12-11 09:30:00",
+        "direccion": "Carr. 45D km 110, Gto.",
+        "notas": "Cambio de llanta",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "viaje_id": 5,
+        "tramo_id": 12,
+        "tipo": "Demora",
+        "severidad": "media",
+        "fecha": "2026-12-11 09:15:00",
+        "direccion": null,
+        "notas": "Retén",
+        "creado_por": 1,
+        "created_at": "2026-12-11 12:00:00"
+      }
+    ]
+  }
+}

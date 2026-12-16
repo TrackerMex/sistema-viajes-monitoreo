@@ -84,6 +84,9 @@ pub struct FilaTramo {
 /// Una incidencia de un tramo (R12).
 #[derive(Debug, Clone, PartialEq, FromRow)]
 pub struct FilaIncidencia {
+    pub estado: String,
+    pub importada: bool,
+    pub version: String,
     pub id: i64,
     pub tramo_id: i64,
     pub tipo: String,
@@ -168,7 +171,8 @@ fn viaje_con_retraso(con_cancelados: bool) -> String {
 fn de_incidencias_visibles(con_cancelados: bool) -> String {
     format!(
         "FROM viaje_incidencias vi JOIN viaje_tramos ti ON ti.id = vi.tramo_id \
-         WHERE vi.viaje_id = v.id AND {}",
+         LEFT JOIN estados_incidencia e ON e.origen = 'viaje' AND e.incidencia_id = vi.id \
+         WHERE vi.viaje_id = v.id AND e.anulada IS NOT TRUE AND {}",
         tramo_visible("ti", con_cancelados)
     )
 }
@@ -204,7 +208,7 @@ fn parte_de_firma(columna: &str) -> String {
 }
 
 /// Firma `origen|lugar_carga|destino` del tramo `t`, o NULL sin ninguno.
-fn firma(t: &str) -> String {
+pub(super) fn firma(t: &str) -> String {
     format!(
         "NULLIF({} || '|' || {} || '|' || {}, '||')",
         parte_de_firma(&format!("{t}.origen")),
@@ -584,12 +588,15 @@ pub async fn incidencias_de(
     clientes: &FiltroDeCliente,
 ) -> Result<Vec<FilaIncidencia>, sqlx::Error> {
     let mut sql = QueryBuilder::<Postgres>::new(format!(
-        "SELECT vi.id, vi.tramo_id, vi.tipo, vi.severidad::text AS severidad, \
+        "SELECT COALESCE(e.estado, 'abierta') AS estado, COALESCE(e.importada, true) AS importada, \
+           {} AS version, vi.id, vi.tramo_id, vi.tipo, vi.severidad::text AS severidad, \
            {} AS fecha, vi.direccion, vi.notas, {} AS created_at \
          FROM viaje_incidencias vi \
          JOIN viaje_tramos vt ON vt.id = vi.tramo_id AND vt.viaje_id = vi.viaje_id \
          JOIN viajes v ON v.id = vt.viaje_id \
-         WHERE vi.tramo_id = ANY(",
+         LEFT JOIN estados_incidencia e ON e.origen = 'viaje' AND e.incidencia_id = vi.id \
+         WHERE e.anulada IS NOT TRUE AND vi.tramo_id = ANY(",
+        super::version::incidencia("viaje", "vi"),
         instante("vi.fecha"),
         instante("vi.created_at"),
     ));
@@ -647,4 +654,80 @@ pub async fn conteos_del_dia(
     sql.build_query_as::<ConteosDelDia>()
         .fetch_one(tx.conexion())
         .await
+}
+
+/// La bitácora y la versión del viaje incluyen solo sus operaciones.
+/// Se excluyen los eventos administrativos incluso si llevan viaje_id.
+pub(super) const ENTIDADES_DEL_VIAJE: &[&str] = &[
+    "viaje",
+    "tramo",
+    "reapertura",
+    "tramo_catalogo",
+    "incidencia",
+    "solicitud",
+    "despacho",
+];
+
+/// Proyección explícita de la bitácora de un viaje (monitoreo, R9).
+#[derive(Debug, serde::Deserialize)]
+pub struct FilaEvento {
+    pub id: i64,
+    pub instante: String,
+    pub actor_nombre: String,
+    pub accion: String,
+    pub entidad: String,
+    pub tramo_numero: Option<i32>,
+    pub antes: Option<serde_json::Value>,
+    pub despues: Option<serde_json::Value>,
+    pub motivo: Option<String>,
+    pub regla_proponente: Option<String>,
+}
+
+/// Solo tras comprobar visibilidad y rol en el detalle. El total se conserva
+/// aunque la página quede vacía. Ordenar por el instante original antes de
+/// dar formato a los segundos preserva la precisión del desempate.
+pub async fn eventos_de(
+    tx: &mut TransaccionDeUsuario,
+    viaje_id: i64,
+    cliente_id: i64,
+    pagina: crate::domain::paginacion::Paginacion,
+) -> Result<(i64, Vec<FilaEvento>), sqlx::Error> {
+    let mut sql = QueryBuilder::<Postgres>::new(
+        "WITH visibles AS NOT MATERIALIZED (
+             SELECT id, instante, actor_nombre, accion, entidad, tramo_numero,
+                    antes, despues, motivo, regla_proponente
+             FROM bitacora_eventos
+             WHERE viaje_id = ",
+    );
+    sql.push_bind(viaje_id)
+        .push(" AND cliente_id = ")
+        .push_bind(cliente_id)
+        .push(" AND entidad = ANY(")
+        .push_bind(ENTIDADES_DEL_VIAJE)
+        .push(
+            ") AND (SELECT tracker_es_monitoreo())
+         ), pagina AS (
+             SELECT id, instante AS original, ",
+        )
+        .push(instante("instante"))
+        .push(
+            " AS instante, actor_nombre, accion, entidad, tramo_numero,
+                    antes, despues, motivo, regla_proponente
+             FROM visibles
+             ORDER BY original DESC, id DESC LIMIT ",
+        )
+        .push_bind(pagina.limite)
+        .push(" OFFSET ")
+        .push_bind(pagina.desplazamiento())
+        .push(
+            ")
+         SELECT (SELECT count(*) FROM visibles),
+                COALESCE(jsonb_agg(to_jsonb(pagina) - 'original'
+                                   ORDER BY original DESC, id DESC)::text, '[]')
+         FROM pagina",
+        );
+    let (total, json): (i64, String) = sql.build_query_as().fetch_one(tx.conexion()).await?;
+    let eventos =
+        serde_json::from_str(&json).map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+    Ok((total, eventos))
 }

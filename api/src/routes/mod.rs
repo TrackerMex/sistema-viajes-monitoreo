@@ -4,15 +4,20 @@
 pub mod auth;
 pub mod cabeceras;
 pub mod despachos;
+mod envio;
 pub mod escritura;
 pub mod fase;
+pub mod incidencias;
 pub mod kpis;
+pub mod monitoreo;
 pub mod openapi;
 pub mod origen_destino;
+pub mod papelera;
 pub mod parametros;
 pub mod respuestas;
 pub mod salud;
 pub mod seguimiento;
+pub mod solicitudes;
 pub mod unidades;
 pub mod viajes;
 pub mod web;
@@ -42,6 +47,7 @@ pub fn router(state: AppState) -> Router {
     // Rutas de lectura (migracion-lectura-viajes): solo GET (405 a lo demás)
     // y toda respuesta con `Cache-Control: no-store` (R1).
     let lectura = Router::new()
+        .route("/api/v2/incidencias", get(incidencias::listar))
         .route("/api/v2/viajes", get(viajes::listar))
         .route("/api/v2/viajes/{id}", get(viajes::obtener))
         .route("/api/v2/unidades", get(unidades::listar))
@@ -57,5 +63,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/salud", get(salud::salud))
         .route("/api/v2/auth/yo", get(auth::yo))
         .merge(lectura)
+        .merge(monitoreo::rutas())
+        .merge(solicitudes::rutas())
+        .merge(papelera::rutas())
+        .merge(incidencias::rutas())
         .with_state(state)
 }

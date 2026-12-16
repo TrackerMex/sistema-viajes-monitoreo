@@ -89,8 +89,26 @@ Las respuestas del PHP a sus lecturas están grabadas como fotografías en
   (`sin-filtro-cliente`, `regla-de-oro`, `sin-sesion`, `escala-privilegios`) no
   se porta tal cual: la prueba de ese caso espera la respuesta corregida, y la
   feature lo anota en su spec.
-- Las escrituras no tienen fotografías. Cada feature que porta una escritura
-  suma sus casos a `casos.json` y las graba con el mismo script y escenario.
+- Las escrituras de monitoreo usan los casos de `casos.json` y la misma
+  base sintética restaurada para cada caso. Se guardan en
+  `api/tests/fixtures/escrituras/` con el estado anterior y posterior.
+  Para repetir la comparación usa `bash scripts/grabar-fixtures --escrituras --verificar`.
+  Las pruebas de `api/tests/monitoreo_escrituras_php.rs` contrastan los efectos
+  con la API nueva. Las diferencias intencionales se explican en [API v2](api-v2.md).
+
+**Ensayo local de monitoreo (13).** Con la instancia sintética de
+[Monitoreo local](../README.md) en 5175, ejecuta en orden desde la raíz
+
+```bash
+for caso in monitoreo incidencias solicitudes papelera; do
+  pnpm --dir web exec node "local/verificar-$caso.mjs" || break
+done
+```
+
+Estos recorridos escriben en la copia temporal. Incluyen la recarga de nota y
+GPS, el ciclo de una incidencia, la solicitud del editor aplicada por
+administración y la restauración de un tramo. Usa una copia recién iniciada
+para que una solicitud anterior sin resolver no se confunda con la del ensayo.
 
 **Lectura de viajes (5).** `api/tests/comun/lectura.rs::escenario` importa las
 fotografías en una base por prueba y vincula los usuarios al JWKS simulado.

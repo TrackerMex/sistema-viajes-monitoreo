@@ -9,7 +9,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { crearClienteApi } from "../auth/api";
-import { CLAVE_FASE, useFase, type RespuestaFase } from "./fase";
+import { bloquearEscritura, useFase, type RespuestaFase } from "./fase";
 import type { components } from "./tipos";
 
 afterEach(() => {
@@ -34,7 +34,7 @@ function montarPrueba({ conSegundoConsumidor = false } = {}) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-16T10:45:00-06:00"));
 
-  let respuestaFase: () => Response = () =>
+  let respuestaFase: () => Response | Promise<Response> = () =>
     Response.json({
       escritura_nativa: false,
       solo_lectura: true,
@@ -57,9 +57,7 @@ function montarPrueba({ conSegundoConsumidor = false } = {}) {
   const api = crearClienteApi({
     obtenerToken: async () => "token-prueba",
     alPerderLaSesion: vi.fn(),
-    alResponderSoloLectura: () => {
-      void queryClient.invalidateQueries({ queryKey: CLAVE_FASE });
-    },
+    alResponderSoloLectura: () => bloquearEscritura(queryClient),
   });
 
   let peticionesViajes = 0;
@@ -105,7 +103,7 @@ function montarPrueba({ conSegundoConsumidor = false } = {}) {
     rerender: vista.rerender,
     unmount: vista.unmount,
     getPeticionesViajes: () => peticionesViajes,
-    setRespuestaFase: (fn: () => Response) => {
+    setRespuestaFase: (fn: () => Response | Promise<Response>) => {
       respuestaFase = fn;
     },
     setRespuestaMutacion: (fn: () => Response) => {
@@ -300,6 +298,60 @@ describe("R24: useFase", () => {
 
     await vaciarPromesas();
     expect(screen.getByTestId("refresco").textContent).toBe("2026-12-16T10:48:00-06:00");
+  });
+
+  it("R34: el 503 bloquea a todos los consumidores e ignora un sondeo previo hasta confirmar la fase", async () => {
+    const { api, pedir, setRespuestaFase, setRespuestaMutacion } = montarPrueba({
+      conSegundoConsumidor: true,
+    });
+    const activa = () =>
+      Response.json({
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: null,
+        atrasado: false,
+      } satisfies RespuestaFase);
+    await vaciarPromesas();
+    setRespuestaFase(activa);
+    window.dispatchEvent(new Event("focus"));
+    await vaciarPromesas();
+    expect(screen.getByTestId("escritura").textContent).toBe("true");
+
+    let terminarSondeo!: (r: Response) => void;
+    setRespuestaFase(
+      () =>
+        new Promise<Response>((resolver) => {
+          terminarSondeo = resolver;
+        }),
+    );
+    window.dispatchEvent(new Event("focus"));
+    await vaciarPromesas();
+    let confirmar!: (r: Response) => void;
+    setRespuestaFase(
+      () =>
+        new Promise<Response>((resolver) => {
+          confirmar = resolver;
+        }),
+    );
+    setRespuestaMutacion(() => Response.json({ error: { code: "solo_lectura" } }, { status: 503 }));
+    await expect(api("/api/v2/mutacion", { method: "POST" })).rejects.toMatchObject({
+      codigo: "solo_lectura",
+    });
+    await vaciarPromesas();
+    expect(contarLlamadasFase(pedir)).toBe(4);
+    expect(screen.getByTestId("escritura").textContent).toBe("false");
+    expect(screen.getByTestId("escritura-2").textContent).toBe("false");
+    terminarSondeo(activa());
+    await vaciarPromesas();
+    expect(screen.getByTestId("solo-lectura").textContent).toBe("true");
+    confirmar(Response.json({}));
+    await vaciarPromesas();
+    expect(screen.getByTestId("estado").textContent).toBe("error");
+    expect(screen.getByTestId("escritura-2").textContent).toBe("false");
+    setRespuestaFase(activa);
+    window.dispatchEvent(new Event("focus"));
+    await vaciarPromesas();
+    expect(screen.getByTestId("escritura-2").textContent).toBe("true");
   });
 
   it("ante 503 base_no_disponible informa escrituraNativa=false y estado='error'", async () => {

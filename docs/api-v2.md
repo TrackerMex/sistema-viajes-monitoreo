@@ -46,7 +46,7 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 | GET | Parámetros admitidos | Respuesta 200 |
 |---|---|---|
 | `/viajes` | `clientes`, `unidad`, `desde`, `hasta`, `estado`, `q`, `monitorista`, `solo_activos`, `con_incidencias`, `con_retraso`, `incluir_cancelados`, `con_tramos`, `incluir_resumen`, `orden`, `pagina`, `limite` | `viajes[]`, `total`, `pagina`, `limite`, `orden` y opcionalmente `resumen` y `facetas` |
-| `/viajes/{id}` | Id de viaje en la ruta. Sin consulta | `viaje` con sus tramos e incidencias |
+| `/viajes/{id}` | Id de viaje en la ruta. `pagina_eventos`, `limite_eventos` | `viaje` con sus tramos e incidencias. Para monitoreo también `version` y `eventos` |
 | `/unidades` | `cliente` obligatorio. Si falta, 400 | `unidades[]` activas por económico e id. Un cliente ajeno o inexistente produce lista vacía |
 | `/kpis/hoy` | `clientes` | `fecha` local, `viajes` con el resumen del día, `tramos_en_curso` e `incidencias` con `total`, `alta`, `media`, `baja` |
 | `/despachos` | `clientes`, `desde`, `hasta`, `lector`, `pagina`, `limite` | `despachos[]`, `total`, `pagina`, `limite` |
@@ -81,6 +81,49 @@ sobre el conjunto filtrado antes de paginar. `facetas.unidades` conserva todos l
 filtros salvo `unidad` y presenta hasta 2 000 filas con `unidad_id`, `economico`,
 `cliente_nombre` y `viajes`. Los KPI de hoy aplican a los viajes que coinciden con
 el día local y sus tramos visibles.
+
+### Versión y bitácora del viaje (monitoreo R7–R9)
+
+En el detalle, `admin` y `monitorista` reciben dos campos adicionales dentro de
+`viaje`. La lectura del viaje, su versión y la página de eventos comparte la
+misma instantánea de PostgreSQL.
+
+- `version` es una cadena opaca de 64 dígitos hexadecimales en minúsculas. Al
+  guardar en el viaje o sus tramos, se envía entre comillas dobles en `If-Match`.
+  Cambia con el viaje, sus tramos, los despachos vinculados, las incidencias,
+  las marcas de papelera y los nuevos eventos del viaje, incluidas las notas.
+  El reloj, la página y el usuario de monitoreo no la alteran.
+- `eventos` contiene `pagina`, `limite`, `total` y `eventos[]`. Los parámetros
+  opcionales `pagina_eventos` y `limite_eventos` tienen los mismos límites y
+  valores por omisión que `pagina` y `limite`. Solo paginan los eventos.
+  Se ordenan por instante descendente y luego por id descendente. Se incluyen
+  únicamente acciones operativas del viaje y cliente, incluso si cambió el folio.
+  Las de incidencias, solicitudes y despachos requieren el vínculo por id de viaje.
+- Cada evento incluye `id`, `instante`, `actor_nombre`, `accion`, `entidad`,
+  `tramo_numero`, `antes`, `despues`, `motivo` y `regla_proponente`. Nombre y
+  cambios corresponden al momento de la operación. Las altas llevan `antes` nulo.
+  En `nota_agregada` el texto está en `despues.texto`. La regla es nula en
+  acciones manuales.
+
+Ambos roles de cliente conservan las horas reales y las notas de programación
+del viaje. Listado, detalle y seguimiento omiten GEO, observaciones, notas
+internas de incidencias y eventos. En el detalle se omite también la versión
+de monitoreo. Enviar parámetros válidos de paginación de eventos como cliente
+no modifica la respuesta ni revela conteos. El filtro `monitorista` sigue
+devolviendo 403 antes de calcular resúmenes y facetas.
+
+### Incidencias
+
+`GET /api/v2/incidencias` requiere monitoreo. El parámetro `origen` elige entre
+`viaje` (por omisión) y `seguimiento`. El filtro `estado` admite `activas` (por omisión),
+`abiertas`, `en_seguimiento`, `resueltas` y `todas`. La respuesta incluye `incidencias`,
+`pagina`, `limite`, `total` del filtro y `activas` del origen. El orden es fecha e id
+descendentes, con las fechas nulas al final.
+
+Las importadas sin estado propio aparecen abiertas. Las anuladas se excluyen del
+detalle, los listados y los KPI. Las resueltas siguen contando en los KPI.
+Para registrar se usa la versión del viaje. Para avanzar o anular se usa la
+versión de la incidencia identificada por origen e id.
 
 ### Despachos y seguimiento
 
@@ -144,8 +187,9 @@ conservan nombre y valor.
   `es_ruta_frecuente` y, para monitoreo, `operador_monitoreo`.
 - **Incidencia de tramo.** Se quitan `tramo_numero`, `tramo_origen`, `tramo_destino`
   y `ruta_tramo` de Bitácora porque ya figuran en el tramo. Monitoreo recibe
-  `id`, `tramo_id`, `tipo`, `severidad`, `fecha`, `direccion`, `notas` y `created_at`.
-  Las únicas claves para cliente son `tipo`, `severidad` y `fecha`.
+  `id`, `tramo_id`, `tipo`, `severidad`, `fecha`, `direccion`, `notas`, `created_at`,
+  `estado`, `importada` y `version`. Los clientes reciben solo `tipo`, `severidad`,
+  `fecha` y `estado`.
 - **Unidad.** Se conservan `id`, `economico`, `placas`, `operador`, `telefonos` y `equipos`.
 - **Despacho.** Comparte los alias de cliente y unidad de Bitácora. Cambian
   `despacho_id` → `id`, `fecha` → `fecha_programada`, `salida_prog` → `salida_patio_programada`,
@@ -156,8 +200,8 @@ conservan nombre y valor.
 - **Seguimiento.** `tramo_numero` pasa de texto a número y de `"0"` sin despacho a
   `null`. `requiere_regreso_origen` pasa a booleano. Se incorporan `real_salida_unidad`
   y `cita_salida_unidad` del escenario. `incidencias` pasa de texto con filas separadas
-  por `;;` a objetos con `tipo`, `severidad`, `fecha` y, para monitoreo, `direccion`,
-  separados antes por ` | `. El valor nulo da un arreglo vacío.
+  por `;;` a objetos con `tipo`, `severidad`, `fecha` y `estado`. Monitoreo recibe
+  también `id`, `direccion`, `importada` y `version`. El valor nulo da un arreglo vacío.
 - **Origen y destino.** Se agrega el `id` del INSERT de `escenario.sql` a `folio`,
   `unidad`, `fecha_programada`, `origen`, `lugar_carga` y `destino`.
 
@@ -174,8 +218,9 @@ Desde `api/`, `cargo test --test lectura_paridad` importa el escenario anclado a
 11 de diciembre de 2026 a mediodía en Ciudad de México. Coteja las siete lecturas
 del inventario con los 52 casos de `tests/fixtures/paridad/casos.json`, sus usuarios
 y parámetros. Usa firmas locales para las sesiones y el usuario correspondiente de
-la importación. Compara el estado HTTP y el JSON completo. La transformación se
-aplica exclusivamente a las fotografías.
+la importación. Compara el estado HTTP y el JSON completo. En el detalle de
+monitoreo se comprueban por separado las dos extensiones de la 13 antes de
+comparar con PHP. Las demás transformaciones se aplican a las fotografías.
 
 Solo se reordenan grupos contiguos empatados en las claves del PHP. El id desempata
 en orden descendente en `listar` (inicio y creación) y seguimiento (día y unidad).
@@ -191,10 +236,11 @@ se usa el id ascendente. El listado de Bitácora ya desempataba por id.
 | Cuenta sin clientes devuelve 403 `sin_acceso`. Se omite el antiguo centinela `cliente_ids=0` de despachos. El id cero literal es inválido en v2 | `lector-sin-clientes` en los siete endpoints |
 | Cliente ajeno recibe lista vacía en `listar` y `unidades` y 404 en `obtener`, igual que un id inexistente | `lector-cliente-ajeno` del Planificador y `admin-no-existe` |
 | Se excluyen viajes 7 y 8 en papelera y 11 con unidad inactiva. El tramo 16 deja de influir en el viaje 6. La última descarga visible pasa de las 19:00 a las 02:00 del 12 de diciembre | `listar/admin`, `listar/lector-un-cliente` y `listar/editor-un-cliente`. En `listar/admin-pagina-2` se comprueba primero la página original y luego se repagina el listado completo filtrado, de `[8, 2]` a `[2, 6]` |
+| El detalle de monitoreo agrega versión y bitácora. Los clientes no reciben ninguno de esos campos | `lectura_paridad.rs`, prueba `r22_r23_e4…` verifica el formato y la página vacía del escenario. `lectura_recursos.rs`, pruebas `r7_version…` y `r7_r8_r9_eventos…` verifican cambios, notas, orden y privacidad con datos |
 | El detalle excluye viajes y tramos en papelera e incluye los tramos cancelados | `lectura_paridad.rs`, prueba `r13_r23_papelera…`. El viaje 6 conserva los tramos 14 y 15 |
 | Despachos 16, 17 y 18 en papelera excluidos. El correo del lector del despacho 6 solo se muestra al propio lector y a monitoreo | `obtener_despachos`, casos `admin`, `lector-un-cliente`, `editor-un-cliente` |
 | Se conservan creación y actualización del viaje 10 a las 18:00, aunque sean posteriores al ancla | `obtener_viajes/admin-kpis` y `listar/admin` |
-| Las incidencias de cliente solo llevan tipo, severidad y fecha. Se omiten `operador_monitoreo` y `observaciones`. Se conservan las notas del viaje e instrucciones | `lector-un-cliente` y `editor-un-cliente` en `obtener_viajes`, `obtener` y `obtener_seguimiento`. La prueba `r22_r23_e4…` verifica las claves antes de mapear la foto |
+| Las incidencias de cliente solo llevan tipo, severidad, fecha y estado. Se omiten `operador_monitoreo` y `observaciones`. Se conservan las notas del viaje e instrucciones | `lector-un-cliente` y `editor-un-cliente` en `obtener_viajes`, `obtener` y `obtener_seguimiento`. La prueba `r22_r23_e4…` verifica las claves antes de mapear la foto |
 | `con_tramos=false` omite el campo que el PHP dejaba como arreglo vacío. La búsqueda trata `%`, `_` y la barra inversa como texto | `admin-busqueda` y prueba `r7_cada_filtro…` en `viajes_listado.rs` |
 | Límite fuera de rango, estado desconocido, fecha en formato día/mes/año, lista de clientes vacía y parámetro `ahora` devuelven 400 | `lectura_paridad.rs`, prueba `r13_r23_papelera…`. La foto `admin-orden-incidencias` usa el reloj fijo en vez de enviar `ahora` |
 | La consulta equivalente a `vista=kpis` sin clientes explícitos devuelve a admin el conjunto autorizado. Los KPI del día usan el resumen y los conteos de los tramos de hoy | `r15_r22_r23_kpis…` compara con `admin-kpis`, `admin` y `lector-un-cliente` de `obtener_viajes` |
@@ -205,3 +251,45 @@ está cancelado y por ello solo los viajes 2, 3, 5 y 10 cuentan como retrasados.
 Los viajes 2, 3 y 5 tienen incidencias. Estos valores del escenario completan las
 banderas que PHP no devolvía. Las pruebas de R10 ejercitan por separado los cambios
 de horario y estado que alteran esos resultados.
+
+## Escrituras de monitoreo y matriz de paridad (R43)
+
+La feature `migracion-escritura-monitoreo` cubre **26 entradas** del [inventario](api-legacy.md): **15** de `legacy/bitacora/src/` (`B`) y **11** de `legacy/planificador/src/` (`P`), repartidas en **4 lecturas** (`4 + 7 + 4 + 4 = 19` fotografías en `tests/fixtures/paridad/`) y **22 escrituras** (20 portadas en `/api/v2` y 2 retiros aprobados verificados en `migracion-corte`). Todas las rutas v2 siguientes viven bajo `/api/v2`, exigen `Authorization: Bearer` y devuelven `Cache-Control: no-store`.
+
+### Contrato común de escritura v2
+
+- **Monitoreo (`admin`, `monitorista` con doble factor):** seguimiento, GPS, estado de tramo y viaje, reaperturas, notas, incidencias, papelera y restauraciones. Ambos roles cliente reciben `403 sin_permiso`.
+- **Solicitudes de edición:** `cliente_editor` crea y consulta las propias; solo `admin` lista la bandeja administrativa, cambia estado de revisión o aplica cambios programados.
+- **Cabeceras y convivencia:** las escrituras exigen `Idempotency-Key` (UUID) e `If-Match` (versión de 64 hexadecimales entre comillas dobles), rechazan `_method` con `405` y responden `503 solo_lectura` cuando `capacidad_escritura` está apagada.
+- **Estado de implementación:** las rutas de monitoreo, incidencias, papelera y solicitudes de edición (`/viajes/{id}/tramos/{tramo_id}/seguimiento`, `/gps`, `/estado`, `/viajes/{id}/estado`, `/notas`, `/reaperturas`, `/incidencias*`, `/papelera*`, `/solicitudes-edicion*` y `/despachos/{id}/solicitudes-edicion`) están declaradas en `api/src/routes/` (`monitoreo.rs`, `incidencias.rs`, `papelera.rs`, `solicitudes.rs`, `mod.rs`) y publicadas en `web/src/lib/api/{openapi.json,tipos.ts}`. La verificación de integración corre con `cargo test` (`monitoreo_paridad.rs`, `monitoreo_escrituras_php.rs`, `monitoreo_escritura.rs`, `monitoreo_incidencias.rs`, `monitoreo_papelera.rs`, `monitoreo_solicitudes.rs`).
+
+### Matriz de las 26 entradas legado
+
+| # | Entrada legado (`src/`) | Roles legado → v2 | Equivalente / retiro v2 | Divergencias y motivo | Resultado esperado |
+|---:|---|---|---|---|---|
+| 1 | `POST B:api/viajes.php?action=contar_solicitudes_edicion` | `admin` → `admin` | `GET /api/v2/solicitudes-edicion` (resumen) | Pasa a `GET` y reutiliza el total por atender (`pendiente` + `en_revision`) del resumen administrativo aunque el filtro sea más estrecho (`design` §2). | `200` con conteo exacto igual a las 4 fotos de `contar_solicitudes_edicion`; `403` para `monitorista` y clientes. |
+| 2 | `POST B:api/viajes.php?action=listar_solicitudes_edicion` | `admin` → `admin` | `GET /api/v2/solicitudes-edicion` | Pasa a `GET` paginado (`pagina`, `limite`), con resumen y valores vigentes en servidor; se separa de la vista cliente (`design` §2, P8). | `200` equivalente a las 7 fotos (orden pendiente → en revisión → atendidas); `403` para no `admin`. |
+| 3 | `POST B:api/viajes.php?action=aplicar_solicitud_edicion` | `admin` → `admin` | `POST /api/v2/solicitudes-edicion/{id}/aplicaciones` | No sustituye valores ni fuerza conflictos (`confirmar_conflicto`); exige vínculo inequívoco por despacho y originales vigentes (P8, P9). | `200` aplicando solo campos propuestos y evento; `409` ante cambio de originales, ambigüedad, cierre, papelera o folio duplicado. |
+| 4 | `POST B:api/viajes.php?action=cambiar_estado_solicitud_edicion` | `admin` → `admin` | `PUT /api/v2/solicitudes-edicion/{id}/estado` | Requiere `If-Match` e `Idempotency-Key`; comentario hasta 500 caracteres y bloqueo de concurrencia. | `200` cambiando a `en_revision` o `rechazada`; `409` si ya fue aplicada o cambió de versión. |
+| 5 | `POST B:api/viajes.php?action=agregar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/viajes/{id}/tramos/{tramo_id}/incidencias` | Reserva el alta a monitoreo (regla de oro); conserva rechazo en cerrados y autor de `B`, rechaza severidad inválida como `P` (P6). | `201` con incidencia `abierta` y evento; `400` con severidad inválida; `409` en tramo cerrado; `404` si está en papelera o no existe; `403` a clientes. |
+| 6 | `POST B:api/viajes.php?action=eliminar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/incidencias/{origen}/{incidencia_id}/anulaciones` | Sustituye el borrado físico por anulación motivada (1–255) conservando historial; verifica tramo y viaje (P6). | `201` marcando anulación y decrementando `activas`; `400` sin motivo; `403` a clientes; `404` si no existe. |
+| 7 | `POST B:api/viajes.php?action=guardar_gps` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/gps` | Reserva GPS a monitoreo; exige los 6 pares estructurados (`ok`/`pending`/`na`) y usa reloj del servidor, sin guardar lista vacía sin entrada (P4). | `200` persistiendo `gps_estado` y `gps_timestamp` del servidor + evento `gps`; `400` con claves/estados inválidos; `403` a clientes. |
+| 8 | `POST B:api/viajes.php?action=actualizar_tramo` | `admin, editor` → `admin, monitorista` | `PATCH /api/v2/viajes/{id}/tramos/{tramo_id}/seguimiento` + `PUT …/estado` | Separa seguimiento (6 reales y `operador_monitoreo`) de cambio de estado; devuelve fila y versión actuales, nunca el GEO anterior (P1, P3, P4). | `200` con reales/GEO actualizados y avance inferido (`pendiente` ↔ `en_curso`); `409` en tramo cerrado o al intentar cambiar programación; `403` a clientes. |
+| 9 | `POST B:api/viajes.php?action=completar_tramo` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/estado` (`completado`) | Rechaza tramos cerrados/papelera como `P`, activa solo el siguiente `pendiente` si no hay otro `en_curso` como `B`, suma 1 uso en primer cierre sin reactivar rutas ocultas (P4). | `200` cerrando tramo, recalculando viaje y devolviendo `tramo_activado`; `409` si ya estaba cerrado. |
+| 10 | `POST B:despachos/cambiar_estado_viaje.php` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/estado` | Reserva el estado de ejecución a monitoreo; conserva tramos completados y filas en papelera (P1, P4). | `200` actualizando abiertos y recalculando; `409` al salir de cierre, volver a `planificado` con avance o cancelar con todo completado; `403` a clientes. |
+| 11 | `GET B:despachos/obtener_papelera.php` | `admin` → `admin, monitorista` | `GET /api/v2/papelera` | Amplía lectura a `monitorista`, incluye tramos aislados eliminados, `version`, conjunto afectado y `bloqueo` sin exponer correos (P7). | `200` paginado (`limite=25`/`50`) coherente con las 4 fotos de `obtener_papelera`; `403` para clientes. |
+| 12 | `POST B:despachos/reabrir_viaje.php` | `admin` → `admin, monitorista` | `POST /api/v2/viajes/{id}/reaperturas` | Habilita también a `monitorista`; exige motivo (10–500) y selección válida, registrando `viaje_reaperturas` y evento (P4). | `201` reabriendo completados a `en_curso` y cancelados sin reales a `pendiente`; `400` motivo/selección vacía; `409` selección inválida. |
+| 13 | `POST B:origen_destino/actualizar_origen_destino.php` | `admin, editor` → retiro | Retirado en `migracion-corte` | Modificaba programación compartible por folio/económico/día reescribiendo histórico; se reemplaza por portal (`15`) o solicitudes (`R25–R29`, P3, P9). | Retiro verificado en `17` (sin ruta en v2; en PHP legacy bloqueado tras corte). |
+| 14 | `POST B:seguimiento/actualizar_fecha_programada.php` | `admin, editor` → retiro | Retirado en `migracion-corte` | Solo movía fecha en seguimiento histórico; se reemplaza por edición en portal (`15`) o solicitudes (`R25–R29`, P3, P9). | Retiro verificado en `17` (sin ruta en v2; en PHP legacy bloqueado tras corte). |
+| 15 | `POST B:seguimiento/guardar_seguimiento.php` | `admin, editor` → `admin, monitorista` | `PATCH T/seguimiento` + `PUT T/gps` + `POST T/incidencias` + `PUT I/estado` + `POST V/notas` | Sustituye el upsert ambiguo por folio/económico/día (sin filtro de cliente y que pisaba incidencias) por operaciones acotadas por tramo; `seguimiento_despacho` queda histórico (P3). | Cada operación persiste por `viaje_id`/`tramo_id` con evento propio sin sobrescribir clientes ajenos; `403` a clientes. |
+| 16 | `POST P:api/viajes.php?action=crear_solicitud_edicion` | `admin, editor` → `cliente_editor` | `POST /api/v2/despachos/{id}/solicitudes-edicion` | Reserva la solicitud al `cliente_editor` sobre despachos propios **después del día de captura** en CDMX; serializa 1 abierta por despacho (R25, P8). | `201` creando solicitud `pendiente` y evento; `403` a `cliente_lector` y monitoreo; `404` en despacho ajeno o inexistente; `409` en el día de captura, sin vínculo único, tramo cerrado o solicitud abierta. |
+| 17 | `GET P:api/viajes.php?action=listar_solicitudes_edicion` | `admin, editor, lector` → `cliente_editor, cliente_lector` | `GET /api/v2/solicitudes-edicion/propias` | Separa la vista cliente de la de `admin` y añade filtro de cliente activo vigente además de usuario solicitante (P8). | `200` paginado equivalente a las 4 fotos de `P` (traduciendo `100` de primera página en paridad); excluye clientes revocados. |
+| 18 | `DELETE P:api/viajes.php?action=eliminar_despacho` | `admin, editor` → `admin, monitorista` | `POST /api/v2/viajes/{id}/papelera` o `POST /api/v2/viajes/{id}/tramos/{tramo_id}/papelera` | Reserva papelera a monitoreo, exige motivo (1–255) y guarda operación reversible con restauración (`R22–R24`, P7; la revocación de enlaces queda para la feature 19). | `200` marcando eliminación lógica reversible de conjunto inequívoco; `405` a `DELETE` o `?_method=DELETE`; `403` a clientes. |
+| 19 | `DELETE P:api/viajes.php?action=eliminar_registro` | `admin, editor` → `admin, monitorista` | `POST /api/v2/viajes/{id}/papelera` o `POST /api/v2/viajes/{id}/tramos/{tramo_id}/papelera` | Sustituye el borrado agrupado por cliente/unidad/folio de `P` por selección explícita por id y motivo, sin cancelar silenciosamente viajes (P7). | Misma salida reversible que #18; `405` a `DELETE`/`?_method=DELETE`; `403` a clientes. |
+| 20 | `PUT P:api/viajes.php?action=actualizar_tramo` | `admin, editor` → `admin, monitorista` | `PATCH /api/v2/viajes/{id}/tramos/{tramo_id}/seguimiento` | Separa la programación (de `15`) de los reales/GEO (solo monitoreo) y sincroniza estado del viaje; rechaza `?_method=PUT` (P1, P3, P4). | `200` actualizando solo reales/GEO; `403` si cliente envía reales o a clientes en monitoreo; `405` con `?_method=PUT`. |
+| 21 | `PUT P:api/viajes.php?action=completar_tramo` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/estado` (`completado`) | Solo activa siguiente tramo si no hay otro `en_curso`, no reactiva rutas ocultas y restringe a monitoreo (P4). | Igual que #9; `405` con `?_method=PUT`; `403` a clientes. |
+| 22 | `PUT P:api/viajes.php?action=guardar_gps` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/gps` | Ignora hora enviada por cliente y exige objeto estructurado de 6 claves; sin hora explícita, la fotografía PHP normaliza `date()` como `<hora-php>` (regla `hora-php`, verificando en `monitoreo_escrituras_php.rs` que el valor guardado cambia y v2 sella con `clock_timestamp()`). | Igual que #7; `405` con `?_method=PUT`; `403` a clientes. |
+| 23 | `POST P:api/viajes.php?action=agregar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/viajes/{id}/tramos/{tramo_id}/incidencias` | Rechaza tramos cerrados como `B` y guarda `actor_id` de sesión (P6). | Igual que #5; `409` en tramo cerrado. |
+| 24 | `DELETE P:api/viajes.php?action=eliminar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/incidencias/{origen}/{incidencia_id}/anulaciones` | Anula con motivo en vez de `DELETE` físico; comprueba relación completa de tramo y viaje (P6). | Igual que #6; `405` a `DELETE`/`?_method=DELETE`. |
+| 25 | `DELETE P:api/viajes.php?action=eliminar_tramo` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/estado` (`cancelado`) o `POST …/papelera` | En `P` «eliminar» cancelaba incluso completados sin papelera; en v2 cancelación y papelera se separan y preservan completados (P1, P4, P7). | `200` cancelando solo si está abierto (si era el último no cancelado, cancela el viaje) o enviando a papelera con motivo; `409` en cerrado al cancelar. |
+| 26 | `DELETE P:api/viajes.php?action=eliminar_viaje` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/estado` (`cancelado`) o `POST /api/v2/viajes/{id}/papelera` | En `P` sobrescribía tramos completados; en v2 conserva tramos completados y papelera (P1, P4, P7). | `200` cancelando abiertos (o `409` si todo completado) o enviando viaje y abiertos a papelera con motivo; `405` a `DELETE`. |

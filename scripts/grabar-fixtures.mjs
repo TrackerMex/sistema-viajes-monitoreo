@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSE = join(RAIZ, "compose.fixtures.yml");
 const PARIDAD = join(RAIZ, "api/tests/fixtures/paridad");
+const ESCRITURAS = join(RAIZ, "api/tests/fixtures/escrituras");
 const SERVICIOS = ["legacy-db-fixtures", "bitacora-fixtures", "planificador-fixtures"];
 const BASE = "bitacora_fixtures";
 /** 2026-12-11 12:00:00 -06:00, la fecha ancla (R15). */
@@ -335,6 +336,77 @@ function cambiadas(antes, despues) {
   return [...tablas].filter((t) => antes[t] !== despues[t]).sort();
 }
 
+// R43. Solo tablas del escenario sintético. Nunca la tabla de credenciales,
+// expresiones SQL, filtros de filas ni nombres de columna aportados por el caso.
+const TABLAS = new Set([
+  "clientes",
+  "unidades",
+  "operadores",
+  "usuario_clientes",
+  "usuario_tabs",
+  "viajes",
+  "viaje_tramos",
+  "viaje_incidencias",
+  "viaje_reaperturas",
+  "despachos",
+  "despacho_lectores",
+  "seguimiento_despacho",
+  "seguimiento_incidencias",
+  "despacho_origen_destino",
+  "solicitudes_edicion_tramo",
+  "tramos_catalogo",
+  "import_plantillas_excel",
+  "import_lotes",
+  "import_lote_errores",
+  "informes_guardados",
+  "directorio_monitoreo",
+  "contactos",
+  "numeros_emergencia_estado",
+  "notificaciones",
+  "notificacion_viajes",
+  "notificacion_lecturas",
+  "notificaciones_estado",
+]);
+
+function validarTablas(tablas) {
+  if (
+    !Array.isArray(tablas) ||
+    !tablas.length ||
+    new Set(tablas).size !== tablas.length ||
+    tablas.some((tabla) => !TABLAS.has(tabla))
+  ) {
+    throw new Error("R43: se requieren tablas del escenario sin repetir");
+  }
+}
+
+/** JSON_OBJECT conserva tipos y NULL. HEX evita el segundo escape del cliente
+ * en modo batch, incluso si un campo trae saltos de línea o JSON como texto. */
+export function filas(tablas, consultar = sql) {
+  validarTablas(tablas);
+  const resultado = {};
+  for (const tabla of tablas) {
+    const campos = consultar(`SHOW COLUMNS FROM \`${tabla}\`;`, BASE)
+      .split("\n")
+      .filter(Boolean)
+      .map((linea) => linea.split("\t"));
+    const claves = campos.filter((c) => c[3] === "PRI").map(([nombre]) => `\`${nombre}\``);
+    if (!claves.length || campos.some(([nombre]) => !/^[a-zA-Z0-9_]+$/.test(nombre))) {
+      throw new Error(`R43: columnas o clave primaria no válidas en ${tabla}`);
+    }
+    const pares = campos.map(([nombre]) => `'${nombre}', \`${nombre}\``);
+    const datos = consultar(
+      "SET time_zone = '-06:00';\n" +
+        `SELECT HEX(JSON_OBJECT(${pares.join(", ")})) FROM \`${tabla}\` ORDER BY ${claves.join(", ")};`,
+      BASE,
+    );
+    resultado[tabla] = datos
+      .split("\n")
+      .filter(Boolean)
+      .map((hex) => JSON.parse(Buffer.from(hex, "hex").toString("utf8")));
+  }
+  return resultado;
+}
+
 // ── HTTP ────────────────────────────────────────────────────────────────
 
 async function pedir({ metodo, app, ruta, consulta, cuerpo, token }) {
@@ -342,7 +414,9 @@ async function pedir({ metodo, app, ruta, consulta, cuerpo, token }) {
   for (const [clave, valor] of Object.entries(consulta ?? {})) {
     url.searchParams.set(clave, String(valor));
   }
-  const encabezados = {};
+  // Cada restauración ejecuta varias consultas síncronas. Abrir una conexión
+  // HTTP propia evita reutilizar la que Apache ya cerró entre dos casos.
+  const encabezados = { Connection: "close" };
   if (token) encabezados.Authorization = `Bearer ${token}`;
   let cuerpoTexto;
   if (cuerpo !== null && cuerpo !== undefined) {
@@ -355,6 +429,10 @@ async function pedir({ metodo, app, ruta, consulta, cuerpo, token }) {
     headers: encabezados,
     body: cuerpoTexto,
     redirect: "manual",
+  }).catch((error) => {
+    throw new Error(
+      `${metodo} ${app}:${ruta} sin respuesta (${error.cause?.code ?? "error de red"})`,
+    );
   });
   const bytes = Buffer.from(await r.arrayBuffer());
   return {
@@ -454,6 +532,82 @@ async function grabarCaso(endpoint, caso, contexto) {
   };
 }
 
+function comprobarSumas(sumas, tablas) {
+  if (
+    tablas.some((tabla) => !Object.hasOwn(sumas, tabla)) ||
+    Object.values(sumas).some((suma) => !suma || suma === "NULL")
+  ) {
+    throw new Error("R43: CHECKSUM TABLE incompleto, no se pueden comprobar los efectos");
+  }
+  return sumas;
+}
+
+// R19/R43. Solo P usa date() cuando no recibe una hora. La respuesta y la
+// fila deben coincidir antes de sustituir las dos copias del mismo instante.
+function normalizarHoraGps(id, cuerpo, foto) {
+  if (
+    id !== "PUT planificador:src/api/viajes.php?action=guardar_gps" ||
+    foto.respuesta.estado !== 200 ||
+    foto.respuesta.cuerpo?.ok !== true
+  )
+    return;
+  const explicita = cuerpo?.gps_timestamp;
+  if (explicita && explicita !== "0") return;
+
+  const tramo = foto.respuesta.cuerpo.tramo;
+  const numero = Number(cuerpo?.tramo_id);
+  const filas = foto.despues.viaje_tramos ?? [];
+  const indice = filas.findIndex((fila) => fila.id === numero);
+  const hora = tramo?.gps_timestamp;
+  if (
+    tramo?.id !== numero ||
+    indice < 0 ||
+    filas[indice].gps_timestamp !== hora ||
+    typeof hora !== "string" ||
+    !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(hora) ||
+    foto.antes.viaje_tramos?.some((fila) => fila.id === numero && fila.gps_timestamp === hora)
+  ) {
+    throw new Error("R43: gps_timestamp inválido, sin actualizar o distinto al persistido");
+  }
+
+  tramo.gps_timestamp = "<hora-php>";
+  filas[indice].gps_timestamp = "<hora-php>";
+  foto.normalizado.push(
+    { ruta: "$.tramo.gps_timestamp", regla: "hora-php" },
+    { ruta: `$.despues.viaje_tramos[${indice}].gps_timestamp`, regla: "hora-php" },
+  );
+}
+
+// R43. Iniciar la sesión también forma parte de la preparación: ni su token
+// ni sus posibles efectos se heredan de la acción anterior o se le atribuyen.
+export async function grabarEscritura(
+  endpoint,
+  caso,
+  usuarios,
+  db = { restaurar, iniciarSesion, sumas, filas, grabarCaso },
+) {
+  db.restaurar();
+  const tokens = {};
+  if (caso.usuario) tokens[caso.usuario] = await db.iniciarSesion(usuarios, caso.usuario);
+  const inicial = comprobarSumas(db.sumas(), caso.tablas);
+  const antes = db.filas(caso.tablas);
+  const foto = await db.grabarCaso(endpoint, caso, { usuarios, tokens });
+  const despues = db.filas(caso.tablas);
+  const efectos = cambiadas(inicial, comprobarSumas(db.sumas(), Object.keys(inicial)));
+  const faltan = efectos.filter((t) => !caso.tablas.includes(t));
+  if (faltan.length) {
+    throw new Error(
+      `R43: ${endpoint.id} ${caso.caso}: faltan tablas modificadas: ${faltan.join(", ")}`,
+    );
+  }
+  const resultado = { ...foto, efectos, antes, despues };
+  normalizarHoraGps(endpoint.id, caso.cuerpo, resultado);
+  if (JSON.stringify(resultado).match(JWT)) {
+    throw new Error(`R43: ${endpoint.id} ${caso.caso}: token en la fotografía`);
+  }
+  return resultado;
+}
+
 function escribir(salida, relativa, datos, escritos) {
   const ruta = join(salida, relativa);
   mkdirSync(dirname(ruta), { recursive: true });
@@ -492,19 +646,20 @@ async function noEndpoints(lista) {
   return { archivos, errores };
 }
 
-async function grabar({ casos, salida, solo }) {
+async function grabar({ lecturas, escrituras, noEndpoints: archivosSueltos, usuarios }, destinos) {
   const escritos = [];
-  const endpoints = casos.endpoints.filter((e) => !solo || e.id === solo);
-  if (solo && endpoints.length === 0) throw new Error(`${solo} no está en casos.json`);
-  levantar();
+  const salida = destinos.lecturas;
   try {
-    restaurar();
+    levantar();
+    if (lecturas.length || archivosSueltos) restaurar();
     const tokens = {};
-    for (const nombre of Object.keys(casos.usuarios)) {
-      tokens[nombre] = await iniciarSesion(casos.usuarios, nombre);
+    if (lecturas.length) {
+      for (const nombre of Object.keys(usuarios)) {
+        tokens[nombre] = await iniciarSesion(usuarios, nombre);
+      }
     }
-    const contexto = { usuarios: casos.usuarios, tokens };
-    for (const endpoint of endpoints) {
+    const contexto = { usuarios, tokens };
+    for (const endpoint of lecturas) {
       const dir = carpeta(endpoint.id);
       if (endpoint.tipo === "lectura") {
         const antes = sumas();
@@ -532,10 +687,17 @@ async function grabar({ casos, salida, solo }) {
         throw new Error(`${endpoint.id}: tipo ${endpoint.tipo} no se graba`);
       }
     }
-    if (!solo && casos.no_endpoints) {
-      const { archivos, errores } = await noEndpoints(casos.no_endpoints);
+    if (archivosSueltos) {
+      const { archivos, errores } = await noEndpoints(archivosSueltos);
       escribir(salida, "no-endpoints.json", { archivos }, escritos);
       if (errores.length > 0) throw new Error(`R25:\n  - ${errores.join("\n  - ")}`);
+    }
+    for (const endpoint of escrituras) {
+      const dir = carpeta(endpoint.id);
+      for (const caso of endpoint.casos) {
+        const foto = await grabarEscritura(endpoint, caso, usuarios);
+        escribir(destinos.escrituras, join(dir, `${caso.caso}.json`), foto, escritos);
+      }
     }
   } finally {
     apagar();
@@ -589,10 +751,11 @@ export function primeraDiferencia(a, b, ruta, libres) {
   return canonico(a) === canonico(b) ? null : ruta;
 }
 
-function jsonDe(dir) {
+function jsonDe(dir, { solo, caso }) {
   const archivos = [];
   const recorrer = (actual) => {
     for (const nombre of readdirSync(actual)) {
+      if (actual === dir && nombre === "escrituras") continue;
       const ruta = join(actual, nombre);
       if (statSync(ruta).isDirectory()) recorrer(ruta);
       else if (nombre.endsWith(".json") && relative(dir, ruta) !== "casos.json") {
@@ -600,14 +763,18 @@ function jsonDe(dir) {
       }
     }
   };
-  if (existsSync(dir)) recorrer(dir);
+  const inicio = solo ? join(dir, carpeta(solo)) : dir;
+  if (caso) {
+    const ruta = join(inicio, `${caso}.json`);
+    if (existsSync(ruta)) archivos.push(relative(dir, ruta));
+  } else if (existsSync(inicio)) recorrer(inicio);
   return archivos.sort();
 }
 
-function comparar(versionada, nueva) {
+export function comparar(versionada, nueva, seleccion = {}) {
   const diferencias = [];
-  const a = jsonDe(versionada);
-  const b = new Set(jsonDe(nueva));
+  const a = jsonDe(versionada, seleccion);
+  const b = new Set(jsonDe(nueva, seleccion));
   for (const archivo of a) {
     if (!b.has(archivo)) {
       diferencias.push(`${archivo}: no se regrabó`);
@@ -628,16 +795,120 @@ function comparar(versionada, nueva) {
 // ── Principal ───────────────────────────────────────────────────────────
 
 function opciones(argumentos) {
-  const o = { solo: null, casos: join(PARIDAD, "casos.json"), salida: PARIDAD, verificar: false };
+  const o = { casos: join(PARIDAD, "casos.json") };
   for (let i = 0; i < argumentos.length; i++) {
     const a = argumentos[i];
     if (a === "--solo") o.solo = argumentos[++i];
-    else if (a === "--casos") o.casos = resolve(argumentos[++i]);
+    else if (a === "--caso") o.caso = argumentos[++i];
+    else if (a === "--lecturas" || a === "--escrituras") {
+      if (o.modo) throw new Error("elige solo uno de --lecturas y --escrituras");
+      o.modo = a.slice(2);
+    } else if (a === "--casos") o.casos = resolve(argumentos[++i]);
     else if (a === "--salida") o.salida = resolve(argumentos[++i]);
     else if (a === "--verificar") o.verificar = true;
+    else if (a === "--validar") o.validar = true;
     else throw new Error(`opción desconocida: ${a}`);
   }
+  if (o.verificar && o.validar) throw new Error("--validar y --verificar son excluyentes");
   return o;
+}
+
+// La lista de acciones se mantiene en un solo lugar. No se aceptan rutas
+// arbitrarias, lecturas reclasificadas ni el puente externo a Sheets.
+function idsDelInventario() {
+  const indice = readFileSync(join(RAIZ, "docs/api-legacy.md"), "utf8");
+  const ids = { lecturas: new Set(), escrituras: new Set() };
+  for (const [, id, tipo] of indice.matchAll(
+    /^\| `([^`]+)` \| [^|]+ \| (escritura|lectura(?:-con-escritura)?) \|/gm,
+  )) {
+    if (tipo !== "escritura") ids.lecturas.add(id);
+    else if (!id.includes("sheets")) ids.escrituras.add(id);
+  }
+  return ids;
+}
+
+function validarEscritura(id, caso, usuarios) {
+  const partes = interpretarId(id);
+  const error = (motivo) => new Error(`R43: ${id} ${caso.caso}: ${motivo}`);
+  if (
+    caso.usuario !== null &&
+    (typeof caso.usuario !== "string" || !Object.hasOwn(usuarios, caso.usuario))
+  ) {
+    throw error("usuario desconocido, usa null para una petición sin sesión");
+  }
+  validarTablas(caso.tablas);
+  const consulta = caso.consulta ?? {};
+  if (
+    typeof consulta !== "object" ||
+    Array.isArray(consulta) ||
+    Object.keys(consulta).some(
+      (k) => !/^[a-zA-Z0-9_]+$/.test(k) || ["action", "_method", "__proto__"].includes(k),
+    ) ||
+    partes.consulta.some(([k]) => Object.hasOwn(consulta, k)) ||
+    (partes.cuerpo && Object.hasOwn(caso.cuerpo ?? {}, partes.cuerpo[0]))
+  ) {
+    throw error("consulta inválida o cambio de la acción del inventario");
+  }
+  const datos = JSON.stringify([consulta, caso.cuerpo]);
+  if (
+    caso.credenciales ||
+    datos.match(JWT) ||
+    /"(?:token|authorization|password(?:_hash)?|clave|contraseña)":/i.test(datos)
+  ) {
+    throw error("no se permiten credenciales");
+  }
+  for (const { ruta, motivo } of caso.normalizar ?? []) {
+    if (!motivo?.trim()) throw error("normalización sin motivo");
+    pasos(ruta);
+  }
+  for (const ruta of caso.orden_libre ?? []) pasos(ruta);
+}
+
+/** Resuelve y valida la selección antes de tocar Docker o la salida. */
+export function seleccionar(datos, { solo, caso, modo }) {
+  if (caso && !solo) throw new Error("--caso requiere --solo");
+  const usuarios = datos.usuarios ?? {};
+  const inventario = idsDelInventario();
+  const vistos = new Set();
+  const filtrar = (lista, grupo) => {
+    const resultado = [];
+    for (const endpoint of lista) {
+      const { id, casos } = endpoint;
+      if (solo && id !== solo) continue;
+      if (vistos.has(id) || !inventario[grupo].has(id) || !Array.isArray(casos) || !casos.length) {
+        throw new Error(`R43: endpoint repetido, no permitido o sin casos: ${id}`);
+      }
+      vistos.add(id);
+      const nombres = new Set();
+      for (const c of casos) {
+        if (typeof c.caso !== "string" || !/^[a-zA-Z0-9_-]+$/.test(c.caso) || nombres.has(c.caso)) {
+          throw new Error(`R43: nombre de caso inválido o repetido en ${id}`);
+        }
+        nombres.add(c.caso);
+        if (grupo === "escrituras") validarEscritura(id, c, usuarios);
+        else if (c.consulta?.action !== undefined || c.consulta?._method !== undefined) {
+          throw new Error(`R43: la consulta no puede cambiar la acción de ${id}`);
+        }
+      }
+      if (caso && !nombres.has(caso)) throw new Error(`${id}: no existe el caso ${caso}`);
+      resultado.push(
+        caso ? { ...endpoint, casos: casos.filter((c) => c.caso === caso) } : endpoint,
+      );
+    }
+    return resultado;
+  };
+  const lecturas = modo === "escrituras" ? [] : filtrar(datos.endpoints ?? [], "lecturas");
+  const escrituras = modo === "lecturas" ? [] : filtrar(datos.escrituras ?? [], "escrituras");
+  const noEndpoints = !solo && modo !== "escrituras" ? datos.no_endpoints : undefined;
+  if (solo && !vistos.size) throw new Error(`${solo} no está en la selección de casos.json`);
+  if (modo === "escrituras" && !escrituras.length) throw new Error("casos.json sin escrituras");
+  if (!vistos.size && !noEndpoints?.length) throw new Error("selección sin casos");
+  return { usuarios, lecturas, escrituras, noEndpoints };
+}
+
+function destinos(salida) {
+  if (!salida || salida === PARIDAD) return { lecturas: PARIDAD, escrituras: ESCRITURAS };
+  return { lecturas: salida, escrituras: join(salida, "escrituras") };
 }
 
 async function principal(argumentos) {
@@ -649,11 +920,29 @@ async function principal(argumentos) {
   }
   const o = opciones(argumentos);
   const casos = JSON.parse(readFileSync(o.casos, "utf8"));
+  const plan = seleccionar(casos, o);
+  const salida = destinos(o.salida);
+  if (o.validar) {
+    const total = (lista) => lista.reduce((n, e) => n + e.casos.length, 0);
+    console.log(
+      `Selección válida: ${total(plan.lecturas)} lecturas, ${total(plan.escrituras)} escrituras`,
+    );
+    return 0;
+  }
   if (o.verificar) {
     const temporal = mkdtempSync(join(tmpdir(), "grabar-fixtures-"));
     try {
-      await grabar({ casos, salida: temporal, solo: o.solo });
-      const diferencias = comparar(o.salida, temporal);
+      const nueva = destinos(temporal);
+      await grabar(plan, nueva);
+      const diferencias = [];
+      if (plan.lecturas.length || plan.noEndpoints) {
+        diferencias.push(...comparar(salida.lecturas, nueva.lecturas, o));
+      }
+      if (plan.escrituras.length) {
+        diferencias.push(
+          ...comparar(salida.escrituras, nueva.escrituras, o).map((d) => `escrituras/${d}`),
+        );
+      }
       if (diferencias.length > 0) {
         console.error(
           `grabar-fixtures --verificar: ${diferencias.length} fotografía(s) distinta(s):`,
@@ -667,10 +956,10 @@ async function principal(argumentos) {
       rmSync(temporal, { recursive: true, force: true });
     }
   }
-  const escritos = await grabar({ casos, salida: o.salida, solo: o.solo });
+  const escritos = await grabar(plan, salida);
   // Solo se da formato a lo que queda en el repo (scripts/format no toca
   // archivos de fuera); la comparación de --verificar no depende del formato.
-  const enElRepo = !relative(RAIZ, o.salida).startsWith("..");
+  const enElRepo = !relative(RAIZ, salida.lecturas).startsWith("..");
   if (escritos.length > 0 && enElRepo) {
     const formato = spawnSync("bash", [join(RAIZ, "scripts/format"), ...escritos], {
       cwd: RAIZ,
@@ -681,9 +970,7 @@ async function principal(argumentos) {
       return 1;
     }
   }
-  console.log(
-    `grabar-fixtures: ${escritos.length} archivo(s) en ${relative(RAIZ, o.salida) || "."}`,
-  );
+  console.log(`grabar-fixtures: ${escritos.length} archivo(s) grabados`);
   return 0;
 }
 

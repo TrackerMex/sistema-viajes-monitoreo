@@ -270,9 +270,9 @@ async fn r7_una_fk_ajena_hacia_el_catalogo_impide_vaciarlo(pool: PgPool) {
     let base = BaseMaria::nueva(maria::CON_SEED).await;
     correr_bien(Modo::Completo, &pool, &base).await;
     sqlx::raw_sql(
-        "CREATE TABLE bitacora_eventos (id int PRIMARY KEY, \
+        "CREATE TABLE registro_externo_prueba (id int PRIMARY KEY, \
              usuario_id bigint REFERENCES usuarios (id) ON DELETE CASCADE); \
-         INSERT INTO bitacora_eventos VALUES (1, 1);",
+         INSERT INTO registro_externo_prueba VALUES (1, 1);",
     )
     .execute(&pool)
     .await
@@ -286,9 +286,9 @@ async fn r7_una_fk_ajena_hacia_el_catalogo_impide_vaciarlo(pool: PgPool) {
         assert_eq!(reporte.codigo_salida, 2, "{modo:?}: {}", reporte.texto());
         let ajenas = avisos(&reporte, TipoAviso::ForaneaAjena);
         assert_eq!(ajenas.len(), 1, "{ajenas:?}");
-        assert_eq!(ajenas[0].0, "bitacora_eventos");
+        assert_eq!(ajenas[0].0, "registro_externo_prueba");
         assert_eq!(foto(&pool).await, antes);
-        assert_eq!(filas(&pool, "bitacora_eventos").await, 1);
+        assert_eq!(filas(&pool, "registro_externo_prueba").await, 1);
     }
 }
 
@@ -297,9 +297,9 @@ async fn r7_una_fk_ajena_sin_arrastre_solo_impide_el_modo_completo(pool: PgPool)
     let base = BaseMaria::nueva(maria::CON_SEED).await;
     correr_bien(Modo::Completo, &pool, &base).await;
     sqlx::raw_sql(
-        "CREATE TABLE bitacora_eventos (id int PRIMARY KEY, \
+        "CREATE TABLE registro_externo_prueba (id int PRIMARY KEY, \
              usuario_id bigint REFERENCES usuarios (id) ON DELETE RESTRICT); \
-         INSERT INTO bitacora_eventos VALUES (1, 1);",
+         INSERT INTO registro_externo_prueba VALUES (1, 1);",
     )
     .execute(&pool)
     .await
@@ -310,5 +310,5 @@ async fn r7_una_fk_ajena_sin_arrastre_solo_impide_el_modo_completo(pool: PgPool)
 
     // Sin arrastre, el incremental no borra filas ajenas: puede correr.
     correr_bien(Modo::Incremental, &pool, &base).await;
-    assert_eq!(filas(&pool, "bitacora_eventos").await, 1);
+    assert_eq!(filas(&pool, "registro_externo_prueba").await, 1);
 }

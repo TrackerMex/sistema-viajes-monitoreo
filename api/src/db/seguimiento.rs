@@ -42,6 +42,10 @@ pub struct FilaSeguimiento {
 
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct FilaIncidenciaDeSeguimiento {
+    pub estado: String,
+    pub importada: bool,
+    pub version: String,
+    pub id: i64,
     pub seguimiento_id: i64,
     pub tipo: String,
     pub severidad: Option<String>,
@@ -175,8 +179,12 @@ pub async fn incidencias_de(
     filtros: &FiltrosDeSeguimiento,
 ) -> Result<Vec<FilaIncidenciaDeSeguimiento>, sqlx::Error> {
     let mut sql = QueryBuilder::<Postgres>::new(format!(
-        "SELECT i.seguimiento_id, i.tipo, i.severidad, {} AS fecha, i.direccion \
-         FROM seguimiento_incidencias i WHERE i.seguimiento_id = ANY(",
+        "SELECT COALESCE(e.estado, 'abierta') AS estado, COALESCE(e.importada, true) AS importada, \
+           {} AS version, i.id, i.seguimiento_id, i.tipo, i.severidad, {} AS fecha, i.direccion \
+         FROM seguimiento_incidencias i \
+         LEFT JOIN estados_incidencia e ON e.origen = 'seguimiento' AND e.incidencia_id = i.id \
+         WHERE e.anulada IS NOT TRUE AND i.seguimiento_id = ANY(",
+        super::version::incidencia("seguimiento", "i"),
         instante("i.fecha"),
     ));
     sql.push_bind(seguimientos.to_vec());

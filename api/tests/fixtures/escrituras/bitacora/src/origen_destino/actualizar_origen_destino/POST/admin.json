@@ -1,0 +1,130 @@
+{
+  "endpoint": "POST bitacora:src/origen_destino/actualizar_origen_destino.php",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/origen_destino/actualizar_origen_destino.php",
+    "consulta": {},
+    "cuerpo": {
+      "folio": "LB-0202",
+      "unidad": "LB-201",
+      "fechaProgramada": "2026-12-11",
+      "origen": "Patio León",
+      "lugarCarga": "Silao",
+      "destino": "Celaya"
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Origen, carga y destino actualizados correctamente.",
+      "id": 4
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["despacho_origen_destino"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/origen_destino/actualizar_origen_destino.php": "95cf79bbc976c1d32e34228ac09032febc5d480b5387c0830874ae24f01e16af",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  },
+  "antes": {
+    "despacho_origen_destino": [
+      {
+        "id": 1,
+        "folio": "TN-0102",
+        "unidad": "TN-102",
+        "fecha_programada": "2026-12-11",
+        "origen": "Patio Querétaro",
+        "lugar_carga": "Almacén El Marqués",
+        "destino": "Bodega Celaya",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "folio": "LB-0201",
+        "unidad": "LB-201",
+        "fecha_programada": "2026-12-09",
+        "origen": "Patio León",
+        "lugar_carga": null,
+        "destino": "Almacén Aguascalientes",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "folio": "ZZ-0001",
+        "unidad": "ZZ-001",
+        "fecha_programada": "2026-12-10",
+        "origen": "Patio Querétaro",
+        "lugar_carga": "Patio Querétaro",
+        "destino": "Bodega Celaya",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      }
+    ]
+  },
+  "despues": {
+    "despacho_origen_destino": [
+      {
+        "id": 1,
+        "folio": "TN-0102",
+        "unidad": "TN-102",
+        "fecha_programada": "2026-12-11",
+        "origen": "Patio Querétaro",
+        "lugar_carga": "Almacén El Marqués",
+        "destino": "Bodega Celaya",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 2,
+        "folio": "LB-0201",
+        "unidad": "LB-201",
+        "fecha_programada": "2026-12-09",
+        "origen": "Patio León",
+        "lugar_carga": null,
+        "destino": "Almacén Aguascalientes",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 3,
+        "folio": "ZZ-0001",
+        "unidad": "ZZ-001",
+        "fecha_programada": "2026-12-10",
+        "origen": "Patio Querétaro",
+        "lugar_carga": "Patio Querétaro",
+        "destino": "Bodega Celaya",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "folio": "LB-0202",
+        "unidad": "LB-201",
+        "fecha_programada": "2026-12-11",
+        "origen": "Patio León",
+        "lugar_carga": "Silao",
+        "destino": "Celaya",
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      }
+    ]
+  }
+}

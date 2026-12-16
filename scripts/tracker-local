@@ -3,8 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if (($#)); then
-  printf 'Uso: bash scripts/tracker-local\n' >&2
+modo=development
+puerto_web=5174
+puerto_api=8181
+if (($# == 1)) && [[ $1 == --monitoreo ]]; then
+  modo=monitoreo
+  puerto_web=5175
+  puerto_api=8182
+elif (($#)); then
+  printf 'Uso: bash scripts/tracker-local [--monitoreo]\n' >&2
   exit 2
 fi
 
@@ -14,9 +21,9 @@ for comando in docker cargo node pnpm curl; do
 done
 
 # No iniciar servicios si otra aplicación ya ocupa uno de los dos puertos.
-node --input-type=module <<'JS'
+node --input-type=module - "$puerto_web" "$puerto_api" <<'JS'
 import { createServer } from "node:net";
-for (const port of [5174, 8181]) {
+for (const port of process.argv.slice(2).map(Number)) {
   const servidor = createServer();
   servidor.on("error", () => {
     console.error(`No se pudo reservar 127.0.0.1:${port}. Comprueba si Tracker ya está abierto.`);
@@ -30,8 +37,16 @@ if [[ ! -x web/node_modules/.bin/vite ]]; then
   pnpm install --frozen-lockfile
 fi
 proyecto="tracker-local-$(node -p "require('node:crypto').randomBytes(10).toString('hex')")"
+# En el ensayo de escritura usar únicamente el socket local y fijarlo
+# para todo el ciclo, incluida la retirada del proyecto desechable.
+destino=()
+if [[ $modo == monitoreo ]]; then
+  socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+  [[ $socket == unix:///* ]] || { echo "Monitoreo requiere Docker local." >&2; exit 1; }
+  destino=(--host "$socket")
+fi
 compose() {
-  docker compose --env-file /dev/null -p "$proyecto" -f compose.dev.yml -f compose.local.yml "$@"
+  docker "${destino[@]}" compose --env-file /dev/null -p "$proyecto" -f compose.dev.yml -f compose.local.yml "$@"
 }
 limpiar() {
   trap - EXIT INT TERM HUP
@@ -53,6 +68,25 @@ compose up -d --wait --wait-timeout 180 db legacy-db
 pg=$(compose port db 5432)
 maria=$(compose port legacy-db 3306)
 [[ $pg =~ ^127\.0\.0\.1:[0-9]+$ && $maria =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 1
+psql_local() {
+  compose exec -T db psql -Xq -v ON_ERROR_STOP=1 -U tracker -d tracker_local
+}
+# R1–R3. Rechazar una base reutilizada antes de cargar el escenario.
+if [[ $modo == monitoreo ]]; then
+  psql_local <<'SQL'
+DO $$
+BEGIN
+    IF current_database() <> 'tracker_local' OR current_user <> 'tracker'
+       OR (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM false
+       OR EXISTS (SELECT FROM importador_corridas)
+       OR EXISTS (SELECT FROM viajes)
+       OR EXISTS (SELECT FROM bitacora_eventos) THEN
+        RAISE EXCEPTION 'Monitoreo necesita una base local nueva y en modo lectura';
+    END IF;
+END
+$$;
+SQL
+fi
 {
   echo "SET time_zone = '-06:00';"
   cat api/tests/fixtures/importador/planificador.sql
@@ -74,17 +108,40 @@ clave=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
   echo
   cat db/produccion/rol-api.sql
   printf "\nALTER ROLE tracker_api PASSWORD '%s';\n" "$clave"
-} | compose exec -T db psql -Xq -v ON_ERROR_STOP=1 -U tracker -d tracker_local
+} | psql_local
 
-origen=http://127.0.0.1:5174
+# El dueño local enciende la fase tras comprobar la importación + perfiles.
+# El servidor conserva su rol restringido y valida cada escritura.
+if [[ $modo == monitoreo ]]; then
+  psql_local <<'SQL'
+DO $$
+BEGIN
+    IF current_database() <> 'tracker_local' OR current_user <> 'tracker'
+       OR (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM false
+       OR NOT EXISTS (SELECT FROM importador_corridas WHERE modo = 'completo' AND codigo_salida = 0)
+       OR NOT EXISTS (SELECT FROM vinculos_clerk WHERE usuario_id = 2 AND clerk_user_id = 'user_escenario2')
+       OR NOT EXISTS (SELECT FROM vinculos_clerk WHERE usuario_id = 4 AND clerk_user_id = 'user_escenario4') THEN
+        RAISE EXCEPTION 'Falta el escenario importado de monitoreo local';
+    END IF;
+    PERFORM tracker_cambiar_fase(true, 'tracker-local --monitoreo');
+    IF (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'No se activó la escritura de monitoreo local';
+    END IF;
+END
+$$;
+SQL
+  psql_local < db/dev/monitoreo-local.sql
+  echo "Monitoreo local con escritura habilitada solo para datos sintéticos."
+fi
+origen="http://127.0.0.1:$puerto_web"
 env -i PATH="$PATH" DATABASE_URL="postgres://tracker_api:$clave@$pg/tracker_local" \
-  CLERK_ISSUER="$origen" CLERK_AUTHORIZED_PARTIES="$origen" API_ADDR=127.0.0.1:8181 \
+  CLERK_ISSUER="$origen" CLERK_AUTHORIZED_PARTIES="$origen" API_ADDR="127.0.0.1:$puerto_api" \
   "$binario" &
 api_pid=$!
 (
   cd web
   exec env -i PATH="$PATH" HOME="$HOME" VITE_CLERK_PUBLISHABLE_KEY=pk_test_local \
-    node node_modules/vite/bin/vite.js --config local/vite.config.ts
+    node node_modules/vite/bin/vite.js --config local/vite.config.ts --mode "$modo"
 ) &
 web_pid=$!
 

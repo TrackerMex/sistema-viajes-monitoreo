@@ -2,20 +2,20 @@
 // R33): MarcoApp con los destinos del grupo y el menú de la cuenta, con el
 // nombre del usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble
 // factor) y «Cerrar sesión».
+import { useQuery } from "@tanstack/react-query";
 import { useContext, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
-import { DESTINOS_DE_CLIENTE, DESTINOS_DE_MONITOREO } from "../navegacion";
+import { DESTINOS_DE_CLIENTE, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
 import type { Grupo } from "./guardas";
 
-const DESTINOS = { monitoreo: DESTINOS_DE_MONITOREO, cliente: DESTINOS_DE_CLIENTE };
-
 interface PropsDeMarco {
   grupo: Grupo;
+  administrador?: boolean;
   nombre: string;
   auth: EstadoDeAuth;
   children: ReactNode;
@@ -28,10 +28,26 @@ export function MarcoDeUsuario(props: PropsDeMarco) {
   return <MarcoDeSesion {...props} />;
 }
 
-function MarcoDeSesion({ grupo, nombre, auth, children }: PropsDeMarco) {
+function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDeMarco) {
   const fase = useFase(auth.api);
   const ahora = useAhora();
-  if (useRevisandoSesion()) return <CargandoSesion />;
+  const revisando = useRevisandoSesion();
+  // La cola de viaje da el total de activas incluso al pedir solo una fila.
+  // Una escritura invalida la misma familia de consultas que usa la pantalla.
+  const contador = useQuery({
+    queryKey: ["incidencias", "contador", auth.idSesion],
+    enabled: grupo === "monitoreo" && !revisando,
+    retry: false,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data } = await auth.api.GET("/api/v2/incidencias", {
+        params: { query: { origen: "viaje", limite: 1 } },
+        signal,
+      });
+      return data?.activas ?? null;
+    },
+  });
+  if (revisando) return <CargandoSesion />;
   const aviso = fase.escrituraNativa ? undefined : (
     <EstadoDatos
       estado={fase.estado}
@@ -44,7 +60,14 @@ function MarcoDeSesion({ grupo, nombre, auth, children }: PropsDeMarco) {
   return (
     <MarcoApp
       usuario={{ nombre }}
-      destinos={DESTINOS[grupo]}
+      destinos={
+        grupo === "monitoreo"
+          ? destinosDeMonitoreo(
+              administrador === true,
+              contador.isSuccess ? (contador.data ?? undefined) : undefined,
+            )
+          : DESTINOS_DE_CLIENTE
+      }
       alAbrirMiCuenta={() => auth.abrirMiCuenta()}
       alCerrarSesion={() => void auth.cerrarSesion()}
       aviso={aviso}

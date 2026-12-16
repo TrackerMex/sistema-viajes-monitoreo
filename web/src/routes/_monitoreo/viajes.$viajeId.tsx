@@ -2,8 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { ErrorDeApi } from "../../lib/auth/api";
-import { Aviso } from "../../lib/ui/Aviso";
+import { useFase } from "../../lib/api/fase";
+import { useGuardarMonitoreo } from "../../lib/api/guardarMonitoreo";
+import { tramoEnCurso } from "../../lib/dominio/viajes";
+import { AccionesEstadoViaje } from "../../lib/ui/AccionesEstadoViaje";
+import { CapturaSeguimiento } from "../../lib/ui/CapturaSeguimiento";
 import { BitacoraViaje } from "../../lib/ui/BitacoraViaje";
+import { EnviarPapelera } from "../../lib/ui/EnviarPapelera";
+import { RegistrarIncidencia } from "../../lib/ui/RegistrarIncidencia";
+import { Aviso } from "../../lib/ui/Aviso";
+import { IncidenciasDeViaje } from "../../lib/ui/IncidenciasDeViaje";
 import { Boton } from "../../lib/ui/Boton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
@@ -53,6 +61,8 @@ function Consulta({ id }: { id: number }) {
   const { tramo } = Route.useSearch();
   const navegar = Route.useNavigate();
   const ahora = useAhora();
+  const fase = useFase(api);
+  const [pagina, paginar] = useState(1);
   // El aviso y su botón permanecen montados durante un reintento.
   const [reintentando, marcarReintento] = useState(false);
   const {
@@ -61,17 +71,21 @@ function Consulta({ id }: { id: number }) {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ["viaje", id],
+    queryKey: pagina === 1 ? ["viaje", id] : ["viaje", id, pagina],
+    refetchOnWindowFocus: false,
     retry: false,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET("/api/v2/viajes/{id}", {
-        params: { path: { id: String(id) } },
+        params: { path: { id: String(id) }, query: pagina > 1 ? { pagina_eventos: pagina } : {} },
         signal,
       });
       if (!data?.viaje || data.viaje.id !== id) throw new Error("Respuesta de viaje incompleta.");
       return data.viaje;
     },
   });
+  const tramos = viaje?.tramos ?? [];
+  const elegido = tramos.find((t) => t.tramo_numero === tramo) ?? tramoEnCurso(tramos);
+  const cambios = useGuardarMonitoreo(api, id, viaje?.version, elegido?.id);
   if (error instanceof ErrorDeApi) {
     if (error.estado === 404) return <NoEncontrado />;
     if (error.estado === 401 || error.estado === 403)
@@ -117,15 +131,49 @@ function Consulta({ id }: { id: number }) {
         />
       </div>
     );
-  const tramos = viaje.tramos ?? [];
+  const abierto =
+    elegido &&
+    !["cancelado", "completado"].includes(elegido.estado) &&
+    !["cancelado", "completado"].includes(viaje.estado);
+  const deshabilitado =
+    fase.soloLectura || !viaje.version || cambios.conflicto || !!cambios.reintentar;
+  const aviso = cambios.error ? (
+    <Aviso
+      tono="error"
+      acciones={
+        cambios.conflicto ? (
+          <Boton onClick={cambios.actualizar}>Actualizar</Boton>
+        ) : cambios.reintentar && !fase.soloLectura ? (
+          <Boton cargando={cambios.guardando} onClick={() => void cambios.reintentar?.()}>
+            Reintentar
+          </Boton>
+        ) : null
+      }
+    >
+      {cambios.error}
+    </Aviso>
+  ) : null;
+  const acciones = { deshabilitado, guardando: cambios.guardando, enviar: cambios.guardar };
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <EncabezadoPagina
         titulo={"Viaje " + viaje.folio}
         miga={"VIAJES / " + viaje.cliente_nombre}
         volver={{ a: "/viajes", etiqueta: "Volver a Viajes" }}
-        herramientas={null}
+        herramientas={
+          elegido && abierto && viaje.version ? (
+            <RegistrarIncidencia
+              key={elegido.id}
+              api={api}
+              viaje={viaje}
+              tramo={elegido}
+              version={viaje.version}
+            />
+          ) : null
+        }
       />
+      {aviso}
+      {cambios.exito && <Aviso tono="exito">{cambios.exito}</Aviso>}
       <Distribucion
         principal={
           <>
@@ -138,9 +186,52 @@ function Consulta({ id }: { id: number }) {
                 void navegar({ search: { tramo: numero }, resetScroll: false })
               }
             />
+            {elegido && viaje.version && (
+              <section
+                key={elegido.id}
+                className="flex min-w-0 flex-col gap-4"
+                aria-label="Monitoreo del tramo"
+                aria-busy={cambios.guardando}
+              >
+                {abierto && (
+                  <CapturaSeguimiento tramo={elegido} folio={viaje.folio} {...acciones} />
+                )}
+                <AccionesEstadoViaje viaje={viaje} tramo={elegido} aviso={aviso} {...acciones} />
+                <EnviarPapelera
+                  api={api}
+                  viaje={viaje}
+                  tramo={elegido}
+                  version={viaje.version}
+                  alEliminar={() => void navegar({ to: "/viajes" })}
+                />
+              </section>
+            )}
           </>
         }
-        lateral={<BitacoraViaje tramos={tramos} ocultarMonitorista={false} />}
+        lateral={
+          <div className="flex flex-col gap-5">
+            {viaje.eventos && (
+              <BitacoraViaje
+                folio={viaje.folio}
+                eventos={viaje.eventos}
+                aviso={aviso}
+                deshabilitado={deshabilitado}
+                guardando={cambios.guardando}
+                alGuardar={async (texto) => {
+                  const ok = await cambios.guardar("notas", { texto });
+                  if (ok) paginar(1);
+                  return ok;
+                }}
+                alPaginar={paginar}
+              />
+            )}
+            <IncidenciasDeViaje
+              tramos={tramos}
+              titulo={viaje.eventos ? "Incidencias del viaje" : "Bitácora del viaje"}
+              ocultarMonitorista={false}
+            />
+          </div>
+        }
       />
     </div>
   );

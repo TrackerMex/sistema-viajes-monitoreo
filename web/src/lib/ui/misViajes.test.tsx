@@ -407,7 +407,12 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
   expect(document.body.textContent).not.toContain(primero.folio);
   expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([
+    YO,
+    lista(),
+    "/api/v2/incidencias?origen=viaje&limite=1",
+    YO,
+  ]);
   await act(() => router.navigate({ to: "/viajes" }));
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
   expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);

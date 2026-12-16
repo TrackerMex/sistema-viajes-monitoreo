@@ -41,6 +41,7 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "/api/v2/despachos",
         "/api/v2/seguimiento",
         "/api/v2/origen-destino",
+        "/api/v2/incidencias",
         "/api/v2/openapi.json",
     ] {
         let operacion = &rutas[ruta]["get"];
@@ -121,8 +122,8 @@ fn r26_e3_campos_de_incidencia_omitidos_para_clientes_y_nulos_para_monitoreo() {
     let esquemas = &contrato["components"]["schemas"];
     let incidencia = &esquemas["Incidencia"];
     let requeridos = incidencia["required"].as_array().unwrap();
-    assert_eq!(requeridos.len(), 3);
-    for campo in ["tipo", "severidad", "fecha"] {
+    assert_eq!(requeridos.len(), 4);
+    for campo in ["tipo", "severidad", "fecha", "estado"] {
         assert!(requeridos.contains(&json!(campo)));
     }
     let campos = &incidencia["properties"];
@@ -142,5 +143,48 @@ fn r26_e3_campos_de_incidencia_omitidos_para_clientes_y_nulos_para_monitoreo() {
             incidencia["properties"]["direccion"]["type"],
             json!(["string", "null"])
         );
+    }
+}
+#[test]
+fn r44_monitoreo_publica_cada_mutacion_con_cabeceras_cuerpo_y_errores() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    for (ruta, metodo) in [
+        ("despachos/{id}/solicitudes-edicion", "post"),
+        ("incidencias/{origen}/{incidencia_id}/anulaciones", "post"),
+        ("incidencias/{origen}/{incidencia_id}/estado", "put"),
+        ("papelera/{operacion}/restauraciones", "post"),
+        ("solicitudes-edicion/{id}/aplicaciones", "post"),
+        ("solicitudes-edicion/{id}/estado", "put"),
+        ("viajes/{id}/estado", "put"),
+        ("viajes/{id}/notas", "post"),
+        ("viajes/{id}/papelera", "post"),
+        ("viajes/{id}/reaperturas", "post"),
+        ("viajes/{id}/tramos/{tramo_id}/estado", "put"),
+        ("viajes/{id}/tramos/{tramo_id}/gps", "put"),
+        ("viajes/{id}/tramos/{tramo_id}/incidencias", "post"),
+        ("viajes/{id}/tramos/{tramo_id}/papelera", "post"),
+        ("viajes/{id}/tramos/{tramo_id}/seguimiento", "patch"),
+    ] {
+        let path = format!("/api/v2/{ruta}");
+        let op = &contrato["paths"][&path][metodo];
+        assert!(
+            op["requestBody"]["content"]["application/json"]["schema"].is_object(),
+            "{path}"
+        );
+        for nombre in ["Idempotency-Key", "If-Match"] {
+            assert!(
+                op["parameters"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p["name"] == nombre && p["in"] == "header" && p["required"] == true),
+                "{path} {nombre}"
+            );
+        }
+        for code in [
+            "400", "401", "403", "404", "409", "413", "415", "500", "503",
+        ] {
+            assert!(op["responses"][code].is_object(), "{path} {code}");
+        }
     }
 }

@@ -71,8 +71,136 @@ const EXCEPCIONES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Las 26 tablas de R16.
+/// Tablas nativas con RLS de las escrituras de monitoreo.
+const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
+    "bitacora_eventos",
+    "recibos_escritura",
+    "cierres_de_tramo",
+    "estados_incidencia",
+    "papelera_operaciones",
+];
+
+/// Tablas con `INSERT` a nivel de tabla para `tracker_app` (sin restricciones por columna).
+const TABLAS_CON_INSERT_COMPLETO: &[&str] = &["recibos_escritura", "cierres_de_tramo"];
+
+/// Tablas con `INSERT` acotado por columnas para `tracker_app`.
+const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
+    (
+        "bitacora_eventos",
+        &[
+            "operacion_id",
+            "actor_id",
+            "actor_nombre",
+            "accion",
+            "entidad",
+            "entidad_id",
+            "cliente_id",
+            "viaje_id",
+            "folio",
+            "tramo_numero",
+            "antes",
+            "despues",
+            "motivo",
+        ],
+    ),
+    (
+        "papelera_operaciones",
+        &[
+            "operacion_id",
+            "viaje_id",
+            "incluye_viaje",
+            "estado_viaje",
+            "tramos",
+            "estados_tramo",
+            "despachos",
+            "actor_id",
+            "eliminado_at",
+            "motivo",
+            "huella",
+        ],
+    ),
+    (
+        "estados_incidencia",
+        &["origen", "incidencia_id", "importada"],
+    ),
+    (
+        "viaje_incidencias",
+        &[
+            "viaje_id",
+            "tramo_id",
+            "tipo",
+            "severidad",
+            "fecha",
+            "direccion",
+            "notas",
+            "creado_por",
+        ],
+    ),
+    (
+        "viaje_reaperturas",
+        &[
+            "viaje_id",
+            "usuario_id",
+            "estado_previo",
+            "motivo",
+            "tramo_ids",
+        ],
+    ),
+];
+
+/// Tablas con `UPDATE` acotado por columnas para `tracker_app` de monitoreo.
+const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
+    (
+        "viajes",
+        &[
+            "estado",
+            "eliminado_at",
+            "eliminado_por_usuario_id",
+            "eliminado_motivo",
+        ],
+    ),
+    (
+        "despachos",
+        &[
+            "eliminado_at",
+            "eliminado_por_usuario_id",
+            "eliminado_motivo",
+        ],
+    ),
+    ("papelera_operaciones", &["restaurada_at"]),
+    ("estados_incidencia", &["estado", "version", "anulada"]),
+    (
+        "viaje_tramos",
+        &[
+            "salida_patio_real",
+            "cita_carga_real",
+            "salida_carga_real",
+            "descarga_real",
+            "vacio_real",
+            "regreso_origen_real",
+            "gps_estado",
+            "gps_timestamp",
+            "operador_monitoreo",
+            "estado",
+            "eliminado_at",
+            "eliminado_por_usuario_id",
+            "eliminado_motivo",
+        ],
+    ),
+    ("tramos_catalogo", &["veces_usada", "ultima_vez_usada"]),
+];
+
+/// Las 26 tablas de R16 más las tablas nativas de escritura de monitoreo.
 fn tablas_con_rls() -> BTreeSet<&'static str> {
+    tablas_importadas()
+        .into_iter()
+        .chain(TABLAS_NATIVAS_CON_RLS.iter().copied())
+        .collect()
+}
+
+/// Las filas de ambos clientes del escenario importado cubren las 26 tablas originales.
+/// Las tablas nuevas tienen pruebas independientes con datos nativos.
+fn tablas_importadas() -> BTreeSet<&'static str> {
     TABLAS_CON_CLIENTE
         .iter()
         .map(|(tabla, _)| *tabla)
@@ -207,19 +335,50 @@ async fn r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias(poo
             }
             continue;
         }
-        let esperado: BTreeSet<String> = if legibles.contains(tabla.as_str()) {
+        let esperado: BTreeSet<String> = if TABLAS_CON_INSERT_COMPLETO.contains(&tabla.as_str()) {
+            BTreeSet::from(["SELECT".to_owned(), "INSERT".to_owned()])
+        } else if legibles.contains(tabla.as_str()) {
             BTreeSet::from(["SELECT".to_owned()])
         } else {
             BTreeSet::new()
         };
         assert_eq!(tiene, esperado, "privilegios de tracker_app en {tabla}");
-        for privilegio in ["INSERT", "UPDATE", "REFERENCES"] {
-            let con = columnas_con(&pool, &tabla, privilegio).await;
-            assert!(
-                con.is_empty(),
-                "{tabla}: {privilegio} por columnas en {con:?}"
+
+        let insert_esperado: Option<BTreeSet<String>> = COLUMNAS_INSERT_PERMITIDAS
+            .iter()
+            .find(|(t, _)| *t == tabla.as_str())
+            .map(|(_, cols)| cols.iter().map(|c| (*c).to_owned()).collect());
+        if let Some(cols_esperadas) = insert_esperado {
+            assert_eq!(
+                columnas_con(&pool, &tabla, "INSERT").await,
+                cols_esperadas,
+                "{tabla}: columnas INSERT para tracker_app"
             );
+        } else if !TABLAS_CON_INSERT_COMPLETO.contains(&tabla.as_str()) {
+            let con = columnas_con(&pool, &tabla, "INSERT").await;
+            assert!(con.is_empty(), "{tabla}: INSERT por columnas en {con:?}");
         }
+
+        let update_esperado: Option<BTreeSet<String>> = COLUMNAS_UPDATE_PERMITIDAS
+            .iter()
+            .find(|(t, _)| *t == tabla.as_str())
+            .map(|(_, cols)| cols.iter().map(|c| (*c).to_owned()).collect());
+        if let Some(cols_esperadas) = update_esperado {
+            assert_eq!(
+                columnas_con(&pool, &tabla, "UPDATE").await,
+                cols_esperadas,
+                "{tabla}: columnas UPDATE para tracker_app"
+            );
+        } else {
+            let con = columnas_con(&pool, &tabla, "UPDATE").await;
+            assert!(con.is_empty(), "{tabla}: UPDATE por columnas en {con:?}");
+        }
+
+        let con_ref = columnas_con(&pool, &tabla, "REFERENCES").await;
+        assert!(
+            con_ref.is_empty(),
+            "{tabla}: REFERENCES por columnas en {con_ref:?}"
+        );
     }
 }
 
@@ -443,7 +602,7 @@ fn columna_de_usuario(tabla: &str) -> Option<&'static str> {
 /// Cada tabla de R16 tiene filas de A y de B.
 async fn assert_cobertura(pool: &PgPool) {
     let mut faltan = Vec::new();
-    for tabla in tablas_con_rls() {
+    for tabla in tablas_importadas() {
         let condicion = match de_los_clientes(tabla) {
             Some(condicion) => condicion,
             // De usuario: filas de un usuario de A y de uno de B.
@@ -529,6 +688,21 @@ async fn lo_esperado(
     } else {
         "ctid::text"
     };
+    // R26. La bandeja conjunta es de admin. El monitorista no puede leerla
+    // y un cliente solo conserva las suyas de clientes todavía asignados.
+    if tabla == "solicitudes_edicion_tramo" && usuario_id != 0 {
+        let mut ids: Vec<String> = sqlx::query_scalar(
+            "SELECT ctid::text FROM solicitudes_edicion_tramo
+             WHERE solicitado_por_usuario_id=$1 AND cliente_id=ANY($2)",
+        )
+        .bind(usuario_id)
+        .bind(clientes.unwrap_or_default())
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        ids.sort();
+        return ids;
+    }
     let (condicion, valor): (String, Vec<i64>) = match (clientes, de_los_clientes(tabla)) {
         (None, _) => ("true".to_owned(), Vec::new()),
         (Some(ids), Some(condicion)) => (condicion, ids.to_vec()),
@@ -612,6 +786,96 @@ async fn r16_las_26_tablas_tienen_rls_y_una_politica_de_lectura_para_tracker_app
             "{tabla}: políticas de lectura para tracker_app"
         );
     }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracker_app(
+    pool: PgPool,
+) {
+    let politicas_insert: &[(&str, i64)] = &[
+        ("bitacora_eventos", 4),
+        ("viaje_incidencias", 1),
+        ("estados_incidencia", 1),
+        ("papelera_operaciones", 1),
+        ("recibos_escritura", 1),
+        ("cierres_de_tramo", 1),
+        ("viaje_reaperturas", 1),
+    ];
+    for (tabla, esperadas) in politicas_insert {
+        let conteo: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \
+                AND 'tracker_app' = ANY (roles) AND cmd = 'INSERT'",
+        )
+        .bind(tabla)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            conteo, *esperadas,
+            "{tabla}: políticas INSERT para tracker_app"
+        );
+    }
+
+    for tabla in [
+        "viajes",
+        "viaje_tramos",
+        "tramos_catalogo",
+        "despachos",
+        "estados_incidencia",
+        "papelera_operaciones",
+    ] {
+        let conteo: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \
+                AND 'tracker_app' = ANY (roles) AND cmd = 'UPDATE'",
+        )
+        .bind(tabla)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(conteo, 1, "{tabla}: políticas UPDATE para tracker_app");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r16_un_rol_cliente_no_lee_ni_escribe_las_tablas_de_monitoreo(pool: PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO clientes (id, nombre, slug, updated_at) \
+         VALUES (1, 'Transportes del Norte', 'tn', '2026-01-01 00:00:00+00'); \
+         INSERT INTO usuarios (id, email, nombre, password_hash, role, activo, created_at, updated_at) \
+         VALUES (20, 'cliente@tn.example', 'Cliente TN', 'hash', 'editor', true, now(), now()); \
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (20, 1); \
+         INSERT INTO bitacora_eventos (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id, cliente_id, viaje_id, folio) \
+         VALUES ('00000000-0000-0000-0000-000000000001', 1, 'Admin', 'nota_agregada', 'viaje', 1, 1, 1, 'F-1'); \
+         INSERT INTO cierres_de_tramo (tramo_id, viaje_id) VALUES (1, 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    decidir(&pool, 20, "cliente_editor").await;
+    let cliente = usuario(20, Rol::ClienteEditor, &[1]);
+    let mut tx = transaccion_de_usuario(&pool, &cliente).await.unwrap();
+
+    let eventos: i64 = sqlx::query_scalar("SELECT count(*) FROM bitacora_eventos")
+        .fetch_one(tx.conexion())
+        .await
+        .unwrap();
+    let cierres: i64 = sqlx::query_scalar("SELECT count(*) FROM cierres_de_tramo")
+        .fetch_one(tx.conexion())
+        .await
+        .unwrap();
+    assert_eq!(eventos, 0, "cliente_editor no debe leer bitacora_eventos");
+    assert_eq!(cierres, 0, "cliente_editor no debe leer cierres_de_tramo");
+
+    let err_insert = sqlx::query(
+        "INSERT INTO bitacora_eventos (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id, cliente_id, viaje_id, folio) \
+         VALUES ('00000000-0000-0000-0000-000000000002', 20, 'Cliente TN', 'nota_agregada', 'viaje', 1, 1, 1, 'F-1')",
+    )
+    .execute(tx.conexion())
+    .await
+    .expect_err("cliente_editor no debe insertar en bitacora_eventos");
+    assert_eq!(codigo(&err_insert).as_deref(), Some("42501"));
+    tx.rollback().await.unwrap();
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -755,7 +1019,7 @@ async fn r17_una_consulta_sin_filtro_solo_devuelve_lo_que_el_usuario_puede_ver(p
         ),
     ];
     for (nombre, quien, clientes) in &casos {
-        for tabla in tablas_con_rls() {
+        for tabla in tablas_importadas() {
             let esperado = lo_esperado(&pool, tabla, *clientes, quien.id).await;
             let (filas, cuenta, ids) = lo_que_ve(&pool, quien, tabla).await;
             assert_eq!(ids, esperado, "{nombre} en {tabla}");

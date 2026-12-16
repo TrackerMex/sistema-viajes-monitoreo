@@ -12,8 +12,8 @@ const emitir = "/__local/token";
 const cabeceras = { host, origin: origen, "content-type": "application/json" };
 
 // Se instala el hook de Vite con un transporte en memoria, sin abrir puertos.
-function iniciar() {
-  const plugin = identidadLocal();
+function iniciar(puerto: 5174 | 5175 = 5174) {
+  const plugin = identidadLocal(puerto);
   assert.equal(plugin.apply, "serve");
   const instalar = plugin.configureServer;
   if (typeof instalar !== "function") throw new Error("Falta el middleware de identidad");
@@ -147,6 +147,8 @@ test("R30 rechaza cuerpos inválidos, perfiles inventados, campos extra y exceso
     "[]",
     "{}",
     '{"perfil":"admin"}',
+    '{"perfil":"administracion"}',
+    '{"perfil":"edicion"}',
     '{"perfil":["cliente"]}',
     '{"perfil":"cliente","sub":"user_escenario2"}',
     " ".repeat(8192) + '{"perfil":"cliente"}',
@@ -155,4 +157,73 @@ test("R30 rechaza cuerpos inválidos, perfiles inventados, campos extra y exceso
     assert.ok(r.estado === 400 || r.estado === 413);
     assert.ok(!r.texto.includes("token"));
   }
+});
+
+test("R1 R2 en monitoreo local el host y el emisor aíslan las sesiones de lectura", async () => {
+  const escribir = iniciar(5175);
+  const hostEscritura = "127.0.0.1:5175";
+  const origenEscritura = "http://" + hostEscritura;
+  const propias = { ...cabeceras, host: hostEscritura, origin: origenEscritura };
+  const cuerpo = JSON.stringify({ perfil: "monitoreo" });
+  assert.equal((await escribir(jwks, "GET", { host })).estado, 403);
+  assert.equal((await pedir(jwks, "GET", { host: hostEscritura })).estado, 403);
+  assert.equal(
+    (await escribir(emitir, "POST", { ...propias, origin: origen }, cuerpo)).estado,
+    403,
+  );
+  assert.equal(
+    (await pedir(emitir, "POST", { ...cabeceras, origin: origenEscritura }, cuerpo)).estado,
+    403,
+  );
+  const llaves = await escribir(jwks, "GET", { host: hostEscritura });
+  assert.equal(llaves.estado, 200);
+  const [publica] = JSON.parse(llaves.texto).keys;
+  const [otra] = JSON.parse((await pedir(jwks, "GET", { host })).texto).keys;
+  for (const [perfil, usuario] of [
+    ["monitoreo", "user_escenario2"],
+    ["cliente", "user_escenario4"],
+    ["administracion", "user_escenario1"],
+    ["edicion", "user_escenario5"],
+  ]) {
+    const respuesta = await escribir(emitir, "POST", propias, JSON.stringify({ perfil }));
+    assert.equal(respuesta.estado, 200);
+    const { token } = JSON.parse(respuesta.texto);
+    const [cabecera, datos, firma] = token.split(".");
+    const jwt = JSON.parse(Buffer.from(datos, "base64url").toString());
+    assert.equal(jwt.sub, usuario);
+    assert.equal(jwt.iss, origenEscritura);
+    assert.equal(jwt.azp, origenEscritura);
+    assert.deepEqual(jwt.fva, [3, 3]);
+    assert.equal("rol" in jwt || "clientes" in jwt, false);
+    const verificar = (key: JsonWebKey) =>
+      verify(
+        "RSA-SHA256",
+        Buffer.from(cabecera + "." + datos),
+        createPublicKey({ format: "jwk", key }),
+        Buffer.from(firma, "base64url"),
+      );
+    assert.ok(verificar(publica));
+    assert.ok(!verificar(otra));
+  }
+  assert.equal((await escribir(emitir, "POST", propias, '{"perfil":"admin"}')).estado, 400);
+});
+
+test("R1 R2 Vite local separa los puertos, el proxy y la caché de cada modo", async () => {
+  const { default: configurar } = await import("./vite.config.ts");
+  if (typeof configurar !== "function") throw new Error("Falta la configuración local de Vite");
+  const lectura = await configurar({ command: "serve", mode: "development" });
+  const escritura = await configurar({ command: "serve", mode: "monitoreo" });
+  for (const [config, puerto, api] of [
+    [lectura, 5174, 8181],
+    [escritura, 5175, 8182],
+  ] as const) {
+    assert.equal(config.server?.host, "127.0.0.1");
+    assert.equal(config.server?.port, puerto);
+    assert.equal(config.server?.strictPort, true);
+    assert.equal(config.server?.cors, false);
+    assert.equal(config.envDir, false);
+    assert.equal(config.server?.proxy?.["/api/v2"], "http://127.0.0.1:" + api);
+  }
+  assert.notEqual(lectura.cacheDir, escritura.cacheDir);
+  assert.throws(() => configurar({ command: "build", mode: "monitoreo" }), /no genera artefactos/);
 });

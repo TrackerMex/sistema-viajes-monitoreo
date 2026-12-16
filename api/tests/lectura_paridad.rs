@@ -575,7 +575,7 @@ fn usuario(nombre: &Value) -> Option<i64> {
 fn comprobar_campos_de_cliente(valor: &Value, contexto: &str) {
     match valor {
         Value::Object(objeto) => {
-            for privado in ["operador_monitoreo", "observaciones"] {
+            for privado in ["operador_monitoreo", "observaciones", "eventos", "version"] {
                 assert!(
                     !objeto.contains_key(privado),
                     "{contexto}: incluye {privado}"
@@ -587,7 +587,7 @@ fn comprobar_campos_de_cliente(valor: &Value, contexto: &str) {
                         i.as_object().unwrap().keys().map(String::as_str).collect();
                     assert_eq!(
                         campos,
-                        BTreeSet::from(["fecha", "severidad", "tipo"]),
+                        BTreeSet::from(["fecha", "severidad", "tipo", "estado"]),
                         "{contexto}"
                     );
                 }
@@ -599,6 +599,40 @@ fn comprobar_campos_de_cliente(valor: &Value, contexto: &str) {
         Value::Array(filas) => {
             for fila in filas {
                 comprobar_campos_de_cliente(fila, contexto);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// R17 añade al dato importado la procedencia, versión y estado. Comprobar
+/// cada valor añadido antes de comparar el contenido original con PHP.
+fn validar_extensiones_de_incidencia(valor: &mut Value, monitoreo: bool) {
+    match valor {
+        Value::Object(campos) => {
+            let seguimiento =
+                campos.contains_key("fecha_programada") && campos.contains_key("unidad");
+            if let Some(Value::Array(incidencias)) = campos.get_mut("incidencias") {
+                for i in incidencias {
+                    assert_eq!(quitar(i, "estado"), "abierta");
+                    if monitoreo {
+                        assert_eq!(quitar(i, "importada"), true);
+                        let version = quitar(i, "version");
+                        let s = version.as_str().unwrap();
+                        assert!(s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()));
+                        if seguimiento {
+                            assert!(quitar(i, "id").as_i64().is_some_and(|id| id > 0));
+                        }
+                    }
+                }
+            }
+            for hijo in campos.values_mut() {
+                validar_extensiones_de_incidencia(hijo, monitoreo);
+            }
+        }
+        Value::Array(filas) => {
+            for fila in filas {
+                validar_extensiones_de_incidencia(fila, monitoreo);
             }
         }
         _ => {}
@@ -691,7 +725,22 @@ async fn r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2(pool
             let token = actor.map(|u| api.token_de(u, u == ADMIN));
             let respuesta = api.pedir(Method::GET, &url, token.as_deref()).await;
             let contexto = format!("{id} / {nombre} → {url}");
-            let real = respuesta.json();
+            let mut real = respuesta.json();
+            // R25. Comprobar aparte la elegibilidad y versión del editor.
+            if id == DESPACHOS && actor == Some(EDITOR_BAJIO) && respuesta.estado.as_u16() == 200 {
+                for d in real["despachos"].as_array_mut().unwrap() {
+                    assert_eq!(quitar(d, "version").as_str().unwrap().len(), 64);
+                    let puede = quitar(d, "puede_solicitar_edicion").as_bool().unwrap();
+                    assert_eq!(quitar(d, "motivo_no_disponible").is_null(), puede);
+                    assert_ne!(
+                        quitar(d, "campos_solicitables")
+                            .as_array()
+                            .unwrap()
+                            .is_empty(),
+                        puede
+                    );
+                }
+            }
             if correo.is_some() {
                 comprobar_campos_de_cliente(&real, &contexto);
             }
@@ -702,6 +751,21 @@ async fn r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2(pool
                 "{contexto}: {}",
                 respuesta.texto
             );
+            // La 13 añade control de concurrencia y bitácora de monitoreo
+            // sobre el detalle del Planificador. Comprobar exactamente esas
+            // dos extensiones antes de comparar el resto con la fotografía.
+            if id == OBTENER && actor == Some(ADMIN) && estado == 200 {
+                let version = quitar(&mut real["viaje"], "version");
+                let hex = version.as_str().unwrap();
+                assert_eq!(hex.len(), 64, "{contexto}");
+                assert!(hex.bytes().all(|b| b.is_ascii_hexdigit()), "{contexto}");
+                assert_eq!(
+                    quitar(&mut real["viaje"], "eventos"),
+                    json!({"pagina": 1, "limite": 50, "total": 0, "eventos": []}),
+                    "{contexto}"
+                );
+            }
+            validar_extensiones_de_incidencia(&mut real, actor == Some(ADMIN));
             if let Some(falla) = diferencia(&contexto, &real, &cuerpo) {
                 fallas.push(falla);
             }
@@ -721,12 +785,13 @@ async fn r15_r22_r23_kpis_del_dia_desde_las_fotografias_sin_filtrar_por_cliente(
     escenario(&pool).await;
     let api = Api::nueva(pool).await;
     // Equivalente de vista=kpis sin cliente_ids. El PHP respondía vacío.
-    let amplio = api
+    let mut amplio = api
         .ok(
             "/api/v2/viajes?incluir_cancelados=true&desde=2026-12-04&hasta=2026-12-18&limite=500",
             ADMIN,
         )
         .await;
+    validar_extensiones_de_incidencia(&mut amplio, true);
     let foto_kpis = foto(VIAJES, "admin-kpis");
     assert_eq!(
         amplio,

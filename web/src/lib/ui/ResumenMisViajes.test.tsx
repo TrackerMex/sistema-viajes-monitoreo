@@ -2,7 +2,7 @@
 // pantalla-mis-viajes, R8 y R11: ResumenMisViajes (tarjeta del viaje
 // seleccionado, sin tracto ni mapa, con LineaAvance y slot de acciones) y
 // AvisoIncidenciasCliente (resumen de solo lectura para el cliente: tipo,
-// severidad y fecha; sin dirección, notas, GEO, ids ni estado simulado).
+// severidad, fecha y estado, sin dirección, notas, GEO ni ids).
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -184,6 +184,7 @@ describe("R11: AvisoIncidenciasCliente", () => {
         id: 501,
         tramo_id: 1001,
         tipo: "Demora en carga",
+        estado: "abierta",
         severidad: "alta",
         fecha: "2026-12-16T09:52:00-06:00",
         direccion: "Planta Silao, andén 2",
@@ -212,8 +213,14 @@ describe("R11: AvisoIncidenciasCliente", () => {
     expect(screen.queryByText(/\b1001\b/)).toBeNull();
   });
 
-  it("R11: no simula un estado que el contrato aún no trae", () => {
-    render(<AvisoIncidenciasCliente tramo={tramoConIncidencia} />);
+  it("R11: no simula un estado si llega una respuesta anterior al cambio de contrato", () => {
+    const incidencias = tramoConIncidencia.incidencias.map(({ tipo, severidad, fecha }) => ({
+      tipo,
+      severidad,
+      fecha,
+    }));
+    // @ts-expect-error: una respuesta antigua carece del estado obligatorio de R9.
+    render(<AvisoIncidenciasCliente tramo={{ ...tramoConIncidencia, incidencias }} />);
 
     expect(screen.queryByText(/abierta|en seguimiento|resuelta/i)).toBeNull();
   });
@@ -222,14 +229,18 @@ describe("R11: AvisoIncidenciasCliente", () => {
     ["abierta", "Abierta"],
     ["en_seguimiento", "En seguimiento"],
     ["resuelta", "Resuelta"],
-  ])("R11: si llega el estado %s lo presenta en español", (estado, etiqueta) => {
+  ] as const)("R11: si llega el estado %s lo presenta en español", (estado, etiqueta) => {
     const incidencias = tramoConIncidencia.incidencias.map((i) => ({ ...i, estado }));
     render(<AvisoIncidenciasCliente tramo={{ ...tramoConIncidencia, incidencias }} />);
     expect(screen.getByText(etiqueta)).toBeTruthy();
   });
 
   it("R11: no refleja estados ajenos al contrato en el portal", () => {
-    const incidencias = tramoConIncidencia.incidencias.map((i) => ({ ...i, estado: "GEO-02" }));
+    const incidencias = tramoConIncidencia.incidencias.map((i) => ({
+      ...i,
+      estado: "GEO-02" as const,
+    }));
+    // @ts-expect-error: simula una respuesta dañada con información interna en el estado.
     render(<AvisoIncidenciasCliente tramo={{ ...tramoConIncidencia, incidencias }} />);
     expect(screen.queryByText(/GEO-02/)).toBeNull();
   });

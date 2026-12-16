@@ -56,11 +56,19 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             .await
             .unwrap();
     let propio = |sql: &str| {
-        ["owner", "api", "app", "importador", "servicio", "ajeno"]
-            .into_iter()
-            .fold(sql.to_owned(), |texto, rol| {
-                texto.replace(&format!("tracker_{rol}"), &format!("{prefijo}{rol}"))
-            })
+        [
+            "owner",
+            "api",
+            "app",
+            "importador",
+            "servicio",
+            "ajeno",
+            "solicitudes",
+        ]
+        .into_iter()
+        .fold(sql.to_owned(), |texto, rol| {
+            texto.replace(&format!("tracker_{rol}"), &format!("{prefijo}{rol}"))
+        })
     };
     let arranque = propio(ARRANQUE);
     let api = propio(ROL_API);
@@ -94,7 +102,27 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         .await
         .unwrap();
 
+    // R25–R28. La cesión de funciones no debe dejar SET, herencia
+    // ni capacidad de crear objetos al dueño de las operaciones.
+    let permisos = propio("SELECT pg_has_role('tracker_owner','tracker_solicitudes','SET')
+            OR pg_has_role('tracker_owner','tracker_solicitudes','USAGE')
+            OR has_schema_privilege('tracker_solicitudes','public','CREATE')
+            OR (SELECT count(*) FROM pg_proc WHERE proowner='tracker_solicitudes'::regrole AND prosecdef)<>3");
+    assert!(
+        !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap()
+    );
     for (cambio, script) in [
+        (
+            "GRANT tracker_solicitudes TO tracker_owner WITH SET TRUE, INHERIT FALSE",
+            &arranque,
+        ),
+        (
+            "GRANT tracker_solicitudes TO tracker_owner WITH SET FALSE, INHERIT TRUE",
+            &arranque,
+        ),
         ("ALTER ROLE tracker_owner CREATEDB", &arranque),
         ("GRANT tracker_ajeno TO tracker_owner", &arranque),
         ("ALTER ROLE tracker_api CREATEDB", &api),

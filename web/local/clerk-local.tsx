@@ -1,6 +1,6 @@
 // Alias local de `@clerk/react` para desarrollo sin Clerk real
-// (migracion-convivencia-lectura, R30): sesión por pestaña con dos perfiles
-// fijos (monitorista o cliente), elegidos en la propia pantalla. Solo guarda
+// (migracion-convivencia-lectura, R30): sesión por pestaña con perfiles
+// sintéticos, elegidos en la propia pantalla. Solo guarda
 // el perfil elegido en `sessionStorage`; el token vive solo en memoria (máx.
 // 2 minutos) y se pide a `/__local/token` — nunca se registra ni se persiste.
 // Sin estilos globales: solo clases de tokens del producto.
@@ -8,7 +8,8 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../src/lib/ui/shadcn/dialog";
 
-export type PerfilLocal = "monitoreo" | "cliente";
+export type PerfilLocal = "monitoreo" | "cliente" | "administracion" | "edicion";
+const conEscritura = import.meta.env.MODE === "monitoreo";
 
 const CLAVE_PERFIL = "tracker-local-perfil";
 const VIGENCIA_TOKEN_MS = 2 * 60_000;
@@ -28,7 +29,11 @@ const Contexto = createContext<ContextoLocal | null>(null);
 function leerPerfil(): PerfilLocal | null {
   try {
     const guardado = window.sessionStorage.getItem(CLAVE_PERFIL);
-    return guardado === "monitoreo" || guardado === "cliente" ? guardado : null;
+    return guardado === "monitoreo" ||
+      guardado === "cliente" ||
+      (conEscritura && (guardado === "administracion" || guardado === "edicion"))
+      ? guardado
+      : null;
   } catch {
     return null;
   }
@@ -137,6 +142,16 @@ function SelectorDePerfil({ alElegir }: { alElegir: (perfil: PerfilLocal) => voi
         <button type="button" className={CLASE_BORDE} onClick={() => elegir("cliente")}>
           Entrar como cliente
         </button>
+        {conEscritura && (
+          <>
+            <button type="button" className={CLASE_BORDE} onClick={() => elegir("edicion")}>
+              Entrar como editor de cliente
+            </button>
+            <button type="button" className={CLASE_BORDE} onClick={() => elegir("administracion")}>
+              Entrar como administrador
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

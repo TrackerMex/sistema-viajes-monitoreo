@@ -302,6 +302,24 @@ export async function instalarApiSintetica(page: Page, escenario: Escenario = {}
       });
       return;
     }
+    if (ruta === "/api/v2/incidencias" && q.get("origen") === "viaje" && q.get("limite") === "1") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      const activas = dataset
+        .flatMap((viaje) => viaje.tramos ?? [])
+        .flatMap((tramo) => tramo.incidencias)
+        .filter((incidencia) => incidencia.estado !== "resuelta").length;
+      await responder(route, 200, {
+        incidencias: [],
+        total: activas,
+        activas,
+        pagina: 1,
+        limite: 1,
+      });
+      return;
+    }
     if (ruta === "/api/v2/kpis/hoy") {
       await responder(route, 200, {
         fecha: hoy,

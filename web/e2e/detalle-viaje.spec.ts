@@ -47,6 +47,7 @@ function viajeDeDetalle(conIncidencias = true): Viaje {
             id: 501,
             tramo_id: 2001,
             tipo: "Demora en caseta",
+            estado: "abierta",
             severidad: "baja",
             fecha: `${hoy}T06:20:00-06:00`,
             direccion: "Caseta León Sur",
@@ -85,6 +86,7 @@ function viajeDeDetalle(conIncidencias = true): Viaje {
             id: 502,
             tramo_id: 2002,
             tipo: "Retraso en tránsito",
+            estado: "abierta",
             severidad: "alta",
             fecha: `${hoy}T11:45:00-06:00`,
             direccion: "Carretera 45D km 32",
@@ -420,3 +422,106 @@ test("R17 R18: textos largos se parten sin truncar ni desbordar la página", asy
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(1);
 });
+
+test("Monitoreo R7 R8 R30 R31 R34 R38 R40 R42: nota con versión y tramo seleccionado", async ({
+  page,
+}) => {
+  const viaje = {
+    ...viajeDeDetalle(),
+    version: "a".repeat(64),
+    eventos: { pagina: 1, total: 0, limite: 50, eventos: [] },
+  };
+  await instalarDetalle(page, { viaje });
+  await page.route("**/api/v2/fase", (route) =>
+    route.fulfill({
+      json: { escritura_nativa: true, solo_lectura: false, ultimo_refresco: null, atrasado: false },
+    }),
+  );
+  let envios = 0;
+  await page.route("**/api/v2/viajes/123/notas", async (route) => {
+    envios++;
+    expect(route.request().headers()["if-match"]).toBe('"' + viaje.version + '"');
+    expect(route.request().headers()["idempotency-key"]).toMatch(/^[a-f0-9-]{36}$/);
+    expect(route.request().postDataJSON()).toEqual({ texto: "Entrega verificada" });
+    await route.fulfill({ status: 201, json: { id: 1, version: "b".repeat(64), efectos: [] } });
+  });
+  await page.goto("/viajes/123?tramo=2");
+  await expect(page.getByRole("button", { name: "Guardar seguimiento" })).toBeVisible({
+    timeout: 4000,
+  });
+  await expect(page.getByRole("button", { name: "Guardar GPS" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Registrar incidencia", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Añadir nota" }).first().click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("textbox").fill("Entrega verificada");
+  await modal.getByRole("button", { name: "Guardar nota" }).click();
+  await expect(modal).toBeHidden();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Nota guardada en la bitácora del viaje." }),
+  ).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Nota guardada" })).toHaveClass(
+    /bg-negro/,
+  );
+  expect(envios).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const accesibilidad = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(accesibilidad.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+});
+
+for (const cerrado of [false, true]) {
+  test(
+    "Monitoreo R29 R31 R36 R40 R42: teclado, foco y diálogos de viaje " +
+      (cerrado ? "cerrado" : "activo"),
+    async ({ page }, info) => {
+      const viaje = viajeDeDetalle();
+      viaje.version = "c".repeat(64);
+      if (cerrado) {
+        viaje.estado = "cancelado";
+        viaje.tramos![1]!.estado = "cancelado";
+      }
+      await instalarDetalle(page, { viaje });
+      await page.route("**/api/v2/fase", (route) =>
+        route.fulfill({
+          json: {
+            escritura_nativa: true,
+            solo_lectura: false,
+            ultimo_refresco: null,
+            atrasado: false,
+          },
+        }),
+      );
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/viajes/123?tramo=2");
+      const acciones = cerrado
+        ? ["Reabrir viaje"]
+        : ["Registrar incidencia", "Cambiar estado", "Enviar viaje a la papelera"];
+      for (const name of acciones) {
+        const control = page.getByRole("button", { name, exact: true });
+        await expect(control).toBeEnabled();
+        await control.focus();
+        await page.keyboard.press("Enter");
+        const dialogo = page.getByRole("dialog");
+        await expect(dialogo).toBeVisible();
+        await expect(dialogo).toContainText("TN-48123");
+        await expect
+          .poll(() => dialogo.evaluate((n) => n.contains(document.activeElement)))
+          .toBe(true);
+        await expect
+          .poll(() => dialogo.evaluate((n) => n.scrollWidth - n.clientWidth))
+          .toBeLessThanOrEqual(1);
+        const axe = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        expect(axe.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        await page.screenshot({ path: info.outputPath(name + ".png") });
+        await page.keyboard.press("Escape");
+        await expect(dialogo).toBeHidden();
+        await expect(control).toBeFocused();
+      }
+    },
+  );
+}

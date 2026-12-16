@@ -15,9 +15,13 @@ import { Route as MonitoreoRouteImport } from './routes/_monitoreo'
 import { Route as DobleFactorRouteImport } from './routes/doble-factor'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
+import { Route as ClienteMisSolicitudesRouteImport } from './routes/_cliente/mis-solicitudes'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
 import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despacho'
+import { Route as MonitoreoIncidenciasRouteImport } from './routes/_monitoreo/incidencias'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
+import { Route as MonitoreoPapeleraRouteImport } from './routes/_monitoreo/papelera'
+import { Route as MonitoreoSolicitudesEdicionRouteImport } from './routes/_monitoreo/solicitudes-edicion'
 import { Route as MonitoreoViajesIndexRouteImport } from './routes/_monitoreo/viajes.index'
 import { Route as MonitoreoViajesViajeIdRouteImport } from './routes/_monitoreo/viajes.$viajeId'
 
@@ -49,6 +53,11 @@ const SinAccesoRoute = SinAccesoRouteImport.update({
   path: '/sin-acceso',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClienteMisSolicitudesRoute = ClienteMisSolicitudesRouteImport.update({
+  id: '/mis-solicitudes',
+  path: '/mis-solicitudes',
+  getParentRoute: () => ClienteRoute,
+} as any)
 const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
   id: '/mis-viajes',
   path: '/mis-viajes',
@@ -59,11 +68,27 @@ const MonitoreoDespachoRoute = MonitoreoDespachoRouteImport.update({
   path: '/despacho',
   getParentRoute: () => MonitoreoRoute,
 } as any)
+const MonitoreoIncidenciasRoute = MonitoreoIncidenciasRouteImport.update({
+  id: '/incidencias',
+  path: '/incidencias',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoInicioRoute = MonitoreoInicioRouteImport.update({
   id: '/inicio',
   path: '/inicio',
   getParentRoute: () => MonitoreoRoute,
 } as any)
+const MonitoreoPapeleraRoute = MonitoreoPapeleraRouteImport.update({
+  id: '/papelera',
+  path: '/papelera',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
+const MonitoreoSolicitudesEdicionRoute =
+  MonitoreoSolicitudesEdicionRouteImport.update({
+    id: '/solicitudes-edicion',
+    path: '/solicitudes-edicion',
+    getParentRoute: () => MonitoreoRoute,
+  } as any)
 const MonitoreoViajesIndexRoute = MonitoreoViajesIndexRouteImport.update({
   id: '/viajes/',
   path: '/viajes/',
@@ -80,9 +105,13 @@ export interface FileRoutesByFullPath {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/despacho': typeof MonitoreoDespachoRoute
+  '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/papelera': typeof MonitoreoPapeleraRoute
+  '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/viajes/': typeof MonitoreoViajesIndexRoute
 }
@@ -91,9 +120,13 @@ export interface FileRoutesByTo {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/despacho': typeof MonitoreoDespachoRoute
+  '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/papelera': typeof MonitoreoPapeleraRoute
+  '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/viajes': typeof MonitoreoViajesIndexRoute
 }
@@ -105,9 +138,13 @@ export interface FileRoutesById {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/_cliente/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
   '/_monitoreo/despacho': typeof MonitoreoDespachoRoute
+  '/_monitoreo/incidencias': typeof MonitoreoIncidenciasRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
+  '/_monitoreo/papelera': typeof MonitoreoPapeleraRoute
+  '/_monitoreo/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/_monitoreo/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/_monitoreo/viajes/': typeof MonitoreoViajesIndexRoute
 }
@@ -118,9 +155,13 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/mis-solicitudes'
     | '/mis-viajes'
     | '/despacho'
+    | '/incidencias'
     | '/inicio'
+    | '/papelera'
+    | '/solicitudes-edicion'
     | '/viajes/$viajeId'
     | '/viajes/'
   fileRoutesByTo: FileRoutesByTo
@@ -129,9 +170,13 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/mis-solicitudes'
     | '/mis-viajes'
     | '/despacho'
+    | '/incidencias'
     | '/inicio'
+    | '/papelera'
+    | '/solicitudes-edicion'
     | '/viajes/$viajeId'
     | '/viajes'
   id:
@@ -142,9 +187,13 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/_cliente/mis-solicitudes'
     | '/_cliente/mis-viajes'
     | '/_monitoreo/despacho'
+    | '/_monitoreo/incidencias'
     | '/_monitoreo/inicio'
+    | '/_monitoreo/papelera'
+    | '/_monitoreo/solicitudes-edicion'
     | '/_monitoreo/viajes/$viajeId'
     | '/_monitoreo/viajes/'
   fileRoutesById: FileRoutesById
@@ -202,6 +251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SinAccesoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_cliente/mis-solicitudes': {
+      id: '/_cliente/mis-solicitudes'
+      path: '/mis-solicitudes'
+      fullPath: '/mis-solicitudes'
+      preLoaderRoute: typeof ClienteMisSolicitudesRouteImport
+      parentRoute: typeof ClienteRoute
+    }
     '/_cliente/mis-viajes': {
       id: '/_cliente/mis-viajes'
       path: '/mis-viajes'
@@ -216,11 +272,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoDespachoRouteImport
       parentRoute: typeof MonitoreoRoute
     }
+    '/_monitoreo/incidencias': {
+      id: '/_monitoreo/incidencias'
+      path: '/incidencias'
+      fullPath: '/incidencias'
+      preLoaderRoute: typeof MonitoreoIncidenciasRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/inicio': {
       id: '/_monitoreo/inicio'
       path: '/inicio'
       fullPath: '/inicio'
       preLoaderRoute: typeof MonitoreoInicioRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
+    '/_monitoreo/papelera': {
+      id: '/_monitoreo/papelera'
+      path: '/papelera'
+      fullPath: '/papelera'
+      preLoaderRoute: typeof MonitoreoPapeleraRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
+    '/_monitoreo/solicitudes-edicion': {
+      id: '/_monitoreo/solicitudes-edicion'
+      path: '/solicitudes-edicion'
+      fullPath: '/solicitudes-edicion'
+      preLoaderRoute: typeof MonitoreoSolicitudesEdicionRouteImport
       parentRoute: typeof MonitoreoRoute
     }
     '/_monitoreo/viajes/': {
@@ -241,10 +318,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface ClienteRouteChildren {
+  ClienteMisSolicitudesRoute: typeof ClienteMisSolicitudesRoute
   ClienteMisViajesRoute: typeof ClienteMisViajesRoute
 }
 
 const ClienteRouteChildren: ClienteRouteChildren = {
+  ClienteMisSolicitudesRoute: ClienteMisSolicitudesRoute,
   ClienteMisViajesRoute: ClienteMisViajesRoute,
 }
 
@@ -253,14 +332,20 @@ const ClienteRouteWithChildren =
 
 interface MonitoreoRouteChildren {
   MonitoreoDespachoRoute: typeof MonitoreoDespachoRoute
+  MonitoreoIncidenciasRoute: typeof MonitoreoIncidenciasRoute
   MonitoreoInicioRoute: typeof MonitoreoInicioRoute
+  MonitoreoPapeleraRoute: typeof MonitoreoPapeleraRoute
+  MonitoreoSolicitudesEdicionRoute: typeof MonitoreoSolicitudesEdicionRoute
   MonitoreoViajesViajeIdRoute: typeof MonitoreoViajesViajeIdRoute
   MonitoreoViajesIndexRoute: typeof MonitoreoViajesIndexRoute
 }
 
 const MonitoreoRouteChildren: MonitoreoRouteChildren = {
   MonitoreoDespachoRoute: MonitoreoDespachoRoute,
+  MonitoreoIncidenciasRoute: MonitoreoIncidenciasRoute,
   MonitoreoInicioRoute: MonitoreoInicioRoute,
+  MonitoreoPapeleraRoute: MonitoreoPapeleraRoute,
+  MonitoreoSolicitudesEdicionRoute: MonitoreoSolicitudesEdicionRoute,
   MonitoreoViajesViajeIdRoute: MonitoreoViajesViajeIdRoute,
   MonitoreoViajesIndexRoute: MonitoreoViajesIndexRoute,
 }

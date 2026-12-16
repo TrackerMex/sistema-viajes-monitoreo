@@ -19,6 +19,7 @@ import { CronogramaOperadores } from "./CronogramaOperadores";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
 usarEntornoDePrueba();
+const contador = "/api/v2/incidencias?origen=viaje&limite=1";
 
 const fecha = "2026-12-15";
 const ahora = "2026-12-15T17:58:00Z";
@@ -141,7 +142,9 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
   expect(document.body.textContent).not.toMatch(
     /ETA|km restantes|km\/h|En riesgo|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
   );
-  expect(rutasPedidas().sort()).toEqual([YO, "/api/v2/fase", retraso, kpis, cronograma].sort());
+  expect(rutasPedidas().sort()).toEqual(
+    [YO, contador, "/api/v2/fase", retraso, kpis, cronograma].sort(),
+  );
   for (const [, init] of fetchFalso.mock.calls)
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
 });
@@ -189,6 +192,7 @@ it("R6 R7 R8 R17 prioriza el retrasado, muestra hitos reales y distingue la vali
   ])
     expect(tarjeta.getByText(texto)).toBeTruthy();
   expect(tarjeta.getByText(/hace 42 min/).textContent).toMatch(/validación/i);
+  expect(tarjeta.getByText(/En ruta/)).toBeTruthy();
   expect(rutasPedidas()).not.toContain(activo);
 });
 it("R6 R16 R17 al faltar retrasos destaca el primer activo y omite la antigüedad sin GPS", async () => {
@@ -207,8 +211,53 @@ it("R6 R16 R17 al faltar retrasos destaca el primer activo y omite la antigüeda
   const tarjeta = await region("Viaje destacado");
   expect(tarjeta.textContent).toContain(largo);
   expect(tarjeta.textContent).toContain("Sin GPS");
+  expect(tarjeta.textContent).toContain("Sin validación GPS");
   expect(tarjeta.textContent).not.toMatch(/hace |00:00/);
 });
+it.each(["en_curso", "completado"] as const)(
+  "R41 separa la validación manual del GPS en vivo sin exponer el JSON del tramo %s",
+  async (estado) => {
+    const gps_estado = JSON.stringify(
+      [
+        "desactivar_puerta",
+        "paro_motor",
+        "boton_panico",
+        "motor_puerta",
+        "camara",
+        "ubicacion_correcta",
+      ].map((key) => ({ key, status: "ok", ok: true })),
+    );
+    const destacado = { ...viaje, estado, tramos: [{ ...tramo, estado, gps_estado }] };
+    await montarConRouter(() => (
+      <TarjetaViajeDestacado
+        viaje={destacado}
+        ahora={new Date(ahora)}
+        folioComoEnlace={estado === "en_curso"}
+      />
+    ));
+    const tarjeta = await region("Viaje destacado");
+    expect(tarjeta.textContent).not.toMatch(/desactivar_puerta|ubicacion_correcta|status/);
+    expect(within(tarjeta).getByText("Sin GPS")).toBeTruthy();
+    expect(tarjeta.textContent).toMatch(
+      /Última validación manual.*15\/12\/2026 11:16.*hace 42 min/,
+    );
+  },
+);
+
+it("R41 avisa si el registro GPS anterior no tiene hora y omite el JSON histórico", async () => {
+  respuestas.set(
+    retraso,
+    listado({
+      ...viaje,
+      tramos: [{ ...tramo, gps_estado: '{"camara":"ok"}', gps_timestamp: null }],
+    }),
+  );
+  montar("/inicio");
+  const tarjeta = await region("Viaje destacado");
+  expect(tarjeta.textContent).toMatch(/validación.*sin hora registrada/i);
+  expect(tarjeta.textContent).not.toMatch(/camara|hace |00:00/);
+});
+
 it("R6 R12 si no hay viajes ofrece un solo vacío con enlace", async () => {
   for (const ruta of [retraso, activo, cronograma]) respuestas.set(ruta, listado());
   montar("/inicio");
@@ -345,7 +394,9 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
     await region("Indicadores de hoy");
     await region("Viaje destacado");
     await region("Cronograma de viajes");
-    expect(rutasPedidas().sort()).toEqual([YO, "/api/v2/fase", kpis, retraso, cronograma].sort());
+    expect(rutasPedidas().sort()).toEqual(
+      [YO, contador, "/api/v2/fase", kpis, retraso, cronograma].sort(),
+    );
   },
 );
 it("R3 C8 una búsqueda vacía, con controles o demasiado larga no sale del navegador", async () => {
