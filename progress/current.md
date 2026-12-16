@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-16 · pantalla-detalle-viaje (9)
+
+Inicio 11:51 CDMX. En curso, con spec aprobada.
+Codex integra la ruta, la consulta y sus estados. Herdr reparte el segmentado, la tabla, la bitácora y las pruebas de navegador. Verificación en cuatro anchos con datos sintéticos.
+Revisión independiente pendiente.
+
 ## Plantilla (sesión sin iniciar)
 
 ```
