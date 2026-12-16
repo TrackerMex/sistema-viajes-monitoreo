@@ -8,10 +8,10 @@ tags: [harness, spec]
 
 | Requisito | Test (archivo::nombre) | Commit (hash + mensaje) |
 |---|---|---|
-| R1 | pendiente | pendiente |
-| R2 | pendiente | pendiente |
-| R3 | pendiente | pendiente |
-| R4 | pendiente | pendiente |
+| R1 | `api/tests/lectura_comun.rs::r1_sin_token_es_401_y_no_consulta_la_base`, `::r1_sin_llaves_de_clerk_es_503`, `::r1_sin_rol_efectivo_es_403_y_monitoreo_sin_doble_factor_tambien`, `::r1_los_cuatro_roles_entran_con_json_y_no_store`, `::r1_otro_metodo_es_405_sin_consultar_la_base` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
+| R2 | `api/tests/lectura_comun.rs::r2_parametro_desconocido_repetido_vacio_o_fuera_de_formato_es_400`, `::r2_los_formatos_validos_se_aceptan`; `api/src/routes/parametros.rs::pruebas::r2_lee_cada_formato`, `::r2_nombra_el_primer_invalido_sin_su_valor`, `::r2_rechaza_lo_que_sale_de_cada_formato`; `api/src/domain/fechas.rs::pruebas::r2_acepta_solo_dias_que_existen_en_aaaa_mm_dd` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
+| R3 | `api/tests/lectura_comun.rs::r3_una_tabla_que_falta_es_500_sin_texto_de_la_base`, `::r3_sin_postgresql_es_503` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
+| R4 | `api/tests/lectura_comun.rs::r4_instantes_con_el_desfase_de_mexico_fechas_booleanos_y_nulos` | `1863a29` feat(migracion-lectura-viajes): rutas de lectura con sesión, parámetros validados, errores y fechas de México (R1,R2,R3,R4) |
 | R5 | pendiente | pendiente |
 | R6 | pendiente | pendiente |
 | R7 | pendiente | pendiente |
