@@ -43,9 +43,10 @@ impl Sitio {
         fs::create_dir(sitio.dist().join("assets")).unwrap();
         let html = format!(
             r#"<!doctype html><html><head><meta property="csp-nonce" nonce="{MARCADOR}">
-            {ICONO}<link rel="stylesheet" href="/assets/a.css" nonce="{MARCADOR}">
+            {ICONO}<link rel="stylesheet" crossorigin href="/assets/a.css" nonce="{MARCADOR}">
+            <link rel="modulepreload" crossorigin href="/assets/b.js" nonce="{MARCADOR}">
             <style nonce="{MARCADOR}"></style></head><body>{}
-            <script type="module" nonce="{MARCADOR}"></script></body></html>"#,
+            <script type="module" crossorigin src="/assets/a.js" nonce="{MARCADOR}"></script></body></html>"#,
             "Inicio".repeat(200)
         );
         fs::write(sitio.dist().join("index.html"), html).unwrap();
@@ -278,53 +279,119 @@ async fn r6_comprime_json_html_js_css_y_svg_sobre_un_kibibyte() {
     }
 }
 
+async fn verificar_indice(respuesta: Response) -> (String, String) {
+    assert_eq!(respuesta.status(), 200);
+    let csp = respuesta.headers()[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let nonce = csp
+        .split_once("'nonce-")
+        .unwrap()
+        .1
+        .split_once('\'')
+        .unwrap()
+        .0;
+    assert_eq!(STANDARD.decode(nonce).unwrap().len(), 16);
+    assert_eq!(
+        csp,
+        format!(
+            "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data: https://img.clerk.com; font-src 'self'; connect-src 'self' {EMISOR}; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
+    );
+    let html = String::from_utf8(cuerpo(respuesta).await).unwrap();
+    assert!(!html.contains(MARCADOR));
+    assert_eq!(html.matches("<meta property=\"csp-nonce\"").count(), 1);
+    assert!(html.contains("<script ") && html.contains("rel=\"icon\""));
+    for etiqueta in [
+        "<script ",
+        "<link ",
+        "<style ",
+        "<meta property=\"csp-nonce\"",
+    ] {
+        for resto in html.split(etiqueta).skip(1) {
+            let atributos = resto.split_once('>').unwrap().0;
+            assert_eq!(
+                atributos.matches("nonce=").count(),
+                1,
+                "{etiqueta}{atributos}"
+            );
+            assert!(atributos.contains(&format!("nonce=\"{nonce}\"")));
+        }
+    }
+    (html, nonce.to_owned())
+}
+
 #[tokio::test]
 async fn r7_nonce_distinto_por_respuesta_en_todas_las_etiquetas_y_en_la_csp() {
     let sitio = Sitio::nuevo();
     let app = sitio.app().await;
     let mut nonces = std::collections::HashSet::new();
     for ruta in ["/", "/", "/inicio", "/index.html"] {
-        let respuesta = obtener(&app, ruta).await;
-        let csp = respuesta.headers()[header::CONTENT_SECURITY_POLICY]
-            .to_str()
-            .unwrap()
-            .to_owned();
-        let html = String::from_utf8(cuerpo(respuesta).await).unwrap();
-        assert!(!html.contains(MARCADOR));
-        let nonce = html
-            .split_once("nonce=\"")
-            .unwrap()
-            .1
-            .split('"')
-            .next()
-            .unwrap();
-        assert_eq!(STANDARD.decode(nonce).unwrap().len(), 16);
-        assert!(nonces.insert(nonce.to_owned()));
-        for etiqueta in [
-            "<script ",
-            "<link ",
-            "<style ",
-            "<meta property=\"csp-nonce\"",
-        ] {
-            let mut etiquetas = html.split(etiqueta).skip(1).peekable();
-            assert!(etiquetas.peek().is_some());
-            for resto in etiquetas {
-                assert!(
-                    resto
-                        .split_once('>')
-                        .unwrap()
-                        .0
-                        .contains(&format!("nonce=\"{nonce}\""))
-                );
-            }
-        }
-        assert_eq!(
-            csp,
-            format!(
-                "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data: https://img.clerk.com; font-src 'self'; connect-src 'self' {EMISOR}; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-            )
-        );
+        let (html, nonce) = verificar_indice(obtener(&app, ruta).await).await;
+        assert!(html.contains("<style "));
+        assert!(nonces.insert(nonce));
     }
+}
+
+#[tokio::test]
+#[ignore = "requiere el build de Vite en web/dist"]
+async fn r7_nonce_en_el_indice_generado_por_vite() {
+    let web = Web::desde(Some("../web/dist".into()), EMISOR).unwrap();
+    let app = cabeceras::aplicar(web::montar(Router::new(), web));
+    let (html, _) = verificar_indice(obtener(&app, "/").await).await;
+    assert!(html.contains("rel=\"stylesheet\""));
+    assert!(html.contains("href=\"/marca/tracker.svg\""));
+}
+
+#[tokio::test]
+async fn r7_favicon_con_atributos_reordenados_o_nonce_de_vite_recibe_un_solo_nonce() {
+    let sitio = Sitio::nuevo();
+    let indice = sitio.dist().join("index.html");
+    let plantilla = fs::read_to_string(&indice).unwrap();
+    for icono in [
+        r#"<link href="/marca/tracker.svg" rel="icon" />"#.to_owned(),
+        format!(r#"<link rel="icon" nonce="{MARCADOR}" href="/marca/tracker.svg">"#),
+    ] {
+        fs::write(&indice, plantilla.replace(ICONO, &icono)).unwrap();
+        let (html, _) = verificar_indice(obtener(&sitio.app().await, "/").await).await;
+        assert!(html.contains("href=\"/marca/tracker.svg\""));
+    }
+}
+
+#[test]
+fn r7_rechaza_al_arrancar_marcadores_ausentes_fijos_o_duplicados() {
+    let sitio = Sitio::nuevo();
+    let indice = sitio.dist().join("index.html");
+    let plantilla = fs::read_to_string(&indice).unwrap();
+    let marcador = format!(r#"nonce="{MARCADOR}""#);
+    let meta = format!(r#"<meta property="csp-nonce" {marcador}>"#);
+    let rechazar = |html: String| {
+        fs::write(&indice, &html).unwrap();
+        let error = Web::desde(Some(sitio.dist().into_os_string()), EMISOR)
+            .err()
+            .unwrap_or_else(|| panic!("se aceptó {html}"))
+            .to_string();
+        assert!(error.contains("WEB_DIR") && !error.contains(&sitio.0.display().to_string()));
+    };
+    rechazar(plantilla.replace(&meta, ""));
+    rechazar(plantilla.replace(&meta, &meta.repeat(2)));
+    for (posicion, _) in plantilla.match_indices(&marcador) {
+        for invalido in [
+            String::new(),
+            "nonce=\"fijo\"".into(),
+            format!("{marcador} NONCE='otro'"),
+            format!("data-nonce=\"{MARCADOR}\""),
+        ] {
+            let mut html = plantilla.clone();
+            html.replace_range(posicion..posicion + marcador.len(), &invalido);
+            rechazar(html);
+        }
+    }
+    rechazar(plantilla.replace(
+        ICONO,
+        &format!(r#"<link rel="icon" {marcador} {marcador}>"#),
+    ));
 }
 
 #[tokio::test]

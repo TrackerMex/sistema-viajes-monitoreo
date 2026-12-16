@@ -40,6 +40,85 @@ fn configuracion_invalida() -> ErrorConfig {
     }
 }
 
+/// Formato del build de Vite: atributos sin valor (crossorigin) o con valor
+/// entre comillas. No contar como atributo un nonce dentro de otro valor.
+fn atributos(mut texto: &str) -> Result<Vec<(&str, &str)>, ErrorConfig> {
+    let mut pares = Vec::new();
+    texto = texto.trim_ascii().trim_end_matches('/').trim_ascii_end();
+    while !texto.is_empty() {
+        let fin = texto
+            .find(|c: char| c == '=' || c.is_ascii_whitespace())
+            .unwrap_or(texto.len());
+        let (nombre, resto) = texto.split_at(fin);
+        if nombre.is_empty() {
+            return Err(configuracion_invalida());
+        }
+        texto = resto.trim_ascii_start();
+        let mut valor = "";
+        if let Some(asignacion) = texto.strip_prefix('=') {
+            let asignacion = asignacion.trim_ascii_start();
+            let Some(comilla @ ('"' | '\'')) = asignacion.chars().next() else {
+                return Err(configuracion_invalida());
+            };
+            (valor, texto) = asignacion[1..]
+                .split_once(comilla)
+                .ok_or_else(configuracion_invalida)?;
+            texto = texto.trim_ascii_start();
+        }
+        pares.push((nombre, valor));
+    }
+    Ok(pares)
+}
+
+/// Validar una vez al arrancar. Solo el favicon de la plantilla puede venir
+/// sin marcador. Nunca autorizar automáticamente un script o estilo sin él.
+fn preparar_indice(mut html: String) -> Result<Vec<String>, ErrorConfig> {
+    let mut metas = 0;
+    let mut iconos = Vec::new();
+    for (inicio, _) in html.match_indices('<') {
+        let resto = &html[inicio + 1..];
+        let fin = resto
+            .find(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '/'))
+            .ok_or_else(configuracion_invalida)?;
+        let etiqueta = resto[..fin].to_ascii_lowercase();
+        if !matches!(etiqueta.as_str(), "meta" | "script" | "link" | "style") {
+            continue;
+        }
+        let (texto, _) = resto[fin..]
+            .split_once('>')
+            .ok_or_else(configuracion_invalida)?;
+        let atributos = atributos(texto)?;
+        let tiene = |clave: &str, valor: &str| {
+            atributos
+                .iter()
+                .any(|(k, v)| k.eq_ignore_ascii_case(clave) && *v == valor)
+        };
+        if etiqueta == "meta" {
+            if !tiene("property", "csp-nonce") {
+                continue;
+            }
+            metas += 1;
+        }
+        let mut nonces = atributos
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case("nonce"));
+        match (nonces.next(), nonces.next()) {
+            (Some((_, MARCADOR)), None) => {}
+            (None, None) if etiqueta == "link" && tiene("rel", "icon") => {
+                iconos.push(inicio + 1 + fin)
+            }
+            _ => return Err(configuracion_invalida()),
+        }
+    }
+    if metas != 1 {
+        return Err(configuracion_invalida());
+    }
+    for posicion in iconos.into_iter().rev() {
+        html.insert_str(posicion, &format!(" nonce=\"{MARCADOR}\""));
+    }
+    Ok(html.split(MARCADOR).map(str::to_owned).collect())
+}
+
 impl Web {
     /// El emisor ya está validado y normalizado por ConfigClerk.
     pub fn desde(directorio: Option<OsString>, emisor: &str) -> Result<Option<Self>, ErrorConfig> {
@@ -54,20 +133,12 @@ impl Web {
             return Err(configuracion_invalida());
         }
         let html = std::fs::read_to_string(archivo).map_err(|_| configuracion_invalida())?;
-        if !html.contains(MARCADOR) {
-            return Err(configuracion_invalida());
-        }
-        // Vite solo añade nonce a los links de estilos y precarga. El favicon
-        // de web/index.html es el único link adicional de la plantilla.
-        let html = html.replace(
-            "<link rel=\"icon\"",
-            &format!("<link rel=\"icon\" nonce=\"{MARCADOR}\""),
-        );
+        let partes = preparar_indice(html)?;
         let archivos = ServeDir::new(&directorio).append_index_html_on_directories(false);
         Ok(Some(Self {
             directorio,
             archivos,
-            partes: html.split(MARCADOR).map(str::to_owned).collect(),
+            partes,
             emisor: emisor.to_owned(),
             aleatorio: SystemRandom::new(),
         }))
