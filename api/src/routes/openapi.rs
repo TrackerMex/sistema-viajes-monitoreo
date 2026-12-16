@@ -11,6 +11,7 @@ use utoipa::{Modify, OpenApi};
 
 use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
+use crate::routes::administracion;
 use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::incidencias;
 use crate::routes::papelera;
@@ -63,6 +64,15 @@ const SEGURIDAD: &str = "clerk";
         solicitudes::crear,
         solicitudes::revisar,
         solicitudes::aplicar,
+        administracion::resumen,
+        administracion::clientes,
+        administracion::crear_cliente,
+        administracion::editar_cliente,
+        administracion::usuarios,
+        administracion::crear_usuario,
+        administracion::editar_usuario,
+        administracion::asignar_clientes,
+        administracion::crear_cliente_usuario,
         documento,
     ),
     components(schemas(incidencias::FiltroIncidencias, incidencias::OrigenIncidencia, incidencias::EstadoIncidencia)),
