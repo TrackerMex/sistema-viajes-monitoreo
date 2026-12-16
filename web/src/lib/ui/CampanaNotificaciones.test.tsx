@@ -5,7 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { LayoutGrid } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { NotificacionPlanificacion, RespuestaPlanificaciones } from "../api/notificaciones";
+import {
+  claveNotificaciones,
+  type NotificacionPlanificacion,
+  type RespuestaPlanificaciones,
+} from "../api/notificaciones";
 import type { ClienteApi } from "../auth/api";
 import { CampanaNotificaciones } from "./CampanaNotificaciones";
 import { MarcoApp } from "./MarcoApp";
@@ -69,7 +73,7 @@ async function montarCampana(
     ),
     "/inicio",
   );
-  return { api, router };
+  return { api, router, queryClient };
 }
 
 afterEach(() => {
@@ -241,6 +245,99 @@ describe("R14: CampanaNotificaciones — panel y estados", () => {
     ).toBeTruthy();
     expect(within(panel).getByText("Cliente Conservado")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
+  it("R14: si la primera consulta falla muestra el aviso con «Reintentar» y al reintentar carga los lotes", async () => {
+    let llamadas = 0;
+    await montarCampana(async () => {
+      llamadas += 1;
+      if (llamadas === 1) throw new Error("500 en la primera consulta");
+      return respuesta([lote({ id: 9, cliente: "Cliente Recuperado" })], { no_leidas: 1 });
+    });
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes",
+      }),
+    );
+
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+
+    await usuario.click(within(panel).getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => {
+      expect(within(panel).getByText("Cliente Recuperado")).toBeTruthy();
+    });
+    expect(
+      within(panel).queryByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeNull();
+  });
+
+  it("R14: si falla una recarga con lotes en pantalla conserva los lotes, muestra el aviso y al reintentar recupera", async () => {
+    let fallarConsultas = false;
+    const { queryClient } = await montarCampana(async () => {
+      if (fallarConsultas) throw new Error("500 en la recarga");
+      return respuesta([lote({ id: 9, cliente: "Cliente Conservado" })], { no_leidas: 1 });
+    });
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(await within(panel).findByText("Cliente Conservado")).toBeTruthy();
+
+    fallarConsultas = true;
+    // Recarga real de la consulta (la misma ruta que el sondeo y el foco).
+    await queryClient.refetchQueries({ queryKey: claveNotificaciones("ses-1") });
+
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+    expect(within(panel).getByText("Cliente Conservado")).toBeTruthy();
+
+    fallarConsultas = false;
+    await usuario.click(within(panel).getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => {
+      expect(within(panel).getByText("Cliente Conservado")).toBeTruthy();
+      expect(
+        within(panel).queryByText(
+          "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+        ),
+      ).toBeNull();
+    });
+  });
+
+  it("R14: sin creador no muestra «Planificador» ni separador, solo la fecha", async () => {
+    await montarCampana(async () => respuesta([lote({ creador: null })], { no_leidas: 1 }));
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    const botonLote = await within(panel).findByRole("button", {
+      name: /Transportes del Norte/i,
+    });
+    expect(botonLote.textContent).not.toContain("Planificador");
+    // La fecha del lote sigue visible, sin un hueco con separador frente a ella.
+    expect(botonLote.textContent).toContain("16/12/2026");
   });
 
   it("R14/R16: Escape y clic fuera cierran el panel y devuelven el foco al botón", async () => {

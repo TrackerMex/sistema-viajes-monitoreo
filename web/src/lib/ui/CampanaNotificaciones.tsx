@@ -258,9 +258,9 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
                             </span>
 
                             <span className="flex min-w-0 items-center justify-between gap-2 text-etiqueta text-texto-tenue">
-                              <span className="min-w-0 wrap-break-word">
-                                {lote.creador ? lote.creador : "Planificador"}
-                              </span>
+                              {lote.creador ? (
+                                <span className="min-w-0 wrap-break-word">{lote.creador}</span>
+                              ) : null}
                               <span className="shrink-0 tabular-nums">
                                 {rangoDeViajes(lote.fecha_viaje_desde, lote.fecha_viaje_hasta) ??
                                   fechaDeInicio(lote.lote_fecha)}
