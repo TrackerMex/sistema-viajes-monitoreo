@@ -5,22 +5,7 @@
 
 ---
 
-## Sesión en curso
-
-```
-feature: migracion-administracion
-id: 14
-inicio: 2026-12-16 13:50 CDMX
-plan:
-  - Contrato y reparto en progress/migracion-administracion/contrato.md
-  - API y base (Claude), operador de Clerk y fotografías PHP (Claude)
-  - Web: usuarios (tracker-oc), resumen, clientes y guarda (tracker-oc2)
-  - Integración con ./init.sh y revisión independiente
-estado: in_progress
-bloqueos: —
-implementer: en curso
-reviewer: pendiente
-```
+Sin sesión activa.
 
 ---
 
