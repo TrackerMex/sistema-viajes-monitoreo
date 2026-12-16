@@ -320,6 +320,9 @@ cd api && cargo run                                     # API en :8080; necesita
 cd api && cargo test                                    # pruebas (necesita las bases de dev arriba)
 cd api && cargo clippy -- -D warnings && cargo fmt --check
 cd api && cargo sqlx prepare                            # después de cambiar consultas; commitea .sqlx/
+cd api && cargo run -- openapi                         # contrato OpenAPI 3.1 sin iniciar el servidor
+cd web && pnpm generar:api                              # regenera openapi.json y tipos.ts desde Rust
+cd api && cargo run --release --example medir_lectura -- --dia 2026-12-11 --peticiones 200 # solo con DATABASE_URL de tracker_volumen local, docs/stack.md §6.3
 cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
 cd api && cargo run -- accesos lista [--pendientes]     # usuarios con su rol legacy, rol efectivo y origen (los pendientes de revisión)
 cd api && cargo run -- accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]   # decisión humana de rol (los clientes salen de usuario_clientes)

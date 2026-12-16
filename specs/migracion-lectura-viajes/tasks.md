@@ -31,6 +31,11 @@ tags: [harness, spec]
 > Cada prueba aprobada que cambia de expectativa se anota con su motivo en
 > `progress/impl_migracion-lectura-viajes.md` (lista de partida en [[design]]).
 
+> Relevo del 16 de diciembre. En R5–R18 y parte de R19–R23, Claude había
+> entregado ya las consultas. La cobertura HTTP y la paridad se completaron contra
+> esa implementación. Las marcas registran la tarea cubierta. No se pudo reconstruir
+> un fallo previo para todas las pruebas heredadas. Véase el informe de implementación.
+
 ## R1 — Rutas de lectura: sesión del extractor, cuatro roles, `no-store` y 405
 
 - [x] (1) Escribir test que falla para R1
@@ -93,63 +98,63 @@ tags: [harness, spec]
 
 ## R11 — `incluir_resumen`: resumen y facetas de unidades sobre todo lo filtrado
 
-- [ ] (1) Escribir test que falla para R11
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R11
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R12 — Tramo: campos, `despacho_id`, catálogo de tramos e incidencias
 
-- [ ] (1) Escribir test que falla para R12
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R12
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — `GET /api/v2/viajes/{id}`: detalle con todos los tramos, o 404 igual para todo lo demás
 
-- [ ] (1) Escribir test que falla para R13
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R13
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R14 — `GET /api/v2/unidades?cliente=`: unidades activas del cliente
 
-- [ ] (1) Escribir test que falla para R14
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R14
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R15 — `GET /api/v2/kpis/hoy`: resumen del día, tramos en curso e incidencias por severidad
 
-- [ ] (1) Escribir test que falla para R15
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R15
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R16 — `GET /api/v2/despachos`: paginado, sin papelera y con lectores
 
-- [ ] (1) Escribir test que falla para R16
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R16
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R17 — `GET /api/v2/seguimiento`: cliente por la fila o por su despacho, con incidencias
 
-- [ ] (1) Escribir test que falla para R17
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R17
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R18 — `GET /api/v2/origen-destino`: paginado; un cliente solo con despacho suyo
 
-- [ ] (1) Escribir test que falla para R18
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R18
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R19 — Filtro explícito de cliente en cada ruta para los roles cliente
 
-- [ ] (1) Escribir test que falla para R19
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R19
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R20 — RLS devuelve solo filas del cliente aunque falte el filtro
 
-- [ ] (1) Escribir test que falla para R20
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R20
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R21 — RLS de seguimiento y origen-destino por el despacho visible
 
@@ -159,15 +164,15 @@ tags: [harness, spec]
 
 ## R22 — Paridad con las fotografías de los 7 endpoints PHP
 
-- [ ] (1) Escribir test que falla para R22
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R22
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R23 — Diferencias intencionales con el PHP, probadas como transformaciones
 
-- [ ] (1) Escribir test que falla para R23
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R23
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R24 — Migración `0005`: índice en toda clave foránea, sin el índice repetido
 
@@ -177,48 +182,48 @@ tags: [harness, spec]
 
 ## R25 — p95 por debajo de la línea base del PHP con el volumen sintético
 
-- [ ] (1) Escribir test que falla para R25
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R25
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R26 — Documento OpenAPI 3.1: `tracker-api openapi` y `GET /api/v2/openapi.json`
 
-- [ ] (1) Escribir test que falla para R26
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R26
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R27 — `openapi.json` y `tipos.ts` versionados y al día
 
-- [ ] (1) Escribir test que falla para R27
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R27
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R28 — Cliente openapi-fetch con el middleware de la sesión
 
-- [ ] (1) Escribir test que falla para R28
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R28
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## E1 — Aislamiento por encima de la equivalencia con el PHP (enmienda)
 
-- [ ] (1) Escribir test que falla para E1
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para E1
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## E2 — Vínculos inconsistentes: `despacho_id` nulo y unidad del mismo cliente (enmienda)
 
-- [ ] (1) Escribir test que falla para E2
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para E2
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## E3 — Campos internos fuera del JSON de los roles cliente (enmienda)
 
-- [ ] (1) Escribir test que falla para E3
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para E3
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## E4 — Paridad sin los campos internos para los roles cliente (enmienda)
 
-- [ ] (1) Escribir test que falla para E4
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para E4
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes

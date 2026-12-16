@@ -287,3 +287,32 @@ Clerk (`migracion-auth-roles`). Diseño en `specs/migracion-auth-roles/design.md
 Después de cambiar de rama a una que trae esta migración, recrea la base de
 desarrollo (`docker compose -f compose.dev.yml down -v` y `up -d --wait db
 legacy-db`).
+
+## 0005_lectura_viajes.sql
+
+R21 amplía la lectura por despacho en seguimiento y origen-destino. Si la fila
+tiene cliente, ese cliente manda. Sin cliente, el seguimiento requiere un despacho
+visible. En origen-destino, `tracker_origen_visible` evalúa también los candidatos
+que RLS ocultaría. La función privilegiada devuelve un booleano, intersecta los
+clientes solicitados con los del usuario y exige que todos los despachos coincidentes
+sean suyos. Cuando existe un id de despacho la coincidencia se restringe a ese id.
+
+R24 cubre las cuatro claves foráneas de 0003 con `idx_despachos_created_by`,
+`idx_origen_destino_cliente`, `fk_viajes_created_by` e `idx_informes_cliente`.
+La restricción única `uq_viaje_tramo` cubre las dos columnas del índice retirado
+`idx_viaje_tramos_viaje_numero`.
+
+R25 añade `idx_viajes_fin` parcial sobre `viajes (fecha_fin) WHERE eliminado_at IS NULL`.
+Sobre el volumen sintético de la nota 4 de `docs/stack.md`, `EXPLAIN (ANALYZE, BUFFERS)`
+del conteo bajo `tracker_app` mostró 1 003 búsquedas por unidad y 73 filas
+descartadas en promedio por búsqueda. Con el índice, `BitmapOr` combina dos
+`Bitmap Index Scan` sobre la fecha final (254 entradas) y los finales nulos (0).
+El filtro del día deja 250 candidatos y 225 viajes visibles. El conteo pasó de
+59.25 a 2.52 ms en estas dos ejecuciones. La condición medida es la de `db/viajes.rs`:
+
+```sql
+WHERE v.eliminado_at IS NULL
+  AND (v.fecha_fin >= DATE '2026-12-11'
+       OR (v.fecha_fin IS NULL AND v.fecha_inicio >= DATE '2026-12-11'))
+  AND v.fecha_inicio <= DATE '2026-12-11'
+```
