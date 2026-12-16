@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 
 import { Aplicacion } from "./lib/auth/aplicacion";
 import { crearRouter } from "./router";
+// Inter (eje wght, 100–900) desde la salida del build (sistema-de-diseno, R5).
+import "@fontsource-variable/inter/wght.css";
 import "./styles.css";
 
 const queryClient = new QueryClient();
