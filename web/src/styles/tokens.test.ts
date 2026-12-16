@@ -283,3 +283,107 @@ describe("R2: la tipografía es solo de tokens: Inter, tres pesos y ocho roles",
     }
   });
 });
+
+/** Las declaraciones de un bloque, buscado en cualquier nivel. */
+function declaracionesEn(bloques: BloqueCss[], cabecera: string): Map<string, string> | undefined {
+  for (const b of bloques) {
+    if (b.cabecera === cabecera) return new Map(b.declaraciones);
+    const hallado = declaracionesEn(b.hijos, cabecera);
+    if (hallado) return hallado;
+  }
+  return undefined;
+}
+
+/** R3: espaciado, radios, sombras, ancho, marco, movimiento, foco e íconos. */
+function revisarForma(md: string, tokens: string): string[] {
+  const errores: string[] = [];
+  const bloques = bloquesDeCss(tokens);
+  const theme = declaraciones(tokens, "@theme");
+  const reinicios = [
+    "--radius-*",
+    "--shadow-*",
+    "--inset-shadow-*",
+    "--drop-shadow-*",
+    "--text-shadow-*",
+  ];
+  for (const reinicio of reinicios) {
+    if (theme.get(reinicio) !== "initial") errores.push(`@theme no reinicia ${reinicio}`);
+  }
+  const exactos: [string, string][] = [
+    ["--spacing", "0.25rem"],
+    ["--container-pagina", "110rem"],
+    ["--spacing-riel", "5rem"],
+    ["--spacing-barra-inferior", "4rem"],
+    ["--default-transition-duration", "150ms"],
+  ];
+  for (const [nombre, valor] of exactos) {
+    if (theme.get(nombre) !== valor)
+      errores.push(`${nombre} vale ${theme.get(nombre)}, no ${valor}`);
+  }
+  const curva = theme.get("--default-transition-timing-function");
+  if (curva !== "var(--ease-out)" && curva !== "cubic-bezier(0, 0, 0.2, 1)") {
+    errores.push(`la transición por defecto no es ease-out: ${curva}`);
+  }
+  for (const [prefijo, cuales] of [
+    ["--radius-", "radios"],
+    ["--shadow-", "sombras"],
+  ] as const) {
+    const tabla = new Map(pares(tablaCon(md, ["Token", "Valor", "Uso"], prefijo)));
+    for (const [nombre, valor] of tabla) {
+      if (theme.get(nombre) !== valor) {
+        errores.push(`${nombre} vale ${theme.get(nombre)}, la tabla de ${cuales} dice ${valor}`);
+      }
+    }
+    for (const [nombre] of todas(bloques)) {
+      if (nombre.startsWith(prefijo) && !nombre.endsWith("*") && !tabla.has(nombre)) {
+        errores.push(`tokens.css define ${nombre}, que la tabla de ${cuales} no tiene`);
+      }
+    }
+  }
+  for (const utilidad of ["@utility relleno-barra-inferior", "@utility barra-segura"]) {
+    const valores = [...(declaracionesEn(bloques, utilidad)?.values() ?? [])].join(" ");
+    if (!valores.includes("env(safe-area-inset-bottom)")) {
+      errores.push(`${utilidad} no suma el área segura`);
+    }
+  }
+  const foco = declaracionesEn(bloques, "@utility foco");
+  if (foco?.get("outline") !== "2px solid var(--color-acento)") {
+    errores.push(`la utilidad foco no es un contorno de 2 px en acento: ${foco?.get("outline")}`);
+  }
+  if (foco?.get("outline-offset") !== "2px") errores.push("la utilidad foco no se separa 2 px");
+  if (declaracionesEn(bloques, ".lucide")?.get("stroke-width") !== "1.75") {
+    errores.push("los íconos de Lucide no tienen trazo de 1.75");
+  }
+  return errores;
+}
+
+describe("R3: espaciado, marco, radios, sombras, ancho, movimiento, foco y trazo de íconos", () => {
+  it("R3: tokens.css tiene la escala, las medidas del marco y las utilidades de visual-direction", () => {
+    expect(revisarForma(visualDirection(), tokensCss())).toEqual([]);
+  });
+
+  it("R3: la revisión detecta un radio de más, una sombra distinta y un foco sin separar", () => {
+    const md = visualDirection();
+    const bueno = tokensCss();
+    const casos: [string, string, string][] = [
+      [
+        "un radio de más",
+        bueno.replace("@theme {", "@theme {\n  --radius-marco: 28px;"),
+        "tokens.css define --radius-marco",
+      ],
+      [
+        "una sombra distinta",
+        bueno.replace(/--shadow-modal:[^;]+;/, "--shadow-modal: 0 1px 2px black;"),
+        "--shadow-modal vale 0 1px 2px black",
+      ],
+      [
+        "un foco sin separar",
+        bueno.replace(/outline-offset: 2px;/, "outline-offset: 0;"),
+        "la utilidad foco no se separa 2 px",
+      ],
+    ];
+    for (const [caso, tokens, mensaje] of casos) {
+      expect(revisarForma(md, tokens).join("\n"), caso).toContain(mensaje);
+    }
+  });
+});

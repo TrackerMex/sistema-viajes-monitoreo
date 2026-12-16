@@ -77,7 +77,9 @@ export function pares(tabla: Tabla, columnaNombre = 0, columnaValor = 1): [strin
   const resultado: [string, string][] = [];
   for (const fila of tabla.filas) {
     const nombres = codigos(fila[columnaNombre] ?? "");
-    const valores = codigos(fila[columnaValor] ?? "");
+    const celdaValor = fila[columnaValor] ?? "";
+    // Un valor sin comillas invertidas (`24px` escrito como 24px) vale tal cual.
+    const valores = celdaValor.includes("`") ? codigos(celdaValor) : [celdaValor];
     if (nombres.length !== valores.length) {
       throw new Error(`Fila con ${nombres.length} nombres y ${valores.length} valores: ${fila}`);
     }

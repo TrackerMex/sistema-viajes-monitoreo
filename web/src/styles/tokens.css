@@ -83,6 +83,37 @@
   --text-etiqueta--line-height: 1.3;
   --text-etiqueta--letter-spacing: 0.04em;
   --text-etiqueta--font-weight: 500;
+
+  /*
+   * Espaciado: las clases 1, 2, 3, 4, 5, 6 y 8 son la escala de 4, 8, 12, 16,
+   * 20, 24 y 32 px. Riel y barra inferior son medidas del marco con nombre
+   * (w-riel, md:pl-riel, h-barra-inferior).
+   */
+  --spacing: 0.25rem;
+  --spacing-riel: 5rem;
+  --spacing-barra-inferior: 4rem;
+  --container-pagina: 110rem;
+
+  /* Radios y sombras: solo los de visual-direction §3. */
+  --radius-*: initial;
+  --radius-tarjeta: 24px;
+  --radius-modal: 24px;
+  --radius-chip: 14px;
+  --radius-campo: 12px;
+  --radius-icono: 12px;
+  --radius-pildora: 999px;
+
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --shadow-flotante: 0 4px 16px rgb(20 20 23 / 0.08), 0 1px 3px rgb(20 20 23 / 0.06);
+  --shadow-modal: 0 24px 60px rgb(20 20 23 / 0.25);
+  --shadow-toast: 0 12px 30px rgb(20 20 23 / 0.25);
+
+  /* Movimiento: 150 ms con ease-out (la curva de Tailwind) por defecto. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
 /* Celular (debajo de 768 px): la misma variable con su valor; la clase no cambia. */
@@ -126,4 +157,36 @@
 /* Radio base que algunos componentes de shadcn leen directo. */
 :root {
   --radius: var(--radius-campo);
+}
+
+/*
+ * Foco visible: contorno sólido de 2 px en acento, separado 2 px del control.
+ * Se usa con `focus-visible:foco`, nunca con `:focus`. Dentro de un menú, que
+ * recorta lo que sale de él, el contorno va hacia dentro (`foco-dentro`).
+ */
+@utility foco {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 2px;
+}
+
+@utility foco-dentro {
+  outline: 2px solid var(--color-acento);
+  outline-offset: -2px;
+}
+
+/* Barra inferior del celular: su alto y el relleno del contenido, con el área segura. */
+@utility barra-segura {
+  height: calc(var(--spacing-barra-inferior) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility relleno-barra-inferior {
+  padding-bottom: calc(var(--spacing-barra-inferior) + env(safe-area-inset-bottom));
+}
+
+/* Trazo de 1.75 en todos los íconos de Lucide: la propiedad gana al atributo stroke-width. */
+@layer base {
+  .lucide {
+    stroke-width: 1.75;
+  }
 }
