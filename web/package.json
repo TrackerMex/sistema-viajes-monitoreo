@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "test:e2e": "node -e \"console.log('Sin pruebas e2e: llegan con la primera pantalla (Playwright).')\""
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -27,6 +27,8 @@
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.1",
     "@testing-library/dom": "10.4.2",

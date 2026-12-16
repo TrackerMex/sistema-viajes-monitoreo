@@ -56,7 +56,7 @@ con datos reales lo que dan `GET /api/v2/kpis/hoy` y `GET /api/v2/viajes`:
 - **Tres consultas y nada más:** `kpisHoy({ clientes? })` para R4 y R9; `viajesListar`
   con `desde=<hoy>&hasta=<hoy>` para el destacado (R6, dos intentos como mucho),
   el cronograma (`limite=3`, R10) y el buscador (`q`, `limite=10`,
-  `con_tramos=false`, R3). `hoy`, «mañana» y los formatos de hora salen de funciones
+  `con_tramos=true`, R3). `hoy`, «mañana» y los formatos de hora salen de funciones
   que se agregan a `web/src/lib/dominio/fechas.ts` (ya existe por
   `migracion-preparacion` R12; no se crea otro archivo). Sin `incluir_resumen`
   (ya lo da `kpis/hoy`) y sin pedir `despachos`, `seguimiento` ni `origen-destino`.
@@ -144,7 +144,7 @@ con datos reales lo que dan `GET /api/v2/kpis/hoy` y `GET /api/v2/viajes`:
 - **Seguridad (R1, R15):** sin entradas nuevas salvo `q` del buscador (texto de 1 a
   100 caracteres, se manda como parámetro a la API que lo valida en R2 de lectura;
   nada de SQL armado). Guardas de `_monitoreo.tsx` (roles `admin`/`monitorista`):
-  un rol cliente recibe 403 `sin_permiso` y no ve el destino. Los errores no traen
+  la guarda impide a un rol cliente montar Inicio y ver el destino. Los errores no traen
   texto de la base. Fila nueva en `docs/security.md` «Entradas externas» para `q`
   del buscador si la tabla lo pide. Sirve a C8.
 

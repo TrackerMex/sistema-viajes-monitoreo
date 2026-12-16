@@ -1,0 +1,99 @@
+import { useRef, useState } from "react";
+import { WifiOff } from "lucide-react";
+import { estadoViaje } from "../dominio/estados";
+import { antiguedad, hora } from "../dominio/fechas";
+import { rutaDeTramo, tramoEnCurso, type Viaje } from "../dominio/viajes";
+import { Avatar } from "./Avatar";
+import { ChipEstado } from "./ChipEstado";
+import { Dialogo } from "./Dialogo";
+import { EnlaceBoton } from "./EnlaceBoton";
+import { LineaAvance } from "./LineaAvance";
+import { Tarjeta } from "./Tarjeta";
+
+function FichaUnidad({ viaje }: { viaje: Viaje }) {
+  const [abierta, abrir] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={boton}
+        type="button"
+        className="mx-auto min-h-11 w-full max-w-lg rounded-campo hover:bg-control focus-visible:foco"
+        aria-label={"Ver ficha de la unidad " + viaje.economico}
+        onClick={() => abrir(true)}
+      >
+        <img alt="" src="/tracto.webp" width={1280} height={503} className="h-auto w-full" />
+      </button>
+      <Dialogo
+        titulo={"Unidad " + viaje.economico}
+        abierto={abierta}
+        alCambiar={abrir}
+        devolverFoco={boton}
+      >
+        <p>Operador · {viaje.operador || "Sin asignar"}</p>
+        {viaje.placas && <p>Placas · {viaje.placas}</p>}
+        {viaje.equipos && <p>Equipos · {viaje.equipos}</p>}
+      </Dialogo>
+    </>
+  );
+}
+
+export function TarjetaViajeDestacado({
+  viaje,
+  ahora,
+  folioComoEnlace,
+}: {
+  viaje: Viaje;
+  ahora: Date;
+  folioComoEnlace: boolean;
+}) {
+  const tramo = tramoEnCurso(viaje.tramos);
+  const estado = estadoViaje(viaje, tramo, ahora);
+  const edad = antiguedad(tramo?.gps_timestamp, ahora);
+  return (
+    <Tarjeta aria-label="Viaje destacado" className="wrap-break-word">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {folioComoEnlace ? (
+          <EnlaceBoton variante="enlace" className="px-0" to={"/viajes/" + viaje.id}>
+            {viaje.folio} · Ver viaje
+          </EnlaceBoton>
+        ) : (
+          <span>{viaje.folio}</span>
+        )}
+        <ChipEstado tono={estado.tono} icono={estado.icono}>
+          {estado.texto}
+        </ChipEstado>
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-titulo-tarjeta">{rutaDeTramo(tramo)}</h2>
+          <p className="text-cuerpo-chico text-texto-2">
+            {viaje.cliente_nombre}
+            {tramo && " · Tramo " + tramo.tramo_numero + " de " + viaje.total_tramos}
+          </p>
+        </div>
+        {tramo?.descarga_programada && (
+          <div className="flex items-center gap-2 sm:flex-col sm:items-end sm:gap-0">
+            <span className="text-cuerpo-chico text-texto-2">Cita</span>
+            <span className="text-hora">{hora(tramo.descarga_programada)}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 rounded-chip bg-fondo p-2 text-cuerpo-chico font-medium shadow-flotante">
+          <Avatar nombre={viaje.operador ?? ""} decorativo />
+          <span className="min-w-0">{viaje.operador || "Sin operador asignado"}</span>
+        </div>
+        <div className="flex min-w-0 items-center gap-2 rounded-chip bg-fondo p-2 text-cuerpo-chico text-neutro shadow-flotante">
+          <WifiOff aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0">
+            Sin GPS{tramo?.gps_estado && " · " + tramo.gps_estado}
+            {edad && " · Última validación " + edad}
+          </span>
+        </div>
+      </div>
+      <FichaUnidad viaje={viaje} />
+      {tramo && <LineaAvance tramo={tramo} economico={viaje.economico} />}
+    </Tarjeta>
+  );
+}

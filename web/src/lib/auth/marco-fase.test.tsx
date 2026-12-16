@@ -29,7 +29,7 @@ describe("R22–R24: MarcoDeUsuario y la línea de fase", () => {
 
     montar("/inicio");
 
-    expect(await screen.findByRole("heading", { name: "Inicio" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
     expect(await screen.findByText(/Solo lectura\. Datos .* \(hace 3 min\)\./)).toBeTruthy();
   });
 

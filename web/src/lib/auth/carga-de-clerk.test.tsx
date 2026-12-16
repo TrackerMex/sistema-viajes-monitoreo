@@ -61,7 +61,11 @@ describe("R30: Clerk en un chunk aparte", () => {
     expect(falso.proveedor).toBeNull();
     await act(async () => chunk.resolver(await cargarClerk()));
     expect(falso.proveedor).not.toBeNull();
-    expect(await screen.findByRole("heading", { name: "Inicio" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", {
+        name: /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/,
+      }),
+    ).toBeTruthy();
   });
 
   it("R30: sin la clave avisa sin pedir el chunk", () => {

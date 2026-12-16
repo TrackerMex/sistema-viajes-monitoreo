@@ -11,8 +11,8 @@ usarEntornoDePrueba();
 
 describe("R28: / lleva según el rol de GET /api/v2/auth/yo", () => {
   for (const [rol, destino, titulo] of [
-    ["admin", "/inicio", "Inicio"],
-    ["monitorista", "/inicio", "Inicio"],
+    ["admin", "/inicio", /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/],
+    ["monitorista", "/inicio", /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/],
     ["cliente_editor", "/mis-viajes", "Mis viajes"],
     ["cliente_lector", "/mis-viajes", "Mis viajes"],
   ] as const) {

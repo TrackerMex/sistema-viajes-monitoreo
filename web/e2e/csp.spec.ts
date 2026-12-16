@@ -1,0 +1,242 @@
+// migracion-convivencia-lectura, R10: la web servida por el binario Rust real
+// (web/playwright.csp.config.ts) no registra violaciones de CSP
+// (`securitypolicyviolation` ni errores de consola) en /entrar, /inicio y
+// /mis-viajes; el nonce del <meta property="csp-nonce"> coincide con el de la
+// cabecera Content-Security-Policy y cambia entre respuestas. La API va
+// interceptada por Playwright (api-sintetica.ts, de pantalla-inicio) con dos
+// overrides propios registrados después: el rol del usuario y el estado de
+// fase de R22/R23 (al día y atrasado). Clerk es el stub falso de la 7.
+import { expect, test, type Page } from "@playwright/test";
+
+import { instalarApiSintetica } from "./api-sintetica";
+
+interface ViolacionCsp {
+  directiva: string;
+  bloqueado: string;
+}
+
+declare global {
+  interface Window {
+    __cspViolaciones?: ViolacionCsp[];
+  }
+}
+
+/** Instante de hace `minutos`, en RFC 3339 con el desfase de Ciudad de México. */
+function haceMinutos(minutos: number): string {
+  const fecha = new Date(Date.now() - minutos * 60_000);
+  const partes: Record<string, string> = {};
+  for (const parte of new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(fecha)) {
+    partes[parte.type] = parte.value;
+  }
+  return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}:${partes.second}-06:00`;
+}
+
+// Registra antes de cargar la página: violaciones de CSP y errores de consola.
+async function vigilarConsola(page: Page): Promise<{ errores: string[] }> {
+  const errores: string[] = [];
+  await page.addInitScript(() => {
+    window.__cspViolaciones = [];
+    document.addEventListener("securitypolicyviolation", (evento) => {
+      window.__cspViolaciones?.push({
+        directiva: evento.violatedDirective,
+        bloqueado: evento.blockedURI,
+      });
+    });
+  });
+  page.on("console", (mensaje) => {
+    if (mensaje.type() === "error" && !/favicon/i.test(mensaje.text())) {
+      errores.push(mensaje.text());
+    }
+  });
+  page.on("pageerror", (error) => errores.push(error.message));
+  return { errores };
+}
+
+async function afirmarSinViolaciones(page: Page, errores: string[]): Promise<void> {
+  const violaciones = await page.evaluate(() => window.__cspViolaciones);
+  expect(violaciones, "violaciones de CSP en la página").toEqual([]);
+  expect(errores, "errores de consola en la página").toEqual([]);
+}
+
+/** El nonce del meta de la página: presente y ya sustituido por el binario. */
+async function nonceDeLaPagina(page: Page): Promise<string> {
+  const meta = page.locator('meta[property="csp-nonce"]');
+  await expect(meta).toHaveCount(1);
+  const nonce = await meta.evaluate(
+    (el) => (el as HTMLMetaElement).nonce || el.getAttribute("nonce") || "",
+  );
+  expect(nonce, "el nonce del meta no debe venir vacío").not.toBe("");
+  expect(nonce).not.toBe("__TRACKER_CSP_NONCE__");
+  return nonce;
+}
+
+function nonceDeLaCabecera(cabecera: string | undefined): string {
+  const encontrado = /'nonce-([^']+)'/.exec(cabecera ?? "");
+  return encontrado?.[1] ?? "";
+}
+
+/** Usuario de la sesión sintética: monitoreo o cliente, según la pantalla.
+ *  Se registra después de `instalarApiSintetica` para prevalecer sobre su
+ *  respuesta de `/auth/yo` (las rutas de Playwright corren en orden inverso). */
+async function instalarUsuario(page: Page, rol: "monitorista" | "cliente_editor"): Promise<void> {
+  await page.route("**/api/v2/auth/yo", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        usuario:
+          rol === "monitorista"
+            ? {
+                nombre: "Ana Pérez",
+                correo: "ana@example.com",
+                rol,
+                clientes: [],
+              }
+            : {
+                nombre: "Cora Editor",
+                correo: "cora@example.com",
+                rol,
+                clientes: [{ id: 1, nombre: "Transportes del Norte" }],
+              },
+      }),
+    });
+  });
+}
+
+/** El estado de fase que devuelve `GET /api/v2/fase` en esta prueba.
+ *  Registrada después de `instalarApiSintetica` (ver `instalarUsuario`). */
+async function instalarFase(
+  page: Page,
+  fase: {
+    escritura_nativa: boolean;
+    ultimo_refresco: string | null;
+    atrasado: boolean;
+  },
+): Promise<void> {
+  await page.route("**/api/v2/fase", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        escritura_nativa: fase.escritura_nativa,
+        solo_lectura: !fase.escritura_nativa,
+        ultimo_refresco: fase.ultimo_refresco,
+        atrasado: fase.atrasado,
+      }),
+    });
+  });
+}
+
+test.describe("R10: CSP de la web servida por el binario", () => {
+  test("el nonce del meta y el de la cabecera coinciden y cambian por respuesta", async ({
+    page,
+  }) => {
+    const { errores } = await vigilarConsola(page);
+    await instalarApiSintetica(page);
+
+    const respuesta = await page.goto("/");
+    const politica = respuesta?.headers()["content-security-policy"] ?? "";
+    expect(politica).toContain("default-src 'self';");
+    expect(politica).toContain("frame-ancestors 'none'");
+
+    const nonce = await nonceDeLaPagina(page);
+    expect(nonceDeLaCabecera(politica)).toBe(nonce);
+
+    const segunda = await page.request.get("/");
+    const nonce2 = nonceDeLaCabecera(segunda.headers()["content-security-policy"]);
+    expect(nonce2).not.toBe("");
+    expect(nonce2).not.toBe(nonce);
+
+    await afirmarSinViolaciones(page, errores);
+  });
+
+  test("/entrar: sin violaciones de CSP ni errores de consola", async ({ page }) => {
+    const { errores } = await vigilarConsola(page);
+    await instalarApiSintetica(page);
+
+    await page.addInitScript(() => sessionStorage.setItem("sinSesion", "1"));
+    await page.goto("/entrar");
+    // El stub de Clerk dibuja su formulario; basta que la página cargue.
+    await expect(page.getByText("Formulario de Clerk")).toBeVisible();
+    await nonceDeLaPagina(page);
+    await afirmarSinViolaciones(page, errores);
+  });
+
+  test("/inicio (monitoreo): sin violaciones y con la línea de fase al día", async ({
+    page,
+  }, testInfo) => {
+    const { errores } = await vigilarConsola(page);
+    await instalarApiSintetica(page);
+    await instalarUsuario(page, "monitorista");
+    await instalarFase(page, {
+      escritura_nativa: false,
+      ultimo_refresco: haceMinutos(3),
+      atrasado: false,
+    });
+
+    await page.goto("/inicio");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByText(
+        /Solo lectura\. Datos (?:de las|del \d+ de \w+ a las) \d{2}:\d{2} \(hace [34] min\)\./,
+      ),
+    ).toBeVisible();
+    await nonceDeLaPagina(page);
+    await afirmarSinViolaciones(page, errores);
+
+    await page.screenshot({
+      path: `${testInfo.outputDir}/csp-inicio-${testInfo.project.name}.png`,
+      fullPage: true,
+    });
+  });
+
+  test("/inicio (monitoreo): línea de fase atrasada", async ({ page }) => {
+    const { errores } = await vigilarConsola(page);
+    await instalarApiSintetica(page);
+    await instalarUsuario(page, "monitorista");
+    await instalarFase(page, {
+      escritura_nativa: false,
+      ultimo_refresco: haceMinutos(33),
+      atrasado: true,
+    });
+
+    await page.goto("/inicio");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByText(
+        /Los datos tienen atraso: la última copia es (?:de las|del \d+ de \w+ a las) \d{2}:\d{2} \(hace 3[34] min\)\./,
+      ),
+    ).toBeVisible();
+    await afirmarSinViolaciones(page, errores);
+  });
+
+  test("/mis-viajes (cliente): sin violaciones y sin desborde horizontal", async ({ page }) => {
+    const { errores } = await vigilarConsola(page);
+    await instalarApiSintetica(page);
+    await instalarUsuario(page, "cliente_editor");
+    await instalarFase(page, {
+      escritura_nativa: false,
+      ultimo_refresco: haceMinutos(3),
+      atrasado: false,
+    });
+
+    await page.goto("/mis-viajes");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await nonceDeLaPagina(page);
+    await afirmarSinViolaciones(page, errores);
+
+    const desborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(desborde).toBeLessThanOrEqual(1);
+  });
+});

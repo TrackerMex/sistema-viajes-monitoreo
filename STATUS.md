@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 7/24 (`feature_list.json`)
-**Pendientes**: Inicio (7) en la web y convivencia de lectura (11) en la API.
+**Features completadas**: 8/24 (`feature_list.json`)
+**Pendientes**: Despacho (8) en la web y convivencia de lectura (11) en su rama.
 **En producción**: no
 
 ---
@@ -42,13 +42,16 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15).
 - Sistema de diseño (6) aprobado el 2026-12-16. Hay 43 requisitos verificados,
   una muestra en `/muestra.html` durante el desarrollo y capturas en
-  `progress/sistema-de-diseno/`. La siguiente pantalla es Inicio (7).
+  `progress/sistema-de-diseno/`.
 - Lectura de viajes (5) aprobada el 2026-12-16. Siete consultas de lectura,
   aislamiento por cliente, contrato OpenAPI y cliente web tipado. La paridad
   cubre 52 casos del PHP. El p95 local del listado fue 35.49 ms y el de
   detalle 2.99 ms sobre 73 154 viajes sintéticos.
-- Las 17 features restantes tienen spec aprobada. La 7 y la 11 pueden avanzar en
-  ramas separadas. Consultar `progress/history.md` y `progress/orden-api.md`.
+- Inicio (7) aprobado el 2026-12-16. La pantalla de monitoreo reúne indicadores,
+  un viaje destacado, búsqueda y cronograma. Los 21 requisitos tienen trazabilidad
+  y hay 25 capturas en `progress/pantalla-inicio/`.
+- Las 16 features restantes tienen spec aprobada. Sigue Despacho (8) en la web.
+  La convivencia de lectura (11) se prueba en una rama independiente. Consultar `progress/history.md` y `progress/orden-api.md`.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -108,6 +111,13 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Inicio de monitoreo integrado. El equipo y el revisor ejecutaron
+`./init.sh` en verde. Pasaron 28 casos de Playwright a cuatro anchuras.
+Ver `progress/impl_pantalla-inicio.md` y `progress/review_pantalla-inicio.md`.
+El PHP sigue siendo responsable de las escrituras en producción.
+
+### Sesión anterior
 
 **2026-12-16** — Lectura de viajes y sistema de diseño integrados en `main`.
 Revisión independiente aprobada en `progress/review_migracion-lectura-viajes.md`.

@@ -171,3 +171,15 @@ las precisiones que correspondan en su spec y pruebas.
   escribir. La 11 coordina Docker mientras la 7 trabaja en la web.
 - Mantener el orden de `progress/orden-api.md`. Aún se necesitan los datos de
   infraestructura y la verificación de Clerk real antes del despliegue.
+
+
+## 2026-12-16 · pantalla-inicio (7)
+
+Coordinación desde Codex con Herdr. Se integraron la pantalla de monitoreo,
+las consultas y estados, la navegación por teclado y las pruebas de accesibilidad.
+En un día con viajes completados se conserva el cronograma. La validación
+manual del GPS se muestra por separado de la señal del proveedor. Un 403
+conserva la sesión y los demás bloques siguen disponibles.
+Implementación de referencia `4847134`. Revisión independiente aprobada.
+Pasaron 327 pruebas Rust, 226 web y 28 de navegador en cuatro anchuras.
+Quedan la convivencia en su rama y Despacho como siguiente pantalla.

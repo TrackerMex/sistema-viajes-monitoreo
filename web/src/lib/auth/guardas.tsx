@@ -46,7 +46,7 @@ export function AvisoDeGrupo({ grupo }: { grupo: Grupo }) {
     );
   return (
     <PantallaDePaso>
-      <Aviso tono="info" acciones={enlace}>
+      <Aviso tono="info" titulo="Sin permiso" acciones={enlace}>
         {grupo === "monitoreo"
           ? "Esta sección es solo para el centro de monitoreo."
           : "Esta sección es solo para clientes."}

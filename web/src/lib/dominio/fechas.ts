@@ -91,3 +91,40 @@ export function antiguedadDeDatos(instante: Date | string, ahora: Date | string)
   const dias = Math.floor(horas / 24);
   return `hace ${dias} d`;
 }
+
+const fechaCorta = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: ZONA_HORARIA,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const fechaLarga = new Intl.DateTimeFormat("es-MX", {
+  timeZone: ZONA_HORARIA,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+export function hoyEnCdmx(ahora: Date = new Date()) {
+  return fechaCorta.format(ahora);
+}
+
+export function hora(valor: string | Date) {
+  return formatearFechaHora(valor).slice(-5);
+}
+
+export function encabezadoDeHoy(ahora: Date) {
+  return (fechaLarga.format(ahora) + " · " + hora(ahora) + " h · CDMX").toUpperCase();
+}
+
+export function saludo(ahora: Date) {
+  const h = Number(hora(ahora).slice(0, 2));
+  if (h < 6 || h >= 19) return "Buenas noches";
+  return h < 12 ? "Buenos días" : "Buenas tardes";
+}
+
+export function antiguedad(valor: string | undefined | null, ahora: Date) {
+  if (!valor) return null;
+  const minutos = Math.floor((ahora.getTime() - Date.parse(valor)) / 60000);
+  return minutos >= 0 ? "hace " + minutos + " min" : null;
+}
