@@ -382,13 +382,12 @@ async fn r8_invitar_acepta_el_conflicto_de_clerk_y_dice_si_ya_hay_cuenta(pool: P
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r8_invitar_solo_admite_fichas_nativas_activas_y_sin_vinculo(pool: PgPool) {
+async fn r8_invitar_solo_admite_fichas_activas_y_sin_vinculo(pool: PgPool) {
     let falso = preparar(&pool).await;
     unir(&pool, 11, "user_2yaVinculada", "jose@example.com").await;
     for (id, motivo) in [
         ("99", "no existe"),
         ("12", "inactiva"),
-        ("13", "se importó del PHP"),
         ("11", "ya está vinculada"),
     ] {
         let (codigo, texto) = tramitar(&pool, &falso, &["invitar", "--usuario", id]).await;
@@ -539,7 +538,6 @@ async fn r8_un_vinculo_en_conflicto_no_se_reasigna(pool: PgPool) {
         // Clerk dice que la creó `clerk importar` para el usuario 13.
         ("11", &del_php, "es de otra cuenta"),
         ("12", &otra, "inactiva"),
-        ("13", &otra, "se importó del PHP"),
         ("99", &otra, "no existe"),
     ] {
         let argumentos = ["vincular", "--usuario", id, "--clerk", clerk];
@@ -549,6 +547,120 @@ async fn r8_un_vinculo_en_conflicto_no_se_reasigna(pool: PgPool) {
     }
     assert_eq!(vinculos(&pool).await, antes);
     assert_eq!(eventos(&pool).await, Vec::<Value>::new());
+}
+
+/// Lo que hace la web: el admin 1 da de baja o reactiva la ficha 13.
+async fn activar_13(pool: &PgPool, activo: bool) {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::raw_sql("SET LOCAL ROLE tracker_app; SELECT set_config('tracker.usuario_id', '1', true)")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query(
+        "SELECT tracker_admin_activar_usuario(13, \
+                (SELECT version FROM tracker_admin_usuarios(13)), $1, gen_random_uuid())",
+    )
+    .bind(activo)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_una_importada_inactiva_al_corte_se_reactiva_se_invita_y_se_vincula(pool: PgPool) {
+    let falso = preparar(&pool).await;
+    activar_13(&pool, false).await;
+    let (codigo, texto) = tramitar(&pool, &falso, &["invitar", "--usuario", "13"]).await;
+    assert_eq!(codigo, 2, "{texto}");
+    assert!(texto.contains("inactiva"), "{texto}");
+
+    activar_13(&pool, true).await;
+    let (codigo, texto) = tramitar(&pool, &falso, &["invitar", "--usuario", "13"]).await;
+    assert_eq!(codigo, 0, "{texto}");
+    assert!(texto.contains("usuario 13 -: invitado"), "{texto}");
+    // La persona se registró con el correo de la invitación.
+    let clerk = falso.con_identidad("heredada@example.com");
+    let vincular = ["vincular", "--usuario", "13", "--clerk", clerk.as_str()];
+    for resultado in ["vinculado", "sin_cambios"] {
+        let (codigo, texto) = tramitar(&pool, &falso, &vincular).await;
+        assert_eq!(codigo, 0, "{texto}");
+        let linea = format!("usuario 13 {clerk}: {resultado}");
+        assert!(texto.contains(&linea), "{texto}");
+    }
+    // Sin huella: la contraseña del PHP no viajó a Clerk.
+    assert_eq!(
+        vinculos(&pool).await,
+        [(
+            13,
+            clerk.clone(),
+            Some("heredada@example.com".to_owned()),
+            false,
+            false
+        )]
+    );
+    let rol: String = sqlx::query_scalar("SELECT rol::text FROM tracker_acceso_por_clerk($1)")
+        .bind(&clerk)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rol, "cliente_lector");
+    let acciones: Vec<Value> = eventos(&pool)
+        .await
+        .iter()
+        .map(|evento| evento["accion"].clone())
+        .collect();
+    assert_eq!(
+        acciones,
+        [
+            "usuario_desactivado",
+            "usuario_reactivado",
+            "usuario_vinculado"
+        ]
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_una_importada_pasa_por_las_mismas_comprobaciones(pool: PgPool) {
+    let falso = preparar(&pool).await;
+    let ajena = falso.con_usuario("10", "heredada@example.com");
+    let otro_correo = falso.con_identidad("otra@example.com");
+    let sin_verificar = falso.con_identidad("heredada@example.com");
+    falso.cambiar(&sin_verificar, |u| u.verificacion = Some("unverified"));
+    let de_10 = falso.con_identidad("heredada@example.com");
+    unir(&pool, 10, &de_10, "nueva@example.com").await;
+    for (clerk, motivo) in [
+        (&ajena, "es de otra cuenta"),
+        (&otro_correo, "no es exactamente"),
+        (&sin_verificar, "verificado"),
+        (&de_10, "es de otra cuenta"),
+    ] {
+        let argumentos = ["vincular", "--usuario", "13", "--clerk", clerk.as_str()];
+        let (codigo, texto) = tramitar(&pool, &falso, &argumentos).await;
+        assert_eq!(codigo, 2, "{texto}");
+        assert!(texto.contains(motivo), "{texto}");
+    }
+    assert_eq!(vinculos(&pool).await.len(), 1);
+
+    // La que creó `clerk importar` para ella misma sí es suya.
+    let propia = falso.con_usuario("13", "heredada@example.com");
+    let argumentos = ["vincular", "--usuario", "13", "--clerk", propia.as_str()];
+    let (codigo, texto) = tramitar(&pool, &falso, &argumentos).await;
+    assert_eq!(codigo, 0, "{texto}");
+
+    // Ya vinculada, se sigue rechazando.
+    let nueva = falso.con_identidad("heredada@example.com");
+    let antes = vinculos(&pool).await;
+    for argumentos in [
+        &["invitar", "--usuario", "13"][..],
+        &["vincular", "--usuario", "13", "--clerk", &nueva],
+    ] {
+        let (codigo, texto) = tramitar(&pool, &falso, argumentos).await;
+        assert_eq!(codigo, 2, "{texto}");
+        assert!(texto.contains("ya está vinculada"), "{texto}");
+    }
+    assert_eq!(vinculos(&pool).await, antes);
+    assert_eq!(eventos(&pool).await.len(), 1);
 }
 
 /// Corre el trámite con Clerk detenido en `patron` y hace `cambio` en la base
@@ -934,7 +1046,7 @@ async fn r14_r16_el_operador_trabaja_con_un_rol_dueno_sin_superusuario(pool: PgP
     operador::bloquear_administracion(&mut tx).await.unwrap();
     assert!(operador::es_ultimo_admin(&mut tx, 1).await.unwrap());
     let ficha = operador::ficha(&mut tx, 10).await.unwrap().unwrap();
-    assert!(ficha.nativa && ficha.activo && !ficha.es_admin && ficha.clerk_user_id.is_none());
+    assert!(ficha.activo && !ficha.es_admin && ficha.clerk_user_id.is_none());
     operador::vincular(&mut tx, 10, "user_2nueva", "nueva@example.com")
         .await
         .unwrap();

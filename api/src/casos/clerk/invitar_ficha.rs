@@ -1,6 +1,6 @@
 //! Caso de uso: `tracker-api clerk invitar` (migracion-administracion, R8).
-//! Pide a Clerk que invite al correo de una ficha nativa pendiente de vincular.
-//! Clerk manda el correo y aloja el registro; aquí no se guarda nada: la ficha
+//! Pide a Clerk que invite al correo de una ficha activa y sin vínculo, nativa
+//! o importada del PHP. Clerk manda el correo y aloja el registro; aquí no se guarda nada: la ficha
 //! sigue sin acceso hasta que el operador la vincula.
 
 use sqlx::PgConnection;
@@ -18,9 +18,6 @@ pub async fn invitar_ficha(
     let ficha = operador::ficha(conn, tramite.usuario_id)
         .await?
         .ok_or(Rechazo::NoExiste)?;
-    if !ficha.nativa {
-        return Err(Rechazo::NoEsNativa.into());
-    }
     if ficha.clerk_user_id.is_some() {
         return Err(Rechazo::YaVinculada.into());
     }

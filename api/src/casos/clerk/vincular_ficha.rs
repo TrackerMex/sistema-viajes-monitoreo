@@ -1,6 +1,6 @@
 //! Caso de uso: `tracker-api clerk vincular` (migracion-administracion, R8,
-//! R16). Une una ficha nativa activa con la identidad de Clerk que indica el
-//! operador. Que el correo coincida no basta para dar acceso: hace falta esta
+//! R16). Une una ficha activa y sin vínculo, nativa o importada del PHP, con la
+//! identidad de Clerk que indica el operador. Que el correo coincida no basta para dar acceso: hace falta esta
 //! acción explícita, y un vínculo en conflicto nunca se reasigna.
 
 use serde_json::json;
@@ -101,9 +101,6 @@ async fn vinculable(conn: &mut PgConnection, id: i64, clerk_id: &str) -> Result<
         .is_some()
     {
         return Err(Rechazo::IdentidadDeOtraCuenta.into());
-    }
-    if !ficha.nativa {
-        return Err(Rechazo::NoEsNativa.into());
     }
     if !ficha.activo {
         return Err(Rechazo::Inactiva.into());

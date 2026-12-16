@@ -147,8 +147,6 @@ pub async fn nueva_operacion(conn: &mut PgConnection) -> Result<String, sqlx::Er
 pub struct Ficha {
     pub correo: String,
     pub activo: bool,
-    /// Alta de la app nueva (`usuarios.origen`), no importada del PHP.
-    pub nativa: bool,
     /// Si su decisión de rol vigente es `admin`, aunque esté inactiva.
     pub es_admin: bool,
     /// El usuario de Clerk vinculado.
@@ -162,7 +160,6 @@ impl fmt::Debug for Ficha {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Ficha")
             .field("activo", &self.activo)
-            .field("nativa", &self.nativa)
             .field("es_admin", &self.es_admin)
             .field("clerk_user_id", &self.clerk_user_id)
             .field("baneado", &self.baneado)
@@ -174,7 +171,7 @@ impl fmt::Debug for Ficha {
 /// después de `bloquear_administracion`.
 pub async fn ficha(conn: &mut PgConnection, usuario_id: i64) -> Result<Option<Ficha>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT u.email::text AS correo, u.activo, u.origen = 'nativo' AS nativa, \
+        "SELECT u.email::text AS correo, u.activo, \
                 coalesce(d.rol = 'admin' AND d.rol_legacy_al_decidir = u.role, false) AS es_admin, \
                 v.clerk_user_id, coalesce(v.baneado, false) AS baneado \
            FROM usuarios u \
@@ -199,7 +196,7 @@ pub async fn usuario_de_identidad(
 }
 
 /// Guarda el vínculo de una ficha que no tenía. Sin huella de contraseña: la
-/// de una ficha nativa solo vive en Clerk. No reemplaza un vínculo: si ya hay
+/// eligió la persona en Clerk y solo vive allá. No reemplaza un vínculo: si ya hay
 /// uno de la ficha o de la identidad, falla por una restricción única.
 pub async fn vincular(
     conn: &mut PgConnection,

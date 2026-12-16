@@ -7,7 +7,7 @@ servidor falso de las pruebas.
 
 | Comando | Qué hace |
 |---|---|
-| `clerk invitar` | Pide a Clerk que invite al correo de una ficha nativa activa y sin vínculo. Con una invitación pendiente no manda otra; vencida o revocada, la vuelve a emitir |
+| `clerk invitar` | Pide a Clerk que invite al correo de una ficha activa y sin vínculo, nativa o importada. Con una invitación pendiente no manda otra; vencida o revocada, la vuelve a emitir |
 | `clerk vincular --clerk <user_…>` | Une la ficha con la identidad que indica el operador. Repetir el mismo par no cambia nada; un conflicto nunca se reasigna |
 | `clerk reconciliar` | Lleva a Clerk el baneo o su reversión según `activo` de PostgreSQL |
 | `clerk correo --correo <nuevo>` | Pone en la ficha el correo principal verificado de la misma identidad. No cambia nada en Clerk |
@@ -39,7 +39,7 @@ en su propia conexión hasta terminar. `clerk importar`, `clerk sincronizar`, `i
 |---|---|---|
 | R5, R6, R7, R10 | 22 fotografías del PHP (`clientes` 9, `usuarios` 7, `cliente_usuario` 6). Son la referencia; las pruebas de paridad son de la API | `dd28d39` |
 | R8 | `op::r8_la_invitacion_envia_solo_el_correo_y_no_lee_el_enlace`, `op::r8_solo_cuenta_una_invitacion_pendiente_de_la_direccion_exacta`, `op::r8_el_correo_principal_solo_esta_verificado_si_clerk_lo_dice`, `op::r8_un_id_de_clerk_tiene_la_forma_del_vinculo`, `op::r8_argumentos_invalidos_terminan_con_1_y_el_uso_sin_conectarse` | `f7d487c` |
-| R8 | `op::r8_invitar_manda_una_invitacion_y_repetir_no_manda_otra`, `op::r8_una_invitacion_vencida_o_revocada_se_vuelve_a_emitir`, `op::r8_invitar_acepta_el_conflicto_de_clerk_y_dice_si_ya_hay_cuenta`, `op::r8_invitar_solo_admite_fichas_nativas_activas_y_sin_vinculo`, `op::r8_si_clerk_no_responde_termina_con_1_y_no_cambia_nada` | `f7d487c` |
+| R8 | `op::r8_invitar_manda_una_invitacion_y_repetir_no_manda_otra`, `op::r8_una_invitacion_vencida_o_revocada_se_vuelve_a_emitir`, `op::r8_invitar_acepta_el_conflicto_de_clerk_y_dice_si_ya_hay_cuenta`, `op::r8_invitar_solo_admite_fichas_activas_y_sin_vinculo`, `op::r8_si_clerk_no_responde_termina_con_1_y_no_cambia_nada` | `f7d487c` |
 | R8 | `op::r8_sin_una_cuenta_de_control_valida_no_se_tramita`, `op::r8_r16_vincular_da_acceso_registra_el_evento_y_se_puede_repetir`, `op::r8_vincular_exige_el_correo_principal_verificado_y_exacto`, `op::r8_un_vinculo_en_conflicto_no_se_reasigna`, `op::r8_si_la_ficha_cambia_mientras_clerk_responde_no_se_vincula` | `f7d487c` |
 | R9 | `op::r9_r16_el_correo_cambia_solo_con_la_misma_identidad_verificada`, `op::r9_el_correo_no_cambia_si_es_de_otra_ficha_o_no_hay_vinculo_activo` | `f7d487c` |
 | R9 | `ac::r9_r16_asignar_deja_un_evento_con_el_operador_y_la_nota`, `ac::r9_el_operador_solo_cambia_el_estado_de_un_admin`, `ac::r9_argumentos_de_estado_invalidos_terminan_con_1_y_el_uso_sin_conectarse` | `b6e13d7` |
@@ -100,6 +100,8 @@ pide el encargo.
 
 ## Falta o queda abierto
 
+Los puntos 2 y 4 quedaron resueltos en «Cierre».
+
 1. **Ensayo contra Clerk en staging** (tarea 2 de R8): necesita la instancia y las claves del humano. Los códigos
    `duplicate_record` y `form_identifier_exists`, y el filtro `query` de las invitaciones, salen del OpenAPI público
    de Clerk y no se han probado contra el servicio.
@@ -110,3 +112,35 @@ pide el encargo.
    `migracion-corte` debe conservar un lugar con esas dos variables.
 4. **Documentos que no son míos**: la fila `CLERK_SECRET_KEY` de `docs/conventions.md` y la de `tracker-api clerk`
    en `docs/security.md` solo nombran `importar` y `sincronizar`; `AGENTS.md` §9.4 no lista los comandos nuevos.
+
+## Cierre
+
+**R8 ampliado** (enmienda del 2026-12-16 en `requirements.md`). `clerk invitar` y `clerk vincular` admiten cualquier
+ficha activa y sin vínculo, nativa o importada del PHP. Solo se quitó la restricción de origen; las demás
+comprobaciones son las mismas.
+
+| R | Prueba en `api/tests/clerk_operador.rs` | Commit |
+|---|---|---|
+| R8 | `r8_una_importada_inactiva_al_corte_se_reactiva_se_invita_y_se_vincula`, `r8_una_importada_pasa_por_las_mismas_comprobaciones` (identidad ajena, `external_id` ajeno, correo distinto o sin verificar, y ya vinculada) | el de este cierre |
+
+**Documentos.** `docs/despliegue.md`: cuentas importadas sin vínculo y el aviso para la 17. `docs/conventions.md`: fila
+`CLERK_SECRET_KEY`. `docs/security.md`: fila nueva para los trámites de `clerk`, otra para `accesos desactivar` y
+`reactivar`, y los campos que se leen de Clerk.
+
+**Comandos**
+
+| Comando | Resultado |
+|---|---|
+| `cargo test --test clerk_operador` antes del cambio | 24 pasan, 2 fallan (las dos nuevas, con «la ficha se importó del PHP») |
+| `cargo test --test clerk_operador --test accesos_cli --test clerk_cli --test calidad` | 26, 20, 20 (1 ignorada, la de Clerk real) y 26 pasan |
+| `cargo fmt --check` | Sin cambios |
+| `cargo clippy --all-targets -- -D warnings` | **Falla** por `type_complexity` en `api/tests/comun/administracion.rs:155`, archivo del implementer de API que entró en `7741b7a`. Con solo esa regla permitida, no hay más avisos |
+
+**Pendiente, no es una falla**
+
+1. Ensayo con Clerk real en staging, al final y con las claves del humano.
+2. Lugar del operador después del corte, con el rol dueño y `CLERK_SECRET_KEY`: lo resuelve la 17.
+3. Dato para la reversa de la 17: una cuenta importada que vinculó el operador queda sin huella de contraseña. Si la
+   escritura nativa se apaga y vuelve a correr `clerk sincronizar`, enviará a Clerk la contraseña del PHP y
+   reemplazará la que la persona creó allá. Es la regla de la feature 4 (durante la convivencia manda el PHP), pero
+   conviene avisar a esas personas.

@@ -32,7 +32,6 @@ pub struct Tramite {
 pub enum Rechazo {
     NoExiste,
     Inactiva,
-    NoEsNativa,
     YaVinculada,
     SinVinculo,
     ControlSinVinculo,
@@ -58,7 +57,6 @@ impl fmt::Display for Rechazo {
         f.write_str(match self {
             Self::NoExiste => "la ficha no existe",
             Self::Inactiva => "la ficha está inactiva",
-            Self::NoEsNativa => "la ficha se importó del PHP: este trámite es para altas nuevas",
             Self::YaVinculada => {
                 "la ficha ya está vinculada a otra identidad de Clerk: revisa el caso, no se \
                  reasigna"

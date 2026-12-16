@@ -213,9 +213,14 @@ acceso (activo, vinculado y sin baneo), ni `accesos` ni la web quitan al último
 Con la escritura nativa **encendida**, el admin da de alta y edita cuentas en
 Administración, y el operador completa lo que toca a Clerk y a los admin. Los
 comandos corren igual que en «Primeros pasos»: en un contenedor con la imagen
-de la app, `DATABASE_URL` del rol dueño y `CLERK_SECRET_KEY`. Hoy es
-`refresco`; si `migracion-corte` lo retira, corre el mismo binario con esas dos
-variables. El servidor web no recibe la clave.
+de la app, `DATABASE_URL` del rol dueño y `CLERK_SECRET_KEY`. El servidor web no
+recibe ninguna de las dos.
+
+> **Pendiente de `migracion-corte` (17):** hoy solo el contenedor `refresco`
+> tiene el rol dueño y la clave, y después del corte ya no importa ni
+> sincroniza. Antes de detenerlo o retirarlo, el operador necesita otro lugar
+> con esas dos variables; sin él no se pueden invitar, vincular, reconciliar ni
+> cambiar correos, ni decidir los admin.
 
 En los ejemplos se omite `docker exec "<contenedor-refresco>" /app/`.
 `--por` es tu nombre: queda en la bitácora de eventos y, al invitar y
@@ -226,7 +231,7 @@ clave es de otra instancia y el trámite se detiene.
 
 | Trámite | Comando |
 |---|---|
-| Invitar una cuenta nueva | `tracker-api clerk invitar --usuario <id> --control <id> --por <nombre>` |
+| Invitar una cuenta sin vínculo | `tracker-api clerk invitar --usuario <id> --control <id> --por <nombre>` |
 | Vincularla con su identidad | `tracker-api clerk vincular --usuario <id> --clerk <user_…> --control <id> --por <nombre>` |
 | Llevar a Clerk una baja o una reactivación | `tracker-api clerk reconciliar --usuario <id> --control <id> --por <nombre>` |
 | Cambiar el correo | `tracker-api clerk correo --usuario <id> --correo <nuevo> --control <id> --por <nombre>` |
@@ -253,6 +258,15 @@ clave es de otra instancia y el trámite se detiene.
 Si el correo ya tenía cuenta en Clerk, `invitar` lo dice: pasa directo a
 «Vincular». Un conflicto (la ficha o la identidad ya son de otra cuenta) se
 revisa con el admin; el comando nunca reasigna un vínculo.
+
+### Cuentas importadas del PHP sin vínculo
+
+Después del corte `clerk importar` ya no corre. Una cuenta importada que
+estaba inactiva y se reactiva después se tramita igual que un alta: un admin la
+reactiva en Administración, el operador la invita y la vincula. Las
+comprobaciones son las mismas. Su contraseña del PHP no se copia: la persona
+crea una en Clerk. Si la cuenta ya tiene vínculo, no se invita ni se vincula
+otra vez; usa `clerk reconciliar`.
 
 ### Baja y reactivación
 
