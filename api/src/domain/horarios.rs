@@ -10,6 +10,7 @@
 
 use std::fmt;
 
+use crate::domain::estados::instante_valido;
 use crate::domain::fechas::Fecha;
 
 /// Un instante en segundos desde la época unix (UTC).
@@ -213,15 +214,37 @@ pub fn fechas_del_viaje(tramos: &[TramoProgramado]) -> Option<(Fecha, Fecha)> {
     Some((desde, hasta))
 }
 
+/// Los segundos unix de un instante RFC 3339 ya validado con
+/// `estados::instante_valido`; `None` si no lo es.
+pub fn segundos_de(texto: &str) -> Option<Instante> {
+    if !instante_valido(texto) {
+        return None;
+    }
+    let numero = |desde: usize, hasta: usize| texto.get(desde..hasta)?.parse::<i64>().ok();
+    let dias = dias_desde_civil(numero(0, 4)?, numero(5, 7)?, numero(8, 10)?);
+    let hora = numero(11, 13)? * 3_600 + numero(14, 16)? * 60 + numero(17, 19)?;
+    let desfase = if texto.ends_with('Z') {
+        0
+    } else {
+        let signo = if texto.as_bytes().get(19) == Some(&b'-') {
+            -1
+        } else {
+            1
+        };
+        signo * (numero(20, 22)? * 3_600 + numero(23, 25)? * 60)
+    };
+    Some(dias * 86_400 + hora - desfase)
+}
+
 /// La fecha local (CDMX) de un instante.
-fn fecha_local_cdmx(instante: Instante) -> Option<Fecha> {
+pub fn fecha_local_cdmx(instante: Instante) -> Option<Fecha> {
     let dias = (instante + DESFASE_CDMX).div_euclid(86_400);
     let (anio, mes, dia) = civil_desde_dias(dias);
     Fecha::desde_texto(&format!("{anio:04}-{mes:02}-{dia:02}"))
 }
 
 /// El instante en que empieza el día local (CDMX) indicado.
-fn inicio_del_dia_cdmx(fecha: Fecha) -> Instante {
+pub fn inicio_del_dia_cdmx(fecha: Fecha) -> Instante {
     let texto = fecha.to_string();
     let mut partes = texto.split('-');
     let anio: i64 = partes

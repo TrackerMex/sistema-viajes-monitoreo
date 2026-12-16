@@ -7,6 +7,7 @@ pub mod fechas;
 pub mod horarios;
 pub mod incidencias;
 pub mod paginacion;
+pub mod programacion;
 pub mod refresco;
 pub mod roles;
 pub mod viajes;
