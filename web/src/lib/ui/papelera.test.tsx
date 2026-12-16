@@ -73,6 +73,44 @@ describe("R23, R24, R33, R35: VistaPapelera", () => {
     );
   });
 
+  it("R23: un viaje importado muestra el total de tramos aunque falte el conjunto restaurable", async () => {
+    const api = crearApi(async () => ({
+      pagina: 1,
+      limite: 25,
+      total: 1,
+      elementos: [
+        {
+          operacion: "viaje-203",
+          version: "v-3",
+          viaje_id: 203,
+          entidad: "viaje",
+          id: 203,
+          folio: "TN-0003",
+          cliente: "Transportes del Norte",
+          economico: "TN-101",
+          estado: "en_curso",
+          total_tramos: 3,
+          eliminado_at: "2026-12-16T10:00:00-06:00",
+          tramos: [],
+          despachos: [],
+          puede_restaurar: false,
+          bloqueo: "Requiere revisión",
+        },
+      ],
+    }));
+    const queryClient = new QueryClient();
+    await montarConRouter(() => (
+      <QueryClientProvider client={queryClient}>
+        <VistaPapelera api={api} />
+      </QueryClientProvider>
+    ));
+    const viaje = within(await screen.findByRole("article"));
+    expect(viaje.getByText("Requiere revisión")).toBeTruthy();
+    expect(viaje.queryByRole("button", { name: "Restaurar" })).toBeNull();
+    expect(viaje.getByText("3 tramos")).toBeTruthy();
+    expect(viaje.queryByText(/0 despachos/)).toBeNull();
+  });
+
   it("R23 R24 R37: tras actualizar usa la versión vigente, lista elementos, muestra bloqueo si no puede restaurar y confirma restauración por conjunto", async () => {
     let version = "v-1";
     const api = crearApi(async () => ({
