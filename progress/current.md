@@ -55,6 +55,19 @@ la verificación integral y completar R27–28 en el entorno real autorizado.
 Grafo regenerado sin modelos. El extractor local omitió los 17 archivos SQL
 por falta del módulo opcional `tree_sitter_sql`.
 
+A las 12:01 empezó la integración del detalle de viaje de `c58aa90` con la
+consulta de fase, la recarga por cambio de copia y las pruebas CSP locales.
+
+A las 12:02 se completó la integración del detalle. La prueba de R24 confirma
+que una nueva copia actualiza sus instrucciones una sola vez y conserva el
+tramo elegido. Pasaron compilación, tipos, lint, 351 pruebas web (51 archivos)
+y formato. Pasaron los 20 casos CSP con Chromium en escritorio y móvil,
+incluidos Despacho, Viajes y el cambio de tramo del detalle. Se usó el
+binario local de esta rama en 4180 con Clerk y API simulados, sin acceso a
+bases de datos. Se regeneró el grafo con las mismas limitaciones de SQL.
+La 11 sigue en curso. Falta la validación general con la 10, además de los
+ensayos autorizados de producción.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

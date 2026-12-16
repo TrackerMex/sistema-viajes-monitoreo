@@ -9,7 +9,7 @@ import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
 import { Tabla } from "../../lib/ui/Tabla";
 import { useAhora } from "../../lib/useAhora";
 
-export const Route = createFileRoute("/_monitoreo/viajes")({
+export const Route = createFileRoute("/_monitoreo/viajes/")({
   component: Viajes,
   validateSearch: validarListado,
 });
