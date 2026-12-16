@@ -11,6 +11,8 @@
 
 mod comun;
 
+use std::collections::BTreeMap;
+
 use comun::lectura::{ADMIN, Api, escenario};
 use serde_json::Value;
 use sqlx::PgPool;
@@ -55,6 +57,17 @@ fn viaje(cuerpo: &Value, id: i64) -> &Value {
         .iter()
         .find(|viaje| viaje["id"].as_i64() == Some(id))
         .unwrap_or_else(|| panic!("falta el viaje {id}: {cuerpo}"))
+}
+
+/// Todos los tramos de la respuesta, por id.
+fn tramos(cuerpo: &Value) -> BTreeMap<i64, Value> {
+    cuerpo["viajes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|viaje| viaje["tramos"].as_array().unwrap().clone())
+        .map(|tramo| (tramo["id"].as_i64().unwrap(), tramo))
+        .collect()
 }
 
 // ── R6 ──────────────────────────────────────────────────────────────────
@@ -137,4 +150,99 @@ async fn r6_solo_viajes_y_tramos_visibles_en_listado_conteos_filtros_y_orden(poo
     assert_eq!(cuerpo["total"], 2);
     assert_eq!(cuerpo["resumen"]["total"], 2);
     assert_eq!(cuerpo["facetas"]["unidades"].as_array().unwrap().len(), 1);
+}
+
+// ── R10 ─────────────────────────────────────────────────────────────────
+
+/// `con_retraso` de cada tramo y de cada viaje con `incluir_cancelados`.
+async fn retrasos(api: &Api) -> (BTreeMap<i64, bool>, BTreeMap<i64, bool>) {
+    let cuerpo = api
+        .ok("/api/v2/viajes?limite=500&incluir_cancelados=true", ADMIN)
+        .await;
+    let de_tramos = tramos(&cuerpo)
+        .into_iter()
+        .map(|(id, tramo)| (id, tramo["con_retraso"].as_bool().unwrap()))
+        .collect();
+    let de_viajes = cuerpo["viajes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| {
+            (
+                v["id"].as_i64().unwrap(),
+                v["con_retraso"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    (de_tramos, de_viajes)
+}
+
+fn con_retraso(banderas: &BTreeMap<i64, bool>) -> Vec<i64> {
+    banderas
+        .iter()
+        .filter(|(_, retraso)| **retraso)
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_cada_condicion_del_retraso_con_el_reloj_de_la_api(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+
+    // Con el reloj en la fecha ancla: el tramo 4 salió tarde (a), el 6 y el
+    // 20 descargaron tarde (c), el 12 salió tarde (a). El 5 sale a las 19:00
+    // y con el reloj del sistema (días después) ya estaría retrasado. El 3
+    // salió tarde pero está completado (a no aplica). Los tramos 9 y 11 del
+    // viaje 4 descargaron tarde, pero el viaje está cancelado.
+    let (de_tramos, de_viajes) = retrasos(&api).await;
+    assert_eq!(con_retraso(&de_tramos), [4, 6, 9, 11, 12, 20]);
+    assert_eq!(con_retraso(&de_viajes), [2, 3, 5, 10]);
+    assert_eq!(de_viajes[&4], false);
+
+    sql(
+        &pool,
+        "-- (a) sin real: «ahora» ya pasó la salida a patio del tramo 5.
+         UPDATE viaje_tramos SET salida_patio = '2026-12-11 11:00:00-06' WHERE id = 5;
+         -- (a) falsa y (b) por su real: el tramo 12 salió antes, cargó tarde.
+         UPDATE viaje_tramos SET salida_patio_real = '2026-12-11 07:55:00-06' WHERE id = 12;
+         -- (a) y (b) falsas: el tramo 4 salió y cargó a tiempo.
+         UPDATE viaje_tramos SET salida_patio_real = '2026-12-11 11:50:00-06',
+           cita_carga_real = '2026-12-11 12:55:00-06' WHERE id = 4;
+         -- (b) no aplica a un tramo pendiente, aunque su cita ya pasó.
+         UPDATE viaje_tramos SET cita_carga = '2026-12-11 11:00:00-06' WHERE id = 13;
+         -- (c) sin real: la descarga del tramo 1 ya pasó.
+         UPDATE viaje_tramos SET descarga_programada = '2026-12-11 11:00:00-06' WHERE id = 1;
+         -- (d) sin real: el regreso a origen del tramo 14 ya pasó.
+         UPDATE viaje_tramos SET regreso_origen_programado = '2026-12-11 11:00:00-06'
+          WHERE id = 14;
+         -- (d) no aplica sin requiere_regreso_origen.
+         UPDATE viaje_tramos SET requiere_regreso_origen = false,
+           regreso_origen_programado = '2026-12-11 11:00:00-06' WHERE id = 2;
+         -- Un tramo cancelado nunca está retrasado.
+         UPDATE viaje_tramos SET descarga_programada = '2026-12-11 11:00:00-06' WHERE id = 15;",
+    )
+    .await;
+    let (de_tramos, de_viajes) = retrasos(&api).await;
+    assert_eq!(con_retraso(&de_tramos), [1, 5, 6, 9, 11, 12, 14, 20]);
+    assert!(
+        de_tramos.contains_key(&15),
+        "el tramo 15 se lista con incluir_cancelados"
+    );
+    assert_eq!(con_retraso(&de_viajes), [1, 2, 3, 5, 6, 10]);
+
+    // Filtro, orden y resumen usan la misma regla.
+    assert_eq!(
+        conjunto_de(&api, "/api/v2/viajes?con_retraso=true").await,
+        [1, 2, 3, 5, 6, 10]
+    );
+    let resumen = &api.ok("/api/v2/viajes?incluir_resumen=true", ADMIN).await["resumen"];
+    assert_eq!(resumen["en_curso_con_retraso"], 2);
+    assert_eq!(resumen["completados_con_retraso"], 2);
+    // Orden «incidencias»: con incidencias 2, 3 y 5 (todos con retraso);
+    // sin ellas, con retraso primero (1, 6, 10) y luego 9 y 4.
+    assert_eq!(
+        ids_de(&api, "/api/v2/viajes?orden=incidencias").await,
+        [5, 2, 3, 1, 6, 10, 9, 4]
+    );
 }
