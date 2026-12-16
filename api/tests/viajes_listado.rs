@@ -351,3 +351,73 @@ async fn r7_cada_filtro_por_separado_y_todos_a_la_vez(pool: PgPool) {
         [4, 9]
     );
 }
+
+// ── R8 ──────────────────────────────────────────────────────────────────
+
+/// Cada orden con los ids que espera, y que la respuesta diga cuál aplicó.
+async fn assert_ordenes(api: &Api, esperados: &[(&str, [i64; 8])]) {
+    for (orden, ids_esperados) in esperados {
+        let cuerpo = api
+            .ok(&format!("/api/v2/viajes?orden={orden}"), ADMIN)
+            .await;
+        assert_eq!(ids(&cuerpo), ids_esperados, "orden={orden}");
+        assert_eq!(cuerpo["orden"], *orden);
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_cinco_ordenes_con_sus_desempates_y_el_id_al_final(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+
+    // Sin `orden`: reciente.
+    let cuerpo = api.ok("/api/v2/viajes", ADMIN).await;
+    assert_eq!(cuerpo["orden"], "reciente");
+    assert_eq!(ids(&cuerpo), [9, 1, 2, 6, 5, 10, 3, 4]);
+    assert_ordenes(
+        &api,
+        &[
+            ("reciente", [9, 1, 2, 6, 5, 10, 3, 4]),
+            ("salida_asc", [4, 3, 10, 2, 5, 6, 1, 9]),
+            ("salida_desc", [9, 1, 6, 5, 2, 10, 3, 4]),
+            ("estado", [5, 2, 9, 1, 6, 10, 3, 4]),
+            ("incidencias", [5, 2, 3, 10, 9, 1, 6, 4]),
+        ],
+    )
+    .await;
+
+    // Empates: 6 y 2 con el mismo inicio y created_at; 3 (con retraso) y 4
+    // con la misma salida; 2 (con una incidencia) y 10 con la misma salida
+    // y retraso; 9 (creado antes) y 1 con la misma salida, sin retraso ni
+    // incidencias. Las incidencias del tramo cancelado 15 no cuentan.
+    sql(
+        &pool,
+        "UPDATE viajes SET created_at = '2026-12-11 12:00:00-06' WHERE id = 6;
+         UPDATE viaje_tramos SET salida_patio = '2026-12-12 06:00:00-06' WHERE id = 19;
+         UPDATE viaje_tramos SET salida_patio = '2026-12-09 06:00:00-06' WHERE id IN (8, 9);
+         UPDATE viaje_tramos SET salida_patio = '2026-12-11 05:00:00-06' WHERE id = 20;
+         INSERT INTO viaje_incidencias (viaje_id, tramo_id, tipo, severidad, fecha) VALUES
+           (6, 15, 'Retén', 'alta', '2026-12-11 09:00:00-06'),
+           (6, 15, 'Retén', 'alta', '2026-12-11 09:10:00-06');",
+    )
+    .await;
+    assert_ordenes(
+        &api,
+        &[
+            ("reciente", [9, 1, 6, 2, 5, 10, 3, 4]),
+            ("salida_asc", [3, 4, 2, 10, 5, 6, 9, 1]),
+            ("salida_desc", [9, 1, 6, 5, 2, 10, 3, 4]),
+            ("estado", [5, 2, 9, 1, 6, 10, 3, 4]),
+            ("incidencias", [5, 2, 3, 10, 9, 1, 6, 4]),
+        ],
+    )
+    .await;
+
+    // Con todo empatado entre 1 y 9, decide el id.
+    sql(
+        &pool,
+        "UPDATE viajes SET created_at = '2026-12-11 12:00:00-06' WHERE id = 9;",
+    )
+    .await;
+    assert_ordenes(&api, &[("salida_asc", [3, 4, 2, 10, 5, 6, 1, 9])]).await;
+}
