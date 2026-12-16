@@ -245,6 +245,7 @@ pub async fn vigilar(
     }
 }
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod pruebas {
     use super::*;
     use axum::{
@@ -264,18 +265,27 @@ mod pruebas {
                 .expect("sobre");
         }
     }
-    #[tokio::test]
-    #[allow(clippy::expect_used)]
-    async fn r21_error_y_panico_solo_emiten_la_plantilla_y_etiquetas_seguras() {
+    fn emisor_con_memoria() -> (Emisor, Arc<Memoria>) {
         let memoria = Arc::new(Memoria::default());
         let mut opciones = ClientOptions::default();
         opciones.dsn = Some("https://prueba@example.invalid/1".parse().expect("dsn"));
         opciones.transport = Some(Arc::new(memoria.clone()));
         opciones.default_integrations = false;
+        opciones.send_default_pii = false;
         let emisor = Emisor {
             cliente: Some(Arc::new(sentry::Client::from_config(opciones))),
             version: "build-prueba".into(),
         };
+        (emisor, memoria)
+    }
+
+    fn texto_de(memoria: &Memoria) -> String {
+        String::from_utf8(memoria.0.lock().expect("memoria").clone()).expect("json")
+    }
+
+    #[tokio::test]
+    async fn r21_error_y_panico_solo_emiten_la_plantilla_y_etiquetas_seguras() {
+        let (emisor, memoria) = emisor_con_memoria();
         let app = proteger(
             Router::new()
                 .route(
@@ -285,6 +295,7 @@ mod pruebas {
                 .route("/panico", get(|| async { panic!("cuerpo-secreto") })),
             emisor,
         );
+        let app = crate::routes::cabeceras::aplicar(app);
         for url in ["/viajes/id-privado?q=consulta-oculta", "/panico"] {
             let r = app
                 .clone()
@@ -292,20 +303,29 @@ mod pruebas {
                     Request::builder()
                         .uri(url)
                         .header("authorization", "token-oculto")
-                        .body(Body::from("cuerpo-secreto"))
+                        .header("cookie", "sesion=valor-cookie-secreto")
+                        .header("x-correo", "secreto@example.invalid")
+                        .body(Body::from(
+                            "cuerpo-secreto $2y$10$hashsecreto secreto@example.invalid",
+                        ))
                         .expect("petición"),
                 )
                 .await
                 .expect("respuesta");
             assert_eq!(r.status(), StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(r.headers()["x-content-type-options"], "nosniff");
+            assert_eq!(r.headers()["x-frame-options"], "DENY");
+            assert!(r.headers().contains_key("content-security-policy"));
         }
-        let texto = String::from_utf8(memoria.0.lock().expect("memoria").clone()).expect("json");
+        let texto = texto_de(&memoria);
         for esperado in [
             "GET",
             "/viajes/{id}",
             "/panico",
             "error_interno",
             "build-prueba",
+            "servidor",
+            "http",
         ] {
             assert!(texto.contains(esperado), "{esperado}");
         }
@@ -314,8 +334,115 @@ mod pruebas {
             "consulta-oculta",
             "token-oculto",
             "cuerpo-secreto",
+            "valor-cookie-secreto",
+            "secreto@example.invalid",
+            "$2y$10$hashsecreto",
+            "$2y$",
         ] {
-            assert!(!texto.contains(privado));
+            assert!(!texto.contains(privado), "se filtró {privado}");
         }
+    }
+
+    #[tokio::test]
+    async fn r17_ciclo_y_atraso_solo_emiten_sus_plantillas_seguras() {
+        let (emisor, memoria) = emisor_con_memoria();
+        let alertas = [
+            AlertaCiclo::Migraciones,
+            AlertaCiclo::ConexionMaria,
+            AlertaCiclo::PermisosMaria,
+            AlertaCiclo::Completo(1),
+            AlertaCiclo::Importador(3),
+            AlertaCiclo::Corte,
+            AlertaCiclo::Omitidas("viajes", 7),
+            AlertaCiclo::Clerk(2),
+            AlertaCiclo::Usuarios(std::collections::BTreeMap::from([("error", 2)])),
+        ];
+        for alerta in alertas {
+            emisor.emitir(Alerta::Ciclo(alerta));
+        }
+
+        // El reloj de atraso, sin base: hace 33 minutos avisa con los minutos;
+        // sin copia avisa sin minutos; con la escritura encendida, nunca.
+        let ahora = 1_797_012_000.0;
+        let mut vigia = VigiaAtraso::default();
+        let aviso = vigia.evaluar(false, Some(ahora - 33.0 * 60.0), ahora);
+        assert_eq!(aviso, Some(Aviso::Atraso(Some(33))));
+        if let Some(Aviso::Atraso(minutos)) = aviso {
+            emisor.emitir(Alerta::Atraso(minutos));
+        }
+        let mut vigia = VigiaAtraso::default();
+        let aviso = vigia.evaluar(false, None, ahora);
+        assert_eq!(aviso, Some(Aviso::Atraso(None)));
+        if let Some(Aviso::Atraso(minutos)) = aviso {
+            emisor.emitir(Alerta::Atraso(minutos));
+        }
+        assert_eq!(vigia.evaluar(true, None, ahora), None);
+
+        let texto = texto_de(&memoria);
+        for esperado in [
+            "no se pudieron aplicar las migraciones del refresco",
+            "no se pudieron consultar los permisos de MariaDB",
+            "cuenta de MariaDB con permisos de escritura",
+            "importador incremental con código 2 y completo con código 1",
+            "importador incremental con código 3",
+            "importador con código 5, el corte ya se realizó",
+            "aumentaron las filas omitidas en viajes=7",
+            "sincronización con Clerk con código 2",
+            "error=2",
+            "refresco atrasado, 33 minutos",
+            "refresco atrasado, sin copia correcta",
+            "importador",
+            "clerk",
+            "refresco",
+            "servidor",
+            "incremental",
+            "completo",
+            "omisiones",
+            "sincronizar",
+            "arranque",
+            "build-prueba",
+        ] {
+            assert!(texto.contains(esperado), "{esperado}");
+        }
+        // Ninguna plantilla lleva correos, hashes ni valores de la prueba.
+        for privado in ["example.invalid", "$2y$", "secreto", "consulta-oculta"] {
+            assert!(!texto.contains(privado), "se filtró {privado}");
+        }
+    }
+
+    #[sqlx::test(migrator = "crate::db::MIGRATOR")]
+    async fn r17_atraso_lee_la_marca_de_importador_corridas_sin_filtrar(
+        pool: sqlx::PgPool,
+    ) -> Result<(), sqlx::Error> {
+        // La última corrida correcta empezó hace 34 min y su marca quedó hace
+        // 33; el resumen lleva sentinelas que no deben llegar a la alerta.
+        sqlx::query(
+            "INSERT INTO importador_corridas \
+             (modo, iniciada_at, terminada_at, codigo_salida, marca_origen, resumen) \
+             VALUES ('incremental', now() - interval '34 minutes', \
+                     now() - interval '33 minutes', 0, now() - interval '33 minutes', $1::jsonb)",
+        )
+        .bind(r#"{"correo":"secreto@example.invalid","hash":"$2y$10$hashsecreto"}"#)
+        .execute(&pool)
+        .await?;
+
+        let (encendida, ultimo) = crate::db::estado_copia::para_servicio(&pool).await?;
+        assert!(!encendida, "la capacidad nace apagada");
+        let ultimo = ultimo.expect("la corrida correcta deja marca");
+
+        let (emisor, memoria) = emisor_con_memoria();
+        let mut vigia = VigiaAtraso::default();
+        let aviso = vigia.evaluar(encendida, Some(ultimo), ultimo + 33.0 * 60.0);
+        assert_eq!(aviso, Some(Aviso::Atraso(Some(33))));
+        if let Some(Aviso::Atraso(minutos)) = aviso {
+            emisor.emitir(Alerta::Atraso(minutos));
+        }
+
+        let texto = texto_de(&memoria);
+        assert!(texto.contains("refresco atrasado, 33 minutos"));
+        for privado in ["secreto@example.invalid", "$2y$10$hashsecreto", "$2y$"] {
+            assert!(!texto.contains(privado), "se filtró {privado}");
+        }
+        Ok(())
     }
 }
