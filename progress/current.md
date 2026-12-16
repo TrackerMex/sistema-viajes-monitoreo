@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-16 · pantalla-inicio (7)
+
+Inicio a las 10:54 CDMX. Coordinación desde Codex mediante Herdr.
+Estado en implementación en rama propia. Montar la vista de monitoreo, probar estados, teclado y las cuatro anchuras con datos simulados del contrato.
+La 11 coordina Docker. La 7 trabaja con la web y evita tocar las bases.
+
+---
+
 ## Plantilla (sesión sin iniciar)
 
 ```
