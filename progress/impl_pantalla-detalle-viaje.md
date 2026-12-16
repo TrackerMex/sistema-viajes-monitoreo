@@ -53,3 +53,9 @@ En 3f54c6b, Playwright repitió los 20 escenarios del detalle en Chromium a
 interacción por teclado, regreso entre tramos, guardas, errores, ausencia de
 desbordamiento de página y objetivos de al menos 44 px. Hay seis capturas en
 `progress/pantalla-detalle-viaje/`, tres de ellas a 390 px.
+
+El pase final de `./init.sh` en 3f54c6b confirmó compilación, 327 pruebas de Rust,
+320 de Vitest, Clippy, lint, tipos, formato y auditorías de Cargo y pnpm.
+Quedaron fuera la prueba de Clerk real y las cuatro grabaciones del PHP.
+No se ejecutó la auditoría opcional de Composer. Gitleaks no encontró secretos en
+los 338 commits examinados hasta 5b7e393.
