@@ -81,3 +81,11 @@ regexes = [
   '''^postgres://tracker_api:<secreto>@<host-interno>$''',
   '''^postgres://tracker_owner:<secreto>@<host-interno>$''',
 ]
+
+[[allowlists]]
+description = "Dos conexiones sintéticas del arranque de lectura, limitadas a loopback (R30)"
+targetRules = ["credencial-en-url-de-base"]
+condition = "AND"
+paths = ['''^scripts/tracker-local$''']
+regexTarget = "match"
+regexes = ['''^postgres://tracker:tracker@\$pg$''', '''^mysql://bitacora:bitacora@\$maria$''']

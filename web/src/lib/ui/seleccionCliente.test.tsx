@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { falso } from "../auth/prueba/clerk-falso";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import {
   YO,
   montar,
@@ -15,6 +15,19 @@ vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso"))
 usarEntornoDePrueba();
 
 const tiempo = "2026-12-17T05:50:00Z";
+const fase = "/api/v2/fase";
+beforeEach(() => {
+  vi.setSystemTime(new Date(tiempo));
+  respuestas.set(fase, {
+    estado: 200,
+    cuerpo: {
+      escritura_nativa: false,
+      solo_lectura: true,
+      ultimo_refresco: tiempo,
+      atrasado: false,
+    },
+  });
+});
 const lista = "/api/v2/viajes?con_tramos=true&limite=50&pagina=1";
 function tramo(numero: number, viaje: number): Tramo {
   return {
@@ -85,7 +98,7 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
   expect(router.state.location.searchStr).toBe("?viaje=907168");
   expect(document.body.textContent).toContain("Aviso 1");
   expect(document.body.textContent).not.toContain("Aviso 2");
-  expect(rutasPedidas()).toEqual([YO, lista]);
+  expect(rutasPedidas().sort()).toEqual([YO, lista, fase].sort());
 });
 
 it("R1 R4 R13 los filtros externos no amplían la consulta de un cliente", async () => {
@@ -95,7 +108,7 @@ it("R1 R4 R13 los filtros externos no amplían la consulta de un cliente", async
   await screen.findByText(
     "No tienes viajes programados todavía. Cuando se registre uno para tu empresa, aparecerá aquí.",
   );
-  expect(rutasPedidas()).toEqual([YO, lista]);
+  expect(rutasPedidas().sort()).toEqual([YO, lista, fase].sort());
 });
 
 it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa anterior", async () => {
@@ -122,10 +135,18 @@ it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa
       total: 1,
     },
   });
+  respuestas.set(fase, {
+    estado: 200,
+    cuerpo: { escritura_nativa: true, solo_lectura: false, ultimo_refresco: null, atrasado: false },
+  });
+  await screen.findByText(/Solo lectura. Datos/);
   act(() => falso.poner({ sessionId: "sess_prueba_2" }));
   expect(document.body.textContent).not.toContain("PRIMERO");
   await screen.findByText("Transporte Sur");
   await screen.findByText("SEGUNDO");
   expect(document.body.textContent).not.toContain("Transportes Uno");
-  expect(rutasPedidas()).toEqual([YO, lista, YO, lista]);
+  expect(screen.queryByText(/Solo lectura. Datos/)).toBeNull();
+  const rutas = rutasPedidas();
+  expect(rutas.slice(0, 3).sort()).toEqual([YO, lista, fase].sort());
+  expect(rutas.slice(3).sort()).toEqual([YO, lista, fase].sort());
 });

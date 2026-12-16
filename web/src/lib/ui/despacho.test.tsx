@@ -17,6 +17,13 @@ vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso"))
 usarEntornoDePrueba();
 
 const ahora = "2026-12-16T17:00:00Z";
+const fase = "/api/v2/fase";
+const copia = (ultimo_refresco: string) => ({
+  estado: 200,
+  cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
+});
+// La consulta de fase de MarcoApp ocurre en paralelo al listado.
+const rutasSinFase = () => rutasPedidas().filter((ruta) => ruta !== fase);
 const viaje: Viaje = {
   id: 1,
   cliente_id: 7,
@@ -66,6 +73,7 @@ const region = (name: string) => screen.findByRole("region", { name }, { timeout
 beforeEach(() => {
   vi.setSystemTime(new Date(ahora));
   respuestas.set(YO, yo("monitorista"));
+  respuestas.set(fase, copia("2026-12-16T16:57:00Z"));
   respuestas.set(lista(), datos([viaje, segundo]));
 });
 
@@ -86,10 +94,10 @@ it.each([
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Buscar viaje/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente|ETA/);
-    await waitFor(() => expect(rutasPedidas()).toEqual([YO, lista()]));
-    expect(new Headers(fetchFalso.mock.calls[1]?.[1]?.headers).get("Authorization")).toBe(
-      "Bearer token-de-prueba-1",
-    );
+    await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
+    expect(rutasPedidas().sort()).toEqual([YO, fase, lista()].sort());
+    for (const [, init] of fetchFalso.mock.calls)
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
   },
 );
 it.each(["/despacho", "/viajes"])(
@@ -133,7 +141,7 @@ it("R3 R4 R5 R6 la cola selecciona sin recargar y conserva el turno y las reserv
   expect((await region("Acciones propuestas")).textContent).toContain(
     "No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas.",
   );
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  expect(rutasSinFase()).toEqual([YO, lista()]);
 });
 it.each([
   "solo_activos=true",
@@ -144,7 +152,7 @@ it.each([
 ])("R4 conserva el indicador %s de Inicio y los clientes", async (filtro) => {
   const params = "clientes=7,8&desde=2026-12-16&hasta=2026-12-16&" + filtro;
   montar("/despacho?" + params);
-  await waitFor(() => expect(rutasPedidas().map(decodeURIComponent)).toEqual([YO, lista(params)]));
+  await waitFor(() => expect(rutasSinFase().map(decodeURIComponent)).toEqual([YO, lista(params)]));
 });
 it("R4 R5 abre la selección y respeta cliente, fecha y texto al cambiar de filtro", async () => {
   const filtros = "clientes=7&desde=2026-12-16&q=TN";
@@ -181,7 +189,7 @@ it("R7 R8 la búsqueda local conserva texto, filtro, total y tabla", async () =>
     respuestas.set(ruta, datos([viaje], 55));
     fireEvent.click(boton(texto));
     await waitFor(() => expect(boton(texto).getAttribute("aria-pressed")).toBe("true"));
-    await waitFor(() => expect(rutasPedidas().at(-1)).toBe(ruta));
+    await waitFor(() => expect(rutasSinFase().at(-1)).toBe(ruta));
     expect(router.state.location.search.filtro ?? "todos").toBe(filtro);
     expect(router.state.location.search.q).toBe("TN");
   }
@@ -201,8 +209,8 @@ it.each([
   "cliente_id=1&cliente_id=2",
 ])("R4 R7 C8 descarta %s antes de consultar", async (params) => {
   montar("/despacho?" + params);
-  await waitFor(() => expect(rutasPedidas().length).toBeGreaterThan(1));
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  await waitFor(() => expect(rutasSinFase().length).toBeGreaterThan(1));
+  expect(rutasSinFase()).toEqual([YO, lista()]);
   expect((await region("Viaje seleccionado")).textContent).toContain("V-100");
 });
 for (const [ruta, mas] of [
@@ -226,7 +234,7 @@ for (const [ruta, mas] of [
       fireEvent.click(boton("Reintentar"));
       await waitFor(() => expect(filas()).toHaveLength(2));
       expect(screen.queryByRole("button", { name: mas })).toBeNull();
-      expect(rutasPedidas()).toEqual([YO, lista(), lista("", 2), lista("", 2)]);
+      expect(rutasSinFase()).toEqual([YO, lista(), lista("", 2), lista("", 2)]);
     },
   );
   it("R10 " + ruta + " reserva espacio durante la carga inicial", async () => {
@@ -290,13 +298,13 @@ it("R7 la búsqueda numérica conserva el valor de la URL sin comillas añadidas
   fireEvent.change(screen.getByRole("searchbox", { name: "Buscar en viajes" }), {
     target: { value: "123" },
   });
-  await waitFor(() => expect(rutasPedidas().at(-1)).toBe(lista("q=123")));
+  await waitFor(() => expect(rutasSinFase().at(-1)).toBe(lista("q=123")));
   expect(new URLSearchParams(router.state.location.searchStr).get("q")).toBe("123");
 });
 it("R7 C8 la tabla descarta q repetido y los filtros ajenos al listado", async () => {
   montar("/viajes?q=123&q=456&con_retraso=true&viaje=9&estado=en_curso");
-  await waitFor(() => expect(rutasPedidas().length).toBeGreaterThan(1));
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  await waitFor(() => expect(rutasSinFase().length).toBeGreaterThan(1));
+  expect(rutasSinFase()).toEqual([YO, lista()]);
   await screen.findByRole("table");
 });
 it("R12 un 401 devuelve al acceso sin reintentar el listado", async () => {
@@ -305,4 +313,17 @@ it("R12 un 401 devuelve al acceso sin reintentar el listado", async () => {
   await screen.findByText("Formulario de Clerk");
   expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   expect(rutasPedidas().filter((ruta) => ruta === lista())).toHaveLength(1);
+});
+
+it("R22 R24 R5 el cambio de copia recarga la cola una vez y retira el enlace del viaje ausente", async () => {
+  montar("/despacho?viaje=2");
+  await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
+  expect((await region("Viaje seleccionado")).textContent).toContain("V-200");
+  respuestas.set(fase, copia(ahora));
+  respuestas.set(lista(), datos([viaje]));
+  fireEvent.focus(window);
+  await screen.findByText(/El viaje seleccionado no está disponible/);
+  expect(screen.queryByRole("link", { name: "Ver viaje" })).toBeNull();
+  expect(rutasPedidas().filter((ruta) => ruta === fase)).toHaveLength(2);
+  expect(rutasSinFase()).toEqual([YO, lista(), YO, lista()]);
 });

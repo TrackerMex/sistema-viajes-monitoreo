@@ -21,6 +21,18 @@ usarEntornoDePrueba();
 
 // En CDMX todavía es 31 de diciembre. «Próximos» también cambia de año.
 const ahora = "2027-01-01T04:30:00Z";
+const fase = "/api/v2/fase";
+const copia = (ultimo_refresco: string) => ({
+  estado: 200,
+  cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
+});
+// MarcoApp pide la fase en paralelo. Se comprueba por separado para mantener
+// las aserciones de orden de los filtros y las páginas.
+function peticionesPortal() {
+  const rutas = rutasPedidas();
+  expect(rutas.filter((r) => r === fase)).toHaveLength(1);
+  return rutas.filter((r) => r !== fase);
+}
 const hoy = "desde=2026-12-31&hasta=2026-12-31";
 const proximos = "desde=2027-01-01";
 
@@ -84,6 +96,7 @@ const sinDetalle = () => {
 beforeEach(() => {
   vi.setSystemTime(new Date(ahora));
   respuestas.set(YO, yo("cliente_lector"));
+  respuestas.set(fase, copia("2027-01-01T04:27:00Z"));
   respuestas.set(lista(), datos([primero, segundo]));
 });
 
@@ -91,14 +104,14 @@ it("R1 R2 R6 un viaje ajeno no selecciona el primero ni permite consultar fuera 
   montar(
     "/mis-viajes?viaje=999888&clientes=90&cliente_id=90&estado=en_curso&desde=2026-01-01&hasta=2026-01-31&limite=1&pagina=3&con_tramos=false",
   );
-  await waitFor(() => expect(rutasPedidas()).toEqual([YO, lista()]));
+  await waitFor(() => expect(peticionesPortal()).toEqual([YO, lista()]));
   const tarjeta = await screen.findByRole("button", { name: /TN-100/ });
   sinDetalle();
   expect(document.body.textContent).not.toMatch(/999888|732801|842902/);
   fireEvent.click(tarjeta);
   expect((await region(resumen)).textContent).toContain(primero.folio);
   expect((await region(tabla)).textContent).toContain("Monterrey");
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  expect(peticionesPortal()).toEqual([YO, lista()]);
 });
 
 it("R1 sin sesión espera el acceso de Clerk y vuelve al viaje solicitado", async () => {
@@ -112,7 +125,7 @@ it("R1 sin sesión espera el acceso de Clerk y vuelve al viaje solicitado", asyn
   act(() => falso.poner({ isSignedIn: true, sessionId: "sess_prueba_2" }));
   expect((await region(resumen)).textContent).toContain(segundo.folio);
   expect(router.state.location.href).toBe(ruta);
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  expect(peticionesPortal()).toEqual([YO, lista()]);
 });
 
 it.each(["monitorista", "admin"] as const)(
@@ -140,8 +153,8 @@ it.each(["cliente_editor", "cliente_lector"] as const)(
     expect(document.body.textContent).not.toMatch(
       /Vista cliente|Ir a monitoreo|Planificar viaje|732801|842902/,
     );
-    expect(rutasPedidas()).toEqual([YO, lista()]);
-    const peticion = fetchFalso.mock.calls[1]?.[1];
+    expect(peticionesPortal()).toEqual([YO, lista()]);
+    const peticion = fetchFalso.mock.calls.find(([url]) => url === lista())?.[1];
     expect(peticion?.method).toBe("GET");
     expect(new Headers(peticion?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
   },
@@ -223,7 +236,7 @@ it("R4 R5 R6 R16 la cola precede al detalle, admite teclado y actualiza las dos 
   );
   expect((await region(resumen)).textContent).toContain(segundo.folio);
   expect((await region(tabla)).textContent).toContain("Torreón");
-  expect(rutasPedidas()).toEqual([YO, lista(hoy + "&q=TN")]);
+  expect(peticionesPortal()).toEqual([YO, lista(hoy + "&q=TN")]);
 });
 
 const buscar = () => screen.getByLabelText("Buscar por folio, unidad, operador o ruta");
@@ -233,7 +246,7 @@ it("R4 R5 la búsqueda y Todos, Hoy y Próximos se sincronizan con la URL y la f
   expect(boton("Todos").getAttribute("aria-pressed")).toBe("true");
   respuestas.set(lista("q=TN"), datos([primero, segundo]));
   fireEvent.change(buscar(), { target: { value: "TN" } });
-  await waitFor(() => expect(rutasPedidas().at(-1)).toBe(lista("q=TN")));
+  await waitFor(() => expect(peticionesPortal().at(-1)).toBe(lista("q=TN")));
   for (const [nombre, filtro, params] of [
     ["Hoy", "hoy", hoy],
     ["Próximos", "proximos", proximos],
@@ -243,7 +256,7 @@ it("R4 R5 la búsqueda y Todos, Hoy y Próximos se sincronizan con la URL y la f
     respuestas.set(ruta, datos([primero, segundo]));
     fireEvent.click(boton(nombre));
     await waitFor(() => expect(boton(nombre).getAttribute("aria-pressed")).toBe("true"));
-    await waitFor(() => expect(rutasPedidas().at(-1)).toBe(ruta));
+    await waitFor(() => expect(peticionesPortal().at(-1)).toBe(ruta));
     const url = new URLSearchParams(router.state.location.searchStr);
     expect(url.get("filtro") ?? "todos").toBe(filtro);
     expect(url.get("q")).toBe("TN");
@@ -261,7 +274,7 @@ it("R2 R4 R5 el enlace conserva q numérico sin copiar parámetros de monitoreo 
   expect(screen.getByDisplayValue("200")).toBe(buscar());
   expect(boton("Próximos").getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByText(primero.folio)).toBeNull();
-  expect(rutasPedidas()).toEqual([YO, ruta]);
+  expect(peticionesPortal()).toEqual([YO, ruta]);
 });
 
 it("R2 R6 R7 un viaje de otra página solo aparece al cargarlo con los mismos filtros", async () => {
@@ -272,13 +285,13 @@ it("R2 R6 R7 un viaje de otra página solo aparece al cargarlo con los mismos fi
   const mas = await screen.findByRole("button", { name: "Mostrar más" });
   expect(within(await region(cola)).getByLabelText("Total de viajes").textContent).toBe("2 viajes");
   sinDetalle();
-  expect(rutasPedidas()).toEqual([YO, lista(params)]);
+  expect(peticionesPortal()).toEqual([YO, lista(params)]);
   fireEvent.click(mas);
   expect((await region(resumen)).textContent).toContain(segundo.folio);
   expect((await region(tabla)).textContent).toContain("Torreón");
   expect(boton(/TN-200/).getAttribute("aria-current")).toBe("true");
   expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
-  expect(rutasPedidas()).toEqual([YO, lista(params), lista(params, 2)]);
+  expect(peticionesPortal()).toEqual([YO, lista(params), lista(params, 2)]);
 });
 
 const mensajeError = "No pudimos cargar tus viajes. Revisa tu conexión o vuelve a intentarlo.";
@@ -298,13 +311,13 @@ it("R7 R14 conserva selección y filas al reintentar la segunda página y agrega
   expect(boton(/TN-100/).getAttribute("aria-current")).toBe("true");
   expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(rutasPedidas()).toEqual([YO, lista(), pagina2, pagina2]);
+  expect(peticionesPortal()).toEqual([YO, lista(), pagina2, pagina2]);
 });
 
 it("R12 reserva por separado cola y detalle mientras llega la primera página", async () => {
   respuestas.set(lista(), "pendiente");
   montar("/mis-viajes");
-  await waitFor(() => expect(rutasPedidas()).toEqual([YO, lista()]));
+  await waitFor(() => expect(peticionesPortal()).toEqual([YO, lista()]));
   const empresa = await region(cola);
   const esqueletos = [...document.querySelectorAll('[data-slot="skeleton"]')];
   expect(esqueletos.some((elemento) => empresa.contains(elemento))).toBe(true);
@@ -336,7 +349,7 @@ it.each([
     expect(boton("Todos").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByDisplayValue("")).toBe(buscar());
     expect(router.state.location.searchStr).toBe("");
-    expect(rutasPedidas()).toEqual([YO, lista(params), lista()]);
+    expect(peticionesPortal()).toEqual([YO, lista(params), lista()]);
     sinDetalle();
   },
 );
@@ -353,7 +366,7 @@ it.each(["red", "500"] as const)(
     fireEvent.click(boton("Reintentar"));
     expect((await region(resumen)).textContent).toContain(segundo.folio);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(rutasPedidas()).toEqual([YO, ruta, ruta]);
+    expect(peticionesPortal()).toEqual([YO, ruta, ruta]);
   },
 );
 
@@ -365,6 +378,148 @@ it("R1 R14 un 401 cierra la sesión una vez y vuelve al acceso sin ofrecer reint
   expect(falso.signOut).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   expect(screen.queryByText(mensajeError)).toBeNull();
-  expect(rutasPedidas()).toEqual([YO, lista()]);
+  expect(peticionesPortal()).toEqual([YO, lista()]);
   sinDetalle();
+});
+
+it("R22 R24 R2 una copia nueva retira el viaje que ya no pertenece al cliente sin pedir el detalle", async () => {
+  const { router } = montar("/mis-viajes?viaje=" + segundo.id);
+  await screen.findByText("Solo lectura. Datos de las 22:27 (hace 3 min).");
+  expect((await region(resumen)).textContent).toContain(segundo.folio);
+  respuestas.set(fase, copia(ahora));
+  respuestas.set(lista(), datos([primero]));
+  fireEvent.focus(window);
+  await screen.findByText("No encontramos ese viaje en esta lista.");
+  sinDetalle();
+  expect(document.body.textContent).not.toContain(segundo.folio);
+  expect(router.state.location.search.viaje).toBe(segundo.id);
+  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, lista(), lista()].sort());
+});
+
+it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir viajes", async () => {
+  respuestas.set(YO, yo("admin"));
+  const { router, queryClient } = montar("/despacho");
+  await region("Viaje seleccionado");
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, yo("cliente_lector"));
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Esta sección es solo para el centro de monitoreo.");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+  await act(() => router.navigate({ to: "/viajes" }));
+  await screen.findByText("Esta sección es solo para el centro de monitoreo.");
+  expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);
+});
+
+it("R24 oculta la copia anterior mientras el servidor verifica la sesión", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, "pendiente");
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Cargando tu sesión…");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+});
+
+it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(YO, {
+    estado: 200,
+    cuerpo: {
+      usuario: {
+        nombre: "Luis",
+        correo: "luis@example.com",
+        rol: "cliente_lector",
+        clientes: [{ id: 2, nombre: "Empresa Sur" }],
+      },
+    },
+  });
+  respuestas.set(lista(), datos([{ ...segundo, cliente_id: 2, cliente_nombre: "Empresa Sur" }]));
+  respuestas.set(fase, copia(ahora));
+  fireEvent.focus(window);
+  await screen.findByText("Empresa Sur");
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: resumen }).textContent).toContain(segundo.folio),
+  );
+  expect(document.body.textContent).not.toContain("Transportes Uno");
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO, lista()]);
+});
+
+it.each([YO, fase, lista()])(
+  "R24 R30 un 403 sin_acceso de %s oculta la lista, resumen y caché",
+  async (ruta) => {
+    const { queryClient } = montar("/mis-viajes");
+    await region(resumen);
+    await screen.findByText(/Solo lectura. Datos/);
+    respuestas.set(fase, copia(ahora));
+    respuestas.set(ruta, error(403, "sin_acceso"));
+    fireEvent.focus(window);
+    await screen.findByText("Tu cuenta no tiene acceso");
+    sinDetalle();
+    expect(document.body.textContent).not.toContain(primero.folio);
+    expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
+    expect(falso.signOut).not.toHaveBeenCalled();
+  },
+);
+it("R24 un 403 de recurso al paginar retira las filas reservadas al grupo", async () => {
+  respuestas.set(lista(), datos([primero], 2));
+  respuestas.set(lista("", 2), error(403, "sin_permiso"));
+  montar("/mis-viajes");
+  await region(resumen);
+  fireEvent.click(boton("Mostrar más"));
+  await screen.findByRole("alert");
+  sinDetalle();
+  expect(document.body.textContent).not.toContain(primero.folio);
+  respuestas.set(lista(), "red");
+  respuestas.set(lista("", 2), "red");
+  fireEvent.click(boton("Reintentar"));
+  await waitFor(() =>
+    expect(rutasPedidas().filter((r) => r.startsWith("/api/v2/viajes"))).toHaveLength(3),
+  );
+  await screen.findByRole("alert");
+  sinDetalle();
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(rutasPedidas().at(-1)).toBe(lista());
+  respuestas.set(lista(), datos([segundo]));
+  fireEvent.click(boton("Reintentar"));
+  expect((await region(resumen)).textContent).toContain(segundo.folio);
+});
+
+it("R24 al volver de otra pestaña espera la fase antes de consultar datos protegidos", async () => {
+  const { queryClient } = montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, "pendiente");
+  await act(async () => window.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(rutasPedidas().filter((url) => url === fase)).toHaveLength(2));
+  expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);
+  await queryClient.cancelQueries();
+});
+
+it("R24 el 403 de fase también retira los viajes cuando no trae un código conocido", async () => {
+  montar("/mis-viajes");
+  await region(resumen);
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, error(403, "sin_permiso"));
+  fireEvent.focus(window);
+  await screen.findByText("Tu cuenta no tiene acceso");
+  sinDetalle();
+});
+
+it("R24 R31 si se exige doble factor al consultar la fase no se conservan los viajes", async () => {
+  respuestas.set(YO, yo("admin"));
+  montar("/despacho");
+  await region("Viaje seleccionado");
+  await screen.findByText(/Solo lectura. Datos/);
+  respuestas.set(fase, error(403, "doble_factor_requerido"));
+  fireEvent.focus(window);
+  await screen.findByText("Activa el doble factor");
+  expect(document.body.textContent).not.toContain(primero.folio);
+  expect(falso.signOut).not.toHaveBeenCalled();
 });

@@ -7,6 +7,7 @@ import { defineConfig } from "@playwright/test";
 // (ver api-sintetica.ts); solo datos sintéticos, sin secretos ni .env.
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "**/csp.spec.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,

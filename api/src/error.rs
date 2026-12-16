@@ -28,6 +28,10 @@ pub enum AppError {
     DobleFactorRequerido,
     /// El rol no está en la lista de la guarda de la ruta (R12).
     SinPermiso,
+    /// Convivencia (R12): capacidad apagada o fase desconocida.
+    SoloLectura,
+    /// Excepción de texto para las marcas de lectura (notificaciones, R9).
+    SoloLecturaNotificaciones,
     /// El recurso no existe o el usuario no puede verlo (migracion-lectura-viajes,
     /// R13): la misma respuesta en los dos casos, para no confirmar que existe.
     NoEncontrado,
@@ -45,11 +49,21 @@ pub enum AppError {
 }
 
 impl AppError {
+    /// Aplica el mismo mensaje de R9 en la guarda y al volver a comprobar
+    /// la fase dentro de la transacción. No transforma otros errores.
+    pub fn para_notificaciones(self) -> Self {
+        match self {
+            Self::SoloLectura => Self::SoloLecturaNotificaciones,
+            otro => otro,
+        }
+    }
+
     pub fn estado(&self) -> StatusCode {
         match self {
-            Self::BaseNoDisponible | Self::AutenticacionNoDisponible => {
-                StatusCode::SERVICE_UNAVAILABLE
-            }
+            Self::BaseNoDisponible
+            | Self::AutenticacionNoDisponible
+            | Self::SoloLectura
+            | Self::SoloLecturaNotificaciones => StatusCode::SERVICE_UNAVAILABLE,
             Self::SinSesion => StatusCode::UNAUTHORIZED,
             Self::SinAcceso | Self::DobleFactorRequerido | Self::SinPermiso => {
                 StatusCode::FORBIDDEN
@@ -69,6 +83,7 @@ impl AppError {
             Self::SinAcceso => "sin_acceso",
             Self::DobleFactorRequerido => "doble_factor_requerido",
             Self::SinPermiso => "sin_permiso",
+            Self::SoloLectura | Self::SoloLecturaNotificaciones => "solo_lectura",
             Self::NoEncontrado => "no_encontrado",
             Self::MetodoNoPermitido => "metodo_no_permitido",
             Self::Invalido { .. } => "datos_invalidos",
@@ -91,6 +106,11 @@ impl AppError {
                 "Para entrar como monitoreo activa el doble factor en tu cuenta."
             }
             Self::SinPermiso => "Tu rol no tiene permiso para esta sección.",
+            Self::SoloLectura => "La aplicación está en modo de solo lectura.",
+            Self::SoloLecturaNotificaciones => {
+                "La aplicación está en modo solo lectura durante la convivencia. \
+                 Las marcas de lectura se habilitarán tras el corte."
+            }
             Self::NoEncontrado => "No encontramos ese viaje.",
             Self::MetodoNoPermitido => "Esta ruta solo acepta consultas (GET).",
             Self::Invalido { parametro, regla } => {

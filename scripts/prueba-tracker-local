@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# R28 y R30. Ensayo de retirada y reactivación SOLO del entorno local.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/share/pnpm/bin:$PATH"
+temporal=$(mktemp -d)
+pid=
+detener() {
+  if [[ -n $pid ]]; then
+    kill -TERM "$pid" 2>/dev/null || true
+    wait "$pid" || [[ $? == 143 ]]
+    pid=
+  fi
+}
+trap 'detener; rm -f "$temporal/arranque"; rmdir "$temporal"' EXIT
+trap 'exit 130' INT TERM
+sin_servidores() {
+  for puerto in 5174 8181; do
+    if curl -s --noproxy '*' --max-time 2 "http://127.0.0.1:$puerto/api/v2/salud" >/dev/null; then
+      echo "Hay un servicio en $puerto. Se requieren ambos puertos libres." >&2
+      return 1
+    fi
+  done
+}
+
+sin_servidores
+node --test web/local/identidad.test.ts
+for ciclo in arranque reactivación; do
+  echo "R28 · $ciclo"
+  bash scripts/tracker-local >"$temporal/arranque" 2>&1 &
+  pid=$!
+  until grep -q '^Tracker local listo' "$temporal/arranque"; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      pid=
+      echo "Falló el $ciclo. Ejecuta bash scripts/tracker-local para diagnosticarlo." >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  pnpm --dir web exec node local/verificar.mjs
+  if bash scripts/tracker-local >/dev/null 2>&1; then
+    echo "El puerto ocupado debió impedir un segundo arranque." >&2
+    exit 1
+  fi
+  detener
+  sin_servidores
+  echo "R28 · retirada local comprobada tras $ciclo"
+done

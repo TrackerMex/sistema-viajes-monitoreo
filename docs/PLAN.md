@@ -113,7 +113,7 @@ Cada fase es una feature de `feature_list.json` con su spec aprobada (detalle, e
 ### Fase 2 · Lectura, pantallas y convivencia
 - `migracion-lectura-viajes`: GET de viajes (paginado), tramos, incidencias, unidades, KPIs y catálogo de tramos, con paridad.
 - `sistema-de-diseno`, después `pantalla-inicio`, `pantalla-despacho` (solo lectura), `pantalla-detalle-viaje` y `pantalla-mis-viajes`.
-- `migracion-convivencia-lectura`: la app nueva en producción en solo lectura, con la sincronización periódica.
+- `migracion-convivencia-lectura` completada en local el 2026-12-16 con dos perfiles y ensayo de sincronización. La [verificación de producción](../progress/produccion-pendiente.md) se aplaza hasta el lanzamiento.
 - `migracion-notificaciones`: las notificaciones de «planificación registrada» de la rama nueva.
 
 ### Fase 3 · Escritura de monitoreo (en staging)

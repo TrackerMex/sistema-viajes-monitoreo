@@ -200,6 +200,8 @@ async fn r20_por_updated_at_solo_lee_la_ventana_y_las_demas_se_recargan(pool: Pg
         ("usuario_clientes", Estrategia::Recarga),
         ("clientes", Estrategia::PorUpdatedAt),
         ("operadores", Estrategia::PorUpdatedAt),
+        ("despachos", Estrategia::PorUpdatedAt),
+        ("unidades", Estrategia::PorUpdatedAt),
     ] {
         assert_eq!(tabla(&reporte, nombre).estrategia, estrategia, "{nombre}");
     }
@@ -211,7 +213,7 @@ async fn r20_por_updated_at_solo_lee_la_ventana_y_las_demas_se_recargan(pool: Pg
         .iter()
         .filter(|t| t.estrategia == Estrategia::PorUpdatedAt)
         .count();
-    assert_eq!(por_updated_at, 12);
+    assert_eq!(por_updated_at, 14);
     igual_al_origen(&pool, &base).await;
 }
 
@@ -370,4 +372,49 @@ async fn r23_dos_corridas_seguidas_sin_cambios_dejan_lo_mismo(pool: PgPool) {
         }
         igual_al_origen(&pool, &base).await;
     }
+}
+
+/// La limpieza manual heredada borra despachos con vínculos en varias tablas.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r19_el_borrado_fisico_se_detecta_y_reconcilia_en_la_misma_corrida(pool: PgPool) {
+    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
+    base.ejecutar(
+        "SET FOREIGN_KEY_CHECKS=1;
+ ALTER TABLE despacho_origen_destino ADD COLUMN despacho_id INT UNSIGNED NULL,
+ ADD CONSTRAINT fk_origen_desp FOREIGN KEY(despacho_id) REFERENCES despachos(id) ON DELETE SET NULL;
+ UPDATE despacho_origen_destino SET despacho_id=6 WHERE folio='LB-0201';
+ INSERT INTO unidades (id,cliente_id,economico) VALUES(81,2,'EXTRA-81');",
+    )
+    .await;
+    correr_bien(Modo::Completo, &pool, &base).await;
+    let inicial: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),
+            (SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),
+            (SELECT count(*) FROM seguimiento_despacho WHERE despacho_id=6),
+            (SELECT count(*) FROM despacho_origen_destino WHERE despacho_id=6)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(inicial, (1, 2, 1, 1));
+    base.ejecutar("SET FOREIGN_KEY_CHECKS=1; DELETE FROM despachos WHERE id=6; DELETE FROM unidades WHERE id=81;").await;
+    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
+    for nombre in ["despachos", "unidades"] {
+        let r = tabla(&reporte, nombre);
+        assert_eq!(r.estrategia, Estrategia::PorUpdatedAt);
+        assert!(r.recargada);
+    }
+    let actual: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            (SELECT count(*) FROM despacho_lectores WHERE despacho_id=6),
+            (SELECT count(*) FROM solicitudes_edicion_tramo WHERE despacho_id=6),
+            (SELECT count(*) FROM seguimiento_despacho WHERE id=2 AND despacho_id IS NULL),
+            (SELECT count(*) FROM despacho_origen_destino WHERE folio='LB-0201' AND despacho_id IS NULL)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(actual, (0, 0, 1, 1));
+    igual_al_origen(&pool, &base).await;
 }

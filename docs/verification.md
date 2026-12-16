@@ -62,6 +62,7 @@ las que le apliquen:
 | **Bitácora de eventos** | toda escritura | el evento existe con usuario, acción, antes y después |
 | **Importador** | `migracion-importador` y cada sincronización | conteos y sumas de verificación por tabla iguales en MariaDB y Postgres; las fechas convertidas con `-06:00` |
 | **Pantallas** | toda feature con interfaz | capturas con Playwright a 1440 y 390 px comparadas con `docs/referencia/`; estados de `docs/visual-direction.md` §6; contraste AA y teclado |
+| **Convivencia en producción** | `migracion-convivencia-lectura` y cada despliegue | `scripts/ensayo-convivencia` en local (R26) y `scripts/convivencia-verificar` contra el servidor desplegado (R27); ver «Ensayo y verificación de la convivencia», abajo |
 
 ### Paridad con PHP
 
@@ -114,6 +115,64 @@ Si cambia un PHP de `legacy/` o el escenario,
 `cargo test --test legacy_fotografias` nombra las fotografías con huellas viejas
 (R18). Entonces se regraba, se revisa el diff y, si la respuesta cambió, se
 corrige el inventario.
+
+## Ensayo y verificación de la convivencia
+
+Para `migracion-convivencia-lectura` (R26–R27), además de las pruebas
+automáticas de cada requisito (`api/tests/convivencia_*.rs`, Vitest de la
+línea de fase y Playwright de CSP) se necesita Bash, Docker con BuildKit y
+Compose v2, el submódulo de Bitácora con el seed, curl, tar, openssl, python3
+y timeout. El ensayo elige un puerto local entre 18080 y 18180 y usa un doble
+de JWKS en loopback. La imagen se construye con marcadores artificiales.
+`bash scripts/construir-convivencia <imagen:etiqueta>` es la misma operación
+que usa el CI. La verificación externa se reserva para el despliegue autorizado.
+
+```bash
+bash scripts/ensayo-convivencia                 # local, con Docker
+bash scripts/ensayo-convivencia --imagen <etiqueta>   # reutiliza una imagen ya construida
+bash scripts/convivencia-verificar http://127.0.0.1:<puerto>
+bash scripts/convivencia-verificar https://<dominio-app> --limite   # contra producción
+bash scripts/prueba-convivencia                 # dobles locales de curl/docker, sin Docker
+```
+
+- **`scripts/ensayo-convivencia`** (con Docker, en la máquina de desarrollo
+  o en el CI): construye la imagen o usa la dada, inspecciona R1/R2 (peso,
+  usuario no-root, variables, contenido sin shell ni código), levanta
+  `compose.produccion.yml` + `compose.ensayo.yml` en el proyecto propio
+  `tracker-ensayo-<id>` (PostgreSQL y MariaDB nuevos del ensayo, `servidor` solo
+  en `127.0.0.1`), prepara roles como en producción (`arranque.sql`,
+  migraciones por el `refresco` con `--cada 1`, `rol-api.sql`), espera la
+  primera corrida con código 0, comprueba R4 con `docker inspect` (el
+  `servidor` no trae `LEGACY_DATABASE_URL` ni `CLERK_SECRET_KEY`: solo
+  lectura, `cap_drop: ALL`, memoria, `no-new-privileges`, reinicio, puerto
+  solo en loopback), cambia un viaje en MariaDB «como el PHP», espera el
+  valor nuevo en PostgreSQL con una corrida posterior, corre
+  `convivencia-verificar` y comprueba que MariaDB quedó intacta
+  (`CHECKSUM TABLE` igual). Al salir —también si algo falla— baja todo su
+  proyecto (`down -v`), borra su archivo de entorno temporal y la imagen si
+  él la construyó; nunca toca `compose.dev.yml` ni producción. Termina en 0
+  solo si todo pasa y nombra cada comprobación que falla.
+- **`scripts/convivencia-verificar <url-base> [--limite]`** (sin credenciales
+  ni archivos de entorno; solo `GET`/`HEAD`/`OPTIONS` y el `POST` de método):
+  comprueba `GET /api/v2/salud` (200 y JSON fijo); cabeceras R7/R8 en `/`,
+  `/inicio` y la API, con nonces distintos entre dos `/` y el nonce de la
+  cabecera igual al del `<meta property="csp-nonce">`; un asset de `/assets/`
+  con caché inmutable y comprimido; 401 `sin_sesion` sin token en
+  `/api/v2/viajes` y `/api/v2/fase` y 405 al `POST /api/v2/salud`; que un
+  `Origin` ajeno no recibe `Access-Control-Allow-Origin`; y —solo con
+  `https://`— la redirección http→https (301/308) y que el puerto 5432 del
+  host no acepta conexiones. Con `--limite` suma la ráfaga de 300 peticiones
+  a `/api/v2/salud` esperando al menos un 429 (en el ensayo local no se pide:
+  sin Traefik no hay límite que observar). Sale con el número de fallas
+  (máx. 100), nombrando cada una.
+- **`scripts/prueba-convivencia`** ejercita ambos scripts con dobles locales
+  de `curl` y `docker` (sin Docker ni red): el camino bueno y el malo de
+  `convivencia-verificar` por http y https, el uso incorrecto, y que un build
+  fallido del ensayo limpia solo su proyecto `tracker-ensayo` y su temporal.
+
+### Lectura con usuarios locales
+
+Con 5174 y 8181 libres, ejecuta `bash scripts/prueba-tracker-local` para verificar el emisor, los dos perfiles en Chromium a 1440 y 390 px, el rechazo de un segundo arranque, la retirada y la reactivación. Crea y retira solo proyectos Docker efímeros. Si ya está abierta la aplicación, ejecuta `pnpm --dir web exec node local/verificar.mjs` para recorrer ambas sesiones sin reiniciar. El ensayo de sincronización periódica se comprueba aparte con `bash scripts/ensayo-convivencia`. El [control previo al lanzamiento](../progress/produccion-pendiente.md) requiere su propia evidencia.
 
 ## Verificación por feature
 

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# R30. Arranque de la aplicación real con cuentas y datos desechables.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if (($#)); then
+  printf 'Uso: bash scripts/tracker-local\n' >&2
+  exit 2
+fi
+
+export PATH="$HOME/.local/share/pnpm/bin:$PATH"
+for comando in docker cargo node pnpm curl; do
+  command -v "$comando" >/dev/null || { echo "Falta $comando. Consulta scripts/setup-tools." >&2; exit 1; }
+done
+
+# No iniciar servicios si otra aplicación ya ocupa uno de los dos puertos.
+node --input-type=module <<'JS'
+import { createServer } from "node:net";
+for (const port of [5174, 8181]) {
+  const servidor = createServer();
+  servidor.on("error", () => {
+    console.error(`No se pudo reservar 127.0.0.1:${port}. Comprueba si Tracker ya está abierto.`);
+    process.exitCode = 1;
+  });
+  servidor.listen(port, "127.0.0.1", () => servidor.close());
+}
+JS
+
+if [[ ! -x web/node_modules/.bin/vite ]]; then
+  pnpm install --frozen-lockfile
+fi
+proyecto="tracker-local-$(node -p "require('node:crypto').randomBytes(10).toString('hex')")"
+compose() {
+  docker compose --env-file /dev/null -p "$proyecto" -f compose.dev.yml -f compose.local.yml "$@"
+}
+limpiar() {
+  trap - EXIT INT TERM HUP
+  for pid in "${web_pid:-}" "${api_pid:-}"; do
+    if [[ -n $pid ]]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+    fi
+  done
+  # Nunca incluir en esta orden el proyecto compartido tracker.
+  compose down --volumes --timeout 5
+}
+trap limpiar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+echo "Preparando bases aisladas con viajes de prueba…"
+compose up -d --wait --wait-timeout 180 db legacy-db
+pg=$(compose port db 5432)
+maria=$(compose port legacy-db 3306)
+[[ $pg =~ ^127\.0\.0\.1:[0-9]+$ && $maria =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 1
+{
+  echo "SET time_zone = '-06:00';"
+  cat api/tests/fixtures/importador/planificador.sql
+  echo
+  cat api/tests/fixtures/paridad/escenario.sql
+} | compose exec -T legacy-db mariadb -ubitacora -pbitacora bitacora
+
+# Solo hay conexiones a las dos bases de este proceso. No se heredan variables
+# de producción ni se necesita cargar un archivo de configuración del usuario.
+dueno="postgres://tracker:tracker@$pg/tracker_local"
+DATABASE_URL="$dueno" cargo build --locked --manifest-path api/Cargo.toml --bin tracker-api
+binario=api/target/debug/tracker-api
+env -i PATH="$PATH" DATABASE_URL="$dueno" LEGACY_DATABASE_URL="mysql://bitacora:bitacora@$maria/bitacora" \
+  "$binario" importar completo
+
+clave=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
+{
+  cat db/dev/perfiles-locales.sql
+  echo
+  cat db/produccion/rol-api.sql
+  printf "\nALTER ROLE tracker_api PASSWORD '%s';\n" "$clave"
+} | compose exec -T db psql -Xq -v ON_ERROR_STOP=1 -U tracker -d tracker_local
+
+origen=http://127.0.0.1:5174
+env -i PATH="$PATH" DATABASE_URL="postgres://tracker_api:$clave@$pg/tracker_local" \
+  CLERK_ISSUER="$origen" CLERK_AUTHORIZED_PARTIES="$origen" API_ADDR=127.0.0.1:8181 \
+  "$binario" &
+api_pid=$!
+(
+  cd web
+  exec env -i PATH="$PATH" HOME="$HOME" VITE_CLERK_PUBLISHABLE_KEY=pk_test_local \
+    node node_modules/vite/bin/vite.js --config local/vite.config.ts
+) &
+web_pid=$!
+
+for ((i=0; i<120; i++)); do
+  kill -0 "$api_pid" "$web_pid" 2>/dev/null || { echo "No se pudo iniciar Tracker." >&2; exit 1; }
+  if curl --noproxy '*' -fs --max-time 2 "$origen/api/v2/salud" >/dev/null &&
+    curl --noproxy '*' -fs --max-time 2 "$origen/.well-known/jwks.json" >/dev/null; then
+    printf '\nTracker local listo en %s/ · Ctrl+C para cerrar y retirar los datos sintéticos.\n' "$origen"
+    wait -n "$api_pid" "$web_pid"
+    exit 1
+  fi
+  sleep 0.25
+done
+echo "Tracker tardó demasiado en iniciar." >&2
+exit 1

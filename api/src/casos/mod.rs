@@ -4,9 +4,11 @@
 pub mod accesos;
 pub mod auth;
 pub mod clerk;
+pub mod consultar_fase;
 pub mod despachos;
 pub mod kpis;
 pub mod origen_destino;
+pub mod refrescar;
 pub mod salud;
 pub mod seguimiento;
 pub mod unidades;

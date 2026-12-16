@@ -72,3 +72,40 @@ it("R28: no adjunta el token de Clerk a una URL de otro origen", async () => {
   expect(obtenerToken).not.toHaveBeenCalled();
   expect(enviar).not.toHaveBeenCalled();
 });
+
+it("R24: un 503 solo_lectura avisa para refrescar la fase de inmediato y otros 503 no", async () => {
+  const alResponderSoloLectura = vi.fn();
+  const enviar = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: { code: "solo_lectura", message: "La aplicación está en modo de solo lectura." } },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: { code: "base_no_disponible", message: "Sin base." } },
+        { status: 503 },
+      ),
+    );
+  vi.stubGlobal("fetch", enviar);
+
+  const api = crearClienteApi({
+    obtenerToken: async () => "sesion-local",
+    alPerderLaSesion: vi.fn(),
+    alResponderSoloLectura,
+  });
+
+  await expect(api("/api/v2/viajes")).rejects.toMatchObject({
+    estado: 503,
+    codigo: "solo_lectura",
+  });
+  expect(alResponderSoloLectura).toHaveBeenCalledTimes(1);
+
+  await expect(api("/api/v2/viajes")).rejects.toMatchObject({
+    estado: 503,
+    codigo: "base_no_disponible",
+  });
+  expect(alResponderSoloLectura).toHaveBeenCalledTimes(1);
+});

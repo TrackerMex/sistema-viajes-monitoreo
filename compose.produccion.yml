@@ -1,0 +1,68 @@
+# Despliegue en Dokploy (migracion-convivencia-lectura, R4): dos servicios de
+# la misma imagen. PostgreSQL lo administra Dokploy y no va aquí, así que
+# detener o borrar este compose nunca borra datos. El dominio y las
+# credenciales llegan por variables del entorno de Dokploy (sin valores aquí).
+name: tracker
+
+services:
+  servidor:
+    image: ${TRACKER_IMAGEN}
+    environment:
+      DATABASE_URL: ${SERVIDOR_DATABASE_URL}
+      CLERK_ISSUER: ${CLERK_ISSUER}
+      CLERK_AUTHORIZED_PARTIES: https://${DOMINIO_APP}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      RUST_LOG: ${RUST_LOG:-info}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/app/tracker-api", "salud"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tracker.rule=Host(`${DOMINIO_APP}`)
+      - traefik.http.routers.tracker.entrypoints=websecure
+      - traefik.http.routers.tracker.tls.certresolver=letsencrypt
+      - traefik.http.routers.tracker.middlewares=tracker-limite
+      - traefik.http.routers.tracker-http.rule=Host(`${DOMINIO_APP}`)
+      - traefik.http.routers.tracker-http.entrypoints=web
+      - traefik.http.routers.tracker-http.middlewares=tracker-http-redirect
+      - traefik.http.middlewares.tracker-limite.ratelimit.average=50
+      - traefik.http.middlewares.tracker-limite.ratelimit.burst=100
+      - traefik.http.middlewares.tracker-limite.ratelimit.period=1s
+      - traefik.http.middlewares.tracker-http-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.tracker-http-redirect.redirectscheme.permanent=true
+      - traefik.http.services.tracker.loadbalancer.server.port=8080
+
+  refresco:
+    image: ${TRACKER_IMAGEN}
+    command: ["refrescar", "--cada", "${REFRESCO_CADA_MINUTOS:-5}"]
+    environment:
+      DATABASE_URL: ${REFRESCO_DATABASE_URL}
+      LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      RUST_LOG: ${RUST_LOG:-info}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+    networks:
+      - dokploy-network
+
+networks:
+  dokploy-network:
+    external: true

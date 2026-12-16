@@ -47,7 +47,7 @@ pub const TABLAS: [&str; 29] = [
 /// borrado no deja un `updated_at` que sondear, así que el modo incremental
 /// las recarga completas aunque tengan esa columna.
 ///
-/// - `unidades`, `despachos`, `migration_map`:
+/// - `migration_map` (unidades y despachos pasan a ventana con autorrecarga en R19):
 ///   `legacy/bitacora/src/migracion/limpiar_historico_google_sheets.php:35`, `:48`, `:59`.
 /// - `usuario_tabs`: `legacy/bitacora/src/admin/admin_common.php:226`,
 ///   `legacy/bitacora/src/usuarios/crear_usuario_cliente.php:161`,
@@ -56,9 +56,7 @@ pub const TABLAS: [&str; 29] = [
 ///   `legacy/planificador/src/api/viajes.php:1934`.
 /// - `seguimiento_incidencias`: `legacy/bitacora/src/seguimiento/guardar_seguimiento.php:447`.
 /// - `informes_guardados`: `legacy/bitacora/src/informe/eliminar_informe.php:37`.
-pub const CON_BORRADO_FISICO: [&str; 7] = [
-    "unidades",
-    "despachos",
+pub const CON_BORRADO_FISICO: [&str; 5] = [
     "migration_map",
     "usuario_tabs",
     "viaje_incidencias",

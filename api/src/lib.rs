@@ -7,6 +7,7 @@
 //! argumentos y la salida de los comandos de operador (`tracker-api accesos`).
 //! `clerk` verifica el token de sesión de Clerk y habla con su API.
 
+pub mod alertas;
 pub mod casos;
 pub mod clerk;
 pub mod cli;

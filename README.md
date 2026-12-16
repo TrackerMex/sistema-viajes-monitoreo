@@ -5,8 +5,17 @@ Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Reemplaza a la
 cliente) con una sola app: el cliente captura lo programado y monitoreo
 registra lo real, sobre el mismo viaje.
 
-**Avance: 5 de 24 features terminadas** (al 2026-12-15). Abajo, en «Dónde nos quedamos», está
-qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
+## Probar Tracker en local
+
+En la raíz del proyecto, con Docker en marcha, los submódulos descargados y las herramientas del proyecto instaladas, ejecuta
+
+```bash
+bash scripts/tracker-local
+```
+
+Abre [Tracker local](http://127.0.0.1:5174/). Entra como **monitorista** para abrir Inicio, Despacho, Viajes y el detalle de cada viaje. En **Mi cuenta**, elige **Entrar como cliente** para abrir Mis viajes. El botón de cerrar sesión devuelve al selector. Se necesita almacenamiento de sesión en la pestaña.
+
+La web consulta la API de Rust en modo de lectura. Hay una copia sintética en PostgreSQL tomada de MariaDB al arrancar. La identidad local funciona sin claves de Clerk. Solo se escucha en el equipo local. Deja la terminal abierta. **Ctrl+C** detiene el servidor y elimina únicamente las bases temporales de esa ejecución. Al reiniciar se genera otra copia con las fechas del día. Para probar la sincronización periódica usa el [ensayo de convivencia](docs/verification.md).
 
 ## Dónde está cada cosa
 
@@ -23,38 +32,34 @@ qué falta; el detalle vive en [`STATUS.md`](STATUS.md).
 
 ## Dónde nos quedamos
 
-Estados: ✅ terminada · 📝 spec aprobada, lista para implementar · ⏳ pendiente (falta escribir su spec).
-El orden de la tabla es el orden de trabajo (`docs/stack.md` §6).
+La tabla resume el avance local. El [estado del proyecto](STATUS.md) y el [orden de API](progress/orden-api.md) indican qué sigue. Las comprobaciones con servicios reales se conservan en el [control previo al lanzamiento](progress/produccion-pendiente.md).
 
-| #   | Feature                         | Qué es                                                                                     | Estado                                  |
-| --- | ------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
-| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI    | ✅                                      |
-| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla             | ✅                                      |
-| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar           | ✅                                      |
-| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                    | ✅                                      |
-| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                      | ✅                                      |
-| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP             | 📝 **siguiente**                        |
-| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo | 📝 **siguiente** (en paralelo con la 5) |
-| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                             | ⏳                                      |
-| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                   | ⏳                                      |
-| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                         | ⏳                                      |
-| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ⏳                                      |
-| 11  | `migracion-convivencia-lectura` | La app nueva en producción en solo lectura, sincronizada desde MariaDB                     | ⏳                                      |
-| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | 📝                                      |
-| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | ⏳                                      |
-| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | 📝                                      |
-| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                          | ⏳                                      |
-| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                             | ⏳                                      |
-| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura                  | ⏳                                      |
-| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                      | ⏳                                      |
-| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                  | ⏳                                      |
-| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                                | ⏳                                      |
-| 23  | `mensajes-viaje`                | Conversación por viaje monitoreo ↔ cliente y aviso al operador por WhatsApp                | ⏳                                      |
-| 24  | `pantalla-bitacora`             | Página de bitácora de toda la operación para monitoreo                                     | ⏳                                      |
-| 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                         | ⏳                                      |
-
-**Lo que sigue:** implementar la 5 (API) y la 6 (web) en paralelo, cada una en su rama. Después,
-escribir las specs de las pantallas 7–10.
+| #   | Feature                         | Qué es                                                                                     | Estado        |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
+| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI    | ✅            |
+| 2   | `migracion-importador`          | Copia MariaDB → PostgreSQL, completa e incremental, con verificación por tabla             | ✅            |
+| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar           | ✅            |
+| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                    | ✅            |
+| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                      | ✅            |
+| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP             | ✅            |
+| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo | ✅            |
+| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                             | ✅            |
+| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                   | ✅            |
+| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                         | ✅            |
+| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                             | ✅            |
+| 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                               | Entrega local |
+| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                        | Spec aprobada |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                        | Spec aprobada |
+| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                          | Spec aprobada |
+| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                          | Spec aprobada |
+| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                             | Spec aprobada |
+| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura                  | Spec aprobada |
+| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                      | Spec aprobada |
+| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                  | Spec aprobada |
+| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (depende del proveedor GPS)                                                | Spec aprobada |
+| 23  | `mensajes-viaje`                | Conversación por viaje monitoreo ↔ cliente y aviso al operador por WhatsApp                | Spec aprobada |
+| 24  | `pantalla-bitacora`             | Página de bitácora de toda la operación para monitoreo                                     | Spec aprobada |
+| 21  | `migracion-limpieza`            | Apagar el PHP, archivar MariaDB y quitar `legacy/`                                         | Spec aprobada |
 
 **Cómo se verá:** el prototipo navegable está en `docs/referencia/prototipo/TrackerMex-Prototipo.html`
 (ábrelo con doble clic) y hay una captura por pantalla en `docs/referencia/capturas/`. Los
@@ -80,8 +85,7 @@ docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres + MariaD
 ./init.sh                                                    # compila y corre todas las pruebas
 ```
 
-Las variables locales salen de `.env.example`. Las claves de Clerk se ponen a mano y nunca se
-suben al repo.
+El arranque local de arriba es independiente de estos servicios de desarrollo. Para configurar una instancia real, consulta `.env.example` y [la guía de despliegue](docs/despliegue.md). Las claves nunca se suben al repo.
 
 El trabajo sigue el harness SDD (`AlexisSM377/harness-ssd-template`): cada feature tiene una
 spec aprobada antes de escribir código, con hasta 2 features en paralelo si son independientes.

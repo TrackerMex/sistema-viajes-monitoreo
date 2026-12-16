@@ -93,6 +93,10 @@ function listado(...viajes: Viaje[]) {
 beforeEach(() => {
   vi.setSystemTime(new Date(ahora));
   respuestas.set(YO, yo("monitorista"));
+  respuestas.set("/api/v2/fase", {
+    estado: 200,
+    cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco: null, atrasado: false },
+  });
   respuestas.set(kpis, { estado: 200, cuerpo: resumen });
   respuestas.set(retraso, listado(viaje));
   respuestas.set(
@@ -137,7 +141,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
   expect(document.body.textContent).not.toMatch(
     /ETA|km restantes|km\/h|En riesgo|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
   );
-  expect(rutasPedidas().sort()).toEqual([YO, retraso, kpis, cronograma].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, "/api/v2/fase", retraso, kpis, cronograma].sort());
   for (const [, init] of fetchFalso.mock.calls)
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
 });
@@ -341,7 +345,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
     await region("Indicadores de hoy");
     await region("Viaje destacado");
     await region("Cronograma de viajes");
-    expect(rutasPedidas().sort()).toEqual([YO, kpis, retraso, cronograma].sort());
+    expect(rutasPedidas().sort()).toEqual([YO, "/api/v2/fase", kpis, retraso, cronograma].sort());
   },
 );
 it("R3 C8 una búsqueda vacía, con controles o demasiado larga no sale del navegador", async () => {

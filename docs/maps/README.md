@@ -32,6 +32,7 @@ que modifica lo que describen.
 | [Estados](estados-viaje.md) | Estados del viaje, del tramo y de la solicitud de edición, y qué los mueve |
 | [Login y permisos](secuencia-login.md) | Clerk, la API, los roles, el filtro por cliente y RLS, paso a paso |
 | [Flujo de la migración](flujo-migracion.md) | Las fases del PHP a tracker, el corte, el rollback y quién escribe dónde |
+| [Convivencia](convivencia.md) | Servidor, refresco, almacenamiento y servicios externos antes del corte |
 
 ## Cómo se mantienen
 

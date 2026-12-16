@@ -264,6 +264,8 @@ interface Escenario {
 /** Instala en `page` las respuestas sintéticas de `/api/v2/**`. */
 export async function instalarApiSintetica(page: Page, escenario: Escenario = {}): Promise<void> {
   const hoy = hoyEnCdmx();
+  // Cambiar esta hora en cada consulta simularía otra importación al recuperar el foco.
+  const ultimoRefresco = new Date().toISOString();
   const dataset = escenario.viajes ?? [
     viajeDestacado(hoy),
     viajeEnCurso(hoy),
@@ -276,6 +278,15 @@ export async function instalarApiSintetica(page: Page, escenario: Escenario = {}
     const ruta = url.pathname;
     const q = url.searchParams;
 
+    if (ruta === "/api/v2/fase") {
+      await responder(route, 200, {
+        escritura_nativa: false,
+        solo_lectura: true,
+        ultimo_refresco: ultimoRefresco,
+        atrasado: false,
+      });
+      return;
+    }
     if (ruta === "/api/v2/salud") {
       await responder(route, 200, { estado: "ok", base: "ok" });
       return;

@@ -18,6 +18,11 @@ vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso"))
 usarEntornoDePrueba();
 const ruta = "/viajes/812345";
 const detalle = "/api/v2" + ruta;
+const fase = "/api/v2/fase";
+const copia = (ultimo_refresco: string) => ({
+  estado: 200,
+  cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
+});
 const fecha = "2026-12-16T17:00:00Z";
 const viaje: Viaje = {
   id: 812345,
@@ -59,15 +64,18 @@ const viaje: Viaje = {
 };
 const ok = { estado: 200, cuerpo: { viaje } };
 beforeEach(() => {
+  vi.setSystemTime(new Date(fecha));
   respuestas.set(YO, yo("monitorista"));
+  respuestas.set(fase, copia("2026-12-16T16:57:00Z"));
   respuestas.set(detalle, ok);
 });
 
 it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y cita sin exponer el id", async () => {
   montar(ruta);
-  await screen.findByRole("heading", { name: "Viaje T-901" });
-  expect(rutasPedidas()).toEqual([YO, detalle]);
-  const init = fetchFalso.mock.calls[1]?.[1];
+  await screen.findByRole("heading", { name: "Viaje T-901" }, { timeout: 4000 });
+  await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase].sort());
+  const init = fetchFalso.mock.calls.find(([url]) => url === detalle)?.[1];
   expect(init?.method).toBe("GET");
   expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
   expect(screen.getByText("VIAJES / Transportes Centro")).toBeTruthy();
@@ -104,12 +112,12 @@ it("R2 si vence al consultar cierra una vez", async () => {
   await screen.findByText("Formulario de Clerk");
   expect(falso.signOut).toHaveBeenCalledTimes(1);
 });
-it("R3 reserva cabecera, tarjeta y tabla sin consultar otra ruta", async () => {
+it("R3 reserva cabecera, tarjeta y tabla mientras se consulta la fase", async () => {
   respuestas.set(detalle, "pendiente");
   montar(ruta);
   await screen.findByText("Cargando el viaje");
   expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3);
-  expect(rutasPedidas()).toEqual([YO, detalle]);
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase].sort());
 });
 it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", async () => {
   respuestas.set(detalle, "red");
@@ -119,13 +127,13 @@ it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", as
   boton.focus();
   respuestas.set(detalle, error(503, "base_no_disponible"));
   fireEvent.click(boton);
-  await waitFor(() => expect(rutasPedidas()).toHaveLength(3));
+  await waitFor(() => expect(rutasPedidas().filter((url) => url === detalle)).toHaveLength(2));
   await waitFor(() => expect(boton.getAttribute("aria-busy")).toBeNull());
   expect(document.activeElement).toBe(boton);
   respuestas.set(detalle, ok);
   fireEvent.click(boton);
   await screen.findByText("Viaje T-901");
-  expect(rutasPedidas()).toEqual([YO, detalle, detalle, detalle]);
+  expect(rutasPedidas().sort()).toEqual([YO, fase, detalle, detalle, detalle].sort());
 });
 it.each(["812345", "0", "-2", "abc", "1.2", "1e3", "9007199254740993"])(
   "R5 R15 respuesta uniforme para %s sin consultar ids inválidos",
@@ -135,7 +143,9 @@ it.each(["812345", "0", "-2", "abc", "1.2", "1e3", "9007199254740993"])(
     await screen.findByText("No encontramos ese viaje.");
     expect(screen.getByRole("link", { name: "Volver a Viajes" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/812345|T-901|mensaje de la API/);
-    expect(rutasPedidas()).toEqual(id === "812345" ? [YO, detalle] : [YO]);
+    expect(rutasPedidas().sort()).toEqual(
+      (id === "812345" ? [YO, fase, detalle] : [YO, fase]).sort(),
+    );
   },
 );
 it.each(["cliente_editor", "cliente_lector"] as const)(
@@ -154,7 +164,7 @@ it("R9 el tramo inválido usa el activo y cambiarlo conserva el viaje en caché"
   fireEvent.click(screen.getByText("Tramo 1"));
   await screen.findByText("Andén 1");
   expect(router.state.location.searchStr).toBe("?tramo=1");
-  expect(rutasPedidas()).toEqual([YO, detalle]);
+  expect(rutasPedidas().sort()).toEqual([YO, detalle, fase].sort());
 });
 
 it.each([
@@ -178,3 +188,19 @@ it.each([
     expect(ficha.textContent).toContain(leyenda);
   },
 );
+
+it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo elegido", async () => {
+  const { router } = montar(ruta + "?tramo=1");
+  await screen.findByText("Andén 1");
+  await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
+  respuestas.set(fase, copia(fecha));
+  const tramos = viaje.tramos?.map((t) =>
+    t.tramo_numero === 1 ? { ...t, instrucciones: "Andén actualizado" } : t,
+  );
+  respuestas.set(detalle, { estado: 200, cuerpo: { viaje: { ...viaje, tramos } } });
+  fireEvent.focus(window);
+  await screen.findByText("Andén actualizado");
+  expect(screen.queryByText("Andén 1")).toBeNull();
+  expect(router.state.location.searchStr).toBe("?tramo=1");
+  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, detalle, detalle].sort());
+});

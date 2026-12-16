@@ -9,7 +9,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::str::FromStr;
 
 use sqlx::ConnectOptions;
-use sqlx::mysql::MySqlConnectOptions;
+use sqlx::mysql::{MySqlConnectOptions, MySqlSslMode};
 use sqlx::postgres::PgConnectOptions;
 
 /// Sin `API_ADDR`, la API escucha solo en local. En un contenedor se usa
@@ -114,6 +114,7 @@ fn sin_ruta_ni_extras(url: &url::Url) -> bool {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ErrorConfig {
+    TlsMaria,
     /// Falta una variable obligatoria o está vacía.
     Falta(&'static str),
     /// La variable existe, pero su valor no sirve.
@@ -126,6 +127,7 @@ pub enum ErrorConfig {
 impl fmt::Display for ErrorConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TlsMaria=>f.write_str("LEGACY_DATABASE_URL: fuera del equipo local, la conexión a MariaDB va con TLS (ssl-mode=verify_identity)."),
             Self::Falta(variable) => {
                 write!(f, "falta la variable de entorno obligatoria {variable}")
             }
@@ -354,5 +356,19 @@ fn conexion_mariadb(url: &str) -> Result<MySqlConnectOptions, ErrorConfig> {
     if !(url.starts_with("mysql://") || url.starts_with("mariadb://")) {
         return Err(invalida("debe empezar con mysql:// o mariadb://"));
     }
-    MySqlConnectOptions::from_str(url).map_err(|_| invalida("no es una URL de conexión válida"))
+    let opciones = MySqlConnectOptions::from_str(url)
+        .map_err(|_| invalida("no es una URL de conexión válida"))?;
+    if !matches!(
+        opciones.get_host(),
+        "127.0.0.1" | "localhost" | "[::1]" | "::1"
+    ) {
+        match opciones.get_ssl_mode() {
+            MySqlSslMode::VerifyCa | MySqlSslMode::VerifyIdentity => {}
+            MySqlSslMode::Required => tracing::warn!(
+                "MariaDB usa TLS sin verificar el certificado. Usar ssl-mode=verify_identity."
+            ),
+            _ => return Err(ErrorConfig::TlsMaria),
+        }
+    }
+    Ok(opciones)
 }

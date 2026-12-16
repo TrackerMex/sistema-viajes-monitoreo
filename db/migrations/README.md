@@ -316,3 +316,25 @@ WHERE v.eliminado_at IS NULL
        OR (v.fecha_fin IS NULL AND v.fecha_inicio >= DATE '2026-12-11'))
   AND v.fecha_inicio <= DATE '2026-12-11'
 ```
+
+## 0006_convivencia.sql
+
+`capacidad_escritura` tiene una sola fila, inicialmente apagada. Es una
+decisión global del operador y no contiene datos de clientes. Se concede
+lectura a `tracker_app` y a `tracker_servicio`. Este último es un rol sin
+login y puede adoptar el primero con SET ROLE sin heredar sus permisos.
+Los permisos para la conexión del servidor se preparan después en
+`db/produccion/rol-api.sql`.
+
+`tracker_cambiar_fase` corre con los permisos del invocador, sin EXECUTE
+público. Bloquea en exclusiva la clave de fase, actualiza la fila y registra
+la hora y el responsable. Los procesos existentes que tienen el bloqueo
+compartido terminan antes del cambio. Los nuevos comandos comprueban la
+fase en una conexión propia. Cada escritor vuelve a confirmarla al empezar
+la transacción con aislamiento READ COMMITTED.
+
+`tracker_ultimo_refresco` devuelve la marca de origen de la última corrida
+correcta. El índice parcial `idx_importador_corridas_ultimo_refresco` cubre
+el orden por inicio e id con código cero. El rol del servidor carece de
+SELECT sobre el historial. Las pruebas de fase, escritura y rol de la API
+comprueban el límite de permisos en bases desechables.

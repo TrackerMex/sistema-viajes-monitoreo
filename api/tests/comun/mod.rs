@@ -24,6 +24,10 @@ pub const TABLAS_DE_INFRAESTRUCTURA: &[&str] =
 /// en la paridad de esquema ni en el catálogo del importador.
 pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
     (
+        "capacidad_escritura",
+        "fase local de convivencia (0006). No se importa del PHP",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),

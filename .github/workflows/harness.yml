@@ -154,6 +154,49 @@ jobs:
         if: failure()
         run: docker compose -f compose.dev.yml logs db legacy-db
 
+  imagen:
+    name: Imagen de producción (GHCR)
+    needs: harness
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Construir la imagen
+        id: construir
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+          TRACKER_VERSION: ${{ github.sha }}
+          IMAGEN_REPOSITORIO: ${{ github.repository }}
+        run: |
+          repo="${IMAGEN_REPOSITORIO,,}"
+          imagen="ghcr.io/$repo:sha-$TRACKER_VERSION"
+          echo "imagen=$imagen" >> "$GITHUB_OUTPUT"
+          test -n "$VITE_CLERK_PUBLISHABLE_KEY"
+          bash scripts/construir-convivencia "$imagen"
+
+      - name: Ensayo de convivencia con la imagen
+        env:
+          IMAGEN: ${{ steps.construir.outputs.imagen }}
+        run: bash scripts/ensayo-convivencia --imagen "$IMAGEN"
+
+      - name: Publicar en GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USUARIO: ${{ github.actor }}
+          IMAGEN: ${{ steps.construir.outputs.imagen }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$USUARIO" --password-stdin
+          docker push "$IMAGEN"
+
   audit:
     name: Dependency audit
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

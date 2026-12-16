@@ -13,10 +13,11 @@ use std::sync::Arc;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use tracker_api::alertas;
 use tracker_api::clerk::backend::ClienteClerk;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::cli::{accesos, clerk};
+use tracker_api::cli::{accesos, clerk, refrescar};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::openapi::documento_en_json;
@@ -27,6 +28,16 @@ async fn main() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
     match argumentos.split_first() {
         None => servidor().await,
+        Some((subcomando, resto)) if subcomando == "refrescar" => {
+            tracing_subscriber::fmt()
+                .with_writer(std::io::stderr)
+                .with_env_filter(EnvFilter::new("tracker_api=info"))
+                .init();
+            refrescar::ejecutar(resto).await
+        }
+        Some((subcomando, [])) if subcomando == "salud" => {
+            tracker_api::cli::salud::ejecutar().await
+        }
         Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
@@ -45,9 +56,10 @@ async fn main() -> ExitCode {
         Some(_) => {
             eprintln!(
                 "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       \
-                 {}\n       tracker-api openapi",
+                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}",
                 accesos::USO,
-                clerk::USO
+                clerk::USO,
+                refrescar::USO
             );
             ExitCode::FAILURE
         }
@@ -146,6 +158,13 @@ async fn importar(argumentos: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
+
     let config = match ConfigImportador::desde_entorno() {
         Ok(config) => config,
         Err(error) => {
@@ -153,13 +172,6 @@ async fn importar(argumentos: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
 
     let opciones = Opciones {
         modo: orden.modo,
@@ -204,6 +216,26 @@ async fn servidor() -> ExitCode {
         )
         .init();
 
+    let web = match tracker_api::routes::web::Web::desde(
+        std::env::var_os("WEB_DIR"),
+        &config.clerk.emisor,
+    ) {
+        Ok(web) => web,
+        Err(error) => {
+            eprintln!("tracker-api no arrancó: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let guardia = match alertas::iniciar() {
+        Ok(guardia) => guardia,
+        Err(error) => {
+            tracing::error!(error, "configuración de alertas no válida");
+            return ExitCode::FAILURE;
+        }
+    };
+    std::panic::set_hook(Box::new(|_| {
+        tracing::error!("pánico en el proceso de la API")
+    }));
     let listener = match TcpListener::bind(config.direccion).await {
         Ok(listener) => listener,
         Err(error) => {
@@ -233,15 +265,25 @@ async fn servidor() -> ExitCode {
         http,
         Arc::new(RelojDelSistema),
     ));
+    let vigia = tokio::spawn(alertas::vigilar(
+        pool.clone(),
+        guardia.emisor.clone(),
+        Arc::new(RelojDelSistema),
+    ));
     let app = router(AppState {
         pool,
         verificador,
         reloj: Arc::new(RelojDelSistema),
     });
-    if let Err(error) = axum::serve(listener, app)
+    let app = tracker_api::routes::web::montar(app, web);
+    let app = alertas::proteger(app, guardia.emisor.clone());
+    let app = tracker_api::routes::cabeceras::aplicar(app);
+    let resultado = axum::serve(listener, app)
         .with_graceful_shutdown(senal_de_apagado())
-        .await
-    {
+        .await;
+    vigia.abort();
+    guardia.cerrar().await;
+    if let Err(error) = resultado {
         tracing::error!(%error, "el servidor HTTP se detuvo con error");
         return ExitCode::FAILURE;
     }

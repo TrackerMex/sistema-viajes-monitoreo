@@ -15,7 +15,9 @@ use crate::routes::AppState;
 use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
-use crate::routes::{auth, despachos, kpis, origen_destino, salud, seguimiento, unidades, viajes};
+use crate::routes::{
+    auth, despachos, fase, kpis, origen_destino, salud, seguimiento, unidades, viajes,
+};
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.
 const SEGURIDAD: &str = "clerk";
@@ -32,6 +34,7 @@ const SEGURIDAD: &str = "clerk";
     paths(
         salud::salud,
         auth::yo,
+        fase::fase,
         viajes::listar,
         viajes::obtener,
         unidades::listar,

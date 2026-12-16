@@ -2,9 +2,13 @@
 
 pub mod accesos;
 pub mod clientes;
+pub mod comando;
 pub mod despachos;
+pub mod estado_copia;
+pub mod fase;
 pub mod formato;
 pub mod origen_destino;
+pub mod refresco;
 pub mod salud;
 pub mod seguimiento;
 pub mod sesion;

@@ -2,6 +2,7 @@
 // importa @clerk/react y @clerk/localizations, además de la ruta /entrar.
 // aplicacion.tsx lo carga con import(). La lógica de la sesión es la de
 // migracion-auth-roles (R26–R34).
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import { esMX } from "@clerk/localizations";
 import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -9,6 +10,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { crearRouter } from "../../router";
+import { CLAVE_FASE, ProveedorDeApi } from "../api/fase";
+import { leerNonce } from "../csp";
 import { crearClienteApi } from "./api";
 import { aparienciaDeClerk } from "./apariencia";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
@@ -35,19 +38,29 @@ export function ConClerk({
   recargar,
   limite,
 }: PropsDeConClerk) {
+  const nonce = leerNonce();
   return (
     <ClerkProvider
       publishableKey={clavePublicable}
       localization={esMX}
       appearance={APARIENCIA}
+      {...(nonce ? { nonce } : {})}
+      telemetry={false}
       signInUrl="/entrar"
       afterSignOutUrl="/entrar"
       routerPush={(destino) => router.navigate({ href: destino })}
       routerReplace={(destino) => router.navigate({ href: destino, replace: true })}
     >
-      <QueryClientProvider client={queryClient}>
-        <ConSesion router={router} queryClient={queryClient} recargar={recargar} limite={limite} />
-      </QueryClientProvider>
+      <CSPProvider nonce={nonce}>
+        <QueryClientProvider client={queryClient}>
+          <ConSesion
+            router={router}
+            queryClient={queryClient}
+            recargar={recargar}
+            limite={limite}
+          />
+        </QueryClientProvider>
+      </CSPProvider>
     </ClerkProvider>
   );
 }
@@ -72,7 +85,8 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       cerrada = true;
       queryClient.clear();
       await signOut();
-      void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+      await router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+      queryClient.clear();
     };
     return {
       idSesion,
@@ -82,6 +96,17 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       api: crearClienteApi({
         obtenerToken: () => getToken(),
         alPerderLaSesion: () => cerrar("sesion_vencida"),
+        alRevocarAcceso: (codigo) => {
+          if (anterior.current !== idSesion || cerrada) return;
+          queryClient.clear();
+          void router.navigate({
+            to: codigo === "sin_acceso" ? "/sin-acceso" : "/doble-factor",
+            replace: true,
+          });
+        },
+        alResponderSoloLectura: () => {
+          void queryClient.invalidateQueries({ queryKey: CLAVE_FASE });
+        },
       }),
       cerrarSesion: () => cerrar(),
       abrirMiCuenta: () => clerk.openUserProfile(),
@@ -101,6 +126,22 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
     void router.invalidate();
   }, [router, auth]);
 
+  const [revision, revisar] = useState<string | null>(null);
+  const revisandoSesion = revision !== null && revision === idSesion;
+  useEffect(() => {
+    if (!revisandoSesion) return;
+    // El marco ya retiró las pantallas de la copia anterior. No conservar
+    // consultas inactivas de otro rol o de clientes que ya no son suyos.
+    queryClient.removeQueries({ predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0] });
+    let vigente = true;
+    void router.invalidate({ sync: true }).finally(() => {
+      if (vigente) revisar(null);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [revisandoSesion, queryClient, router]);
+
   // Clerk que no termina de cargar (su script no responde): aviso en el límite
   // que fijó Aplicacion al montarse, con la descarga del chunk incluida.
   const [vencido, setVencido] = useState(false);
@@ -116,7 +157,13 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
   if (!isLoaded) return <CargandoSesion />;
   return (
     <SesionActiva value={idSesion}>
-      <RouterProvider router={router} context={{ queryClient, auth }} />
+      <ProveedorDeApi
+        api={auth.api}
+        revisandoSesion={revisandoSesion}
+        alCambiarCopia={() => revisar(idSesion)}
+      >
+        <RouterProvider router={router} context={{ queryClient, auth }} />
+      </ProveedorDeApi>
     </SesionActiva>
   );
 }

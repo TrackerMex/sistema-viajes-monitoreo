@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use sqlx::{Connection, PgConnection};
+use sqlx::Connection;
 
 use crate::casos::clerk::importar_usuario::{Importacion, NoImportable, importar_usuario};
 use crate::casos::clerk::sincronizar_usuarios::{Sincronizacion, sincronizar_usuarios};
@@ -100,15 +100,16 @@ fn detencion(detencion: &Detencion) -> Resultado {
 /// Corre la orden: se conecta, toma el bloqueo (R24) y recorre los
 /// usuarios. Cada línea se imprime en cuanto su usuario termina.
 pub async fn correr(orden: Orden, config: &ConfigClerkCli, clerk: &ClienteClerk) -> Resultado {
-    let mut conn = match PgConnection::connect_with(&config.base).await {
-        Ok(conn) => conn,
-        Err(error) => {
+    let fase = match db::comando::tomar_para_comando(&config.base).await {
+        Ok(fase) => fase,
+        Err(salida) => {
             return Resultado {
-                codigo: 1,
-                error: format!("no se pudo conectar a PostgreSQL: {error}"),
+                codigo: salida.codigo(),
+                error: salida.to_string(),
             };
         }
     };
+    let mut conn = fase.conexion;
     match db::vinculos::tomar_bloqueo(&mut conn).await {
         Ok(true) => {}
         Ok(false) => {

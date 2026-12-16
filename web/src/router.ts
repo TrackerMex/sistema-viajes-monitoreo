@@ -7,6 +7,13 @@ import { routeTree } from "./routeTree.gen";
 
 /** El router de la web. `history` solo lo pasan las pruebas (en memoria). */
 export function crearRouter(queryClient: QueryClient, history?: RouterHistory) {
+  // Al volver a la ventana o recuperar la conexión solo la fase se adelanta
+  // a las guardas. Una copia distinta puede traer otros permisos (R24).
+  const opciones = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({
+    ...opciones,
+    queries: { ...opciones.queries, refetchOnWindowFocus: false, refetchOnReconnect: false },
+  });
   return createRouter({
     routeTree,
     // `Aplicacion` pone el estado real de la sesión al montar el router.

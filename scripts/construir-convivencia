@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# R1, R2. Usado en el ensayo local y en el job imagen de CI.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [[ $# != 1 || ! $1 =~ ^[a-z0-9][a-z0-9:./_-]+$ ]]; then
+  printf '%s\n' 'Uso: bash scripts/construir-convivencia <imagen:etiqueta>' >&2
+  exit 2
+fi
+# Marcadores artificiales. No tocar nunca un archivo preexistente.
+umask 077
+if [[ -e .env.ensayo || -L .env.ensayo ]] || ! (
+  set -o noclobber
+  printf '%s\n' 'PRUEBA=tracker-marcador-archivo-r2' >.env.ensayo
+); then
+  printf '%s\n' 'FALLA: ya existe el archivo de prueba R2.' >&2
+  exit 1
+fi
+trap 'unlink .env.ensayo' EXIT
+trap 'exit 1' INT TERM
+CLERK_SECRET_KEY=tracker-marcador-entorno-r2 docker build \
+  --build-arg "VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY:-pk_test_ZW5zYXlvLmludmFsaWQk}" \
+  --build-arg "TRACKER_VERSION=${TRACKER_VERSION:-ensayo}" \
+  --tag "$1" .

@@ -84,6 +84,8 @@ pub enum Codigo {
     NoCuadra,
     /// 4: ya había otra corrida en curso (R24).
     EnCurso,
+    /// 5: el corte ya activó las escrituras nativas.
+    DespuesDelCorte,
 }
 
 impl Codigo {
@@ -94,6 +96,7 @@ impl Codigo {
             Self::RequiereDecision => 2,
             Self::NoCuadra => 3,
             Self::EnCurso => 4,
+            Self::DespuesDelCorte => 5,
         }
     }
 
@@ -103,6 +106,7 @@ impl Codigo {
             2 => Self::RequiereDecision,
             3 => Self::NoCuadra,
             4 => Self::EnCurso,
+            5 => Self::DespuesDelCorte,
             _ => Self::Error,
         }
     }
@@ -164,22 +168,34 @@ pub struct Opciones {
 /// Hace una corrida y devuelve su reporte; el código de salida va en
 /// `reporte.codigo_salida`. Nunca entra en pánico por un error de las bases.
 pub async fn correr(opciones: &Opciones) -> Reporte {
-    let mut reporte = Reporte::nuevo(opciones.modo);
-    let mut pg = match PgConnection::connect_with(&opciones.destino).await {
-        Ok(pg) => pg,
-        Err(error) => {
-            let fallo = fallo_de(Base::Destino, &error, &opciones.secretos);
-            reporte.terminar(fallo.codigo, fallo.mensaje);
+    let mut fase = match crate::db::comando::tomar_para_comando(&opciones.destino).await {
+        Ok(fase) => fase,
+        Err(salida) => {
+            let mut reporte = Reporte::nuevo(opciones.modo);
+            reporte.terminar(Codigo::desde_numero(salida.codigo()), salida.to_string());
             return reporte;
         }
     };
-    if let Err(fallo) = ejecutar(opciones, &mut pg, &mut reporte).await {
+    let reporte = correr_en_sesion(opciones, &mut fase).await;
+    let _ = fase.conexion.close().await;
+    reporte
+}
+
+/// La protección del corte y las escrituras comparten la misma conexión.
+/// Si se pierde la sesión, PostgreSQL revierte la transacción en curso.
+pub(crate) async fn correr_en_sesion(
+    opciones: &Opciones,
+    fase: &mut crate::db::comando::GuardaComando,
+) -> Reporte {
+    let mut reporte = Reporte::nuevo(opciones.modo);
+    let pg = &mut fase.conexion;
+    if let Err(fallo) = ejecutar(opciones, pg, &mut reporte).await {
         reporte.terminar(fallo.codigo, fallo.mensaje);
         // R22: la corrida fallida se registra después de revertir (la
         // transacción ya se soltó), si PostgreSQL responde. Con otra corrida
         // en curso no se toca nada (R24).
         if fallo.codigo != Codigo::EnCurso
-            && let Err(error) = destino::registrar_corrida(&mut pg, &reporte).await
+            && let Err(error) = destino::registrar_corrida(pg, &reporte).await
         {
             tracing::warn!(
                 error = %describir(&error, &opciones.secretos),
@@ -187,7 +203,6 @@ pub async fn correr(opciones: &Opciones) -> Reporte {
             );
         }
     }
-    let _ = pg.close().await;
     reporte
 }
 

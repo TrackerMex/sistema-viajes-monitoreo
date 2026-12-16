@@ -1,4 +1,4 @@
-// Stub de `@clerk/react` para las pruebas de navegador: sesión iniciada y
+// Stub de `@clerk/react` para las pruebas de navegador: sesión por defecto y
 // cargada siempre, sin red. Espejo mínimo de
 // `src/lib/auth/prueba/clerk-falso.ts` (la superficie que usa la app:
 // ClerkProvider, useAuth, useClerk y SignIn). El token es sintético; la API
@@ -20,7 +20,7 @@ export function ClerkProvider(props: Props) {
 export function useAuth() {
   return {
     isLoaded: true,
-    isSignedIn: true,
+    isSignedIn: sessionStorage.getItem("sinSesion") !== "1",
     sessionId: "sess_e2e_sintetica",
     userId: "user_e2e_sintetico",
     getToken: tokenE2e,

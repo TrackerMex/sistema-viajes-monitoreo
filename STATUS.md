@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 11/24 (`feature_list.json`)
-**Pendientes**: Convivencia de lectura (11), seguida de escritura de monitoreo en pruebas (13).
+**Features completadas**: 12/24 (`feature_list.json`)
+**Siguiente entrega local** — Escritura de monitoreo en pruebas (13).
 **En producción**: no
 
 ---
@@ -57,9 +57,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   Las capturas están en `progress/pantalla-detalle-viaje/`.
 - Mis viajes (10) aprobada el 2026-12-16. El portal reúne filtros por fecha, selección de viaje, horarios e incidencias en modo lectura.
   Las capturas están en `progress/pantalla-mis-viajes/`.
-- Las 13 features restantes tienen spec aprobada. Convivencia de lectura (11), seguida de escritura de monitoreo en pruebas (13).
-  Para el cierre de la 11 faltan la autorización y los ensayos reales
-  de los requisitos R27 y R28. Ver `progress/orden-api.md`.
+- Convivencia en lectura (11) aprobada para uso local. Ejecuta `bash scripts/tracker-local` y abre [Tracker](http://127.0.0.1:5174/). El selector de perfiles es exclusivo de este entorno. [Guía y evidencia](progress/impl_migracion-convivencia-lectura.md).
+- Las 12 funcionalidades restantes tienen especificación aprobada. Sigue la 13 según [el orden de API](progress/orden-api.md). Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -81,9 +80,7 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   sintético (73 154 viajes): completo ~22 s, incremental sin cambios ~10.5 s.
 - Línea base del PHP medida (`docs/stack.md` §6.3): listado del día p95 122 ms,
   detalle p95 4 ms; memoria en reposo 24.5 MiB (Bitácora) y 17.7 MiB (Planificador).
-- Las dos verificaciones de la integración pasaron con 327 pruebas Rust y
-  197 web. Cinco pruebas optativas quedan excluidas por defecto.
-  El entorno de desarrollo usa las cinco migraciones hasta `0005_lectura_viajes.sql`.
+- La integración se verificó con las seis migraciones hasta `0006_convivencia.sql`, 373 pruebas Rust y 415 web. Pasó por separado la comprobación del índice de Vite. Quedan fuera la prueba de Clerk real y cuatro de regrabación de PHP.
 - Diseño (decisiones del humano del 2026-12-15): se adoptó el **prototipo nuevo** hecho con
   ChatGPT (`docs/referencia/`, con capturas de cada pantalla) por su estructura, con los
   valores de color vigentes; **shadcn/ui** como base de los componentes (skill `shadcn`
@@ -119,6 +116,10 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Se aprobó la convivencia local con los cinco destinos de lectura, actualización de permisos por copia y dos perfiles de prueba. Pasaron 160 casos de Chromium, 20 de CSP y el ensayo de sincronización sintético. [Revisión](progress/review_migracion-convivencia-lectura.md). La siguiente implementación es la escritura de monitoreo en un entorno de pruebas.
+
+### Entrega anterior a la convivencia
 
 **2026-12-16** — Se integró Mis viajes para clientes y se corrigió la persistencia de datos al cambiar de cuenta. Pasaron 327 pruebas Rust, 373 web y 152 de Chromium con cuatro anchos de pantalla.
 Ver `progress/impl_pantalla-mis-viajes.md` y `progress/review_pantalla-mis-viajes.md`.
