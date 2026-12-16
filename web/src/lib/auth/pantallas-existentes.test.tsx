@@ -157,7 +157,8 @@ describe("R33: layouts con MarcoApp", () => {
       expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual(
         rol === "admin"
           ? ["Inicio", "Viajes", "Despacho", "Incidencias", "Papelera", "Solicitudes de edición"]
-          : [titulo, "Mis solicitudes"],
+          : // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
+            [titulo, "Mis solicitudes", "Unidades", "Contactos"],
       );
       const [destino] = destinos;
       expect(destino?.getAttribute("aria-current")).toBe("page");

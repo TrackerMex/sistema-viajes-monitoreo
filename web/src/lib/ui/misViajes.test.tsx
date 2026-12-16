@@ -150,9 +150,17 @@ it.each(["cliente_editor", "cliente_lector"] as const)(
     expect(nav.queryByRole("link", { name: "Despacho" })).toBeNull();
     const titulo = screen.getByRole("heading", { name: "Mis viajes", level: 1 });
     expect(titulo.closest("header")?.textContent).toMatch(/Transportes Uno/i);
-    expect(document.body.textContent).not.toMatch(
-      /Vista cliente|Ir a monitoreo|Planificar viaje|732801|842902/,
-    );
+    expect(document.body.textContent).not.toMatch(/Vista cliente|Ir a monitoreo|732801|842902/);
+    // R50/R61/R62 (migracion-portal-cliente): solo el editor ve «Planificar
+    // viaje» en la navegación y en el encabezado, y las acciones del viaje.
+    if (rol === "cliente_editor") {
+      expect(screen.getAllByRole("link", { name: "Planificar viaje" })).toHaveLength(2);
+      expect(screen.getByRole("link", { name: "Duplicar viaje" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Agregar tramo" })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("link", { name: "Planificar viaje" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Duplicar viaje" })).toBeNull();
+    }
     expect(peticionesPortal()).toEqual([YO, lista()]);
     const peticion = fetchFalso.mock.calls.find(([url]) => url === lista())?.[1];
     expect(peticion?.method).toBe("GET");

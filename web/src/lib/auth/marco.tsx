@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useContext, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
-import { DESTINOS_DE_CLIENTE, destinosDeMonitoreo } from "../navegacion";
+import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
@@ -15,7 +15,9 @@ import type { Grupo } from "./guardas";
 
 interface PropsDeMarco {
   grupo: Grupo;
-  administrador?: boolean;
+  administrador?: boolean | undefined;
+  /** Solo portal del cliente (R50): el editor ve «Planificar viaje». */
+  esEditor?: boolean | undefined;
   nombre: string;
   auth: EstadoDeAuth;
   children: ReactNode;
@@ -28,7 +30,14 @@ export function MarcoDeUsuario(props: PropsDeMarco) {
   return <MarcoDeSesion {...props} />;
 }
 
-function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDeMarco) {
+function MarcoDeSesion({
+  grupo,
+  administrador,
+  esEditor = false,
+  nombre,
+  auth,
+  children,
+}: PropsDeMarco) {
   const fase = useFase(auth.api);
   const ahora = useAhora();
   const revisando = useRevisandoSesion();
@@ -66,7 +75,7 @@ function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDe
               administrador === true,
               contador.isSuccess ? (contador.data ?? undefined) : undefined,
             )
-          : DESTINOS_DE_CLIENTE
+          : destinosDeCliente(esEditor)
       }
       alAbrirMiCuenta={() => auth.abrirMiCuenta()}
       alCerrarSesion={() => void auth.cerrarSesion()}

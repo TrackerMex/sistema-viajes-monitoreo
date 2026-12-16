@@ -215,6 +215,49 @@ describe("R17: Campo de búsqueda", () => {
   });
 });
 
+describe("R53: Campo multilínea", () => {
+  it("R53: es un textarea con etiqueta, borde de control, radio campo, foco visible y error debajo", () => {
+    render(
+      <Campo
+        tipo="multilinea"
+        etiqueta="Instrucciones para el operador"
+        error="Escribe no más de 2000 caracteres."
+        rows={3}
+      />,
+    );
+    const control = screen.getByLabelText("Instrucciones para el operador");
+    expect(control.tagName).toBe("TEXTAREA");
+    expect(clases(control)).toEqual(
+      expect.arrayContaining([
+        "rounded-campo",
+        "border-borde-control",
+        "bg-fondo",
+        "text-cuerpo",
+        "focus-visible:foco",
+        "aria-invalid:border-retraso",
+      ]),
+    );
+    expect(control.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Escribe no más de 2000 caracteres.")).toBeTruthy();
+  });
+
+  it("R53: los atributos nativos (name, maxLength) pasan al textarea y deshabilitado se refleja", () => {
+    render(
+      <Campo
+        tipo="multilinea"
+        etiqueta="Instrucciones"
+        name="instrucciones"
+        maxLength={2000}
+        disabled
+      />,
+    );
+    const control = screen.getByLabelText("Instrucciones");
+    expect(control.getAttribute("name")).toBe("instrucciones");
+    expect(control.getAttribute("maxlength")).toBe("2000");
+    expect(control.hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("R18: Campo deshabilitado", () => {
   it("R18: disabled en el control, data-disabled en el Field, fondo control y texto-tenue", () => {
     render(

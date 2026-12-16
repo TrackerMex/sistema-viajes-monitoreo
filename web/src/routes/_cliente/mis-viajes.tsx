@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CalendarPlus } from "lucide-react";
+
 import { useViajesPaginados } from "../../lib/api/viajes";
+import { hoyEnCdmx } from "../../lib/dominio/fechas";
 import { consultaPortal, filtrosCliente, validarPortal } from "../../lib/dominio/filtrosCliente";
 import { tramoEnCurso } from "../../lib/dominio/viajes";
 import { Aviso } from "../../lib/ui/Aviso";
@@ -14,6 +17,7 @@ import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
 import { AvisoIncidenciasCliente, ResumenMisViajes } from "../../lib/ui/ResumenMisViajes";
 import { TablaProgramadoVsReal } from "../../lib/ui/TablaProgramadoVsReal";
 import { useAhora } from "../../lib/useAhora";
+import { matrizDeCorreccion } from "./-planificar/envio";
 
 export const Route = createFileRoute("/_cliente/mis-viajes")({
   component: MisViajes,
@@ -23,8 +27,9 @@ export const Route = createFileRoute("/_cliente/mis-viajes")({
 function MisViajes() {
   const {
     auth: { api },
-    sesion: { clientes },
+    sesion: { clientes, rol },
   } = Route.useRouteContext();
+  const esEditor = rol === "cliente_editor";
   const busqueda = Route.useSearch();
   const navegar = Route.useNavigate();
   const ahora = useAhora();
@@ -37,6 +42,20 @@ function MisViajes() {
   const tramos = viaje?.tramos ?? [];
   const tramo = tramos.find((t) => t.tramo_numero === busqueda.tramo) ?? tramoEnCurso(tramos);
   const miga = clientes.length === 1 && clientes[0] ? clientes[0].nombre : "PORTAL DEL CLIENTE";
+  // R62: «Corregir programación» solo si algún tramo es corregible hoy.
+  const hoy = hoyEnCdmx(ahora);
+  const algunoCorregible =
+    esEditor &&
+    tramos.some(
+      (t) =>
+        matrizDeCorreccion(
+          {
+            estado: t.estado,
+            dia_captura: t.dia_captura ?? null,
+          },
+          hoy,
+        ).editable,
+    );
   const filtrar = (filtro: string | undefined, q: unknown, replace = false) =>
     void navegar({
       search: validarPortal({ filtro, q }),
@@ -49,9 +68,16 @@ function MisViajes() {
         titulo="Mis viajes"
         miga={miga}
         herramientas={
-          <EnlaceBoton variante="borde" to="/mis-solicitudes">
-            Ver mis solicitudes
-          </EnlaceBoton>
+          <>
+            <EnlaceBoton variante="borde" to="/mis-solicitudes">
+              Ver mis solicitudes
+            </EnlaceBoton>
+            {esEditor ? (
+              <EnlaceBoton variante="principal" icono={CalendarPlus} to="/planificar">
+                Planificar viaje
+              </EnlaceBoton>
+            ) : null}
+          </>
         }
       />
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:grid-cols-12">
@@ -124,6 +150,32 @@ function MisViajes() {
                 }
               />
               <AvisoIncidenciasCliente tramo={tramo} />
+              {esEditor ? (
+                <div
+                  className="flex min-w-0 flex-wrap gap-3"
+                  aria-label="Acciones del viaje seleccionado"
+                >
+                  <EnlaceBoton variante="borde" to="/planificar" search={{ duplicar: viaje.id }}>
+                    Duplicar viaje
+                  </EnlaceBoton>
+                  <EnlaceBoton
+                    variante="borde"
+                    to="/planificar"
+                    search={{ viaje: viaje.id, modo: "agregar-tramo" }}
+                  >
+                    Agregar tramo
+                  </EnlaceBoton>
+                  {algunoCorregible ? (
+                    <EnlaceBoton
+                      variante="borde"
+                      to="/planificar"
+                      search={{ viaje: viaje.id, modo: "corregir" }}
+                    >
+                      Corregir programación
+                    </EnlaceBoton>
+                  ) : null}
+                </div>
+              ) : null}
             </>
           ) : (
             viajes.length > 0 && (
