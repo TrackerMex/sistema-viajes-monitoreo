@@ -782,13 +782,13 @@ describe("Contrato real: 400 por campo y 409 de las tres escrituras", () => {
     );
   });
 
-  it("400 PATCH por formato: el número es la posición en la lista enviada", async () => {
+  it("400 PATCH por formato: el número es el tramo del viaje, también en formato", async () => {
     const { api, llamadas } = apiFalsa((llamada) => {
       if (llamada.init?.method === "PATCH")
         throw new ErrorDeApi(
           400,
           "datos_invalidos",
-          "Revisa «tramos[1].origen»: tiene un formato incorrecto.",
+          "Revisa «tramos[2].origen»: tiene un formato incorrecto.",
         );
       return undefined;
     });
@@ -800,7 +800,7 @@ describe("Contrato real: 400 por campo y 409 de las tres escrituras", () => {
     await waitFor(() =>
       expect(llamadas.some((llamada) => llamada.init?.method === "PATCH")).toBe(true),
     );
-    // El único tramo enviado es el segundo del formulario (posición 1), no el primero.
+    // El tramo 2 del viaje es el segundo del formulario, no el primero.
     await waitFor(() =>
       expect(
         (screen.getAllByLabelText(/Origen/)[1] as HTMLInputElement).getAttribute("aria-invalid"),
@@ -926,5 +926,122 @@ describe("Contrato real: 400 por campo y 409 de las tres escrituras", () => {
     expect((screen.getByLabelText(/Folio/) as HTMLInputElement).getAttribute("aria-invalid")).toBe(
       "true",
     );
+  });
+});
+
+describe("Tramo por número: el 400 cae en su tramo, no en su posición", () => {
+  function viajeConNumeros(numeros: number[]): ViajeDetalle {
+    const viaje = viajePrecargado();
+    viaje.tramos = numeros.map((numero, i) => ({
+      ...(viaje.tramos ?? [])[0]!,
+      id: 1000 + numero,
+      tramo_numero: numero,
+      estado: "pendiente" as const,
+      dia_captura: HOY,
+      salida_patio: `${HOY}T${String(5 + i * 4).padStart(2, "0")}:00:00-06:00`,
+      cita_carga: `${HOY}T${String(6 + i * 4).padStart(2, "0")}:00:00-06:00`,
+      salida_carga: `${HOY}T${String(7 + i * 4).padStart(2, "0")}:00:00-06:00`,
+      descarga_programada: `${HOY}T${String(8 + i * 4).padStart(2, "0")}:00:00-06:00`,
+    }));
+    return viaje;
+  }
+
+  const origenes = () => screen.getAllByLabelText(/Origen/) as HTMLInputElement[];
+
+  it("corregir solo el tramo 3 de 3: el error de formato cae en su origen, asociado y con el foco ahí", async () => {
+    const mensaje = "Revisa «tramos[3].origen»: tiene un formato incorrecto.";
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH") throw new ErrorDeApi(400, "datos_invalidos", mensaje);
+      return undefined;
+    });
+    montar(api, { modo: "corregir", viajePrecargado: viajeConNumeros([1, 2, 3]) });
+    fireEvent.change(origenes()[2]!, { target: { value: "Celaya\u0001" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+
+    await waitFor(() => {
+      expect(origenes()[2]?.getAttribute("aria-invalid")).toBe("true");
+    });
+    expect(origenes()[0]?.getAttribute("aria-invalid")).toBeNull();
+    expect(origenes()[1]?.getAttribute("aria-invalid")).toBeNull();
+    // Mensaje asociado al campo y foco en él.
+    const descritoPor = (origenes()[2]?.getAttribute("aria-describedby") ?? "").split(/\s+/);
+    expect(
+      descritoPor.some((id) => id && document.getElementById(id)?.textContent?.includes(mensaje)),
+    ).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(origenes()[2]);
+    });
+  });
+
+  it("dos tramos con error a la vez: cada mensaje cae en su tramo por número", async () => {
+    let intentos = 0;
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH") {
+        intentos += 1;
+        throw new ErrorDeApi(
+          400,
+          "datos_invalidos",
+          intentos === 1
+            ? "Revisa «tramos[3].origen»: tiene un formato incorrecto (tramo 3)."
+            : "Revisa «tramos[4].origen»: tiene un formato incorrecto (tramo 4).",
+        );
+      }
+      return undefined;
+    });
+    montar(api, { modo: "corregir", viajePrecargado: viajeConNumeros([1, 3, 4]) });
+    const usuario = userEvent.setup();
+
+    fireEvent.change(origenes()[1]!, { target: { value: "Celaya\u0001" } });
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    await waitFor(() => {
+      expect(origenes()[1]?.getAttribute("aria-invalid")).toBe("true");
+    });
+
+    fireEvent.change(origenes()[2]!, { target: { value: "Querétaro\u0002" } });
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    await waitFor(() => {
+      expect(origenes()[2]?.getAttribute("aria-invalid")).toBe("true");
+    });
+    // El primero sigue visible a la vez que el segundo.
+    expect(origenes()[1]?.getAttribute("aria-invalid")).toBe("true");
+    expect((await screen.findAllByText(/tramo 3\)/)).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText(/tramo 4\)/)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("un viaje al que se le quitó un tramo intermedio: el error del tramo 3 cae en su campo, no en el siguiente índice", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH")
+        throw new ErrorDeApi(
+          400,
+          "datos_invalidos",
+          "Revisa «tramos[3].origen»: tiene un formato incorrecto.",
+        );
+      return undefined;
+    });
+    montar(api, { modo: "corregir", viajePrecargado: viajeConNumeros([1, 3]) });
+    fireEvent.change(origenes()[1]!, { target: { value: "Celaya\u0001" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+
+    await waitFor(() => {
+      expect(origenes()[1]?.getAttribute("aria-invalid")).toBe("true");
+    });
+    expect(origenes()[0]?.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("un número que no está en el formulario muestra el mensaje arriba en vez de perderlo", async () => {
+    const mensaje = "Revisa «tramos[9].origen»: es obligatorio.";
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH") throw new ErrorDeApi(400, "datos_invalidos", mensaje);
+      return undefined;
+    });
+    montar(api, { modo: "corregir", viajePrecargado: viajeConNumeros([1, 2]) });
+    fireEvent.change(origenes()[1]!, { target: { value: "Celaya\u0001" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+
+    expect((await screen.findAllByText(mensaje)).length).toBeGreaterThanOrEqual(1);
+    for (const origen of origenes()) expect(origen.getAttribute("aria-invalid")).toBeNull();
   });
 });

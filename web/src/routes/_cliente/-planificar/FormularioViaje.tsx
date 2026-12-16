@@ -388,6 +388,10 @@ export function FormularioViajeInterno(props: PropsInternas) {
       siguientes.add(clave);
       return siguientes;
     });
+  }
+
+  /** El error del servidor de un campo se quita solo cuando su valor cambia. */
+  function quitarErrorServidor(clave: string) {
     setErroresServidor((previos) => {
       if (!(clave in previos)) return previos;
       const siguientes = { ...previos };
@@ -402,6 +406,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
   }
 
   const alCambiarFechaInicio = (valor: string) => {
+    quitarErrorServidor("fecha_inicio");
     const anteriores = form.state.values;
     const previa = anteriores.fecha_inicio;
     fijar("fecha_inicio", valor);
@@ -426,6 +431,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
     subcampo: "fecha" | "hora",
     valor: string,
   ) => {
+    quitarErrorServidor(`${indice}:${campo}`);
     fijar(`tramos[${indice}].${campo}.${subcampo}`, valor);
     if (subcampo !== "fecha" || valor === "") return;
     const actuales = form.state.values;
@@ -453,6 +459,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
   };
 
   const alCambiarUnidad = (valor: string) => {
+    quitarErrorServidor("unidad_id");
     fijar("unidad_id", valor === "" ? "" : Number(valor));
     const unidad = unidades.find((u) => String(u.id) === valor);
     if (unidad) fijar("operador_id", unidad.operador_id ?? "");
@@ -490,14 +497,19 @@ export function FormularioViajeInterno(props: PropsInternas) {
     return clave;
   }
 
+  /** El foco va al primer campo con error, en el orden del documento. */
+  function enfocarPrimerCampoConError() {
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    });
+  }
+
   /** Portón único de envío (REV 1/3): con errores visibles no sale nada. */
   function bloquearPorErrores(total: number) {
     setIntento(true);
     setAvisoEnvio(null);
     setAvisoErrores(`Revisa el formulario: hay ${total} ${total === 1 ? "error" : "errores"}.`);
-    requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    });
+    enfocarPrimerCampoConError();
   }
 
   async function procesar(datos: DatosDeProgramacion): Promise<boolean> {
@@ -615,18 +627,21 @@ export function FormularioViajeInterno(props: PropsInternas) {
         [enOperador ? "operador_id" : "unidad_id"]: message,
       }));
       setEmpalmeDelEnvio(message);
+      enfocarPrimerCampoConError();
       return;
     }
     if (codigo === "folio_repetido") {
       setErroresServidor((previos) => ({ ...previos, folio: message }));
+      enfocarPrimerCampoConError();
       return;
     }
     if (estado === 400 && codigo === "datos_invalidos") {
       const campoApi = /«([^»]+)»/.exec(message)?.[1];
       if (campoApi) {
-        const clave = claveDesdeCampoApi(campoApi, message);
+        const clave = claveDesdeCampoApi(campoApi);
         if (clave) {
           setErroresServidor((previos) => ({ ...previos, [clave]: message }));
+          enfocarPrimerCampoConError();
           return;
         }
       }
@@ -654,12 +669,14 @@ export function FormularioViajeInterno(props: PropsInternas) {
   }
 
   /**
-   * Campo del contrato → clave de error visible en el formulario. En PATCH,
-   * una regla de horarios nombra el tramo del viaje (`tramo_numero`) y un
-   * formato, la posición en la lista enviada (contrato, «Para las pantallas»);
-   * en agregar-tramo el campo viene sin prefijo y es del tramo nuevo.
+   * Campo del contrato → clave de error visible en el formulario. La API
+   * identifica cada tramo por su número en el viaje en las tres escrituras
+   * (crear enumera 1..n al programar; corregir usa `tramo_numero` también
+   * para errores de formato, ver `routes/programacion.rs`); si ese número no
+   * está en el formulario, no hay campo al que pegarlo y el mensaje va arriba.
+   * En agregar-tramo el campo viene sin prefijo y es del tramo nuevo.
    */
-  function claveDesdeCampoApi(campoApi: string, mensaje: string): string | null {
+  function claveDesdeCampoApi(campoApi: string): string | null {
     const normalizar = (campo: string) =>
       campo === "descarga_programada"
         ? "descarga"
@@ -669,28 +686,13 @@ export function FormularioViajeInterno(props: PropsInternas) {
     const deTramo = /^tramos\[(\d+)\]\.(\w+)$/.exec(campoApi);
     if (deTramo) {
       const numero = Number(deTramo[1]);
-      const campoApiCrudo = deTramo[2]!;
-      const campo = normalizar(campoApiCrudo);
-      if (modo === "corregir" && viaje) {
-        const esHorario = [
-          "salida_patio",
-          "cita_carga",
-          "salida_carga",
-          "descarga_programada",
-          "regreso_origen_programado",
-        ].includes(campoApiCrudo);
-        const esFormato = /formato|caracteres|inválid/i.test(mensaje);
-        if (esHorario && !esFormato) {
-          const indice = tramosDelViaje.findIndex((tramo) => tramo.tramo_numero === numero);
-          if (indice >= 0) return `${indice}:${campo}`;
-        } else {
-          const enviados = cuerpoCorregir(valores, viaje).tramos ?? [];
-          const idEnviado = enviados[numero - 1]?.id;
-          const indice = tramosDelViaje.findIndex((tramo) => tramo.id === idEnviado);
-          if (indice >= 0) return `${indice}:${campo}`;
-        }
-      }
-      return `${numero - 1}:${campo}`;
+      const campo = normalizar(deTramo[2]!);
+      const numeros =
+        modo === "corregir"
+          ? tramosDelViaje.map((tramo) => tramo.tramo_numero)
+          : valores.tramos.map((_, i) => i + 1);
+      const indice = numeros.indexOf(numero);
+      return indice >= 0 ? `${indice}:${campo}` : null;
     }
     if (modo === "agregar-tramo") {
       const camposDelTramo = [
@@ -860,14 +862,21 @@ export function FormularioViajeInterno(props: PropsInternas) {
               errores={erroresGenerales}
               clientes={clientes}
               alCambiarCliente={(valor) => {
+                quitarErrorServidor("cliente_id");
                 fijar("cliente_id", valor === "" ? "" : Number(valor));
                 fijar("unidad_id", "");
                 fijar("operador_id", "");
               }}
-              alCambiarFolio={(valor) => fijar("folio", valor)}
+              alCambiarFolio={(valor) => {
+                quitarErrorServidor("folio");
+                fijar("folio", valor);
+              }}
               alCambiarFechaInicio={alCambiarFechaInicio}
               alCambiarUnidad={alCambiarUnidad}
-              alCambiarOperador={(valor) => fijar("operador_id", valor === "" ? "" : Number(valor))}
+              alCambiarOperador={(valor) => {
+                quitarErrorServidor("operador_id");
+                fijar("operador_id", valor === "" ? "" : Number(valor));
+              }}
               alSalir={marcarTocado}
             />
 
@@ -935,7 +944,10 @@ export function FormularioViajeInterno(props: PropsInternas) {
                       />
                     )
                   }
-                  alCambiarTexto={(campo, valor) => fijar(`tramos[${indice}].${campo}`, valor)}
+                  alCambiarTexto={(campo, valor) => {
+                    quitarErrorServidor(`${indice}:${campo}`);
+                    fijar(`tramos[${indice}].${campo}`, valor);
+                  }}
                   alCambiarHorario={(campo, subcampo, valor) =>
                     alCambiarHorario(indice, campo, subcampo, valor)
                   }
