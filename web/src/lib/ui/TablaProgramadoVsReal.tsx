@@ -1,6 +1,6 @@
 import { estadoTramo } from "../dominio/estados";
 import { formatearFechaHora } from "../dominio/fechas";
-import { diferenciaMinutos, rutaDeTramo, tramoEnCurso, type Tramo } from "../dominio/viajes";
+import { diferenciaMinutos, type Tramo } from "../dominio/viajes";
 import { cn } from "../utils";
 import { Aviso } from "./Aviso";
 import { ChipEstado } from "./ChipEstado";
@@ -8,8 +8,36 @@ import { Segmentado } from "./Segmentado";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./shadcn/table";
 import { Tarjeta } from "./Tarjeta";
 
+/**
+ * Lo mínimo que esta tabla lee de un tramo: el `Tramo` completo del contrato
+ * lo cumple, y la vista pública puede quedarse con estos campos (R10 de
+ * enlace-publico-seguimiento), sin `instrucciones` ni `operador_monitoreo`.
+ */
+export interface TramoDeTabla {
+  tramo_numero: number;
+  estado?: Tramo["estado"] | undefined;
+  con_retraso?: boolean | undefined;
+  ruta?: string | null | undefined;
+  origen?: string | null | undefined;
+  lugar_carga?: string | null | undefined;
+  destino?: string | null | undefined;
+  instrucciones?: string | null | undefined;
+  operador_monitoreo?: string | null | undefined;
+  requiere_regreso_origen?: boolean | undefined;
+  salida_patio?: string | null | undefined;
+  cita_carga?: string | null | undefined;
+  salida_carga?: string | null | undefined;
+  descarga_programada?: string | null | undefined;
+  salida_patio_real?: string | null | undefined;
+  cita_carga_real?: string | null | undefined;
+  salida_carga_real?: string | null | undefined;
+  descarga_real?: string | null | undefined;
+  regreso_origen_programado?: string | null | undefined;
+  regreso_origen_real?: string | null | undefined;
+}
+
 export interface PropsDeTablaProgramadoVsReal {
-  tramos: Tramo[];
+  tramos: readonly TramoDeTabla[];
   tramo?: number | undefined;
   alCambiar: (numero: number) => void;
   ocultarMonitorista: boolean;
@@ -18,7 +46,7 @@ export interface PropsDeTablaProgramadoVsReal {
 type Dato = string | null | undefined;
 type Hito = [nombre: string, lugar: Dato, programado: Dato, real: Dato];
 
-function hitos(t: Tramo) {
+function hitos(t: TramoDeTabla) {
   const filas: Hito[] = [
     ["Salida de patio", t.origen, t.salida_patio, t.salida_patio_real],
     ["Llegada a carga", t.lugar_carga, t.cita_carga, t.cita_carga_real],
@@ -64,9 +92,16 @@ export function TablaProgramadoVsReal({
   alCambiar,
   ocultarMonitorista,
 }: PropsDeTablaProgramadoVsReal) {
-  const seleccionado = tramos.find((t) => t.tramo_numero === tramo) ?? tramoEnCurso(tramos);
+  const seleccionado =
+    tramos.find((t) => t.tramo_numero === tramo) ??
+    tramos.find((t) => t.estado === "en_curso") ??
+    tramos.find((t) => t.estado === "pendiente") ??
+    tramos.at(-1);
   if (!seleccionado) return null;
-  const ruta = rutaDeTramo(seleccionado);
+  const ruta =
+    seleccionado.origen && seleccionado.destino
+      ? `${seleccionado.origen} → ${seleccionado.destino}`
+      : seleccionado.ruta || seleccionado.origen || seleccionado.destino || "Sin ruta registrada";
   const via = seleccionado.ruta?.trim();
   const instrucciones = seleccionado.instrucciones?.trim();
   const monitorista = ocultarMonitorista ? undefined : seleccionado.operador_monitoreo?.trim();
