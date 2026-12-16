@@ -324,6 +324,10 @@ cd api && cargo run -- openapi                         # contrato OpenAPI 3.1 si
 cd web && pnpm generar:api                              # regenera openapi.json y tipos.ts desde Rust
 cd api && cargo run --release --example medir_lectura -- --dia 2026-12-11 --peticiones 200 # solo con DATABASE_URL de tracker_volumen local, docs/stack.md §6.3
 cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
+cd api && cargo run -- refrescar [--cada <minutos>]     # copia y sincronización durante la convivencia
+cd api && cargo run -- salud                            # comprueba la API local por HTTP
+bash scripts/ensayo-convivencia                         # ensayo aislado con datos sintéticos
+bash scripts/convivencia-verificar <url>                # verificar un despliegue autorizado
 cd api && cargo run -- accesos lista [--pendientes]     # usuarios con su rol legacy, rol efectivo y origen (los pendientes de revisión)
 cd api && cargo run -- accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]   # decisión humana de rol (los clientes salen de usuario_clientes)
 cd api && cargo run -- clerk importar --usuario <id> [--simular]   # un usuario a Clerk con su bcrypt (necesita CLERK_SECRET_KEY en el entorno)

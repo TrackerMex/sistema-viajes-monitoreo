@@ -13,6 +13,20 @@ La 11 coordina Docker. La 7 trabaja con la web y evita tocar las bases.
 
 ---
 
+A las 11:07 pasaron las pruebas específicas de corte, refresco y reconciliación,
+incluidos los tres comandos bloqueados a mitad de corrida y la prueba de pánico.
+El ensayo aislado pasó las 30 comprobaciones. Falta integrar la 7 y repetir
+las verificaciones. La prueba de producción sigue pendiente de DNS, permisos,
+Clerk y autorización del despliegue.
+
+---
+
+A las 11:12 la prueba de R13 reprodujo la separación de sesiones antes del
+arreglo. En bf610b3 el trabajo y la protección del corte comparten la misma
+conexión. Pasaron los tres comandos y las tres interrupciones de R18.
+El ensayo de la rama usa tracker_dev_11 en el PostgreSQL local, sin aplicar
+0006 a la base de desarrollo compartida.
+
 ## Plantilla (sesión sin iniciar)
 
 ```

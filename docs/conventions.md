@@ -122,6 +122,7 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | No se pueden verificar tokens: JWKS de Clerk inalcanzable y sin llaves de menos de 24 h | `AppError::AutenticacionNoDisponible` (`autenticacion_no_disponible`) | 503 |
 | Datos inválidos (parámetro desconocido, repetido, fuera de rango, horarios fuera de orden o campo faltante) | `AppError::Invalido` (`datos_invalidos`) | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
+| Escritura nativa apagada o fase desconocida (capacidad de `migracion-convivencia-lectura` apagada; la guarda corre tras sesión/rol y antes del cuerpo) | `AppError::SoloLectura` (`solo_lectura`); mensaje neutro «La aplicación está en modo de solo lectura.» por omisión (la excepción de las marcas de la 12 conserva el suyo) | 503 |
 | PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
 | Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
@@ -189,18 +190,72 @@ En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
 | Variable | Para qué | Introducida en |
 |---|---|---|
 | `DATABASE_URL` | Conexión a PostgreSQL de la API. Obligatoria: sin ella la API no arranca. Las pruebas `#[sqlx::test]` crean sus bases de prueba en ese mismo servidor | `migracion-preparacion` |
-| `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy (`mysql://` o `mariadb://`): pruebas de paridad del esquema y origen de `tracker-api importar`. Obligatoria solo para el importador: el servidor no la lee. Basta una cuenta con solo `SELECT` | `migracion-preparacion` (importador: `migracion-importador`) |
+| `LEGACY_DATABASE_URL` | Conexión de solo lectura a la MariaDB legacy (`mysql://` o `mariadb://`): pruebas de paridad del esquema y origen de `tracker-api importar` y del `refresco` en producción. Obligatoria solo para quien lee el origen: el servidor no la lee. Basta una cuenta con solo `SELECT`. Fuera del equipo local, `migracion-convivencia-lectura` exige `ssl-mode=required`, `verify_ca` o `verify_identity` (R14) | `migracion-preparacion` (importador: `migracion-importador`); TLS: `migracion-convivencia-lectura` |
 | `LEGACY_ADMIN_DATABASE_URL` | Solo pruebas: cuenta root de `legacy-db` con la que cada prueba del importador crea su propia base MariaDB y un usuario con solo `SELECT`. Ni la API ni el importador la leen | `migracion-importador` |
 | `CLERK_ISSUER` | URL de la Frontend API de la instancia de Clerk (desarrollo: `https://<slug>.clerk.accounts.dev`; producción: `https://clerk.<dominio>`): el `iss` esperado del token y la base del JWKS (`<CLERK_ISSUER>/.well-known/jwks.json`). Obligatoria para el servidor: sin ella no arranca. `https://` sin ruta, consulta ni fragmento (se quita una `/` final); `http://` solo hacia `127.0.0.1`, `[::1]` o `localhost` (las pruebas). No es secreta | `migracion-auth-roles` |
 | `CLERK_AUTHORIZED_PARTIES` | Orígenes de la web aceptados en el `azp` del token, separados por comas, cada uno `esquema://servidor[:puerto]` sin ruta ni `/` final (desarrollo: `http://localhost:5173`, en `.cargo/config.toml`). Obligatoria para el servidor | `migracion-auth-roles` |
-| `CLERK_SECRET_KEY` | **Secreta.** Secret key de la Backend API de Clerk, solo para `tracker-api clerk importar\|sincronizar` (el servidor no la lee). Debe empezar con `sk_test_` (desarrollo) o `sk_live_` (producción); los mensajes de error nunca repiten su valor. Va en el entorno de quien corre el comando, nunca en un archivo del repo | `migracion-auth-roles` |
+| `CLERK_SECRET_KEY` | **Secreta.** Secret key de la Backend API de Clerk, solo para `tracker-api clerk importar\|sincronizar` y para el servicio `refresco` (que sincroniza dentro de su ciclo; el servidor no la lee). Debe empezar con `sk_test_` (desarrollo) o `sk_live_` (producción); los mensajes de error nunca repiten su valor. Va en el entorno de quien corre el comando o en los secretos de Dokploy del `refresco`, nunca en un archivo del repo | `migracion-auth-roles` |
 | `CLERK_API_URL` | URL de la Backend API de Clerk para `tracker-api clerk`. Opcional: por defecto `https://api.clerk.com`. Mismas reglas que `CLERK_ISSUER` (`http://` solo hacia el equipo local: las pruebas usan un Clerk falso) | `migracion-auth-roles` |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Web, al construir y en `pnpm dev`: clave publicable de Clerk (`pk_test_…` / `pk_live_…`). Llega al navegador, no es secreta. Es la única variable que Vite deja pasar (`envPrefix` en `web/vite.config.ts`; una prueba de R35 lo comprueba). En local, en el entorno o en `web/.env.local` (ignorado por git). Sin ella, la web muestra que no pudo conectar con el inicio de sesión | `migracion-auth-roles` |
 | `TRACKER_PRUEBA_CORREO` | Solo `scripts/clerk-prueba-real` (la prueba `#[ignore]` contra la instancia de desarrollo de Clerk): un buzón real que se le pone al usuario de prueba, porque Clerk no acepta correos `.local` | `migracion-auth-roles` |
 | `API_ADDR` | Dirección IP:puerto donde escucha la API. Opcional: por defecto `127.0.0.1:8080`; en un contenedor, `0.0.0.0:8080` | `migracion-preparacion` |
 | `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
 | `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |
+| `WEB_DIR` | Carpeta con el build de la web (`web/dist` en la imagen) que sirve el binario. La define la imagen (`/app/web`); si no está definida, el servidor solo atiende `/api/v2` (desarrollo, con Vite). Si está definida sin un `index.html` válido con el marcador del nonce, la API no arranca y el error nombra la variable sin su valor | `migracion-convivencia-lectura` |
+| `SENTRY_DSN` | **Secreta.** DSN del proyecto de Sentry del servidor y del refresco. Opcional: sin ella, las alertas van a la traza. Si viene, debe ser una URL `https://` | `migracion-convivencia-lectura` |
+| `TRACKER_VERSION` | La imagen (argumento de construcción `TRACKER_VERSION`): identifica el release en Sentry y en las alertas | `migracion-convivencia-lectura` |
+| `TRACKER_IMAGEN` | `compose.produccion.yml` en Dokploy: imagen de los dos servicios (p. ej. `ghcr.io/<repo>:sha-<commit>`) | `migracion-convivencia-lectura` |
+| `DOMINIO_APP` | `compose.produccion.yml` en Dokploy: subdominio de la app (`CLERK_AUTHORIZED_PARTIES=https://<dominio-app>` y `Host` de Traefik salen de aquí) | `migracion-convivencia-lectura` |
+| `SERVIDOR_DATABASE_URL` | **Secreta.** Conexión PostgreSQL del servicio `servidor` (rol de la API, `tracker_api`), como su `DATABASE_URL` | `migracion-convivencia-lectura` |
+| `REFRESCO_DATABASE_URL` | **Secreta.** Conexión PostgreSQL del servicio `refresco` (rol dueño, `tracker_owner`), como su `DATABASE_URL`: aplica las migraciones | `migracion-convivencia-lectura` |
+| `REFRESCO_CADA_MINUTOS` | `compose.produccion.yml`: argumento `--cada` del `refresco`, entero 1–60; por omisión 5 | `migracion-convivencia-lectura` |
 | `CARGO_AUDIT_VERSION` | Solo en el CI (`.github/workflows/harness.yml`): versión de `cargo-audit` que instala | `migracion-preparacion` |
 | `CARGO_DENY_VERSION` | Solo en el CI: versión de `cargo-deny` que instala (`docs/security.md`, «Controles en el CI») | herramientas de seguridad (sin feature) |
 | `ZIZMOR_VERSION` | Solo en el CI: versión de `zizmor` que corre `pipx run` | herramientas de seguridad (sin feature) |
 | `GITLEAKS_VERSION`, `GITLEAKS_SHA256` | Solo en el CI: release de `gitleaks` que se baja y el sha256 de su `linux_x64.tar.gz` (de `gitleaks_<versión>_checksums.txt`). Al subir la versión se cambian las dos | herramientas de seguridad (sin feature) |
+
+---
+
+## Fase de escritura y roles de PostgreSQL
+
+La capacidad de escritura nativa es **una sola** y vive en la base
+(`migracion-convivencia-lectura`, dueña; `docs/stack.md` §6.2): se instala
+apagada y solo el rol de despliegue la enciende (`migracion-corte`). No es una
+variable de entorno: la API, la web y los comandos leen la misma fila, y con
+ella apagada toda ruta que escribe responde `503 solo_lectura` (ver «Manejo
+de errores»). Su única ruta de estado es `GET /api/v2/fase`
+(`escritura_nativa` es el valor guardado, `solo_lectura` su inverso, de la
+misma lectura; con la fase desconocida responde `503 base_no_disponible`,
+nunca un valor supuesto). La web la consume con una sola consulta compartida
+(`useFase()`); ninguna pantalla pide la fase por su cuenta.
+
+**Bloqueo de fase.** Una clave fija de 64 bits (`CLAVE_FASE`,
+`0x7472_6163_6b66_6173`, en `api/src/db/fase.rs`) ordena comandos y cambio de
+fase sin pedir privilegios nuevos:
+
+| Quién | Qué toma | Cuándo |
+|---|---|---|
+| Transacción de una ruta que escribe | `pg_advisory_xact_lock_shared` | Al empezar la transacción, antes de releer la capacidad (`confirmar_escritura`); si está apagada o no se puede leer, 503 sin confirmar nada |
+| Tarea de fondo que escribe (detector, motor) | `pg_advisory_xact_lock_shared` | En cada pasada, igual que una ruta |
+| `importar`, `clerk importar`, `clerk sincronizar` (también dentro del refresco) | `pg_try_advisory_lock_shared` en conexión propia, de sesión | Antes de tocar MariaDB, Clerk o PostgreSQL; sin bloqueo libre termina con código 4 |
+| Cambio de fase (solo el rol de despliegue, vía `tracker_cambiar_fase`) | `pg_advisory_xact_lock` (exclusivo) | Espera a todos los lados compartidos; mientras espera, nadie nuevo entra |
+
+El extractor `EscrituraNativa` corre después de la guarda de sesión/rol y
+antes de leer el cuerpo; la guarda sola no basta, por eso cada transacción de
+escritura vuelve a tomar el lado compartido y releer. Para los comandos de
+operador la duda se resuelve no corriendo: fase desconocida → código 1,
+bloqueo ocupado → 4, capacidad encendida → 5 («La aplicación nueva ya registra
+los cambios: este comando no corre después del corte.»).
+
+**Roles.** Tres identidades separadas, ninguna con contraseña en el repo (se
+ponen con `\password` en `psql` y van como secretos de Dokploy):
+
+| Rol | Login | Qué puede |
+|---|---|---|
+| `tracker_app` | no | Permisos de petición con sesión (lectura con RLS y lo que cada feature que escribe agregue, con sus políticas) |
+| `tracker_servicio` | no | Solo ejecutar las funciones concedidas una a una (`tracker_acceso_por_clerk`, `tracker_ultimo_refresco`, las internas de 12 y 18) y leer la capacidad; **no hereda** los permisos de `tracker_app` (`GRANT … WITH INHERIT FALSE, SET TRUE`). Lo que el servidor hace fuera de una petición (vínculo de Clerk, tareas de fondo) corre como este rol, sin `SET ROLE tracker_app` |
+| Rol de la API (`tracker_api`) | sí | Lo de `tracker_servicio` por herencia y `SET ROLE tracker_app` dentro de cada petición; es el login del proceso servidor en producción |
+
+El rol dueño (`tracker_owner`, de `db/produccion/arranque.sql`) aplica las
+migraciones y administra los roles que creó; quien lo opera es el servicio
+`refresco`, nunca el `servidor`.
