@@ -18,7 +18,7 @@ export function BuscadorViajes({ api, ahora }: { api: ClienteApi; ahora: Date })
   const boton = useRef<HTMLButtonElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const q = texto.trim();
-  const valido = !!q && Array.from(q).length <= 100;
+  const valido = !!q && Array.from(q).length <= 100 && !/\p{Cc}/u.test(q);
   useEffect(() => {
     function atajo(evento: KeyboardEvent) {
       if (
@@ -57,7 +57,7 @@ export function BuscadorViajes({ api, ahora }: { api: ClienteApi; ahora: Date })
         aria-keyshortcuts="Control+k Meta+k"
         aria-haspopup="dialog"
         onClick={() => abrir(true)}
-        className="flex min-h-11 w-full items-center gap-2 rounded-pildora border border-borde-control bg-control px-4 text-cuerpo-chico text-texto-2 focus-visible:foco lg:w-auto"
+        className="flex min-h-11 w-full items-center gap-2 rounded-pildora border border-borde-control bg-control px-4 text-cuerpo-chico text-texto-2 hover:bg-tarjeta-acento focus-visible:foco lg:w-auto"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
         Buscar viaje, unidad…{" "}
@@ -80,6 +80,12 @@ export function BuscadorViajes({ api, ahora }: { api: ClienteApi; ahora: Date })
       >
         <Campo
           tipo="busqueda"
+          name="q"
+          autoComplete="off"
+          spellCheck={false}
+          {...(q && !valido
+            ? { error: "Usa hasta 100 caracteres sin tabulaciones ni saltos de línea." }
+            : {})}
           ref={campo}
           etiqueta="Buscar viaje, unidad…"
           etiquetaOculta

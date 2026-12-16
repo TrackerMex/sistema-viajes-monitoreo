@@ -18,7 +18,7 @@ function FichaUnidad({ viaje }: { viaje: Viaje }) {
       <button
         ref={boton}
         type="button"
-        className="mx-auto min-h-11 w-full max-w-lg rounded-campo focus-visible:foco"
+        className="mx-auto min-h-11 w-full max-w-lg rounded-campo hover:bg-control focus-visible:foco"
         aria-label={"Ver ficha de la unidad " + viaje.economico}
         onClick={() => abrir(true)}
       >

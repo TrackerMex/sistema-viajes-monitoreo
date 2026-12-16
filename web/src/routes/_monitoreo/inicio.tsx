@@ -17,8 +17,13 @@ import { Vacio } from "../../lib/ui/Vacio";
 export const Route = createFileRoute("/_monitoreo/inicio")({
   component: Inicio,
   validateSearch: ({ clientes }: Record<string, unknown>): { clientes?: string | undefined } => {
-    const ids = String(clientes ?? "");
-    return { clientes: /^[1-9]\d{0,18}(,[1-9]\d{0,18}){0,99}$/.test(ids) ? ids : undefined };
+    // TanStack convierte los números de la URL y agrupa los parámetros repetidos.
+    const ids =
+      typeof clientes === "string" || Number.isSafeInteger(clientes) ? String(clientes) : "";
+    const validos =
+      /^[1-9]\d{0,18}(,[1-9]\d{0,18}){0,99}$/.test(ids) &&
+      ids.split(",").every((id) => BigInt(id) <= 9223372036854775807n);
+    return { clientes: validos ? ids : undefined };
   },
 });
 
@@ -62,10 +67,12 @@ async function viajesDeHoy(
   return data;
 }
 
-function SinViajes() {
+function SinViajes({ sinProgramados }: { sinProgramados: boolean }) {
   return (
     <Vacio accion={<EnlaceBoton to={"/despacho" as string}>Abrir despacho</EnlaceBoton>}>
-      No hay viajes programados para hoy. Cuando un cliente registre uno, aparecerá aquí.
+      {sinProgramados
+        ? "No hay viajes programados para hoy. Cuando un cliente registre uno, aparecerá aquí."
+        : "No hay viajes activos para destacar."}
     </Vacio>
   );
 }
@@ -126,7 +133,7 @@ function Inicio() {
       )}
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="grid min-w-0 lg:col-span-2">
-          {destacado.isPending ? (
+          {destacado.isPending || (destacado.data === null && cronograma.isPending) ? (
             <Esqueleto etiqueta="Cargando viaje destacado" className="min-h-156 sm:min-h-146" />
           ) : destacado.isError ? (
             <ErrorDeConsulta
@@ -137,7 +144,7 @@ function Inicio() {
           ) : destacado.data ? (
             <TarjetaViajeDestacado viaje={destacado.data} ahora={ahora} folioComoEnlace />
           ) : (
-            <SinViajes />
+            <SinViajes sinProgramados={cronograma.data?.total === 0} />
           )}
         </div>
         {kpis.isPending ? (
@@ -162,7 +169,7 @@ function Inicio() {
           ahora={ahora}
         />
       ) : destacado.data === null ? null : (
-        <SinViajes />
+        <SinViajes sinProgramados />
       )}
     </div>
   );

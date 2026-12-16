@@ -323,3 +323,35 @@ it("R4 con cero altas la fila dice de hoy", async () => {
   const fila = within(await region("Indicadores de hoy"));
   expect(fila.getByRole("button", { name: /Incidencias/ }).textContent).toContain("de hoy");
 });
+
+it("R6 R12 conserva el cronograma cuando solo hay viajes completados sin retraso", async () => {
+  respuestas.set(retraso, listado());
+  respuestas.set(activo, listado());
+  respuestas.set(cronograma, listado({ ...viaje, estado: "completado", con_retraso: false }));
+  montar("/inicio");
+  await region("Cronograma de viajes");
+  expect(await screen.findByText("No hay viajes activos para destacar.")).toBeTruthy();
+  expect(screen.queryByText(/No hay viajes programados/)).toBeNull();
+});
+
+it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill("10").join(",")])(
+  "R5 C8 descarta el filtro inválido de clientes %s",
+  async (clientes) => {
+    montar("/inicio?clientes=" + clientes);
+    await region("Indicadores de hoy");
+    await region("Viaje destacado");
+    await region("Cronograma de viajes");
+    expect(rutasPedidas().sort()).toEqual([YO, kpis, retraso, cronograma].sort());
+  },
+);
+it("R3 C8 una búsqueda vacía, con controles o demasiado larga no sale del navegador", async () => {
+  montar("/inicio");
+  await region("Cronograma de viajes");
+  fireEvent.click(screen.getByRole("button", { name: /Buscar viaje/ }));
+  const campo = await screen.findByRole("searchbox");
+  for (const value of ["   ", "a\tb", "x".repeat(101)]) {
+    fireEvent.change(campo, { target: { value } });
+    await Promise.resolve();
+    expect(rutasPedidas().some((r) => r.includes("q="))).toBe(false);
+  }
+});

@@ -12,7 +12,7 @@ function DialogContent({ className, ...props }: Base.Popup.Props) {
         <Base.Popup
           data-slot="dialog-content"
           className={cn(
-            "pointer-events-auto flex max-h-full min-w-0 w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-modal bg-popover p-5 text-popover-foreground shadow-modal wrap-break-word focus-visible:foco",
+            "pointer-events-auto flex max-h-full min-w-0 w-full max-w-xl flex-col gap-4 overflow-y-auto overscroll-contain rounded-modal bg-popover p-5 text-popover-foreground shadow-modal wrap-break-word focus-visible:foco",
             className,
           )}
           {...props}

@@ -162,6 +162,7 @@ Estas precisiones prevalecen sobre la redacción anterior, el diseño y las tare
 - R3. El buscador usa `con_tramos=true`, límite diez. Se muestra la ruta del tramo en curso. Probar dos tramos diferentes.
 - R4 y R5. «Con retraso» combina `estado=en_curso` y `con_retraso=true`. «Incidencias» abre los viajes afectados. Dos incidencias en un solo viaje se cuentan como dos y abren un viaje. Preservar cliente y fechas. La 8 debe aceptar los cuatro filtros en la URL.
 - R7 y R17. N40 fija «Sin GPS» desde los 30 minutos sin señal del proveedor. Probar 29:59, 30:00 y 30:01. Sin reporte se omite la antigüedad. Una validación manual no equivale a una posición. No simular señales ni edades.
+- R6 y R12. Precisión aprobada por el leader con la aprobación general del humano del 2026-12-16. Cuando solo hay viajes completados sin retraso, se conserva el cronograma y el destacado dice «No hay viajes activos para destacar.». El mensaje «No hay viajes programados para hoy» requiere que el listado del día tenga total cero.
 
 ## Aprobación
 
