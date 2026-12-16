@@ -100,3 +100,16 @@ async fn r26_cli_sin_entorno_y_http_con_sesion_entregan_el_mismo_documento(pool:
     assert_eq!(respuesta.cabecera(header::CONTENT_TYPE), "application/json");
     assert_eq!(respuesta.texto, contrato_cli());
 }
+
+#[test]
+fn r27_el_contrato_de_la_web_esta_al_dia() {
+    let ruta = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../web/src/lib/api/openapi.json"
+    );
+    let guardado = std::fs::read_to_string(ruta).expect("ejecuta pnpm generar:api en web/");
+    assert!(
+        guardado == contrato_cli(),
+        "ejecuta pnpm generar:api en web/"
+    );
+}
