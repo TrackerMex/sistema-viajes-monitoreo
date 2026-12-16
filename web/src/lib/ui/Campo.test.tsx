@@ -36,6 +36,9 @@ describe("R13: Campo y sus cinco tipos", () => {
     expect(screen.getByLabelText("Fecha de carga").getAttribute("type")).toBe("date");
     expect(screen.getByLabelText("Cita de carga").getAttribute("type")).toBe("time");
     expect(screen.getByLabelText("Unidad").tagName).toBe("SELECT");
+    // El chevron del select mide 16 px, como todo ícono de campo (visual-direction §3).
+    const chevron = screen.getByLabelText("Unidad").parentElement?.querySelector("svg");
+    expect(chevron?.getAttribute("class")?.split(/\s+/)).toContain("size-4");
     expect(screen.getByLabelText("Buscar viaje").getAttribute("type")).toBe("search");
     expect(screen.getByRole("searchbox", { name: "Buscar viaje" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Unidad" })).toBeTruthy();
@@ -198,7 +201,7 @@ describe("R17: Campo de búsqueda", () => {
     const grupo = control.closest('[data-slot="input-group"]') as HTMLElement;
     const lupa = grupo.querySelector("svg");
     expect(lupa?.getAttribute("aria-hidden")).toBe("true");
-    expect(clases(lupa)).toContain("lucide-search");
+    expect(clases(lupa)).toEqual(expect.arrayContaining(["lucide-search", "size-4"]));
     expect(clases(screen.getByText("Buscar viaje").closest("label"))).toContain("sr-only");
   });
 

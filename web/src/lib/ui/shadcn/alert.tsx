@@ -8,7 +8,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "group/alert flex w-full min-w-0 items-start gap-3 rounded-chip px-4 py-3 text-left text-cuerpo text-texto [&>svg]:size-5 [&>svg]:shrink-0",
+  "group/alert flex w-full min-w-0 items-start gap-3 rounded-chip px-4 py-3 text-left text-cuerpo text-texto [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {

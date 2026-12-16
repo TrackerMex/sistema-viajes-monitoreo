@@ -59,7 +59,11 @@ export function Boton({
   ...resto
 }: PropsDeBoton) {
   const soloIcono = children === undefined;
-  const indicador = <Spinner className={soloIcono || Icono ? "size-5" : "absolute size-5"} />;
+  // Junto al texto, el ícono y el indicador llevan data-icon (convención de shadcn).
+  const dataIcon = soloIcono ? undefined : "inline-start";
+  // Sin ícono, el indicador entra antes del texto y el relleno le cede su
+  // ancho: 2 × px-1 + size-5 + gap-3 = 2 × px-5, así el botón no cambia de ancho.
+  const cedeRelleno = cargando && !soloIcono && !Icono;
   return (
     <Button
       {...resto}
@@ -72,19 +76,14 @@ export function Boton({
       focusableWhenDisabled={cargando && !disabled}
       aria-busy={cargando || undefined}
       aria-label={etiqueta}
-      className={className}
+      className={cn(cedeRelleno && "gap-3 px-1", className)}
     >
-      {cargando
-        ? Icono || soloIcono
-          ? indicador
-          : null
-        : Icono && <Icono aria-hidden="true" className="size-5" />}
-      {soloIcono ? null : (
-        <>
-          {cargando && !Icono ? indicador : null}
-          <span className={cn("min-w-0", cargando && !Icono && "opacity-0")}>{children}</span>
-        </>
+      {cargando ? (
+        <Spinner data-icon={dataIcon} className="size-5 shrink-0" />
+      ) : (
+        Icono && <Icono aria-hidden="true" data-icon={dataIcon} className="size-5" />
       )}
+      {soloIcono ? null : <span className="min-w-0">{children}</span>}
     </Button>
   );
 }

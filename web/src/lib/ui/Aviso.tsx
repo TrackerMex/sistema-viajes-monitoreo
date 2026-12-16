@@ -52,7 +52,7 @@ export function Aviso({ tono, titulo, children, acciones, className }: PropsDeAv
   const { Icono, icono, rol } = TONOS_AVISO[tono];
   return (
     <Alert variant={tono} className={className}>
-      <Icono aria-hidden="true" className={cn("size-5 shrink-0", icono)} />
+      <Icono aria-hidden="true" className={cn("size-4 shrink-0", icono)} />
       <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div role={rol} className="flex min-w-0 flex-col gap-1">
           {titulo ? <AlertTitle>{titulo}</AlertTitle> : null}

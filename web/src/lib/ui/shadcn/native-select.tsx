@@ -21,7 +21,7 @@ function NativeSelect({ className, ...props }: NativeSelectProps) {
         {...props}
       />
       <ChevronDownIcon
-        className="pointer-events-none absolute top-1/2 right-2 size-5 -translate-y-1/2 text-texto-tenue select-none"
+        className="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 text-texto-tenue select-none"
         aria-hidden="true"
         data-slot="native-select-icon"
       />

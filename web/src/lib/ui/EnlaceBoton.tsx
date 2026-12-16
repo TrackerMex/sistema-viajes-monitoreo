@@ -47,7 +47,13 @@ function Ancla({
         className,
       )}
     >
-      {Icono && <Icono aria-hidden="true" className="size-5" />}
+      {Icono && (
+        <Icono
+          aria-hidden="true"
+          data-icon={soloIcono ? undefined : "inline-start"}
+          className="size-5"
+        />
+      )}
       {soloIcono ? null : <span className="min-w-0">{children}</span>}
     </a>
   );

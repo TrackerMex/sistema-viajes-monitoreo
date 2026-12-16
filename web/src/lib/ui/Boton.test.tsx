@@ -160,15 +160,44 @@ describe("R10: Boton cargando", () => {
     expect(boton.querySelectorAll("svg")).toHaveLength(1);
   });
 
-  it("R10: sin ícono, el texto sigue en su lugar y el indicador va encima, sin cambiar el ancho", () => {
+  it("R10: sin ícono, el indicador va antes del texto visible y el relleno cede su ancho", () => {
     const { rerender } = render(<Boton>Guardar seguimiento</Boton>);
-    const antes = screen.getByRole("button", { name: "Guardar seguimiento" }).innerHTML;
+    const medida = (c: string[], prefijo: string) =>
+      Number(c.find((x) => x.startsWith(prefijo))?.slice(prefijo.length) ?? Number.NaN);
+    const normal = clases(screen.getByRole("button", { name: "Guardar seguimiento" }));
     rerender(<Boton cargando>Guardar seguimiento</Boton>);
     const boton = screen.getByRole("button", { name: "Guardar seguimiento" });
-    const indicador = boton.querySelector('[data-slot="spinner"]');
-    expect(clases(indicador as Element)).toContain("absolute");
-    expect(antes).toContain("Guardar seguimiento");
+    const indicador = boton.querySelector('[data-slot="spinner"]') as Element;
+    const texto = screen.getByText("Guardar seguimiento");
+    // En flujo, antes del texto, que se sigue viendo.
+    expect(indicador.nextElementSibling).toBe(texto);
+    expect(clases(indicador)).not.toContain("absolute");
+    expect(clases(indicador)).toEqual(expect.arrayContaining(["size-5", "shrink-0"]));
+    expect(clases(texto).some((c) => c.startsWith("opacity-"))).toBe(false);
     expect(boton.textContent).toBe("Guardar seguimiento");
+    // Mismo ancho: el relleno de los dos lados baja lo que miden el indicador y el espacio.
+    const cargando = clases(boton);
+    expect(medida(cargando, "px-")).toBeLessThan(medida(normal, "px-"));
+    expect(
+      2 * medida(cargando, "px-") + medida(clases(indicador), "size-") + medida(cargando, "gap-"),
+    ).toBe(2 * medida(normal, "px-"));
+  });
+
+  it("R10, R7: el ícono y el indicador junto al texto llevan data-icon=inline-start", () => {
+    const { rerender } = render(<Boton icono={Search}>Buscar viaje</Boton>);
+    const boton = screen.getByRole("button", { name: "Buscar viaje" });
+    expect(boton.querySelector("svg")?.getAttribute("data-icon")).toBe("inline-start");
+    rerender(<Boton cargando>Buscar viaje</Boton>);
+    expect(boton.querySelector('[data-slot="spinner"]')?.getAttribute("data-icon")).toBe(
+      "inline-start",
+    );
+    rerender(<Boton icono={Search} etiqueta="Buscar" />);
+    expect(
+      screen
+        .getByRole("button", { name: "Buscar" })
+        .querySelector("svg")
+        ?.hasAttribute("data-icon"),
+    ).toBe(false);
   });
 
   it("R10: sigue siendo enfocable y no llama a su acción con clic, Enter ni Espacio", async () => {

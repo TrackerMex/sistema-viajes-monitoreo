@@ -20,7 +20,10 @@ describe("R23: Aviso", () => {
       expect.arrayContaining(["bg-retraso-bg", "text-texto", "rounded-chip"]),
     );
     const icono = contenedor?.querySelector("svg");
-    expect(clases(icono)).toEqual(expect.arrayContaining(["lucide-circle-alert", "text-retraso"]));
+    // 16 px, como todo ícono de aviso (visual-direction §3).
+    expect(clases(icono)).toEqual(
+      expect.arrayContaining(["lucide-circle-alert", "text-retraso", "size-4"]),
+    );
     expect(icono?.getAttribute("aria-hidden")).toBe("true");
     expect(aviso.textContent).toContain("No se pudo cargar tu sesión.");
   });

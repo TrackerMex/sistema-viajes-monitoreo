@@ -11,7 +11,8 @@ import { montarConRouter } from "./prueba/router";
 
 afterEach(cleanup);
 
-const clases = (elemento: Element) => elemento.getAttribute("class")?.split(/\s+/) ?? [];
+const clases = (elemento: Element | null | undefined) =>
+  elemento?.getAttribute("class")?.split(/\s+/) ?? [];
 const VARIANTES = Object.keys(VARIANTES_BOTON) as VarianteBoton[];
 
 describe("R12: EnlaceBoton", () => {
@@ -63,5 +64,17 @@ describe("R12: EnlaceBoton", () => {
     const enlace = screen.getByRole("link", { name: "Volver a Viajes" });
     expect(clases(enlace)).toContain("size-11");
     expect(enlace.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(enlace.querySelector("svg")?.hasAttribute("data-icon")).toBe(false);
+  });
+
+  it("R12: con ícono y texto, el ícono lleva data-icon=inline-start y mide 20 px", async () => {
+    await montarConRouter(() => (
+      <EnlaceBoton to="/inicio" icono={ChevronLeft} variante="borde">
+        Volver a Viajes
+      </EnlaceBoton>
+    ));
+    const icono = screen.getByRole("link", { name: "Volver a Viajes" }).querySelector("svg");
+    expect(icono?.getAttribute("data-icon")).toBe("inline-start");
+    expect(clases(icono)).toContain("size-5");
   });
 });

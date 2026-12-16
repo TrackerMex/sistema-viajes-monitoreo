@@ -82,7 +82,7 @@ export function Campo(props: PropsDeCampo) {
       tipo === "busqueda" ? (
         <InputGroup>
           <InputGroupAddon>
-            <Search aria-hidden="true" className="size-5" />
+            <Search aria-hidden="true" className="size-4" />
           </InputGroupAddon>
           <InputGroupInput {...nativas} {...delControl} type="search" className={undefined} />
         </InputGroup>
