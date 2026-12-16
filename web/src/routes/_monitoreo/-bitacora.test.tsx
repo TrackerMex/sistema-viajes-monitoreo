@@ -495,3 +495,195 @@ describe("R7 y R10: ruta real /_monitoreo/bitacora conserva foco en Folio y espe
     expect(alCambiarFiltros).toHaveBeenCalledWith(expect.objectContaining({ pagina: 3 }));
   });
 });
+
+describe("B3/N3/N4: error inicial, espacio en Folio e historial", () => {
+  it("B3/R10 R12: tras un error inicial, cambiar un filtro conserva la barra, el foco y lo escrito", async () => {
+    function Contenedor() {
+      const [fase, setFase] = useState<"error" | "cargando">("error");
+      const [filtrosActuales, setFiltrosActuales] = useState<FiltrosBitacora>({ tipo: "gps" });
+      return (
+        <BitacoraGeneral
+          datos={undefined}
+          cargando={fase === "cargando"}
+          error={fase === "error" ? new Error("500") : null}
+          filtros={filtrosActuales}
+          alCambiarFiltros={(siguiente) => {
+            setFiltrosActuales(siguiente);
+            setFase("cargando");
+          }}
+          alLimpiarFiltros={() => setFiltrosActuales({})}
+          alReintentar={() => setFase("cargando")}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora?tipo=gps");
+    const usuario = userEvent.setup();
+    const campoFolio = await screen.findByLabelText("Folio");
+    await usuario.click(campoFolio);
+    await usuario.type(campoFolio, "TN");
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 380));
+    });
+    expect((screen.getByLabelText("Folio") as HTMLInputElement).value).toBe("TN");
+    expect(document.activeElement).toBe(screen.getByLabelText("Folio"));
+    expect(screen.getByLabelText("Tipo")).toBeTruthy();
+  });
+
+  it("N3: una pausa después de un espacio en Folio no borra el espacio", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cambios: FiltrosBitacora[] = [];
+    function Contenedor() {
+      const [filtrosActuales, setFiltrosActuales] = useState<FiltrosBitacora>({});
+      return (
+        <BitacoraGeneral
+          datos={RESPUESTA_BASE}
+          cargando={false}
+          error={null}
+          filtros={filtrosActuales}
+          alCambiarFiltros={(siguiente) => {
+            setFiltrosActuales(siguiente);
+            cambios.push(siguiente);
+          }}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={vi.fn()}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora");
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = screen.getByLabelText("Folio") as HTMLInputElement;
+    await usuario.type(campo, "TN ");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(campo.value).toBe("TN ");
+    await usuario.type(campo, "48");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(cambios.at(-1)?.folio).toBe("TN 48");
+  });
+
+  it("N4/R13: el número de páginas no pasa de 10000 y en la última pide acotar los filtros", async () => {
+    await montar({
+      datos: { ...RESPUESTA_BASE, total: 600_000, pagina: 10_000, limite: 50 },
+      filtros: { pagina: 10_000 },
+    });
+    expect(screen.getByText("Página 10000 de 10000")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Página siguiente" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText(
+        "Hay más de 10 000 páginas. Acota los filtros para ver eventos más antiguos.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("N2: la paginación deja entrada en el historial y «Atrás» regresa a la página 1", async () => {
+    const api = {
+      GET: vi.fn(
+        async (
+          _ruta: string,
+          opciones?: { params?: { query?: { pagina?: number } } },
+        ): Promise<{ data: PaginaBitacora }> => ({
+          data: {
+            ...RESPUESTA_BASE,
+            total: 200,
+            pagina: opciones?.params?.query?.pagina ?? 1,
+          },
+        }),
+      ),
+    } as unknown as ClienteApi;
+    const rootRoute = createRootRouteWithContext<{ auth: { api: ClienteApi } }>()();
+    const monitoreoRoute = createRoute({ getParentRoute: () => rootRoute, id: "_monitoreo" });
+    const bitacoraRoute = createRoute({
+      getParentRoute: () => monitoreoRoute,
+      path: "/bitacora",
+      validateSearch: validarBusquedaBitacora,
+      component: RouteBitacora.options.component!,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([monitoreoRoute.addChildren([bitacoraRoute])]),
+      history: createMemoryHistory({ initialEntries: ["/bitacora"] }),
+      context: { auth: { api } },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await router.load();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Página siguiente" }));
+    expect(await screen.findByText("Página 2 de 4")).toBeTruthy();
+    await act(async () => {
+      router.history.back();
+    });
+    expect(await screen.findByText("Página 1 de 4")).toBeTruthy();
+  });
+});
+
+describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
+  it("N3/R10: durante toda la espera el campo nunca pierde lo escrito; limpiar sí lo vacía", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const foliosPedidos: Array<string | undefined> = [];
+    const api = {
+      GET: vi.fn(
+        async (
+          _ruta: string,
+          opciones?: { params?: { query?: { folio?: string } } },
+        ): Promise<{ data: PaginaBitacora }> => {
+          foliosPedidos.push(opciones?.params?.query?.folio);
+          return { data: RESPUESTA_BASE };
+        },
+      ),
+    } as unknown as ClienteApi;
+    const rootRoute = createRootRouteWithContext<{ auth: { api: ClienteApi } }>()();
+    const monitoreoRoute = createRoute({ getParentRoute: () => rootRoute, id: "_monitoreo" });
+    const bitacoraRoute = createRoute({
+      getParentRoute: () => monitoreoRoute,
+      path: "/bitacora",
+      validateSearch: validarBusquedaBitacora,
+      component: RouteBitacora.options.component!,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([monitoreoRoute.addChildren([bitacoraRoute])]),
+      history: createMemoryHistory({ initialEntries: ["/bitacora"] }),
+      context: { auth: { api } },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await router.load();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = (await screen.findByLabelText("Folio")) as HTMLInputElement;
+    await usuario.click(campo);
+    await usuario.type(campo, "TN ");
+    expect(campo.value).toBe("TN ");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(campo.value).toBe("TN ");
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual(expect.objectContaining({ folio: "TN" }));
+    });
+    expect(campo.value).toBe("TN ");
+    await usuario.type(campo, "48");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(campo.value).toBe("TN 48");
+    await waitFor(() => {
+      expect(foliosPedidos).toContain("TN 48");
+    });
+    await usuario.click(await screen.findByRole("button", { name: "Limpiar filtros" }));
+    await waitFor(() => {
+      expect(campo.value).toBe("");
+    });
+  });
+});

@@ -138,4 +138,70 @@ test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde hori
     );
     expect(desborde).toBeLessThanOrEqual(1);
   });
+
+  test("B4/N5/R13: el texto largo sin espacios se parte y no ensancha la tabla ni la página", async ({
+    page,
+  }) => {
+    const folioLargo = "TN-" + "X".repeat(120);
+    const textoLargo = "palabra" + "l".repeat(380);
+    await page.route("**/api/v2/bitacora**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          eventos: [
+            {
+              id: 301,
+              instante: "2026-12-16T12:30:00-06:00",
+              actor_id: 1,
+              actor_nombre: "Ana Pérez",
+              accion: "nota_agregada",
+              entidad: "viaje",
+              entidad_id: 101,
+              cliente_id: 1,
+              cliente_nombre: "Transportes del Norte",
+              viaje_id: 101,
+              folio: folioLargo,
+              tramo_numero: null,
+              antes: null,
+              despues: { texto: textoLargo },
+              motivo: textoLargo,
+              regla_proponente: null,
+            },
+          ],
+          total: 1,
+          pagina: 1,
+          limite: 50,
+          facetas: { clientes: [], usuarios: [], tipos: [] },
+        }),
+      });
+    });
+    await page.goto("/bitacora");
+    await expect(page.getByRole("link", { name: folioLargo })).toBeVisible();
+
+    const medidas = await page.evaluate(
+      ([folio, texto]) => ({
+        desbordePagina: document.documentElement.scrollWidth - window.innerWidth,
+        elementos: [...document.querySelectorAll("p, a, span")]
+          .filter(
+            (el) =>
+              (el.textContent ?? "").includes(folio) || (el.textContent ?? "").includes(texto),
+          )
+          .map((el) => ({
+            altura: el.getBoundingClientRect().height,
+            etiqueta: el.tagName,
+            clase: el.className,
+          })),
+      }),
+      [folioLargo, textoLargo],
+    );
+    expect(medidas.desbordePagina).toBeLessThanOrEqual(1);
+    expect(medidas.elementos.length).toBeGreaterThan(0);
+    // Partido en varias líneas: el elemento más alto supera con creces una línea.
+    const parrafos = medidas.elementos.filter((elemento) => elemento.etiqueta === "P");
+    expect(parrafos.length).toBeGreaterThanOrEqual(2);
+    for (const parrafo of parrafos) {
+      expect(parrafo.altura, "el texto largo debe partirse en varias líneas").toBeGreaterThan(44);
+    }
+  });
 });

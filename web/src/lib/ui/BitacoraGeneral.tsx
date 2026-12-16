@@ -39,7 +39,7 @@ export interface PropsDeBitacoraGeneral {
   consultando?: boolean | undefined;
   error: Error | null;
   filtros: FiltrosBitacora;
-  alCambiarFiltros: (siguiente: FiltrosBitacora) => void;
+  alCambiarFiltros: (siguiente: FiltrosBitacora, reemplazar?: boolean) => void;
   alLimpiarFiltros: () => void;
   alReintentar: () => void;
 }
@@ -93,6 +93,9 @@ export function BitacoraGeneral({
 
   const [folioLocal, setFolioLocal] = useState(folioUrl);
   const [ultimoFolioUrl, setUltimoFolioUrl] = useState(folioUrl);
+  // Lo último que el debounce mandó a la URL sin que la navegación aterrice:
+  // mientras tanto la URL vieja no debe pisar lo escrito (N3).
+  const folioPendienteRef = useRef<string | null>(null);
   const temporizadorFolio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filtrosRef = useRef(filtros);
   filtrosRef.current = filtros;
@@ -100,8 +103,16 @@ export function BitacoraGeneral({
   alCambiarRef.current = alCambiarFiltros;
 
   if (folioUrl !== ultimoFolioUrl) {
+    const pendiente = folioPendienteRef.current;
     setUltimoFolioUrl(folioUrl);
-    setFolioLocal(folioUrl);
+    if (pendiente !== null && folioUrl === pendiente.trim()) {
+      // Es nuestra navegación: el campo conserva exactamente lo escrito.
+      folioPendienteRef.current = null;
+    } else {
+      // «Atrás», «Limpiar filtros» u otro enlace: la URL manda.
+      folioPendienteRef.current = null;
+      setFolioLocal(folioUrl);
+    }
   }
 
   useEffect(() => {
@@ -111,13 +122,17 @@ export function BitacoraGeneral({
   }, []);
 
   const activos = hayFiltrosActivos(filtros);
+  // El esqueleto completo es solo de la primera carga: tras un error (o datos),
+  // los filtros quedan montados aunque la consulta siga en curso (B3).
+  const [yaConsulto, setYaConsulto] = useState(false);
+  if ((error || datos) && !yaConsulto) setYaConsulto(true);
   const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
 
   if (error instanceof ErrorDeApi && (error.estado === 401 || error.estado === 403)) {
     return <ErrorDeConsulta error={error} mensaje="" reintentar={alReintentar} />;
   }
 
-  if (cargando && !datos && !error && !rangoInvalido) {
+  if (cargando && !datos && !error && !rangoInvalido && !yaConsulto) {
     return (
       <div aria-busy="true" className="flex min-w-0 flex-col gap-4">
         <Esqueleto etiqueta="Cargando filtros de la bitácora" className="min-h-24" />
@@ -129,19 +144,18 @@ export function BitacoraGeneral({
   const eventos = datos?.eventos ?? [];
   const total = datos?.total ?? 0;
   const limite = Math.max(1, datos?.limite ?? 50);
-  const totalPaginas = Math.max(1, Math.ceil(total / limite));
+  const totalPaginasReales = Math.max(1, Math.ceil(total / limite));
+  const totalPaginas = Math.min(totalPaginasReales, 10_000);
   const paginaActual = Math.min(Math.max(1, datos?.pagina ?? filtros.pagina ?? 1), totalPaginas);
 
   const clientes = facetas?.clientes ?? datos?.facetas?.clientes ?? [];
   const usuarios = facetas?.usuarios ?? datos?.facetas?.usuarios ?? [];
   const tipos = facetas?.tipos ?? datos?.facetas?.tipos ?? [];
 
-  const actualizar = (parcial: Partial<FiltrosBitacora>) => {
-    alCambiarRef.current({
-      ...filtrosRef.current,
-      ...parcial,
-      pagina: undefined,
-    });
+  const actualizar = (parcial: Partial<FiltrosBitacora>, reemplazar = false) => {
+    const siguiente = { ...filtrosRef.current, ...parcial, pagina: undefined };
+    if (reemplazar) alCambiarRef.current(siguiente, true);
+    else alCambiarRef.current(siguiente);
   };
 
   const limpiar = () => {
@@ -191,7 +205,8 @@ export function BitacoraGeneral({
               if (temporizadorFolio.current) clearTimeout(temporizadorFolio.current);
               temporizadorFolio.current = setTimeout(() => {
                 temporizadorFolio.current = null;
-                actualizar({ folio: valor.trim() || undefined });
+                folioPendienteRef.current = valor;
+                actualizar({ folio: valor.trim() || undefined }, true);
               }, 300);
             }}
           />
@@ -344,7 +359,7 @@ export function BitacoraGeneral({
                       evento.folio?.trim() ? (
                         <EnlaceBoton
                           variante="enlace"
-                          className="min-w-11 justify-start px-0"
+                          className="min-w-11 justify-start px-0 wrap-anywhere"
                           to={"/viajes/" + evento.viaje_id}
                         >
                           {evento.folio}
@@ -425,6 +440,11 @@ export function BitacoraGeneral({
             Página siguiente
           </Boton>
         </nav>
+      ) : null}
+      {!error && datos && totalPaginasReales > 10_000 ? (
+        <p className="text-cuerpo-chico text-texto-tenue">
+          Hay más de 10 000 páginas. Acota los filtros para ver eventos más antiguos.
+        </p>
       ) : null}
     </section>
   );

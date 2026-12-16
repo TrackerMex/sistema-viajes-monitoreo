@@ -117,17 +117,16 @@ function Bitacora() {
         consultando={consulta.isFetching && !rangoInvalido}
         error={consulta.error}
         filtros={busqueda}
-        alCambiarFiltros={(siguiente) =>
+        alCambiarFiltros={(siguiente, reemplazar) =>
           void navegar({
             search: validarBusquedaBitacora(siguiente as Record<string, unknown>),
-            replace: true,
+            replace: reemplazar ?? false,
             resetScroll: false,
           })
         }
         alLimpiarFiltros={() =>
           void navegar({
             search: {},
-            replace: true,
             resetScroll: false,
           })
         }

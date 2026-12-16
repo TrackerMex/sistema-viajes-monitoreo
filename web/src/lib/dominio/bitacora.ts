@@ -57,7 +57,39 @@ const ETIQUETAS_CAMPO: Record<string, string> = {
   regreso_origen_programado: "Regreso a origen programado",
   regreso_origen_real: "Regreso a origen real",
   vacio_real: "Vacío real",
+  cita_carga: "Cita de carga",
+  salida_patio: "Salida de patio",
+  salida_patio_programada: "Salida de patio programada",
+  salida_carga: "Salida de carga",
+  salida_carga_programada: "Salida de carga programada",
+  descarga: "Descarga",
+  descarga_programada: "Descarga programada",
+  estado_previo: "Estado previo",
+  en_papelera: "En papelera",
+  veces_usada: "Veces usada",
+  ultima_vez_usada: "Última vez usada",
+  campos_cambiados: "Campos cambiados",
+  fecha_inicio: "Fecha de inicio",
+  fecha_fin: "Fecha de fin",
+  direccion: "Dirección",
+  telefonos: "Teléfonos",
+  correos: "Correos",
 };
+
+/** Códigos de estado que guardan los eventos, con la etiqueta del dominio web. */
+const ETIQUETAS_DE_VALOR_ESTADO: Record<string, string> = {
+  planificado: "Programado",
+  pendiente: "Pendiente",
+  en_curso: "En curso",
+  completado: "Completado",
+  cancelado: "Cancelado",
+  cancelada: "Cancelada",
+  aplicada: "Aplicada",
+  rechazada: "Rechazada",
+  en_revision: "En revisión",
+};
+
+const CAMPOS_DE_ESTADO = new Set(["estado", "estado_previo", "estado_anterior"]);
 
 function esRegistro(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
@@ -80,6 +112,16 @@ function etiquetaDeCampo(clave: string): string {
   return ETIQUETAS_CAMPO[clave] ?? textoLegible(clave);
 }
 
+function esIdInterno(clave: string): boolean {
+  return clave === "id" || clave === "despachos" || clave.endsWith("_id");
+}
+
+function textoDeLista(lista: unknown[]): string {
+  // Una lista de ids se lee como cantidad («Clientes: 1 → 2»); una de textos, con comas.
+  if (lista.every((item) => typeof item === "number")) return String(lista.length);
+  return lista.map((item) => textoValor(item)).join(", ");
+}
+
 export function textoValor(valor: unknown): string {
   if (valor === null || valor === undefined) return "—";
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
@@ -94,11 +136,57 @@ export function textoValor(valor: unknown): string {
     return valor;
   }
   if (typeof valor === "number" || typeof valor === "bigint") return String(valor);
-  try {
-    return JSON.stringify(valor);
-  } catch {
-    return String(valor);
+  if (Array.isArray(valor)) return valor.length ? textoDeLista(valor) : "—";
+  if (esRegistro(valor)) {
+    // Nunca JSON: los valores de un objeto desconocido se unen legibles.
+    const partes = Object.entries(valor)
+      .filter(([clave]) => !esIdInterno(clave))
+      .map(([, item]) => textoValor(item))
+      .filter((texto) => texto !== "—");
+    return partes.length ? partes.join(", ") : "—";
   }
+  return String(valor);
+}
+
+interface HojaDeEvento {
+  clave: string;
+  valor: unknown;
+}
+
+/** Hojas en orden de aparición, con claves repetidas si vienen de objetos distintos. */
+function aplanar(valor: unknown): HojaDeEvento[] {
+  const salida: HojaDeEvento[] = [];
+  const recorrer = (actual: unknown): void => {
+    if (!esRegistro(actual)) return;
+    for (const [clave, item] of Object.entries(actual)) {
+      if (esIdInterno(clave)) continue;
+      if (esRegistro(item)) recorrer(item);
+      else salida.push({ clave, valor: item });
+    }
+  };
+  recorrer(valor);
+  return salida;
+}
+
+function agrupar(hojas: HojaDeEvento[]): Map<string, unknown[]> {
+  const grupos = new Map<string, unknown[]>();
+  for (const { clave, valor } of hojas) {
+    const lista = grupos.get(clave) ?? [];
+    lista.push(valor);
+    grupos.set(clave, lista);
+  }
+  return grupos;
+}
+
+/** El texto de un lado de la línea, según el campo (estados y reservados con etiqueta). */
+function textoDeLado(clave: string, valor: unknown): string {
+  if (clave === "campos_cambiados" && Array.isArray(valor)) {
+    return valor.map((item) => etiquetaDeCampo(String(item))).join(", ");
+  }
+  if (CAMPOS_DE_ESTADO.has(clave) && typeof valor === "string") {
+    return ETIQUETAS_DE_VALOR_ESTADO[valor] ?? textoLegible(valor);
+  }
+  return textoValor(valor);
 }
 
 export interface EventoCambios {
@@ -120,22 +208,34 @@ export function cambiosDeEvento(evento: EventoCambios): string[] {
   if (textoDeNota(evento) !== undefined) return [];
   const { antes, despues } = evento;
   if (esRegistro(antes) || esRegistro(despues)) {
-    const claves = [
-      ...new Set([
-        ...Object.keys(esRegistro(antes) ? antes : {}),
-        ...Object.keys(esRegistro(despues) ? despues : {}),
-      ]),
-    ];
-    return claves
-      .filter(
-        (clave) =>
-          JSON.stringify(esRegistro(antes) ? antes[clave] : undefined) !==
-          JSON.stringify(esRegistro(despues) ? despues[clave] : undefined),
-      )
-      .map(
-        (clave) =>
-          `${etiquetaDeCampo(clave)}: ${textoValor(esRegistro(antes) ? antes[clave] : undefined)} → ${textoValor(esRegistro(despues) ? despues[clave] : undefined)}`,
-      );
+    const antesPorClave = agrupar(aplanar(antes));
+    const despuesPorClave = agrupar(aplanar(despues));
+    const claves = [...new Set([...antesPorClave.keys(), ...despuesPorClave.keys()])];
+    const lineas: string[] = [];
+    for (const clave of claves) {
+      const listaAntes = antesPorClave.get(clave) ?? [];
+      const listaDespues = despuesPorClave.get(clave) ?? [];
+      const total = Math.max(listaAntes.length, listaDespues.length);
+      for (let indice = 0; indice < total; indice += 1) {
+        const valorAntes = listaAntes[indice];
+        const valorDespues = listaDespues[indice];
+        if (JSON.stringify(valorAntes) === JSON.stringify(valorDespues)) continue;
+        const esListaDeIds =
+          Array.isArray(valorAntes) &&
+          Array.isArray(valorDespues) &&
+          valorAntes.every((item) => typeof item === "number") &&
+          valorDespues.every((item) => typeof item === "number");
+        const mismoTamano =
+          esListaDeIds && (valorAntes as unknown[]).length === (valorDespues as unknown[]).length;
+        const textoAntes = textoValor(valorAntes);
+        const textoDespues = mismoTamano
+          ? `${textoValor(valorDespues)} (con cambios)`
+          : textoDeLado(clave, valorDespues);
+        const antesSegunCampo = mismoTamano ? textoAntes : textoDeLado(clave, valorAntes);
+        lineas.push(`${etiquetaDeCampo(clave)}: ${antesSegunCampo} → ${textoDespues}`);
+      }
+    }
+    return lineas;
   }
   if (despues !== undefined && despues !== null) return [`Después: ${textoValor(despues)}`];
   return [];
