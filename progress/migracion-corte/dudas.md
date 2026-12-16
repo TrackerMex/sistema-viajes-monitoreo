@@ -14,3 +14,5 @@
 ## Decisiones del leader (2026-12-16)
 
 Se siguen las recomendaciones 1 a 3. El servicio de operador va bajo el perfil `operador`, para ejecuciones puntuales. Los comandos `accesos`, `clerk invitar`, `vincular`, `reconciliar` y `correo` ya existen en la 14: esta feature solo define dónde corren.
+
+**Endurecer las funciones de la 0004 (hallazgo O3 de la revisión de la 14).** Las cinco funciones `SECURITY DEFINER` de `db/migrations/0004_auth_roles.sql` fijan `search_path = pg_catalog, public`, sin `pg_temp` al final. Con SQL directo como `tracker_app`, una tabla temporal llamada `accesos_efectivos` engaña a `tracker_rol_actual()`. No se llega por HTTP, porque `tracker_app` no tiene LOGIN y ninguna consulta se arma con texto del usuario. La migración `0020` las redefine con `SET search_path = pg_catalog, public, pg_temp`, con una prueba que cree esa tabla temporal.
