@@ -24,6 +24,7 @@ const REGLA_RANGO: &str = "no puede ser posterior a «hasta»";
 const REGLA_BANDERA: &str = "debe ser true o false";
 const REGLA_TEXTO: &str = "debe tener de 1 a 100 caracteres sin contar los espacios de los lados";
 const REGLA_CORREO: &str = "debe ser un correo de 3 a 255 caracteres con una @";
+const REGLA_CONTROL: &str = "no puede tener caracteres de control";
 
 /// Máximo de ids en una lista.
 const MAXIMO_DE_IDS: usize = 100;
@@ -100,8 +101,9 @@ pub struct Parametros {
 }
 
 /// Lee la consulta cruda (`RawQuery`) con los parámetros que acepta la ruta.
-/// Responde con el primer parámetro inválido en el orden de la consulta, y
-/// después comprueba que `desde` no sea posterior a `hasta`.
+/// Responde con el primer parámetro inválido en el orden de la consulta; un
+/// `desde` posterior a `hasta` es inválido al leer la segunda de las dos
+/// fechas, y el error nombra a `desde`.
 pub fn leer(cruda: Option<&str>, aceptados: &[Parametro]) -> Result<Parametros, AppError> {
     let mut parametros = Parametros::default();
     let pares = url::form_urlencoded::parse(cruda.unwrap_or_default().as_bytes());
@@ -118,11 +120,11 @@ pub fn leer(cruda: Option<&str>, aceptados: &[Parametro]) -> Result<Parametros, 
         }
         let valor = validar(*formato, &valor).map_err(|regla| AppError::invalido(nombre, regla))?;
         parametros.valores.insert(nombre, valor);
-    }
-    if let (Some(desde), Some(hasta)) = (parametros.fecha("desde"), parametros.fecha("hasta"))
-        && desde > hasta
-    {
-        return Err(AppError::invalido("desde", REGLA_RANGO));
+        if let (Some(desde), Some(hasta)) = (parametros.fecha("desde"), parametros.fecha("hasta"))
+            && desde > hasta
+        {
+            return Err(AppError::invalido("desde", REGLA_RANGO));
+        }
     }
     Ok(parametros)
 }
@@ -144,7 +146,9 @@ fn validar(formato: Formato, valor: &str) -> Result<Valor, &'static str> {
         Formato::Texto => {
             let texto = valor.trim();
             let largo = texto.chars().count();
-            if (1..=MAXIMO_DE_TEXTO).contains(&largo) {
+            if texto.chars().any(char::is_control) {
+                Err(REGLA_CONTROL)
+            } else if (1..=MAXIMO_DE_TEXTO).contains(&largo) {
                 Ok(Valor::Texto(texto.to_owned()))
             } else {
                 Err(REGLA_TEXTO)
@@ -153,7 +157,9 @@ fn validar(formato: Formato, valor: &str) -> Result<Valor, &'static str> {
         Formato::Correo => {
             let correo = valor.trim();
             let largo = correo.chars().count();
-            if (3..=255).contains(&largo) && correo.matches('@').count() == 1 {
+            if correo.chars().any(char::is_control) {
+                Err(REGLA_CONTROL)
+            } else if (3..=255).contains(&largo) && correo.matches('@').count() == 1 {
                 Ok(Valor::Texto(correo.to_owned()))
             } else {
                 Err(REGLA_CORREO)
@@ -297,6 +303,36 @@ mod pruebas {
         );
         assert_eq!(leer(None, ACEPTADOS)?.paginacion(), Paginacion::default());
         Ok(())
+    }
+
+    #[test]
+    fn r2_el_rango_invertido_se_nombra_al_leer_la_segunda_fecha() {
+        for consulta in [
+            "desde=2026-12-02&hasta=2026-12-01&limite=0",
+            "hasta=2026-12-01&desde=2026-12-02&limite=0",
+        ] {
+            assert_eq!(
+                error(consulta).1,
+                "Revisa «desde»: no puede ser posterior a «hasta».",
+                "{consulta}"
+            );
+        }
+    }
+
+    #[test]
+    fn r2_un_texto_o_un_correo_con_caracteres_de_control_es_invalido() {
+        for (consulta, parametro) in [
+            ("q=a%00b", "q"),
+            ("q=a%09b", "q"),
+            ("lector=a%00@b.mx", "lector"),
+        ] {
+            let (codigo, mensaje) = error(consulta);
+            assert_eq!(codigo, "datos_invalidos");
+            assert!(
+                mensaje.starts_with(&format!("Revisa «{parametro}»: ")),
+                "{consulta}: {mensaje}"
+            );
+        }
     }
 
     #[test]

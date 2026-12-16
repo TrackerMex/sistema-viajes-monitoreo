@@ -31,6 +31,9 @@ pub enum AppError {
     /// El recurso no existe o el usuario no puede verlo (migracion-lectura-viajes,
     /// R13): la misma respuesta en los dos casos, para no confirmar que existe.
     NoEncontrado,
+    /// La ruta existe, pero no con ese método: las de lectura solo aceptan
+    /// GET (migracion-lectura-viajes, R1). La respuesta lleva `Allow`.
+    MetodoNoPermitido,
     /// Un parámetro de la URL no cumple su regla (migracion-lectura-viajes,
     /// R2). El mensaje nombra el parámetro y la regla, nunca el valor.
     Invalido {
@@ -52,6 +55,7 @@ impl AppError {
                 StatusCode::FORBIDDEN
             }
             Self::NoEncontrado => StatusCode::NOT_FOUND,
+            Self::MetodoNoPermitido => StatusCode::METHOD_NOT_ALLOWED,
             Self::Invalido { .. } => StatusCode::BAD_REQUEST,
             Self::Interno => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -66,6 +70,7 @@ impl AppError {
             Self::DobleFactorRequerido => "doble_factor_requerido",
             Self::SinPermiso => "sin_permiso",
             Self::NoEncontrado => "no_encontrado",
+            Self::MetodoNoPermitido => "metodo_no_permitido",
             Self::Invalido { .. } => "datos_invalidos",
             Self::Interno => "error_interno",
         }
@@ -87,6 +92,7 @@ impl AppError {
             }
             Self::SinPermiso => "Tu rol no tiene permiso para esta sección.",
             Self::NoEncontrado => "No encontramos ese viaje.",
+            Self::MetodoNoPermitido => "Esta ruta solo acepta consultas (GET).",
             Self::Invalido { parametro, regla } => {
                 return Cow::Owned(format!("Revisa «{parametro}»: {regla}."));
             }
@@ -129,11 +135,15 @@ impl IntoResponse for AppError {
 }
 
 impl AppError {
-    /// Un error de SQLx: `BaseNoDisponible` si PostgreSQL no responde,
-    /// `Interno` en otro caso. El detalle va a la traza, no al cliente.
+    /// Un error de SQLx: `BaseNoDisponible` si PostgreSQL no responde (o el
+    /// pool ya se cerró, al apagar), `Interno` en otro caso. El detalle va a
+    /// la traza, no al cliente.
     pub fn de_la_base(error: &sqlx::Error) -> Self {
         match error {
-            sqlx::Error::PoolTimedOut | sqlx::Error::Io(_) | sqlx::Error::Tls(_) => {
+            sqlx::Error::PoolTimedOut
+            | sqlx::Error::PoolClosed
+            | sqlx::Error::Io(_)
+            | sqlx::Error::Tls(_) => {
                 tracing::warn!(%error, "PostgreSQL no responde");
                 Self::BaseNoDisponible
             }

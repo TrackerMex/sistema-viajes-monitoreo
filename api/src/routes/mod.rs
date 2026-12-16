@@ -46,6 +46,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/seguimiento", get(seguimiento::listar))
         .route("/api/v2/origen-destino", get(origen_destino::listar))
         .route("/api/v2/openapi.json", get(openapi::documento))
+        .layer(middleware::from_fn(respuestas::solo_get))
         .layer(middleware::map_response(respuestas::sin_cache));
     Router::new()
         .route("/api/v2/salud", get(salud::salud))

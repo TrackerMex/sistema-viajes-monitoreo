@@ -10,14 +10,15 @@ use utoipa::{IntoParams, ToSchema};
 use crate::casos::viajes::listar_viajes::{ListaDeViajes, listar_viajes};
 use crate::casos::viajes::obtener_viaje::obtener_viaje;
 use crate::casos::viajes::{TramoLeido, ViajeLeido};
+use crate::clerk::verificador::SesionClerk;
 use crate::db::viajes::{FacetaUnidad, FilaIncidencia, Resumen};
-use crate::domain::roles::Usuario;
 use crate::domain::viajes::{
     ConsultaDeViajes, EstadoViaje, FiltrosDeViajes, OrdenViajes, RUTA_FRECUENTE_MIN_USOS,
     ve_campos_internos,
 };
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
 use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura};
 
@@ -462,6 +463,7 @@ pub struct ParametrosDelListado {
 #[utoipa::path(
     get,
     path = "/api/v2/viajes",
+    operation_id = "listar_viajes",
     tag = "viajes",
     params(ParametrosDelListado),
     responses(
@@ -471,10 +473,11 @@ pub struct ParametrosDelListado {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeViajes>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS_DEL_LISTADO)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let internos = ve_campos_internos(usuario.rol);
     if p.texto("monitorista").is_some() && !internos {
         return Err(AppError::SinPermiso);
@@ -553,7 +556,7 @@ fn id_de_la_ruta(texto: &str) -> Option<i64> {
 )]
 pub async fn obtener(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
     ruta: Result<Path<String>, PathRejection>,
 ) -> Result<Json<DetalleDeViaje>, AppError> {
@@ -562,6 +565,7 @@ pub async fn obtener(
         .ok()
         .and_then(|Path(id)| id_de_la_ruta(&id))
         .ok_or(AppError::NoEncontrado)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let viaje = obtener_viaje(&estado.pool, &usuario, id, estado.reloj.ahora())
         .await
         .map_err(|error| AppError::de_la_base(&error))?

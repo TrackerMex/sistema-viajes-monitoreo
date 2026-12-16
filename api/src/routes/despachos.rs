@@ -6,10 +6,11 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::despachos::listar_despachos::{PeticionDeDespachos, listar_despachos};
+use crate::clerk::verificador::SesionClerk;
 use crate::db::despachos::FilaDespacho;
-use crate::domain::roles::Usuario;
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
 use crate::routes::respuestas::ErroresDeLectura;
 
@@ -119,6 +120,7 @@ pub struct ParametrosDeDespachos {
 #[utoipa::path(
     get,
     path = "/api/v2/despachos",
+    operation_id = "listar_despachos",
     tag = "despachos",
     params(ParametrosDeDespachos),
     responses(
@@ -128,10 +130,11 @@ pub struct ParametrosDeDespachos {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeDespachos>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let peticion = PeticionDeDespachos {
         clientes: p.ids("clientes"),
         desde: p.fecha("desde"),

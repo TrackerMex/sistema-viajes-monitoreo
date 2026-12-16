@@ -147,14 +147,39 @@ async fn r1_otro_metodo_es_405_sin_consultar_la_base() {
     let api = Api::con_router(app, jwks);
     let token = api.token_de(ADMIN, true);
     for ruta in RUTAS {
-        for metodo in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
-            let respuesta = api.pedir(metodo.clone(), ruta, Some(&token)).await;
-            assert_eq!(
-                respuesta.estado,
-                StatusCode::METHOD_NOT_ALLOWED,
-                "{metodo} {ruta}: {}",
-                respuesta.texto
-            );
+        for metodo in [
+            Method::HEAD,
+            Method::OPTIONS,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ] {
+            for token in [Some(token.as_str()), None] {
+                let respuesta = api.pedir(metodo.clone(), ruta, token).await;
+                assert_eq!(
+                    respuesta.estado,
+                    StatusCode::METHOD_NOT_ALLOWED,
+                    "{metodo} {ruta}: {}",
+                    respuesta.texto
+                );
+                assert_eq!(respuesta.cabecera(header::ALLOW), "GET", "{metodo} {ruta}");
+                assert_eq!(
+                    respuesta.cabecera(header::CACHE_CONTROL),
+                    "no-store",
+                    "{metodo} {ruta}"
+                );
+                if metodo == Method::HEAD {
+                    assert_eq!(respuesta.texto, "", "HEAD {ruta} sin cuerpo");
+                } else {
+                    assert_error(
+                        &respuesta,
+                        StatusCode::METHOD_NOT_ALLOWED,
+                        "metodo_no_permitido",
+                        ruta,
+                    );
+                }
+            }
         }
     }
 }
@@ -240,6 +265,15 @@ fn formato_fechas() -> Vec<Invalido> {
     })
     .collect();
     casos.push(invalido("desde=2026-12-12&hasta=2026-12-11", "desde"));
+    // El rango invertido es el primer error aunque después venga otro.
+    casos.push(invalido(
+        "desde=2026-12-12&hasta=2026-12-11&limite=0",
+        "desde",
+    ));
+    casos.push(invalido(
+        "hasta=2026-12-11&desde=2026-12-12&limite=0",
+        "desde",
+    ));
     casos
 }
 
@@ -254,6 +288,9 @@ fn formato_texto(parametro: &'static str) -> Vec<Invalido> {
     vec![
         invalido(format!("{parametro}=%20%20%20"), parametro),
         invalido(format!("{parametro}={}", "x".repeat(101)), parametro),
+        // Caracteres de control (el nulo no cabe en un `text` de PostgreSQL).
+        invalido(format!("{parametro}=ab%00cd"), parametro),
+        invalido(format!("{parametro}=ab%01cd"), parametro),
     ]
 }
 
@@ -317,9 +354,14 @@ fn casos_por_ruta() -> Vec<(&'static str, Vec<Invalido>)> {
     despachos.extend(formato_lista("clientes"));
     despachos.extend(formato_fechas());
     despachos.extend(
-        ["sinarroba", "a@", format!("a@{}", "b".repeat(254)).as_str()]
-            .into_iter()
-            .map(|valor| invalido(format!("lector={valor}"), "lector")),
+        [
+            "sinarroba",
+            "a@",
+            format!("a@{}", "b".repeat(254)).as_str(),
+            "ab%00@b.mx",
+        ]
+        .into_iter()
+        .map(|valor| invalido(format!("lector={valor}"), "lector")),
     );
     despachos.extend(formato_paginacion());
 
@@ -401,6 +443,28 @@ async fn r2_parametro_desconocido_repetido_vacio_o_fuera_de_formato_es_400(pool:
                 );
             }
         }
+    }
+}
+
+#[tokio::test]
+async fn r2_un_parametro_invalido_es_400_antes_de_resolver_el_acceso() {
+    // Con un pool que no conecta: el token se verifica (sin base), la URL se
+    // valida y solo entonces se busca el acceso en PostgreSQL.
+    let jwks = JwksLocal::con_la_principal().await;
+    let app = router(estado(
+        pool_sin_base(),
+        jwks.verificador(RelojDePrueba::nuevo()),
+    ));
+    let api = Api::con_router(app, jwks);
+    let token = api.token_de(ADMIN, true);
+    for ruta in RUTAS {
+        let separador = if ruta.contains('?') { '&' } else { '?' };
+        let url = format!("{ruta}{separador}cualquiera=1");
+        let respuesta = api.pedir(Method::GET, &url, Some(&token)).await;
+        assert_error(&respuesta, StatusCode::BAD_REQUEST, "datos_invalidos", &url);
+        // Sin sesión, primero la sesión.
+        let respuesta = api.pedir(Method::GET, &url, None).await;
+        assert_error(&respuesta, StatusCode::UNAUTHORIZED, "sin_sesion", &url);
     }
 }
 
@@ -528,6 +592,23 @@ async fn r3_sin_postgresql_es_503() {
     }
 }
 
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_con_el_pool_cerrado_es_503(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+    pool.close().await;
+    for ruta in RUTAS {
+        let respuesta = api.get(ruta, ADMIN).await;
+        assert_error(
+            &respuesta,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "base_no_disponible",
+            ruta,
+        );
+        assert_sin_detalles(&respuesta, ruta);
+    }
+}
+
 // ── R4 ──────────────────────────────────────────────────────────────────
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -565,12 +646,12 @@ async fn r4_instantes_con_el_desfase_de_mexico_fechas_booleanos_y_nulos(pool: Pg
     assert!(cinco["id"].is_i64() && cinco["total_tramos"].is_i64());
     let tramo = &cinco["tramos"][0];
     assert_eq!(tramo["salida_patio"], "2026-12-11T08:00:00-06:00");
-    assert_eq!(tramo["descarga_real"], serde_json::Value::Null);
+    assert_eq!(tramo.get("descarga_real"), Some(&serde_json::Value::Null));
     assert_eq!(tramo["requiere_regreso_origen"], false);
     assert!(tramo["tramo_numero"].is_i64());
 
     let seis = viaje(6);
-    assert_eq!(seis["notas"], serde_json::Value::Null);
+    assert_eq!(seis.get("notas"), Some(&serde_json::Value::Null));
     assert_eq!(seis["es_multi_dia"], true);
     assert_eq!(seis["fecha_fin"], "2026-12-12");
     assert_eq!(seis["tramos"][0]["requiere_regreso_origen"], true);

@@ -6,10 +6,11 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::origen_destino::listar_origen_destino::listar_origen_destino;
+use crate::clerk::verificador::SesionClerk;
 use crate::db::origen_destino::FilaOrigenDestino;
-use crate::domain::roles::Usuario;
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, LIMITE, PAGINA, Parametro};
 use crate::routes::respuestas::ErroresDeLectura;
 
@@ -66,6 +67,7 @@ pub struct ParametrosDeOrigenDestino {
 #[utoipa::path(
     get,
     path = "/api/v2/origen-destino",
+    operation_id = "listar_origen_destino",
     tag = "origen-destino",
     params(ParametrosDeOrigenDestino),
     responses(
@@ -75,10 +77,11 @@ pub struct ParametrosDeOrigenDestino {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeOrigenDestino>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let paginacion = p.paginacion();
     let (registros, total) = listar_origen_destino(&estado.pool, &usuario, paginacion)
         .await

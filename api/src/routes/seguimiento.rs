@@ -8,11 +8,12 @@ use utoipa::{IntoParams, ToSchema};
 use crate::casos::seguimiento::listar_seguimiento::{
     PeticionDeSeguimiento, SeguimientoLeido, listar_seguimiento,
 };
+use crate::clerk::verificador::SesionClerk;
 use crate::db::seguimiento::FilaIncidenciaDeSeguimiento;
-use crate::domain::roles::Usuario;
 use crate::domain::viajes::ve_campos_internos;
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
 use crate::routes::respuestas::ErroresDeLectura;
 
@@ -175,6 +176,7 @@ pub struct ParametrosDeSeguimiento {
 #[utoipa::path(
     get,
     path = "/api/v2/seguimiento",
+    operation_id = "listar_seguimiento",
     tag = "seguimiento",
     params(ParametrosDeSeguimiento),
     responses(
@@ -184,10 +186,11 @@ pub struct ParametrosDeSeguimiento {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeSeguimiento>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let peticion = PeticionDeSeguimiento {
         clientes: p.ids("clientes"),
         despachos: p.ids("despachos"),

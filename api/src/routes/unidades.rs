@@ -6,10 +6,11 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::unidades::listar_unidades::listar_unidades;
+use crate::clerk::verificador::SesionClerk;
 use crate::db::unidades::FilaUnidad;
-use crate::domain::roles::Usuario;
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, Formato, Parametro};
 use crate::routes::respuestas::ErroresDeLectura;
 
@@ -60,6 +61,7 @@ pub struct ParametrosDeUnidades {
 #[utoipa::path(
     get,
     path = "/api/v2/unidades",
+    operation_id = "listar_unidades",
     tag = "unidades",
     params(ParametrosDeUnidades),
     responses(
@@ -69,11 +71,12 @@ pub struct ParametrosDeUnidades {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<ListadoDeUnidades>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
     let cliente = p.id_obligatorio("cliente")?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let unidades = listar_unidades(&estado.pool, &usuario, cliente)
         .await
         .map_err(|error| AppError::de_la_base(&error))?;

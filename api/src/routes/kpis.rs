@@ -6,9 +6,10 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::kpis::kpis_de_hoy::kpis_de_hoy;
-use crate::domain::roles::Usuario;
+use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, Parametro};
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::viajes::ResumenDeViajes;
@@ -60,10 +61,11 @@ pub struct ParametrosDeKpis {
 )]
 pub async fn de_hoy(
     State(estado): State<AppState>,
-    usuario: Usuario,
+    sesion: SesionClerk,
     RawQuery(cruda): RawQuery,
 ) -> Result<Json<KpisDeHoy>, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS)?;
+    let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let kpis = kpis_de_hoy(
         &estado.pool,
         &usuario,

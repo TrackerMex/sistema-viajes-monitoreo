@@ -2,10 +2,23 @@
 //! (specs/migracion-lectura-viajes, R1–R3 y R26): `Cache-Control: no-store`
 //! y el contrato de los errores de `AppError`.
 
-use axum::http::{HeaderValue, header};
+use crate::error::AppError;
+use axum::extract::Request;
+use axum::http::{HeaderValue, Method, header};
+use axum::middleware::Next;
+use axum::response::IntoResponse;
 use axum::response::Response;
 use serde::Serialize;
 use utoipa::{IntoResponses, ToSchema};
+
+/// Axum atiende HEAD con el handler de GET por defecto. Rechazarlo antes
+/// de extraer la sesión evita consultar PostgreSQL para métodos no admitidos.
+pub async fn solo_get(peticion: Request, siguiente: Next) -> Response {
+    if peticion.method() != Method::GET {
+        return ([(header::ALLOW, "GET")], AppError::MetodoNoPermitido).into_response();
+    }
+    siguiente.run(peticion).await
+}
 
 /// Toda respuesta de una ruta de lectura, también los errores y el 405, sale
 /// con `Cache-Control: no-store` (R1).
@@ -27,6 +40,7 @@ pub enum CodigoDeError {
     DobleFactorRequerido,
     SinPermiso,
     NoEncontrado,
+    MetodoNoPermitido,
     AutenticacionNoDisponible,
     BaseNoDisponible,
     ErrorInterno,
