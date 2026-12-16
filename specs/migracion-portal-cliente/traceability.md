@@ -35,26 +35,26 @@ tags: [harness, spec]
 | R25 | pendiente | pendiente |
 | R26 | pendiente | pendiente |
 | R27 | pendiente | pendiente |
-| R28 | pendiente | pendiente |
-| R29 | pendiente | pendiente |
-| R30 | pendiente | pendiente |
-| R31 | pendiente | pendiente |
-| R32 | pendiente | pendiente |
-| R33 | pendiente | pendiente |
-| R34 | pendiente | pendiente |
-| R35 | pendiente | pendiente |
-| R36 | pendiente | pendiente |
-| R37 | pendiente | pendiente |
-| R38 | pendiente | pendiente |
-| R39 | pendiente | pendiente |
-| R40 | pendiente | pendiente |
-| R41 | pendiente | pendiente |
+| R28 | `portal_cliente_lecturas.rs::r28_los_viajes_que_ocupan_la_unidad_o_su_operador`<br>`portal_cliente_lecturas.rs::r28_r3_una_unidad_o_un_operador_que_no_puede_ver_es_404` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R29 | `portal_cliente_lecturas.rs::r29_las_rutas_del_catalogo_y_de_los_tramos_una_por_firma` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R30 | `portal_cliente_catalogos.rs::r30_ocultar_una_ruta_la_saca_de_las_frecuentes` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R31 | `portal_cliente_lecturas.rs::r31_r36_r38_los_catalogos_del_cliente_por_nombre`<br>`portal_cliente_lecturas.rs::r3_r29_r31_r38_con_un_cliente_ajeno_la_lista_va_vacia` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R32 | `portal_cliente_catalogos.rs::r32_da_de_alta_un_operador_con_su_evento_sin_telefonos`<br>`portal_cliente_catalogos.rs::r32_un_nombre_repetido_es_409_y_el_de_uno_dado_de_baja_se_acepta`<br>`portal_cliente_catalogos.rs::r10_r32_dos_altas_a_la_vez_no_repiten_el_nombre`<br>`portal_cliente_catalogos.rs::r10_r32_el_bloqueo_compara_el_nombre_sin_espacios` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia<br>`dfb3736` fix(portal): serializa por nombre el alta y el cambio de operadores |
+| R33 | `portal_cliente_catalogos.rs::r33_renombrar_un_operador_copia_su_nombre_a_sus_unidades`<br>`portal_cliente_catalogos.rs::r33_el_nombre_de_otro_operador_es_409_y_sin_cambios_no_hay_evento`<br>`portal_cliente_catalogos.rs::r10_r33_cambiar_dos_nombres_a_la_vez_no_los_repite` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia<br>`dfb3736` fix(portal): serializa por nombre el alta y el cambio de operadores |
+| R34 | `portal_cliente_catalogos.rs::r34_un_operador_asignado_no_se_da_de_baja` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R35 | `portal_cliente_catalogos.rs::r35_da_de_alta_una_unidad_con_el_nombre_de_su_operador`<br>`portal_cliente_catalogos.rs::r35_el_economico_de_una_unidad_dada_de_baja_la_reactiva` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R36 | `portal_cliente_lecturas.rs::r31_r36_r38_los_catalogos_del_cliente_por_nombre`<br>`portal_cliente_lecturas.rs::r36_un_operador_dado_de_baja_no_sale_como_asignado`<br>`lectura_recursos.rs::r14_unidades_activas_por_economico_cliente_obligatorio_y_lista_vacia` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia<br>`1c4c48e` test(portal): paridad de lecturas y catálogos con las fotografías del PHP |
+| R37 | `portal_cliente_catalogos.rs::r37_cambia_lo_que_viene_y_conserva_lo_demas`<br>`portal_cliente_catalogos.rs::r37_el_operador_de_una_unidad_con_viajes_no_se_empalma_ni_se_quita` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R38 | `portal_cliente_lecturas.rs::r31_r36_r38_los_catalogos_del_cliente_por_nombre`<br>`portal_cliente_lecturas.rs::r3_r29_r31_r38_con_un_cliente_ajeno_la_lista_va_vacia` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R39 | `portal_cliente_catalogos.rs::r39_da_de_alta_y_cambia_un_contacto_sin_duplicarlo`<br>`portal_cliente_catalogos.rs::r39_un_contacto_necesita_nombre_y_un_telefono_o_un_correo` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R40 | `portal_cliente_catalogos.rs::r40_da_de_baja_un_contacto` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
+| R41 | `portal_cliente_lecturas.rs::r41_los_numeros_de_emergencia_son_solo_para_monitoreo` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
 | R42 | pendiente | pendiente |
 | R43 | pendiente | pendiente |
-| R44 | pendiente | pendiente |
-| R45 | pendiente | pendiente |
-| R46 | pendiente | pendiente |
-| R47 | pendiente | pendiente |
+| R44 | `portal_cliente_paridad.rs::r44_cada_fotografia_de_lectura_con_su_mapeo` | `1c4c48e` test(portal): paridad de lecturas y catálogos con las fotografías del PHP |
+| R45 | `portal_cliente_paridad.rs::r45_*` (25 pruebas, una por caso grabado)<br>`portal_cliente_paridad.rs::r45_cada_escritura_grabada_del_portal_tiene_su_prueba` | `20c15ec` (fotografías)<br>`1c4c48e` test(portal): paridad de lecturas y catálogos con las fotografías del PHP<br>`96b8d69` test(portal): paridad de crear, agregar tramo y corregir con el PHP |
+| R46 | `portal_cliente_paridad.rs::r45_r46_*` (14 pruebas)<br>`portal_cliente_paridad.rs::r44_cada_fotografia_de_lectura_con_su_mapeo`<br>`docs/api-v2.md` «Diferencias intencionales del portal» nombra la prueba de cada una | `1c4c48e` test(portal): paridad de lecturas y catálogos con las fotografías del PHP<br>`96b8d69` test(portal): paridad de crear, agregar tramo y corregir con el PHP |
+| R47 | `portal_cliente_aislamiento.rs::r47_sin_filtro_no_lee_ni_cuenta_nada_de_otro_cliente`<br>`portal_cliente_aislamiento.rs::r47_cada_lectura_con_todos_solo_da_lo_de_sus_clientes`<br>`portal_cliente_aislamiento.rs::r47_sin_filtro_no_escribe_catalogos_de_otro_cliente`<br>`portal_cliente_aislamiento.rs::r47_sin_filtro_no_programa_viajes_de_otro_cliente` | `5f9ab39` feat(portal): catálogos del cliente, rutas, empalmes y números de emergencia |
 | R48 | pendiente | pendiente |
 | R49 | pendiente | pendiente |
 | R50 | pendiente | pendiente |

@@ -54,3 +54,24 @@ Con `NoEncontradoDe`, `para_portal` y los 409 nuevos no me falta nada.
 ## 6. Paridad
 
 Las fotografías de R45 ya están en el commit `20c15ec` (`api/tests/fixtures/escrituras/planificador/`). Para las de viajes, la prueba va en `api/tests/portal_cliente_paridad.rs` cuando tengas crear, agregar tramo y corregir: avísame en `contrato-listo.md` o en un commit.
+
+---
+
+# Actualización (2026-12-16, 17:00)
+
+**Resuelto, gracias:** empalmes, bloqueos compartidos, eventos del editor, migración y errores. La paridad de crear, agregar tramo y corregir ya está en `96b8d69` y pasa.
+
+## Pendiente de tu parte
+
+1. **405 de las rutas compartidas.** Falla `lectura_comun.rs::r1_otro_metodo_es_405_sin_consultar_la_base` en `HEAD /api/v2/viajes`: `respuestas::sin_head` contesta 405 sin la cabecera `Allow`. Además la prueba espera `Allow: GET` y que POST y PATCH den 405 en `/viajes`, `/viajes/{id}` y `/unidades`, que ahora los declaran. Propuesta: en `sin_head`, pasar la petición con un método que nadie declara (`OPTIONS`) y devolver esa respuesta sin cuerpo, así Axum pone el `Allow` correcto; y en la prueba, la lista de métodos permitidos por ruta. `respuestas.rs` es tuyo: dime si prefieres que lo haga yo.
+2. **Contrato.** Cambié los comentarios de `ListadoDeRutas.total` y de `Unidad.operador_id`, así que hay que regenerar `openapi.json` y `tipos.ts` si aún no lo hiciste.
+
+## Toqué archivos tuyos, solo con agregados
+
+- `routes/captura.rs`: `Objeto::requerido(campo, valor)`.
+- `routes/envio.rs`: `From<Envio | EnvioDeAlta | EnvioDeBaja> for catalogos::Envio`.
+
+## Para que lo sepas
+
+- Las altas y los cambios de operador toman ahora un bloqueo de texto `nombre_de_operador`, justo después del recibo y antes de los de unidad y operador (`dfb3736`). Si algún día programar un viaje da de alta operadores, tiene que tomarlo en ese mismo lugar.
+- Corregir registra la ruta nueva en el catálogo (R25 con R21) y marca todos los despachos cuyo folio cambió. El PHP no hacía ninguna de las dos: quedaron como diferencias en `docs/api-v2.md`, aunque R46 no las nombra.
