@@ -1,44 +1,44 @@
-# Graph Report - monitoreo-13  (2026-12-16)
+# Graph Report - bitacora y planificador  (2026-12-16)
 
 ## Corpus Check
-- 867 files · ~895,173 words
+- 671 files · ~895,173 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 16 file(s) not represented in the graph (top: (none) 10, .toml 5, .example 1)
+- Unclassified: 15 file(s) not represented in the graph (top: (none) 9, .toml 5, .example 1)
 
 ## Summary
-- 7729 nodes · 17520 edges · 343 communities (300 shown, 43 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 944 edges (avg confidence: 0.86)
+- 7731 nodes · 17494 edges · 354 communities (308 shown, 46 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 937 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `17724542`
+- Built from commit: `bbcc0ae0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - esquema_paridad.rs
-- monitoreo_escrituras_php.rs
+- vitest
 - db
 - calidad.rs
 - with
-- routes/solicitudes.rs
-- todo
+- auth.rs
+- Trazabilidad — [[migracion-convivencia-lectura]]
 - web/package.json
 - compilerOptions
-- src/config.rs
+- web.rs
 - auth_rls.rs
 - cn
-- ColaIncidencias.tsx
-- package.json
-- despacho.tsx
-- routes/viajes.rs
+- Boton.tsx
+- verificador.rs
+- dominio/viajes.ts
+- parametros.rs
 - .oxfmtrc.json
 - aplicar-migraciones.sh
 - migraciones-al-dia.sh
 - pnpm-workspace.yaml
-- mis-viajes.tsx
+- filtrosViajes.ts
 - domain/viajes.rs
-- alertas.rs
+- lib.rs
 - tracker-api
 - updates
 - importador_conversion.rs
@@ -46,11 +46,11 @@
 - verificacion.rs
 - produccion_volcado.rs
 - importador/mod.rs
-- BaseMaria
+- maria.rs
 - reporte.rs
 - db/viajes.rs
 - importador_produccion.rs
-- casos/papelera.rs
+- catalogo.rs
 - destino.rs
 - auth_token.rs
 - legacy_inventario.rs
@@ -61,104 +61,103 @@
 - inventario.rs
 - legacy.rs
 - legacy_fotografias.rs
-- Revisión temprana — `sistema-de-diseno` (feature 6)
+- Hallazgos
 - origen.rs
 - comun/clerk.rs
 - main.rs
-- guardar_viaje.rs
+- todo
 - ClienteClerk
 - routeTree.gen.ts
 - importador_verificacion.rs
-- vitest
-- routes/incidencias.rs
+- con-clerk.tsx
+- comun/mod.rs
 - auth_usuario.rs
 - produccion_esquema.rs
 - reconciliar.rs
-- importador_datos.rs
+- correr_bien
 - http.rs
 - Trazabilidad — [[migracion-escritura-monitoreo]]
-- db/mod.rs
-- convivencia_web.rs
-- verificador.rs
-- Revisión de pantalla-detalle-viaje
-- routes/origen_destino.rs
-- lectura_paridad.rs
-- transaccion_de_usuario
+- cli/clerk.rs
+- importador_modos.rs
+- lucide-react
+- Boton.tsx
+- RelojDePrueba
+- escenario
+- Motivo
 - lectura_comun.rs
 - Resultado
-- Endpoints
-- monitoreo_papelera.rs
-- Tareas — [[migracion-portal-cliente]]
-- medir_lectura.rs
-- AppError
-- Boton
-- monitoreo_solicitudes.rs
-- comun/mod.rs
-- routes/fase.rs
-- vite-env.d.ts
-- db/fase.rs
-- Modo
-- horarios.rs
-- transaccion_de_usuario
 - routes/despachos.rs
+- importador_cli.rs
+- Linea
+- medir_lectura.rs
+- fase.ts
+- Boton
+- tabs.tsx
+- importador_modos.rs
+- vite-env.d.ts
+- src/config.rs
+- Modo
+- api-sintetica.ts
+- Rol
+- db/despachos.rs
 - monitoreo_eventos.rs
 - routes/viajes.rs
-- TransaccionDeUsuario
+- AppError
 - components.json
 - valores-sueltos.test.ts
 - openapi.rs
 - salida-del-build.test.ts
-- tokens.test.ts
+- contraste.test.ts
 - db/seguimiento.rs
-- monitoreo_incidencias.rs
-- Tareas — [[mensajes-viaje]]
-- produccion-pendiente.md
-- importador_esquema.rs
+- openapi.rs
+- Tarjeta.tsx
+- columnas_maria
+- accesos_cli.rs
 - Requisitos — [[pantalla-bitacora]]
-- specs.md
+- columnas_pg
 - harness.yml
-- review: migracion-convivencia-lectura
+- RevisarSolicitudes.tsx
 - 4. Pantallas
-- Tareas — [[migracion-escritura-monitoreo]]
+- routes/seguimiento.rs
 - audit
 - init.sh script
-- SinPermiso
+- despacho.tsx
 - esquema_indices.rs
-- Tareas — [[sistema-de-diseno]]
+- env
 - on
-- Implementación de pantalla-inicio
-- useFase
-- Tareas — [[migracion-importar-informes]]
-- servidor
-- convivencia_fase.rs
-- Tareas — [[migracion-corte]]
-- Tareas — [[migracion-auth-roles]]
-- review: migracion-esquema-produccion
-- routes/unidades.rs
-- Requisitos funcionales
+- casos/refrescar.rs
+- RolEfectivo
+- scripts
+- EstadoDeViaje
+- escenario
+- TipoAviso
+- api-sintetica.ts
+- Rol
+- Inventario
+- convivencia_web.rs
 - Tareas — [[migracion-lectura-viajes]]
 - AGENTS.md — Mapa de navegación para agentes de IA
-- api-sintetica.ts
-- maps/README.md
+- viajesDeOperacion
+- Avatar.tsx
 - Tareas — [[migracion-convivencia-lectura]]
 - Seguridad — tracker
 - convivencia_estado.rs
-- explore: dump-bitacora-dev
-- review: migracion-importador
-- Decisiones técnicas
+- Modo
+- localizaciones-stub.ts
+- EstadoDeTramo
 - review: migracion-auth-roles
 - Tareas — [[migracion-importador]]
 - Tareas — [[motor-reglas]]
-- limites-shadcn.test.ts
+- entorno_dev.rs
 - Decisiones técnicas
 - Tareas — [[migracion-inventario-legacy]]
 - review: migracion-preparacion
 - Tareas — [[migracion-administracion]]
 - AlertaCiclo
 - Trazabilidad — [[migracion-lectura-viajes]]
-- tabs.tsx
+- accesos_cli.rs
 - viajes_listado.rs
-- grabar
+- explore: migracion-escritura-monitoreo (13)
 - Implementación — migracion-importador
 - Tareas — [[pantalla-detalle-viaje]]
 - Tareas — [[pantalla-inicio]]
@@ -167,7 +166,7 @@
 - _template/requirements.md
 - Tareas — [[enlace-publico-seguimiento]]
 - Revisión de pantalla-despacho
-- Requisitos — [[pantalla-despacho]]
+- Tabla
 - Contrato HTTP y pruebas
 - Decisiones técnicas
 - Requisitos funcionales
@@ -193,14 +192,14 @@
 - Tareas — [[migracion-esquema-produccion]]
 - Decisiones técnicas
 - Requisitos funcionales
-- estados.rs
+- Requisitos funcionales
 - Tareas — [[migracion-preparacion]]
 - Base (los construye `sistema-de-diseno`)
-- header
+- EstadoDatos.tsx
 - review: pantalla-inicio
 - review: sistema-de-diseno
 - Tareas — [[mapa-en-vivo]]
-- casos/solicitudes.rs
+- Tareas — [[mensajes-viaje]]
 - Decisiones técnicas
 - Decisiones técnicas
 - Requisitos funcionales
@@ -210,19 +209,19 @@
 - Requisitos — [[motor-reglas]]
 - Requisitos funcionales
 - convivencia_rol_api.rs
-- JwksLocal
+- SalidaFase
 - Conventions — tracker
 - Historial de sesiones
 - impl: herramientas-seguridad (cargo-deny, gitleaks y zizmor en el CI)
 - Implementación — migracion-esquema-produccion (id 22)
 - Implementación — migracion-preparacion
-- casos/incidencias.rs
+- review: migracion-convivencia-lectura
 - Requisitos — [[migracion-auth-roles]]
 - Decisiones técnicas
 - Requisitos funcionales
-- envio.rs
+- Requisitos funcionales
 - con-clerk.tsx
-- misViajes.test.tsx
+- Revisión 2
 - CHECKPOINTS — Evaluación del estado final
 - services
 - Producto — tracker
@@ -235,8 +234,8 @@
 - Requisitos — [[mapa-en-vivo]]
 - Resumen de spec — `migracion-convivencia-lectura`
 - Requisitos funcionales
-- casos/monitoreo.rs
-- despacho.test.tsx
+- SalidaFase
+- Decisiones técnicas
 - environment
 - API v2 · Lectura de viajes
 - clerk-local.tsx
@@ -247,10 +246,10 @@
 - Requisitos — [[enlace-publico-seguimiento]]
 - Requisitos — [[mensajes-viaje]]
 - Tareas — [[migracion-limpieza]]
-- cli/salud.rs
-- sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)
-- tests/salud.rs
-- Feature 16 · migracion-importar-informes
+- duration
+- Boton.tsx
+- domain/refresco.rs
+- duration
 - Diseño — [[pantalla-bitacora]]
 - Verification — Cómo demostrar que una feature funciona
 - Skills candidatas para el stack destino — investigación
@@ -269,56 +268,66 @@
 - Revisión de pantalla-mis-viajes
 - Resumen de spec — `pantalla-inicio`
 - despacho.spec.ts
-- auth.rs
+- Diseño — [[migracion-administracion]]
 - Requisitos — [[migracion-limpieza]]
-- Pantallas 7–10: orden y dueño de cada pieza compartida
+- Diseño — [[migracion-lectura-viajes]]
 - Rol obligatorio: leader
 - explore: migracion-notificaciones (12) y migracion-administracion (14)
-- AccionesEstadoViaje.tsx
-- Diseño — [[migracion-preparacion]]
+- explore: migracion-convivencia-lectura (11)
+- Output de ./init.sh
 - MisSolicitudes.tsx
 - lectura.rs
 - Fase 3 · migracion-escritura-monitoreo · 13
 - monitoreo_paridad.rs
-- Tarjeta.tsx
+- Tarjeta.test.tsx
 - Architecture — tracker
-- Diseño — [[migracion-administracion]]
-- MisSolicitudes.test.tsx
+- misViajes.test.tsx
+- vinculos.rs
 - Resumen de spec — `migracion-limpieza`
-- raiz
+- db/refresco.rs
 - Detalle de viaje
 - Diseño — [[migracion-limpieza]]
-- Web (R26–R35)
+- plan.rs
 - Diseño — [[mensajes-viaje]]
 - Resumen de spec — `migracion-notificaciones`
 - Diseño — [[pantalla-inicio]]
 - db/monitoreo.rs
-- clases
+- cli/refrescar.rs
 - Instrucciones para Gemini — tracker
 - Sesión activa
+- ConfigImportador
 - localizaciones-stub.ts
 - CodigoDeError
+- EstadoDeTramo
+- normalizar
 - solicitudes.spec.ts
-- db/solicitudes.rs
-- @testing-library/user-event
+- Usuario
+- BitacoraViaje.tsx
 - csp.spec.ts
 - verificar.mjs
 - verificar-monitoreo.mjs
-- verificar-incidencias.mjs
-- tokens.ts
+- sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)
+- Implementación de migracion-lectura-viajes
+- ErrorConfig
+- Comprobacion
+- OrdenDeViajes
 - services
 - grabar-fixtures.test.mjs
-- Requisitos funcionales
+- Avatar.tsx
 - Requisitos — [[migracion-inventario-legacy]]
 - Mis viajes
 - localizaciones.ts
-- tracker — Status
+- Última sesión
 - verificar-solicitudes.mjs
-- utils.test.ts
+- tracker — Bitácora + Planificador unificados
+- EstadoIncidencia
 - verificar-papelera.mjs
+- Severidad
 - API: orden de implementación y dueño de cada pieza compartida
 - Resumen de spec — `pantalla-detalle-viaje`
+- OrigenIncidencia
 - clerk-stub.tsx
+- Filtros.test.tsx
 - Resumen de spec — `mapa-en-vivo`
 - Resumen de spec — `motor-reglas`
 - Resumen de spec — `pantalla-despacho`
@@ -342,106 +351,106 @@
 10. `escenario()` - 65 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `1. gitleaks` --references--> `paths`  [INFERRED]
-  progress/impl_migracion-inventario-legacy.md → web/src/lib/api/tipos.ts
-- ``.gitleaks.toml`: las 3 entradas permitidas son exactas` --references--> `paths`  [INFERRED]
-  progress/review_migracion-inventario-legacy.md → web/src/lib/api/tipos.ts
 - `Fase de escritura y roles de PostgreSQL` --references--> `useFase()`  [INFERRED]
   docs/conventions.md → web/src/lib/api/fase.ts
 - `Qué entrega` --references--> `useFase()`  [INFERRED]
   progress/spec_migracion-convivencia-lectura_resumen.md → web/src/lib/api/fase.ts
 - `Decisiones (2026-12-16)` --references--> `useFase()`  [INFERRED]
   progress/spec_migracion-corte_resumen.md → web/src/lib/api/fase.ts
+- `Decisiones (2026-12-16)` --references--> `useFase()`  [INFERRED]
+  progress/spec_migracion-escritura-monitoreo_resumen.md → web/src/lib/api/fase.ts
+- `Decisiones (2026-12-16)` --references--> `useFase()`  [INFERRED]
+  progress/spec_migracion-importar-informes_resumen.md → web/src/lib/api/fase.ts
 
 ## Import Cycles
 - 1-file cycle: `api/src/domain/fechas.rs -> api/src/domain/fechas.rs`
 - 1-file cycle: `api/src/domain/estados.rs -> api/src/domain/estados.rs`
 - 1-file cycle: `api/src/routes/viajes.rs -> api/src/routes/viajes.rs`
+- 2-file cycle: `api/src/importador/destino.rs -> api/src/importador/mod.rs -> api/src/importador/destino.rs`
 - 2-file cycle: `api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/mod.rs`
 - 2-file cycle: `api/src/importador/mod.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs`
-- 2-file cycle: `api/src/importador/destino.rs -> api/src/importador/mod.rs -> api/src/importador/destino.rs`
 - 3-file cycle: `api/src/importador/destino.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs -> api/src/importador/destino.rs`
 - 3-file cycle: `api/src/importador/destino.rs -> api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/destino.rs`
 - 3-file cycle: `api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs`
 - 4-file cycle: `api/src/importador/destino.rs -> api/src/importador/reporte.rs -> api/src/importador/mod.rs -> api/src/importador/plan.rs -> api/src/importador/destino.rs`
 
-## Communities (343 total, 43 thin omitted)
+## Communities (354 total, 46 thin omitted)
 
 ### Community 0 - "esquema_paridad.rs"
 Cohesion: 0.09
-Nodes (42): ColumnaMaria, cliente_de_2020(), COLUMNAS_BUSCADAS, COLUMNAS_DE_PRODUCCION, COLUMNAS_EXTRA, copiar_tabla(), defecto_esperado(), es_columna_extra() (+34 more)
+Nodes (48): columnas_maria(), columnas_pg(), cliente_de_2020(), COLUMNAS_BUSCADAS, COLUMNAS_DE_PRODUCCION, columnas_de_texto_en_claves_unicas(), COLUMNAS_EXTRA, copiar_tabla() (+40 more)
 
-### Community 2 - "monitoreo_escrituras_php.rs"
-Cohesion: 0.17
-Nodes (33): Id, ANCLA, BANDEJA, cancelar(), cargar(), clave(), comprobar_php(), decodificar() (+25 more)
+### Community 2 - "vitest"
+Cohesion: 0.20
+Nodes (32): ANCLA, BANDEJA, cancelar(), cargar(), clave(), comprobar_php(), decodificar(), enviar() (+24 more)
 
 ### Community 4 - "db"
 Cohesion: 0.07
 Nodes (34): build, environment, healthcheck, image, ports, post_start, volumes, MARIADB_DATABASE (+26 more)
 
 ### Community 5 - "calidad.rs"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (41): AuditoresFalsos, AUDITORIA_DE_INIT_SH, ci_cargo_deny_bloquea_si_encuentra_algo(), ci_cargo_deny_revisa_api_con_su_deny_toml_y_version_fijada(), ci_gitleaks_bloquea_si_encuentra_un_secreto(), ci_gitleaks_fija_la_version_y_el_sha256_sin_la_accion_de_pago(), ci_gitleaks_no_ejecuta_un_binario_con_otro_sha256(), ci_gitleaks_revisa_todo_el_historial_con_el_binario_verificado() (+33 more)
 
 ### Community 6 - "with"
 Cohesion: 0.10
 Nodes (25): steps, AUDIT_LEVEL, GITHUB_TOKEN, IMAGEN, IMAGEN_REPOSITORIO, TRACKER_VERSION, USUARIO, VITE_CLERK_PUBLISHABLE_KEY (+17 more)
 
-### Community 7 - "routes/solicitudes.rs"
-Cohesion: 0.19
-Nodes (14): segundos(), AplicacionEdicion, aplicar(), crear(), DecisionEdicion, Editor, guardar(), listar() (+6 more)
+### Community 7 - "auth.rs"
+Cohesion: 0.14
+Nodes (8): segundos(), AplicacionEdicion, DecisionEdicion, listar(), ProgramaSolicitado, propias(), PropuestaEdicion, rutas()
 
-### Community 8 - "todo"
-Cohesion: 0.05
-Nodes (97): huella(), Acceso, accesos(), caso(), CASOS_R8, Decision, decisiones(), filas_de() (+89 more)
+### Community 8 - "Trazabilidad — [[migracion-convivencia-lectura]]"
+Cohesion: 0.15
+Nodes (19): clave_secreta_de_prueba(), ClerkFalso, comprobar_conciliacion(), corte_disponible(), HASH, preparar_clerk(), Proceso, r14_valida_antes_de_conectar_y_no_repite_valores() (+11 more)
 
 ### Community 10 - "web/package.json"
 Cohesion: 0.04
-Nodes (66): @clerk/localizations, @clerk/react, clsx, @fontsource-variable/inter, happy-dom, openapi-fetch, oxlint, react-dom (+58 more)
+Nodes (62): @clerk/localizations, @clerk/react, clsx, @fontsource-variable/inter, happy-dom, openapi-fetch, oxlint, react-dom (+54 more)
 
 ### Community 12 - "compilerOptions"
 Cohesion: 0.10
 Nodes (20): compilerOptions, exactOptionalPropertyTypes, isolatedModules, jsx, lib, module, moduleResolution, noEmit (+12 more)
 
-### Community 13 - "src/config.rs"
-Cohesion: 0.06
-Nodes (28): base_de_operador(), clave_de_url(), conexion_mariadb(), conexion_postgres(), Config, ConfigImportador, decodificar_porcentajes(), DIRECCION_POR_DEFECTO (+20 more)
+### Community 13 - "web.rs"
+Cohesion: 0.13
+Nodes (7): Json, csp_de_la_web(), MARCADOR, montar(), ruta_web(), servir(), Web
 
 ### Community 14 - "auth_rls.rs"
-Cohesion: 0.08
-Nodes (54): actualizar_importando(), assert_cobertura(), cliente_1(), CLIENTE_A, CLIENTE_B, CLIENTE_INACTIVO, codigo(), columna_de_usuario() (+46 more)
+Cohesion: 0.07
+Nodes (57): sesion_actual(), SesionActual, transaccion_de_usuario(), actualizar_importando(), assert_cobertura(), cliente_1(), CLIENTE_A, CLIENTE_B (+49 more)
 
 ### Community 15 - "cn"
-Cohesion: 0.03
-Nodes (110): Hallazgos, @base-ui/react, class-variance-authority, lucide-react, react, Componentes (R7–R25, R39–R43), shadcn/ui: base, estilo y dónde vive, PropsDeAviso (+102 more)
+Cohesion: 0.05
+Nodes (75): @base-ui/react, class-variance-authority, react, Componentes (R7–R25, R39–R43), PropsDeAviso, Tono, TonoAviso, TONOS_AVISO (+67 more)
 
-### Community 16 - "ColaIncidencias.tsx"
-Cohesion: 0.11
-Nodes (16): ColaIncidencias(), alConfirmarAnulacion(), cerrarAnulacion(), EstadoIncidencia, ESTADOS, FILTROS_DE_ESTADO, IncidenciaEnCola, PropsDeColaIncidencias (+8 more)
-
-### Community 17 - "package.json"
-Cohesion: 0.12
-Nodes (15): description, devDependencies, openapi-typescript@7.13.0, oxfmt@0.82.0, typescript@5.9.3, engines, node, typescript (+7 more)
-
-### Community 19 - "despacho.tsx"
-Cohesion: 0.07
-Nodes (76): estados, estadoTramo(), estadoViaje(), antiguedad(), encabezadoDeHoy(), fechaCorta, fechaDeInicio(), fechaLarga (+68 more)
-
-### Community 20 - "routes/viajes.rs"
-Cohesion: 0.04
-Nodes (54): LIMITE_MAXIMO, LIMITE_POR_OMISION, PAGINA_MAXIMA, PARAMETROS, PARAMETROS, ACEPTADOS, DESDE, entero() (+46 more)
-
-### Community 28 - "mis-viajes.tsx"
+### Community 16 - "Boton.tsx"
 Cohesion: 0.08
-Nodes (46): Entradas externas, Archivos afectados, sinDuplicados(), useViajesPaginados(), BusquedaPortal, consultaPortal(), FiltroCliente, filtrosCliente (+38 more)
+Nodes (25): @testing-library/user-event, ColaIncidencias(), alConfirmarAnulacion(), cerrarAnulacion(), EstadoIncidencia, ESTADOS, FiltroEstadoIncidencia, FILTROS_DE_ESTADO (+17 more)
+
+### Community 17 - "verificador.rs"
+Cohesion: 0.16
+Nodes (13): description, devDependencies, openapi-typescript@7.13.0, oxfmt@0.82.0, typescript@5.9.3, engines, node, typescript (+5 more)
+
+### Community 19 - "dominio/viajes.ts"
+Cohesion: 0.05
+Nodes (88): estados, estadoTramo(), estadoViaje(), antiguedad(), encabezadoDeHoy(), fechaCorta, fechaDeInicio(), fechaLarga (+80 more)
+
+### Community 20 - "parametros.rs"
+Cohesion: 0.05
+Nodes (43): LIMITE_MAXIMO, LIMITE_POR_OMISION, PAGINA_MAXIMA, entero(), error(), Formato, Bandera, Correo (+35 more)
+
+### Community 28 - "filtrosViajes.ts"
+Cohesion: 0.14
+Nodes (20): Entradas externas, BusquedaPortal, consultaPortal(), FiltroCliente, filtrosCliente, manana(), validarPortal(), alCambiarFiltro() (+12 more)
 
 ### Community 30 - "domain/viajes.rs"
 Cohesion: 0.13
 Nodes (14): Desconocido, e3_solo_monitoreo_ve_los_campos_internos(), OrdenViajes, Estado, Incidencias, Reciente, SalidaAsc, SalidaDesc (+6 more)
 
-### Community 31 - "alertas.rs"
-Cohesion: 0.08
-Nodes (24): Alerta, Atraso, Ciclo, Peticion, Emisor, emisor_con_memoria(), EMISOR, emitir_ciclo() (+16 more)
+### Community 31 - "lib.rs"
+Cohesion: 0.06
+Nodes (31): Alerta, Atraso, Ciclo, Peticion, Emisor, emisor_con_memoria(), EMISOR, emitir_ciclo() (+23 more)
 
 ### Community 33 - "updates"
 Cohesion: 0.12
@@ -456,8 +465,8 @@ Cohesion: 0.07
 Nodes (48): build, depends_on, environment, healthcheck, image, ports, pull_policy, context (+40 more)
 
 ### Community 36 - "verificacion.rs"
-Cohesion: 0.07
-Nodes (51): COLUMNA_SONDEO, CON_BORRADO_FISICO, es_excluida(), esta_en_catalogo(), Estrategia, estrategia(), PorUpdatedAt, Recarga (+43 more)
+Cohesion: 0.06
+Nodes (53): COLUMNA_SONDEO, CON_BORRADO_FISICO, es_excluida(), esta_en_catalogo(), Estrategia, estrategia(), PorUpdatedAt, Recarga (+45 more)
 
 ### Community 37 - "produccion_volcado.rs"
 Cohesion: 0.15
@@ -467,37 +476,37 @@ Nodes (27): carpeta(), correo_permitido(), correos(), es_fecha(), fixture(), FIX
 Cohesion: 0.11
 Nodes (36): registrar_corrida(), ajustar_identidades(), Base, Destino, Origen, buscar_duplicados(), buscar_huerfanas(), cargar_paso() (+28 more)
 
-### Community 39 - "BaseMaria"
-Cohesion: 0.07
-Nodes (39): ResumenTabla, correr_bien(), BaseMaria, CON_ESCENARIO, CON_SEED, CONTADOR, ESCENARIO, ESQUEMA (+31 more)
+### Community 39 - "maria.rs"
+Cohesion: 0.08
+Nodes (20): BaseMaria, CON_ESCENARIO, CON_SEED, CONTADOR, ESCENARIO, ESQUEMA, FECHA_ANCLA, opciones_admin() (+12 more)
 
 ### Community 40 - "reporte.rs"
-Cohesion: 0.09
-Nodes (21): Codigo, Confirmada, DespuesDelCorte, EnCurso, Error, NoCuadra, RequiereDecision, ahora_rfc3339() (+13 more)
+Cohesion: 0.06
+Nodes (33): Codigo, Confirmada, DespuesDelCorte, EnCurso, Error, NoCuadra, RequiereDecision, ahora_rfc3339() (+25 more)
 
 ### Community 41 - "db/viajes.rs"
-Cohesion: 0.10
-Nodes (47): kpis_de_hoy(), KpisDeHoy, ListaDeViajes, listar_viajes(), armar(), TramoLeido, ViajeLeido, fecha() (+39 more)
+Cohesion: 0.09
+Nodes (46): kpis_de_hoy(), KpisDeHoy, ListaDeViajes, listar_viajes(), armar(), TramoLeido, ViajeLeido, filtrar() (+38 more)
 
 ### Community 42 - "importador_produccion.rs"
 Cohesion: 0.11
 Nodes (32): fecha_implausible(), avisos(), BASE_PRODUCCION, CADENA_CASCADE, CON_EXCLUIDAS, correcciones(), DE_PRODUCCION, DE_R4 (+24 more)
 
-### Community 43 - "casos/papelera.rs"
-Cohesion: 0.12
-Nodes (23): aplicar(), Destino, Eliminar, Restaurar, ejecutar(), eliminar(), estado_viaje(), listar() (+15 more)
+### Community 43 - "catalogo.rs"
+Cohesion: 0.09
+Nodes (32): Cambio, Efecto, ejecutar(), nota(), Resultado, aplicar(), Destino, Eliminar (+24 more)
 
 ### Community 44 - "destino.rs"
-Cohesion: 0.19
-Nodes (22): ajustar_identidad(), borrar_ausentes(), ColumnaPg, contar(), copiar_de_paso(), duplicados(), ident(), insertar_lote() (+14 more)
+Cohesion: 0.28
+Nodes (17): ajustar_identidad(), borrar_ausentes(), contar(), copiar_de_paso(), duplicados(), ident(), insertar_lote(), leer_esquema() (+9 more)
 
 ### Community 46 - "auth_token.rs"
 Cohesion: 0.11
 Nodes (37): app(), BASE, bearer(), Cabeceras, cabeceras_con(), con(), config_con(), CUERPO_401 (+29 more)
 
 ### Community 47 - "legacy_inventario.rs"
-Cohesion: 0.09
-Nodes (51): columnas_de(), Escritura, FilaIndice, Inventario, Marca, marcas(), roles(), tiene_marca() (+43 more)
+Cohesion: 0.12
+Nodes (45): leer(), raiz(), ArchivoPhp, archivos_php(), archivos_del_indice(), archivos_nombrados(), archivos_r14(), CLASES (+37 more)
 
 ### Community 48 - "cli/accesos.rs"
 Cohesion: 0.11
@@ -508,114 +517,114 @@ Cohesion: 0.06
 Nodes (55): build, depends_on, environment, healthcheck, image, ports, pull_policy, context (+47 more)
 
 ### Community 52 - "grabar-fixtures.mjs"
-Cohesion: 0.08
-Nodes (45): Desviaciones y decisiones que no estaban en la spec, Archivos creados, TDD: las dos desviaciones declaradas, APPS, canonico(), carpeta(), CLAVES, coincide() (+37 more)
+Cohesion: 0.09
+Nodes (35): Desviaciones y decisiones que no estaban en la spec, TDD: las dos desviaciones declaradas, APPS, carpeta(), CLAVES, comparar(), COMPOSE, credenciales() (+27 more)
 
 ### Community 53 - "legacy_grabacion.rs"
-Cohesion: 0.11
-Nodes (30): r24_el_escenario_con_la_fecha_ancla_se_importa_completo(), casos_de_planificaciones(), compose_fixtures(), con_el_script(), DOCKER, DockerFalso, grabar(), huellas_de() (+22 more)
+Cohesion: 0.14
+Nodes (27): casos_de_planificaciones(), compose_fixtures(), con_el_script(), correr(), DOCKER, DockerFalso, grabar(), huellas_de() (+19 more)
 
 ### Community 54 - "inventario.rs"
-Cohesion: 0.09
-Nodes (34): CAMPOS, celda(), celdas(), columnas_entre_parentesis(), desde_texto(), Detalle, detalles(), es_nombre() (+26 more)
+Cohesion: 0.07
+Nodes (43): CAMPOS, celda(), celdas(), columnas_de(), columnas_entre_parentesis(), desde_texto(), Detalle, detalles() (+35 more)
 
 ### Community 55 - "legacy.rs"
-Cohesion: 0.12
-Nodes (39): APPS, ArchivoPhp, archivos_php(), capturas(), cita_valida(), citas(), cors_abierto(), esquema() (+31 more)
+Cohesion: 0.14
+Nodes (29): APPS, capturas(), cita_valida(), citas(), cors_abierto(), esquema(), ESQUEMA, hosts() (+21 more)
 
 ### Community 56 - "legacy_fotografias.rs"
 Cohesion: 0.18
-Nodes (29): leer(), carpeta_de(), casos(), con_fotografias(), endpoints_de_casos(), ESCENARIO, foto(), fotografias_de() (+21 more)
+Nodes (28): carpeta_de(), casos(), con_fotografias(), endpoints_de_casos(), ESCENARIO, foto(), fotografias_de(), json_de_paridad() (+20 more)
 
-### Community 57 - "Revisión temprana — `sistema-de-diseno` (feature 6)"
-Cohesion: 0.50
-Nodes (3): En resumen, Lo que sí cuadra (verificado por lectura), Revisión temprana — `sistema-de-diseno` (feature 6)
+### Community 57 - "Hallazgos"
+Cohesion: 0.33
+Nodes (5): En resumen, Hallazgos, Lo que sí cuadra (verificado por lectura), Revisión temprana — `sistema-de-diseno` (feature 6), PropsDeMarcoApp
 
 ### Community 58 - "origen.rs"
-Cohesion: 0.22
-Nodes (12): abrir_snapshot(), claves_de(), ColumnaOrigen, dependientes(), en_claves(), huerfanas(), ident(), leer_esquema() (+4 more)
+Cohesion: 0.21
+Nodes (13): abrir_snapshot(), claves_de(), ColumnaOrigen, dependientes(), en_claves(), EsquemaOrigen, huerfanas(), ident() (+5 more)
 
 ### Community 59 - "comun/clerk.rs"
-Cohesion: 0.06
-Nodes (19): atender(), DatosClerk, error_clerk(), estado(), EstadoJwks, Falla, json_de_usuario(), Llave (+11 more)
+Cohesion: 0.07
+Nodes (18): atender(), DatosClerk, error_clerk(), estado(), EstadoJwks, Falla, json_de_usuario(), MARCADOR_CLERK (+10 more)
 
 ### Community 60 - "main.rs"
-Cohesion: 0.12
-Nodes (13): LIMITE, correr(), ejecutar(), intervalo(), preparar(), r14_con_cada_entre_1_y_60_minutos_sin_cada_una_vez(), USO, accesos() (+5 more)
+Cohesion: 0.14
+Nodes (6): accesos(), clerk(), importar(), main(), senal_de_apagado(), servidor()
 
-### Community 61 - "guardar_viaje.rs"
-Cohesion: 0.15
-Nodes (9): Cambio, Efecto, ejecutar(), nota(), Resultado, es_de_bcrypt(), r7_huella_cubre_ruta_metodo_version_y_cuerpo_en_orden_canonico(), Recibo (+1 more)
+### Community 61 - "todo"
+Cohesion: 0.27
+Nodes (31): clerk(), FilaVinculo, HASH_A, HASH_B, preparar_r20(), r19_con_simular_no_cambia_clerk_ni_la_base(), r19_importar_crea_el_usuario_con_external_id_correo_y_digest_y_lo_vincula(), r19_real_importa_un_usuario_y_su_contrasena_entra() (+23 more)
 
 ### Community 62 - "ClienteClerk"
 Cohesion: 0.13
-Nodes (14): cambiar_correo(), ClienteClerk, codigo_de_error(), CorreoJson, ErrorClerk, NoResponde, Respuesta, espera_de_retry_after() (+6 more)
+Nodes (14): ClienteClerk, codigo_de_error(), CorreoJson, ErrorClerk, NoResponde, Respuesta, espera_de_retry_after(), ESPERA_MAXIMA_429 (+6 more)
 
 ### Community 63 - "routeTree.gen.ts"
 Cohesion: 0.04
-Nodes (82): 7e. Código existente que tocan estos tokens (no se cambió nada), @tanstack/react-router, 12. La interfaz (R22–R24), Lo que hay hoy (medido el 2026-12-15), useAhora(), useRevisandoSesion(), EstadoDeAuth, SIN_SESION (+74 more)
+Nodes (73): Manejo de errores, 7e. Código existente que tocan estos tokens (no se cambió nada), TDD y mutaciones, @tanstack/react-router, Lo que hay hoy (medido el 2026-12-15), EstadoDeAuth, AvisoDeGrupo(), ErrorDeRuta() (+65 more)
 
 ### Community 64 - "importador_verificacion.rs"
-Cohesion: 0.28
-Nodes (19): Huella, identidades(), mover_identidades(), r13_con_codigo_2_las_identidades_quedan_como_antes(), con_identidades_movidas(), crear_trigger(), foto(), medir() (+11 more)
+Cohesion: 0.29
+Nodes (17): Huella, identidades(), mover_identidades(), r13_con_codigo_2_las_identidades_quedan_como_antes(), con_identidades_movidas(), crear_trigger(), foto(), medir() (+9 more)
 
-### Community 66 - "vitest"
-Cohesion: 0.13
-Nodes (29): @testing-library/react, vitest, proveedorDeClerk(), TABLA, abrirBorrador(), peticiones(), EstadoClerk, falso (+21 more)
+### Community 66 - "con-clerk.tsx"
+Cohesion: 0.10
+Nodes (37): @testing-library/react, vitest, proveedorDeClerk(), TABLA, LIMITE_DE_CARGA_DE_CLERK, ModuloClerk, abrirBorrador(), peticiones() (+29 more)
 
-### Community 67 - "routes/incidencias.rs"
-Cohesion: 0.06
-Nodes (57): UsuarioMonitoreo, Envio, EscrituraNativa, EscrituraNativa<NOTIFICACIONES>, AnulacionIncidencia, anular(), AvanceIncidencia, avanzar() (+49 more)
+### Community 67 - "comun/mod.rs"
+Cohesion: 0.08
+Nodes (47): UsuarioMonitoreo, Envio, EscrituraNativa, AnulacionIncidencia, anular(), avanzar(), Destino, IncidenciaEnCola (+39 more)
 
 ### Community 68 - "auth_usuario.rs"
 Cohesion: 0.17
-Nodes (15): Api, DIFERENCIAS_CON_PHP, DOBLE_FACTOR, foto(), r11_monitoreo_sin_segundo_factor_recibe_403_en_toda_ruta_con_sesion(), r12_cada_guarda_deja_pasar_solo_a_sus_roles(), r13_el_escenario_importado_entra_como_dice_la_tabla(), r1_yo_devuelve_nombre_correo_rol_y_clientes_sin_cache() (+7 more)
+Nodes (17): r5_sin_las_variables_de_clerk_el_servidor_no_arranca_y_las_nombra(), Api, DIFERENCIAS_CON_PHP, DOBLE_FACTOR, foto(), r11_monitoreo_sin_segundo_factor_recibe_403_en_toda_ruta_con_sesion(), r12_cada_guarda_deja_pasar_solo_a_sus_roles(), r13_el_escenario_importado_entra_como_dice_la_tabla() (+9 more)
 
 ### Community 69 - "produccion_esquema.rs"
-Cohesion: 0.13
-Nodes (28): LlaveForanea, COLUMNAS_DE_PRODUCCION, columnas_por_nombre(), defecto(), enums_pg(), estrechez(), EXCEPCIONES_DE_ANCHO, FilaUnica (+20 more)
+Cohesion: 0.12
+Nodes (31): ColumnaMaria, foraneas_maria(), LlaveForanea, COLUMNAS_DE_PRODUCCION, columnas_por_nombre(), defecto(), enums_pg(), estrechez() (+23 more)
 
 ### Community 70 - "reconciliar.rs"
-Cohesion: 0.11
-Nodes (30): Detencion, Base, ClerkNoResponde, Linea, actualizar(), alta(), baja(), clave_no_importable() (+22 more)
+Cohesion: 0.17
+Nodes (18): Detencion, Base, ClerkNoResponde, actualizar(), alta(), baja(), cambiar_correo(), clave_no_importable() (+10 more)
 
-### Community 71 - "importador_datos.rs"
-Cohesion: 0.13
-Nodes (31): caso(), casos(), clientes_pg(), conteos(), CORREGIBLES, duplicadas(), fechas_maria(), fechas_pg() (+23 more)
+### Community 71 - "correr_bien"
+Cohesion: 0.11
+Nodes (44): correr_bien(), caso(), casos(), clientes_pg(), conteos(), CORREGIBLES, duplicadas(), fechas_maria() (+36 more)
 
 ### Community 72 - "http.rs"
 Cohesion: 0.12
 Nodes (8): ClienteHttp, Cuerpo, error_con_causas(), ErrorHttp, Demasiado, Tiempo, Transporte, RespuestaHttp
 
 ### Community 73 - "Trazabilidad — [[migracion-escritura-monitoreo]]"
-Cohesion: 0.20
-Nodes (43): cantidades(), CON_OPERADOR, conflicto(), detalle(), efecto(), ejecutar(), enviar(), error() (+35 more)
+Cohesion: 0.07
+Nodes (97): cantidades(), CON_OPERADOR, conflicto(), detalle(), efecto(), ejecutar(), enviar(), error() (+89 more)
 
-### Community 74 - "db/mod.rs"
-Cohesion: 0.16
-Nodes (19): Importacion, Hecha, NoImportable, importar_usuario(), NoImportable, Inactivo, NoExiste, YaVinculado (+11 more)
+### Community 74 - "cli/clerk.rs"
+Cohesion: 0.12
+Nodes (25): Importacion, Hecha, NoImportable, importar_usuario(), NoImportable, Inactivo, NoExiste, YaVinculado (+17 more)
 
-### Community 75 - "convivencia_web.rs"
-Cohesion: 0.19
-Nodes (22): api(), cuerpo(), EMISOR, ICONO, MARCADOR, obtener(), peticion(), r5_archivos_con_cache_segun_ruta_y_navegacion_sin_cache() (+14 more)
+### Community 75 - "importador_modos.rs"
+Cohesion: 0.18
+Nodes (21): api(), cuerpo(), EMISOR, ICONO, MARCADOR, obtener(), peticion(), r5_archivos_con_cache_segun_ruta_y_navegacion_sin_cache() (+13 more)
 
-### Community 76 - "verificador.rs"
+### Community 76 - "lucide-react"
 Cohesion: 0.06
-Nodes (36): CabeceraJws, edad(), ENTRE_KID_DESCONOCIDOS, ErrorDeVerificacion, Invalido, NoDisponible, ESPERA_TRAS_FALLA, LIMITE_JWKS (+28 more)
+Nodes (35): CabeceraJws, edad(), ENTRE_KID_DESCONOCIDOS, ErrorDeVerificacion, Invalido, NoDisponible, ESPERA_TRAS_FALLA, LIMITE_JWKS (+27 more)
 
-### Community 77 - "Revisión de pantalla-detalle-viaje"
+### Community 77 - "Boton.tsx"
 Cohesion: 0.12
 Nodes (15): C10 — Formato, C11 — Producto, diseño y accesibilidad, C1 — Arnés, C2 — Estado, C3 — Arquitectura, C4 — Pruebas por requisito, C5 — Trazabilidad, C6 — Aprobación (+7 more)
 
-### Community 78 - "routes/origen_destino.rs"
-Cohesion: 0.18
-Nodes (10): listar_origen_destino(), FilaOrigenDestino, filtrar(), pagina(), total(), ListadoDeOrigenDestino, listar(), OrigenDestino (+2 more)
+### Community 78 - "RelojDePrueba"
+Cohesion: 0.24
+Nodes (7): listar_origen_destino(), FilaOrigenDestino, ListadoDeOrigenDestino, listar(), OrigenDestino, PARAMETROS, ParametrosDeOrigenDestino
 
-### Community 79 - "lectura_paridad.rs"
+### Community 79 - "escenario"
 Cohesion: 0.17
 Nodes (33): completar(), comprobar_campos_de_cliente(), comun_bitacora(), desempatar(), despacho(), DESPACHOS, diferencia(), error() (+25 more)
 
-### Community 80 - "transaccion_de_usuario"
+### Community 80 - "Motivo"
 Cohesion: 0.24
 Nodes (5): abrir(), esperar_bloqueo(), preparar(), r13_r15_cierres_de_rutas_en_orden_inverso_no_se_interbloquean(), r7_r24_r28_folio_unicode_comparte_bloqueo_entre_restauracion_y_solicitud()
 
@@ -624,18 +633,18 @@ Cohesion: 0.16
 Nodes (30): router(), pool_sin_base(), assert_error(), assert_sin_detalles(), casos_comunes(), casos_por_ruta(), DETALLES_DE_LA_BASE, formato_bandera() (+22 more)
 
 ### Community 82 - "Resultado"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (9): Resultado, Baneado, ClaveActualizada, CorreoActualizado, Creado, Error, Reactivado, SinCambios (+1 more)
 
-### Community 83 - "Endpoints"
+### Community 83 - "routes/despachos.rs"
 Cohesion: 0.02
 Nodes (85): `DELETE planificador:src/api/viajes.php?action=eliminar_despacho`, `DELETE planificador:src/api/viajes.php?action=eliminar_incidencia`, `DELETE planificador:src/api/viajes.php?action=eliminar_operador`, `DELETE planificador:src/api/viajes.php?action=eliminar_registro`, `DELETE planificador:src/api/viajes.php?action=eliminar_tramo`, `DELETE planificador:src/api/viajes.php?action=eliminar_viaje`, `DELETE planificador:src/api/viajes.php?action=ocultar_ruta_historial`, Endpoints (+77 more)
 
-### Community 84 - "monitoreo_papelera.rs"
-Cohesion: 0.36
-Nodes (20): borrar(), detalle(), enviar(), fila(), LISTA, MOTIVO, ok(), preparar() (+12 more)
+### Community 84 - "importador_cli.rs"
+Cohesion: 0.16
+Nodes (26): CLAVE_BLOQUEO, binario(), url(), url_postgres_de(), r13_el_corte_espera_al_importador_y_a_los_dos_comandos_de_clerk(), r13_todos_los_comandos_rechazan_el_corte_antes_de_tocar_clerk_y_maria(), r14_fuera_de_local_se_exige_tls_y_no_se_acepta_degradar_la_conexion(), CLAVE_MARCADA (+18 more)
 
-### Community 85 - "Tareas — [[migracion-portal-cliente]]"
+### Community 85 - "Linea"
 Cohesion: 0.03
 Nodes (67): R10 — Bloqueos de `db/programacion.rs` en el orden de la 13: solo se confirma la primera de dos que se empalman, R11 — `POST /api/v2/viajes`: viaje planificado, tramos pendientes, despachos, catálogo, eventos y 201, R12 — Campos obligatorios al programar, R13 — Horarios de cada tramo en orden estricto, R14 — Cada tramo sale después de la descarga del anterior; viajes de varios días, R15 — Regreso a origen programado: opcional y posterior a la descarga; sin hora, la ocupación termina en la descarga, R16 — Fecha mínima hoy solo en altas y horarios reprogramados; los que no cambian no se revisan, R17 — Empalme por unidad o por operador: 409 `empalme` (+59 more)
 
@@ -643,57 +652,53 @@ Nodes (67): R10 — Bloqueos de `db/programacion.rs` en el orden de la 13: solo 
 Cohesion: 0.15
 Nodes (22): BASE_PERMITIDA, base_permitida(), Firmador, ids_del_dia(), instante_del_dia(), main(), MAX_CUERPO, medir() (+14 more)
 
-### Community 87 - "AppError"
-Cohesion: 0.08
-Nodes (19): fallo(), AppError, AutenticacionNoDisponible, BaseNoDisponible, Conflicto, CuerpoGrande, DobleFactorRequerido, Interno (+11 more)
+### Community 87 - "fase.ts"
+Cohesion: 0.12
+Nodes (24): CLAVE_FASE, ContextoClienteApi, ContextoDeApi, esRegistro(), EstadoFase, FaseDeLaApp, FaseEnCache, useAhora() (+16 more)
 
 ### Community 88 - "Boton"
-Cohesion: 0.03
-Nodes (119): Manejo de errores, @tanstack/react-query, crearCliente(), perder(), CuerpoDeError, ErrorDeApi, OpcionesDelCliente, Detalle (+111 more)
+Cohesion: 0.06
+Nodes (85): @tanstack/react-query, Archivos afectados, ErrorDeApi, Operacion, useOperacion(), actualizar(), enviar(), procesar() (+77 more)
 
-### Community 89 - "monitoreo_solicitudes.rs"
-Cohesion: 0.31
-Nodes (20): BANDEJA, comprobar(), CREAR, despacho(), enviar(), preparar(), PROPIAS, propuesta() (+12 more)
-
-### Community 90 - "comun/mod.rs"
-Cohesion: 0.15
-Nodes (25): ColumnaPg, columnas_maria(), columnas_pg(), es_de_infraestructura(), FilaColumnaPg, foraneas_maria(), foraneas_pg(), Indice (+17 more)
-
-### Community 91 - "routes/fase.rs"
-Cohesion: 0.16
-Nodes (11): consultar_fase(), Fase, Aviso, Atraso, Recuperada, esta_atrasado(), r21_atraso_inicial_recordatorio_recuperacion_y_corte(), UMBRAL_ATRASO (+3 more)
-
-### Community 97 - "db/fase.rs"
+### Community 90 - "tabs.tsx"
 Cohesion: 0.17
-Nodes (7): CLAVE_FASE, comprobar_escritura(), desconocida(), exigir_encendida(), TransaccionDeEscritura, TransaccionDeUsuario, Transaction<'_, Postgres>
+Nodes (17): ColumnaPg, es_de_infraestructura(), FilaColumnaPg, foraneas_pg(), Indice, indices_maria(), indices_pg(), INDICES_PG (+9 more)
+
+### Community 91 - "importador_modos.rs"
+Cohesion: 0.20
+Nodes (19): MARGEN_VENTANA_MINUTOS, ResumenTabla, base_antigua(), foto_pg(), hora_origen(), ids(), igual_al_origen(), movimientos() (+11 more)
+
+### Community 97 - "src/config.rs"
+Cohesion: 0.18
+Nodes (13): base_de_operador(), conexion_postgres(), Config, ConfigClerk, ConfigClerkCli, DIRECCION_POR_DEFECTO, Falta, MOTIVO_URL_DE_CLERK (+5 more)
 
 ### Community 98 - "Modo"
-Cohesion: 0.06
-Nodes (26): main(), medir(), uso(), GuardaComando, SalidaFase, Cambio, Conexion, Corte (+18 more)
+Cohesion: 0.16
+Nodes (9): main(), medir(), uso(), Modo, Completo, Incremental, correr(), filas() (+1 more)
 
-### Community 99 - "horarios.rs"
-Cohesion: 0.06
-Nodes (49): ocupacion_afectada(), r29_exige_operador_activo_y_valida_el_viaje_completo_con_regreso(), dias_del_mes(), es_bisiesto(), r2_acepta_solo_dias_que_existen_en_aaaa_mm_dd(), r2_las_fechas_se_ordenan_por_dia(), civil_desde_dias(), DESFASE_CDMX (+41 more)
+### Community 99 - "api-sintetica.ts"
+Cohesion: 0.11
+Nodes (39): ocupacion_afectada(), r29_exige_operador_activo_y_valida_el_viaje_completo_con_regreso(), Fecha, civil_desde_dias(), DESFASE_CDMX, dias_completos_cubre_del_inicio_al_fin_del_dia_local(), dias_desde_civil(), fecha_local_cdmx() (+31 more)
 
-### Community 100 - "transaccion_de_usuario"
+### Community 100 - "Rol"
+Cohesion: 0.11
+Nodes (11): dias_del_mes(), es_bisiesto(), r2_acepta_solo_dias_que_existen_en_aaaa_mm_dd(), r2_las_fechas_se_ordenan_por_dia(), Rol, Admin, ClienteEditor, ClienteLector (+3 more)
+
+### Community 101 - "db/despachos.rs"
 Cohesion: 0.22
-Nodes (8): sesion_actual(), SesionActual, acceso_por_clerk(), AccesoClerk, iniciar_lectura(), transaccion_de_detalle(), transaccion_de_usuario(), ZONA_HORARIA
-
-### Community 101 - "routes/despachos.rs"
-Cohesion: 0.09
-Nodes (21): listar_despachos(), PeticionDeDespachos, DatosMonitoreo, DetalleLeido, obtener_viaje(), DESDE_DESPACHOS, FilaDespacho, filtrar() (+13 more)
+Nodes (10): DESDE_DESPACHOS, filtrar(), FiltrosDeDespachos, pagina(), total(), fecha(), instante(), patron_que_contiene() (+2 more)
 
 ### Community 102 - "monitoreo_eventos.rs"
-Cohesion: 0.40
-Nodes (16): confirmar_escritura(), denegado(), encender(), nota(), operacion(), preparar(), r3_r4_r6_fase_y_rol_impiden_escritura_directa_incluso_sobre_viaje_propio(), r4_r5_r8_solo_columnas_de_monitoreo_y_sin_editar_ni_borrar_notas() (+8 more)
+Cohesion: 0.13
+Nodes (24): CLAVE_FASE, comprobar_escritura(), confirmar_escritura(), desconocida(), exigir_encendida(), TransaccionDeEscritura, TransaccionDeUsuario, Transaction<'_, Postgres> (+16 more)
 
 ### Community 104 - "routes/viajes.rs"
-Cohesion: 0.06
-Nodes (44): SesionClerk, de_hoy(), IncidenciasDeHoy, KpisDeHoy, PARAMETROS, ParametrosDeKpis, CLIENTES, DetalleDeViaje (+36 more)
+Cohesion: 0.05
+Nodes (51): SesionClerk, FilaDespacho, usuario_de_la_sesion(), Despacho, ListadoDeDespachos, listar(), PARAMETROS, ParametrosDeDespachos (+43 more)
 
-### Community 105 - "TransaccionDeUsuario"
-Cohesion: 0.11
-Nodes (30): nombres(), bloquear_asesor(), bloquear_conjunto(), bloquear_para_restaurar(), bloquear_para_solicitud(), bloquear_texto(), bloquear_viaje(), Bloqueo (+22 more)
+### Community 105 - "AppError"
+Cohesion: 0.05
+Nodes (52): fallo(), nombres(), bloquear_asesor(), bloquear_conjunto(), bloquear_para_restaurar(), bloquear_para_solicitud(), bloquear_texto(), bloquear_viaje() (+44 more)
 
 ### Community 106 - "components.json"
 Cohesion: 0.10
@@ -704,42 +709,42 @@ Cohesion: 0.13
 Nodes (17): buscarLima(), buscarValoresSueltos(), Contexto, ESCALA_DE_ESPACIADO, ESPACIADO, FIN, FIN_DE_CLASE, INICIO (+9 more)
 
 ### Community 108 - "openapi.rs"
-Cohesion: 0.06
-Nodes (25): comprobar_base(), ping(), ApiDoc, documento(), documento_en_json(), r26_si_falla_la_serializacion_no_sale_un_documento_de_error_como_exito(), SEGURIDAD, serializar() (+17 more)
+Cohesion: 0.09
+Nodes (19): comprobar_base(), ping(), DetalleDelError, ErrorDeLaApi, ErroresConSesion, Interno, NoDisponible, SinAcceso (+11 more)
 
 ### Community 109 - "salida-del-build.test.ts"
-Cohesion: 0.24
-Nodes (10): archivos(), bundlePrincipal(), cssDeLaSalida(), PROPIEDAD(), revisarInter(), revisarPresupuesto(), Trozo, trozos (+2 more)
+Cohesion: 0.07
+Nodes (19): contrato, destino, SRC, temporales, WEB, CLASE_SEMANTICA, SHADCN, SRC (+11 more)
 
-### Community 110 - "tokens.test.ts"
-Cohesion: 0.19
-Nodes (23): 7. importante · R2 · La prueba permite consultar PostgreSQL antes del 400, bloquesDeCss(), paresDeLaSpec(), celdas(), codigos(), leer(), pares(), stylesCss() (+15 more)
+### Community 110 - "contraste.test.ts"
+Cohesion: 0.08
+Nodes (46): Contraste (R26), COLORES, RADIOS, SOMBRAS, TAMANOS_DE_TEXTO, badgeVariants, BloqueCss, bloquesDeCss() (+38 more)
 
 ### Community 111 - "db/seguimiento.rs"
-Cohesion: 0.18
-Nodes (16): listar_seguimiento(), PeticionDeSeguimiento, SeguimientoLeido, despacho_id(), FilaIncidenciaDeSeguimiento, FilaSeguimiento, filtrar(), FiltrosDeSeguimiento (+8 more)
+Cohesion: 0.14
+Nodes (18): listar_seguimiento(), PeticionDeSeguimiento, SeguimientoLeido, DatosMonitoreo, DetalleLeido, obtener_viaje(), despacho_id(), FilaIncidenciaDeSeguimiento (+10 more)
 
-### Community 112 - "monitoreo_incidencias.rs"
-Cohesion: 0.23
-Nodes (14): ALTA, COLA, DETALLE, guardar(), preparar(), r17_importar_dos_veces_sin_materializar_ni_inventar_historial(), r18_alta_valida_fecha_autor_y_tramo_abierto_sin_duplicar(), r18_un_tramo_heredado_abierto_no_admite_altas_si_cerro_el_viaje() (+6 more)
+### Community 112 - "openapi.rs"
+Cohesion: 0.12
+Nodes (7): ApiDoc, documento(), documento_en_json(), r26_si_falla_la_serializacion_no_sale_un_documento_de_error_como_exito(), SEGURIDAD, serializar(), SesionDeClerk
 
-### Community 113 - "Tareas — [[mensajes-viaje]]"
+### Community 113 - "Tarjeta.tsx"
 Cohesion: 0.13
 Nodes (14): R10 — Componente `ConversacionViaje` en detalle del viaje y en Mis viajes, R11 — Diálogo «Avisar al operador por WhatsApp» en monitoreo con apertura de `wa.me`, R12 — Campana de mensajes en `_cliente` y en `_monitoreo`, R13 — Estados cargando, vacío, error, texto largo, 44×44 y Playwright + axe, R1 — Validación de sesión, segundo factor y `no-store` en rutas de mensajes, R2 — Lectura de conversación por viaje con aislamiento y RLS, R3 — Envío de mensaje por monitoreo o cliente (incluido `cliente_lector`) + evento en bitácora, R4 — Inmutabilidad de mensajes (sin edición ni borrado en API ni en PostgreSQL) (+6 more)
 
-### Community 114 - "produccion-pendiente.md"
-Cohesion: 0.06
-Nodes (31): Comprobaciones reales que siguen abiertas, Convivencia en modo de lectura, Entrega local con las cinco pantallas, Evidencia local inicial, Ensayo reproducible, Escritura de monitoreo en local, Evidencia de regresiones, Revisión visual (+23 more)
+### Community 114 - "columnas_maria"
+Cohesion: 0.05
+Nodes (37): Comprobaciones reales que siguen abiertas, Convivencia en modo de lectura, Entrega local con las cinco pantallas, Evidencia local inicial, Ensayo reproducible, Escritura de monitoreo en local, Evidencia de regresiones, Revisión visual (+29 more)
 
-### Community 115 - "importador_esquema.rs"
-Cohesion: 0.14
-Nodes (24): AvisoEsquema, TipoAviso, ColumnaAusente, ColumnaAusenteObligatoria, ColumnaDesconocida, ForaneaAjena, TablaAusente, TablaDesconocida (+16 more)
+### Community 115 - "accesos_cli.rs"
+Cohesion: 0.20
+Nodes (19): Acceso, accesos(), caso(), CASOS_R8, Decision, decisiones(), filas_de(), HASH_MARCADOR (+11 more)
 
 ### Community 116 - "Requisitos — [[pantalla-bitacora]]"
 Cohesion: 0.20
 Nodes (10): API `GET /api/v2/bitacora` y autorización, Aprobación, Decisiones (2026-12-16), Estados de pantalla, texto largo, rendimiento y verificación, Fuera de alcance, Navegación, encabezado y filtros en la web (`/_monitoreo/bitacora`), Requisitos funcionales, Requisitos — [[pantalla-bitacora]] (+2 more)
 
-### Community 117 - "specs.md"
+### Community 117 - "columnas_pg"
 Cohesion: 0.05
 Nodes (26): Despacho y Viajes, Entrega, Evidencia de navegador, Implementación y pruebas, Cambios, Hallazgos resueltos y notas para revisión, Implementación de sistema-de-diseno, Verificación de entrega (+18 more)
 
@@ -747,15 +752,15 @@ Nodes (26): Despacho y Viajes, Entrega, Evidencia de navegador, Implementación 
 Cohesion: 0.10
 Nodes (16): concurrency, cancel-in-progress, group, defaults, run, env, CARGO_AUDIT_VERSION, CARGO_DENY_VERSION (+8 more)
 
-### Community 119 - "review: migracion-convivencia-lectura"
-Cohesion: 0.17
-Nodes (12): C10 — Formato, C11 — Producto, diseño e interacción, C1 y C2 — Arnés y estado, C3 — Arquitectura, C4 y C5 — Pruebas y trazabilidad, C6 y C7 — Especificación y sustituciones, C8 — Seguridad, C9 — Stack y dependencias (+4 more)
+### Community 119 - "RevisarSolicitudes.tsx"
+Cohesion: 0.14
+Nodes (19): DestinoRevision, esPorAtender(), esRegistro(), ESTADOS, GrupoSolicitudes, legible(), PropsDeRevisarSolicitudes, RevisarSolicitudes() (+11 more)
 
 ### Community 121 - "4. Pantallas"
 Cohesion: 0.05
 Nodes (43): 1.1 Variables de `:root`, 1.2 Colores por función (todos los literales del CSS y de `mapa.js`), 1.3 Tipografía, 1.4 Radios, 1.5 Espaciado, 1.6 Sombras, 1.7 Movimiento, 1.8 Breakpoints (+35 more)
 
-### Community 122 - "Tareas — [[migracion-escritura-monitoreo]]"
+### Community 122 - "routes/seguimiento.rs"
 Cohesion: 0.05
 Nodes (44): R10 — Reales y operador de monitoreo, R11 — Estado por reales, R12 — Validación GPS, R13 — Transiciones del tramo, R14 — Estado agregado, R15 — Cambio del viaje, R16 — Reapertura, R17 — Incidencias importadas (+36 more)
 
@@ -767,7 +772,7 @@ Nodes (11): if, name, runs-on, timeout-minutes, if, name, runs-on, timeout-minut
 Cohesion: 0.36
 Nodes (7): check_env(), fail(), frontmatter_value(), ok(), require_human_approval(), init.sh script, warn()
 
-### Community 125 - "SinPermiso"
+### Community 125 - "despacho.tsx"
 Cohesion: 0.22
 Nodes (9): Desviaciones, Alternativas descartadas, Archivos afectados, Decisiones técnicas, Diseño — [[enlace-publico-seguimiento]], Fase: escritura nativa y por qué el corte no la bloquea, Huecos de API, Extractor `Usuario` y guardas (R6, R7, R11, R12) (+1 more)
 
@@ -775,7 +780,7 @@ Nodes (9): Desviaciones, Alternativas descartadas, Archivos afectados, Decisione
 Cohesion: 0.46
 Nodes (6): foraneas_sin_indice(), INDICES_DE_PRODUCCION, r24_las_4_de_0003_llevan_el_nombre_de_produccion(), r24_no_queda_el_indice_que_repite_a_uq_viaje_tramo(), r24_r25_el_intervalo_del_dia_usa_el_fin_de_viajes_vigentes(), r24_toda_clave_foranea_tiene_un_indice_que_empieza_por_su_columna()
 
-### Community 127 - "Tareas — [[sistema-de-diseno]]"
+### Community 127 - "env"
 Cohesion: 0.05
 Nodes (44): R10 — `Boton` cargando: conserva el foco y no repite la acción, R11 — `Boton` solo con ícono: nombre accesible obligatorio y 44 × 44, R12 — `EnlaceBoton`: enlace de TanStack Router con el aspecto de `Boton`, R13 — `Campo` sobre el `Field` de shadcn: cinco tipos, etiqueta y borde `borde-control`, R14 — Ayuda del `Campo` enlazada con `aria-describedby`, R15 — Error del `Campo` junto al control, con ícono y texto, R16 — `Campo` obligatorio con «(obligatorio)» y `required`, R17 — `Campo` de búsqueda con lupa en `input-group` (+36 more)
 
@@ -783,43 +788,43 @@ Nodes (44): R10 — `Boton` cargando: conserva el foco y no repite la acción, R
 Cohesion: 0.29
 Nodes (7): on, pull_request, push, schedule, workflow_dispatch, branches, cron
 
-### Community 129 - "Implementación de pantalla-inicio"
-Cohesion: 0.25
-Nodes (8): Archivos creados, Archivos modificados, Decisiones de diseño, Evidencia visual, Implementación de pantalla-inicio, Notas para el reviewer, Requisitos cubiertos, Verificación de la entrega
+### Community 129 - "casos/refrescar.rs"
+Cohesion: 0.18
+Nodes (7): ciclo(), Falso, Pasos, r16_r17_reintenta_solo_el_2_y_sincroniza_solo_despues_de_un_exito(), Refresco, SesionDeCiclo, ResultadoCiclo
 
-### Community 131 - "useFase"
+### Community 131 - "RolEfectivo"
 Cohesion: 0.06
-Nodes (36): Coherencia de las decisiones del 2026-12-16, Decisiones (2026-12-16), Decisiones técnicas tomadas en `design.md` (para la aprobación delegada), Dependencias con otras features (dueños de `progress/orden-api.md`), Huecos de API, Preguntas para el humano (decididas el 2026-12-16 con la recomendación; ver «Decisiones (2026-12-16)»), Resumen de spec — `migracion-portal-cliente`, Revisión (cruzada API) (+28 more)
+Nodes (37): Coherencia de las decisiones del 2026-12-16, Decisiones (2026-12-16), Decisiones técnicas tomadas en `design.md` (para la aprobación delegada), Dependencias con otras features (dueños de `progress/orden-api.md`), Huecos de API, Preguntas para el humano (decididas el 2026-12-16 con la recomendación; ver «Decisiones (2026-12-16)»), Resumen de spec — `migracion-portal-cliente`, Revisión (cruzada API) (+29 more)
 
-### Community 132 - "Tareas — [[migracion-importar-informes]]"
+### Community 132 - "scripts"
 Cohesion: 0.05
 Nodes (41): R10 — Correspondencias y fecha, R11 — Normalización por fila, R12 — Reglas del portal, R13 — Duplicados y papelera, R14 — Vista previa y diagnósticos, R15 — Confirmación concurrente, R16 — Alta atómica de programación, R17 — KPI de periodo (+33 more)
 
-### Community 133 - "servidor"
+### Community 133 - "EstadoDeViaje"
 Cohesion: 0.06
 Nodes (38): external, CLERK_AUTHORIZED_PARTIES, CLERK_ISSUER, CLERK_SECRET_KEY, DATABASE_URL, LEGACY_DATABASE_URL, RUST_LOG, SENTRY_DSN (+30 more)
 
-### Community 139 - "convivencia_fase.rs"
-Cohesion: 0.62
-Nodes (5): codigo(), r11_fila_unica_apagada_y_cambio_auditado_solo_por_el_dueno(), r11_r12_el_corte_espera_al_commit_o_rollback_y_el_escritor_relee(), r12_la_tarea_en_cola_lee_la_fase_confirmada_despues_de_la_espera(), r20_r25_solo_la_marca_del_ultimo_exito_por_inicio()
+### Community 139 - "escenario"
+Cohesion: 0.34
+Nodes (17): escenario(), comprobar_paginas(), ids(), preparar(), r11_facetas_limitadas_a_las_primeras_dos_mil_unidades_en_orden(), r11_resumen_de_todas_las_paginas_y_facetas_sin_el_filtro_unidad(), r12_despacho_por_dia_local_o_inicio_aun_en_papelera_y_sin_firma(), r12_tramo_completo_catalogo_unicode_e_incidencias_por_fecha_e_id() (+9 more)
 
-### Community 140 - "Tareas — [[migracion-corte]]"
+### Community 140 - "TipoAviso"
 Cohesion: 0.05
 Nodes (37): R10 — Ensayo completo, R11 — Señales de freno, R12 — Restauración previa, R13 — Ejecución única y reanudación, R14 — Drenaje, R15 — Cierre efectivo de los dos PHP, R16 — Punto de retorno, R17 — Última corrida (+29 more)
 
-### Community 141 - "Tareas — [[migracion-auth-roles]]"
+### Community 141 - "api-sintetica.ts"
 Cohesion: 0.06
 Nodes (36): R10 — `tracker-api accesos asignar` guarda la decisión con el rol legacy del momento, R11 — Monitoreo sin segundo factor en `fva`: 403 `doble_factor_requerido`, R12 — Guardas de monitoreo, administración y cliente: 403 `sin_permiso`, R13 — Paridad de `GET /api/v2/auth/yo` con los usuarios del escenario, R14 — Roles `tracker_app` y `tracker_importador` con solo los permisos de la lista, R15 — Transacción de usuario: `SET LOCAL ROLE tracker_app` y `tracker.usuario_id`, que no sobreviven a la transacción, R16 — RLS en las 26 tablas, y ninguna tabla con cliente o con permisos de `tracker_app` fuera de la lista, R17 — Una consulta sin filtro no devuelve filas de otro cliente (+28 more)
 
-### Community 142 - "review: migracion-esquema-produccion"
+### Community 142 - "Rol"
 Cohesion: 0.06
 Nodes (33): `bdff21c` no cambia comportamiento sin prueba, Checklist C10 — Formato del código, Checklist C11 — Producto y diseño propios, Checklist C2 — Estado coherente, Checklist C3 — Arquitectura, Checklist C4 — TDD, Checklist C5 — Trazabilidad, Checklist C6 — Spec aprobada (+25 more)
 
-### Community 143 - "routes/unidades.rs"
-Cohesion: 0.18
-Nodes (8): listar_unidades(), activas_del_cliente(), FilaUnidad, ListadoDeUnidades, listar(), PARAMETROS, ParametrosDeUnidades, Unidad
+### Community 143 - "Inventario"
+Cohesion: 0.19
+Nodes (19): FilaArchivo, FilaIndice, FilaIntegracion, FilaLiteral, Inventario, roles(), tiene_marca(), escrituras() (+11 more)
 
-### Community 144 - "Requisitos funcionales"
+### Community 144 - "convivencia_web.rs"
 Cohesion: 0.20
 Nodes (10): API, Aprobación, Calidad y CI, Entorno de desarrollo, Entregables sin requisito EARS (los revisa el reviewer), Esquema en PostgreSQL, Fuera de alcance, Requisitos funcionales (+2 more)
 
@@ -831,41 +836,41 @@ Nodes (33): E1 — Aislamiento por encima de la equivalencia con el PHP (enmiend
 Cohesion: 0.11
 Nodes (17): 0. Multi-IA, 1. Antes de empezar (obligatorio), 2. Mapa del repositorio, 3. Estados de una feature (ciclo SDD), 4. Reglas duras (no negociables), 5. Arquitectura del proyecto, 6. Cómo elegir una tarea, 7. Cierre de sesión (lifecycle) (+9 more)
 
-### Community 147 - "api-sintetica.ts"
-Cohesion: 0.11
-Nodes (28): @axe-core/playwright, @playwright/test, cumpleFiltros(), Escenario, hoyEnCdmx(), INCIDENCIAS_HOY, instalarApiSintetica(), instante() (+20 more)
+### Community 147 - "viajesDeOperacion"
+Cohesion: 0.10
+Nodes (30): @axe-core/playwright, @playwright/test, cumpleFiltros(), Escenario, hoyEnCdmx(), INCIDENCIAS_HOY, instalarApiSintetica(), instante() (+22 more)
 
-### Community 148 - "maps/README.md"
+### Community 148 - "Avatar.tsx"
 Cohesion: 0.07
 Nodes (23): Casos de uso por rol, Cómo leerlo, Convivencia en solo lectura, Estados del viaje, del tramo y de la solicitud de edición, Papelera (aparte del estado), Solicitud de edición de tramo, Tramo, Viaje (+15 more)
 
 ### Community 149 - "Tareas — [[migracion-convivencia-lectura]]"
 Cohesion: 0.06
-Nodes (32): Avance local del 16 de diciembre, R10 — La web pasa el nonce a Clerk y a Base UI, sin violaciones de CSP (Playwright), R11 — Capacidad de escritura nativa apagada, `tracker_cambiar_fase` y bloqueo de fase, R12 — Guarda común 503 `solo_lectura` con mensaje neutro y relectura en la transacción, R13 — Comandos heredados con bloqueo de fase: códigos 1, 4 y 5, R14 — `tracker-api refrescar`: argumentos, entorno y TLS, R15 — Arranque del refresco: migraciones y cuenta de MariaDB de solo `SELECT`, R16 — Ciclo: incremental, completo ante 2, Clerk y limpieza (+24 more)
+Nodes (31): Avance local del 16 de diciembre, R10 — La web pasa el nonce a Clerk y a Base UI, sin violaciones de CSP (Playwright), R11 — Capacidad de escritura nativa apagada, `tracker_cambiar_fase` y bloqueo de fase, R12 — Guarda común 503 `solo_lectura` con mensaje neutro y relectura en la transacción, R13 — Comandos heredados con bloqueo de fase: códigos 1, 4 y 5, R14 — `tracker-api refrescar`: argumentos, entorno y TLS, R15 — Arranque del refresco: migraciones y cuenta de MariaDB de solo `SELECT`, R16 — Ciclo: incremental, completo ante 2, Clerk y limpieza (+23 more)
 
 ### Community 150 - "Seguridad — tracker"
 Cohesion: 0.20
 Nodes (10): Configuración de Clerk, Controles en el CI, Controles mínimos, Dependencias de legacy/, Exposición, Fallas encontradas en el PHP de producción (2026-12-14), Fuera de este repo, Perfiles locales de prueba (+2 more)
 
 ### Community 151 - "convivencia_estado.rs"
-Cohesion: 0.13
-Nodes (16): ADMIN, EDITOR_BAJIO, LECTOR_BAJIO, r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconocida(), r3_salud_solo_acepta_200_local_en_tres_segundos(), salud(), con_la_llave(), cuantos_con() (+8 more)
+Cohesion: 0.19
+Nodes (11): LECTOR_BAJIO, con_la_llave(), cuantos_con(), r5_r12_r13_r17_e3_los_roles_cliente_no_reciben_campos_internos(), r7_e3_el_filtro_monitorista_es_403_para_los_roles_cliente(), contrato_cli(), r26_cli_sin_entorno_y_http_con_sesion_entregan_el_mismo_documento(), r26_e3_campos_de_incidencia_omitidos_para_clientes_y_nulos_para_monitoreo() (+3 more)
 
-### Community 152 - "explore: dump-bitacora-dev"
+### Community 152 - "Modo"
 Cohesion: 0.07
 Nodes (29): A. Las que bloquean al importador (R5, código 2), B. Hoy no bloquean, pero PostgreSQL es más estrecho que el origen (riesgo de R12), C. NULL en el origen y `NOT NULL` en PostgreSQL (riesgo de R12, `nulo_en_columna_obligatoria`): hoy hay 0 NULL, Calidad de datos (conteos), Comprobaciones posteriores en PostgreSQL (conteos), Conclusiones para la feature de alineación del esquema, Corrida 1: `importar completo` contra el volcado tal cual (PostgreSQL con `0001` y `0002`), Corrida 2: con lo de A resuelto (exclusiones y columnas) (+21 more)
 
-### Community 153 - "review: migracion-importador"
+### Community 153 - "localizaciones-stub.ts"
 Cohesion: 0.07
 Nodes (27): Bloqueante 1 — R18 y R3: identidades tras una corrida que no se confirma, Bloqueante 2 — R13 en modo incremental, Bloqueantes (el implementer las corrige; después, nueva revisión), C4 — Las correcciones se hicieron con la prueba primero, Checklist C10 — Formato del código, Checklist C11 — Producto y diseño propios, Checklist C2 — Estado coherente, Checklist C3 — Arquitectura (+19 more)
 
-### Community 154 - "Decisiones técnicas"
+### Community 154 - "EstadoDeTramo"
 Cohesion: 0.11
 Nodes (18): Alternativas descartadas, Archivos afectados, Cambios a specs y documentos aprobados, Decisiones técnicas, Diseño — [[migracion-auth-roles]], Importación y sincronización con Clerk (R19–R25), Lo que dice Clerk (consultado el 2026-12-14), Modelo de datos (migración `db/migrations/0004_auth_roles.sql`) (+10 more)
 
 ### Community 155 - "review: migracion-auth-roles"
 Cohesion: 0.07
-Nodes (27): Checklist C10 — Formato del código, Checklist C11 — Producto y diseño propios, Checklist C2 — Estado coherente, Checklist C3 — Arquitectura, Checklist C4 — TDD, Checklist C5 — Trazabilidad, Checklist C6 — Spec aprobada, Checklist C7 — Sin código huérfano (+19 more)
+Nodes (26): Checklist C10 — Formato del código, Checklist C11 — Producto y diseño propios, Checklist C2 — Estado coherente, Checklist C3 — Arquitectura, Checklist C4 — TDD, Checklist C5 — Trazabilidad, Checklist C6 — Spec aprobada, Checklist C7 — Sin código huérfano (+18 more)
 
 ### Community 156 - "Tareas — [[migracion-importador]]"
 Cohesion: 0.07
@@ -875,13 +880,13 @@ Nodes (27): Entregables (sin R-id, los revisa el reviewer), R10 — Mismas clave
 Cohesion: 0.07
 Nodes (27): R10 — GET /api/v2/alertas: filtro activa por omisión, paginado, R11 — GET /api/v2/alertas/resumen?viajes=: activas y en_riesgo por viaje, R12 — Aprobar con Idempotency-Key: revalida, ejecuta escritura reusada + evento, sin duplicar, R13 — Editar parámetros por tipo con If-Match: valida, sigue pendiente, evento, R14 — Descartar con motivo opcional e If-Match: cierra alerta y registra evento, R15 — Doble aprobación: una sola ejecuta, la otra 409 sin duplicar, R16 — En riesgo: alerta activa sin retraso; Con retraso gana, R17 — GET /api/v2/eventos: SSE con Bearer, sin URL, tipos y latido, sin reenvío (+19 more)
 
-### Community 158 - "limites-shadcn.test.ts"
-Cohesion: 0.22
-Nodes (4): CLASE_SEMANTICA, SHADCN, SRC, UI
+### Community 158 - "entorno_dev.rs"
+Cohesion: 0.20
+Nodes (10): imagenes_mariadb(), r15_legacy_db_corre_la_version_de_produccion(), r15_ningun_compose_ni_workflow_usa_otra_imagen_de_mariadb(), r15_separa_imagenes_de_servicios_volumenes_y_urls(), r8_compose_reporta_sanas_db_y_legacy_db(), r8_las_bases_solo_se_publican_en_127_0_0_1(), r8_mariadb_es_12_3_4_con_el_esquema_y_el_seed_de_bitacora(), r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations() (+2 more)
 
 ### Community 159 - "Decisiones técnicas"
 Cohesion: 0.07
-Nodes (27): 10. Alertas y Sentry (R17, R21), 11. Roles de PostgreSQL e identidad fuera de sesión (R25), 13. Pruebas sin producción (R26, R27), 14. Imagen en el CI (R29), 15. Volver atrás (R28) y pausar el refresco, 16. Seguridad: entradas, controles y riesgos (para `docs/security.md`), 1. Un subdominio propio, sin proxy por ruta (R4, R28; decisión 1), 2. La imagen (R1, R2, R3) (+19 more)
+Nodes (28): 10. Alertas y Sentry (R17, R21), 11. Roles de PostgreSQL e identidad fuera de sesión (R25), 12. La interfaz (R22–R24), 13. Pruebas sin producción (R26, R27), 14. Imagen en el CI (R29), 15. Volver atrás (R28) y pausar el refresco, 16. Seguridad: entradas, controles y riesgos (para `docs/security.md`), 1. Un subdominio propio, sin proxy por ruta (R4, R28; decisión 1) (+20 more)
 
 ### Community 160 - "Tareas — [[migracion-inventario-legacy]]"
 Cohesion: 0.08
@@ -896,14 +901,14 @@ Cohesion: 0.08
 Nodes (25): R10 — Alta combinada, R11 — Reemplazo de asignaciones, R12 — Baja y reactivación de usuario, R13 — Baja y reactivación de cliente, R14 — Protección del último admin, R15 — Validación y respuestas seguras, R16 — Auditoría transaccional, R17 — Capacidad de escritura (+17 more)
 
 ### Community 163 - "AlertaCiclo"
-Cohesion: 0.07
-Nodes (28): ciclo(), Falso, Pasos, r16_r17_reintenta_solo_el_2_y_sincroniza_solo_despues_de_un_exito(), Refresco, SesionDeCiclo, aumentos(), comprobar_permisos() (+20 more)
+Cohesion: 0.11
+Nodes (17): AlertaCiclo, Clerk, Completo, ConexionMaria, Corte, Importador, Migraciones, Omitidas (+9 more)
 
 ### Community 164 - "Trazabilidad — [[migracion-lectura-viajes]]"
-Cohesion: 0.11
-Nodes (39): transaccion_de_lectura(), escenario(), AHORA, ids_de(), ids_mezclados(), ids_por_rls(), lector(), ORIGEN_DESTINO_CON_DOS_DUENOS (+31 more)
+Cohesion: 0.24
+Nodes (21): AHORA, ids_de(), ids_mezclados(), ids_por_rls(), lector(), ORIGEN_DESTINO_CON_DOS_DUENOS, ORIGEN_DESTINO_POR_UNIDAD_AJENA, r17_e2_seguimiento_no_entrega_el_id_de_un_despacho_invisible_o_de_otro_cliente() (+13 more)
 
-### Community 166 - "tabs.tsx"
+### Community 166 - "accesos_cli.rs"
 Cohesion: 0.18
 Nodes (14): Alternativas descartadas, Archivos afectados, Cómo queda la pantalla sin los botones futuros (R14), Decisiones técnicas, Diseño — [[pantalla-detalle-viaje]], Huecos de API (todo lo que la pantalla necesita y la API de lectura no da), OpcionDeSegmentado, PropsDeSegmentado (+6 more)
 
@@ -911,7 +916,7 @@ Nodes (14): Alternativas descartadas, Archivos afectados, Cómo queda la pantall
 Cohesion: 0.25
 Nodes (19): assert_ordenes(), CAMPOS_DEL_VIAJE, con_retraso(), conjunto_de(), ids(), ids_de(), llaves(), ordenadas() (+11 more)
 
-### Community 168 - "grabar"
+### Community 168 - "explore: migracion-escritura-monitoreo (13)"
 Cohesion: 0.12
 Nodes (21): 1. Mapa de escrituras (26 entradas de `docs/api-legacy.md` y requisitos de la 13), 2. Paridad de escrituras (`scripts/grabar-fixtures.mjs` y `compose.fixtures.yml`), 3. Datos del escenario (`api/tests/fixtures/paridad/escenario.sql`), 4. Riesgos y propuestas para el implementer, Endpoints PHP asignados a la 13, explore: migracion-escritura-monitoreo (13), Requisitos de la 13 sin endpoint PHP equivalente (nuevos en v2), 2. Paridad de escrituras: qué falta para grabar (+13 more)
 
@@ -928,8 +933,8 @@ Cohesion: 0.09
 Nodes (22): R10 — `CronogramaOperadores` con título y enlace configurables, tres viajes en 06:00–18:00, «ahora» y etiquetas en texto, R11 — Sin mapa «Red en vivo» hasta `mapa-en-vivo`, R12 — `Vacio` (sobre `empty`): «No hay viajes programados para hoy…» con «Abrir despacho», R13 — `Esqueleto` (sobre `skeleton`): reserva sin saltos ni texto inventado, R14 — Error junto a donde ocurrió con «Reintentar» que repite la consulta, R15 — Sesión vencida o sin permiso: aviso con camino de vuelta, R16 — Texto largo se parte, no se trunca ni desborda, R17 — Sin GPS: último reporte con antigüedad en `neutro`, nunca hueco (+14 more)
 
 ### Community 172 - "convivencia_escritura.rs"
-Cohesion: 0.23
-Nodes (11): EscrituraDeNotificaciones, capturar_trazas(), escribir(), marcar(), MARCAS, NEUTRO, pedir(), preparar() (+3 more)
+Cohesion: 0.26
+Nodes (10): EscrituraDeNotificaciones, escribir(), marcar(), MARCAS, NEUTRO, pedir(), preparar(), r12_sesion_rol_fase_json_y_relectura_antes_de_escribir() (+2 more)
 
 ### Community 173 - "tests/config.rs"
 Cohesion: 0.27
@@ -947,13 +952,13 @@ Nodes (20): R10 — Interino sin mapa (Cita + `Vacio`); mapa y ETA con la 20, R1
 Cohesion: 0.13
 Nodes (14): C10 — Formato, C11 — Producto y revisión visual, C1 — Arnés, C2 — Estado, C3 — Arquitectura, C4 — Pruebas por requisito, C5 — Trazabilidad, C6 — Spec aprobada (+6 more)
 
-### Community 177 - "Requisitos — [[pantalla-despacho]]"
+### Community 177 - "Tabla"
 Cohesion: 0.20
 Nodes (10): Acceso, navegación y encabezados, Aprobación, Cola de viajes y vista Despacho (`/despacho`), Decisiones (2026-12-16), Estados de pantalla, texto largo y responsive, Fuera de alcance, Listado paginado de viajes (`/viajes`), Requisitos funcionales (+2 more)
 
 ### Community 178 - "Contrato HTTP y pruebas"
 Cohesion: 0.11
-Nodes (17): 10. menor · R3 · Falta cubrir el pool cerrado, 11. menor · R4 · Las aserciones de null aceptan claves ausentes, 12. importante · R6 y R10 · Falta probar la regla compartida en KPI y la bandera de incidencias, 13. menor · C4 y C5 · El historial no demuestra el rojo previo de R6, R7 y R10, 1. bloquea · R21, R18–R20 · Un despacho puede dar acceso a un origen y destino de otro cliente, 2. bloquea · R17, R19–R21 · Seguimiento conserva el id de un despacho invisible, 3. importante · R19–R20 en curso · Cuatro consultas secundarias solo reciben ids, 4. importante · R5, R16, R18–R20 en curso · La unidad se une solo por id (+9 more)
+Nodes (18): 10. menor · R3 · Falta cubrir el pool cerrado, 11. menor · R4 · Las aserciones de null aceptan claves ausentes, 12. importante · R6 y R10 · Falta probar la regla compartida en KPI y la bandera de incidencias, 13. menor · C4 y C5 · El historial no demuestra el rojo previo de R6, R7 y R10, 1. bloquea · R21, R18–R20 · Un despacho puede dar acceso a un origen y destino de otro cliente, 2. bloquea · R17, R19–R21 · Seguimiento conserva el id de un despacho invisible, 3. importante · R19–R20 en curso · Cuatro consultas secundarias solo reciben ids, 4. importante · R5, R16, R18–R20 en curso · La unidad se une solo por id (+10 more)
 
 ### Community 179 - "Decisiones técnicas"
 Cohesion: 0.11
@@ -968,8 +973,8 @@ Cohesion: 0.11
 Nodes (18): R10 — Mapeo de estado de viaje y tramo a ChipEstado con ícono y texto, R11 — Aviso de solo lectura para incidencias del tramo, R12 — Estado cargando con Esqueleto sin saltos de layout, R13 — Estados vacíos (sin viajes y sin coincidencias de filtro), R14 — Estado de error con Aviso y botón Reintentar, R15 — Ajuste de textos largos sin truncar y scroll interno en tabla, R16 — Diseño responsive en celular (carrusel, 44×44, prefers-reduced-motion), R17 — Verificación estructural Playwright + axe y capturas para C11 (+10 more)
 
 ### Community 182 - "Decisiones técnicas"
-Cohesion: 0.11
-Nodes (19): Alternativas descartadas, Archivos afectados, Coordinación con `migracion-lectura-viajes`, Cómo se prueba, Decisiones técnicas, Dependencias nuevas de `web/`, Diseño — [[sistema-de-diseno]], Inter (R5, R6) (+11 more)
+Cohesion: 0.09
+Nodes (22): Alternativas descartadas, Archivos afectados, Clerk: apariencia (R29), Coordinación con `migracion-lectura-viajes`, Cómo se prueba, Decisiones técnicas, Dependencias nuevas de `web/`, Diseño — [[sistema-de-diseno]] (+14 more)
 
 ### Community 183 - "Despliegue — app nueva en convivencia de solo lectura"
 Cohesion: 0.11
@@ -988,8 +993,8 @@ Cohesion: 0.11
 Nodes (18): Alternativas descartadas, Archivos afectados, Cambios a specs aprobadas, Decisiones técnicas, Diseño — [[migracion-esquema-produccion]], Excepciones de R5 aceptadas, Exclusiones (R9), Fechas implausibles (R12) (+10 more)
 
 ### Community 187 - "Tareas — [[migracion-notificaciones]]"
-Cohesion: 0.11
-Nodes (17): R10 — Autorización por rol (monitoreo 200, cliente 403 `sin_permiso`, sin sesión 401, sin 2FA 403), R11 — Permisos y políticas RLS de escritura en `notificacion_lecturas`, R12 — Paridad con las fotografías PHP de `planificaciones.php`, R13 — Campana con badge en la barra superior de monitoreo (oculta para clientes), R14 — Panel desplegable de planificaciones y sus estados (incluyendo solo lectura), R15 — Navegación a `/despacho` con filtros al hacer clic en una notificación, R16 — Refresco periódico (30 s), toast discreto y avisos de escritorio opcionales, R1 — Detección periódica de viajes nuevos en lotes por cliente, creador y día (+9 more)
+Cohesion: 0.08
+Nodes (24): 1. Puntos de enganche en el código actual (`main` y rama de la 5), 2. Roles de PostgreSQL y pruebas afectadas, 3. Despliegue: qué existe vs. qué se prueba en local, 4. Choques con la feature 5 (`feat/migracion-lectura-viajes`), 5. Riesgos y propuestas para el implementer, explore: migracion-convivencia-lectura (11), R10 — Autorización por rol (monitoreo 200, cliente 403 `sin_permiso`, sin sesión 401, sin 2FA 403), R11 — Permisos y políticas RLS de escritura en `notificacion_lecturas` (+16 more)
 
 ### Community 188 - "Dirección visual — tracker"
 Cohesion: 0.12
@@ -1028,8 +1033,8 @@ Cohesion: 0.12
 Nodes (15): 0001_base.sql, 0002_importador.sql, 0003_esquema_produccion.sql, 0004_auth_roles.sql, 0005_lectura_viajes.sql, 0006_convivencia.sql, Comparación sin mayúsculas ni acentos (R7), db/migrations — esquema de PostgreSQL (+7 more)
 
 ### Community 197 - "Revisión de migracion-lectura-viajes"
-Cohesion: 0.08
-Nodes (20): Archivos creados, Archivos modificados y expectativas anteriores, Comprobación de R5–R10 tras el relevo, Implementación de migracion-lectura-viajes, Notas para la revisión, Requisitos cubiertos, Verificación de la entrega, C10 — Formato (+12 more)
+Cohesion: 0.14
+Nodes (13): C10 — Formato, C11 — Producto, C1 — Arnés, C2 — Estado, C3 — Arquitectura, C4 — Pruebas, C5 — Trazabilidad, C6 — Aprobación (+5 more)
 
 ### Community 198 - "De negocio (se aceptan en bloque con la recomendación salvo que digas otra cosa)"
 Cohesion: 0.12
@@ -1051,9 +1056,9 @@ Nodes (16): Alternativas descartadas, Archivos afectados, Catálogo (R5, R6, R7,
 Cohesion: 0.12
 Nodes (16): Agregar un tramo, Aprobación, Catálogos del cliente, Corregir la programación el día de captura, Decisiones (2026-12-16), Entregables sin requisito EARS (los revisa el reviewer), Fuera de alcance, Lecturas para planificar: empalmes y rutas frecuentes (+8 more)
 
-### Community 203 - "estados.rs"
-Cohesion: 0.10
-Nodes (29): agregado(), cambiar_tramo(), cambiar_viaje(), EstadoTramo, Cancelado, Completado, EnCurso, Pendiente (+21 more)
+### Community 203 - "Requisitos funcionales"
+Cohesion: 0.08
+Nodes (47): aplicar(), campos(), capturar(), estado(), evento_tramo(), GPS, gps(), guardar_estados() (+39 more)
 
 ### Community 204 - "Tareas — [[migracion-preparacion]]"
 Cohesion: 0.12
@@ -1064,8 +1069,8 @@ Cohesion: 0.13
 Nodes (15): Avatar (`Avatar`) — base `avatar`, Aviso (`Aviso`) — base `alert`, Base (los construye `sistema-de-diseno`), Botón (`Boton`, `EnlaceBoton`) — base `button`, `spinner`, Campo (`Campo`) — base `field`, `input`, `native-select`, `input-group` — capturas `14-cliente-planificar`, `09-registrar-incidencia`, Chip de estado (`ChipEstado`) — base `badge` — capturas `06-viajes`, `02-despacho`, Compuestos del dominio (llegan con su pantalla), Cómo se construye (+7 more)
 
 ### Community 207 - "review: pantalla-inicio"
-Cohesion: 0.13
-Nodes (14): C10 — Formato, C11 — Producto e interfaz, C1 — Arnés, C2 — Estado, C3 — Arquitectura, C4 — Pruebas por requisito, C5 — Trazabilidad, C6 — Especificación (+6 more)
+Cohesion: 0.08
+Nodes (22): Archivos creados, Archivos modificados, Decisiones de diseño, Evidencia visual, Implementación de pantalla-inicio, Notas para el reviewer, Requisitos cubiertos, Verificación de la entrega (+14 more)
 
 ### Community 208 - "review: sistema-de-diseno"
 Cohesion: 0.13
@@ -1075,7 +1080,7 @@ Nodes (14): C10 — Formato, C11 — Producto, apariencia y accesibilidad, C1 �
 Cohesion: 0.13
 Nodes (14): R10 — `FichaUnidad` flotante/fija con cierre por Esc y enlace a viaje/compartir, R11 — Pantalla `/seguimiento` con modos Mapa · Mixta · Lista y lista equivalente, R12 — Activación de mapas y ETA en Inicio, Despacho, Detalle, Mis viajes y `/s/$token`, R13 — Estados cargando, vacío, error, 44×44 y Playwright + axe (1440 y 390 px), R1 — Migración PostGIS (`ubicaciones`, `posiciones_gps`, índices GIST y RLS), R2 — Adaptador `ProveedorGps`, validación de rangos e ingesta idempotente, R3 — Tarea de retención y purga de `posiciones_gps`, R4 — Cálculo de `km_restantes`, `avance_pct`, `velocidad`, `detenido` y `eta` (+6 more)
 
-### Community 210 - "casos/solicitudes.rs"
+### Community 210 - "Tareas — [[mensajes-viaje]]"
 Cohesion: 0.15
 Nodes (25): Accion, Aplicar, Crear, Revisar, BandejaSolicitudes, CAMPOS, comprobar_cuerpo(), disponibilidad() (+17 more)
 
@@ -1115,9 +1120,9 @@ Nodes (28): Alcance de solo lectura (lo que esta pantalla NO trae), Aprobación,
 Cohesion: 0.31
 Nodes (10): ARRANQUE, comprobar_permisos(), comprobar_rutas(), conectar_como_api(), PRIVADAS, probar_arranque(), r25_r11_dos_aplicaciones_router_real_y_permisos_con_y_sin_sesion(), r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos() (+2 more)
 
-### Community 220 - "JwksLocal"
-Cohesion: 0.21
-Nodes (7): JwksLocal, RespuestaJwks, Estado, Llaves, Redirige, Tarda, Texto
+### Community 220 - "SalidaFase"
+Cohesion: 0.18
+Nodes (7): Llave, RespuestaJwks, Estado, Llaves, Redirige, Tarda, Texto
 
 ### Community 221 - "Conventions — tracker"
 Cohesion: 0.15
@@ -1139,7 +1144,7 @@ Nodes (12): Commits de la corrección, Commits (`main..HEAD`, del más viejo al 
 Cohesion: 0.14
 Nodes (13): Archivos creados, Archivos modificados, Commits (más antiguo primero), Correcciones tras la revisión 1, Decisiones de diseño, Dependencias añadidas y por qué, Desviaciones de la spec o del diseño, Implementación — migracion-preparacion (+5 more)
 
-### Community 226 - "casos/incidencias.rs"
+### Community 226 - "review: migracion-convivencia-lectura"
 Cohesion: 0.16
 Nodes (19): alta(), Cambio, campos(), guardar(), listar(), numero(), opcional(), alta() (+11 more)
 
@@ -1155,15 +1160,15 @@ Nodes (13): 1. Una sola fase, una sola autoridad de escritura (R1–R5, R34), 2.
 Cohesion: 0.15
 Nodes (13): Acceso y marco, Aprobación, Decisiones (2026-12-16), Estados de la pantalla, Fila de KPIs (solo datos de `GET /api/v2/kpis/hoy`), Fuera de alcance, Panel operativo provisional y cronograma (sin motor ni mapa), Precisión aprobada el 2026-12-16 tras integrar la lectura de viajes (+5 more)
 
-### Community 230 - "envio.rs"
-Cohesion: 0.11
+### Community 230 - "Requisitos funcionales"
+Cohesion: 0.10
 Nodes (6): cabeceras(), Campo, Lector, leer_json(), r5_cuerpo_rechaza_repetidos_a_cualquier_nivel_y_no_expone_el_valor(), r7_exige_un_uuid_y_una_sola_version_fuerte()
 
 ### Community 231 - "con-clerk.tsx"
-Cohesion: 0.11
-Nodes (29): Carga aparte de Clerk (R30, R31), bloquearEscritura(), ProveedorDeApi(), Aplicacion(), cargarClerk(), LIMITE_DE_CARGA_DE_CLERK, ModuloClerk, PropsDeAplicacion (+21 more)
+Cohesion: 0.12
+Nodes (26): Carga aparte de Clerk (R30, R31), bloquearEscritura(), ProveedorDeApi(), Aplicacion(), cargarClerk(), ModuloClerk, PropsDeAplicacion, Router (+18 more)
 
-### Community 232 - "misViajes.test.tsx"
+### Community 232 - "Revisión 2"
 Cohesion: 0.17
 Nodes (5): tabla(), peticionesPortal(), primero, segundo, sinDetalle()
 
@@ -1215,13 +1220,13 @@ Nodes (6): Correcciones de la revisión cruzada aplicadas (mensaje del leader), 
 Cohesion: 0.18
 Nodes (11): Aprobación, Decisiones del 2026-12-16, Fuera de alcance, Informes guardados y archivos de salida, KPI del periodo e informe ejecutivo, Pantallas y estados, Paridad y contrato, Programación desde Excel (+3 more)
 
-### Community 245 - "casos/monitoreo.rs"
-Cohesion: 0.20
-Nodes (21): aplicar(), campos(), capturar(), estado(), evento_tramo(), GPS, gps(), guardar_estados() (+13 more)
+### Community 245 - "SalidaFase"
+Cohesion: 0.21
+Nodes (7): GuardaComando, SalidaFase, Cambio, Conexion, Corte, Desconocida, tomar_para_comando()
 
-### Community 246 - "despacho.test.tsx"
-Cohesion: 0.07
-Nodes (21): 1. Puntos de enganche en el código actual (`main` y rama de la 5), 2. Roles de PostgreSQL y pruebas afectadas, 3. Despliegue: qué existe vs. qué se prueba en local, 4. Choques con la feature 5 (`feat/migracion-lectura-viajes`), 5. Riesgos y propuestas para el implementer, explore: migracion-convivencia-lectura (11), 1. Mecanismo de fase: convivencia (`solo_lectura`) vs. corte (R9), 2. Detección fuera del `GET`: tarea periódica en Tokio (R1, R2, R3) (+13 more)
+### Community 246 - "Decisiones técnicas"
+Cohesion: 0.18
+Nodes (11): 1. Mecanismo de fase: convivencia (`solo_lectura`) vs. corte (R9), 2. Detección fuera del `GET`: tarea periódica en Tokio (R1, R2, R3), 3. Reglas puras en `domain/notificaciones.rs` (R1, R4, R8), 4. Rutas HTTP y contrato JSON en `/api/v2` (R4–R10, R12), 5. Migración SQL para RLS de `notificacion_lecturas` (R11), 6. Zona horaria `America/Mexico_City` en Rust, 7. Interfaz web en `MarcoDeUsuario` (R13–R16), Alternativas descartadas (+3 more)
 
 ### Community 247 - "environment"
 Cohesion: 0.20
@@ -1263,15 +1268,19 @@ Nodes (10): Aprobación, Aviso al operador por WhatsApp (`wa.me`), Campana de av
 Cohesion: 0.20
 Nodes (9): R1 — Verificación de precondiciones (`migracion-corte`, estabilidad y `api-legacy.md`), R2 — Respaldo verificado de MariaDB y etiqueta git pre-limpieza, R3 — Apagado de PHP y retiro de sincronización periódica y `LEGACY_DATABASE_URL`, R4 — Eliminación de `legacy/`, `api/src/importador/`, `sqlx/mysql` y scripts legacy, R5 — Tests de paridad en verde sobre PostgreSQL sin MariaDB ni `legacy/`, R6 — Medición de métricas finales y actualización de `docs/stack.md` §6.3, R7 — Higiene de stack, `cargo deny`, `./init.sh` y documentación limpia, R8 — Cierre a `mode: normal`, skills y regeneración de mapas (+1 more)
 
-### Community 260 - "sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)"
-Cohesion: 0.20
-Nodes (9): Base de shadcn: Base UI, Cambio en una prueba de `migracion-auth-roles`, Decisiones de negocio o de alcance que no tomé, Decisiones técnicas que van más allá de la lista del encargo, Para que el leader actualice `docs/conventions.md` (l. 64), Qué cambió en cada documento, R-ids, sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15) (+1 more)
+### Community 259 - "duration"
+Cohesion: 0.15
+Nodes (8): LIMITE, comprobar(), ejecutar(), codigo(), r11_fila_unica_apagada_y_cambio_auditado_solo_por_el_dueno(), r11_r12_el_corte_espera_al_commit_o_rollback_y_el_escritor_relee(), r12_la_tarea_en_cola_lee_la_fase_confirmada_despues_de_la_espera(), r20_r25_solo_la_marca_del_ultimo_exito_por_inicio()
 
-### Community 261 - "tests/salud.rs"
-Cohesion: 0.14
+### Community 260 - "Boton.tsx"
+Cohesion: 0.06
+Nodes (40): Base de shadcn: Base UI, Cambio en una prueba de `migracion-auth-roles`, Decisiones de negocio o de alcance que no tomé, Decisiones técnicas que van más allá de la lista del encargo, Para que el leader actualice `docs/conventions.md` (l. 64), Qué cambió en cada documento, R-ids, sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15) (+32 more)
+
+### Community 261 - "domain/refresco.rs"
+Cohesion: 0.22
 Nodes (12): CUERPO_503, estado(), pedir_salud(), pool_hacia_puerto_cerrado(), pool_hacia_servidor_mudo(), Proceso, r10_salud_responde_503_si_postgres_no_contesta_en_2_segundos(), r10_salud_responde_503_sin_detalles_si_postgres_rechaza_la_conexion() (+4 more)
 
-### Community 262 - "Feature 16 · migracion-importar-informes"
+### Community 262 - "duration"
 Cohesion: 0.33
 Nodes (6): Comprobaciones, Decisiones (2026-12-16), Dependencias, Feature 16 · migracion-importar-informes, Huecos de API, Revisión (cruzada API)
 
@@ -1280,8 +1289,8 @@ Cohesion: 0.40
 Nodes (5): Alternativas descartadas, Archivos afectados, Decisiones técnicas, Diseño — [[pantalla-bitacora]], Huecos de API detectados
 
 ### Community 264 - "Verification — Cómo demostrar que una feature funciona"
-Cohesion: 0.20
-Nodes (10): Disciplina TDD, Ensayo y verificación de la convivencia, Feature 1 — migracion-preparacion, Lectura con usuarios locales, Notas para el implementer, Paridad con PHP, Qué ejecutar en cada momento, Verificaciones propias de este proyecto (+2 more)
+Cohesion: 0.15
+Nodes (12): r24_el_escenario_con_la_fecha_ancla_se_importa_completo(), Disciplina TDD, Ensayo y verificación de la convivencia, Feature 1 — migracion-preparacion, Lectura con usuarios locales, Notas para el implementer, Paridad con PHP, Qué ejecutar en cada momento (+4 more)
 
 ### Community 265 - "Skills candidatas para el stack destino — investigación"
 Cohesion: 0.22
@@ -1320,7 +1329,7 @@ Cohesion: 0.40
 Nodes (4): Preguntas para el humano, Revisión (cruzada API, 2026-12-16), Spec de migracion-administracion, Verificación
 
 ### Community 274 - "identidad.ts"
-Cohesion: 0.19
+Cohesion: 0.18
 Nodes (9): codificar(), crearEmisor(), firmar(), identidadLocal(), leerPerfil(), responder(), cabeceras, iniciar() (+1 more)
 
 ### Community 275 - "Revisión cruzada de specs — 12, 14, 5, 6, 7, 8, 9, 10, 13, 19, 23, 24, 20"
@@ -1347,15 +1356,15 @@ Nodes (7): Decisiones (2026-12-16), Dependencias con otras features, Huecos de A
 Cohesion: 0.22
 Nodes (7): Alternativas descartadas, Archivos afectados, Decisiones técnicas, Diseño — [[pantalla-despacho]], Huecos de API detectados, region(), tarjeta()
 
-### Community 281 - "auth.rs"
-Cohesion: 0.13
-Nodes (16): Json, ClienteDeSesion, con_guarda(), RolEfectivo, Admin, ClienteEditor, ClienteLector, Monitorista (+8 more)
+### Community 281 - "Diseño — [[migracion-administracion]]"
+Cohesion: 0.15
+Nodes (14): ClienteDeSesion, con_guarda(), RolEfectivo, Admin, ClienteEditor, ClienteLector, Monitorista, SesionClerk (+6 more)
 
 ### Community 282 - "Requisitos — [[migracion-limpieza]]"
 Cohesion: 0.25
 Nodes (8): Apagado de PHP y retiro de sincronización, `legacy/` e importador, Aprobación, Decisiones (2026-12-16), Fuera de alcance, Precondiciones, respaldo verificado y etiqueta git, Regresión de paridad, métricas, higiene y modo normal, Requisitos funcionales, Requisitos — [[migracion-limpieza]]
 
-### Community 283 - "Pantallas 7–10: orden y dueño de cada pieza compartida"
+### Community 283 - "Diseño — [[migracion-lectura-viajes]]"
 Cohesion: 0.50
 Nodes (4): Dueño de cada pieza, Otras features con interfaz, Pantallas 7–10: orden y dueño de cada pieza compartida, Reglas para las cuatro specs
 
@@ -1367,53 +1376,49 @@ Nodes (6): Cuándo NO aplica este rol, Instrucciones para Claude Code — tracke
 Cohesion: 0.29
 Nodes (6): 1. Migraciones, 2. Archivos compartidos (`5`, `12` y `14`), 3. Capacidad de escritura nativa (12 vs. 14 y `progress/revision-cruzada-api.md`), 4. Lo que la 12 y la 14 necesitan de la 5 (estado en `feat/migracion-lectura-viajes`), 5. Riesgos para los implementers (con propuesta), explore: migracion-notificaciones (12) y migracion-administracion (14)
 
-### Community 286 - "AccionesEstadoViaje.tsx"
-Cohesion: 0.06
-Nodes (41): ALIAS_GPS, CLAVES_GPS, estadoDe(), EstadoGps, gpsDe(), AccionesEstadoViaje(), confirmar(), AccionEstadoViaje (+33 more)
+### Community 286 - "explore: migracion-convivencia-lectura (11)"
+Cohesion: 0.03
+Nodes (66): shadcn/ui: base, estilo y dónde vive, crearCliente(), perder(), CuerpoDeError, OpcionesDelCliente, Detalle, sesion(), RespuestaFase (+58 more)
 
-### Community 287 - "Diseño — [[migracion-preparacion]]"
+### Community 287 - "Output de ./init.sh"
 Cohesion: 0.50
 Nodes (4): Alternativas descartadas, Archivos afectados, Decisiones técnicas, Diseño — [[migracion-preparacion]]
 
 ### Community 288 - "MisSolicitudes.tsx"
-Cohesion: 0.06
-Nodes (54): EstadoFase, aFecha(), antiguedadDeDatos(), formatearFechaHora(), horaDeLosDatos(), mapaPartes(), BitacoraViaje(), alEnviar() (+46 more)
+Cohesion: 0.14
+Nodes (23): CAMPOS_FECHA, combinar(), DespachoSolicitable, ESTADOS, etiquetaDe(), ETIQUETAS, FechaYHora, legible() (+15 more)
 
 ### Community 289 - "lectura.rs"
 Cohesion: 0.09
-Nodes (11): RelojDePrueba, es_valor(), id(), Api, BAJIO, LECTOR_DOS_CLIENTES, LECTOR_NORTE, MONITORISTA (+3 more)
+Nodes (10): JwksLocal, RelojDePrueba, ADMIN, Api, BAJIO, LECTOR_DOS_CLIENTES, LECTOR_NORTE, MONITORISTA (+2 more)
 
 ### Community 290 - "Fase 3 · migracion-escritura-monitoreo · 13"
 Cohesion: 0.29
 Nodes (7): Decisiones (2026-12-16), Dependencias y entregas, Fase 3 · migracion-escritura-monitoreo · 13, Huecos de API, Revisión 1 (leader, aplicada por OpenCode), Revisión (cruzada API), Verificación documental
 
 ### Community 291 - "monitoreo_paridad.rs"
-Cohesion: 0.20
-Nodes (20): BANDEJA, CONTAR, diferencia(), fecha(), fila_bandeja(), fila_propia(), foto(), leer() (+12 more)
-
-### Community 292 - "Tarjeta.tsx"
-Cohesion: 0.29
-Nodes (6): Card(), cardVariants, ELEMENTOS, PropsDeTarjeta, TONOS_TARJETA, TonoTarjeta
+Cohesion: 0.13
+Nodes (25): EDITOR_BAJIO, SIN_CLIENTES, r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconocida(), r3_salud_solo_acepta_200_local_en_tres_segundos(), salud(), BANDEJA, CONTAR, diferencia() (+17 more)
 
 ### Community 293 - "Architecture — tracker"
 Cohesion: 0.33
 Nodes (6): API (`api/`, crate binario), Architecture — tracker, Decisiones de arquitectura, Estructura de módulo en Rust (Axum + SQLx) + React (Vite + TanStack) + PostgreSQL, Patrón base: Clean Architecture, Web (`web/`, SPA estática)
 
-### Community 294 - "Diseño — [[migracion-administracion]]"
+### Community 294 - "misViajes.test.tsx"
 Cohesion: 0.25
 Nodes (8): Alternativas descartadas, Archivos afectados al implementar, Contrato de la API, Diseño — [[migracion-administracion]], Identidad, operación y corte, Pantallas y pruebas, Paridad funcional y diferencias, PostgreSQL, acceso y concurrencia
 
-### Community 295 - "MisSolicitudes.test.tsx"
-Cohesion: 0.43
-Nodes (5): crearDespacho(), crearSolicitud(), montar(), elemento(), rerenderCon()
+### Community 295 - "vinculos.rs"
+Cohesion: 0.29
+Nodes (10): CLAVE_DEL_BLOQUEO, Fila, guardar(), hay_vinculos(), para_sincronizar(), SELECCION, tomar_bloqueo(), uno() (+2 more)
 
 ### Community 296 - "Resumen de spec — `migracion-limpieza`"
 Cohesion: 0.33
 Nodes (5): Decisiones (2026-12-16), Dependencias con otras features, Huecos de API detectados, Preguntas para el humano (con recomendación), Resumen de spec — `migracion-limpieza`
 
-### Community 297 - "raiz"
-Cohesion: 0.47
-Nodes (6): raiz(), archivos_r14(), r14_cada_tipo_de_secreto_se_detecta_sin_repetir_el_valor(), r14_ni_el_inventario_ni_casos_ni_fotografias_tienen_secretos(), secretos(), secretos_de_compose()
+### Community 297 - "db/refresco.rs"
+Cohesion: 0.27
+Nodes (4): aumentos(), comprobar_permisos(), purgar(), r16_r17_preserva_el_ultimo_exito_y_compara_omisiones_solo_del_catalogo()
 
 ### Community 299 - "Detalle de viaje"
 Cohesion: 0.40
@@ -1436,32 +1441,44 @@ Cohesion: 0.40
 Nodes (5): Alternativas descartadas, Decisiones técnicas, Diseño — [[pantalla-inicio]], Huecos de API (lo que la lectura aprobada no da), Qué muestra la pantalla mientras las features 18 y 20 no existen
 
 ### Community 305 - "db/monitoreo.rs"
-Cohesion: 0.24
-Nodes (13): Captura, capturar(), estado_tramo(), estado_viaje(), gps(), marcar_cierre(), reales(), reapertura() (+5 more)
+Cohesion: 0.23
+Nodes (12): Captura, capturar(), estado_tramo(), estado_viaje(), gps(), marcar_cierre(), reales(), reapertura() (+4 more)
 
-### Community 306 - "clases"
-Cohesion: 0.67
-Nodes (3): clases(), controlesSinFocoNiTamano(), esPantallaDePaso()
+### Community 306 - "cli/refrescar.rs"
+Cohesion: 0.24
+Nodes (6): correr(), ejecutar(), intervalo(), preparar(), r14_con_cada_entre_1_y_60_minutos_sin_cada_una_vez(), USO
 
 ### Community 307 - "Instrucciones para Gemini — tracker"
 Cohesion: 0.50
 Nodes (3): Instrucciones para Gemini — tracker, Lo mínimo que no puedes saltarte, Roles
 
+### Community 309 - "ConfigImportador"
+Cohesion: 0.20
+Nodes (4): clave_de_url(), conexion_mariadb(), ConfigImportador, decodificar_porcentajes()
+
 ### Community 311 - "CodigoDeError"
 Cohesion: 0.13
 Nodes (15): CodigoDeError, AutenticacionNoDisponible, BaseNoDisponible, Conflicto, CuerpoDemasiadoGrande, DatosInvalidos, DobleFactorRequerido, ErrorInterno (+7 more)
+
+### Community 312 - "EstadoDeTramo"
+Cohesion: 0.18
+Nodes (10): EstadoDeTramo, Cancelado, Completado, EnCurso, Pendiente, EstadoDeViaje, Cancelado, Completado (+2 more)
+
+### Community 313 - "normalizar"
+Cohesion: 0.27
+Nodes (10): Archivos creados, canonico(), coincide(), enRuta(), normalizar(), pasos(), primeraDiferencia(), quitarTokens() (+2 more)
 
 ### Community 314 - "solicitudes.spec.ts"
 Cohesion: 0.12
 Nodes (13): BANDEJA, Despacho, DESPACHOS, EscrituraCapturada, instalarSolicitudes(), PROPIAS, responder(), Rol (+5 more)
 
-### Community 315 - "db/solicitudes.rs"
-Cohesion: 0.27
-Nodes (14): bloquear(), crear(), Destino, destinos(), efectos(), Fila, filas(), Filtros (+6 more)
+### Community 315 - "Usuario"
+Cohesion: 0.09
+Nodes (30): consultar_fase(), Fase, listar_despachos(), PeticionDeDespachos, listar_unidades(), acceso_por_clerk(), AccesoClerk, iniciar_lectura() (+22 more)
 
-### Community 316 - "@testing-library/user-event"
+### Community 316 - "BitacoraViaje.tsx"
 Cohesion: 0.08
-Nodes (17): @testing-library/user-event, @testing-library/user-event@14.6.15, EventoViaje, EVENTO_BASE, montar(), pagina(), Rodeo(), todos() (+9 more)
+Nodes (31): AccionMonitoreo, CabecerasDeEscritura, CuerpoDe, DE_TRAMO, entreComillas(), enviarDeTramo(), enviarDeViaje(), EXITOS (+23 more)
 
 ### Community 317 - "csp.spec.ts"
 Cohesion: 0.18
@@ -1475,13 +1492,25 @@ Nodes (9): boton(), enlace(), entrar(), fallos, region(), respuestaDe(), salir()
 Cohesion: 0.29
 Nodes (13): bitacora, boton(), captura, entrar(), escrituras, fallos, guardar(), leerDetalle() (+5 more)
 
-### Community 320 - "verificar-incidencias.mjs"
+### Community 320 - "sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)"
 Cohesion: 0.33
 Nodes (12): boton(), entrar(), escrituras, fallos, guardar(), hoyEnCdmx(), leerDetalle(), marca (+4 more)
 
-### Community 324 - "tokens.ts"
-Cohesion: 0.22
-Nodes (8): Clerk: apariencia (R29), aparienciaDeClerk(), BloqueCss, Contenido, leerContenido(), RAICES, sinComentarios(), valorDeToken()
+### Community 321 - "Implementación de migracion-lectura-viajes"
+Cohesion: 0.25
+Nodes (7): Archivos creados, Archivos modificados y expectativas anteriores, Comprobación de R5–R10 tras el relevo, Implementación de migracion-lectura-viajes, Notas para la revisión, Requisitos cubiertos, Verificación de la entrega
+
+### Community 322 - "ErrorConfig"
+Cohesion: 0.52
+Nodes (6): ErrorConfig, Invalida, TlsMaria, atributos(), configuracion_invalida(), preparar_indice()
+
+### Community 323 - "Comprobacion"
+Cohesion: 0.33
+Nodes (6): Comprobacion, Na, Ok, Pending, ConceptosGps, ValidacionGps
+
+### Community 324 - "OrdenDeViajes"
+Cohesion: 0.33
+Nodes (6): OrdenDeViajes, Estado, Incidencias, Reciente, SalidaAsc, SalidaDesc
 
 ### Community 325 - "services"
 Cohesion: 0.25
@@ -1491,19 +1520,19 @@ Nodes (7): environment, ports, POSTGRES_DB, ports, services, db, legacy-db
 Cohesion: 0.22
 Nodes (10): comprobarSumas(), grabarEscritura(), normalizarHoraGps(), anonimo, casos, endpoint, escenario(), gps (+2 more)
 
-### Community 327 - "Requisitos funcionales"
+### Community 327 - "Avatar.tsx"
 Cohesion: 0.18
 Nodes (11): Aprobación, Cierre, Congelación e importación final, Decisiones del 2026-12-16, Equivalencia antes de la ventana, Fuera de alcance, Preparación y ensayo, Requisitos funcionales (+3 more)
 
 ### Community 328 - "Requisitos — [[migracion-inventario-legacy]]"
-Cohesion: 0.15
+Cohesion: 0.18
 Nodes (11): Aprobación, Completitud del inventario, Contenido de cada endpoint, Entregables sin requisito EARS (los revisa el reviewer), Fotografías, Fuera de alcance, Marcas, Preguntas para el humano (+3 more)
 
 ### Community 331 - "Mis viajes"
 Cohesion: 0.50
 Nodes (3): Diseño y comprobaciones, Entrega y permisos, Mis viajes
 
-### Community 333 - "tracker — Status"
+### Community 333 - "Última sesión"
 Cohesion: 0.17
 Nodes (12): Cómo arrancar, Entrega anterior a la convivencia, Entrega anterior a Mis viajes, Entrega anterior a Pantalla de detalle, Entrega anterior de convivencia, Estado actual, Inicio, Qué es este proyecto (+4 more)
 
@@ -1511,13 +1540,21 @@ Nodes (12): Cómo arrancar, Entrega anterior a la convivencia, Entrega anterior 
 Cohesion: 0.38
 Nodes (10): boton(), entrar(), escrituras, esperadas, fallos, permitir(), respuestaDe(), salir() (+2 more)
 
-### Community 336 - "utils.test.ts"
-Cohesion: 0.24
-Nodes (11): Contraste (R26), COLORES, RADIOS, SOMBRAS, TAMANOS_DE_TEXTO, leerTokens(), nombresConPrefijo(), colores() (+3 more)
+### Community 335 - "tracker — Bitácora + Planificador unificados"
+Cohesion: 0.33
+Nodes (6): Dónde está cada cosa, Dónde nos quedamos, Para empezar, Probar cambios con datos sintéticos, Probar Tracker en local, tracker — Bitácora + Planificador unificados
+
+### Community 336 - "EstadoIncidencia"
+Cohesion: 0.40
+Nodes (5): AvanceIncidencia, EstadoIncidencia, Abierta, EnSeguimiento, Resuelta
 
 ### Community 337 - "verificar-papelera.mjs"
-Cohesion: 0.31
+Cohesion: 0.36
 Nodes (8): boton(), entrarMonitorista(), escrituras, fallos, guardar(), leerViajeDesdeViajes(), region(), respuestaDe()
+
+### Community 338 - "Severidad"
+Cohesion: 0.50
+Nodes (4): Severidad, Alta, Baja, Media
 
 ### Community 339 - "API: orden de implementación y dueño de cada pieza compartida"
 Cohesion: 0.50
@@ -1526,6 +1563,10 @@ Nodes (4): API: orden de implementación y dueño de cada pieza compartida, Due�
 ### Community 340 - "Resumen de spec — `pantalla-detalle-viaje`"
 Cohesion: 0.25
 Nodes (7): Decisiones (2026-12-16), Dependencias con otras features, Huecos de API (van en `design.md`, ninguno se inventa en el cliente), Preguntas para el humano (con mi recomendación), Resumen de spec — `pantalla-detalle-viaje`, Revisión 1 (2026-12-16, reparto `progress/pantallas-componentes.md`), Validaciones (revisión 1)
+
+### Community 341 - "OrigenIncidencia"
+Cohesion: 0.67
+Nodes (3): OrigenIncidencia, Seguimiento, Viaje
 
 ### Community 342 - "clerk-stub.tsx"
 Cohesion: 0.36
@@ -1568,24 +1609,24 @@ Cohesion: 0.40
 Nodes (5): Alternativas descartadas, Archivos afectados, Decisiones técnicas, Diseño — [[mapa-en-vivo]], Huecos de API detectados
 
 ## Knowledge Gaps
-- **229 isolated node(s):** `Cancelado`, `Completado`, `EnCurso`, `Pendiente`, `Cancelado` (+224 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3375 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **229 isolated node(s):** `Eliminar`, `Restaurar`, `Crear`, `Revisar`, `Aplicar` (+224 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3373 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Trazabilidad — [[migracion-escritura-monitoreo]]` connect `Trazabilidad — [[migracion-escritura-monitoreo]]` to `verificar-incidencias.mjs`, `monitoreo_escrituras_php.rs`, `horarios.rs`, `Trazabilidad — [[migracion-lectura-viajes]]`, `monitoreo_paridad.rs`, `monitoreo_eventos.rs`, `estados.rs`, `convivencia_escritura.rs`, `verificar-solicitudes.mjs`, `monitoreo_incidencias.rs`, `transaccion_de_usuario`, `produccion-pendiente.md`, `monitoreo_papelera.rs`, `convivencia_estado.rs`, `monitoreo_solicitudes.rs`, `verificar-monitoreo.mjs`?**
-  _High betweenness centrality (0.143) - this node is a cross-community bridge._
+- **Why does `Trazabilidad — [[migracion-escritura-monitoreo]]` connect `Trazabilidad — [[migracion-escritura-monitoreo]]` to `sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)`, `vitest`, `api-sintetica.ts`, `monitoreo_paridad.rs`, `monitoreo_eventos.rs`, `Requisitos funcionales`, `convivencia_escritura.rs`, `escenario`, `verificar-solicitudes.mjs`, `Motivo`, `columnas_pg`, `convivencia_estado.rs`, `verificar-monitoreo.mjs`?**
+  _High betweenness centrality (0.128) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `cn()` (e.g. with `Pantallas 7–10: orden y dueño de cada pieza compartida` and `Dependencias con otras features`) actually correct?**
   _`cn()` has 12 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Cancelado`, `Completado`, `EnCurso` to the rest of the system?**
+- **What connects `Eliminar`, `Restaurar`, `Crear` to the rest of the system?**
   _229 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `esquema_paridad.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.08953900709219859 - nodes in this community are weakly interconnected._
-- **Why does `useFase()` connect `useFase` to `Feature 16 · migracion-importar-informes`, `cn`, `Tareas — [[migracion-convivencia-lectura]]`, `Tareas — [[motor-reglas]]`, `Decisiones técnicas`, `Fase 3 · migracion-escritura-monitoreo · 13`, `Diseño — [[migracion-administracion]]`, `routeTree.gen.ts`, `Requisitos funcionales`, `Requisitos funcionales`, `Decisiones técnicas`, `Decisiones técnicas`, `Tareas — [[migracion-portal-cliente]]`, `Boton`, `Requisitos — [[motor-reglas]]`, `Resumen de spec — `motor-reglas``, `Conventions — tracker`, `Feature 17 · migracion-corte`, `Decisiones técnicas`, `Decisiones técnicas`, `Resumen de spec — `migracion-convivencia-lectura``?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+  _Cohesion score 0.09143686502177069 - nodes in this community are weakly interconnected._
+- **Why does `useFase()` connect `RolEfectivo` to `duration`, `Tareas — [[migracion-convivencia-lectura]]`, `Tareas — [[motor-reglas]]`, `explore: migracion-convivencia-lectura (11)`, `Decisiones técnicas`, `Fase 3 · migracion-escritura-monitoreo · 13`, `misViajes.test.tsx`, `Hallazgos`, `Requisitos funcionales`, `Requisitos funcionales`, `Decisiones técnicas`, `Decisiones técnicas`, `Linea`, `fase.ts`, `Boton`, `Requisitos — [[motor-reglas]]`, `Resumen de spec — `motor-reglas``, `Conventions — tracker`, `Feature 17 · migracion-corte`, `Decisiones técnicas`, `Decisiones técnicas`, `Resumen de spec — `migracion-convivencia-lectura``?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `project-maps` be split into smaller, more focused modules?**
   _Cohesion score 0.13658536585365855 - nodes in this community are weakly interconnected._
-- **Why does `Trazabilidad — [[migracion-convivencia-lectura]]` connect `convivencia_web.rs` to `AlertaCiclo`, `BaseMaria`, `todo`, `convivencia_fase.rs`, `convivencia_escritura.rs`, `convivencia_rol_api.rs`, `produccion-pendiente.md`, `convivencia_estado.rs`, `routes/fase.rs`, `main.rs`, `alertas.rs`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `@playwright/test` connect `viajesDeOperacion` to `sistema-de-diseno v2: prototipo nuevo y shadcn/ui (2026-12-15)`, `web/package.json`, `verificar-solicitudes.mjs`, `verificar-papelera.mjs`, `despacho.spec.ts`, `solicitudes.spec.ts`, `csp.spec.ts`, `verificar.mjs`, `verificar-monitoreo.mjs`?**
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
