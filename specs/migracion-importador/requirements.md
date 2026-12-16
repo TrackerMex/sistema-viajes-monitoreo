@@ -170,3 +170,12 @@ _Nota del leader (2026-12-14): la respuesta 2 del humano del 2026-12-13 la reemp
 - [x] Aprobado por humano (fecha: 2026-12-13) ← aprobado por el humano en el chat de Claude Code («Aprobada con las 4»); la casilla la marcó el leader a su pedido
 
 Al aprobar: marca la casilla con la fecha y cambia `status: draft` por `status: approved` en el frontmatter.
+
+## Enmienda del 2026-12-16 (la implementa migracion-convivencia-lectura)
+
+Esta feature está `done` y no se reescribe: lo que sigue cambia su comportamiento cuando se implemente [[../migracion-convivencia-lectura/requirements|migracion-convivencia-lectura]], que lo prueba con sus propios requisitos. Los R de aquí conservan su texto y sus pruebas, salvo donde se dice.
+
+- **R20 (tablas que se recargan completas):** `despachos` y `unidades` pasan a la ventana por `updated_at`; las tablas con borrado físico quedan en 5 (`migration_map`, `usuario_tabs`, `viaje_incidencias`, `seguimiento_incidencias` e `informes_guardados`). Un borrado en esas dos tablas lo resuelve R21 en la misma corrida. Decisión del humano del 2026-12-16 (N60 de `progress/preguntas-negocio.md`). Lo cubre R19 de la 11; las pruebas que cuentan `CON_BORRADO_FISICO` se ajustan a 5.
+- **Bloqueo de fase y códigos de salida (R1, R24 y la tabla de códigos):** `tracker-api importar` (los dos modos), antes de conectarse a MariaDB o de escribir en PostgreSQL, toma el lado compartido del bloqueo de fase de la 11 en una conexión propia y lo sostiene hasta terminar, y lee la capacidad de escritura nativa. Sale con **5** si está encendida (código nuevo), con **4** también si hay un cambio de fase en curso, y con **1** también si la fase es desconocida; en los tres casos sin tocar nada ni registrar corrida. Lo cubre R13 de la 11.
+- **TLS hacia el origen (R2):** si `LEGACY_DATABASE_URL` apunta a un host que no es `127.0.0.1`, `[::1]` ni `localhost`, debe traer `ssl-mode` `required`, `verify_ca` o `verify_identity`; si no, código 1 antes de conectarse. En producción se usa `verify_identity` (decisión N61). Lo cubre R14 de la 11.
+- **Uso periódico:** el refresco de la 11 (`tracker-api refrescar`) corre el modo incremental cada 5 minutos y, ante un código 2, un completo en el mismo ciclo (el falso positivo conocido de R13). Lo cubre R16 de la 11; no cambia ningún R de aquí.

@@ -11,16 +11,17 @@ tags: [harness, spec]
 > Toca las tres capas: `domain` (agrupación en lotes y cálculo de no leídos),
 > `application` (casos de uso de detectar, listar y marcar lectura) e
 > `infrastructure` (tarea periódica en Tokio, rutas Axum, consultas SQLx,
-> configuración de convivencia/corte, migración RLS de `notificacion_lecturas`
+> lectura de la fase de `migracion-convivencia-lectura`, migración RLS de `notificacion_lecturas`
 > y componentes web en `MarcoDeUsuario`).
 
 ## Decisiones técnicas
 
 ### 1. Mecanismo de fase: convivencia (`solo_lectura`) vs. corte (R9)
 
-- **Cómo sabe la app en qué fase está:** por la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura», decisión del leader en la revisión). Se instala apagada; solo el rol de despliegue la enciende en `migracion-corte`. Si esta feature se implementa primero, la introduce: migración, lectura en el estado de la API y `AppError::SoloLectura` (503 `solo_lectura`). Si no, la reutiliza.
+- **Cómo sabe la app en qué fase está:** por la capacidad de escritura nativa guardada en la base, común con `migracion-administracion` ([[../../docs/stack|stack]] §6.2 «Fase de escritura», decisión del leader en la revisión). Se instala apagada; solo el rol de despliegue la enciende en `migracion-corte`. La capacidad (migración apagada, lectura en la base en cada petición y en cada pasada, sin copia en memoria ni en `config`, guarda común y `AppError::SoloLectura` con 503 `solo_lectura`) la crea la 11 (dueña, `progress/orden-api.md`); esta feature la reutiliza y es su dependencia. Enmienda técnica del 2026-12-16 (revisión cruzada API).
+  - **Cómo se usa (11 §6):** en cada `POST .../marcar-*`, el extractor `EscrituraNativa` de la 11 va después de `UsuarioMonitoreo` y antes del cuerpo, con el mensaje propio de R9 (excepción aprobada); dentro de la transacción de escritura, `db::fase::confirmar_escritura` toma el lado compartido del bloqueo de fase y relee la capacidad antes de confirmar. Cada pasada del detector hace lo mismo en su transacción. `solo_lectura` del `GET` sale de `db::fase` (la misma lectura que `GET /api/v2/fase`). Enmienda técnica del 2026-12-16.
   - **En convivencia (apagada):** la tarea periódica de detección no corre y los `POST` de marcado responden **503 `solo_lectura`**, alineado con el criterio de `migracion-convivencia-lectura`: «Las rutas que escriben responden 503 con mensaje claro».
-  - **Tras `migracion-corte` (encendida):** se activan juntas la detección periódica y las escrituras de `notificacion_lecturas`. El importador se niega a correr con la capacidad encendida.
+  - **Tras `migracion-corte` (encendida):** se activan juntas la detección periódica y las escrituras de `notificacion_lecturas`. El importador se niega a correr con la capacidad encendida (código 5, R13 de la 11; Enmienda técnica del 2026-12-16).
   - **Orden de evaluación:** en los `POST .../marcar-*`, el extractor `UsuarioMonitoreo` corre primero (401 `sin_sesion`, 403 `sin_acceso`, 403 `doble_factor_requerido`, 403 `sin_permiso` para clientes) y después el handler verifica `la capacidad de escritura nativa` antes de validar cuerpo o abrir transacción de escritura, devolviendo `AppError::SoloLectura` (503 `solo_lectura`).
 
 ### 2. Detección fuera del `GET`: tarea periódica en Tokio (R1, R2, R3)
@@ -30,7 +31,7 @@ tags: [harness, spec]
 - **Por qué una tarea periódica en Tokio y no en la escritura del viaje (`migracion-portal-cliente`):**
   1. `migracion-portal-cliente` (feature 15) e `migracion-importar-informes` (feature 16, carga por Excel) aún no existen y representan múltiples orígenes de viajes.
   2. Desacoplar la detección mantiene la regla del diseño original: un fallo al agrupar notificaciones nunca debe bloquear ni retrasar el alta de un viaje.
-  3. En `main.rs`, al arrancar el servidor con `!config.solo_lectura`, se lanza una tarea con `tokio::spawn` que cada 30 segundos llama a `casos::notificaciones::detectar_planificaciones(&pool, ahora)` (usando el `PgPool` de conexión, fuera de `TransaccionDeUsuario`, igual que `acceso_por_clerk` en `db/sesion.rs`).
+  3. En `main.rs`, al arrancar el servidor, se lanza una tarea con `tokio::spawn` que cada 30 segundos llama a `casos::notificaciones::detectar_planificaciones(&pool, ahora)` (usando el `PgPool` de conexión, fuera de `TransaccionDeUsuario`, igual que `acceso_por_clerk` en `db/sesion.rs`; en producción ese pool actúa como `tracker_servicio`, R25 de la 11, que no hereda `tracker_app`: Enmienda técnica del 2026-12-16); cada pasada comprueba la capacidad en la base con el bloqueo de fase de la 11 y omite si está apagada o no se puede leer, y la referencia se verifica o inicializa tras la carga final conservando la importada. Enmienda técnica del 2026-12-16 (revisión cruzada API).
 - **Serialización e idempotencia (R2):**
   La transacción de detección toma `SELECT pg_try_advisory_xact_lock($1)` con una constante fija de 64 bits propia del detector. Al usar `_xact_lock`, el bloqueo se libera automáticamente al hacer `commit()` o `rollback()`, protegiendo incluso si hay múltiples réplicas de la API. `notificacion_viajes` tiene `PRIMARY KEY (viaje_id)` y el anti-join excluye viajes ya notificados: un viaje nunca se cuenta dos veces.
 - **Tolerancia a fallos (R3):**
@@ -56,10 +57,11 @@ tags: [harness, spec]
 
 ### 5. Migración SQL para RLS de `notificacion_lecturas` (R11)
 
-- Nueva migración `db/migrations/0005_notificaciones_lecturas_rls.sql`:
+- Migración de esta feature (`notificacion_lecturas_rls`). Enmienda técnica del 2026-12-16 (revisión cruzada API): sin número fijo (`progress/orden-api.md`, «Migraciones»).
   - `GRANT INSERT, UPDATE ON notificacion_lecturas TO tracker_app;`
   - `CREATE POLICY escritura_tracker_app ON notificacion_lecturas FOR INSERT TO tracker_app WITH CHECK (usuario_id = (SELECT tracker_usuario_actual()) AND (SELECT tracker_es_monitoreo()));`
   - `CREATE POLICY actualizacion_tracker_app ON notificacion_lecturas FOR UPDATE TO tracker_app USING (usuario_id = (SELECT tracker_usuario_actual()) AND (SELECT tracker_es_monitoreo())) WITH CHECK (usuario_id = (SELECT tracker_usuario_actual()) AND (SELECT tracker_es_monitoreo()));`
+  - El detector escribe sus tablas con operaciones internas acotadas bajo la autorización de servicio de la 11 (dueña de roles). Enmienda técnica del 2026-12-16 (revisión cruzada API). Concretamente: una función `SECURITY DEFINER` de la migración de esta feature hace la pasada (o sus escrituras en `notificaciones`, `notificacion_viajes` y `notificaciones_estado`), con `EXECUTE` solo para `tracker_servicio`; la prueba comprueba que el mismo `INSERT`/`UPDATE` directo sin sesión, como `tracker_servicio`, da `42501` en esas tablas importadas. Enmienda técnica del 2026-12-16.
 
 ### 6. Zona horaria `America/Mexico_City` en Rust
 
@@ -68,8 +70,8 @@ tags: [harness, spec]
 ### 7. Interfaz web en `MarcoDeUsuario` (R13–R16)
 
 - **Integración:** `web/src/routes/_monitoreo.tsx` pasa `<CampanaNotificaciones />` a `MarcoDeUsuario` (`web/src/lib/auth/marco.tsx`), solo en el layout de monitoreo.
-- **Estado y polling (R16):**
-  - Hook `useNotificacionesPlanificacion()` con TanStack Query (`refetchInterval: 30_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`).
+- **Estado y polling (R16 hasta SSE):**
+  - Hook `useNotificacionesPlanificacion()` con TanStack Query (`refetchInterval: 30_000`, `refetchIntervalInBackground: false`, `refetchOnWindowFocus: true`). Enmienda técnica del 2026-12-16 (revisión cruzada API): con la pestaña oculta, el sondeo solo sigue si el permiso de avisos de escritorio está concedido; al migrar a SSE (18, dueña) se quita el sondeo.
   - Compara `viajes_nuevos` contra un `Map<number, number>` en `useRef` para disparar toast discreto y, si `document.visibilityState === "hidden"` y `Notification.permission === "granted"`, aviso de escritorio.
   - Cuando `solo_lectura === true`, muestra el aviso de modo solo lectura en el panel, deshabilita «Marcar todas» y al hacer clic en un lote navega a `/despacho` sin llamar a `marcar-leida` (R14, R15).
 - **Accesibilidad y estados (`docs/visual-direction.md` §6, R13–R14):**
@@ -78,15 +80,15 @@ tags: [harness, spec]
 ## Archivos afectados
 
 - **Migración (infrastructure):**
-  - `db/migrations/0005_notificaciones_lecturas_rls.sql` — `GRANT INSERT, UPDATE` y políticas RLS en `notificacion_lecturas` (R11).
-  - `db/migrations/README.md` — documentar migración `0005`.
+  - la migración de esta feature (el número se asigna al implementar; `0005` es de `migracion-lectura-viajes`) — `GRANT INSERT, UPDATE` y políticas RLS en `notificacion_lecturas` (R11) y la función del detector para `tracker_servicio`. Enmienda técnica del 2026-12-16.
+  - `db/migrations/README.md` — documentar la migración de esta feature.
 - **API (`api/src/` por capa):**
   - domain: `api/src/domain/notificaciones.rs` y `api/src/domain/mod.rs` (R1, R4, R8).
   - application: `api/src/casos/notificaciones/mod.rs`, `detectar_planificaciones.rs`, `listar_planificaciones.rs`, `marcar_lectura.rs` (R1–R9).
   - infrastructure:
     - `api/src/db/notificaciones.rs` y `api/src/db/mod.rs` (R1–R8).
     - `api/src/routes/notificaciones.rs` y `api/src/routes/mod.rs` (R4–R10).
-    - la capacidad de escritura nativa (R9), `api/src/error.rs` (`Invalido`, `SoloLectura`), `api/src/main.rs` (tarea periódica en Tokio cuando `!config.solo_lectura`, R1, R3, R9).
+    - la capacidad de escritura nativa (R9; dueña 11, `progress/orden-api.md`), `api/src/error.rs` (`Invalido`; `SoloLectura` la crea la 11), `api/src/main.rs` (tarea periódica en Tokio con comprobación de capacidad por pasada, R1, R3, R9). Enmienda técnica del 2026-12-16 (revisión cruzada API).
 - **Pruebas API (`api/tests/`):**
   - `api/tests/notificaciones_planificaciones.rs` — R1–R11 (detección, concurrencia, no doble conteo, pureza del GET, convivencia `solo_lectura`, ventana 14 días, límite 30, reapertura, roles, RLS).
   - `api/tests/notificaciones_paridad.rs` — R12 (paridad contra fixtures PHP con `FECHA_ANCLA`).
@@ -102,4 +104,4 @@ tags: [harness, spec]
 - **Detección en el handler de creación de viajes (`migracion-portal-cliente`):** descartada porque esa feature y la carga por Excel (`migracion-importar-informes`) aún no existen y acoplarían el alta de viajes al agrupamiento de notificaciones.
 - **Permitir marcas de lectura en `notificacion_lecturas` antes de `migracion-corte`:** descartada porque el importador copia `notificacion_lecturas` desde MariaDB hasta el corte y sobrescribiría o colisionaría con escrituras locales en PostgreSQL.
 - **Triggers en `viajes`:** descartado por el mismo motivo de convivencia y acoplamiento.
-- **Modal emergente bloqueante / SSE:** descartados por `docs/visual-direction.md` (centro de control tranquilo) y porque SSE llega en `motor-reglas` (feature 18).
+- **Modal emergente bloqueante / SSE:** descartados por `docs/visual-direction.md` (centro de control tranquilo) y porque SSE llega en `motor-reglas` (feature 18, dueña del SSE). Enmienda técnica del 2026-12-16 (revisión cruzada API).

@@ -1,0 +1,111 @@
+---
+feature: "pantalla-mis-viajes"
+status: approved        # draft | approved
+tags: [harness, spec]
+---
+
+# Requisitos — [[pantalla-mis-viajes]]
+
+> Notación EARS. Cada requisito tiene id único R<n>, inmutable una vez aprobado.
+> Ver [[design]] para las decisiones técnicas y [[../../docs/architecture|architecture]]
+> para las reglas de arquitectura que la implementación debe respetar.
+> Usa el vocabulario y las reglas de [[../../docs/product|product]] (§4 T3–T4, §5, §6 y §7),
+> los tokens, estados y accesibilidad de [[../../docs/visual-direction|visual-direction]] (§3–§9),
+> los compuestos de [[../../docs/DISENO|DISENO]], el reparto de piezas de
+> `progress/pantallas-componentes.md` (orden 7 → 8 → 9 → 10), y los endpoints de
+> [[../migracion-lectura-viajes/requirements|migracion-lectura-viajes]].
+> Referencia visual: `docs/referencia/capturas/13-cliente-mis-viajes.webp` y
+> `docs/referencia/capturas/18-movil-cliente.webp`.
+
+Esta feature implementa la pantalla **Mis viajes** (`/_cliente/mis-viajes`) del
+portal del cliente (`cliente_editor` y `cliente_lector`) en **solo lectura**,
+incluyendo el detalle del viaje dentro de la misma pantalla (`?viaje=<id>`, sin
+ruta de detalle aparte para el cliente). Reusa los componentes base de
+`sistema-de-diseno` (6), `estados.ts`, `viajes.ts`, `fechas.ts`, `Esqueleto`,
+`Vacio`, `LineaAvance` y Playwright con axe de `pantalla-inicio` (7), `Filtros`,
+`Tabla`, la lista paginada y `ColaViajes` de `pantalla-despacho` (8), y
+`Segmentado` y el compuesto «Programado vs. real» de `pantalla-detalle-viaje` (9).
+Planificar o duplicar viajes pertenece a `migracion-portal-cliente` (id 15),
+compartir el enlace público pertenece a `enlace-publico-seguimiento` (id 19),
+escribir a monitoreo pertenece a `mensajes-viaje` (id 23) y el mapa en vivo con
+ETA pertenece a `mapa-en-vivo` (id 20).
+
+## Términos
+
+- **Usuario cliente:** usuario autenticado cuyo rol efectivo en PostgreSQL es `cliente_editor` o `cliente_lector` (`migracion-auth-roles`).
+- **Viajes visibles del usuario:** los devueltos por `GET /api/v2/viajes` para la sesión actual (filtrados por `Usuario.clientes` y RLS, fuera de la papelera, de cliente activo y unidad activa, según `migracion-lectura-viajes`).
+- **Tramo activo del viaje:** se reusa la definición única de `web/src/lib/dominio/viajes.ts` (`progress/pantallas-componentes.md`).
+- **Hora programada vs. real:** todo horario mostrado al usuario indica explícitamente si corresponde a lo programado («Cita HH:MM», «Programado») o a lo registrado por monitoreo («Real HH:MM», «Real»), en zona horaria `America/Mexico_City`.
+
+## Requisitos funcionales
+
+### Acceso, datos y aislamiento
+
+- **R1**: WHEN un usuario cliente navega a `/mis-viajes` THE SYSTEM SHALL mantener la guarda de grupo `cliente` (`cliente_editor` o `cliente_lector`) dentro de `MarcoApp` y consultar sus viajes mediante `GET /api/v2/viajes` con el cliente tipado de `web/src/lib/api/cliente.ts` (y nunca con `fetch` manual).
+- **R2**: WHILE la pantalla muestra viajes en `/mis-viajes` THE SYSTEM SHALL presentar únicamente los viajes devueltos por `GET /api/v2/viajes` para los clientes del usuario, sin mostrar el `id` interno del viaje como texto visible al usuario (el identificador visible es siempre el `folio`; la URL puede usar `?viaje=<id>` para conservar la selección dentro de `/mis-viajes`).
+
+### Encabezado
+
+- **R3**: WHEN se renderiza `/mis-viajes` THE SYSTEM SHALL mostrar `EncabezadoPagina` con título `h1` «Mis viajes» y miga en `etiqueta` con el nombre del cliente cuando el usuario tiene un único cliente asignado o «PORTAL DEL CLIENTE» cuando tiene más de uno, sin incluir el selector de rol «Vista cliente» ni controles de cambio de vista del prototipo (`visual-direction` §9).
+
+### Cola de viajes, filtros y paginación
+
+- **R4**: WHEN se renderiza la cola de viajes (`ColaViajes`, reusada de `pantalla-despacho`, con título «Viajes de la empresa» junto al `total` devuelto por la API) THE SYSTEM SHALL mostrar:
+  - el grupo de filtros (`Filtros`, reusado de `pantalla-despacho`, con `aria-pressed`) con las opciones «Todos», «Hoy» (`desde=<hoy>&hasta=<hoy>` en `America/Mexico_City`) y «Próximos» (`desde=<mañana>` en `America/Mexico_City`);
+  - un `Campo` de búsqueda (`q`, con etiqueta accesible «Buscar por folio, unidad, operador o ruta»);
+  - el filtro activo, la búsqueda y la selección (`?viaje=<id>`) sincronizados con los parámetros de la URL (`filtro`, `q`, `viaje`).
+- **R5**: WHEN el usuario cambia el filtro o la búsqueda THE SYSTEM SHALL consultar `GET /api/v2/viajes` con `limite=50` y los parámetros correspondientes, y dibujar cada tarjeta de la cola con: `folio`, `ChipEstado` del viaje (R10), `cliente_nombre` y `fecha_inicio` formateada en `America/Mexico_City`, ruta del tramo activo (`origen → destino`), hora del tramo etiquetada explícitamente («Cita HH:MM» o «Real HH:MM»), y `Avatar` de iniciales con `operador` y `economico` de la unidad.
+- **R6**: WHEN el usuario selecciona una tarjeta de la cola THE SYSTEM SHALL marcarla como seleccionada con fondo `fondo`, borde de 2 px en `acento` y `aria-current="true"`, y actualizar la vista de detalle con ese viaje (por defecto, el primer viaje de la cola).
+- **R7**: WHEN `total` es mayor que la cantidad de viajes cargados en la cola THE SYSTEM SHALL mostrar un `Boton` (variante `borde`) «Mostrar más» que solicita la página siguiente (`pagina + 1`) de `GET /api/v2/viajes` y agrega los nuevos viajes a la cola sin duplicarlos.
+
+### Resumen del viaje seleccionado y línea de avance
+
+- **R8**: WHEN hay un viaje seleccionado THE SYSTEM SHALL mostrar una `Tarjeta` normal con:
+  - miga `<folio> · <economico>` y título `<origen> → <destino>` del tramo activo;
+  - `ChipEstado` del viaje (R10);
+  - `Avatar` de iniciales y nombre del `operador`;
+  - hora de descarga programada del tramo activo etiquetada explícitamente como «Cita HH:MM» en `America/Mexico_City`, sin mostrar valores de ETA ni porcentajes de avance ficticios mientras no provengan de la API (`visual-direction` §7);
+  - la línea de avance por hitos del tramo activo (Salida de patio, Cita de carga, Salida de carga, Descarga y, si `requiere_regreso_origen` es verdadero, Regreso a origen), mostrando los hitos con hora real en `texto`, los hitos pendientes punteados en `acento`, los hitos con retraso en `retraso` acompañados de su diferencia («+N min»), e indicando en texto si cada hito es programado o real;
+  - un espacio reservado en la zona de acciones de la tarjeta para el botón «Compartir seguimiento» (que coloca `enlace-publico-seguimiento`, id 19, pasando el viaje seleccionado).
+
+### Tabla «Programado vs. real» por tramo
+
+- **R9**: WHEN hay un viaje seleccionado THE SYSTEM SHALL mostrar el compuesto «Programado vs. real» (reusado de `pantalla-detalle-viaje`, sobre `Tarjeta` hoja, `Segmentado` por tramo y `Tabla` de `pantalla-despacho`) con:
+  - `Segmentado` (`Tramo 1`, `Tramo 2`, …) inicializado en el tramo activo, y subtítulo con `<origen> → <destino>` (y `ruta` si existe);
+  - `Tabla` con columnas «Hito», «Programado», «Real» y «Diferencia», y filas para Salida de patio (`origen`), Cita de carga (`lugar_carga`), Salida de carga (`lugar_carga`), Descarga (`destino`) y, cuando `requiere_regreso_origen` es verdadero, Regreso a origen (`origen`);
+  - horas formateadas en `America/Mexico_City` (`HH:MM`) con `tabular-nums`, «—» cuando falta un dato, y en «Diferencia» el desfase con signo y unidad (`+N min` en `retraso` si `real > programado`, `−N min` o `0 min` en `ok` si `real <= programado`, o `Pendiente` en `texto-tenue` si falta el dato real);
+  - un `Aviso` informativo debajo de la tabla cuando `instrucciones` del tramo seleccionado no está vacío.
+
+### Estados visibles al cliente
+
+- **R10**: WHILE se representa el estado de un viaje o tramo en `ChipEstado` THE SYSTEM SHALL consumir el mapeo compartido de `web/src/lib/dominio/estados.ts` (`pantalla-inicio`, id 7) para los estados de `visual-direction` §6 con ícono de Lucide y texto («Cancelado», «Completado», «Programado», «Con retraso», «Sin GPS», «En patio» y «En tiempo»), usando para «Sin GPS» el parámetro de umbral que fija `mapa-en-vivo` (id 20), sin definir un umbral propio en esta pantalla.
+- **R11**: WHILE el tramo seleccionado tiene `incidencias` registradas THE SYSTEM SHALL mostrar un `Aviso` informativo de solo lectura con el resumen de incidencias del tramo (tipo, severidad, fecha y estado, sin notas internas), sin controles para crear, editar ni cambiar su estado.
+
+### Estados de pantalla, texto largo y responsive
+
+- **R12**: WHILE la consulta inicial de `GET /api/v2/viajes` está en curso THE SYSTEM SHALL mostrar un `Esqueleto` de carga que reserva el espacio de la cola y del detalle sin saltos de layout.
+- **R13**: WHILE la lista de viajes del usuario está vacía sin filtros activos THE SYSTEM SHALL mostrar el componente `Vacio` con el texto «No tienes viajes programados todavía. Cuando se registre uno para tu empresa, aparecerá aquí.» sin ícono de éxito; y WHILE la búsqueda o el filtro activo («Hoy», «Próximos» o `q`) no devuelve viajes THE SYSTEM SHALL mostrar «No hay viajes que coincidan con este filtro.» junto a un `Boton` (variante `borde`) «Limpiar filtros» que restablece «Todos» y vacía la búsqueda.
+- **R14**: IF `GET /api/v2/viajes` falla por error de red o respuesta distinta de 401 THE SYSTEM SHALL mostrar un `Aviso` de error (`role="alert"`) con el texto «No pudimos cargar tus viajes. Revisa tu conexión o vuelve a intentarlo.» y un `Boton` «Reintentar» que vuelve a ejecutar la consulta.
+- **R15**: WHILE un texto de ruta, cliente, operador o instrucciones excede el ancho de su contenedor THE SYSTEM SHALL partirlo en líneas sin truncarlo con «…» ni desbordar horizontalmente (`visual-direction` §6 y §8); la tabla «Programado vs. real» usará desplazamiento horizontal interno en pantallas angostas.
+- **R16**: WHILE el ancho de pantalla es menor a 768 px (`390 px` de referencia) THE SYSTEM SHALL apilar la cola encima del detalle, mostrar la cola como carrusel horizontal cuyo desplazamiento respete `prefers-reduced-motion` (`docs/DISENO.md`), y mantener todos los controles interactivos con tamaño mínimo de 44 × 44 px y foco visible de 2 px en `acento`.
+- **R17**: WHEN se verifican las vistas de `/mis-viajes` a 1440 px y 390 px con Playwright (reusado de `pantalla-inicio`) THE SYSTEM SHALL comprobar la equivalencia estructural (sin comparación por píxeles) con `docs/referencia/capturas/13-cliente-mis-viajes.webp` y `18-movil-cliente.webp`: regiones presentes (encabezado, cola, resumen del viaje y «Programado vs. real»), contraste AA con axe, ausencia de desbordamiento horizontal de página, objetivos interactivos de 44 × 44 px y uso exclusivo de tokens y componentes de `web/src/lib/ui/` (validado por la prueba de valores sueltos de `sistema-de-diseno`), dejando las capturas de 1440 y 390 px como artefacto para el reviewer (C11).
+
+## Fuera de alcance
+
+- Crear, editar o duplicar viajes y mostrar el botón o destino «Planificar viaje» (`migracion-portal-cliente`, id 15).
+- Implementación del botón y diálogo «Compartir seguimiento» (`enlace-publico-seguimiento`, id 19; aquí solo se reserva el espacio en la tarjeta de resumen).
+- Botón «Escribir a monitoreo» y mensajería en tiempo real (`mensajes-viaje`, id 23).
+- Mapa del trayecto con posiciones GPS y cálculo de ETA (`mapa-en-vivo`, id 20).
+- Estado «En riesgo» propuesto por reglas (`motor-reglas`, id 18).
+- Campos `carretera` y `distancia` en tramos (`docs/product.md` §9).
+- Selector de rol «Vista cliente» / «Ir a monitoreo» y enlaces de Ayuda/Ajustes sin destino (`docs/visual-direction.md` §4 y §9).
+
+## Decisiones (2026-12-16)
+
+1. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N3 y `docs/product.md` §6): el cliente ve los mismos textos de estado que monitoreo (`docs/visual-direction.md` §6).
+2. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` N4 y `docs/product.md` §6): el cliente ve en «Mis viajes» las incidencias de sus viajes en solo lectura con tipo, severidad, fecha y estado, sin notas internas.
+3. **Decidido el 2026-12-16** (recomendación aceptada, `progress/preguntas-negocio.md` Técnicas): la miga del encabezado muestra el nombre del cliente cuando el usuario tiene uno solo, y «PORTAL DEL CLIENTE» cuando tiene dos o más.
+
+## Aprobación
+
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

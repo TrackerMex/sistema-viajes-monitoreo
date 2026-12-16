@@ -59,7 +59,7 @@ tags: [harness, spec]
 
 ## R9 — Comportamiento por fase (capacidad de escritura nativa): convivencia vs. corte
 
-- [ ] (1) Escribir test que falla para R9 (`api/tests/notificaciones_planificaciones.rs::r9_*` y validación en `config.rs`)
+- [ ] (1) Escribir test que falla para R9 (`api/tests/notificaciones_planificaciones.rs::r9_*`; la fase se lee de la base con `db::fase` de `migracion-convivencia-lectura`, no de `config.rs`: enmienda técnica del 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa (capacidad de escritura nativa en la base, sin tarea periódica y 503 `solo_lectura` en `POST` cuando está apagada)
 - [ ] (3) Refactor con tests verdes
 
@@ -72,7 +72,7 @@ tags: [harness, spec]
 ## R11 — Permisos y políticas RLS de escritura en `notificacion_lecturas`
 
 - [ ] (1) Escribir test que falla para R11 (`api/tests/notificaciones_planificaciones.rs::r11_*`)
-- [ ] (2) Implementación mínima que lo pasa (`db/migrations/0005_notificaciones_lecturas_rls.sql`)
+- [ ] (2) Implementación mínima que lo pasa (la migración de esta feature, sin número fijo; enmienda técnica del 2026-12-16)
 - [ ] (3) Refactor con tests verdes
 
 ## R12 — Paridad con las fotografías PHP de `planificaciones.php`
