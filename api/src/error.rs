@@ -49,6 +49,52 @@ pub enum AppError {
     },
     /// Un error que no es culpa del usuario; el detalle va a la traza.
     Interno,
+
+    // ── Portal del cliente (migracion-portal-cliente) ──
+    /// Como `NoEncontrado`, para lo demás que nombra el portal (R3).
+    NoEncontradoDe(Recurso),
+    /// `conflicto` de las rutas del portal (R8 y R9).
+    ConflictoDelPortal,
+    /// `empalme` (R17, R18 y R37).
+    Empalme(Box<Empalmado>),
+    /// `folio_repetido` (R19 y R20), con el folio que escribió el cliente.
+    FolioRepetido(String),
+    /// `estado_no_permite`: agregar un tramo a un viaje cerrado (R24).
+    ViajeCerrado,
+    /// `estado_no_permite`: corregir un tramo cerrado (R26).
+    TramoCerrado,
+    /// `sin_despacho` (R26 y R27).
+    SinDespacho,
+    /// `fuera_de_ventana` (R26).
+    FueraDeVentana,
+    /// `operador_repetido` (R32 y R33).
+    OperadorRepetido,
+    /// `operador_asignado` (R34), con el económico de la unidad.
+    OperadorAsignado(String),
+    /// `operador_requerido` (R37).
+    OperadorRequerido,
+    /// `unidad_repetida` (R35 y R37).
+    UnidadRepetida,
+}
+
+/// Lo que nombra un 404 del portal (migracion-portal-cliente, R3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recurso {
+    Unidad,
+    Operador,
+    Contacto,
+    Cliente,
+    Tramo,
+}
+
+/// Qué ya está ocupado en ese horario y por cuál viaje (R17).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Empalmado {
+    /// `true` si se empalma la unidad; `false`, el operador.
+    pub por_unidad: bool,
+    /// El económico de la unidad o el nombre del operador.
+    pub nombre: String,
+    pub folio: String,
 }
 
 impl AppError {
@@ -57,6 +103,16 @@ impl AppError {
     pub fn para_notificaciones(self) -> Self {
         match self {
             Self::SoloLectura => Self::SoloLecturaNotificaciones,
+            otro => otro,
+        }
+    }
+
+    /// En las rutas del portal, una versión vencida o una clave usada en otro
+    /// envío llevan el mensaje de R9 de migracion-portal-cliente. No
+    /// transforma otros errores.
+    pub fn para_portal(self) -> Self {
+        match self {
+            Self::Conflicto => Self::ConflictoDelPortal,
             otro => otro,
         }
     }
@@ -78,6 +134,19 @@ impl AppError {
             Self::MetodoNoPermitido => StatusCode::METHOD_NOT_ALLOWED,
             Self::Invalido { .. } => StatusCode::BAD_REQUEST,
             Self::Interno => StatusCode::INTERNAL_SERVER_ERROR,
+            // Portal del cliente.
+            Self::NoEncontradoDe(_) => StatusCode::NOT_FOUND,
+            Self::ConflictoDelPortal
+            | Self::Empalme(_)
+            | Self::FolioRepetido(_)
+            | Self::ViajeCerrado
+            | Self::TramoCerrado
+            | Self::SinDespacho
+            | Self::FueraDeVentana
+            | Self::OperadorRepetido
+            | Self::OperadorAsignado(_)
+            | Self::OperadorRequerido
+            | Self::UnidadRepetida => StatusCode::CONFLICT,
         }
     }
 
@@ -97,6 +166,18 @@ impl AppError {
             Self::MetodoNoPermitido => "metodo_no_permitido",
             Self::Invalido { .. } => "datos_invalidos",
             Self::Interno => "error_interno",
+            // Portal del cliente.
+            Self::NoEncontradoDe(_) => "no_encontrado",
+            Self::ConflictoDelPortal => "conflicto",
+            Self::Empalme(_) => "empalme",
+            Self::FolioRepetido(_) => "folio_repetido",
+            Self::ViajeCerrado | Self::TramoCerrado => "estado_no_permite",
+            Self::SinDespacho => "sin_despacho",
+            Self::FueraDeVentana => "fuera_de_ventana",
+            Self::OperadorRepetido => "operador_repetido",
+            Self::OperadorAsignado(_) => "operador_asignado",
+            Self::OperadorRequerido => "operador_requerido",
+            Self::UnidadRepetida => "unidad_repetida",
         }
     }
 
@@ -129,6 +210,53 @@ impl AppError {
                 return Cow::Owned(format!("Revisa «{parametro}»: {regla}."));
             }
             Self::Interno => "Ocurrió un error inesperado. Vuelve a intentarlo.",
+            // Portal del cliente.
+            Self::NoEncontradoDe(Recurso::Unidad) => "No encontramos esa unidad.",
+            Self::NoEncontradoDe(Recurso::Operador) => "No encontramos ese operador.",
+            Self::NoEncontradoDe(Recurso::Contacto) => "No encontramos ese contacto.",
+            Self::NoEncontradoDe(Recurso::Cliente) => "No encontramos ese cliente.",
+            Self::NoEncontradoDe(Recurso::Tramo) => "No encontramos ese tramo.",
+            Self::ConflictoDelPortal => {
+                "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa \
+                 tus cambios."
+            }
+            Self::Empalme(con) => {
+                let recurso = if con.por_unidad {
+                    "La unidad"
+                } else {
+                    "El operador"
+                };
+                return Cow::Owned(format!(
+                    "{recurso} {} ya tiene el viaje {} en ese horario.",
+                    con.nombre, con.folio
+                ));
+            }
+            Self::FolioRepetido(folio) => {
+                return Cow::Owned(format!(
+                    "Ya hay un viaje con el folio {folio}. Usa otro folio."
+                ));
+            }
+            Self::ViajeCerrado => {
+                "Este viaje ya terminó o se canceló: no se le pueden agregar tramos."
+            }
+            Self::TramoCerrado => "Este tramo ya terminó o se canceló: no se puede corregir.",
+            Self::SinDespacho => {
+                "Este tramo no tiene un despacho que se pueda corregir. Avísale a monitoreo."
+            }
+            Self::FueraDeVentana => {
+                "Este tramo se capturó otro día. Pide una solicitud de edición del tramo."
+            }
+            Self::OperadorRepetido => "Ya hay un operador con ese nombre.",
+            Self::OperadorAsignado(economico) => {
+                return Cow::Owned(format!(
+                    "El operador está asignado a la unidad {economico}. Asígnale otro operador \
+                     a la unidad antes de darlo de baja."
+                ));
+            }
+            Self::OperadorRequerido => {
+                "La unidad tiene viajes activos: asígnale otro operador en vez de quitarlo."
+            }
+            Self::UnidadRepetida => "Ya hay una unidad con ese económico.",
         };
         Cow::Borrowed(texto)
     }

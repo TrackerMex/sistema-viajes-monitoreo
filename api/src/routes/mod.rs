@@ -3,18 +3,24 @@
 
 pub mod auth;
 pub mod cabeceras;
+mod captura;
+pub mod contactos;
 pub mod despachos;
+pub mod empalmes;
 mod envio;
 pub mod escritura;
 pub mod fase;
 pub mod incidencias;
 pub mod kpis;
 pub mod monitoreo;
+pub mod numeros_emergencia;
 pub mod openapi;
+pub mod operadores;
 pub mod origen_destino;
 pub mod papelera;
 pub mod parametros;
 pub mod respuestas;
+pub mod rutas_frecuentes;
 pub mod salud;
 pub mod seguimiento;
 pub mod solicitudes;
@@ -26,10 +32,11 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::middleware;
-use axum::routing::get;
+use axum::routing::{get, patch, post};
 use sqlx::PgPool;
 
 use crate::clerk::verificador::{Reloj, Verificador};
+use crate::error::AppError;
 
 /// Estado compartido que Axum entrega a los handlers con `State<AppState>`.
 #[derive(Clone)]
@@ -48,9 +55,12 @@ pub fn router(state: AppState) -> Router {
     // y toda respuesta con `Cache-Control: no-store` (R1).
     let lectura = Router::new()
         .route("/api/v2/incidencias", get(incidencias::listar))
-        .route("/api/v2/viajes", get(viajes::listar))
-        .route("/api/v2/viajes/{id}", get(viajes::obtener))
-        .route("/api/v2/unidades", get(unidades::listar))
+        .route("/api/v2/empalmes", get(empalmes::listar))
+        .route(
+            "/api/v2/numeros-emergencia",
+            get(numeros_emergencia::listar),
+        )
+        .route("/api/v2/rutas-frecuentes", get(rutas_frecuentes::listar))
         .route("/api/v2/kpis/hoy", get(kpis::de_hoy))
         .route("/api/v2/fase", get(fase::fase))
         .route("/api/v2/despachos", get(despachos::listar))
@@ -63,9 +73,54 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/salud", get(salud::salud))
         .route("/api/v2/auth/yo", get(auth::yo))
         .merge(lectura)
+        .merge(portal())
         .merge(monitoreo::rutas())
         .merge(solicitudes::rutas())
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
         .with_state(state)
+}
+
+/// Viajes y catálogos del portal del cliente (migracion-portal-cliente): las
+/// lecturas conservan el 405 a HEAD y a todo método que la ruta no declara, y
+/// todas las respuestas llevan `Cache-Control: no-store`.
+fn portal() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v2/viajes",
+            get(viajes::listar).post(viajes::programar),
+        )
+        .route(
+            "/api/v2/viajes/{id}",
+            get(viajes::obtener).patch(viajes::corregir),
+        )
+        .route("/api/v2/viajes/{id}/tramos", post(viajes::agregar_tramo))
+        .route(
+            "/api/v2/unidades",
+            get(unidades::listar).post(unidades::crear),
+        )
+        .route("/api/v2/unidades/{id}", patch(unidades::cambiar))
+        .route(
+            "/api/v2/operadores",
+            get(operadores::listar).post(operadores::crear),
+        )
+        .route(
+            "/api/v2/operadores/{id}",
+            patch(operadores::cambiar).delete(operadores::dar_de_baja),
+        )
+        .route(
+            "/api/v2/contactos",
+            get(contactos::listar).post(contactos::crear),
+        )
+        .route(
+            "/api/v2/contactos/{id}",
+            patch(contactos::cambiar).delete(contactos::dar_de_baja),
+        )
+        .route(
+            "/api/v2/rutas-frecuentes/ocultar",
+            post(rutas_frecuentes::ocultar),
+        )
+        .method_not_allowed_fallback(|| async { AppError::MetodoNoPermitido })
+        .layer(middleware::from_fn(respuestas::sin_head))
+        .layer(middleware::map_response(respuestas::sin_cache))
 }

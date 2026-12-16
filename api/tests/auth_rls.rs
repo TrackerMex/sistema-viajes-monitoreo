@@ -146,6 +146,36 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
             "tramo_ids",
         ],
     ),
+    // migracion-portal-cliente (0015): los catálogos que el cliente_editor
+    // escribe directo. Sin `activo` al insertar: nacen activos. `legacy_key`
+    // del directorio no tiene permiso.
+    (
+        "unidades",
+        &[
+            "cliente_id",
+            "economico",
+            "placas",
+            "operador",
+            "telefonos",
+            "equipos",
+            "operador_id",
+        ],
+    ),
+    ("operadores", &["cliente_id", "nombre", "telefonos"]),
+    (
+        "directorio_monitoreo",
+        &[
+            "cliente_id",
+            "nombre",
+            "cargo",
+            "area",
+            "prioridad",
+            "telefonos",
+            "correos",
+            "acciones",
+            "observaciones",
+        ],
+    ),
 ];
 
 /// Tablas con `UPDATE` acotado por columnas para `tracker_app` de monitoreo.
@@ -188,6 +218,35 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("tramos_catalogo", &["veces_usada", "ultima_vez_usada"]),
+    // migracion-portal-cliente (0015): lo que el cliente_editor cambia en sus
+    // catálogos. Una baja es `activo` en falso; nadie tiene DELETE.
+    (
+        "unidades",
+        &[
+            "economico",
+            "placas",
+            "operador",
+            "telefonos",
+            "equipos",
+            "operador_id",
+            "activo",
+        ],
+    ),
+    ("operadores", &["nombre", "telefonos", "activo"]),
+    (
+        "directorio_monitoreo",
+        &[
+            "nombre",
+            "cargo",
+            "area",
+            "prioridad",
+            "telefonos",
+            "correos",
+            "acciones",
+            "observaciones",
+            "activo",
+        ],
+    ),
 ];
 
 /// Las 26 tablas de R16 más las tablas nativas de escritura de monitoreo.
@@ -793,7 +852,11 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     pool: PgPool,
 ) {
     let politicas_insert: &[(&str, i64)] = &[
-        ("bitacora_eventos", 4),
+        // La quinta es `evento_portal` de migracion-portal-cliente (0015).
+        ("bitacora_eventos", 5),
+        ("unidades", 1),
+        ("operadores", 1),
+        ("directorio_monitoreo", 1),
         ("viaje_incidencias", 1),
         ("estados_incidencia", 1),
         ("papelera_operaciones", 1),
@@ -823,6 +886,9 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "despachos",
         "estados_incidencia",
         "papelera_operaciones",
+        "unidades",
+        "operadores",
+        "directorio_monitoreo",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \

@@ -64,6 +64,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             "servicio",
             "ajeno",
             "solicitudes",
+            "programacion",
         ]
         .into_iter()
         .fold(sql.to_owned(), |texto, rol| {
@@ -102,18 +103,24 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         .await
         .unwrap();
 
-    // R25–R28. La cesión de funciones no debe dejar SET, herencia
-    // ni capacidad de crear objetos al dueño de las operaciones.
-    let permisos = propio("SELECT pg_has_role('tracker_owner','tracker_solicitudes','SET')
-            OR pg_has_role('tracker_owner','tracker_solicitudes','USAGE')
-            OR has_schema_privilege('tracker_solicitudes','public','CREATE')
-            OR (SELECT count(*) FROM pg_proc WHERE proowner='tracker_solicitudes'::regrole AND prosecdef)<>3");
-    assert!(
-        !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
-            .fetch_one(&mut *tx)
-            .await
-            .unwrap()
-    );
+    // R25–R28, y las funciones del portal del cliente (0015). La cesión de
+    // funciones no debe dejar SET, herencia ni capacidad de crear objetos al
+    // dueño de las operaciones.
+    for (rol, funciones) in [("tracker_solicitudes", 3), ("tracker_programacion", 9)] {
+        let permisos = propio(&format!(
+            "SELECT pg_has_role('tracker_owner','{rol}','SET')
+            OR pg_has_role('tracker_owner','{rol}','USAGE')
+            OR has_schema_privilege('{rol}','public','CREATE')
+            OR (SELECT count(*) FROM pg_proc WHERE proowner='{rol}'::regrole AND prosecdef)<>{funciones}"
+        ));
+        assert!(
+            !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap(),
+            "{rol}"
+        );
+    }
     for (cambio, script) in [
         (
             "GRANT tracker_solicitudes TO tracker_owner WITH SET TRUE, INHERIT FALSE",
@@ -121,6 +128,10 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         ),
         (
             "GRANT tracker_solicitudes TO tracker_owner WITH SET FALSE, INHERIT TRUE",
+            &arranque,
+        ),
+        (
+            "GRANT tracker_programacion TO tracker_owner WITH SET TRUE, INHERIT FALSE",
             &arranque,
         ),
         ("ALTER ROLE tracker_owner CREATEDB", &arranque),

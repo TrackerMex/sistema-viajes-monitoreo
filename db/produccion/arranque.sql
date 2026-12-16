@@ -21,7 +21,7 @@ BEGIN
         WHERE m.member = 'tracker_owner'::regrole
           AND grupo.rolname NOT IN ('tracker_app', 'tracker_importador')
           AND NOT (
-              grupo.rolname IN ('tracker_servicio', 'tracker_api', 'tracker_solicitudes')
+              grupo.rolname IN ('tracker_servicio', 'tracker_api', 'tracker_solicitudes', 'tracker_programacion')
               AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
           )
     ) THEN

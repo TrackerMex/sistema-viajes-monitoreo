@@ -20,6 +20,15 @@ pub async fn solo_get(peticion: Request, siguiente: Next) -> Response {
     siguiente.run(peticion).await
 }
 
+/// En las rutas que leen y escriben, HEAD tampoco llega al handler de GET:
+/// 405 antes de extraer la sesión, como en `solo_get`.
+pub async fn sin_head(peticion: Request, siguiente: Next) -> Response {
+    if peticion.method() == Method::HEAD {
+        return AppError::MetodoNoPermitido.into_response();
+    }
+    siguiente.run(peticion).await
+}
+
 /// Toda respuesta de una ruta de lectura, también los errores y el 405, sale
 /// con `Cache-Control: no-store` (R1).
 pub async fn sin_cache(mut respuesta: Response) -> Response {
@@ -43,6 +52,15 @@ pub enum CodigoDeError {
     MetodoNoPermitido,
     SoloLectura,
     Conflicto,
+    Empalme,
+    FolioRepetido,
+    EstadoNoPermite,
+    SinDespacho,
+    FueraDeVentana,
+    OperadorRepetido,
+    OperadorAsignado,
+    OperadorRequerido,
+    UnidadRepetida,
     CuerpoDemasiadoGrande,
     TipoNoAdmitido,
     AutenticacionNoDisponible,
@@ -105,6 +123,43 @@ pub enum ErroresDeLectura {
     Interno(ErrorDeLaApi),
     /// `base_no_disponible` (PostgreSQL no responde) o
     /// `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+    #[response(status = 503)]
+    NoDisponible(ErrorDeLaApi),
+}
+
+/// Los errores de toda ruta de escritura del portal del cliente
+/// (migracion-portal-cliente, R1–R9). Los 409 propios de cada ruta van en su
+/// descripción.
+#[derive(IntoResponses)]
+#[allow(dead_code)]
+pub enum ErroresDelPortal {
+    /// `datos_invalidos`: cabecera, cuerpo o campo que no cumple su regla. El
+    /// mensaje nombra el campo como el contrato (`tramos[2].cita_carga`).
+    #[response(status = 400)]
+    DatosInvalidos(ErrorDeLaApi),
+    /// `sin_sesion`: sin token de Clerk válido.
+    #[response(status = 401)]
+    SinSesion(ErrorDeLaApi),
+    /// `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo),
+    /// `doble_factor_requerido` o `sin_permiso` (no es `cliente_editor`, o el
+    /// cuerpo trae un campo reservado a monitoreo).
+    #[response(status = 403)]
+    SinPermiso(ErrorDeLaApi),
+    /// `no_encontrado`: lo que nombra la URL o el cuerpo no existe, está dado
+    /// de baja o en la papelera, o no es de los clientes del usuario.
+    #[response(status = 404)]
+    NoEncontrado(ErrorDeLaApi),
+    /// `cuerpo_demasiado_grande`: más de 64 KiB.
+    #[response(status = 413)]
+    CuerpoGrande(ErrorDeLaApi),
+    /// `tipo_no_admitido`: el cuerpo no es `application/json`.
+    #[response(status = 415)]
+    TipoNoAdmitido(ErrorDeLaApi),
+    /// `error_interno`.
+    #[response(status = 500)]
+    Interno(ErrorDeLaApi),
+    /// `solo_lectura` (la escritura nativa está apagada),
+    /// `base_no_disponible` o `autenticacion_no_disponible`.
     #[response(status = 503)]
     NoDisponible(ErrorDeLaApi),
 }

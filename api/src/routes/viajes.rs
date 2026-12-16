@@ -19,9 +19,11 @@ use crate::domain::viajes::{
 };
 use crate::error::AppError;
 use crate::routes::AppState;
-use crate::routes::auth::usuario_de_la_sesion;
+use crate::routes::auth::{UsuarioEditor, usuario_de_la_sesion};
+use crate::routes::envio::{Envio, EnvioDeAlta};
+use crate::routes::escritura::EscrituraNativa;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
-use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura};
+use crate::routes::respuestas::{ErrorDeLaApi, ErroresDeLectura, ErroresDelPortal};
 
 // ── Esquemas solo para el contrato ──────────────────────────────────────
 
@@ -177,6 +179,13 @@ pub struct Tramo {
     pub es_favorito: bool,
     /// 5 usos o más.
     pub es_ruta_frecuente: bool,
+    /// Solo en el detalle (`GET /viajes/{id}` y las escrituras del portal): el
+    /// día, en `America/Mexico_City`, en que se capturó el despacho vinculado
+    /// del tramo, o nulo si no tiene uno. Si es hoy, el `cliente_editor` puede
+    /// corregir el tramo (migracion-portal-cliente, R43).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub dia_captura: Option<Option<String>>,
     #[schema(format = DateTime)]
     pub created_at: String,
     #[schema(format = DateTime)]
@@ -218,6 +227,7 @@ impl Tramo {
             veces_usada: t.veces_usada,
             es_favorito: t.es_favorito,
             es_ruta_frecuente: t.veces_usada >= RUTA_FRECUENTE_MIN_USOS,
+            dia_captura: None,
             created_at: t.created_at,
             updated_at: t.updated_at,
             incidencias: leido
@@ -388,12 +398,13 @@ pub struct DetalleDeViaje {
     pub viaje: ViajeDetallado,
 }
 
-/// Las ampliaciones de monitoreo se omiten para ambos roles de cliente.
+/// Los eventos se omiten para ambos roles de cliente; la versión, solo para
+/// `cliente_lector`, que no escribe.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ViajeDetallado {
     #[serde(flatten)]
     pub viaje: Viaje,
-    /// Versión opaca para If-Match. Solo monitoreo.
+    /// Versión opaca para `If-Match`. Solo monitoreo y `cliente_editor`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = String, pattern = "^[0-9a-f]{64}$")]
     pub version: Option<String>,
@@ -681,6 +692,189 @@ pub async fn obtener(
             eventos,
         },
     }))
+}
+
+// ── Escrituras del portal del cliente (migracion-portal-cliente) ─────────
+
+/// Un tramo que programa el cliente (R11). Los textos se recortan a los
+/// lados; un opcional vacío equivale a nulo. Los horarios van en RFC 3339
+/// con segundos y zona, y en orden estricto.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct TramoNuevo {
+    #[schema(max_length = 100)]
+    ruta: Option<String>,
+    #[schema(min_length = 1, max_length = 255)]
+    origen: String,
+    #[schema(max_length = 255)]
+    lugar_carga: Option<String>,
+    #[schema(min_length = 1, max_length = 255)]
+    destino: String,
+    #[schema(max_length = 2000)]
+    instrucciones: Option<String>,
+    #[schema(format = DateTime)]
+    salida_patio: String,
+    #[schema(format = DateTime)]
+    cita_carga: String,
+    #[schema(format = DateTime)]
+    salida_carga: String,
+    #[schema(format = DateTime)]
+    descarga_programada: String,
+    /// Por omisión, falso.
+    #[schema(nullable = false)]
+    requiere_regreso_origen: Option<bool>,
+    /// Solo si el tramo requiere regreso; posterior a su descarga.
+    #[schema(format = DateTime)]
+    regreso_origen_programado: Option<String>,
+}
+
+/// Cuerpo de `POST /api/v2/viajes` (R11).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct ViajeNuevo {
+    #[schema(minimum = 1)]
+    cliente_id: i64,
+    #[schema(min_length = 1, max_length = 100)]
+    folio: String,
+    #[schema(minimum = 1)]
+    unidad_id: i64,
+    /// Si no es el asignado a la unidad, se le asigna (R18).
+    #[schema(minimum = 1)]
+    operador_id: i64,
+    #[schema(min_items = 1, max_items = 20)]
+    tramos: Vec<TramoNuevo>,
+}
+
+/// Un tramo por corregir: su `id` y solo lo que cambia (R25). Nulo o vacío
+/// quita un dato opcional.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct TramoCorregido {
+    #[schema(minimum = 1)]
+    id: i64,
+    #[schema(max_length = 100)]
+    ruta: Option<String>,
+    #[schema(nullable = false, min_length = 1, max_length = 255)]
+    origen: Option<String>,
+    #[schema(max_length = 255)]
+    lugar_carga: Option<String>,
+    #[schema(nullable = false, min_length = 1, max_length = 255)]
+    destino: Option<String>,
+    #[schema(max_length = 2000)]
+    instrucciones: Option<String>,
+    #[schema(nullable = false, format = DateTime)]
+    salida_patio: Option<String>,
+    #[schema(nullable = false, format = DateTime)]
+    cita_carga: Option<String>,
+    #[schema(nullable = false, format = DateTime)]
+    salida_carga: Option<String>,
+    #[schema(nullable = false, format = DateTime)]
+    descarga_programada: Option<String>,
+    #[schema(nullable = false)]
+    requiere_regreso_origen: Option<bool>,
+    #[schema(format = DateTime)]
+    regreso_origen_programado: Option<String>,
+}
+
+/// Cuerpo de `PATCH /api/v2/viajes/{id}` (R25): el folio, los tramos o los
+/// dos.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct CorreccionDeViaje {
+    #[schema(nullable = false, min_length = 1, max_length = 100)]
+    folio: Option<String>,
+    #[schema(nullable = false, min_items = 1, max_items = 20)]
+    tramos: Option<Vec<TramoCorregido>>,
+}
+
+/// `POST /api/v2/viajes`: programar un viaje (R11–R22). Solo `cliente_editor`.
+#[utoipa::path(
+    post,
+    path = "/api/v2/viajes",
+    operation_id = "programar_viaje",
+    tag = "viajes",
+    params(("Idempotency-Key" = String, Header, description = "UUID de este envío")),
+    request_body = ViajeNuevo,
+    responses(
+        (status = 201, description = "El viaje programado", body = DetalleDeViaje,
+            headers(("Location" = String, description = "`/api/v2/viajes/<id>`"))),
+        (status = 409, description = "`empalme`, `folio_repetido` o `conflicto` (la clave ya se \
+            usó con otro envío)", body = ErrorDeLaApi),
+        ErroresDelPortal,
+    ),
+)]
+pub async fn programar(
+    State(_estado): State<AppState>,
+    UsuarioEditor(_usuario): UsuarioEditor,
+    _fase: EscrituraNativa,
+    _envio: EnvioDeAlta,
+) -> Result<Json<DetalleDeViaje>, AppError> {
+    Err(AppError::Interno)
+}
+
+/// `POST /api/v2/viajes/{id}/tramos`: agregar un tramo al final (R23 y R24).
+/// Solo `cliente_editor`.
+#[utoipa::path(
+    post,
+    path = "/api/v2/viajes/{id}/tramos",
+    operation_id = "agregar_tramo",
+    tag = "viajes",
+    params(
+        ("id" = i64, Path, minimum = 1),
+        ("Idempotency-Key" = String, Header, description = "UUID de este envío"),
+        ("If-Match" = String, Header, description = "Versión del viaje entre comillas dobles"),
+    ),
+    request_body = TramoNuevo,
+    responses(
+        (status = 201, description = "El viaje con el tramo nuevo", body = DetalleDeViaje),
+        (status = 409, description = "`conflicto`, `estado_no_permite`, `empalme` o \
+            `folio_repetido`", body = ErrorDeLaApi),
+        ErroresDelPortal,
+    ),
+)]
+pub async fn agregar_tramo(
+    State(_estado): State<AppState>,
+    UsuarioEditor(_usuario): UsuarioEditor,
+    _fase: EscrituraNativa,
+    _ruta: Result<Path<String>, PathRejection>,
+    _envio: Envio,
+) -> Result<Json<DetalleDeViaje>, AppError> {
+    Err(AppError::Interno)
+}
+
+/// `PATCH /api/v2/viajes/{id}`: corregir la programación el día de captura
+/// (R25–R27). Solo `cliente_editor`.
+#[utoipa::path(
+    patch,
+    path = "/api/v2/viajes/{id}",
+    operation_id = "corregir_programacion",
+    tag = "viajes",
+    params(
+        ("id" = i64, Path, minimum = 1),
+        ("Idempotency-Key" = String, Header, description = "UUID de este envío"),
+        ("If-Match" = String, Header, description = "Versión del viaje entre comillas dobles"),
+    ),
+    request_body = CorreccionDeViaje,
+    responses(
+        (status = 200, description = "El viaje corregido; sin cambios, como estaba",
+            body = DetalleDeViaje),
+        (status = 409, description = "`conflicto`, `estado_no_permite`, `sin_despacho`, \
+            `fuera_de_ventana`, `empalme` o `folio_repetido`", body = ErrorDeLaApi),
+        ErroresDelPortal,
+    ),
+)]
+pub async fn corregir(
+    State(_estado): State<AppState>,
+    UsuarioEditor(_usuario): UsuarioEditor,
+    _fase: EscrituraNativa,
+    _ruta: Result<Path<String>, PathRejection>,
+    _envio: Envio,
+) -> Result<Json<DetalleDeViaje>, AppError> {
+    Err(AppError::Interno)
 }
 
 #[cfg(test)]
