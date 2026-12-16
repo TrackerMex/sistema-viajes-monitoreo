@@ -330,8 +330,10 @@ bash scripts/ensayo-convivencia                         # ensayo aislado con dat
 bash scripts/convivencia-verificar <url>                # verificar un despliegue autorizado
 cd api && cargo run -- accesos lista [--pendientes]     # usuarios con su rol legacy, rol efectivo y origen (los pendientes de revisión)
 cd api && cargo run -- accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]   # decisión humana de rol (los clientes salen de usuario_clientes)
+cd api && cargo run -- accesos desactivar <usuario_id> --por <nombre> [--nota <texto>]   # estado de una cuenta admin (o reactivar); las demás se cambian en Administración
 cd api && cargo run -- clerk importar --usuario <id> [--simular]   # un usuario a Clerk con su bcrypt (necesita CLERK_SECRET_KEY en el entorno)
 cd api && cargo run -- clerk sincronizar [--simular]   # altas, bajas, correos y contraseñas de usuarios → Clerk, hasta el corte
+cd api && cargo run -- clerk invitar --usuario <id> --control <id> --por <nombre>   # tras el corte; también vincular (--clerk <user_…>), reconciliar y correo (--correo <nuevo>): docs/despliegue.md
 bash scripts/clerk-prueba-real                          # prueba #[ignore] contra la instancia de desarrollo de Clerk (--help)
 bash scripts/estructura-produccion <volcado.sql>        # regenera db/dev/produccion/estructura.sql (solo CREATE/ALTER TABLE); el volcado de producción nunca entra al repo
 bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
