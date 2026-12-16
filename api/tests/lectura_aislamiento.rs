@@ -12,8 +12,13 @@ use comun::lectura::{
 };
 use serde_json::Value;
 use sqlx::PgPool;
-use tracker_api::db::sesion::transaccion_de_usuario;
+use tracker_api::db::despachos::FiltrosDeDespachos;
+use tracker_api::db::seguimiento::FiltrosDeSeguimiento;
+use tracker_api::db::sesion::{transaccion_de_lectura, transaccion_de_usuario};
+use tracker_api::db::{despachos, origen_destino, seguimiento, unidades, viajes};
+use tracker_api::domain::paginacion::Paginacion;
 use tracker_api::domain::roles::{Rol, Usuario};
+use tracker_api::domain::viajes::{ConsultaDeViajes, FiltroDeCliente, FiltrosDeViajes};
 
 fn lector(id: i64, clientes: &[i64]) -> Usuario {
     Usuario {
@@ -318,4 +323,211 @@ async fn r19_e2_una_unidad_de_otro_cliente_no_se_asocia_al_viaje_ni_al_despacho(
             "usuario {usuario}"
         );
     }
+}
+
+// ── R19–R20: cada función de db/ con su barrera de cliente ──────────────
+
+/// La fecha ancla del escenario, como la recibe `db/viajes.rs`.
+const AHORA: f64 = 1_797_012_000.0;
+
+/// Ids 1 a 30: más que los viajes y tramos del escenario, de los dos
+/// clientes.
+fn ids_mezclados() -> Vec<i64> {
+    (1..=30).collect()
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r19_r20_las_cargas_por_id_respetan_el_filtro_de_cliente(pool: PgPool) {
+    escenario(&pool).await;
+    // Una sesión que ve los dos clientes, con el filtro de uno: la barrera
+    // es la consulta, no RLS.
+    let dos = lector(LECTOR_DOS_CLIENTES, &[NORTE, BAJIO]);
+    let solo_bajio = FiltroDeCliente::Clientes(vec![BAJIO]);
+    let mut tx = transaccion_de_lectura(&pool, &dos).await.unwrap();
+    let ids = ids_mezclados();
+
+    let de_viajes = viajes::viajes_por_id(&mut tx, AHORA, &ids, false, true, &solo_bajio)
+        .await
+        .unwrap();
+    assert!(!de_viajes.is_empty());
+    assert!(
+        de_viajes.iter().all(|viaje| viaje.cliente_id == BAJIO),
+        "viajes_por_id: {de_viajes:?}"
+    );
+    let de_tramos = viajes::tramos_de(&mut tx, AHORA, &ids, true, &solo_bajio)
+        .await
+        .unwrap();
+    let mut viajes_de_los_tramos: Vec<i64> = de_tramos.iter().map(|t| t.viaje_id).collect();
+    viajes_de_los_tramos.dedup();
+    // Los viajes de Bajío (7 en la papelera y 11 con la unidad inactiva:
+    // la visibilidad del viaje la decide la fase 1, no esta carga).
+    assert_eq!(viajes_de_los_tramos, [3, 5, 6, 7, 11], "tramos_de");
+    let de_incidencias = viajes::incidencias_de(&mut tx, &ids, &solo_bajio)
+        .await
+        .unwrap();
+    let tramos: Vec<i64> = de_incidencias.iter().map(|i| i.tramo_id).collect();
+    assert_eq!(
+        tramos,
+        [7, 12],
+        "incidencias_de: el tramo 4 es del cliente 1"
+    );
+    let filtros = FiltrosDeSeguimiento {
+        clientes: solo_bajio.clone(),
+        despachos: None,
+        desde: None,
+        hasta: None,
+        solo_despachos_del_cliente: true,
+    };
+    let de_seguimiento = seguimiento::incidencias_de(&mut tx, &ids, &filtros)
+        .await
+        .unwrap();
+    let filas: Vec<i64> = de_seguimiento.iter().map(|i| i.seguimiento_id).collect();
+    assert_eq!(
+        filas,
+        [2],
+        "seguimiento::incidencias_de: la 1 es del cliente 1"
+    );
+    tx.rollback().await.unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r20_cada_funcion_de_db_con_todos_bajo_un_lector_solo_da_sus_filas(pool: PgPool) {
+    escenario(&pool).await;
+    let bajio = lector(LECTOR_BAJIO, &[BAJIO]);
+    let todos = FiltroDeCliente::Todos;
+    let mut tx = transaccion_de_lectura(&pool, &bajio).await.unwrap();
+    let ids = ids_mezclados();
+
+    // viajes
+    let consulta = ConsultaDeViajes {
+        con_tramos: true,
+        ..ConsultaDeViajes::default()
+    };
+    let filtros = FiltrosDeViajes::default();
+    let mut pagina = viajes::ids_de_pagina(&mut tx, AHORA, &consulta, &todos)
+        .await
+        .unwrap();
+    pagina.sort_unstable();
+    assert_eq!(pagina, [3, 5, 6], "ids_de_pagina");
+    assert_eq!(
+        viajes::total(&mut tx, AHORA, &filtros, &todos)
+            .await
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        viajes::resumen(&mut tx, AHORA, &filtros, &todos)
+            .await
+            .unwrap()
+            .total,
+        3
+    );
+    let facetas = viajes::facetas_de_unidades(&mut tx, AHORA, &filtros, &todos)
+        .await
+        .unwrap();
+    assert!(
+        facetas
+            .iter()
+            .all(|f| f.cliente_nombre == "Logística Bajío"),
+        "facetas: {facetas:?}"
+    );
+    let de_viajes = viajes::viajes_por_id(&mut tx, AHORA, &ids, false, true, &todos)
+        .await
+        .unwrap();
+    assert!(
+        !de_viajes.is_empty() && de_viajes.iter().all(|v| v.cliente_id == BAJIO),
+        "viajes_por_id: {de_viajes:?}"
+    );
+    let de_tramos = viajes::tramos_de(&mut tx, AHORA, &ids, true, &todos)
+        .await
+        .unwrap();
+    assert!(
+        de_tramos
+            .iter()
+            .all(|t| de_viajes.iter().any(|v| v.id == t.viaje_id)),
+        "tramos_de: {de_tramos:?}"
+    );
+    let tramos: Vec<i64> = viajes::incidencias_de(&mut tx, &ids, &todos)
+        .await
+        .unwrap()
+        .iter()
+        .map(|i| i.tramo_id)
+        .collect();
+    assert_eq!(tramos, [7, 12], "incidencias_de");
+    assert!(
+        !viajes::visible(&mut tx, AHORA, 2, &todos).await.unwrap(),
+        "visible: el viaje 2 es del cliente 1"
+    );
+    let hoy = FiltrosDeViajes {
+        desde: tracker_api::domain::fechas::Fecha::desde_texto("2026-12-11"),
+        hasta: tracker_api::domain::fechas::Fecha::desde_texto("2026-12-11"),
+        ..FiltrosDeViajes::default()
+    };
+    let conteos = viajes::conteos_del_dia(&mut tx, AHORA, &hoy, &todos)
+        .await
+        .unwrap();
+    assert_eq!(
+        (conteos.tramos_en_curso, conteos.incidencias, conteos.media),
+        (1, 1, 0),
+        "conteos_del_dia: el tramo 4 y su incidencia media son del cliente 1"
+    );
+
+    // unidades
+    assert!(
+        unidades::activas_del_cliente(&mut tx, NORTE, &todos)
+            .await
+            .unwrap()
+            .is_empty(),
+        "activas_del_cliente"
+    );
+
+    // despachos
+    let filtros = FiltrosDeDespachos {
+        clientes: todos.clone(),
+        desde: None,
+        hasta: None,
+        lector: None,
+    };
+    let pagina = despachos::pagina(&mut tx, &filtros, None, Paginacion::default())
+        .await
+        .unwrap();
+    let mut de_despachos: Vec<i64> = pagina.iter().map(|d| d.id).collect();
+    de_despachos.sort_unstable();
+    assert_eq!(de_despachos, [6, 7, 12, 14, 15], "despachos::pagina");
+    assert_eq!(despachos::total(&mut tx, &filtros).await.unwrap(), 5);
+
+    // seguimiento
+    let filtros = FiltrosDeSeguimiento {
+        clientes: todos.clone(),
+        despachos: None,
+        desde: None,
+        hasta: None,
+        solo_despachos_del_cliente: true,
+    };
+    let filas: Vec<i64> = seguimiento::pagina(&mut tx, &filtros, Paginacion::default())
+        .await
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(filas, [3, 2], "seguimiento::pagina");
+    assert_eq!(seguimiento::total(&mut tx, &filtros).await.unwrap(), 2);
+    let filas: Vec<i64> = seguimiento::incidencias_de(&mut tx, &ids, &filtros)
+        .await
+        .unwrap()
+        .iter()
+        .map(|i| i.seguimiento_id)
+        .collect();
+    assert_eq!(filas, [2], "seguimiento::incidencias_de");
+
+    // origen-destino
+    let registros: Vec<i64> = origen_destino::pagina(&mut tx, &todos, Paginacion::default())
+        .await
+        .unwrap()
+        .iter()
+        .map(|o| o.id)
+        .collect();
+    assert_eq!(registros, [2], "origen_destino::pagina");
+    assert_eq!(origen_destino::total(&mut tx, &todos).await.unwrap(), 1);
+    tx.rollback().await.unwrap();
 }

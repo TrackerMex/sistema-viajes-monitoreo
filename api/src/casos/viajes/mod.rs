@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use crate::db;
 use crate::db::sesion::TransaccionDeUsuario;
 use crate::db::viajes::{FilaIncidencia, FilaTramo, FilaViaje};
+use crate::domain::viajes::FiltroDeCliente;
 
 /// Un viaje leído, con sus tramos si se pidieron.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,23 +34,30 @@ pub(crate) async fn armar(
     agregados_con_cancelados: bool,
     con_cancelados: bool,
     con_tramos: bool,
+    clientes: &FiltroDeCliente,
 ) -> Result<Vec<ViajeLeido>, sqlx::Error> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let mut viajes: HashMap<i64, FilaViaje> =
-        db::viajes::viajes_por_id(tx, ahora, ids, agregados_con_cancelados, con_cancelados)
-            .await?
-            .into_iter()
-            .map(|viaje| (viaje.id, viaje))
-            .collect();
+    let mut viajes: HashMap<i64, FilaViaje> = db::viajes::viajes_por_id(
+        tx,
+        ahora,
+        ids,
+        agregados_con_cancelados,
+        con_cancelados,
+        clientes,
+    )
+    .await?
+    .into_iter()
+    .map(|viaje| (viaje.id, viaje))
+    .collect();
 
     let mut tramos_por_viaje: HashMap<i64, Vec<TramoLeido>> = HashMap::new();
     if con_tramos {
-        let tramos = db::viajes::tramos_de(tx, ahora, ids, con_cancelados).await?;
+        let tramos = db::viajes::tramos_de(tx, ahora, ids, con_cancelados, clientes).await?;
         let ids_de_tramos: Vec<i64> = tramos.iter().map(|tramo| tramo.id).collect();
         let mut incidencias: HashMap<i64, Vec<FilaIncidencia>> = HashMap::new();
-        for incidencia in db::viajes::incidencias_de(tx, &ids_de_tramos).await? {
+        for incidencia in db::viajes::incidencias_de(tx, &ids_de_tramos, clientes).await? {
             incidencias
                 .entry(incidencia.tramo_id)
                 .or_default()

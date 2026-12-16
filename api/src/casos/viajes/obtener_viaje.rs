@@ -30,7 +30,7 @@ pub async fn obtener_viaje(
         tx.commit().await?;
         return Ok(None);
     }
-    let viaje = armar(&mut tx, ahora, &[id], false, true, true)
+    let viaje = armar(&mut tx, ahora, &[id], false, true, true, &clientes)
         .await?
         .into_iter()
         .next();

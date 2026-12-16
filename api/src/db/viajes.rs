@@ -246,11 +246,7 @@ fn filtrar(
         consulta.push(" OR v.estado = 'cancelado'");
     }
     consulta.push(")");
-    if let FiltroDeCliente::Clientes(ids) = clientes {
-        consulta.push(" AND v.cliente_id = ANY(");
-        consulta.push_bind(ids.clone());
-        consulta.push(")");
-    }
+    de_los_clientes(consulta, clientes);
     if let (Some(unidad), false) = (filtros.unidad, sin_unidad) {
         consulta.push(" AND v.unidad_id = ");
         consulta.push_bind(unidad);
@@ -330,6 +326,16 @@ fn filtrar(
     if filtros.con_retraso {
         consulta.push(" AND ");
         consulta.push(viaje_con_retraso(cancelados));
+    }
+}
+
+/// ` AND v.cliente_id = ANY(…)` con `Clientes`: la barrera explícita de cada
+/// consulta (R19), también en las cargas por id.
+fn de_los_clientes(consulta: &mut QueryBuilder<Postgres>, clientes: &FiltroDeCliente) {
+    if let FiltroDeCliente::Clientes(ids) = clientes {
+        consulta.push(" AND v.cliente_id = ANY(");
+        consulta.push_bind(ids.clone());
+        consulta.push(")");
     }
 }
 
@@ -461,6 +467,7 @@ pub async fn viajes_por_id(
     ids: &[i64],
     agregados_con_cancelados: bool,
     con_cancelados: bool,
+    clientes: &FiltroDeCliente,
 ) -> Result<Vec<FilaViaje>, sqlx::Error> {
     let mut sql = con_reloj(ahora);
     sql.push(format!(
@@ -494,6 +501,7 @@ pub async fn viajes_por_id(
     ));
     sql.push_bind(ids.to_vec());
     sql.push(")");
+    de_los_clientes(&mut sql, clientes);
     sql.build_query_as::<FilaViaje>()
         .fetch_all(tx.conexion())
         .await
@@ -506,6 +514,7 @@ pub async fn tramos_de(
     ahora: f64,
     viajes: &[i64],
     con_cancelados: bool,
+    clientes: &FiltroDeCliente,
 ) -> Result<Vec<FilaTramo>, sqlx::Error> {
     let mut sql = con_reloj(ahora);
     sql.push(format!(
@@ -552,31 +561,39 @@ pub async fn tramos_de(
         tramo_visible("vt", con_cancelados),
     ));
     sql.push_bind(viajes.to_vec());
-    sql.push(") ORDER BY vt.viaje_id, vt.tramo_numero, vt.id");
+    sql.push(")");
+    de_los_clientes(&mut sql, clientes);
+    sql.push(" ORDER BY vt.viaje_id, vt.tramo_numero, vt.id");
     sql.build_query_as::<FilaTramo>()
         .fetch_all(tx.conexion())
         .await
 }
 
 /// Fase 4: las incidencias de los tramos de `tramos`, por tramo, `fecha` e
-/// `id` (R12). Solo las del mismo viaje que su tramo.
+/// `id` (R12). Solo las del mismo viaje que su tramo, de un viaje de
+/// `clientes`.
 pub async fn incidencias_de(
     tx: &mut TransaccionDeUsuario,
     tramos: &[i64],
+    clientes: &FiltroDeCliente,
 ) -> Result<Vec<FilaIncidencia>, sqlx::Error> {
-    sqlx::query_as::<_, FilaIncidencia>(sqlx::AssertSqlSafe(format!(
+    let mut sql = QueryBuilder::<Postgres>::new(format!(
         "SELECT vi.id, vi.tramo_id, vi.tipo, vi.severidad::text AS severidad, \
            {} AS fecha, vi.direccion, vi.notas, {} AS created_at \
          FROM viaje_incidencias vi \
          JOIN viaje_tramos vt ON vt.id = vi.tramo_id AND vt.viaje_id = vi.viaje_id \
-         WHERE vi.tramo_id = ANY($1) \
-         ORDER BY vi.tramo_id, vi.fecha, vi.id",
+         JOIN viajes v ON v.id = vt.viaje_id \
+         WHERE vi.tramo_id = ANY(",
         instante("vi.fecha"),
         instante("vi.created_at"),
-    )))
-    .bind(tramos)
-    .fetch_all(tx.conexion())
-    .await
+    ));
+    sql.push_bind(tramos.to_vec());
+    sql.push(")");
+    de_los_clientes(&mut sql, clientes);
+    sql.push(" ORDER BY vi.tramo_id, vi.fecha, vi.id");
+    sql.build_query_as::<FilaIncidencia>()
+        .fetch_all(tx.conexion())
+        .await
 }
 
 // ── Detalle y KPI ───────────────────────────────────────────────────────

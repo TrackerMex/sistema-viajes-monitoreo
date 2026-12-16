@@ -55,6 +55,7 @@ pub async fn listar_viajes(
         cancelados,
         cancelados,
         consulta.con_tramos,
+        &clientes,
     )
     .await?;
     tx.commit().await?;
