@@ -38,13 +38,13 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R5 — Operación y auditoría
 
 - [ ] (1) Escribir test que falla para R5 al inducir un fallo en el último evento de un lote y comparar filas y eventos de cada acción exitosa y rechazada. Incluir alta y conservación de ruta oculta, reactivación de plantilla, despacho y rollback del recibo.
-- [ ] (2) Implementación mínima para persistir cambios, eventos de la 13 y recibo en la misma transacción.
+- [ ] (2) Implementación mínima para persistir cambios, eventos de la 13 —con el escritor de eventos sin viaje de la 15 para plantilla, lote e informe y las políticas de la migración 0017— y recibo en la misma transacción. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R6 — Validación del contrato
 
-- [ ] (1) Escribir test que falla para R6 al repetir campos, forzar cabeceras inválidas, exceso de cuerpo, método ajeno y base caída y revisar la salida y las trazas. Probar por operación UUID, versión y huella con otro id, archivo o actor, respuesta perdida tras commit y denegación tras revocar acceso.
-- [ ] (2) Implementación mínima para validar DTO cerrados y traducir fallas sin exponer la entrada.
+- [ ] (1) Escribir test que falla para R6 al repetir campos, forzar cabeceras inválidas, exceso de cuerpo, método ajeno y base caída y revisar la salida y las trazas. Incluir los códigos nuevos `413 limite_excedido` y `422 archivo_invalido` de `AppError` y el 429 con `Retry-After` como variante `Limite` citada de la 19, y el mensaje 409 sin «viaje» de la 15 (enmienda técnica del leader, 2026-12-16). Probar por operación UUID, versión y huella con otro id, archivo o actor, respuesta perdida tras commit y denegación tras revocar acceso.
+- [ ] (2) Implementación mínima para validar DTO cerrados y traducir fallas sin exponer la entrada. Las altas en JSON usan `EnvioDeAlta` de la 14 y los archivos un extractor nuevo `EnvioArchivo` (sesión, rol, escritura nativa, clave, multipart acotado); la versión usa el formato que valida `envío.rs` y un recibo sin versión lleva la cadena vacía (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R7 — Plantillas del cliente
@@ -55,13 +55,15 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R8 — Tipo y tamaño del libro
 
+> Antes de (1), una comprobación previa: una prueba que fije si `calamine` 0.40.0 distingue una celda con fórmula de un valor ya calculado. Si no distingue, la fórmula se rechaza al inspeccionar el XML del libro (enmienda técnica del leader, 2026-12-16).
+
 - [ ] (1) Escribir test que falla para R8 al inspeccionar XLSX al límite y excedido, tipo suplantado, URL, libro protegido, macro y vínculo externo.
 - [ ] (2) Implementación mínima para acotar la carga y abrir un solo libro validado con calamine.
 - [ ] (3) Refactor con tests verdes.
 
 ## R9 — Estructura y fórmulas
 
-- [ ] (1) Escribir test que falla para R9 al procesar expansión excesiva, rango disperso, tiempo agotado y fórmula oculta con valor almacenado.
+- [ ] (1) Escribir test que falla para R9 al procesar expansión excesiva, rango disperso, tiempo agotado y fórmula oculta con valor almacenado, según lo que fije la comprobación previa de R8 sobre fórmulas en calamine. (enmienda técnica del leader, 2026-12-16).
 - [ ] (2) Implementación mínima para aplicar presupuestos antes del análisis y señalar coordenadas sin crear lote.
 - [ ] (3) Refactor con tests verdes.
 
@@ -80,7 +82,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R12 — Reglas del portal
 
 - [ ] (1) Escribir test que falla para R12 al repetir casos de la 13 compartidos con 15 con horarios iguales, cruce de día, operador ambiguo y empalmes de unidad u operador dentro y fuera del libro. Comparar 20 y 21 tramos, regreso al día siguiente, vecino histórico incompleto o sin operador comparado por unidad, regreso omitido, hora pasada de hoy y día pasado nuevo frente a histórico intacto.
-- [ ] (2) Implementación mínima para invocar el núcleo de la 13 sobre viajes completos y relacionar conflictos con filas.
+- [ ] (2) Implementación mínima para invocar el núcleo de la 13 sobre viajes completos y relacionar conflictos con filas. «Horarios anteriores a hoy» y el tope de 20 tramos vienen del alta de la 15, no de la 13. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R13 — Duplicados y papelera
@@ -92,7 +94,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R14 — Vista previa y diagnósticos
 
 - [ ] (1) Escribir test que falla para R14 al validar 0, 1, 2 000 y 2 001 filas, varias causas en una fila y avisos junto con errores.
-- [ ] (2) Implementación mínima para guardar lote y diagnósticos, devolver conteos disjuntos y respetar el orden.
+- [ ] (2) Implementación mínima para guardar lote y diagnósticos en la tabla auxiliar nativa que el importador no toca, devolver conteos disjuntos y respetar el orden. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R15 — Confirmación concurrente
@@ -116,13 +118,13 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R18 — Cumplimiento por tramo
 
 - [ ] (1) Escribir test que falla para R18 al contrastar con reloj fijo las cinco categorías, empate exacto, falta de real, regreso tardío y completado de viaje cancelado.
-- [ ] (2) Implementación mínima para compartir la clasificación y la regla de retraso R10 de la 5.
+- [ ] (2) Implementación mínima para compartir la clasificación por categoría; la regla de retraso R10 de la 5 solo divide los completados. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R19 — Informe ejecutivo
 
 - [ ] (1) Escribir test que falla para R19 al comparar salidas fuera del intervalo, medianoche local, exclusión de salida nula incluso con inicio dentro del periodo, página vacía y todos los campos.
-- [ ] (2) Implementación mínima para proyectar tramos por salida bajo la misma instantánea.
+- [ ] (2) Implementación mínima para proyectar tramos por salida en dos fases: lectura repetible para calcular y mostrar, y guardado en transacción de escritura que confirma la fase, bloquea la identidad, recalcula y compara la versión. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R20 — Tipos de incidencia
@@ -247,7 +249,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R40 — Paridad de las nueve acciones
 
-- [ ] (1) Escribir test que falla para R40 al contrastar las 20 fotografías, las escrituras pendientes y los cálculos del frontend sobre el escenario común. Comparar con la grabación de 13 y acreditar en 17 P6 que reales nativos e históricos no se duplican.
+- [ ] (1) Escribir test que falla para R40 al contrastar las 20 fotografías, las escrituras pendientes y los cálculos del frontend sobre el escenario común. El libro de prueba de la vista previa es el `.xlsx` versionado `api/tests/fixtures/importaciones/preview-rows.xlsx`, generado por el programa versionado `scripts/generar-libro-preview` que crea esta feature. (enmienda técnica del leader, 2026-12-16). Comparar con la grabación de 13 y acreditar en 17 P6 que reales nativos e históricos no se duplican.
 - [ ] (2) Implementación mínima para registrar mapeos y verificar correcciones y decisiones de retiro autorizadas.
 - [ ] (3) Refactor con tests verdes.
 

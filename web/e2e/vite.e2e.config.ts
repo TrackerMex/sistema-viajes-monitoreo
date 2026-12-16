@@ -7,7 +7,8 @@ import base from "../vite.config.ts";
 // Configuración de Vite solo para las pruebas de navegador: misma aplicación
 // que en desarrollo, pero con `@clerk/react` y `@clerk/localizations`
 // sustituidos por los stubs de esta carpeta (sin red real a Clerk) y en el
-// puerto 4173. La configuración de desarrollo no se toca.
+// puerto configurable con `E2E_PUERTO` (4173 por omisión). La configuración de desarrollo no se toca.
+const puerto = Number(process.env.E2E_PUERTO ?? 4173) || 4173;
 const aliasBase = fileURLToPath(new URL("../src", import.meta.url));
 
 export default defineConfig({
@@ -34,7 +35,7 @@ export default defineConfig({
   server: {
     ...base.server,
     host: "127.0.0.1",
-    port: 4173,
+    port: puerto,
     strictPort: true,
     hmr: false,
   },
