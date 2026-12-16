@@ -289,6 +289,9 @@ Clerk y conserva el vínculo. No crees otra cuenta para cambiar un correo.
 
 ### Conceder o quitar `admin`
 
+El texto de `--por` y `--nota` queda en la Bitácora, que leen `admin` y
+`monitorista`: no escribas ahí correos, teléfonos ni contraseñas.
+
 `accesos asignar` vale con la escritura encendida o apagada. Para un admin
 nuevo después del corte: alta en Administración como monitorista, invitar,
 vincular y `accesos asignar <id> admin`. Quitar o dar de baja al último admin
