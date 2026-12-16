@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { falso } from "../auth/prueba/clerk-falso";
 import { expect, it, vi } from "vitest";
 import {
   YO,
@@ -95,4 +96,36 @@ it("R1 R4 R13 los filtros externos no amplían la consulta de un cliente", async
     "No tienes viajes programados todavía. Cuando se registre uno para tu empresa, aparecerá aquí.",
   );
   expect(rutasPedidas()).toEqual([YO, lista]);
+});
+
+it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa anterior", async () => {
+  respuestas.set(YO, yo("cliente_lector"));
+  respuestas.set(lista, { estado: 200, cuerpo: { viajes: [viaje(101, "PRIMERO")], total: 1 } });
+  montar("/mis-viajes");
+  await screen.findByRole("region", { name: "Resumen del viaje" }, { timeout: 4000 });
+  expect(document.body.textContent).toContain("PRIMERO");
+  respuestas.set(YO, {
+    estado: 200,
+    cuerpo: {
+      usuario: {
+        nombre: "José",
+        correo: "jose@example.com",
+        rol: "cliente_editor",
+        clientes: [{ id: 7, nombre: "Transporte Sur" }],
+      },
+    },
+  });
+  respuestas.set(lista, {
+    estado: 200,
+    cuerpo: {
+      viajes: [{ ...viaje(202, "SEGUNDO"), cliente_id: 7, cliente_nombre: "Transporte Sur" }],
+      total: 1,
+    },
+  });
+  act(() => falso.poner({ sessionId: "sess_prueba_2" }));
+  expect(document.body.textContent).not.toContain("PRIMERO");
+  await screen.findByText("Transporte Sur");
+  await screen.findByText("SEGUNDO");
+  expect(document.body.textContent).not.toContain("Transportes Uno");
+  expect(rutasPedidas()).toEqual([YO, lista, YO, lista]);
 });
