@@ -183,7 +183,7 @@
   {
     "id": 11,
     "name": "migracion-convivencia-lectura",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P2",
     "description": "Convivencia en lectura con sincronización incremental periódica desde MariaDB y API Rust. Entrega local con dos perfiles. Despliegue real reservado para el lanzamiento por decisión del 2026-12-16.",
     "acceptance_criteria": [
