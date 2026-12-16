@@ -28,3 +28,5 @@ Después de la carga final, una primera pasada tiene que fijar la referencia ant
 ## Verificación integral
 
 `./init.sh` completo sobre `a7ae1cd`, con la base `tracker_dev_12`: código de salida 0. 508 pruebas de Rust y 602 de la web, todas pasan.
+
+Después, `f46f5d6` cambió la campana y su prueba, sin tocar la API: 605 pruebas de la web y 16 de Playwright de esta pantalla pasan. La verificación completa sobre la versión final es la del revisor.
