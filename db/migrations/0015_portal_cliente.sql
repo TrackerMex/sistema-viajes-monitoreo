@@ -321,7 +321,8 @@ END
 $$;
 
 -- R21. Sin filas si no cambió nada (sin firma, oculta o ya completa). No
--- toca veces_usada: el uso lo suma el primer cierre del tramo (0008).
+-- toca veces_usada: el uso lo suma el primer cierre del tramo (0008), con el
+-- mismo bloqueo del catálogo (db/monitoreo.rs) para no interbloquearse.
 CREATE FUNCTION tracker_prog_registrar_ruta(cliente bigint, ruta_nueva text, origen_nuevo text,
     lugar_carga_nuevo text, destino_nuevo text, instrucciones_nuevas text)
     RETURNS TABLE (id bigint, accion text, antes jsonb, despues jsonb)
@@ -337,7 +338,7 @@ BEGIN
     IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
     -- viaje_tramos.ruta heredada llega a 500 caracteres.
     ruta_nueva := left(ruta_nueva, 100);
-    PERFORM pg_advisory_xact_lock(hashtextextended('rutas:' || cliente, 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('catalogo_rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN
         INSERT INTO tramos_catalogo AS x (cliente_id, etiqueta, ruta, origen, lugar_carga, destino,
@@ -374,7 +375,7 @@ DECLARE
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
     IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('rutas:' || cliente, 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('catalogo_rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN
         INSERT INTO tramos_catalogo AS x (cliente_id, etiqueta, origen, lugar_carga, destino,

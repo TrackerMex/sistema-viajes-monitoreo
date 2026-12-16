@@ -338,3 +338,41 @@ correcta. El índice parcial `idx_importador_corridas_ultimo_refresco` cubre
 el orden por inicio e id con código cero. El rol del servidor carece de
 SELECT sobre el historial. Las pruebas de fase, escritura y rol de la API
 comprueban el límite de permisos en bases desechables.
+
+## 0015_portal_cliente.sql
+
+Permisos de escritura de `cliente_editor` (`migracion-portal-cliente`). No
+depende de 0012 a 0014, que son de otras ramas.
+
+- **Rol `tracker_programacion` (R48):** dueño de las funciones, sin login, sin
+  tablas y sin saltarse RLS. `tracker_app` no es miembro. Solo tiene permiso
+  sobre las columnas programadas: ninguna real, GPS, `estado`, `notas`,
+  `operador_monitoreo` ni de la papelera, y ningún `DELETE`. Así la regla de oro
+  se cumple aunque una función tuviera un error.
+- **Funciones `tracker_prog_*` (R11, R20–R25, R30):** la única entrada del editor a
+  `viajes`, `viaje_tramos`, `despachos` y `tramos_catalogo`. Cada una empieza con
+  `tracker_prog_exigir`, que da `42501` si la sesión no es de un `cliente_editor`,
+  si el cliente no es suyo o si la escritura nativa está apagada.
+  `tracker_prog_insertar_despacho` copia los datos del tramo guardado: quien
+  llama no elige cliente, unidad, folio ni horarios.
+  `tracker_prog_actualizar_despacho` se llama antes de cambiar el tramo, mientras
+  `tracker_destino_edicion` (0011) todavía los vincula; a un tramo `cancelado` solo
+  le cambia el folio. `tracker_prog_actualizar_fechas` recibe las fechas que
+  calcula `domain/horarios.rs` (R22).
+- **Rutas (R21, R30):** `tracker_prog_registrar_ruta` agrega o completa y
+  `tracker_prog_ocultar_ruta` oculta; las dos devuelven lo que cambió para el
+  evento y toman el bloqueo `catalogo_rutas:<cliente>`, el mismo de `sumar_uso`
+  (`db/monitoreo.rs`). Una firma de más de 700 caracteres no cabe en `firma_ruta`:
+  el tramo se guarda y su ruta no entra al catálogo.
+- **Catálogos (R32–R40):** `INSERT` y `UPDATE` por columna y políticas
+  `alta_del_portal` y `cambio_del_portal` en `unidades`, `operadores` y
+  `directorio_monitoreo`. El operador de una unidad tiene que ser de su cliente.
+- **Eventos (R7):** la política `evento_portal` deja al editor firmar solo con su
+  nombre, sobre entidades de sus clientes y con las acciones del portal. No
+  recibe lectura de `bitacora_eventos`: sus `INSERT` no pueden usar `RETURNING`.
+- **`idx_viajes_cliente_folio_normalizado` (R19):** la búsqueda del folio por
+  cliente, sin espacios a los lados, mayúsculas ni acentos, fuera de la papelera.
+
+El rol lo crea la propia migración, también con el migrador de producción
+(`tracker_owner`), que administra el rol sin heredarlo: `db/produccion/arranque.sql`
+lo admite en su perfil de permisos.

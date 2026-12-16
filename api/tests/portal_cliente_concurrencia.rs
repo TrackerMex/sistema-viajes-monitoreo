@@ -13,8 +13,8 @@ use comun::clerk::{JwksLocal, RelojDePrueba};
 use comun::lectura::{ADMIN, Api, MONITORISTA, Respuesta};
 use comun::portal::{Envio, clave_nueva, esperar, mandar, version};
 use comun::programar::{
-    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, a_la_vez, ejecutar, filas, heredado,
-    jornada, mientras_espera, montar, viaje,
+    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, a_la_vez, con, ejecutar, filas,
+    heredado, jornada, mientras_espera, montar, viaje,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -433,6 +433,58 @@ async fn r10_relee_lo_que_cambio_mientras_esperaba_el_bloqueo(pool: PgPool) {
     .await;
     assert_eq!(respuesta.estado, 404, "{}", respuesta.texto);
     assert_eq!(respuesta.error().1, "No encontramos esa unidad.");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r10_r21_el_alta_espera_al_cierre_que_suma_el_uso_de_sus_rutas(pool: PgPool) {
+    let api = montar(&pool).await;
+    let ida = jornada(HOY);
+    let vuelta = con(
+        jornada(MANANA),
+        json!({ "origen": "Patio Querétaro", "destino": "Patio León" }),
+    );
+    let cuerpo = viaje("TN-1", UNIDAD, JUAN, vec![ida.clone(), vuelta.clone()]);
+    esperar(&api, alta(cuerpo), 201).await;
+    // Un cierre toma el catálogo y va sumando ruta por ruta; el alta completa
+    // las mismas dos en el orden contrario. Sin el bloqueo común se
+    // interbloquearían.
+    let con_ruta = |tramo: Value, ruta: &str| con(tramo, json!({ "ruta": ruta }));
+    let cuerpo = viaje(
+        "TN-2",
+        OTRA_UNIDAD,
+        ANA,
+        vec![
+            con(
+                con_ruta(vuelta, "VTA"),
+                json!({ "salida_patio": "2026-12-17T07:00:00-06:00" }),
+            ),
+            con_ruta(con(ida, json!(jornada(PASADO))), "IDA"),
+        ],
+    );
+    let respuesta = mientras_espera(
+        &pool,
+        "catalogo_rutas:2",
+        mandar(&api, alta(cuerpo)),
+        async |conexion| {
+            sqlx::query("UPDATE tramos_catalogo SET veces_usada = veces_usada + 1")
+                .execute(conexion)
+                .await
+                .unwrap();
+        },
+    )
+    .await;
+    assert_eq!(respuesta.estado, 201, "{}", respuesta.texto);
+    assert_eq!(
+        filas(
+            &pool,
+            "SELECT ruta, veces_usada FROM tramos_catalogo ORDER BY id"
+        )
+        .await,
+        [
+            json!({ "ruta": "IDA", "veces_usada": 1 }),
+            json!({ "ruta": "VTA", "veces_usada": 1 }),
+        ]
+    );
 }
 
 /// La API con un reloj que la prueba adelanta a media petición.
