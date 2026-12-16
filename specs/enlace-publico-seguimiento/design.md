@@ -47,60 +47,48 @@ el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
   `api/src/db/enlaces.rs` (SQLx). Rutas con sesión bajo `/api/v2/viajes/{id}/enlaces` (`POST` crea, `GET` devuelve
   el activo o 404, `PATCH` actualiza, `DELETE` revoca) con extractor `Usuario` y guardas de monitoreo
   más filtro de cliente para `cliente_editor` (404 ajeno, RLS de segunda barrera);
-  `cliente_lector` recibe 403 `sin_permiso`. Ruta pública `GET /api/v2/s/{token}`
-  sin extractor ni guarda, fuera de la transacción de usuario (como `salud`).
-  `s.$token.tsx` la consume sin sesión y nunca envía el Bearer. Sirve a R1–R9 y R18.
+  `cliente_lector` recibe 403 `sin_permiso`. La API devuelve `url` como ruta relativa `/s/<token>` y la web la completa con `location.origin`, sin variable de entorno de dominio (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Ruta pública `GET /api/v2/s/{token}` sin extractor ni guarda, mediante una función `SECURITY DEFINER` acotada con `search_path` fijo y `EXECUTE` solo para `tracker_servicio` que recibe la huella del token y devuelve solo los campos de R7 (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). La guarda raíz web admite `/s/<token>` sin sesión y no consulta Clerk ni `/api/v2/fase` en esa ruta (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). `s.$token.tsx` la consume sin sesión y nunca envía el Bearer. Sirve a R1–R9 y R18.
 - **Token, custodia e idempotencia (R1, R8):** 32 bytes del generador del sistema (`getrandom`,
   ya en el árbol vía otras dependencias), URL en base64url sin relleno (43
   caracteres). En base: `token_hash` (sha256 hex, `UNIQUE`, para buscar en una sola
   consulta con la misma respuesta 404 siempre) y `token` (para reconstruir la URL
-  al reabrir el diálogo). Ambas columnas solo las lee `tracker_app`; nunca salen
+  al reabrir el diálogo). Ningún rol de la API lee `token_hash` directamente (solo dentro de la función `SECURITY DEFINER`); `token` solo lo lee `tracker_app` (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16); nunca salen
   en trazas, reportes ni en la bitácora (el evento usa el esquema de `bitacora_eventos` de la 13 y guarda permisos y vigencia, nunca el
-  token ni la URL). `POST /api/v2/viajes/{id}/enlaces` exige `Idempotency-Key` UUID con los recibos de la 13: un reintento tras pérdida de respuesta devuelve el mismo enlace sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 y nunca recupera un token revocado). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone `revocado_en` sin borrar la fila (auditoría). Al enviar un viaje a papelera en la 13 se revoca su enlace activo en la misma transacción (R19, decisión del 2026-12-16); al restaurar no revive: se crea uno nuevo. Sirve a R1, R4, R8, R12 y R19.
+  token ni la URL). `POST` y `PATCH` de `/api/v2/viajes/{id}/enlaces` piden `Idempotency-Key` UUID y no `If-Match`, reusando el extractor de altas de `migracion-administracion` (14; Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16): un reintento tras pérdida de respuesta devuelve el mismo enlace sin rotar el token (una rotación deliberada usa otra clave; la misma clave con otra huella da 409 y nunca recupera un token revocado). Vigencia a `vence_el = creado_en + 24h/7d/30d`; revocar pone `revocado_en` sin borrar la fila (auditoría). Al enviar un viaje a papelera en la 13 se revoca su enlace activo en la misma transacción (R19, decisión del 2026-12-16); al restaurar no revive: se crea uno nuevo. Sirve a R1, R4, R8, R12 y R19.
 - **Permisos y visibilidad (R5, R7, R10):** `domain/enlaces.rs` decide qué sale por
-  permiso; la ruta pública arma el DTO con `GET /api/v2/viajes/{id}` más tramos
-  (mismos fragmentos de visibilidad de `db/viajes.rs` de lectura) y recorta: sin
+  permiso; la ruta pública arma el DTO con los datos que devuelve la función `SECURITY DEFINER`, que aplica las mismas reglas de visibilidad que `db/viajes.rs` de lectura, y recorta: sin
   `mostrar_horarios` no hay programados ni reales; sin `mostrar_operador` no hay
   nombre del operador; placas, teléfonos, equipos, `operador_monitoreo`, correos,
   incidencias internas e IDs internos no salen nunca. El viaje en papelera o sin
   tramos visibles responde 404 igual que un token malo. Sirve a R5, R7 y R10.
 - **Límite público (R9):** ventana deslizante en memoria por IP (120/min) en
   `GET /api/v2/s/{token}`; pasado el límite, 429 `limite` con `Retry-After: 60` y
-  mensaje «Espera un minuto y vuelve a intentarlo.» Sin crate nuevo (ver
+  mensaje «Espera un minuto y vuelve a intentarlo.» La IP es la de la conexión; `X-Forwarded-For` solo cuenta si la conexión viene de un proxy declarado en la variable nueva `API_PROXIES_DE_CONFIANZA` (redes separadas por comas, vacía por omisión), tomando la dirección más a la derecha que no sea de un proxy de confianza (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Sin crate nuevo (ver
   descartadas). Las lecturas anónimas no tocan la bitácora. Sirve a R9.
 - **Sin índice ni rastro (R9):** `X-Robots-Tag: noindex, nofollow` en la API pública
   y `<meta name="robots" content="noindex, nofollow">` en `s.$token.tsx`; la ruta
   no entra al mapa del sitio ni a ningún listado. Sirve a R9.
 - **Interino sin mapa (R7, R10):** la vista pública reusa `estados.ts`, `viajes.ts`
-  (diferencia en minutos) y el `Vacio` de la 7, y el compuesto «Programado vs.
-  real» de `pantalla-detalle-viaje` (9, ya implementado antes que esta feature). Muestra Cita en lugar de ETA y el
+  (diferencia en minutos) y el `Vacio` de la 7, y `TablaProgramadoVsReal` de `pantalla-detalle-viaje` (9), que recibe un tipo mínimo con los hitos y vuelve opcionales `instrucciones` y `operador_monitoreo` para que la vista pública no los mande (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Muestra Cita en lugar de ETA y el
   `Vacio` «El mapa en vivo todavía no está disponible.» donde irá el mapa. Con
   `mapa-en-vivo` (20): mapa con leyenda siempre visible + lista equivalente y ETA
   por viaje cuando `mostrar_mapa` está activo; sin el permiso, la sección no se
   dibuja. Sirve a R7 y R10.
 - **Diálogo y componentes (R11–R14):** `DialogoCompartir` sobre el `Dialogo` de la
-  7 (título obligatorio, `Esc` con foco devuelto); `Campo` selección de la 6 para
-  la vigencia; `Interruptor` nuevo sobre el `switch` de Base UI (lo reusa la 18);
+  7 (`Dialogo` no cambia; el subtítulo va como contenido; Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16); `Campo` selección de la 6 para
+  la vigencia; `Interruptor` nuevo sobre el `switch` de Base UI, como `Casilla` sobre `checkbox` (sin `shadcn/switch.tsx`; lo reusa la 18);
   `Casilla` y `Toast` reusados de `migracion-escritura-monitoreo` (13), que se
   implementa antes; `ChipEstado`, `EnlaceBoton` y `Aviso` de la 6. «Copiar» usa el
   portapapeles con alternativa de selección manual (R12). Sin destinatarios ni
   envío: diferencia intencional contra el prototipo, que simula envío de demo.
-  Cualquier pantalla huésped (detalle 9, Mis viajes 10, ficha de unidad de la 20)
-  solo coloca el botón «Compartir seguimiento» y pasa el viaje (R14). Sirve a
+  Esta feature coloca el botón «Compartir» en el detalle del viaje y en Mis viajes reusando el espacio `acciones` de `ResumenMisViajes` (sin reabrir 9 ni 10; `mapa-en-vivo` 20 lo coloca en `FichaUnidad`; Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16) (R14). Sirve a
   R11–R14.
 - **Estados y verificación (R15–R17):** `Esqueleto` y `Vacio` de la 7; errores con
   «Reintentar» junto a donde ocurrieron (`role="alert"`), nunca solo toast.
   Playwright con la infraestructura de la 7 (regla de `pantallas-componentes.md`):
   estructura contra las dos capturas, axe AA, sin desbordamiento, 44 × 44;
   capturas como artefacto. Sirve a R15–R17.
-- **Errores y seguridad (para `docs/security.md`):** se reusan `NoEncontrado`
-  (404, mismo cuerpo para inexistente/revocado/vencido/ajeno), `Invalido` (400 con
-  parámetro y regla), `SinPermiso` (403 `cliente_lector`), `Limite` (429) y
-  `SoloLectura` (503). Nada de SQL armado; `q` no existe aquí; el token viaja solo
-  en la ruta, nunca en trazas. Filas nuevas en «Entradas externas»: las cuatro
-  rutas con sesión (validación + autorización por rol y cliente) y la pública
-  (formato, vencimiento, revocación, límite, `noindex`, sin bitácora de lecturas).
-  Ninguna variable de entorno nueva. Sirve a C8.
+- **Errores y seguridad (para `docs/security.md`):** se reusan `NoEncontrado` (404 para rutas con sesión), `Invalido` (400 con parámetro y regla), `SinPermiso` (403 `cliente_lector`) y `SoloLectura` (503). Esta feature **introduce** `AppError::EnlaceNoDisponible` (404 `no_encontrado` con el mensaje de R8 para la ruta pública) y `AppError::Limite` (429 `limite` con `Retry-After`) (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Nada de SQL armado; `q` no existe aquí; el token viaja solo en la ruta, nunca en trazas. Al implementar se corrige la frase de `docs/security.md` que dice que toda `/api/v2` pide sesión salvo `salud`, y se añaden las filas en «Entradas externas»: las cuatro rutas con sesión (validación + autorización por rol y cliente) y la pública (formato, vencimiento, revocación, límite, `noindex`, sin bitácora de lecturas) (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Se documenta `API_PROXIES_DE_CONFIANZA` en `docs/conventions.md` y `docs/security.md` (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Sirve a C8.
 
 ## Huecos de API
 
@@ -112,29 +100,26 @@ el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
 
 ## Archivos afectados
 
-- **Migración:** migración de esta feature en `db/migrations/` (nuevo, `infrastructure`):
+- **Migración:** `db/migrations/0016_enlaces.sql` (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16) (`infrastructure`):
   tabla `enlaces` (`viaje_id` bigint sin FK física hacia `viajes` — siguiendo `migracion-escritura-monitoreo` 13 §5 y `mensajes-viaje` 23 para no bloquear recargas del importador en ensayos; se valida en transacción y la FK física se aplaza a `migracion-limpieza`, `token_hash` único, `token`, permisos,
   `vence_el`, `creado_por`, `creado_en`, `revocado_en`), índice en `viaje_id`,
   índices parciales de activos, RLS (`tracker_app` con filtro de cliente para
-  roles cliente; la ruta pública lee por huella fuera de la transacción de
-  usuario). Reusa la capacidad de escritura nativa de la 11 y `bitacora_eventos`/recibos de la 13.
+  roles cliente) y función `SECURITY DEFINER` acotada (`search_path` fijo, `EXECUTE` solo para `tracker_servicio`) para la lectura pública por huella (ningún rol de la API lee `token_hash` directamente). Reusa la capacidad de escritura nativa de la 11 y `bitacora_eventos`/recibos de la 13.
 - **API (`domain` → `application` → `infrastructure`):**
   `api/src/domain/enlaces.rs` (vigencias, recorte por permiso), `api/src/casos/enlaces/*.rs`
-  (cinco casos, uno por archivo), `api/src/db/enlaces.rs` (consultas por huella y
+  (cinco casos, uno por archivo), `api/src/db/enlaces.rs` (consultas por huella vía función pública y
   por viaje + cliente), `api/src/routes/seguimiento_publico.rs` (cuatro rutas con
-  sesión + una pública, DTOs + utoipa), `api/src/routes/mod.rs` y `api/src/error.rs`
-  (reusa `SoloLectura` de la 11 y `NoEncontrado`, `Invalido`, `SinPermiso`, `Conflicto`).
+  sesión + una pública, extractor de `Idempotency-Key` de la 14, DTOs + utoipa), `api/src/routes/mod.rs` y `api/src/error.rs`
+  (reusa `SoloLectura` de la 11 y `NoEncontrado`, `Invalido`, `SinPermiso`, `Conflicto`; introduce `EnlaceNoDisponible` y `Limite` con `Retry-After`).
 - **Pruebas API:** `api/tests/enlaces_{acceso,validacion,publico,limite,fase}.rs`
   (aislamiento por cliente, 404 sin oráculo, vencidos, revocados, 429, 503).
-- **Web:** `web/src/routes/s.$token.tsx` (nueva, `PantallaDePaso`, sin sesión,
+- **Web:** `web/src/routes/__root.tsx` (admite `/s/<token>` sin sesión, sin Clerk ni fase), `web/src/routes/s.$token.tsx` (nueva, `PantallaDePaso`, sin sesión,
   `noindex`), `web/src/lib/ui/DialogoCompartir.tsx` (+ prueba y gancho
-  `useEnlaceDeViaje`), `web/src/lib/ui/Interruptor.tsx` (+ prueba; `Casilla` y
-  `Toast` reusados de la 13), `web/src/lib/ui/shadcn/switch.tsx` (CLI fijado,
-  adaptado; `checkbox` y `toast` los agrega la 13),
+  `useEnlaceDeViaje`), `web/src/lib/ui/TablaProgramadoVsReal.tsx` (tipo mínimo con hitos; `instrucciones` y `operador_monitoreo` opcionales), rutas de detalle y Mis viajes (colocan «Compartir» usando `acciones` de `ResumenMisViajes`), `web/src/lib/ui/Interruptor.tsx` (sobre `@base-ui/react/switch`, + prueba; `Casilla` y `Toast` reusados de la 13),
   `web/e2e/enlace-publico.spec.ts` (estructura + axe, artefactos
   1440/390).
-- **Docs:** `docs/security.md` (filas de las cinco rutas), `docs/api-v2.md`
-  (contrato del enlace), `docs/conventions.md` si hay código de error nuevo;
+- **Docs:** `docs/security.md` (corregir frase sobre `/api/v2`, filas de las cinco rutas y `API_PROXIES_DE_CONFIANZA`), `docs/api-v2.md`
+  (contrato del enlace), `docs/conventions.md` (`EnlaceNoDisponible`, `Limite` con `Retry-After`, `API_PROXIES_DE_CONFIANZA`);
   `AGENTS.md` §9.4 lo edita el leader si hay comando nuevo.
 
 ## Alternativas descartadas

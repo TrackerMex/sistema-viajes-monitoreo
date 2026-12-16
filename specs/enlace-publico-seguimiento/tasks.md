@@ -13,7 +13,7 @@ tags: [harness, spec]
 >
 > - Rama `feat/enlace-publico-seguimiento` en su propio worktree. Esta feature toca
 >   API y web; no toca `legacy/`, `db/` salvo su migración, ni `web/src/lib/api/`
->   (esa carpeta es de `migracion-lectura-viajes`). No recrea las bases sin avisar
+>   salvo `enlaces.ts`, `publico.ts` y los generados `openapi.json` y `tipos.ts`. No recrea las bases sin avisar
 >   al leader (otras features web corren en paralelo).
 > - La capacidad de escritura nativa ([[design]] «Fase»): si
 >   `migracion-notificaciones` o `migracion-administracion` ya la introdujeron, se
@@ -25,22 +25,17 @@ tags: [harness, spec]
 >   reusa (regla de `progress/pantallas-componentes.md`). La tabla
 >   `bitacora_eventos` es de `migracion-escritura-monitoreo` (13); si no está, se
 >   crea mínima y la 13 la reutiliza.
-> - Con el CLI fijado (`pnpm exec shadcn add` desde `web/`, solo registro oficial):
->   `switch` a `web/src/lib/ui/shadcn/`, adaptado (44 px, `borde-control`, foco 2 px
->   en `acento`). `checkbox` y `toast` los agrega `migracion-escritura-monitoreo`
->   (13), que se implementa antes; si faltaran, se avisa al leader en vez de
->   duplicarlos.
+> - `Interruptor` va directo sobre `@base-ui/react/switch`, como `Casilla` sobre `checkbox` (sin `shadcn/switch.tsx`; Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). `checkbox` y `toast` los agrega `migracion-escritura-monitoreo` (13).
 >
 > **Orden sugerido:**
 >
-> 1. Migración `enlaces` + RLS + capacidad (si la introduce).
-> 2. R1–R6 (crear, ver, actualizar, revocar, validación, aislamiento) con `domain`,
->    casos y `db`.
-> 3. R7–R10 (vista pública, 404 único, límite, `noindex`, interino sin mapa).
-> 4. R13 (`Interruptor`; `Casilla` y `Toast` reusados de la 13) y R11–R12 (diálogo + toasts).
-> 5. R14 (contrato con cualquier pantalla huésped: 9, 10 y ficha de la 20), R15–R16 (estados y accesibilidad); R19 (revocación al enviar a papelera, con la 13).
-> 6. R18 (cliente tipado), R17 (Playwright + axe).
-> 7. Entregables: `docs/security.md`, `docs/api-v2.md` y los demás de [[design]].
+> 1. Migración `0016_enlaces.sql` + RLS + función `SECURITY DEFINER` de lectura pública + capacidad (si la introduce).
+> 2. R1–R6 (crear, ver, actualizar, revocar, validación, aislamiento; `Idempotency-Key` de la 14 sin `If-Match`) con `domain`, casos y `db`.
+> 3. R7–R10 (vista pública, `AppError::EnlaceNoDisponible`, `AppError::Limite` + `Retry-After` + `API_PROXIES_DE_CONFIANZA`, `noindex`, interino sin mapa con `TablaProgramadoVsReal` opcional).
+> 4. R13 (`Interruptor` sobre Base UI; `Casilla` y `Toast` reusados de la 13) y R11–R12 (diálogo con subtítulo como contenido sin cambiar `Dialogo` + toasts).
+> 5. R14 (colocar botón en detalle del viaje y en Mis viajes con `acciones` de `ResumenMisViajes`, sin reabrir 9 ni 10), R15–R16 (estados y accesibilidad); R19 (revocación al enviar a papelera, con la 13).
+> 6. R18 (cliente tipado y excepción de `/s/<token>` en `__root.tsx`), R17 (Playwright + axe).
+> 7. Entregables: `docs/security.md` (incluida la frase de `/api/v2`), `docs/conventions.md` (`API_PROXIES_DE_CONFIANZA`, `EnlaceNoDisponible`, `Limite`), `docs/api-v2.md` y los demás de [[design]].
 
 ## R1 — `POST` crear enlace: token de 32 bytes, vigencia, evento; 503 si apagada
 
@@ -120,7 +115,7 @@ tags: [harness, spec]
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
-## R14 — Contrato con cualquier pantalla huésped (9, 10, ficha de la 20): botón único y diálogo con el viaje
+## R14 — Botón «Compartir» en detalle y Mis viajes (`acciones` de `ResumenMisViajes`) + contrato con 20
 
 - [ ] (1) Escribir test que falla para R14
 - [ ] (2) Implementación mínima que lo pasa
