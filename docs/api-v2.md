@@ -341,7 +341,7 @@ va vacío para `monitorista` en el alta.
 | 413, 415 | `cuerpo_demasiado_grande`, `tipo_no_admitido` | Más de 64 KiB, o un cuerpo que no es JSON |
 
 Cada cambio guarda su evento en `bitacora_eventos` en la misma transacción, con ids y valores de negocio y sin
-correos. Esos eventos solo los lee `admin`.
+correos. Esos eventos los leen `admin` y `monitorista`, nunca un rol cliente.
 
 ### Equivalencia con `src/admin/*.php`
 

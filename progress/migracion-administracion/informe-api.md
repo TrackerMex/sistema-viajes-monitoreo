@@ -56,7 +56,8 @@ Los archivos están en `api/tests/`: `ba` = `administracion_base.rs`, `le` = `ad
 | R15 | `cl::r15_una_entrada_invalida_no_escribe_ni_repite_lo_que_llego`, `us::r15_r16_ni_la_bitacora_ni_los_recibos_guardan_correos` | `1e8e723` |
 | R15 | `domain::administracion::pruebas::{r15_un_nombre_va_recortado_en_un_renglon_y_hasta_150_caracteres, r15_un_correo_se_normaliza_y_se_valida_sin_pasar_de_190}`, `routes::administracion::entrada::pruebas::r15_rechaza_lo_desconocido_lo_nulo_y_lo_de_otro_tipo_sin_repetirlo` (unitarias) | `7741b7a` |
 | R15 | `oa::r15_administracion_publica_cada_mutacion_con_su_cabecera_y_sus_errores` | `54bf863` |
-| R16 | `ba::r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_identidad`, `ba::r16_solo_un_admin_lee_los_eventos_administrativos` | `ed23178` |
+| R16 | `ba::r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_identidad` | `ed23178` |
+| R16 | `ba::r16_admin_y_monitorista_leen_los_eventos_administrativos_y_ningun_cliente_los_ve` | el de la enmienda (abajo) |
 | R16 | `cl::r16_si_falla_la_auditoria_no_queda_el_cambio` | `1e8e723` |
 | R17 | `le::r17_en_convivencia_se_consulta_y_toda_escritura_contesta_solo_lectura` | `7741b7a` |
 | R18 | `ba::r18_el_rol_de_las_operaciones_no_entra_ni_salta_rls_y_sus_funciones_estan_cerradas`, `ba::r18_tracker_app_no_lee_hashes_ni_escribe_las_tablas_administrativas`, `ba::r18_llamar_a_una_funcion_sin_ser_admin_o_en_lectura_no_lee_ni_cambia_nada`, `ba::r18_solo_una_ficha_nativa_puede_no_tener_hash` | `ed23178` |
@@ -109,7 +110,7 @@ No corrí `./init.sh`, como pide el encargo.
    otros datos es 409 `conflicto`.
 8. **Entradas:** un campo desconocido es 400 y el error no repite su nombre. Un nombre no admite caracteres de
    control. El correo solo admite ASCII y un dominio con punto. `HEAD` es 405.
-9. **Auditoría:** los eventos de `cliente` y `usuario` solo los lee `admin`. La base rechaza correos, contraseñas,
+9. **Auditoría:** los eventos de `cliente` y `usuario` los leen `admin` y `monitorista`. La base rechaza correos, contraseñas,
    tokens y enlaces como claves, y que lleven viaje, folio o tramo.
 10. **Sin llave foránea** de `decisiones_rol` y `vinculos_clerk` hacia `usuarios`: la 0004 la deja para el corte.
 11. **Slug:** el primer libre se busca bajo el bloqueo, para no consumir ids con cada colisión.
@@ -132,3 +133,18 @@ No corrí `./init.sh`, como pide el encargo.
 
 1. `specs/migracion-administracion/traceability.md` sigue en «pendiente»: la arma el coordinador con esta tabla.
 2. `AGENTS.md` §9.4 no lista los comandos nuevos del operador. No es un archivo mío.
+
+## Enmienda: quién lee los eventos administrativos
+
+La 0012 restringía a `admin` la lectura de los eventos de `cliente` y `usuario`. Era una decisión mía que la spec no
+pedía y que contradecía la N5 de `specs/pantalla-bitacora` (`admin` y `monitorista` ven los mismos eventos). Quité ese
+`ALTER POLICY`: queda la política de la 0007. `ck_bitacora_eventos_administracion` no cambia.
+
+La prueba nueva falló contra la 0012 anterior (monitorista recibía la lista vacía) y pasa con el cambio. Compara las
+filas completas de los dos roles, y comprueba que no ven ninguna los tres usuarios cliente ni una sesión sin actor.
+
+**Rutas.** Cinco consultas de `api/src` leen `bitacora_eventos` y ninguna muestra estos eventos a un cliente. El
+detalle del viaje y su versión filtran por las entidades del viaje y exigen monitoreo. La papelera exige monitoreo y
+mira solo `viaje`. Las solicitudes miran solo `solicitud` y, como el resultado de aplicarlas, exigen `admin`.
+
+**Nota del operador.** `--nota` se guarda como motivo del evento y es texto libre: ahora también la lee `monitorista`.

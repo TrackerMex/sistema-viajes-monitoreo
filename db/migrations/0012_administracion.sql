@@ -93,7 +93,8 @@ $$;
 -- 3. Auditoría
 -- ----------------------------------------------------------------------------
 -- El catálogo vale también para el operador. Los ids bastan para identificar
--- la cuenta: ni correos, ni contraseñas, ni enlaces, ni tokens (R15, R16).
+-- la cuenta: ni correos, ni contraseñas, ni enlaces, ni tokens (R15, R16). Los
+-- leen los dos roles de monitoreo, con la política de la 0007.
 ALTER TABLE bitacora_eventos
     ADD CONSTRAINT ck_bitacora_eventos_administracion CHECK (
         entidad NOT IN ('cliente', 'usuario')
@@ -113,11 +114,6 @@ ALTER TABLE bitacora_eventos
                                               'huella_clave', 'token', 'url', 'enlace'], false)
         )
     );
-
-ALTER POLICY lectura_monitoreo ON bitacora_eventos
-    USING ((SELECT tracker_es_monitoreo())
-           AND (entidad NOT IN ('cliente', 'usuario')
-                OR (SELECT tracker_rol_actual()) = 'admin'));
 
 -- ----------------------------------------------------------------------------
 -- 4. Operaciones de la web

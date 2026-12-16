@@ -39,6 +39,8 @@ nativa puede tener `password_hash` nulo (`ck_usuarios_password_hash`).
 del contrato y ninguna más, también para el operador. `antes` y `despues` no admiten las claves `correo`, `email`,
 `password`, `password_hash`, `huella_clave`, `token`, `url` ni `enlace`. `clerk_user_id` sí se admite.
 
+Los leen `admin` y `monitorista`, con la política `lectura_monitoreo` de la 0007 sin cambios. Ningún rol cliente los ve.
+
 Un cambio de rol o de estado hecho por el operador usa las mismas acciones que la web (`rol_cambiado`,
 `usuario_desactivado`, `usuario_reactivado`). Formas que escribe la web, para que el operador use las mismas:
 

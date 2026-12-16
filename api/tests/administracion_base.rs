@@ -6,7 +6,9 @@
 mod comun;
 
 use comun::importador::correr_bien;
-use comun::lectura::{ADMIN, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, escenario};
+use comun::lectura::{
+    ADMIN, EDITOR_BAJIO, LECTOR_BAJIO, LECTOR_DOS_CLIENTES, MONITORISTA, escenario,
+};
 use comun::maria::{self, BaseMaria};
 use sqlx::PgPool;
 use tracker_api::db::operador::{self, EventoDeOperador};
@@ -348,23 +350,63 @@ async fn r16_el_evento_del_operador_lleva_su_identidad_y_no_admite_datos_de_iden
     }
 }
 
+/// La bitácora es la misma para los dos roles de monitoreo (decisión N5 de
+/// `specs/pantalla-bitacora`).
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r16_solo_un_admin_lee_los_eventos_administrativos(pool: PgPool) {
+async fn r16_admin_y_monitorista_leen_los_eventos_administrativos_y_ningun_cliente_los_ve(
+    pool: PgPool,
+) {
     encendida(&pool).await;
+    // El del cliente 2 lleva el cliente de quienes no deben verlo.
     sql(
         &pool,
-        "SELECT tracker_evento_operador(gen_random_uuid(), 'x', 'usuario_vinculado', 'usuario', 5, NULL, '{}')",
+        "INSERT INTO bitacora_eventos (operacion_id, actor_id, actor_nombre, accion, entidad, \
+                                       entidad_id, cliente_id, antes, despues) \
+              VALUES (gen_random_uuid(), 1, 'Ana', 'cliente_renombrado', 'cliente', 2, 2, \
+                      '{\"nombre\": \"Uno\"}', '{\"nombre\": \"Dos\"}'), \
+                     (gen_random_uuid(), 1, 'Ana', 'rol_cambiado', 'usuario', 5, NULL, \
+                      '{\"rol\": \"cliente_lector\"}', '{\"rol\": \"cliente_editor\"}')",
     )
     .await;
-    for (usuario, esperados) in [(ADMIN, 1), (MONITORISTA, 0), (EDITOR_BAJIO, 0)] {
+    const VISTOS: &str = "SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id), '[]')::text \
+                            FROM bitacora_eventos e";
+    let mut vistos = Vec::new();
+    for usuario in [
+        ADMIN,
+        MONITORISTA,
+        EDITOR_BAJIO,
+        LECTOR_BAJIO,
+        LECTOR_DOS_CLIENTES,
+    ] {
         let mut tx = como(&pool, usuario).await;
-        let vistos: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM bitacora_eventos WHERE entidad = 'usuario'")
-                .fetch_one(tx.conexion())
-                .await
-                .unwrap();
-        assert_eq!(vistos, esperados, "usuario {usuario}");
+        let filas: String = sqlx::query_scalar(VISTOS)
+            .fetch_one(tx.conexion())
+            .await
+            .unwrap();
+        vistos.push(serde_json::from_str::<serde_json::Value>(&filas).unwrap());
     }
+    let acciones: Vec<&str> = vistos[0]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["accion"].as_str().unwrap())
+        .collect();
+    assert_eq!(acciones, ["cliente_renombrado", "rol_cambiado"]);
+    assert_eq!(vistos[1], vistos[0], "monitorista ve lo mismo que admin");
+    for (n, cliente) in vistos[2..].iter().enumerate() {
+        assert_eq!(cliente, &serde_json::json!([]), "rol cliente {n}");
+    }
+    // Tampoco una sesión sin actor.
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SET LOCAL ROLE tracker_app")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let filas: String = sqlx::query_scalar(VISTOS)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(filas, "[]");
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
