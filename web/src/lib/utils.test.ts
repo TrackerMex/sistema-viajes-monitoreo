@@ -27,6 +27,15 @@ describe("R38: cn() con tailwind-merge configurado con los tokens de tracker", (
     expect(cn("shadow-flotante", "shadow-modal")).toBe("shadow-modal");
   });
 
+  it("R38: la variante reemplaza el borde transparente y la búsqueda conserva el fondo del grupo", () => {
+    expect(cn("border border-transparent", "border-borde-control")).toBe(
+      "border border-borde-control",
+    );
+    expect(cn("bg-fondo disabled:bg-control", "bg-transparent disabled:bg-transparent")).toBe(
+      "bg-transparent disabled:bg-transparent",
+    );
+  });
+
   it("R38: une condiciones como clsx", () => {
     const apagado = false;
     expect(cn("p-4", apagado && "p-2", { "gap-2": true, "gap-3": false })).toBe("p-4 gap-2");

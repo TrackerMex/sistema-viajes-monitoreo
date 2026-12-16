@@ -40,6 +40,9 @@ describe("R7: Boton y sus seis variantes", () => {
       render(<Boton variante={variante}>Guardar seguimiento {variante}</Boton>);
       const boton = screen.getByRole("button", { name: `Guardar seguimiento ${variante}` });
       expect(clases(boton), variante).toEqual(expect.arrayContaining(TABLA[variante]));
+      if (variante === "borde" || variante === "destructivo") {
+        expect(clases(boton)).not.toContain("border-transparent");
+      }
       expect(clases(boton), variante).toEqual(
         expect.arrayContaining([
           "rounded-pildora",

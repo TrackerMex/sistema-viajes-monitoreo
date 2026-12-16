@@ -10,7 +10,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "group/badge inline-flex w-fit min-w-0 shrink-0 items-center justify-center gap-1 rounded-pildora border border-transparent px-2 py-1 text-etiqueta font-semibold normal-case tracking-normal wrap-break-word focus-visible:foco [&>svg]:pointer-events-none [&>svg]:size-3.5 [&>svg]:shrink-0",
+  "group/badge inline-flex w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-pildora border border-transparent px-2 py-1 text-etiqueta font-semibold normal-case tracking-normal wrap-break-word focus-visible:foco [&>svg]:pointer-events-none [&>svg]:size-3.5 [&>svg]:shrink-0",
   {
     variants: {
       variant: {

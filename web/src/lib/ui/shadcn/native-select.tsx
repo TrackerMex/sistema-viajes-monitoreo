@@ -2,7 +2,7 @@
 // Input (44 px, radio campo, borde borde-control, foco con focus-visible:foco,
 // error y deshabilitado); solo el tamaño default; sin NativeSelectOption ni
 // NativeSelectOptGroup (sus colores eran valores arbitrarios: las opciones
-// usan los del navegador); chevron de 20 px en texto-tenue.
+// usan los del navegador); chevron de 16 px en texto-tenue.
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { ChevronDownIcon } from "lucide-react";

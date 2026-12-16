@@ -22,7 +22,7 @@ const buttonVariants = cva(
         destructivo: "border-retraso bg-fondo text-retraso hover:bg-retraso-bg",
       },
       size: {
-        default: "min-h-11 px-5 py-2",
+        default: "min-h-11 max-w-full px-5 py-2",
         icon: "size-11",
       },
     },

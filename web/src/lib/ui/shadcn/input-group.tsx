@@ -15,7 +15,6 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="input-group"
-      role="group"
       className={cn(
         "group/input-group relative flex min-h-11 w-full min-w-0 items-center rounded-pildora border border-borde-control bg-control transition-colors motion-reduce:transition-none [&_[data-slot=input-group-control]]:focus-visible:outline-none has-[[data-slot=input-group-control]:focus-visible]:foco has-[[aria-invalid=true]]:border-retraso has-[:disabled]:text-texto-tenue",
         className,
@@ -42,21 +41,16 @@ const inputGroupAddonVariants = cva(
 
 function InputGroupAddon({
   className,
+  htmlFor,
   align = "inline-start",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
+}: React.ComponentProps<"label"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
-    <div
-      role="group"
+    <label
+      htmlFor={htmlFor}
       data-slot="input-group-addon"
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest("button")) {
-          return;
-        }
-        e.currentTarget.parentElement?.querySelector("input")?.focus();
-      }}
       {...props}
     />
   );
@@ -67,7 +61,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<"input">)
     <Input
       data-slot="input-group-control"
       className={cn(
-        "flex-1 rounded-none border-0 bg-control pr-4 pl-2 disabled:bg-control",
+        "flex-1 rounded-none border-0 bg-transparent pr-4 pl-2 disabled:bg-transparent",
         className,
       )}
       {...props}

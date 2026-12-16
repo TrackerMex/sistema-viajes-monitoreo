@@ -4,9 +4,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Label({ className, ...props }: React.ComponentProps<"label">) {
+function Label({ className, htmlFor, ...props }: React.ComponentProps<"label">) {
   return (
     <label
+      htmlFor={htmlFor}
       data-slot="label"
       className={cn(
         "flex flex-wrap items-baseline gap-x-1 text-cuerpo-chico font-medium text-texto wrap-break-word select-none group-data-[disabled=true]:pointer-events-none peer-disabled:cursor-not-allowed",

@@ -2,6 +2,9 @@
 // pares salen de las tablas de la spec (design.md, «Contraste») y de los mapas
 // de variantes y tonos de los componentes (los de tracker y los cva de
 // lib/ui/shadcn/), no de una lista aparte.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { VARIANTES_BOTON } from "../lib/ui/Boton";
@@ -11,7 +14,7 @@ import { badgeVariants } from "../lib/ui/shadcn/badge";
 import { buttonVariants } from "../lib/ui/shadcn/button";
 import { TONOS_TARJETA } from "../lib/ui/Tarjeta";
 import { leerTokens } from "../lib/ui/tokens";
-import { codigos, leer, tablaCon, tokensCss } from "./prueba/documento";
+import { codigos, leer, tablaCon, tokensCss, WEB } from "./prueba/documento";
 
 interface Par {
   /** El color de adelante (texto, borde, ícono o indicador). */
@@ -80,7 +83,7 @@ const DECORATIVOS = new Set(["borde", "separador", "transparent"]);
 function paresDeClases(origen: string, clases: string, conocidos: Set<string>): Par[] {
   const porEstado = new Map<string, { bg?: string; text?: string; border?: string }>();
   for (const clase of clases.split(/\s+/)) {
-    const partes = /^((?:[\w-]+:)*)(bg|text|border)-([\w-]+)$/.exec(clase);
+    const partes = /^((?:[\w-]+(?:\[[\w=-]+\])?:)*)(bg|text|border)-([\w-]+)$/.exec(clase);
     if (!partes) continue;
     const [, estado = "", tipo = "", nombre = ""] = partes;
     if (!conocidos.has(nombre)) continue;
@@ -91,6 +94,13 @@ function paresDeClases(origen: string, clases: string, conocidos: Set<string>): 
   const base = porEstado.get("") ?? {};
   const pares: Par[] = [];
   for (const [estado, propio] of porEstado) {
+    // El pseudo-elemento de la navegación es un indicador, no un fondo del texto.
+    if (estado.endsWith("before:") && propio.bg) {
+      for (const fondo of ["tarjeta", "fondo"]) {
+        pares.push({ frente: propio.bg, fondo, minimo: 3, origen: `${origen} ${estado}` });
+      }
+      continue;
+    }
     const bg = propio.bg ?? base.bg;
     const fondos = bg ? [bg] : ["fondo", "tarjeta"];
     const texto = propio.text ?? base.text;
@@ -147,6 +157,34 @@ describe("R26: contraste AA", () => {
   it("R26: los pares de los mapas de los componentes y de los cva de shadcn pasan", () => {
     const pares = paresDeLosComponentes(conocidos);
     expect(pares.length).toBeGreaterThan(20);
+    expect(fallas(pares, tabla)).toEqual([]);
+  });
+
+  it("R26: las clases fijas de los controles, avatar, destinos, menús y tooltip también pasan", () => {
+    const ui = join(WEB, "src/lib/ui");
+    const archivos = readdirSync(ui, { recursive: true, encoding: "utf8" }).filter(
+      (ruta) => ruta.endsWith(".tsx") && !ruta.endsWith(".test.tsx") && !ruta.startsWith("prueba/"),
+    );
+    const pares = archivos.flatMap((ruta) => {
+      const codigo = leer(`web/src/lib/ui/${ruta}`);
+      return [...codigo.matchAll(/"([^"\n]+)"/g)].flatMap(([, clases = ""]) =>
+        paresDeClases(ruta, clases, conocidos),
+      );
+    });
+    expect(pares).toContainEqual(
+      expect.objectContaining({
+        origen: "shadcn/tooltip.tsx (normal)",
+        frente: "blanco",
+        fondo: "negro",
+      }),
+    );
+    expect(pares).toContainEqual(
+      expect.objectContaining({
+        origen: "MarcoApp.tsx aria-[current=page]:",
+        frente: "acento",
+        fondo: "fondo",
+      }),
+    );
     expect(fallas(pares, tabla)).toEqual([]);
   });
 

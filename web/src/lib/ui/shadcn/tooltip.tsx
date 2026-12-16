@@ -40,7 +40,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-2 rounded-campo bg-negro px-3 py-2 text-cuerpo-chico text-blanco wrap-break-word shadow-flotante transition-opacity motion-reduce:transition-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+            "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-2 rounded-campo bg-negro px-3 py-2 text-cuerpo-chico text-blanco wrap-break-word shadow-flotante transition-opacity motion-reduce:transition-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
             className,
           )}
           {...props}

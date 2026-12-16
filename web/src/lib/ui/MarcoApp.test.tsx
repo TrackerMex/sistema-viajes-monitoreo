@@ -107,7 +107,12 @@ describe("R24: MarcoApp y PantallaDePaso", () => {
     const main = screen.getByRole("main");
     expect(main.id).toBe("contenido");
     expect(clases(main)).toEqual(
-      expect.arrayContaining(["md:pl-riel", "relleno-barra-inferior", "md:pb-0"]),
+      expect.arrayContaining([
+        "md:pl-riel",
+        "relleno-barra-inferior",
+        "md:pb-0",
+        "max-md:**:margen-barra-inferior",
+      ]),
     );
     expect(within(main).getByRole("heading", { name: "Contenido de la página" })).toBeTruthy();
   });

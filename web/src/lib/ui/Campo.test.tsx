@@ -200,6 +200,10 @@ describe("R17: Campo de búsqueda", () => {
     const control = screen.getByRole("searchbox", { name: "Buscar viaje" });
     const grupo = control.closest('[data-slot="input-group"]') as HTMLElement;
     const lupa = grupo.querySelector("svg");
+    expect(clases(control)).toEqual(
+      expect.arrayContaining(["bg-transparent", "disabled:bg-transparent"]),
+    );
+    expect(lupa?.closest("label")?.htmlFor).toBe(control.id);
     expect(lupa?.getAttribute("aria-hidden")).toBe("true");
     expect(clases(lupa)).toEqual(expect.arrayContaining(["lucide-search", "size-4"]));
     expect(clases(screen.getByText("Buscar viaje").closest("label"))).toContain("sr-only");

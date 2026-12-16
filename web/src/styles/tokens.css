@@ -184,6 +184,13 @@
   padding-bottom: calc(var(--spacing-barra-inferior) + env(safe-area-inset-bottom));
 }
 
+/* Al tabular, la barra fija no debe tapar el control ni su contorno. */
+@utility margen-barra-inferior {
+  scroll-margin-bottom: calc(
+    var(--spacing-barra-inferior) + env(safe-area-inset-bottom) + var(--spacing)
+  );
+}
+
 /* Trazo de 1.75 en todos los íconos de Lucide: la propiedad gana al atributo stroke-width. */
 @layer base {
   .lucide {

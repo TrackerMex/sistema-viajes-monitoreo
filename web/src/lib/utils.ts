@@ -11,7 +11,7 @@ import { COLORES, RADIOS, SOMBRAS, TAMANOS_DE_TEXTO } from "./ui/nombres-de-toke
 const unir = extendTailwindMerge({
   override: {
     theme: {
-      color: [...COLORES],
+      color: [...COLORES, "transparent"],
       text: [...TAMANOS_DE_TEXTO],
       radius: [...RADIOS],
       shadow: [...SOMBRAS],

@@ -65,7 +65,8 @@ describe("R25: el texto largo se parte", () => {
     ));
     expect(quienParte(screen.getByRole("heading", { level: 1 }))).toBeTruthy();
     expect(quienParte(screen.getByText(`Clientes / ${LARGO}`))).toBeTruthy();
-    expect(quienParte(screen.getByText(`Guardar seguimiento de ${LARGO}`))).toBeTruthy();
+    const boton = quienParte(screen.getByText(`Guardar seguimiento de ${LARGO}`));
+    expect(boton?.classList.contains("max-w-full")).toBe(true);
     expect(quienParte(screen.getByText(`Sin GPS en ${LARGO}`))).toBeTruthy();
     expect(quienParte(screen.getByText(`Cliente: ${LARGO}`))).toBeTruthy();
   });

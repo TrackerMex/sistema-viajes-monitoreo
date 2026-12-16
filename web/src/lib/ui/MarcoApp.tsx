@@ -179,7 +179,11 @@ export function MarcoApp({
             className="md:mt-auto"
           />
         </nav>
-        <main id="contenido" tabIndex={-1} className="relleno-barra-inferior md:pb-0 md:pl-riel">
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="relleno-barra-inferior max-md:**:margen-barra-inferior md:pb-0 md:pl-riel"
+        >
           <div className="mx-auto max-w-pagina px-4 py-5 md:px-6 md:py-6 xl:px-8">
             {aviso ? <div className="mb-6">{aviso}</div> : null}
             {children}

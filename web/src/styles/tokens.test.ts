@@ -346,6 +346,15 @@ function revisarForma(md: string, tokens: string): string[] {
       errores.push(`${utilidad} no suma el área segura`);
     }
   }
+  const margen = declaracionesEn(bloques, "@utility margen-barra-inferior")?.get(
+    "scroll-margin-bottom",
+  );
+  if (
+    !margen?.includes("var(--spacing-barra-inferior)") ||
+    !margen.includes("env(safe-area-inset-bottom)")
+  ) {
+    errores.push("El foco en celular puede quedar detrás de la barra inferior");
+  }
   const foco = declaracionesEn(bloques, "@utility foco");
   if (foco?.get("outline") !== "2px solid var(--color-acento)") {
     errores.push(`la utilidad foco no es un contorno de 2 px en acento: ${foco?.get("outline")}`);
