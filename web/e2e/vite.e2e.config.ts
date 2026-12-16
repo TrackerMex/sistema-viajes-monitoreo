@@ -1,0 +1,38 @@
+import { fileURLToPath } from "node:url";
+
+import { defineConfig } from "vite";
+
+import base from "../vite.config.ts";
+
+// Configuración de Vite solo para las pruebas de navegador: misma aplicación
+// que en desarrollo, pero con `@clerk/react` y `@clerk/localizations`
+// sustituidos por los stubs de esta carpeta (sin red real a Clerk) y en el
+// puerto 4173. La configuración de desarrollo no se toca.
+const aliasBase = fileURLToPath(new URL("../src", import.meta.url));
+
+export default defineConfig({
+  ...base,
+  cacheDir: "node_modules/.vite-e2e",
+  envDir: false,
+  resolve: {
+    alias: [
+      {
+        find: /^@clerk\/react$/,
+        replacement: fileURLToPath(new URL("./clerk-stub.tsx", import.meta.url)),
+      },
+      {
+        find: /^@clerk\/localizations$/,
+        replacement: fileURLToPath(new URL("./localizaciones-stub.ts", import.meta.url)),
+      },
+      { find: /^@\//, replacement: `${aliasBase}/` },
+      { find: "@", replacement: aliasBase },
+    ],
+  },
+  server: {
+    ...base.server,
+    host: "127.0.0.1",
+    port: 4173,
+    strictPort: true,
+    hmr: false,
+  },
+});

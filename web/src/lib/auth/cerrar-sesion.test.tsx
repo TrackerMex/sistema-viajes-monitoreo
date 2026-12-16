@@ -17,7 +17,7 @@ usarEntornoDePrueba();
 
 describe("R34: cerrar sesión y «Mi cuenta»", () => {
   for (const [rol, ruta, titulo] of [
-    ["admin", "/inicio", "Inicio"],
+    ["admin", "/inicio", /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/],
     ["cliente_lector", "/mis-viajes", "Mis viajes"],
   ] as const) {
     it(`R34: el layout de ${rol} muestra el nombre, «Mi cuenta» y «Cerrar sesión»`, async () => {

@@ -25,7 +25,9 @@ describe("R27: el token viaja en la cabecera", () => {
   it("R27: cada petición a /api/v2 lleva Authorization: Bearer con el token de getToken()", async () => {
     respuestas.set(YO, yo("admin"));
     montar("/inicio");
-    await screen.findByRole("heading", { name: "Inicio" });
+    await screen.findByRole("heading", {
+      name: /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/,
+    });
     expect(rutasPedidas()).toContain(YO);
     for (const [ruta, init] of fetchFalso.mock.calls as unknown as [string, RequestInit][]) {
       expect(ruta.startsWith("/api/v2/")).toBe(true);

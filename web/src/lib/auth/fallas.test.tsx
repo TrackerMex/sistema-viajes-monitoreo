@@ -62,8 +62,8 @@ describe("R33: GET /api/v2/auth/yo falla", () => {
   ];
   for (const [caso, respuesta] of casos) {
     for (const [ruta, titulo] of [
-      ["/inicio", "Inicio"],
-      ["/", "Inicio"],
+      ["/inicio", /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/],
+      ["/", /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/],
     ] as const) {
       it(`R33: si falla por ${caso} en ${ruta} avisa y «Reintentar» vuelve a pedirla`, async () => {
         respuestas.set(YO, respuesta);

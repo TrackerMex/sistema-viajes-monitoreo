@@ -146,7 +146,10 @@ describe("R33: layouts con MarcoApp", () => {
     it(`R33: el layout de ${rol} con MarcoApp, su destino «${titulo}» y la página con EncabezadoPagina`, async () => {
       respuestas.set(YO, yo(rol, "Ana Pérez"));
       montar(ruta);
-      const encabezado = await screen.findByRole("heading", { name: titulo, level: 1 });
+      const encabezado = await screen.findByRole("heading", {
+        name: rol === "admin" ? /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/ : titulo,
+        level: 1,
+      });
       const nav = screen.getByRole("navigation", { name: "Navegación principal" });
       const destinos = within(nav)
         .getAllByRole("link")
@@ -161,7 +164,9 @@ describe("R33: layouts con MarcoApp", () => {
       expect(main.id).toBe("contenido");
       expect(main.contains(encabezado)).toBe(true);
       expect(encabezado.closest("header")).toBeTruthy();
-      expect(within(main).getByText("En preparación.")).toBeTruthy();
+      expect(
+        within(main).getByText(rol === "admin" ? /H · CDMX$/ : "En preparación."),
+      ).toBeTruthy();
       expect(screen.getAllByRole("main")).toHaveLength(1);
       expect(controlesSinFocoNiTamano()).toEqual([]);
     });

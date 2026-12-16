@@ -79,7 +79,7 @@ mientras esas features no existen, sin datos de mentira.
 
 - **R1**: WHILE un usuario con rol cliente (`cliente_editor` o `cliente_lector`) abre el Inicio o llama a sus consultas THE SYSTEM SHALL responder 403 `sin_permiso` en la API y mostrar el aviso «Sin permiso» con el camino de vuelta a su espacio («Ir a Mis viajes»), sin mostrar el destino «Inicio» de monitoreo en su menú.
 - **R2**: WHEN un usuario de monitoreo (`admin` o `monitorista`) abre el Inicio THE SYSTEM SHALL mostrarlo dentro de `MarcoApp` con el destino «Inicio» marcado (`aria-current="page"`), y un `EncabezadoPagina` con el saludo personalizado («Buenos días, <nombre>», «Buenas tardes, <nombre>» o «Buenas noches, <nombre>» según la hora en `America/Mexico_City`, con el nombre de `GET /api/v2/auth/yo`), la fecha en `etiqueta` mayúsculas («MARTES, 15 DE DICIEMBRE · 11:58 H · CDMX») y las herramientas de la pantalla a la derecha (buscador y campana). El «hoy» y la hora salen de funciones que esta feature agrega a `web/src/lib/dominio/fechas.ts` (ya existe por `migracion-preparacion` R12; no se crea otro archivo). La pantalla no muestra ningún botón «Nuevo viaje» ni «Planificar viaje»: monitoreo no crea viajes (decisión del humano del 2026-12-15).
-- **R3**: WHEN el usuario pulsa el buscador («Buscar viaje, unidad…», con `Ctrl K` / `⌘K`) o pulsa `Ctrl K` / `⌘K` THE SYSTEM SHALL abrir el diálogo de búsqueda sobre el `Dialogo` reutilizable de `web/src/lib/ui/`: un campo de búsqueda con la lupa dentro, resultados con folio, unidad, ruta y `ChipEstado`, como mucho 10, pedidos a `GET /api/v2/viajes?q=<texto>&limite=10&con_tramos=false`. IF no hay resultados THEN THE SYSTEM SHALL mostrar el `Vacio` con «No se encontraron viajes.» sin ícono de éxito. Cada resultado es un enlace al detalle del viaje; `Esc` cierra y devuelve el foco al buscador.
+- **R3**: WHEN el usuario pulsa el buscador («Buscar viaje, unidad…», con `Ctrl K` / `⌘K`) o pulsa `Ctrl K` / `⌘K` THE SYSTEM SHALL abrir el diálogo de búsqueda sobre el `Dialogo` reutilizable de `web/src/lib/ui/`: un campo de búsqueda con la lupa dentro, resultados con folio, unidad, ruta y `ChipEstado`, como mucho 10, pedidos a `GET /api/v2/viajes?q=<texto>&limite=10&con_tramos=true`. IF no hay resultados THEN THE SYSTEM SHALL mostrar el `Vacio` con «No se encontraron viajes.» sin ícono de éxito. Cada resultado es un enlace al detalle del viaje; `Esc` cierra y devuelve el foco al buscador.
 
 ### Fila de KPIs (solo datos de `GET /api/v2/kpis/hoy`)
 
@@ -152,6 +152,17 @@ mientras esas features no existen, sin datos de mentira.
 5. **Decidido el 2026-12-16** (recomendación aceptada): el nivel bajo es solo el cronograma hasta que exista el mapa (R10, R11), a ancho completo, sin promesas de mapa en la pantalla.
 6. **Decidido el 2026-12-16** (recomendación aceptada): los KPIs y el cronograma navegan a `/despacho` con los filtros de R5 (R5, R10). `/despacho?desde=<hoy>&hasta=<hoy>&…` (y «Abrir despacho» sin filtros para el cronograma).
 7. **Decidido el 2026-12-16** (recomendación aceptada): el saludo usa el nombre de la sesión (R2), «Buenos días/tardes/noches, <nombre>» con el nombre de `GET /api/v2/auth/yo` y la fecha en `America/Mexico_City`.
+
+### Precisión aprobada el 2026-12-16 tras integrar la lectura de viajes
+
+Aprobada por el leader con la aprobación general del humano del 2026-12-16.
+Estas precisiones prevalecen sobre la redacción anterior, el diseño y las tareas.
+
+- R1 y R15. La guarda web impide montar Inicio para clientes. Las consultas compartidas siguen devolviendo sus datos autorizados. Un 403 conserva la sesión y muestra el aviso de permiso con regreso. Solo un 401 cierra la sesión una vez.
+- R3. El buscador usa `con_tramos=true`, límite diez. Se muestra la ruta del tramo en curso. Probar dos tramos diferentes.
+- R4 y R5. «Con retraso» combina `estado=en_curso` y `con_retraso=true`. «Incidencias» abre los viajes afectados. Dos incidencias en un solo viaje se cuentan como dos y abren un viaje. Preservar cliente y fechas. La 8 debe aceptar los cuatro filtros en la URL.
+- R7 y R17. N40 fija «Sin GPS» desde los 30 minutos sin señal del proveedor. Probar 29:59, 30:00 y 30:01. Sin reporte se omite la antigüedad. Una validación manual no equivale a una posición. No simular señales ni edades.
+- R6 y R12. Precisión aprobada por el leader con la aprobación general del humano del 2026-12-16. Cuando solo hay viajes completados sin retraso, se conserva el cronograma y el destacado dice «No hay viajes activos para destacar.». El mensaje «No hay viajes programados para hoy» requiere que el listado del día tenga total cero.
 
 ## Aprobación
 
