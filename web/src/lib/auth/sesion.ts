@@ -3,17 +3,12 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
+import type { components } from "../api/tipos";
 import { ErrorDeApi, type ClienteApi } from "./api";
 import type { EstadoDeAuth } from "./estado";
 
-export type Rol = "admin" | "monitorista" | "cliente_editor" | "cliente_lector";
-
-export interface Sesion {
-  nombre: string;
-  correo: string;
-  rol: Rol;
-  clientes: { id: number; nombre: string }[];
-}
+export type Sesion = components["schemas"]["UsuarioDeSesion"];
+export type Rol = Sesion["rol"];
 
 export function esDeMonitoreo(rol: Rol): boolean {
   return rol === "admin" || rol === "monitorista";
@@ -27,7 +22,11 @@ export function inicioDe(rol: Rol): "/inicio" | "/mis-viajes" {
 export function consultaDeSesion(api: ClienteApi) {
   return queryOptions({
     queryKey: ["sesion"],
-    queryFn: async () => (await api<{ usuario: Sesion }>("/api/v2/auth/yo")).usuario,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/v2/auth/yo");
+      if (!data) throw new ErrorDeApi(500, "desconocido", "Faltan los datos de sesión.");
+      return data.usuario;
+    },
     retry: false,
     staleTime: 5 * 60_000,
   });

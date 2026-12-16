@@ -45,12 +45,17 @@ el detalle ya trae los tramos.
 - Los tipos ya validados (filtros, orden, paginación, estados) son de `domain` (`domain/viajes.rs`, `domain/paginacion.rs`): puros, sin `sqlx` ni `axum`.
 - `{id}` inválido en el detalle es 404, no 400 (R13): una URL que no nombra un viaje no existe.
 
+En lecturas se extrae primero `SesionClerk`, se valida la URL y se llama a
+`usuario_de_la_sesion` para resolver el mismo `Usuario` que en las demás rutas.
+El middleware de método rechaza incluso HEAD antes de acceder a Clerk o PostgreSQL.
+
 ### Errores
 
-`AppError` gana dos variantes, y sigue siendo `Copy` con textos `&'static str`:
+`AppError` gana tres variantes, y sigue siendo `Copy` con textos `&'static str`:
 
 | Variante | Estado | `code` | Mensaje |
 |---|---|---|---|
+| `MetodoNoPermitido` | 405 | `metodo_no_permitido` | «Esta ruta solo acepta consultas (GET).» |
 | `NoEncontrado` | 404 | `no_encontrado` | «No encontramos ese viaje.» |
 | `Invalido { parametro, regla }` | 400 | `datos_invalidos` | «Revisa «limite»: debe ser un número del 1 al 500.» |
 
@@ -76,11 +81,11 @@ transacción de un cliente.
 
 **Listado (R5–R12)**, en fases dentro de la misma transacción, como el PHP:
 
-1. Una CTE `viajes_visibles` con la visibilidad de R6 y las columnas calculadas (orden de salida, con retraso, número de incidencias en tramos visibles), los filtros de R7 y el orden de R8. De ahí salen los ids de la página (`LIMIT`/`OFFSET`) y el `total` (`count(*) OVER ()` o una consulta aparte: lo decide el `EXPLAIN`).
+1. La consulta de ids aplica visibilidad, filtros, orden y paginación. El total sale del resumen o de un conteo independiente, incluso si la página queda vacía.
 2. Los datos de esos viajes, con cliente, unidad y los agregados de sus tramos visibles.
 3. Sus tramos visibles (si `con_tramos`), con `despacho_id` y el catálogo de tramos.
 4. Las incidencias de esos tramos.
-5. Con `incluir_resumen`, el resumen y las facetas sobre la CTE sin paginar (las facetas, sin el filtro `unidad`).
+5. Con `incluir_resumen`, el resumen y las facetas con los mismos filtros sin paginar (las facetas, sin el filtro `unidad`).
 
 La visibilidad y la regla del retraso se escriben **una sola vez**, como
 fragmentos SQL en `db/viajes.rs`, y los usan el listado, el detalle y los KPI.
@@ -91,17 +96,17 @@ cambiar la prueba R14 de `migracion-auth-roles`.
 - **`q` (R7):** cada columna se compara con `col COLLATE ci_ai LIKE '%' || $q || '%' ESCAPE '\'`, con `%`, `_` y `\` escapados en Rust. PostgreSQL 18 admite `LIKE` con colaciones no deterministas (`ILIKE` no). Esto da «sin mayúsculas ni acentos» como `utf8mb4_unicode_ci` del PHP, también en columnas que no son `ci_ai`.
 - **Firma de la ruta (R12):** `lower(btrim(x) COLLATE "und-x-icu")` para que las minúsculas sean Unicode como `mb_strtolower` (con la colación `C`, `lower` solo cambia ASCII). La prueba usa «QUERÉTARO» contra una firma `querétaro`.
 - **`despacho_id` (R12):** el `LEFT JOIN` del PHP, con la fecha `COALESCE((vt.salida_patio AT TIME ZONE 'America/Mexico_City')::date, v.fecha_inicio)`.
-- **Detalle (R13):** las mismas fases con un solo id y `incluir_cancelados`; los tramos, todos los que están fuera de la papelera.
-- **KPIs (R15):** el caso de uso llama al del resumen con `desde = hasta = hoy` y suma dos conteos (tramos en curso e incidencias por severidad) sobre la misma CTE.
+- **Detalle (R13).** La consulta de datos verifica también la visibilidad con cancelados. Los agregados excluyen los cancelados. La transacción usa `SET LOCAL plan_cache_mode = force_generic_plan` para reutilizar el plan de las consultas por id.
+- **KPIs (R15):** el caso de uso llama al del resumen con `desde = hasta = hoy` y suma dos conteos (tramos en curso e incidencias por severidad) con los mismos filtros.
 - **Despachos (R16):** `lectores` con `array_agg(u.email ORDER BY u.email)` de `despacho_lectores` y `usuarios`. Para un rol cliente la consulta filtra además `u.id = <usuario>`, y RLS de `usuarios` ya solo deja ver la fila propia (doble barrera, pregunta 2).
 - **Seguimiento (R17):** `LEFT JOIN despachos d ON d.id = s.despacho_id` y cliente `COALESCE(s.cliente_id, d.cliente_id)`, como el PHP. Las incidencias, en una consulta aparte por los ids de la página.
 - **Origen-destino (R18):** para un rol cliente, el `EXISTS` del PHP (`despachos` con `unidades` por folio, económico y fecha) con los clientes del usuario.
 
 ### RLS e índices: migración `0005_lectura_viajes.sql` (R21, R24)
 
-- Políticas: `DROP POLICY lectura_tracker_app` y `CREATE POLICY` de nuevo en `seguimiento_despacho` y `despacho_origen_destino`, con el `OR EXISTS (…)` de R21. La subconsulta a `despachos` (y a `unidades`) pasa por su propia RLS, así que la regla del cliente sigue en un solo lugar, como las tablas hijas de `0004`. En producción `despacho_origen_destino.cliente_id` siempre es NULL (`progress/explore_dump-bitacora-dev.md`): sin este cambio, un cliente no vería ningún registro.
+- Políticas de lectura de seguimiento y origen-destino según E1 y E2. La función acotada `tracker_origen_visible` comprueba todos los candidatos sin devolver ids, incluida la coincidencia con el despacho explícito. Ver `db/migrations/README.md`.
 - Índices: los 4 de las claves foráneas de `0003` con su nombre de producción, y `DROP INDEX idx_viaje_tramos_viaje_numero`. La prueba nueva de R24 consulta `pg_constraint` (`contype = 'f'`) contra `pg_index` y lista las claves sin índice. Si aparece alguna más, entra en la misma migración.
-- Índices para R25: solo los que el `EXPLAIN (ANALYZE, BUFFERS)` sobre `tracker_volumen` pida, cada uno con su consulta y su plan en `db/migrations/README.md`. Candidatos que hay que medir, no decididos: un índice parcial de `viaje_tramos (viaje_id) WHERE eliminado_at IS NULL` y uno de `viaje_incidencias (tramo_id, fecha)`.
+- R25 incorpora `idx_viajes_fin` para el filtro desde la fecha de inicio del intervalo solicitado. La medición y el plan están en `docs/stack.md` y `db/migrations/README.md`.
 - `api/tests/esquema_paridad.rs` compara los índices con MariaDB: los 4 nuevos van a la lista de los que solo existen en producción (o a `INDICES_EXTRA`), y el redundante a la de quitados, con su motivo.
 
 ### Paridad (R22, R23)
@@ -125,8 +130,8 @@ cambiar la prueba R14 de `migracion-auth-roles`.
 - `utoipa` 6.0.0 en `api/Cargo.toml`, fijada como las demás, sin features que sirvan documentación (Swagger UI y similares). Cada DTO de respuesta deriva `ToSchema` en `routes/`, que es donde [[../../docs/architecture|architecture]] pone los DTO con serde y utoipa. Los casos devuelven sus structs y la ruta los convierte con `From`. Cada handler lleva `#[utoipa::path]` con sus parámetros y respuestas de error.
 - `api/src/routes/openapi.rs` arma el documento (`ApiDoc`). `tracker-api openapi` (en `main.rs`, antes de leer el entorno) y `GET /api/v2/openapi.json` sirven la misma cadena: `serde_json::to_string_pretty` más un salto de línea.
 - `web/src/lib/api/openapi.json` y `tipos.ts` se generan y se versionan. Van a `ignorePatterns` de `.oxfmtrc.json`: si el formateador los cambiara, las pruebas de R27, que comparan byte a byte, fallarían siempre.
-- `web/package.json`: `openapi-fetch` 0.17.0 (dependencia) y `openapi-typescript` 7.13.0 (de desarrollo), con pnpm. Script `generar:api`: `cargo run --quiet --manifest-path ../api/Cargo.toml -- openapi > src/lib/api/openapi.json && openapi-typescript src/lib/api/openapi.json -o src/lib/api/tipos.ts`.
-- La prueba de Vitest usa la API de openapi-typescript (`openapiTS` + `astToString`) sobre `openapi.json` y compara con `tipos.ts`. La de Rust (`api/tests/openapi.rs`) compara `ApiDoc` con `openapi.json`.
+- `web/package.json` fija `openapi-fetch` 0.17.0. El script `generar:api` usa el generador 7.13.0 con TypeScript 5.9.3 en la raíz y conserva TypeScript 7.0.2 en la aplicación.
+- La prueba de Vitest usa la API de openapi-typescript (`openapiTS` + `astToString`) sobre `openapi.json` y compara con `tipos.ts`. La de Rust (`api/tests/lectura_openapi.rs`) compara `ApiDoc` con `openapi.json`.
 - `web/src/lib/api/cliente.ts`: `createClient<paths>()` con un middleware (`onRequest` pone el Bearer de `obtenerToken`; `onResponse` con 401 llama una vez a `alPerderLaSesion` y convierte el cuerpo de error en `ErrorDeApi`). `web/src/lib/auth/api.ts` conserva su interfaz pública sobre este cliente, y `sesion.ts` (`consultaDeSesion`) usa la ruta tipada de `auth/yo`.
 - `GET /api/v2/openapi.json` pide sesión: no hace falta mostrar la forma de la API a quien no ha entrado. La web no lo pide: usa el archivo versionado.
 

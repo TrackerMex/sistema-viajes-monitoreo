@@ -56,6 +56,10 @@ tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
 # migracion-auth-roles: validar CLERK_ISSUER y CLERK_AUTHORIZED_PARTIES (R5).
 # Ya estaba en Cargo.lock por sqlx: no agrega crates.
 url = "=2.5.9"
+# migracion-lectura-viajes (R26): el contrato OpenAPI 3.1 de /api/v2, generado
+# desde los DTO de routes/. Solo `macros` (por defecto): sin Swagger UI ni
+# otras features que sirvan documentación.
+utoipa = "=6.0.0"
 
 [dev-dependencies]
 # Para llamar al Router en las pruebas sin abrir un puerto (oneshot). Ya es

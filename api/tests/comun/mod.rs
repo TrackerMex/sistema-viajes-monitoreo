@@ -6,6 +6,7 @@
 pub mod clerk;
 pub mod importador;
 pub mod inventario;
+pub mod lectura;
 pub mod legacy;
 pub mod maria;
 

@@ -16,15 +16,17 @@ export type Respuesta = { estado: number; cuerpo: unknown } | "red" | "pendiente
 /** Lo que responde la API falsa, por ruta. Fuera de aquí: 404. */
 export const respuestas = new Map<string, Respuesta>();
 
-export const fetchFalso = vi.fn(async (entrada: RequestInfo | URL): Promise<Response> => {
-  const respuesta = respuestas.get(String(entrada)) ?? { estado: 404, cuerpo: {} };
-  if (respuesta === "red") throw new TypeError("Failed to fetch");
-  if (respuesta === "pendiente") return new Promise<Response>(() => {});
-  return new Response(JSON.stringify(respuesta.cuerpo), {
-    status: respuesta.estado,
-    headers: { "Content-Type": "application/json" },
-  });
-});
+export const fetchFalso = vi.fn(
+  async (entrada: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+    const respuesta = respuestas.get(String(entrada)) ?? { estado: 404, cuerpo: {} };
+    if (respuesta === "red") throw new TypeError("Failed to fetch");
+    if (respuesta === "pendiente") return new Promise<Response>(() => {});
+    return new Response(JSON.stringify(respuesta.cuerpo), {
+      status: respuesta.estado,
+      headers: { "Content-Type": "application/json" },
+    });
+  },
+);
 
 /** Rutas pedidas a la API falsa, en orden. */
 export function rutasPedidas(): string[] {
@@ -72,7 +74,16 @@ export function usarEntornoDePrueba() {
     falso.proveedor = null;
     falso.signIn = null;
     respuestas.clear();
-    vi.stubGlobal("fetch", fetchFalso);
+    // openapi-fetch llama con un Request. El doble sigue registrando la
+    // ruta y las cabeceras efectivas para las pruebas de la sesión.
+    vi.stubGlobal("fetch", (entrada: RequestInfo | URL, init?: RequestInit) => {
+      if (!(entrada instanceof Request)) return fetchFalso(entrada, init);
+      const url = new URL(entrada.url);
+      return fetchFalso(url.pathname + url.search, {
+        headers: entrada.headers,
+        method: entrada.method,
+      });
+    });
   });
   afterEach(() => {
     cleanup();

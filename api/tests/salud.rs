@@ -35,6 +35,7 @@ fn estado(pool: PgPool) -> AppState {
     AppState {
         pool,
         verificador: Arc::new(verificador),
+        reloj: Arc::new(RelojDelSistema),
     }
 }
 

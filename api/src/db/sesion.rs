@@ -64,6 +64,54 @@ pub async fn transaccion_de_usuario(
     Ok(TransaccionDeUsuario { tx })
 }
 
+/// Zona horaria de las rutas de lectura: los instantes salen con su desfase
+/// (specs/migracion-lectura-viajes, R4).
+pub const ZONA_HORARIA: &str = "America/Mexico_City";
+
+/// La transacción de usuario de las rutas de lectura
+/// (specs/migracion-lectura-viajes, design): de solo lectura y `REPEATABLE
+/// READ`, para que las fases de un listado (página, total, tramos, resumen)
+/// vean la misma foto de la base, y con `TimeZone` en `America/Mexico_City`.
+pub async fn transaccion_de_lectura(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    iniciar_lectura(pool, usuario, false).await
+}
+
+/// El detalle de un viaje siempre pide un único id. Su plan no depende del
+/// ancho del intervalo de fechas ni de la página como sucede en el listado.
+pub async fn transaccion_de_detalle(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    iniciar_lectura(pool, usuario, true).await
+}
+
+async fn iniciar_lectura(
+    pool: &PgPool,
+    usuario: &Usuario,
+    detalle: bool,
+) -> Result<TransaccionDeUsuario, sqlx::Error> {
+    // Instrucciones constantes en un único mensaje. SET LOCAL no modifica
+    // las siguientes peticiones que reutilicen esta conexión.
+    let inicio = if detalle {
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL ROLE tracker_app; \
+         SET LOCAL plan_cache_mode = force_generic_plan"
+    } else {
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL ROLE tracker_app"
+    };
+    let mut tx = pool.begin_with(inicio).await?;
+    sqlx::query(
+        "SELECT set_config('tracker.usuario_id', $1, true), set_config('TimeZone', $2, true)",
+    )
+    .bind(usuario.id.to_string())
+    .bind(ZONA_HORARIA)
+    .execute(&mut *tx)
+    .await?;
+    Ok(TransaccionDeUsuario { tx })
+}
+
 impl TransaccionDeUsuario {
     /// La conexión, para las consultas de `db/`.
     pub fn conexion(&mut self) -> &mut PgConnection {

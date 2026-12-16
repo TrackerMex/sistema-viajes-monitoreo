@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "ignorePatterns": [
+    "web/src/lib/api/openapi.json",
+    "web/src/lib/api/tipos.ts",
     ".claude/**",
     "docs/**",
     "specs/**",

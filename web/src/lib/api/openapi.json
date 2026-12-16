@@ -1,0 +1,2352 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API de Tracker",
+    "description": "Bitácora y planificador de flotas unificados. Toda ruta salvo `/api/v2/salud` pide el token de sesión de Clerk en `Authorization: Bearer`. Los instantes van en RFC 3339 con el desfase de America/Mexico_City.",
+    "license": {
+      "name": ""
+    },
+    "version": "2"
+  },
+  "paths": {
+    "/api/v2/auth/yo": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`GET /api/v2/auth/yo` (R1): sin guarda; cualquier usuario con rol\nefectivo. No se guarda en caché.",
+        "operationId": "yo",
+        "responses": {
+          "200": {
+            "description": "El usuario de la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Yo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/despachos": {
+      "get": {
+        "tags": [
+          "despachos"
+        ],
+        "summary": "`GET /api/v2/despachos`: despachos fuera de la papelera (R16).",
+        "operationId": "listar_despachos",
+        "parameters": [
+          {
+            "name": "clientes",
+            "in": "query",
+            "description": "Ids de cliente separados por comas (1 a 100).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,99}$"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "description": "`fecha_programada` desde este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "description": "`fecha_programada` hasta este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "lector",
+            "in": "query",
+            "description": "Despachos con este lector (correo, sin distinguir mayúsculas).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "minLength": 3
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de despachos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoDeDespachos"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/kpis/hoy": {
+      "get": {
+        "tags": [
+          "kpis"
+        ],
+        "summary": "`GET /api/v2/kpis/hoy`: los KPI del día (R15).",
+        "operationId": "de_hoy",
+        "parameters": [
+          {
+            "name": "clientes",
+            "in": "query",
+            "description": "Ids de cliente separados por comas (1 a 100), como en el listado.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,99}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Los KPI de hoy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpisDeHoy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/openapi.json": {
+      "get": {
+        "tags": [
+          "openapi"
+        ],
+        "summary": "`GET /api/v2/openapi.json`: el contrato, con sesión (R26).",
+        "operationId": "documento",
+        "responses": {
+          "200": {
+            "description": "El documento OpenAPI 3.1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/origen-destino": {
+      "get": {
+        "tags": [
+          "origen-destino"
+        ],
+        "summary": "`GET /api/v2/origen-destino` (R18). Un rol cliente solo ve los registros\ncon un despacho de sus clientes.",
+        "operationId": "listar_origen_destino",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de origen-destino",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoDeOrigenDestino"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/salud": {
+      "get": {
+        "tags": [
+          "salud"
+        ],
+        "summary": "`GET /api/v2/salud`: sin sesión.",
+        "operationId": "salud",
+        "responses": {
+          "200": {
+            "description": "La API y PostgreSQL responden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible`: PostgreSQL no responde",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v2/seguimiento": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "`GET /api/v2/seguimiento`: el seguimiento legacy (R17).",
+        "operationId": "listar_seguimiento",
+        "parameters": [
+          {
+            "name": "clientes",
+            "in": "query",
+            "description": "Ids de cliente separados por comas (1 a 100), sobre el cliente de la fila.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,99}$"
+            }
+          },
+          {
+            "name": "despachos",
+            "in": "query",
+            "description": "Ids de despacho separados por comas (1 a 100).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,99}$"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "description": "`fecha_programada` desde este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "description": "`fecha_programada` hasta este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página del seguimiento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoDeSeguimiento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/unidades": {
+      "get": {
+        "tags": [
+          "unidades"
+        ],
+        "summary": "`GET /api/v2/unidades`: las unidades activas de un cliente (R14).",
+        "operationId": "listar_unidades",
+        "parameters": [
+          {
+            "name": "cliente",
+            "in": "query",
+            "description": "Obligatorio.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Las unidades activas del cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoDeUnidades"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes": {
+      "get": {
+        "tags": [
+          "viajes"
+        ],
+        "summary": "`GET /api/v2/viajes`: el listado de viajes visibles (R5–R12).",
+        "operationId": "listar_viajes",
+        "parameters": [
+          {
+            "name": "clientes",
+            "in": "query",
+            "description": "Ids de cliente separados por comas (1 a 100). Para un rol cliente se\ncruzan con los suyos.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(,[0-9]+){0,99}$"
+            }
+          },
+          {
+            "name": "unidad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "description": "Viajes con `fecha_fin` (o, sin ella, `fecha_inicio`) desde este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "description": "Viajes con `fecha_inicio` hasta este día.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EstadoDeViaje"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Texto en folio, económico, placas, operador, cliente o en la ruta,\norigen, lugar de carga, destino o instrucciones de un tramo; sin\nmayúsculas ni acentos y sin comodines.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "monitorista",
+            "in": "query",
+            "description": "`operador_monitoreo` de un tramo (p. ej. `GEO-01`). Solo monitoreo:\nun rol cliente recibe 403 `sin_permiso` (E3).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "solo_activos",
+            "in": "query",
+            "description": "Solo `planificado` o `en_curso`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "con_incidencias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "con_retraso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "incluir_cancelados",
+            "in": "query",
+            "description": "También tramos `cancelado` y viajes `cancelado` sin tramos visibles.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "con_tramos",
+            "in": "query",
+            "description": "`false` quita `tramos` de cada viaje (por omisión, `true`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "incluir_resumen",
+            "in": "query",
+            "description": "Agrega `resumen` y `facetas`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrdenDeViajes"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de viajes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoDeViajes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}": {
+      "get": {
+        "tags": [
+          "viajes"
+        ],
+        "summary": "`GET /api/v2/viajes/{id}`: un viaje con todos sus tramos (R13).",
+        "operationId": "obtener",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id del viaje (entero de 1 a 9223372036854775807)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleDeViaje"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: no existe, está en la papelera, no es visible o es de un cliente que el usuario no puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClienteDeSesion": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
+      "CodigoDeError": {
+        "type": "string",
+        "description": "`code` estable de un error (docs/conventions.md, «Manejo de errores»).",
+        "enum": [
+          "datos_invalidos",
+          "sin_sesion",
+          "sin_acceso",
+          "doble_factor_requerido",
+          "sin_permiso",
+          "no_encontrado",
+          "metodo_no_permitido",
+          "autenticacion_no_disponible",
+          "base_no_disponible",
+          "error_interno"
+        ]
+      },
+      "Despacho": {
+        "type": "object",
+        "description": "Un despacho fuera de la papelera.",
+        "required": [
+          "id",
+          "cliente_id",
+          "cliente_nombre",
+          "unidad_id",
+          "economico",
+          "folio",
+          "fecha_programada",
+          "tramo_numero",
+          "lectores"
+        ],
+        "properties": {
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cliente_nombre": {
+            "type": "string"
+          },
+          "descarga_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "economico": {
+            "type": "string"
+          },
+          "equipos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_programada": {
+            "type": "string",
+            "format": "date"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "instrucciones": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lectores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Correos de sus lectores, ordenados. Un rol cliente solo ve el suyo."
+          },
+          "lugar_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ruta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_patio_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "telefonos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramo_numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidad_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DetalleDeViaje": {
+        "type": "object",
+        "description": "`GET /api/v2/viajes/{id}` (R13).",
+        "required": [
+          "viaje"
+        ],
+        "properties": {
+          "viaje": {
+            "$ref": "#/components/schemas/Viaje",
+            "description": "Con `tramos` siempre: todos los que están fuera de la papelera."
+          }
+        }
+      },
+      "DetalleDelError": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CodigoDeError"
+          },
+          "message": {
+            "type": "string",
+            "description": "Texto para el usuario, en español; nunca trae detalles internos."
+          }
+        }
+      },
+      "ErrorDeLaApi": {
+        "type": "object",
+        "description": "El cuerpo de todo error: `{ \"error\": { \"code\", \"message\" } }`.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/DetalleDelError"
+          }
+        }
+      },
+      "EstadoDeTramo": {
+        "type": "string",
+        "description": "Estado de un tramo.",
+        "enum": [
+          "pendiente",
+          "en_curso",
+          "completado",
+          "cancelado"
+        ]
+      },
+      "EstadoDeViaje": {
+        "type": "string",
+        "description": "Estado de un viaje.",
+        "enum": [
+          "planificado",
+          "en_curso",
+          "completado",
+          "cancelado"
+        ]
+      },
+      "FacetaDeUnidad": {
+        "type": "object",
+        "description": "Una unidad con viajes, para el filtro de unidad (R11).",
+        "required": [
+          "unidad_id",
+          "economico",
+          "cliente_nombre",
+          "viajes"
+        ],
+        "properties": {
+          "cliente_nombre": {
+            "type": "string"
+          },
+          "economico": {
+            "type": "string"
+          },
+          "unidad_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viajes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FacetasDeViajes": {
+        "type": "object",
+        "description": "Facetas del listado (R11): con todos los filtros menos `unidad`, como\nmucho 2 000 filas.",
+        "required": [
+          "unidades"
+        ],
+        "properties": {
+          "unidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetaDeUnidad"
+            }
+          }
+        }
+      },
+      "Incidencia": {
+        "type": "object",
+        "description": "Una incidencia de un tramo (R12).",
+        "required": [
+          "tipo",
+          "severidad",
+          "fecha"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "direccion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "notas": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Solo monitoreo (E3): a los roles cliente no les sale."
+          },
+          "severidad": {
+            "$ref": "#/components/schemas/Severidad"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "tramo_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "IncidenciaDeSeguimiento": {
+        "type": "object",
+        "description": "Una incidencia del seguimiento legacy.",
+        "required": [
+          "tipo"
+        ],
+        "properties": {
+          "direccion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "severidad": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tipo": {
+            "type": "string"
+          }
+        }
+      },
+      "IncidenciasDeHoy": {
+        "type": "object",
+        "description": "Incidencias de los tramos visibles de los viajes de hoy, por severidad.",
+        "required": [
+          "total",
+          "alta",
+          "media",
+          "baja"
+        ],
+        "properties": {
+          "alta": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "baja": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "media": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "KpisDeHoy": {
+        "type": "object",
+        "description": "`GET /api/v2/kpis/hoy`.",
+        "required": [
+          "fecha",
+          "viajes",
+          "tramos_en_curso",
+          "incidencias"
+        ],
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "description": "Hoy en `America/Mexico_City`."
+          },
+          "incidencias": {
+            "$ref": "#/components/schemas/IncidenciasDeHoy"
+          },
+          "tramos_en_curso": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tramos visibles `en_curso` de esos viajes."
+          },
+          "viajes": {
+            "$ref": "#/components/schemas/ResumenDeViajes",
+            "description": "El `resumen` de `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>`."
+          }
+        }
+      },
+      "ListadoDeDespachos": {
+        "type": "object",
+        "required": [
+          "despachos",
+          "total",
+          "pagina",
+          "limite"
+        ],
+        "properties": {
+          "despachos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Despacho"
+            }
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ListadoDeOrigenDestino": {
+        "type": "object",
+        "required": [
+          "registros",
+          "total",
+          "pagina",
+          "limite"
+        ],
+        "properties": {
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrigenDestino"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ListadoDeSeguimiento": {
+        "type": "object",
+        "required": [
+          "seguimientos",
+          "total",
+          "pagina",
+          "limite"
+        ],
+        "properties": {
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seguimientos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Seguimiento"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ListadoDeUnidades": {
+        "type": "object",
+        "required": [
+          "unidades"
+        ],
+        "properties": {
+          "unidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unidad"
+            },
+            "description": "Por `economico` e `id`; vacío si el cliente no existe o el usuario no\npuede verlo."
+          }
+        }
+      },
+      "ListadoDeViajes": {
+        "type": "object",
+        "description": "`GET /api/v2/viajes` (R5).",
+        "required": [
+          "viajes",
+          "total",
+          "pagina",
+          "limite",
+          "orden"
+        ],
+        "properties": {
+          "facetas": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FacetasDeViajes",
+                "description": "Solo con `incluir_resumen=true`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orden": {
+            "$ref": "#/components/schemas/OrdenDeViajes"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resumen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ResumenDeViajes",
+                "description": "Solo con `incluir_resumen=true`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Viajes que cumplen los filtros, en todas las páginas."
+          },
+          "viajes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Viaje"
+            }
+          }
+        }
+      },
+      "OrdenDeViajes": {
+        "type": "string",
+        "description": "Orden del listado (R8).",
+        "enum": [
+          "reciente",
+          "salida_asc",
+          "salida_desc",
+          "estado",
+          "incidencias"
+        ]
+      },
+      "OrigenDestino": {
+        "type": "object",
+        "description": "Origen, lugar de carga y destino capturados a mano para un despacho.",
+        "required": [
+          "id",
+          "folio",
+          "unidad",
+          "fecha_programada"
+        ],
+        "properties": {
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_programada": {
+            "type": "string",
+            "format": "date"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lugar_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unidad": {
+            "type": "string"
+          }
+        }
+      },
+      "ResumenDeViajes": {
+        "type": "object",
+        "description": "Conteos sobre todos los viajes que cumplen los filtros (R11).",
+        "required": [
+          "total",
+          "planificados",
+          "en_curso",
+          "completados",
+          "cancelados",
+          "activos",
+          "en_curso_con_retraso",
+          "completados_con_retraso",
+          "activos_con_incidencias"
+        ],
+        "properties": {
+          "activos": {
+            "type": "integer",
+            "format": "int64",
+            "description": "`planificado` o `en_curso`."
+          },
+          "activos_con_incidencias": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cancelados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completados_con_retraso": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "en_curso": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "en_curso_con_retraso": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "planificados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RolEfectivo": {
+        "type": "string",
+        "description": "Rol efectivo de un usuario.",
+        "enum": [
+          "admin",
+          "monitorista",
+          "cliente_editor",
+          "cliente_lector"
+        ]
+      },
+      "Salud": {
+        "type": "object",
+        "required": [
+          "estado",
+          "base"
+        ],
+        "properties": {
+          "base": {
+            "type": "string",
+            "example": "ok"
+          },
+          "estado": {
+            "type": "string",
+            "example": "ok"
+          }
+        }
+      },
+      "Seguimiento": {
+        "type": "object",
+        "description": "Una fila del seguimiento legacy.",
+        "required": [
+          "id",
+          "folio",
+          "unidad",
+          "fecha_programada",
+          "requiere_regreso_origen",
+          "incidencias"
+        ],
+        "properties": {
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cita_descarga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cita_salida": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cita_salida_unidad": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cliente_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "El suyo o, si no tiene, el de su despacho."
+          },
+          "confirmacion_entrega": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "despacho_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "estatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estatus_especial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fecha_programada": {
+            "type": "string",
+            "format": "date"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "gps_estado": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gps_timestamp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incidencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidenciaDeSeguimiento"
+            },
+            "description": "Por `fecha` e `id`."
+          },
+          "observaciones": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Solo monitoreo (E3)."
+          },
+          "operador_monitoreo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "El monitorista (GEO). Solo monitoreo (E3)."
+          },
+          "real_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "real_descarga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "real_salida": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "real_salida_unidad": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "real_vacio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "regreso_origen_programado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "regreso_origen_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requiere_regreso_origen": {
+            "type": "boolean"
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "El del despacho, o `null` sin despacho."
+          },
+          "unidad": {
+            "type": "string"
+          }
+        }
+      },
+      "Severidad": {
+        "type": "string",
+        "description": "Severidad de una incidencia.",
+        "enum": [
+          "alta",
+          "media",
+          "baja"
+        ]
+      },
+      "Tramo": {
+        "type": "object",
+        "description": "Un tramo (R12). Los instantes van en RFC 3339 con el desfase de\n`America/Mexico_City` (R4).",
+        "required": [
+          "id",
+          "viaje_id",
+          "tramo_numero",
+          "requiere_regreso_origen",
+          "estado",
+          "con_retraso",
+          "veces_usada",
+          "es_favorito",
+          "es_ruta_frecuente",
+          "created_at",
+          "updated_at",
+          "incidencias"
+        ],
+        "properties": {
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cita_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "con_retraso": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "descarga_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "descarga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "despacho_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "El despacho del mismo cliente, unidad, folio y tramo del día de la\nsalida a patio (o del inicio del viaje)."
+          },
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "es_favorito": {
+            "type": "boolean"
+          },
+          "es_ruta_frecuente": {
+            "type": "boolean",
+            "description": "5 usos o más."
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeTramo"
+          },
+          "gps_estado": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gps_timestamp": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incidencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Incidencia"
+            }
+          },
+          "instrucciones": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lugar_carga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operador_monitoreo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "El monitorista asignado (GEO). Solo monitoreo (E3)."
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regreso_origen_programado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "regreso_origen_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requiere_regreso_origen": {
+            "type": "boolean"
+          },
+          "ruta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_patio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_patio_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tramo_numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vacio_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "veces_usada": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Usos de la ruta en el catálogo de tramos del cliente (0 si no está)."
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Unidad": {
+        "type": "object",
+        "description": "Una unidad activa.",
+        "required": [
+          "id",
+          "economico"
+        ],
+        "properties": {
+          "economico": {
+            "type": "string"
+          },
+          "equipos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telefonos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UsuarioDeSesion": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "correo",
+          "rol",
+          "clientes"
+        ],
+        "properties": {
+          "clientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteDeSesion"
+            },
+            "description": "Sus clientes activos por nombre; vacío para monitoreo."
+          },
+          "correo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolEfectivo"
+          }
+        }
+      },
+      "Viaje": {
+        "type": "object",
+        "description": "Un viaje (R5).",
+        "required": [
+          "id",
+          "folio",
+          "cliente_id",
+          "cliente_nombre",
+          "unidad_id",
+          "economico",
+          "fecha_inicio",
+          "es_multi_dia",
+          "estado",
+          "total_tramos",
+          "tramos_completados",
+          "con_retraso",
+          "con_incidencias",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cliente_nombre": {
+            "type": "string"
+          },
+          "con_incidencias": {
+            "type": "boolean"
+          },
+          "con_retraso": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "economico": {
+            "type": "string"
+          },
+          "equipos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "es_multi_dia": {
+            "type": "boolean"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeViaje"
+          },
+          "fecha_fin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "fecha_inicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "notas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placas": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primera_salida": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "telefonos": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_tramos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tramos": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Tramo"
+            },
+            "description": "Sus tramos visibles por `tramo_numero`; no viene con `con_tramos=false`."
+          },
+          "tramos_completados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ultima_descarga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "unidad_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Yo": {
+        "type": "object",
+        "required": [
+          "usuario"
+        ],
+        "properties": {
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioDeSesion"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "clerk": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de sesión de Clerk"
+      }
+    }
+  },
+  "security": [
+    {
+      "clerk": []
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 //! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor
 //! HTTP. Con un subcomando como primer argumento, en vez del servidor corre
 //! un comando de operador: `importar` (`tracker_api::importador`),
-//! `accesos` (`tracker_api::cli::accesos`) o `clerk`
-//! (`tracker_api::cli::clerk`).
+//! `accesos` (`tracker_api::cli::accesos`), `clerk`
+//! (`tracker_api::cli::clerk`) u `openapi` (el contrato de `/api/v2` en la
+//! salida estándar, sin leer el entorno ni conectarse a nada).
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -18,6 +19,7 @@ use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
 use tracker_api::cli::{accesos, clerk};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
+use tracker_api::routes::openapi::documento_en_json;
 use tracker_api::routes::{AppState, router};
 
 #[tokio::main]
@@ -28,9 +30,22 @@ async fn main() -> ExitCode {
         Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
+        Some((subcomando, resto)) if subcomando == "openapi" && resto.is_empty() => {
+            match documento_en_json() {
+                Ok(documento) => {
+                    print!("{documento}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("tracker-api openapi: {}", error.mensaje());
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some(_) => {
             eprintln!(
-                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       {}",
+                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       \
+                 {}\n       tracker-api openapi",
                 accesos::USO,
                 clerk::USO
             );
@@ -218,7 +233,11 @@ async fn servidor() -> ExitCode {
         http,
         Arc::new(RelojDelSistema),
     ));
-    let app = router(AppState { pool, verificador });
+    let app = router(AppState {
+        pool,
+        verificador,
+        reloj: Arc::new(RelojDelSistema),
+    });
     if let Err(error) = axum::serve(listener, app)
         .with_graceful_shutdown(senal_de_apagado())
         .await

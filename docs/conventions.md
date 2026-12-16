@@ -91,15 +91,13 @@
 
 Sin contenedor de inyección. El estado compartido (`PgPool`, configuración,
 canal de eventos SSE) va en un `AppState` que Axum entrega con `State<AppState>`.
-El usuario de la sesión llega con el extractor `Usuario { id, rol, clientes }`.
+El usuario de la sesión llega con el extractor `Usuario { id, rol, clientes }`. En las rutas de lectura, `SesionClerk` valida el token antes de leer los parámetros de URL y `usuario_de_la_sesion` resuelve vínculo, rol efectivo y segundo factor después de validarlos.
 
 ---
 
 ## DTOs / validación de entrada
 
-- Rust: structs `serde::Deserialize` + `validator` en `routes/`; un DTO para
-  crear y otro para actualizar (los de actualizar con campos `Option`). Nunca se
-  arma SQL con texto: siempre parámetros de SQLx.
+- Rust: parámetros de URL validados a mano en `api/src/routes/parametros.rs` (sin añadir el crate `validator`; un parámetro desconocido, repetido o vacío responde `400 datos_invalidos`) y structs `serde::Deserialize` en `routes/` para cuerpos; un DTO para crear y otro para actualizar (los de actualizar con campos `Option`). Nunca se arma SQL con texto: siempre parámetros de SQLx.
 - Las columnas que un rol puede escribir las decide `domain/roles.rs`. Un campo
   real enviado por un rol cliente responde **403**; no se ignora en silencio.
 - Web: Zod en formularios; los tipos de la API salen de
@@ -114,14 +112,15 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 
 | Situación | Error | Código |
 |---|---|---|
-| Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` | 404 |
+| Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` (`no_encontrado`) | 404 |
+| Método HTTP no permitido en la ruta (con cabecera `Allow`) | `AppError::MetodoNoPermitido` (`metodo_no_permitido`) | 405 |
 | Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
 | Sin sesión o sesión vencida: token de Clerk ausente o que no pasa la verificación (el motivo va a la traza, no a la respuesta) | `AppError::SinSesion` (`sin_sesion`) | 401 |
 | Sesión de Clerk válida sin vínculo, con usuario inactivo o sin rol efectivo | `AppError::SinAcceso` (`sin_acceso`) | 403 |
 | `admin` o `monitorista` sin segundo factor en la sesión | `AppError::DobleFactorRequerido` (`doble_factor_requerido`) | 403 |
 | Rol sin permiso (p. ej. un cliente en una ruta de monitoreo, o escribiendo reales) | `AppError::SinPermiso` (`sin_permiso`) | 403 |
 | No se pueden verificar tokens: JWKS de Clerk inalcanzable y sin llaves de menos de 24 h | `AppError::AutenticacionNoDisponible` (`autenticacion_no_disponible`) | 503 |
-| Datos inválidos (horarios fuera de orden, campo faltante) | `AppError::Invalido` | 400 |
+| Datos inválidos (parámetro desconocido, repetido, fuera de rango, horarios fuera de orden o campo faltante) | `AppError::Invalido` (`datos_invalidos`) | 400 |
 | Demasiados intentos | `AppError::Limite` | 429 |
 | PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
 | Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |

@@ -5,7 +5,8 @@
 //!   o 503 `autenticacion_no_disponible` (R4).
 //! - `Usuario`: además, el vínculo y el rol efectivo (403 `sin_acceso`, R6) y
 //!   el segundo factor para monitoreo (403 `doble_factor_requerido`, R11).
-//!   Toda ruta con sesión lo pide (R7).
+//!   Las lecturas verifican primero el token y los parámetros de URL y luego
+//!   resuelven el mismo usuario con `usuario_de_la_sesion` (R7).
 //! - Las guardas `UsuarioMonitoreo`, `UsuarioAdmin` y `UsuarioCliente`
 //!   envuelven a `Usuario` y responden 403 `sin_permiso` a los demás roles
 //!   (R12). Una ruta de monitoreo pide su guarda en la firma.
@@ -16,6 +17,7 @@ use axum::http::header;
 use axum::http::request::Parts;
 use axum::response::IntoResponse;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::casos::auth::sesion_actual::sesion_actual;
 use crate::clerk::verificador::{ErrorDeVerificacion, SesionClerk};
@@ -23,6 +25,7 @@ use crate::db::sesion::acceso_por_clerk;
 use crate::domain::roles::{Rol, Usuario};
 use crate::error::AppError;
 use crate::routes::AppState;
+use crate::routes::respuestas::ErroresConSesion;
 
 impl FromRequestParts<AppState> for SesionClerk {
     type Rejection = AppError;
@@ -44,29 +47,41 @@ impl FromRequestParts<AppState> for Usuario {
 
     async fn from_request_parts(partes: &mut Parts, estado: &AppState) -> Result<Self, AppError> {
         let sesion = SesionClerk::from_request_parts(partes, estado).await?;
-        let acceso = acceso_por_clerk(&estado.pool, &sesion.usuario_clerk)
-            .await
-            .map_err(|error| AppError::de_la_base(&error))?;
-        let Some((usuario_id, Some(rol), clientes)) =
-            acceso.map(|acceso| (acceso.usuario_id, acceso.rol, acceso.clientes))
-        else {
-            tracing::info!(sid = %sesion.sesion, "sesión sin acceso a Tracker");
-            return Err(AppError::SinAcceso);
-        };
-        if rol.requiere_doble_factor() && !sesion.segundo_factor {
-            tracing::info!(
-                usuario_id,
-                sid = %sesion.sesion,
-                "sesión de monitoreo sin segundo factor"
-            );
-            return Err(AppError::DobleFactorRequerido);
-        }
-        Ok(Usuario {
-            id: usuario_id,
-            rol,
-            clientes,
-        })
+        usuario_de_la_sesion(estado, sesion).await
     }
+}
+
+/// El usuario de una sesión de Clerk ya verificada: su vínculo y su rol
+/// efectivo en PostgreSQL (403 `sin_acceso`, R6) y el segundo factor para
+/// monitoreo (403 `doble_factor_requerido`, R11). Lo usa el extractor
+/// `Usuario`, y las rutas de lectura entre la validación de la URL y la
+/// consulta (migracion-lectura-viajes, R2).
+pub async fn usuario_de_la_sesion(
+    estado: &AppState,
+    sesion: SesionClerk,
+) -> Result<Usuario, AppError> {
+    let acceso = acceso_por_clerk(&estado.pool, &sesion.usuario_clerk)
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+    let Some((usuario_id, Some(rol), clientes)) =
+        acceso.map(|acceso| (acceso.usuario_id, acceso.rol, acceso.clientes))
+    else {
+        tracing::info!(sid = %sesion.sesion, "sesión sin acceso a Tracker");
+        return Err(AppError::SinAcceso);
+    };
+    if rol.requiere_doble_factor() && !sesion.segundo_factor {
+        tracing::info!(
+            usuario_id,
+            sid = %sesion.sesion,
+            "sesión de monitoreo sin segundo factor"
+        );
+        return Err(AppError::DobleFactorRequerido);
+    }
+    Ok(Usuario {
+        id: usuario_id,
+        rol,
+        clientes,
+    })
 }
 
 /// Pasa `admin` y `monitorista`.
@@ -123,27 +138,49 @@ impl FromRequestParts<AppState> for UsuarioCliente {
     }
 }
 
-#[derive(Serialize)]
-struct Yo {
+/// Rol efectivo de un usuario.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+pub enum RolEfectivo {
+    Admin,
+    Monitorista,
+    ClienteEditor,
+    ClienteLector,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Yo {
     usuario: UsuarioDeSesion,
 }
 
-#[derive(Serialize)]
-struct UsuarioDeSesion {
+#[derive(Serialize, ToSchema)]
+pub struct UsuarioDeSesion {
     nombre: String,
     correo: String,
+    #[schema(value_type = RolEfectivo)]
     rol: &'static str,
+    /// Sus clientes activos por nombre; vacío para monitoreo.
     clientes: Vec<ClienteDeSesion>,
 }
 
-#[derive(Serialize)]
-struct ClienteDeSesion {
+#[derive(Serialize, ToSchema)]
+pub struct ClienteDeSesion {
     id: i64,
     nombre: String,
 }
 
 /// `GET /api/v2/auth/yo` (R1): sin guarda; cualquier usuario con rol
 /// efectivo. No se guarda en caché.
+#[utoipa::path(
+    get,
+    path = "/api/v2/auth/yo",
+    tag = "auth",
+    responses(
+        (status = 200, description = "El usuario de la sesión", body = Yo),
+        ErroresConSesion,
+    ),
+)]
 pub async fn yo(
     State(estado): State<AppState>,
     usuario: Usuario,

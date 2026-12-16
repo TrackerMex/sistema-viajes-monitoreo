@@ -91,6 +91,16 @@ Las respuestas del PHP a sus lecturas están grabadas como fotografías en
 - Las escrituras no tienen fotografías. Cada feature que porta una escritura
   suma sus casos a `casos.json` y las graba con el mismo script y escenario.
 
+**Lectura de viajes (5).** `api/tests/comun/lectura.rs::escenario` importa las
+fotografías en una base por prueba y vincula los usuarios al JWKS simulado.
+El 1 es admin y el 2 monitorista, ambos con segundo factor. El 3 lee Norte y
+Bajío, el 4 solo Bajío y el 5 lo edita. El 6 carece de clientes. El 8 se
+añade para comprobar el aislamiento desde Norte. El comparador de
+`api/tests/lectura_paridad.rs` coteja 52 casos y verifica las claves de las
+incidencias de cliente antes de normalizar. Solo reordena grupos contiguos
+empatados según el PHP. El criterio por recurso y las diferencias intencionales
+están en [API v2](api-v2.md#verificación-de-la-paridad).
+
 **Regrabar.** Necesita Docker y no corre en el CI:
 
 ```bash

@@ -84,7 +84,7 @@
   {
     "id": 5,
     "name": "migracion-lectura-viajes",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P1",
     "description": "Fase 2. GET de viajes (paginado y con filtros), detalle por id, tramos, incidencias, unidades, KPIs del día y catálogo de tramos, con paridad contra PHP y OpenAPI.",
     "acceptance_criteria": [

@@ -123,6 +123,7 @@ Versiones verificadas el 2026-12-11 (crates.io, registro de npm, Docker Hub). Se
 | Herramientas de desarrollo y CI | `sqlx-cli` (en la imagen `db/dev`, construida con `rust:1.100.1-slim-trixie`) · `cargo-audit` · `cargo-deny` · `gitleaks` · `zizmor` | 0.9.1 · 0.23.0 · 0.22.3 · 8.30.1 · 1.33.1 | aplicar las migraciones al levantar la base de desarrollo; auditoría de `api/`; licencias, duplicados y orígenes de `api/`; secretos en el historial; análisis de los workflows (`docs/security.md`, «Controles en el CI») |
 | Dependencias de `api/` (añadidas en `migracion-auth-roles`) | `jsonwebtoken` (sin features por defecto; `rust_crypto`) · `base64` · `url` · `sha2` (pasa a dependencia normal) · cliente HTTPS: `hyper-util` (`client-legacy`, `http1`, `tokio`) + `hyper-rustls` (sin features por defecto; `http1`, `native-tokio`, `ring`, `tls12`) + `rustls` (sin features por defecto; `ring`, `std`, `tls12`) + `http-body-util`; para pruebas, `rsa` | 12.0.0 · 0.22.1 · 2.5.9 · 0.11.3 · 0.1.22 + 0.27.10 + 0.23.48 + 0.1.5; 0.10.0 | verificar el token de Clerk; leer la cabecera del JWT; validar `CLERK_ISSUER` y `CLERK_API_URL`; huella del hash; llamar al JWKS y a la Backend API de Clerk con 3 s / 10 s y límite de tamaño, sin redirecciones; generar llaves RSA al correr las pruebas (ninguna se versiona). **Desviación del diseño:** se pensó en `reqwest`, pero su verificador de certificados trae `webpki-root-certs` (CDLA-Permissive-2.0, licencia no aprobada en `api/deny.toml`, solo en wasm32); `hyper-util` + `hyper-rustls` con los certificados del sistema no la necesita. `rustls-webpki` y `untrusted` (ISC) y `ring` («Apache-2.0 AND ISC») traen ISC, aceptada por el humano el 2026-12-15 (pregunta 4) |
 | Dependencias de prueba de `web/` (añadidas en `migracion-auth-roles`) | `@testing-library/react` · `@testing-library/dom` · `happy-dom` | 16.3.3 · 10.4.2 · 21.0.4 | pruebas de componentes y rutas con un `@clerk/react` falso; `happy-dom` como DOM de Vitest (menos dependencias que `jsdom`). Todas MIT |
+| Dependencias añadidas en `migracion-lectura-viajes` | `utoipa` · `openapi-typescript` · `openapi-fetch` | 6.0.0 (MIT o Apache-2.0) · 7.13.0 (MIT) · 0.17.0 (MIT) | El generador necesita TypeScript 5.9.3 (Apache-2.0) en la raíz porque usa la API de compilador de TS 5. La aplicación conserva TypeScript 7.0.2. |
 
 ## 6. Plan
 
@@ -190,7 +191,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | Flujo crítico | Test de paridad (interfaz que no cambia) |
 |---|---|
 | Listado de viajes con filtros y paginación | JSON de `obtener_viajes.php` (seed en MariaDB) contra `GET /api/v2/viajes` (mismo seed importado), con mapeo de campos documentado |
-| Detalle de viaje y tramos | `api/viajes.php` contra `GET /api/v2/viajes/{folio}` y sus tramos |
+| Detalle de viaje y tramos | `api/viajes.php` contra `GET /api/v2/viajes/{id}` y sus tramos |
 | Seguimiento (reales) | `obtener_seguimiento.php` y `guardar_seguimiento.php` contra la ruta nueva: mismo estado final en la base |
 | Crear viaje con tramos (Planificador) | `api/viajes.php` (crear) contra la ruta nueva: mismas filas, mismas validaciones |
 | Aislamiento por cliente | por cada ruta, un usuario cliente nunca ve ni escribe datos de otro cliente |
@@ -198,8 +199,8 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 
 | Métrica | Línea base (peso en `migracion-preparacion`; latencia y memoria en `migracion-importador`) | Al terminar |
 |---|---|---|
-| Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | |
-| Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | |
+| Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | 35.49 ms (nota 4) |
+| Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | 2.99 ms (nota 4) |
 | Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | |
 | Memoria en reposo del servidor | Bitácora 24.5 MiB, Planificador 17.7 MiB (contenedor PHP + Apache tras 5 min sin tráfico; nota 2) | |
 | Importador con el volumen (no es del PHP: para `migracion-convivencia-lectura`) | `completo` 22.0 s y 21.6 s, pico 30 MiB; `incremental` sin cambios 10.7 s y 10.4 s, pico 27 MiB (nota 3) | |
@@ -255,6 +256,16 @@ Notas de la línea base (peso medido el 2026-12-11 en `migracion-preparacion`; l
    la mitad que el `completo` porque las 17 tablas sin `updated_at` utilizable
    (entre ellas `despachos`, con 219 461 filas) se recargan siempre y todas
    las tablas se verifican con su huella.
+4. **Lectura de viajes en Rust** (2026-12-16, R25). En la misma máquina AMD Ryzen 5
+   7535U con 22 GiB de RAM se usó PostgreSQL 18 y el volumen sintético de la nota 2
+   (73 154 viajes, 219 461 tramos). Tras el importador completo se ejecutó `ANALYZE`
+   en `tracker_volumen`. Con `DATABASE_URL` apuntando solo a esa base local, desde
+   `api/`, ejecutar `cargo run --release --example medir_lectura -- --dia 2026-12-11 --peticiones 200`.
+   El ejemplo levanta Axum y el JWKS de prueba en localhost. Usa un admin con segundo
+   factor y una petición de calentamiento por ruta, seguida de 200 GET secuenciales
+   con HTTP sobre TCP. El listado de 50 con tramos y resumen dio p50 de 34.19 ms y p95
+   de 35.49 ms. Los 200 detalles distintos dieron p50 de 2.31 ms y p95 de 2.99 ms.
+   Son percentiles por rango más cercano en desarrollo, sin tráfico de producción.
 
 ### 6.4 Fases
 

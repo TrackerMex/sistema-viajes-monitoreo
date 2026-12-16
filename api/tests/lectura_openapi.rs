@@ -1,0 +1,145 @@
+//! migracion-lectura-viajes, R26 y R27. El contrato de la CLI, del router y de la web.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+mod comun;
+
+use std::collections::HashSet;
+use std::process::Command;
+
+use axum::http::{StatusCode, header};
+use comun::lectura::{Api, LECTOR_BAJIO, escenario};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+fn contrato_cli() -> String {
+    let salida = Command::new(env!("CARGO_BIN_EXE_tracker-api"))
+        .env_clear()
+        .arg("openapi")
+        .output()
+        .unwrap();
+    assert!(salida.status.success(), "{salida:?}");
+    assert!(salida.stderr.is_empty());
+    String::from_utf8(salida.stdout).unwrap()
+}
+
+#[test]
+fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    assert!(contrato["openapi"].as_str().unwrap().starts_with("3.1."));
+    let componentes = &contrato["components"];
+    assert_eq!(componentes["securitySchemes"]["clerk"]["scheme"], "bearer");
+    let rutas = &contrato["paths"];
+    let mut ids = HashSet::new();
+    for ruta in [
+        "/api/v2/salud",
+        "/api/v2/auth/yo",
+        "/api/v2/viajes",
+        "/api/v2/viajes/{id}",
+        "/api/v2/unidades",
+        "/api/v2/kpis/hoy",
+        "/api/v2/despachos",
+        "/api/v2/seguimiento",
+        "/api/v2/origen-destino",
+        "/api/v2/openapi.json",
+    ] {
+        let operacion = &rutas[ruta]["get"];
+        let id = operacion["operationId"].as_str().unwrap();
+        assert!(ids.insert(id), "operationId repetido: {id}");
+        let respuestas = &operacion["responses"];
+        assert!(
+            respuestas["200"]["content"]["application/json"]["schema"].is_object(),
+            "{ruta}"
+        );
+        let seguridad = operacion.get("security").unwrap_or(&contrato["security"]);
+        if ruta == "/api/v2/salud" {
+            assert_eq!(seguridad, &json!([]));
+            continue;
+        }
+        assert_eq!(seguridad, &json!([{"clerk": []}]));
+        for estado in ["401", "403", "500", "503"] {
+            assert_eq!(
+                respuestas[estado]["content"]["application/json"]["schema"]["$ref"],
+                "#/components/schemas/ErrorDeLaApi",
+                "{ruta} {estado}"
+            );
+        }
+    }
+    let parametros = rutas["/api/v2/viajes"]["get"]["parameters"]
+        .as_array()
+        .unwrap();
+    let esquema =
+        |nombre: &str| &parametros.iter().find(|p| p["name"] == nombre).unwrap()["schema"];
+    assert_eq!(esquema("desde")["format"], "date");
+    assert_eq!(esquema("limite")["maximum"], 500);
+    assert_eq!(esquema("q")["maxLength"], 100);
+    let codigos = componentes["schemas"]["CodigoDeError"]["enum"]
+        .as_array()
+        .unwrap();
+    for codigo in [
+        "datos_invalidos",
+        "sin_sesion",
+        "sin_acceso",
+        "doble_factor_requerido",
+        "sin_permiso",
+        "no_encontrado",
+        "metodo_no_permitido",
+        "autenticacion_no_disponible",
+        "base_no_disponible",
+        "error_interno",
+    ] {
+        assert!(codigos.contains(&json!(codigo)), "{codigo}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r26_cli_sin_entorno_y_http_con_sesion_entregan_el_mismo_documento(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool).await;
+    let respuesta = api.get("/api/v2/openapi.json", LECTOR_BAJIO).await;
+    assert_eq!(respuesta.estado, StatusCode::OK);
+    assert_eq!(respuesta.cabecera(header::CONTENT_TYPE), "application/json");
+    assert_eq!(respuesta.texto, contrato_cli());
+}
+
+#[test]
+fn r27_el_contrato_de_la_web_esta_al_dia() {
+    let ruta = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../web/src/lib/api/openapi.json"
+    );
+    let guardado = std::fs::read_to_string(ruta).expect("ejecuta pnpm generar:api en web/");
+    assert!(
+        guardado == contrato_cli(),
+        "ejecuta pnpm generar:api en web/"
+    );
+}
+
+#[test]
+fn r26_e3_campos_de_incidencia_omitidos_para_clientes_y_nulos_para_monitoreo() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    let esquemas = &contrato["components"]["schemas"];
+    let incidencia = &esquemas["Incidencia"];
+    let requeridos = incidencia["required"].as_array().unwrap();
+    assert_eq!(requeridos.len(), 3);
+    for campo in ["tipo", "severidad", "fecha"] {
+        assert!(requeridos.contains(&json!(campo)));
+    }
+    let campos = &incidencia["properties"];
+    for campo in ["id", "tramo_id"] {
+        assert_eq!(campos[campo]["type"], "integer");
+    }
+    assert_eq!(campos["created_at"]["type"], "string");
+    for esquema in ["Incidencia", "IncidenciaDeSeguimiento"] {
+        let incidencia = &esquemas[esquema];
+        assert!(
+            !incidencia["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("direccion"))
+        );
+        assert_eq!(
+            incidencia["properties"]["direccion"]["type"],
+            json!(["string", "null"])
+        );
+    }
+}

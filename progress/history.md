@@ -129,3 +129,45 @@ La 6 quedó aprobada con 43 requisitos, 256 pruebas Rust y 192 web en ambas veri
 Se corrigieron desbordamientos, foco en móvil, contraste y variantes de controles.
 Informes en `progress/impl_sistema-de-diseno.md` y `progress/review_sistema-de-diseno.md`.
 Sigue la 5 en su rama, después Inicio (7) y convivencia (11).
+
+## 2026-12-16 · Lectura de viajes (5)
+
+Se retomó la rama de Claude a las 10:29 CDMX y se integró el sistema de diseño.
+Se corrigieron el orden de validación, el aislamiento por cliente, los vínculos
+ambiguos, los campos internos, la documentación y la latencia del detalle.
+Se verificaron 52 casos de paridad, seis fallos controlados del listado y los 32
+requisitos y enmiendas. El informe de implementación explica los límites de la
+evidencia histórica de TDD. Pasaron dos verificaciones completas con 327 pruebas
+Rust y 197 web. El volumen sintético local quedó actualizado a la migración 0005.
+La producción y las aplicaciones PHP siguen sin cambios.
+
+- [Implementación y mediciones](impl_migracion-lectura-viajes.md)
+- [Revisión independiente](review_migracion-lectura-viajes.md)
+- [Revisión cruzada de Herdr](revision-coherencia-decisiones.md). Se resolvieron
+  01 y 03 del lado de la 5. Mantener sus comprobaciones para los consumidores
+  futuros y atender los demás hallazgos al abrir las features correspondientes.
+- El segundo Codex comprobó el aislamiento y E2. Los otros tres agentes revisaron
+  la integración web y las dependencias de Inicio y convivencia. Las exploraciones
+  de 13 y 15 se conservan en `progress/`.
+
+### Relevo para Inicio (7) y convivencia (11)
+
+Ambas specs están aprobadas. Antes de escribir código en cada rama, incorporar
+las precisiones que correspondan en su spec y pruebas.
+
+- En la 7, la guarda de Inicio impide montar la pantalla de monitoreo para clientes.
+  Las lecturas compartidas siguen disponibles con su filtro de cliente. Un 403
+  conserva la sesión y un 401 la cierra una vez. El buscador pide hasta diez
+  viajes con `con_tramos=true` y toma la ruta del tramo en curso.
+- Preservar fechas y cliente en los enlaces a Despacho. La 8 debe aceptar
+  `solo_activos`, `estado`, `con_retraso` y `con_incidencias`. Para el KPI de
+  retrasos combinar `estado=en_curso` y `con_retraso=true`. Incidencias cuenta
+  eventos y abre los viajes afectados. Probar dos eventos en un mismo viaje.
+- N40 fija «Sin GPS» al cumplir 30 minutos sin posición del proveedor. Distinguir
+  la validación manual de la posición. Sin reporte se omite la antigüedad.
+- La 11 reutiliza `MarcoApp.aviso` de la 6 y contempla también la transacción
+  de detalle introducida por la 5. Reservar la próxima migración libre. Validar
+  la fase al autorizar y dentro de la transacción. Una fase desconocida impide
+  escribir. La 11 coordina Docker mientras la 7 trabaja en la web.
+- Mantener el orden de `progress/orden-api.md`. Aún se necesitan los datos de
+  infraestructura y la verificación de Clerk real antes del despliegue.

@@ -1,6 +1,6 @@
 // Lo que las rutas saben de la sesión (migracion-auth-roles): llega en el
 // contexto del router desde `Aplicacion`.
-import { ErrorDeApi, type ClienteApi } from "./api";
+import { crearClienteApi, type ClienteApi } from "./api";
 
 export interface EstadoDeAuth {
   /** Hay sesión de Clerk. No dice nada del rol: ese sale de la API. */
@@ -18,7 +18,7 @@ export interface EstadoDeAuth {
 /** El contexto antes de montar `Aplicacion`: sin sesión. */
 export const SIN_SESION: EstadoDeAuth = {
   conSesion: false,
-  api: () => Promise.reject(new ErrorDeApi(401, "sin_sesion", "Sin sesión.")),
+  api: crearClienteApi({ obtenerToken: async () => null, alPerderLaSesion: () => {} }),
   cerrarSesion: () => Promise.resolve(),
   abrirMiCuenta: () => {},
   abrirSeguridad: () => {},
