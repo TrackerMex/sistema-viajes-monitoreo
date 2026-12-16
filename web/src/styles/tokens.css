@@ -35,9 +35,65 @@
   --color-neutro-bg: #f2f2f5;
   --color-neutro: #55585f;
 
-  /* Título de página: 40px, peso 400 (sin negrita, §9), tracking −0.02em. */
+  /*
+   * Tipografía: Inter variable servida desde la salida del build, tres pesos y
+   * una escala fija. Sin las familias, pesos ni tamaños de Tailwind: `font-bold`
+   * o `text-sm` no generan CSS. El tamaño de celular de cada rol está abajo,
+   * en el @media.
+   */
+  --font-*: initial;
+  --font-weight-*: initial;
+  --text-*: initial;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
   --text-titulo-pagina: 2.5rem;
-  --text-titulo-pagina--letter-spacing: -0.02em;
+  --text-titulo-pagina--line-height: 1.1;
+  --text-titulo-pagina--letter-spacing: -0.05em;
+  --text-titulo-pagina--font-weight: 500;
+  --text-kpi: 2.25rem;
+  --text-kpi--line-height: 1.1;
+  --text-kpi--letter-spacing: -0.05em;
+  --text-kpi--font-weight: 500;
+  --text-hora: 1.75rem;
+  --text-hora--line-height: 1.15;
+  --text-hora--letter-spacing: -0.04em;
+  --text-hora--font-weight: 500;
+  --text-titulo-tarjeta: 1.625rem;
+  --text-titulo-tarjeta--line-height: 1.2;
+  --text-titulo-tarjeta--letter-spacing: -0.035em;
+  --text-titulo-tarjeta--font-weight: 500;
+  --text-seccion: 1.0625rem;
+  --text-seccion--line-height: 1.35;
+  --text-seccion--letter-spacing: -0.02em;
+  --text-seccion--font-weight: 600;
+  --text-cuerpo: 1rem;
+  --text-cuerpo--line-height: 1.5;
+  --text-cuerpo--letter-spacing: -0.011em;
+  --text-cuerpo--font-weight: 400;
+  --text-cuerpo-chico: 0.875rem;
+  --text-cuerpo-chico--line-height: 1.45;
+  --text-cuerpo-chico--letter-spacing: -0.006em;
+  --text-cuerpo-chico--font-weight: 400;
+  /* La etiqueta va en MAYÚSCULAS con `uppercase` al usarla; el chip, sin ellas. */
+  --text-etiqueta: 0.75rem;
+  --text-etiqueta--line-height: 1.3;
+  --text-etiqueta--letter-spacing: 0.04em;
+  --text-etiqueta--font-weight: 500;
+}
+
+/* Celular (debajo de 768 px): la misma variable con su valor; la clase no cambia. */
+@media (width < 48rem) {
+  :root {
+    --text-titulo-pagina: 1.875rem;
+    --text-kpi: 1.5rem;
+    --text-hora: 1.25rem;
+    --text-titulo-tarjeta: 1.375rem;
+    --text-etiqueta: 0.6875rem;
+  }
 }
 
 /*

@@ -3,7 +3,15 @@
 import { describe, expect, it } from "vitest";
 
 import { bloquesDeCss, type BloqueCss } from "../lib/ui/tokens";
-import { pares, stylesCss, tablaCon, tokensCss, visualDirection } from "./prueba/documento";
+import {
+  codigos,
+  leer,
+  pares,
+  stylesCss,
+  tablaCon,
+  tokensCss,
+  visualDirection,
+} from "./prueba/documento";
 
 function bloque(css: string, cabecera: string): BloqueCss | undefined {
   return bloquesDeCss(css).find((b) => b.cabecera === cabecera);
@@ -13,15 +21,20 @@ function declaraciones(css: string, cabecera: string): Map<string, string> {
   return new Map(bloque(css, cabecera)?.declaraciones ?? []);
 }
 
-/** Todas las declaraciones de color del archivo, en cualquier bloque. */
-function coloresDeclarados(bloques: BloqueCss[], encontrados: string[] = []): string[] {
+/** Todas las declaraciones de unos bloques y sus anidados: [propiedad, valor]. */
+function todas(bloques: BloqueCss[], encontradas: [string, string][] = []): [string, string][] {
   for (const b of bloques) {
-    for (const [nombre] of b.declaraciones) {
-      if (nombre.startsWith("--color-") && !nombre.endsWith("*")) encontrados.push(nombre);
-    }
-    coloresDeclarados(b.hijos, encontrados);
+    encontradas.push(...b.declaraciones);
+    todas(b.hijos, encontradas);
   }
-  return encontrados;
+  return encontradas;
+}
+
+/** Todas las declaraciones de color del archivo, en cualquier bloque. */
+function coloresDeclarados(bloques: BloqueCss[]): string[] {
+  return todas(bloques)
+    .map(([nombre]) => nombre)
+    .filter((nombre) => nombre.startsWith("--color-") && !nombre.endsWith("*"));
 }
 
 const VAR = /^var\((--[a-z0-9-]+)\)$/;
@@ -138,5 +151,135 @@ describe("R1: los colores y los alias de shadcn/ui de tokens.css son los de visu
 
   it("R1: --radius es el alias de --radius-campo en :root", () => {
     expect(declaraciones(tokensCss(), ":root").get("--radius")).toBe("var(--radius-campo)");
+  });
+});
+
+/** La familia que declara el CSS del eje de peso de @fontsource-variable/inter. */
+function familiaDeInter(): string {
+  const css = leer("web/node_modules/@fontsource-variable/inter/wght.css");
+  const familia = /font-family:\s*'([^']+)'/.exec(css)?.[1];
+  if (!familia) throw new Error("wght.css de Inter no declara font-family");
+  return familia;
+}
+
+const GENERICAS = new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "emoji",
+  "math",
+  "fangsong",
+]);
+
+/** El primer valor de una celda («2.5rem (40 px)» → 2.5rem) con el signo menos ASCII. */
+function valorDeCelda(celda: string): string {
+  return (celda.split("(")[0] ?? "").trim().replaceAll("−", "-");
+}
+
+/** R2: la tipografía de tokens.css contra la tabla «Tipografía». */
+function revisarTipografia(md: string, tokens: string, familia: string): string[] {
+  const errores: string[] = [];
+  const tabla = tablaCon(md, ["Token", "Desde 768 px", "Celular"]);
+  const theme = declaraciones(tokens, "@theme");
+  const celular = new Map(
+    todas(bloquesDeCss(tokens).filter((b) => b.cabecera === "@media (width < 48rem)")),
+  );
+
+  for (const reinicio of ["--font-*", "--font-weight-*", "--text-*"]) {
+    if (theme.get(reinicio) !== "initial") errores.push(`@theme no reinicia ${reinicio}`);
+  }
+  const fuentes = (theme.get("--font-sans") ?? "").split(",").map((f) => f.trim());
+  if (fuentes[0]?.replace(/^["']|["']$/g, "") !== familia) {
+    errores.push(`--font-sans no empieza por «${familia}»: ${theme.get("--font-sans")}`);
+  }
+  for (const generica of fuentes.slice(1)) {
+    if (!GENERICAS.has(generica)) errores.push(`--font-sans tiene otra familia: ${generica}`);
+  }
+  const pesos: [string, string][] = [
+    ["--font-weight-normal", "400"],
+    ["--font-weight-medium", "500"],
+    ["--font-weight-semibold", "600"],
+  ];
+  for (const [nombre, valor] of pesos) {
+    if (theme.get(nombre) !== valor) errores.push(`${nombre} no vale ${valor}`);
+  }
+  for (const [nombre] of todas(bloquesDeCss(tokens))) {
+    if (nombre.startsWith("--font-weight-") && !nombre.endsWith("*")) {
+      if (!pesos.some(([permitido]) => permitido === nombre)) {
+        errores.push(`peso que la tabla no tiene: ${nombre}`);
+      }
+    }
+  }
+
+  const roles = new Set<string>();
+  for (const fila of tabla.filas) {
+    const nombre = codigos(fila[0] ?? "")[0] ?? "";
+    roles.add(nombre);
+    const esperado: [string, string][] = [
+      [nombre, valorDeCelda(fila[1] ?? "")],
+      [`${nombre}--line-height`, valorDeCelda(fila[3] ?? "")],
+      [`${nombre}--letter-spacing`, valorDeCelda(fila[4] ?? "")],
+      [`${nombre}--font-weight`, valorDeCelda(fila[5] ?? "")],
+    ];
+    for (const [propiedad, valor] of esperado) {
+      const escrito = theme.get(propiedad);
+      if (escrito === undefined) errores.push(`falta ${propiedad}`);
+      else if (escrito !== valor)
+        errores.push(`${propiedad} vale ${escrito}, la tabla dice ${valor}`);
+    }
+    const enCelular = valorDeCelda(fila[2] ?? "");
+    if (enCelular !== valorDeCelda(fila[1] ?? "")) {
+      const escrito = celular.get(nombre);
+      if (escrito !== enCelular) {
+        errores.push(`${nombre} en celular vale ${escrito}, la tabla dice ${enCelular}`);
+      }
+    }
+  }
+  for (const [nombre, valor] of todas(bloquesDeCss(tokens))) {
+    if (!nombre.startsWith("--text-") || nombre.endsWith("*")) continue;
+    if (/clamp\(|\d(vw|vh)\b/.test(valor)) errores.push(`${nombre} es fluido: ${valor}`);
+    const rol = nombre.replace(/--(line-height|letter-spacing|font-weight)$/, "");
+    if (!roles.has(rol)) errores.push(`tokens.css define ${nombre}, que la tabla no tiene`);
+  }
+  return errores;
+}
+
+describe("R2: la tipografía es solo de tokens: Inter, tres pesos y ocho roles", () => {
+  it("R2: tokens.css tiene la familia de Inter, los pesos y cada rol con su valor de celular", () => {
+    expect(revisarTipografia(visualDirection(), tokensCss(), familiaDeInter())).toEqual([]);
+  });
+
+  it("R2: la revisión detecta un valor distinto, un rol que falta y un tamaño fluido", () => {
+    const md = visualDirection();
+    const bueno = tokensCss();
+    const familia = familiaDeInter();
+    const casos: [string, string, string][] = [
+      [
+        "un valor distinto",
+        bueno.replace(/--text-cuerpo:[^;]+;/, "--text-cuerpo: 0.9rem;"),
+        "--text-cuerpo vale 0.9rem",
+      ],
+      ["un rol que falta", bueno.replace(/--text-kpi:[^;]+;/, ""), "falta --text-kpi"],
+      [
+        "un tamaño fluido",
+        bueno.replace(/--text-hora:[^;]+;/, "--text-hora: clamp(1rem, 2vw, 2rem);"),
+        "--text-hora es fluido",
+      ],
+      [
+        "un peso de más",
+        bueno.replace("@theme {", "@theme {\n  --font-weight-bold: 700;"),
+        "peso que la tabla no tiene: --font-weight-bold",
+      ],
+    ];
+    for (const [caso, tokens, mensaje] of casos) {
+      expect(revisarTipografia(md, tokens, familia).join("\n"), caso).toContain(mensaje);
+    }
   });
 });
