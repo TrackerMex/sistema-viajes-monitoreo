@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../../auth/api";
 import type { ClienteParaAsignar, CuentaAdmin } from "../../dominio/administracion";
-import { VistaUsuariosAdmin } from "../../../routes/_monitoreo/admin/usuarios";
+import { VistaUsuariosAdmin } from "./VistaUsuarios";
 import { Usuarios, type OperacionesDeUsuarios } from "./Usuarios";
 
 afterEach(cleanup);

@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../../auth/api";
 import { montarConRouter } from "../prueba/router";
-import { VistaClientesAdmin } from "../../../routes/_monitoreo/admin/clientes";
-import { VistaResumenAdmin } from "../../../routes/_monitoreo/admin/index";
+import { VistaClientesAdmin } from "./VistaClientes";
+import { VistaResumenAdmin } from "./VistaResumen";
 
 afterEach(cleanup);
 
