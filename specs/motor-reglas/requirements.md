@@ -1,6 +1,6 @@
 ---
 feature: "motor-reglas"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -10,7 +10,7 @@ tags: [harness, spec]
 > Ver [[design]] para las decisiones técnicas y [[../../docs/architecture|architecture]]
 > para las reglas de arquitectura que la implementación debe respetar.
 > Usa el vocabulario y las reglas de [[../../docs/product|product]] (§5 y §6, con las
-> decisiones del 2026-12-15) y respeta su fuera de alcance (§9).
+> decisiones del 2026-12-15 y del 2026-12-16) y respeta su fuera de alcance (§9).
 > Si la feature tiene interfaz, añade un requisito por cada estado de
 > [[../../docs/visual-direction|visual-direction]] §6 que le aplique, con el
 > texto que verá el usuario. Si un requisito se apoya en un **supuesto** de
@@ -30,13 +30,10 @@ tags: [harness, spec]
 > aviso en la conversación del viaje (mensajes-viaje, 23); solo `admin`
 > administra las reglas (product §6).
 >
-> Las reglas concretas (qué se evalúa y con qué umbral) son de negocio: la
-> pregunta 1 propone el conjunto inicial con la recomendación; ningún umbral de
-> esta spec es un hecho hasta que el humano lo apruebe.
->
-> Los requisitos marcados **(pregunta N)** dependen de la respuesta del humano a
-> esa pregunta (al final). Están escritos según la recomendación; si la respuesta
-> es otra, el leader los ajusta antes de aprobar.
+> Decisiones del 2026-12-16: el humano aceptó todas las recomendaciones de
+> `progress/preguntas-negocio.md` (ver la sección «Decisiones» al final).
+> La fase se lee de `GET /api/v2/fase` y el job corre como `tracker_servicio`
+> con funciones acotadas, según fijó `migracion-convivencia-lectura` (11, dueña).
 
 ## Términos
 
@@ -58,7 +55,7 @@ tags: [harness, spec]
 - **Capacidad de escritura nativa:** el mecanismo de `docs/stack.md` §6.2
   («Fase de escritura»): apagada en convivencia, solo el rol de despliegue la
   enciende en `migracion-corte` (dueña 11, `progress/orden-api.md`; dependencia
-  de esta feature).
+  de esta feature). Su única ruta de estado es `GET /api/v2/fase` (11 R20).
 - **Reloj del motor:** el reloj que el job usa como «ahora». En producción es
   el del sistema; en las pruebas se fija.
 - **Borrador:** el texto que la acción `avisar_cliente` propone publicar; la
@@ -76,7 +73,7 @@ tags: [harness, spec]
   descripción, `umbral`, unidad, `activa` y severidad) y `Cache-Control: no-store`.
   Un `monitorista` recibe 403 `sin_permiso`; un rol cliente, 403 `sin_permiso`;
   sin sesión, 401 `sin_sesion`.
-- **R2**: **(pregunta 4)** WHEN un `admin` pide `PUT /api/v2/reglas/{clave}` con
+- **R2**: WHEN un `admin` pide `PUT /api/v2/reglas/{clave}` con
   `umbral` o `activa` THE SYSTEM SHALL validar el umbral contra el rango de esa
   regla ([[design]]), guardarlo, registrar un evento en `bitacora_eventos`
   (actor, antes, después, sin regla proponente) y responder 200 con la regla.
@@ -90,7 +87,11 @@ tags: [harness, spec]
 
 - **R4**: WHILE la capacidad de escritura nativa está encendida THE SYSTEM SHALL
   evaluar cada 60 s las reglas `activa` sobre su alcance, con el reloj del motor
-  y comprobando la capacidad en cada pasada.
+  y comprobando la capacidad en cada pasada. El job corre como
+  `tracker_servicio` (11), sin `SET LOCAL ROLE tracker_app`: cada pasada toma el
+  lado compartido del bloqueo de fase, relee la capacidad y escribe solo con
+  funciones acotadas concedidas a `tracker_servicio` (sin `UPDATE` de negocio
+  directo; el mismo DML sin sesión da `42501`).
   Dos ejecuciones no se pisan (bloqueo asesor de PostgreSQL: quien no lo obtiene
   omite la pasada sin error). IF una pasada falla por la base THEN THE SYSTEM
   SHALL dejarlo en la traza y seguir en el siguiente minuto sin detener el servidor.
@@ -130,7 +131,7 @@ tags: [harness, spec]
   con `viajes=<ids>` (1–100, como en lectura) THE SYSTEM SHALL responder 200 con
   `{ "<viaje_id>": { "activas": <n>, "en_riesgo": <bool> } }` solo para viajes
   visibles y no `cancelado`. Sin `viajes` responde 400 `datos_invalidos`.
-- **R12**: **(preguntas 3 y 5)** WHEN un usuario de monitoreo pide
+- **R12**: WHEN un usuario de monitoreo pide
   `POST /api/v2/acciones/{id}/aprobar` con una acción `pendiente` y
   `Idempotency-Key` UUID THE SYSTEM SHALL, en una sola transacción: revalidar
   condición, estado, papelera y versión; ejecutar la escritura que pide su `tipo`
@@ -146,14 +147,14 @@ tags: [harness, spec]
   en el mismo lugar). `reasignar_monitorista` trae los tramos elegibles en la
   propuesta y al aprobar valida el GEO actual y el destino. Con la capacidad
   apagada responde 503 `solo_lectura`.
-- **R13**: **(pregunta 5)** WHEN un usuario de monitoreo pide
+- **R13**: WHEN un usuario de monitoreo pide
   `PATCH /api/v2/acciones/{id}` con `parametros` e `If-Match` con la `version`
   de una acción `pendiente` THE SYSTEM SHALL validarlos según su `tipo`
   ([[design]]), guardarlos (la `version` sube en 1), registrar
   el evento de edición con actor y regla, y responder 200 con la acción todavía
   `pendiente`. Parámetros inválidos responden 400 `datos_invalidos`; versión
   desactualizada o acción no `pendiente`, 409 `conflicto`.
-- **R14**: **(pregunta 5)** WHEN un usuario de monitoreo pide
+- **R14**: WHEN un usuario de monitoreo pide
   `POST /api/v2/acciones/{id}/descartar` con `motivo` opcional (hasta 500
   caracteres) e `If-Match` con la `version` de la acción THE SYSTEM SHALL marcar
   la acción `descartada` y cerrar su alerta
@@ -164,11 +165,12 @@ tags: [harness, spec]
   SHALL ejecutar la escritura una sola vez: la primera confirma y la segunda
   responde 409 `conflicto` con la acción ya `aprobada`, sin duplicar filas ni
   eventos.
-- **R16**: **(pregunta 6)** WHILE un viaje no `cancelado` tiene al menos una
+- **R16**: WHILE un viaje no `cancelado` tiene al menos una
   alerta `activa` y no tiene retraso (`con_retraso` de lectura es falso) THE
   SYSTEM SHALL marcarlo `en_riesgo` en el resumen (R11), en los eventos SSE y
   en las pantallas 7–9 (chip «En riesgo», tono `riesgo`, ícono `TriangleAlert`).
-  Mis viajes (10) queda sin indicador hasta decisión humana.
+  Mis viajes (10) no muestra el indicador: las alertas son internas de
+  monitoreo y no se expone una proyección al cliente.
   Con retraso ya producido manda «Con retraso»: el retraso ocurrido gana a la
   predicción.
 
@@ -182,7 +184,9 @@ tags: [harness, spec]
   401 antes de abrir el flujo; un rol cliente recibe 403; credenciales en la URL
   responden 400. No hay reenvío: al recibir un evento —y al (re)conectar— la
   web recarga la query que corresponda. Ante baja de rol (14 R12) el flujo se
-  cierra.
+  cierra. La fase no viaja por el SSE: la web la lee de `GET /api/v2/fase` con
+  `useFase()` (11, dueña), que es la única consulta de fase de las pantallas que
+  escriben.
 - **R18**: WHILE la sesión de monitoreo está activa THE SYSTEM SHALL mantener
   un hook `useEventos` (`web/src/lib/tiempo-real/`) que ante `alerta` o `accion`
   invalida las queries de alertas, acciones, resumen, viajes y KPIs, y ante
@@ -204,7 +208,7 @@ tags: [harness, spec]
   y «Revisar propuestas» (principal, a Despacho). Este panel reemplaza al
   «Resumen de hoy» provisional de `pantalla-inicio` R9; sin pendientes muestra
   el `Vacio` «No hay acciones propuestas.».
-- **R21**: **(pregunta 5)** WHEN el usuario abre una acción propuesta THE SYSTEM
+- **R21**: WHEN el usuario abre una acción propuesta THE SYSTEM
   SHALL mostrar el `Dialogo` (reusado de `pantalla-inicio`) con miga
   `MOTOR DE REGLAS · <folio>`, título, explicación, los datos de la propuesta
   (comparativa y filas clave según su `tipo`), el aviso «La decisión quedará
@@ -213,12 +217,14 @@ tags: [harness, spec]
   editables del `tipo` (con `Casilla` de 13 donde aplique). `Esc` cierra y
   devuelve el foco; aprobar o descartar muestra el `Toast` (de 13)
   «Propuesta aprobada · registrada en la bitácora.» (o «descartada»).
-- **R22**: **(pregunta 2)** WHEN un `admin` abre Administración THE SYSTEM SHALL
+- **R22**: WHEN un `admin` abre Administración THE SYSTEM SHALL
   mostrar la sección «Reglas» (ruta `_monitoreo/admin/reglas.tsx`, sobre el
   layout y las guardas de `migracion-administracion`) con la `Tabla` (de 8) de
   regla, condición, umbral (con `Campo` numérico y su unidad) y `activa` (con
   `Interruptor` de 19); «Guardar» valida por fila, muestra el error junto al
-  campo y confirma con `Toast` «Regla guardada.». Un `monitorista` recibe el
+  campo y confirma con `Toast` «Regla guardada.». Mientras `useFase()` (11)
+  reporta solo lectura, umbral e `activa` quedan deshabilitados (sin pedir la
+  fase por su cuenta). Un `monitorista` recibe el
   aviso sin permiso de Administración sin montar consultas.
 - **R23**: WHEN se verifican Inicio, Despacho y el detalle a 1440 y 390 px con
   Playwright (config de `pantalla-inicio`) THE SYSTEM SHALL comprobar estructura
@@ -237,34 +243,39 @@ tags: [harness, spec]
   responder 503 `solo_lectura` con mensaje claro a `PUT /api/v2/reglas/{clave}`,
   aprobar, editar y descartar, sin validar cuerpos ni abrir transacciones de
   escritura. Los `GET` de reglas, alertas, acciones, resumen y eventos siguen
-  disponibles (listas vacías fuera del corte). El importador y
-  `tracker-api clerk sincronizar` se niegan con la capacidad encendida (mecanismo
-  común de la 11, dueña, `progress/orden-api.md`).
+  disponibles (listas vacías fuera del corte). El mecanismo es el de la 11
+  (dueña): extractor `EscrituraNativa` tras la guarda de sesión/rol y antes del
+  cuerpo, y `db::fase::confirmar_escritura` dentro de la transacción de
+  escritura; `GET /api/v2/fase` es la única ruta de estado de fase. El
+  importador y `tracker-api clerk sincronizar` se niegan con la capacidad
+  encendida (mecanismo común de la 11, dueña, `progress/orden-api.md`).
 - **R26**: WHEN se aplican las migraciones THE SYSTEM SHALL dar a `tracker_app`
   solo los permisos que necesita en `reglas`, `alertas` y `acciones_propuestas`
   (`SELECT` en las tres; `INSERT`/`UPDATE` donde el job y los casos escriben),
   con políticas RLS que, además de `tracker_usuario_actual()`, exigen monitoreo
   efectivo (y `admin` efectivo para escribir `reglas`). La prueba cubre
   `cliente_lector`, `cliente_editor`, `monitorista` y sesión sin filtro: ningún
-  cliente lee ni escribe una fila ajena ni administra reglas. El job y el
-  detector escriben con operaciones internas acotadas bajo la autorización de
-  servicio de la 11 (dueña de roles); la prueba deniega el mismo DML directo sin
-  sesión.
+  cliente lee ni escribe una fila ajena ni administra reglas. El job corre como
+  `tracker_servicio`, sin `SET LOCAL ROLE tracker_app`: escribe solo mediante
+  funciones acotadas `SECURITY DEFINER` de esta feature con `EXECUTE` concedido
+  a `tracker_servicio`; la prueba deniega el mismo DML directo sin sesión
+  (`42501`), también sobre tablas importadas.
 
 ## Entregables sin requisito EARS (los revisa el reviewer)
 
 - **Migración de esta feature** (`motor_reglas`) + `db/migrations/README.md`:
-  tablas `reglas` (con las 4 iniciales de la pregunta 1 y sus umbrales),
+  tablas `reglas` (con las 4 iniciales decididas, N43, y sus umbrales),
   `alertas` (columna `alcance` estable; única parcial en (`regla_id`, `alcance`)
   donde `activa`), `acciones_propuestas` (única por `alerta_id`; columna
-  `version` para `If-Match`), grants y RLS de R26.
+  `version` para `If-Match`), funciones acotadas para `tracker_servicio`
+  (R4/R26), grants y RLS de R26.
 - **`docs/api-v2.md`** (de `migracion-lectura-viajes`): las rutas nuevas con
   parámetros, respuestas y errores; el parámetro nuevo `en_riesgo` de
   `GET /api/v2/viajes` (lo implementa esta feature; coordina su R2/R7 y su
   prueba con esa feature, aún `in_progress`) y la regeneración de
   `web/src/lib/api/openapi.json` y `tipos.ts` (`pnpm generar:api`).
 - **`docs/security.md`**, «Entradas externas»: una fila por ruta nueva (SSE con
-  `?token=` incluido: verificación, sin registro del token, sin reenvío) y la
+  Bearer por streaming, sin registro del token y sin reenvío) y la
   nota de que ninguna acción se aplica sola: toda ejecución pasa por aprobar con
   sesión de monitoreo y queda en `bitacora_eventos` con actor y regla.
 - **`docs/conventions.md`**: códigos nuevos si los hay (se reusan
@@ -293,11 +304,11 @@ tags: [harness, spec]
   quedan definidas como huecos H1–H3 de [[design]], no implementadas.
 - La conversación del viaje y su interfaz, y el aviso al operador por WhatsApp:
   `mensajes-viaje` (23). Aquí solo la ejecución de `avisar_cliente` contra su
-  caso (pregunta 3).
+  caso (23 R9 `publicar_aviso_regla`).
 - La página Bitácora con filtros (`pantalla-bitacora`, 24): las decisiones del
   motor aparecen ahí solas porque quedan en `bitacora_eventos`.
 - Crear tipos de regla nuevos desde el admin: el admin solo edita `umbral` y
-  `activa` de las reglas de la pregunta 1. Un tipo nuevo es otra feature.
+  `activa` de las 4 reglas iniciales decididas (N43). Un tipo nuevo es otra feature.
 - Campaña de avisos a clientes (`cliente_editor`/`cliente_lector`) y
   notificaciones push: solo monitoreo ve y decide; el cliente recibe el aviso
   en su conversación (23).
@@ -306,49 +317,58 @@ tags: [harness, spec]
 - Cambiar lecturas existentes salvo el parámetro aditivo `en_riesgo` (arriba):
   el resto del contrato de `migracion-lectura-viajes` no se toca.
 
-## Preguntas para el humano
+## Decisiones (2026-12-16)
 
-1. **¿El conjunto inicial es estas 4 reglas con estos umbrales?** Cada regla
-  trae su alcance, su condición exacta y su acción (detalle en [[design]]); los
-  umbrales se editan por admin después. Las marcadas «diferida» llegan con
-  `mapa-en-vivo` (20), que trae posiciones y ETA.
+1. **Decidido el 2026-12-16 (recomendación aceptada, N43): el conjunto inicial
+   son estas 4 reglas con estos umbrales.** Cada regla trae su alcance, su
+   condición exacta y su acción (detalle en [[design]]); los umbrales se editan
+   por admin después. Las marcadas «diferida» llegan con `mapa-en-vivo` (20),
+   que trae posiciones y ETA.
 
-  | Regla | Condición (dispara si `>` estricto al umbral) | Acción propuesta | Recomendación |
-  |---|---|---|---|
-  | `salida_tarde` | `salida_carga_real − salida_carga` > 30 min, tramo en curso | Abrir incidencia media «Salida de carga tardía» | **Incluir** (U = 30 min; es la de PLAN §6) |
-  | `retraso_acumulado` | suma de retrasos de hitos reales > 45 min, viaje en curso con descarga pendiente | Avisar al cliente (borrador sin ETA) | **Incluir** (U = 45 min; sin ETA: usa retrasos ocurridos, no predicción) |
-  | `citas_empalmadas` | 2+ citas de carga en el mismo lugar el mismo día con < 30 min entre ellas | Avisar al cliente (borrador con las citas) | **Incluir** (U = 30 min; sale de programados) |
-  | `monitorista_saturado` | tramos activos de un GEO > 40 | Reasignar al GEO con menos carga (propuesto, editable) | **Incluir** (U = 40; es la de PLAN §6 y la del prototipo) |
-  | `gps_silencio` (diferida) | `ahora − gps_timestamp` > 45 min, tramo en curso | Tarea: llamar al operador y validar el equipo | **Diferir** a 20 (sin posiciones en vivo el dato es ruidoso) |
-  | `detenido` (diferida) | velocidad 0 fuera de geocerca > 20 min | Tarea: llamar al operador | **Diferir** a 20 (pide posiciones y geocercas) |
-  | `cita_por_eta` (diferida) | ETA > fin de la ventana de entrega | Avisar nueva ETA al cliente | **Diferir** a 20 (pide ETA; la ventana además está fuera de alcance en product §9) |
+   | Regla | Condición (comparador según [[design]]) | Acción propuesta | Decisión |
+   |---|---|---|---|
+   | `salida_tarde` | `salida_carga_real − salida_carga` > 30 min, tramo en curso | Abrir incidencia media «Salida de carga tardía» | **Incluir** (U = 30 min; es la de PLAN §6) |
+   | `retraso_acumulado` | suma de retrasos de hitos reales > 45 min, viaje en curso con descarga pendiente | Avisar al cliente (borrador sin ETA) | **Incluir** (U = 45 min; sin ETA: usa retrasos ocurridos, no predicción) |
+   | `citas_empalmadas` | 2+ citas de carga en el mismo lugar el mismo día con < 30 min entre ellas | Avisar al cliente (borrador con las citas) | **Incluir** (U = 30 min; sale de programados) |
+   | `monitorista_saturado` | tramos activos de un GEO > 40 | Reasignar al GEO con menos carga (propuesto, editable) | **Incluir** (U = 40; es la de PLAN §6 y la del prototipo) |
+   | `gps_silencio` (diferida) | `ahora − gps_timestamp` > 45 min, tramo en curso | Tarea: llamar al operador y validar el equipo | **Diferida** a 20 (sin posiciones en vivo el dato es ruidoso) |
+   | `detenido` (diferida) | velocidad 0 fuera de geocerca > 20 min | Tarea: llamar al operador | **Diferida** a 20 (pide posiciones y geocercas) |
+   | `cita_por_eta` (diferida) | ETA > fin de la ventana de entrega | Avisar nueva ETA al cliente | **Diferida** a 20 (pide ETA; la ventana además está fuera de alcance en product §9) |
 
-2. **¿Solo monitoreo ve y decide, y solo `admin` edita reglas?** (R1–R2, R9–R14,
-  R22) Un rol cliente recibe 403 en rutas y no ve panel, acciones ni admin; el
-  `monitorista` decide acciones pero no toca umbrales. **Recomiendo sí**
-  (product §6; mismo reparto que `migracion-notificaciones`, preguntas 1 y 3).
-3. **¿«Avisar al cliente» aprobado publica el aviso en la conversación del
-  viaje?** (R12) Al aprobar, el borrador (editable, con `Casilla` «incluir el
-  detalle de los hitos») se publica vía `mensajes-viaje` y queda en
-  `bitacora_eventos` con la regla. Sin ETAs, distancias ni ventanas (product §9).
-  **Recomiendo sí**; `mensajes-viaje` (23, su R9 `publicar_aviso_regla`) se
-  implementa antes de probar este tipo; el resto de la feature no depende de 23.
-4. **¿El admin crea tipos de regla nuevos o solo edita umbral y activa?**
-  (R2, R22) **Recomiendo solo umbral y `activa` de las 4 iniciales**; un tipo
-  nuevo es otra feature (con su regla, su acción y sus pruebas en el límite).
-5. **¿Editar cambia parámetros y descartar cierra con motivo opcional?**
-  (R13–R14) Editar guarda mensaje, GEO destino o severidad según el `tipo`,
-  valida y la acción sigue `pendiente`; descartar pide motivo opcional (500) y
-  la condición no vuelve a disparar hasta limpiarse y reaparecer. **Recomiendo
-  sí** (así «aprueba, edita o descarta» de la descripción queda en la API).
-6. **¿«En riesgo» es alerta activa sin retraso, ganando «Con retraso»?**
-  (R11, R16) Viaje no cancelado con ≥1 alerta `activa` y sin retraso →
-  «En riesgo»; con retraso ya producido → «Con retraso». El indicador vive en
-  las pantallas 7–9; Mis viajes (10) queda sin indicador hasta decisión humana.
-  **Recomiendo sí** (el retraso ocurrido manda sobre la predicción; coincide
-  con el prototipo). Matriz de visibilidad compartida con 13 P2 y 19 P3/P6 para
-  el humano.
+2. **Decidido el 2026-12-16 (recomendación aceptada, N6): solo monitoreo ve y
+   decide, y solo `admin` edita reglas** (R1–R2, R9–R14, R22). Un rol cliente
+   recibe 403 en rutas y no ve panel, acciones ni admin; el `monitorista`
+   decide acciones pero no toca umbrales (product §6).
+3. **Decidido el 2026-12-16 (recomendación aceptada, N7): «Avisar al cliente»
+   aprobado publica el aviso en la conversación del viaje** (R12). Al aprobar,
+   el borrador (editable, con `Casilla` «incluir el detalle de los hitos») se
+   publica vía `mensajes-viaje` (su R9 `publicar_aviso_regla`) y queda en
+   `bitacora_eventos` con la regla. Sin ETAs, distancias ni ventanas
+   (product §9). `mensajes-viaje` (23) se implementa antes de probar este tipo;
+   el resto de la feature no depende de 23.
+4. **Decidido el 2026-12-16 (recomendación aceptada, N8): el admin solo edita
+   umbral y `activa` de las 4 iniciales, sin crear tipos nuevos** (R2, R22);
+   un tipo nuevo es otra feature (con su regla, su acción y sus pruebas en el
+   límite).
+5. **Decidido el 2026-12-16 (recomendación aceptada, N44): editar cambia
+   parámetros y descartar cierra con motivo opcional** (R13–R14). Editar guarda
+   mensaje, GEO destino o severidad según el `tipo`, valida y la acción sigue
+   `pendiente`; descartar pide motivo opcional (500) y la condición no vuelve a
+   disparar hasta limpiarse y reaparecer.
+6. **Decidido el 2026-12-16 (recomendación aceptada): «En riesgo» es alerta
+   activa sin retraso, ganando «Con retraso»** (R11, R16). Viaje no cancelado
+   con ≥1 alerta `activa` y sin retraso → «En riesgo»; con retraso ya producido
+   → «Con retraso» (el retraso ocurrido manda). El indicador vive en las
+   pantallas 7–9; Mis viajes (10) no muestra el indicador.
+
+## Dato pendiente antes del despliegue (no bloquea esta spec)
+
+- **Proveedor GPS (N39/N42):** qué proveedor entrega las posiciones, por qué
+  canal y con qué costo/credenciales son datos que solo tiene el humano.
+  Mientras tanto, las reglas que los necesitan (`gps_silencio`, `detenido`,
+  `cita_por_eta`) quedan diferidas a `mapa-en-vivo` (20) y esta feature no las
+  implementa ni falla por su ausencia.
 
 ## Aprobación
 
-- [ ] Aprobado por humano (fecha: ____-__-__) ← usar YYYY-MM-DD; gate obligatorio antes de implementar
+- [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`

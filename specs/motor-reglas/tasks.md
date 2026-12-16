@@ -11,16 +11,19 @@ tags: [harness, spec]
 >
 > **Antes de R1:**
 >
-> - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas
->   en la spec aprobada (en especial la 1: conjunto inicial y umbrales).
+> - Las decisiones del 2026-12-16 ya incorporadas en [[requirements]]
+>   («Decisiones»: N43 umbrales, N6 roles, N7 aviso, N8 sin tipos nuevos,
+>   N44 editar/descartar y En riesgo).
 > - `migracion-lectura-viajes`, `migracion-escritura-monitoreo` (13: `Toast` y
 >   `Casilla` a reusar; `bitacora_eventos`, recibos y casos a reusar),
 >   `sistema-de-diseno`, pantallas 7–9, `migracion-notificaciones` (12: detector
 >   y panel a migrar), `migracion-administracion` (14: layout y guardas del admin)
->   y `enlace-publico-seguimiento` (19: `Interruptor`)
+>   y `enlace-publico-seguimiento` (19: `Interruptor`) y
+>   `migracion-convivencia-lectura` (11: `GET /api/v2/fase`, `useFase()`,
+>   `tracker_servicio` y funciones de fase)
 >   implementadas; `mensajes-viaje` (23, su R9 `publicar_aviso_regla`)
 >   implementada antes de probar
->   `avisar_cliente` (pregunta 3). Capacidad y autorización de servicio: dueña 11
+>   `avisar_cliente` (decisión N7). Capacidad y autorización de servicio: dueña 11
 >   (`progress/orden-api.md`); sus dependencias se declaran arriba.
 > - Migración de esta feature aplicada en dev (`compose.dev.yml down -v` y levantar si
 >   cambia una migración en la rama).
@@ -28,7 +31,7 @@ tags: [harness, spec]
 > **Orden sugerido:**
 >
 > 1. R1–R3, R25–R26: tablas, RLS, reglas y capacidad.
-> 2. R4–R8: job, dedupe por alcance, límites por comparador, auto-resolución (primero domain puro).
+> 2. R4–R8: job como `tracker_servicio` (funciones acotadas + bloqueo de fase), dedupe por alcance, límites por comparador, auto-resolución (primero domain puro).
 > 3. R9–R16: alertas, acciones, aprobar/editar/descartar con `Idempotency-Key` e `If-Match`, idempotencia, En riesgo (7–9).
 > 4. R17–R19: SSE con Bearer (sin URL) + hook + migración de la campana (solo planificaciones).
 > 5. R20–R24: panel, diálogo, admin y estados web.

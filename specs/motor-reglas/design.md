@@ -19,7 +19,7 @@ tags: [harness, spec]
 > (borrador); conversación: `mensajes-viaje` (23, en spec); reparto de piezas:
 > `progress/pantallas-componentes.md`.
 
-## Condiciones exactas de las 4 reglas iniciales (pregunta 1)
+## Condiciones exactas de las 4 reglas iniciales (decisión N43, 2026-12-16)
 
 Todas evalúan con el reloj del motor y el desfase de `America/Mexico_City` donde
 haya fechas. Cada regla fija su comparador: `>` estricto para retrasos y
@@ -34,8 +34,8 @@ encima. Severidad y textos en español de México, sin jerga (product §7).
 | `monitorista_saturado` | GEO (`operador_monitoreo`) con tramos activos | conteo > U4 (40) | `reasignar_monitorista` `{de: GEO, a: GEO con menos carga (propuesto), tramo_ids: tramos elegibles}` |
 
 Rangos de validación (R2): U1 5–240, U2 15–480, U3 5–120, U4 5–200 (minutos o
-tramos según la regla). La `activa` de cada regla también se edita. El seed de
-la migración deja las 4 `activa` con estos umbrales.
+tramos según la regla). La `activa` de cada regla también se edita. La migración
+de esta feature deja las 4 `activa` con estos umbrales.
 
 ## Decisiones técnicas
 
@@ -55,8 +55,11 @@ la migración deja las 4 `activa` con estos umbrales.
 - **Rutas (`api/src/routes/reglas.rs`, `alertas.rs`, `acciones.rs`, `eventos.rs`):**
   DTOs serde + `validator` + `utoipa`; extractor `UsuarioMonitoreo` en todas
   (401/403/2FA como lectura R1) y `UsuarioAdmin` en `PUT /api/v2/reglas/{clave}`;
-  guardas antes de validar el cuerpo; capacidad de escritura antes de escribir
-  (orden de `migracion-notificaciones` design §1).
+  en las que escriben, el extractor `EscrituraNativa` de la 11 va después de la
+  guarda de rol y antes del cuerpo, y `db::fase::confirmar_escritura` (11, dueña)
+  se llama dentro de la transacción de escritura (11 design §6 «La guarda»):
+  la fase se lee de la base vía `GET /api/v2/fase` (11 R20), nunca de una
+  variable de entorno ni de otra ruta.
 - **Filtro `en_riesgo` en `GET /api/v2/viajes`:** parámetro aditivo
   (`true`/`false`, formato de lectura R2): filtra viajes no `cancelado` con
   (o sin) alertas `activa`. Lo implementa esta feature sobre la consulta del
@@ -65,10 +68,21 @@ la migración deja las 4 `activa` con estos umbrales.
 
 ### Job, idempotencia y reloj
 
-- **Job en `main.rs` (R4):** `tokio::spawn` cada 60 s cuando la capacidad está
-  encendida; llama a `evaluar_reglas(&pool, ahora)` fuera de `TransaccionDeUsuario`
-  (igual que el detector de notificaciones). `SELECT pg_try_advisory_xact_lock`
-  con constante propia: sin bloqueo, omite la pasada.
+- **Job en `main.rs` (R4):** `tokio::spawn` cada 60 s como `tracker_servicio`
+  (11), sin `SET LOCAL ROLE tracker_app`; llama a
+  `evaluar_reglas(&pool, ahora)` con el pool del servidor (fuera de
+  `TransaccionDeUsuario`, igual que el detector de notificaciones y la tarea de
+  atraso de la 11). Cada pasada toma el lado compartido del bloqueo de fase
+  (`pg_advisory_xact_lock_shared` con `CLAVE_FASE` de la 11), relee la capacidad
+  y omite si está apagada; el `pg_try_advisory_xact_lock` propio serializa
+  pasadas entre réplicas: sin bloqueo, omite sin error.
+- **Funciones acotadas para el job (R4, R26):** la migración de esta feature
+  crea las funciones `SECURITY DEFINER` del motor (crear/resolver alerta y
+  acción y registrar su evento) propiedad de un rol sin login y ajeno a las
+  tablas, `search_path` fijo y sin `EXECUTE` público, con `EXECUTE` solo para
+  `tracker_servicio`. Sin sesión, el mismo DML directo da `42501` (también
+  sobre las tablas importadas). `tracker_app` no escribe alertas ni acciones
+  por DML directo fuera de los casos de sesión.
 - **Dedupe (R5, R15):** clave de alcance estable `alcance` (`viaje:<id>`,
   `tramo:<id>` o `geo:<geo>`, también para tramos nulos); única parcial en
   `alertas(regla_id, alcance)` donde `activa` + única en
@@ -76,10 +90,12 @@ la migración deja las 4 `activa` con estos umbrales.
   `UPDATE ... WHERE estado = 'pendiente'` y comprueba filas afectadas (409 si 0).
   Las filas cerradas se conservan como registro hasta que la condición
   desaparece. Las pruebas cubren doble pasada, dos réplicas (lock) y doble clic.
-- **Autorización del job y del detector (R4, R26):** corren fuera de
-  `TransaccionDeUsuario` con operaciones internas acotadas bajo la autorización
-  de servicio de la 11 (dueña de roles); la prueba deniega el mismo DML directo
-  sin sesión.
+- **Autorización del job y del detector (R4, R26):** corren como
+  `tracker_servicio` (11, design §«Para las features siguientes»): sin
+  `SET ROLE tracker_app`, con funciones `SECURITY DEFINER` acotadas y
+  `EXECUTE` solo para ese rol; cada pasada toma el lado compartido del bloqueo
+  de fase y relee la capacidad antes de confirmar. La prueba deniega el mismo
+  DML directo sin sesión (`42501`).
 - **Reloj (R6):** `AppState.reloj` (trait de `clerk::verificador`, como en
   lectura): `RelojDelSistema` en `main.rs`, fijo en pruebas (fecha ancla
   2026-12-11 12:00 `-06:00` donde aplique).
@@ -166,10 +182,16 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
   no es error).
 - **Cliente:** `useEventos(mapaTipo→queryKeys)` con `fetch` y streaming
   (`ReadableStream`, no `EventSource`: no admite cabeceras) y
-  `Authorization: Bearer` del `obtenerToken`; reconexión con retroceso y recarga
-  al (re)conectar; 401 cierra la sesión una sola vez. La campana deja el sondeo
+  `Authorization: Bearer` del `obtenerToken`; reconexión con retroceso, recarga
+  al (re)conectar y revalidación de sesión y rol en cada (re)conexión (el flujo
+  se cierra si el rol deja de ser monitoreo); 401 cierra la sesión una sola vez.
+  La campana deja el sondeo
   para planificaciones (sustituye R16 de notificaciones, con motivo en `impl`);
   los mensajes de 23 mantienen su sondeo.
+- **Fase (11):** el SSE no publica la fase. La web la lee solo de
+  `GET /api/v2/fase` vía `useFase()` (11, dueña; clave `["fase"]`), que es la
+  única consulta de fase de `MarcoApp` y de las pantallas que escriben
+  (diálogo y admin de esta feature deshabilitan sus controles con ella).
 
 ### Seguridad: qué dispara y quién aprueba (para `docs/security.md`)
 
@@ -188,12 +210,13 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
 
 - (supuesto) `gps_timestamp`/`gps_estado` de lectura no bastan para reglas de
   silencio: sin posiciones en vivo el dato es ruidoso; por eso `gps_silencio`
-  se difiere a 20 aunque el campo exista.
+  se difiere a 20 aunque el campo exista. El proveedor GPS es un **dato
+  pendiente antes del despliegue** (N39/N42): no bloquea esta spec.
 - Eventos del motor: actor de sistema + regla obligatoria (extiende la lista de
   la 13, dueña de `bitacora_eventos`).
-- (supuesto) `mensajes-viaje` (23, en spec) expone caso o ruta para publicar el
-  aviso con regla (su R9 `publicar_aviso_regla`); 18 lo reusa sin duplicarlo.
-  Orden recomendado: 23 antes de probar `avisar_cliente`.
+- Dependencia: `mensajes-viaje` (23) expone `publicar_aviso_regla` (su R9);
+  18 lo reusa sin duplicarlo. Orden de `progress/orden-api.md`:
+  … → 19 → 23 → 18, así 23 va antes de probar `avisar_cliente`.
 
 ### Variables de entorno nuevas
 
@@ -232,14 +255,18 @@ Ninguna.
 - **db:** `api/src/db/{reglas,alertas}.rs`, `api/src/db/mod.rs`, `api/src/db/viajes.rs` (filtro `en_riesgo` aditivo + reuso de visibilidad).
 - **routes:** `api/src/routes/{reglas,alertas,acciones,eventos}.rs`, `api/src/routes/mod.rs` (rutas + canal SSE en `AppState`), `api/src/error.rs` (nada nuevo: códigos reusados), `api/src/routes/viajes.rs` (parámetro `en_riesgo`, anotación utoipa).
 - **resto API:** `api/src/main.rs` (job 60 s + canal), `api/tests/{reglas_evaluacion,reglas_acciones,reglas_aislamiento,reglas_sse}.rs`, `api/tests/comun/reloj.rs` (reloj fijo, si no existe).
-- **migraciones:** migración de esta feature (`motor_reglas`) + `README.md`
-  (dueñas 13 de `bitacora_eventos` y 11 de capacidad y `SoloLectura`; dependencias).
+- **migraciones:** migración de esta feature (`motor_reglas`: tablas, funciones
+  acotadas `SECURITY DEFINER` para `tracker_servicio` y RLS de R26) + `README.md`
+  (dueñas 13 de `bitacora_eventos` y 11 de capacidad, `GET /api/v2/fase`,
+  `tracker_servicio` y `SoloLectura`; dependencias).
 - **web:** `web/src/lib/tiempo-real/{useEventos.ts,useEventos.test.ts}` (nuevo),
   `web/src/lib/ui/{PanelReglas,AccionPropuesta,DialogoPropuesta}.tsx` (+ pruebas),
   `web/src/routes/_monitoreo/{inicio,despacho}.tsx` (panel real + columna real),
   `web/src/routes/_monitoreo/admin/reglas.tsx` (nueva, sobre layout y guardas de
   14, dependencia), `web/src/lib/dominio/estados.ts`
   (parámetro opcional `alertasActivas`), pantallas 7–9 (chip En riesgo + resumen),
+  `web/src/lib/api/fase.ts` de la 11 (`useFase()`, reusado sin pedir la fase por
+  cuenta propia),
   `web/src/lib/notificaciones/CampanaNotificaciones.tsx` (SSE para
   planificaciones, sin sondeo),
   `web/e2e/motor-reglas.spec.ts` (1440/390 sobre config de 7).

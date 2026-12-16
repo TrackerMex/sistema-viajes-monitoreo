@@ -45,8 +45,8 @@ status: draft
 - **Pantallas 7–9**: `Dialogo`, `Esqueleto`, `Vacio`, `Tabla`,
   `TarjetaViajeDestacado`, `estados.ts`, config de Playwright (reusos); esta
   feature reemplaza el panel provisional de 7, llena las acciones de 8 y define
-  «En riesgo» que 7–9 muestran (chip + KPI + filtro). Mis viajes (10) queda sin
-  indicador hasta decisión humana.
+  «En riesgo» que 7–9 muestran (chip + KPI + filtro). Mis viajes (10) no muestra
+  el indicador.
 - **`enlace-publico-seguimiento`** (19, dueña del `Interruptor`): la parte web
   de 18 con `Interruptor` va después de 19 (`Toast` y `Casilla` son de 13).
 - **`mapa-en-vivo`** (20): activa los huecos H1–H3 (reglas con posiciones/ETA)
@@ -110,3 +110,40 @@ como pregunta para el humano.
 6. **¿«En riesgo» es alerta activa sin retraso, ganando «Con retraso»?** —
    Recomiendo sí (el retraso ocurrido manda sobre la predicción); indicador en
    7–9, 10 pendiente; matriz compartida con 13 P2 y 19 P3/P6.
+
+## Decisiones (2026-12-16)
+
+El humano aceptó todas las recomendaciones de `progress/preguntas-negocio.md`.
+Las 6 preguntas de esta spec quedan convertidas en la sección «Decisiones» de
+[[../specs/motor-reglas/requirements|requirements]] y los R ya no llevan marcas
+de pregunta ni condiciones abiertas. `status: draft` y la casilla quedan tal
+cual (aprueba el leader). Sin cambios de numeración (siguen R1–R26).
+
+- **N43 (conjunto inicial)**: se incluyen `salida_tarde` (30 min),
+  `retraso_acumulado` (45 min), `citas_empalmadas` (30 min) y
+  `monitorista_saturado` (40); se difieren a 20 las 3 que piden GPS/ETA.
+  El comparador por regla (`>`/`<`) ya estaba en design.
+- **N6 (roles)**: solo monitoreo ve y decide; solo `admin` edita umbrales.
+- **N7 (aviso)**: «Avisar al cliente» aprobado publica en la conversación del
+  viaje vía 23 R9 `publicar_aviso_regla`, con evento y regla; sin ETAs,
+  distancias ni ventanas.
+- **N8 (tipos)**: el admin solo edita umbral y `activa`; un tipo nuevo es otra
+  feature.
+- **N44 (editar/descartar)**: editar cambia parámetros (sigue `pendiente`),
+  descartar cierra con motivo opcional.
+- **En riesgo (técnica aceptada)**: alerta activa sin retraso; «Con retraso»
+  gana. El indicador vive en 7–9; Mis viajes (10) no lo muestra (sin
+  proyección al cliente).
+- **11 (fase y servicio)**: la fase se lee solo de `GET /api/v2/fase` (11 R20,
+  `useFase()` compartida por `MarcoApp` y las pantallas que escriben); el SSE
+  no publica la fase. Las rutas que escriben usan el extractor
+  `EscrituraNativa` (tras la guarda, antes del cuerpo) y
+  `db::fase::confirmar_escritura` dentro de la transacción (11 design §6).
+  El job corre como `tracker_servicio`, sin `SET ROLE tracker_app`: toma el
+  lado compartido del bloqueo de fase en cada pasada, relee la capacidad y
+  escribe solo con funciones acotadas `SECURITY DEFINER` con `EXECUTE` para
+  ese rol; el DML directo sin sesión da `42501`. Ajustado en R4, R17, R25,
+  R26, design («Job», «SSE») y tasks (dependencia 11).
+- **Dato pendiente (no bloquea)**: proveedor GPS (N39/N42: canal, costo y
+  credenciales). Mientras tanto, `gps_silencio`, `detenido` y `cita_por_eta`
+  quedan diferidas a 20 sin implementarlas.
