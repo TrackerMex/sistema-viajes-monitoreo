@@ -3,10 +3,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { crearRouter } from "../../../router";
-import { Aplicacion } from "../aplicacion";
+import { Aplicacion, cargarClerk } from "../aplicacion";
 import { falso } from "./clerk-falso";
 
 export const YO = "/api/v2/auth/yo";
@@ -60,8 +60,13 @@ export function montar(ruta: string, clavePublicable = "clave-publicable-de-prue
   return { router, queryClient, recargar };
 }
 
-/** Clerk con sesión, API vacía y fetch falso antes de cada prueba. */
+/**
+ * Clerk con sesión, API vacía y fetch falso antes de cada prueba. El chunk de
+ * Clerk se precarga una vez (sistema-de-diseno, R34): así la aplicación lo
+ * monta en el mismo paso, como cuando ya está en memoria.
+ */
 export function usarEntornoDePrueba() {
+  beforeAll(() => cargarClerk());
   beforeEach(() => {
     falso.reiniciar();
     falso.proveedor = null;

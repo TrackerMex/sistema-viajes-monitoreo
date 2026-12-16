@@ -1,6 +1,7 @@
 // sistema-de-diseno: lo que tiene que estar (y lo que no) en la salida de
 // `vite build`. Inter servida desde la salida (R5), su licencia (R6), el logo
-// con el favicon (R43) y la muestra fuera (R36).
+// con el favicon (R43), la muestra fuera (R36) y el presupuesto del bundle
+// principal, sin Clerk (R32).
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -185,5 +186,74 @@ describe("salida del build", () => {
       t.modulos.filter((m) => m.includes("/src/muestra/")).map((m) => `${t.archivo}: ${m}`),
     );
     expect(conMuestra).toEqual([]);
+  });
+});
+
+/** Límite del bundle principal (R32): el aviso de Vite, sobre el código minificado. */
+const PRESUPUESTO = 500_000;
+
+/** El chunk de entrada de index.html y los que importa de forma estática, sin repetir. */
+export function bundlePrincipal(lista: Trozo[]): Trozo[] {
+  const porArchivo = new Map(lista.map((t) => [t.archivo, t]));
+  const vistos = new Set<string>();
+  const pendientes = lista.filter((t) => t.esEntrada).map((t) => t.archivo);
+  for (let archivo = pendientes.pop(); archivo; archivo = pendientes.pop()) {
+    if (vistos.has(archivo)) continue;
+    vistos.add(archivo);
+    pendientes.push(...(porArchivo.get(archivo)?.importa ?? []));
+  }
+  return lista.filter((t) => vistos.has(t.archivo));
+}
+
+/** Lo que incumple R32, en palabras: tamaño, módulos de Clerk y el chunk aparte que falta. */
+export function revisarPresupuesto(lista: Trozo[]): string[] {
+  const principal = bundlePrincipal(lista);
+  const bytes = principal.reduce((suma, t) => suma + t.bytes, 0);
+  const deClerk = principal.flatMap((t) => t.modulos.filter((m) => m.includes("/@clerk/")));
+  const aparte = lista.some(
+    (t) => !principal.includes(t) && t.modulos.some((m) => m.includes("/@clerk/react/")),
+  );
+  return [
+    ...(bytes > PRESUPUESTO
+      ? [`el bundle principal pesa ${bytes} bytes (límite ${PRESUPUESTO})`]
+      : []),
+    ...deClerk.map((m) => `el bundle principal tiene ${m}`),
+    ...(aparte ? [] : ["ningún chunk aparte tiene @clerk/react"]),
+  ];
+}
+
+describe("R32: presupuesto del bundle principal", () => {
+  it("R32: el bundle principal pesa 500 000 bytes como máximo, sin Clerk, y Clerk va en otro chunk", () => {
+    expect(bundlePrincipal(trozos).length).toBeGreaterThan(0);
+    expect(revisarPresupuesto(trozos)).toEqual([]);
+  });
+
+  it("R32: la revisión dice el tamaño, los módulos de Clerk y si falta el chunk aparte", () => {
+    const trozo = (archivo: string, cambios: Partial<Trozo>): Trozo => ({
+      archivo,
+      esEntrada: false,
+      importa: [],
+      modulos: [],
+      bytes: 1,
+      ...cambios,
+    });
+    const clerk = "/w/node_modules/.pnpm/@clerk+react@6/node_modules/@clerk/react/dist/index.mjs";
+    expect(
+      revisarPresupuesto([
+        trozo("index.js", { esEntrada: true, importa: ["vendor.js"], bytes: 400_000 }),
+        trozo("vendor.js", { modulos: [clerk], bytes: 100_001 }),
+        trozo("entrar.js", { importa: ["vendor.js"] }),
+      ]),
+    ).toEqual([
+      "el bundle principal pesa 500001 bytes (límite 500000)",
+      `el bundle principal tiene ${clerk}`,
+      "ningún chunk aparte tiene @clerk/react",
+    ]);
+    expect(
+      revisarPresupuesto([
+        trozo("index.js", { esEntrada: true, bytes: 500_000 }),
+        trozo("con-clerk.js", { modulos: [clerk] }),
+      ]),
+    ).toEqual([]);
   });
 });
