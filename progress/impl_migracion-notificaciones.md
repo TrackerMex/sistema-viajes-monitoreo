@@ -1,6 +1,6 @@
 # Planificaciones registradas
 
-16 de diciembre de 2026 · `feat/migracion-notificaciones` · versión `a7ae1cd`
+16 de diciembre de 2026 · `feat/migracion-notificaciones` · versión `a01c996`
 
 ## Qué hace
 
@@ -30,3 +30,17 @@ Después de la carga final, una primera pasada tiene que fijar la referencia ant
 `./init.sh` completo sobre `a7ae1cd`, con la base `tracker_dev_12`: código de salida 0. 508 pruebas de Rust y 602 de la web, todas pasan.
 
 Después, `f46f5d6` cambió la campana y su prueba, sin tocar la API: 605 pruebas de la web y 16 de Playwright de esta pantalla pasan. La verificación completa sobre la versión final es la del revisor.
+
+## Correcciones tras la primera revisión
+
+La base y la API salieron sin hallazgos que bloquearan. La web tuvo cinco, ya resueltos:
+
+- **Aviso tras una copia nueva (B1).** Lo ya visto se guarda por sesión. Antes se perdía al remontar la campana y los viajes nuevos no avisaban.
+- **Lotes que llegan al marcar otro (B2).** También avisan, una sola vez.
+- **Prueba del sondeo durante una marca (B3).** Ahora exige la segunda consulta y falla si se quita la cancelación.
+- **Volver desde otra ventana (B4).** Refresca con una sola consulta.
+- **Marca pendiente (B5).** Si la persona cerró el panel, cambió de cuenta o cerró sesión, la respuesta no navega ni escribe en la caché.
+
+También se corrigieron N1 y de N3 a N8. En N1 el margen del detector pasó de 500 a 10 000 ids: un alta de cientos de viajes que confirmaba tarde perdía avisos. N2 se queda igual, porque R11 pide conservar esa política de lectura.
+
+Detalle en [`informe-correccion-api.md`](migracion-notificaciones/informe-correccion-api.md), [`informe-correccion-web.md`](migracion-notificaciones/informe-correccion-web.md) e [`informe-correccion-web-2.md`](migracion-notificaciones/informe-correccion-web-2.md).
