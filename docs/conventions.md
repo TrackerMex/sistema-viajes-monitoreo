@@ -68,6 +68,25 @@
 
 ---
 
+## Estilos de la web
+
+- Usa solo los tokens de `docs/visual-direction.md`. Para agregar uno, actualiza primero
+  esa tabla y después `web/src/styles/tokens.css`. La prueba `web/src/styles/tokens.test.ts`
+  compara ambos. `web/src/styles/valores-sueltos.test.ts` indica archivo y línea de los
+  colores, fuentes, tamaños, pesos, radios, sombras o espaciados fuera del sistema.
+- Las pantallas importan los componentes de Tracker en PascalCase (`web/src/lib/ui/Boton.tsx`).
+  Solo esta capa importa los de shadcn, que conservan los nombres del CLI
+  (`web/src/lib/ui/shadcn/button.tsx`). `web/src/lib/ui/limites-shadcn.test.ts` detecta las
+  importaciones indebidas, las clases semánticas de shadcn fuera de su carpeta y los
+  cambios de registro, alias, primitivas o biblioteca de íconos en `web/components.json`.
+- Desde `web/`, usa `pnpm exec shadcn add <componente>` con el registro oficial. Revisa el
+  diff y adapta el código a los tokens, el foco visible y los controles de 44 × 44 px.
+  Antes de actualizar, consulta `pnpm exec shadcn add <componente> --diff`. Nunca uses
+  `--overwrite` sin revisar los cambios locales. Prueba las variantes en `/muestra.html`.
+- Importa cada ícono de Lucide por nombre desde `lucide-react`.
+
+---
+
 ## Resolución de dependencias
 
 Sin contenedor de inyección. El estado compartido (`PgPool`, configuración,

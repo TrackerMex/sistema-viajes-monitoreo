@@ -119,3 +119,13 @@ Formato de cada entrada de `history.md` (una por sesión cerrada):
   - sin carretera, distancia ni ventana de entrega;
   - sin desvío sugerido.
   Todo quedó en `docs/product.md`, `feature_list.json` (5/24), `docs/stack.md` §6 y STATUS. Después, el humano decidió: incidencias con estado (abierta, en seguimiento, resuelta; lo cambia monitoreo) y `cliente_lector` lee y escribe mensajes.
+
+
+## 2026-12-16 · Sistema de diseño (6)
+
+Codex retomó las dos ramas de Claude y la coordinación de los cuatro agentes de Herdr.
+Se registró una sola implementación por rama y se incorporaron las specs vigentes.
+La 6 quedó aprobada con 43 requisitos, 256 pruebas Rust y 192 web en ambas verificaciones.
+Se corrigieron desbordamientos, foco en móvil, contraste y variantes de controles.
+Informes en `progress/impl_sistema-de-diseno.md` y `progress/review_sistema-de-diseno.md`.
+Sigue la 5 en su rama, después Inicio (7) y convivencia (11).

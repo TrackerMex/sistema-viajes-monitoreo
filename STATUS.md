@@ -1,8 +1,8 @@
 # tracker — Status
 
-**Última actualización**: 2026-12-11
-**Features completadas**: 5/24 (`feature_list.json`)
-**Pendientes**: spec de `migracion-inventario-legacy` (feature 3)
+**Última actualización**: 2026-12-16
+**Features completadas**: 6/24 (`feature_list.json`)
+**Pendientes**: cerrar la lectura de viajes (5), después Inicio (7) y convivencia de lectura (11).
 **En producción**: no
 
 ---
@@ -39,10 +39,12 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   aprobado y en `migrating` (aprobación dada en el chat el 2026-12-11).
 - 24 features en `feature_list.json` (23 y 24 nuevas el 2026-12-15); `migracion-preparacion` **done** (2026-12-11),
   `migracion-importador`, `migracion-inventario-legacy` y `migracion-esquema-produccion`
-  **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15). Specs aprobadas y
-  en `spec_ready` (2026-12-15): `migracion-lectura-viajes` (5), `sistema-de-diseno` (6),
-  `migracion-notificaciones` (12) y `migracion-administracion` (14). Siguiente: implementar
-  5 (API) y 6 (web) en paralelo, cada una en su rama y su worktree.
+  **done** (2026-12-14); `migracion-auth-roles` **done** (2026-12-15).
+- Sistema de diseño (6) aprobado el 2026-12-16. Hay 43 requisitos verificados,
+  una muestra en `/muestra.html` durante el desarrollo y capturas en
+  `progress/sistema-de-diseno/`. La siguiente pantalla es Inicio (7).
+- Las 18 features restantes tienen spec aprobada, incluida la 18. La 5 está en
+  implementación en su rama. La 11 necesita su contrato de lectura.
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -105,6 +107,11 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-16** — Relevo de Claude a Codex y cierre de sistema de diseño.
+Se verificaron la navegación por teclado, el menú móvil, el contraste y el
+comportamiento de textos largos. Pasaron dos ejecuciones completas de `./init.sh`
+con 256 pruebas Rust y 192 web. Evidencia en `progress/review_sistema-de-diseno.md`.
 
 **2026-12-15 (noche)** — Prototipo nuevo y shadcn/ui. El humano trajo un prototipo
 mejorado con ChatGPT: reemplaza a los `.dc.html` y capturas del video en `docs/referencia/`

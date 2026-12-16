@@ -1,11 +1,199 @@
 /*
  * Tokens de docs/visual-direction.md §3, dentro del @theme de Tailwind 4. Es el
- * único lugar donde se escriben valores; el reviewer lo excluye al buscar
- * valores sueltos. La feature sistema-de-diseno lo completa (color, Inter,
- * espaciado, radios, movimiento y el reinicio de los valores por defecto).
+ * único lugar donde se escriben valores; la prueba de valores sueltos
+ * (styles/valores-sueltos.test.ts) lo excluye. Un token nuevo se agrega primero
+ * en visual-direction y después aquí: styles/tokens.test.ts compara las dos.
  */
 @theme {
-  /* Título de página: 40px, peso 400 (sin negrita, §9), tracking −0.02em. */
+  /* Sin la paleta de Tailwind: solo existen los colores de visual-direction. */
+  --color-*: initial;
+
+  --color-fondo: #ffffff;
+  --color-tarjeta: #f5f5f7;
+  --color-tarjeta-acento: #f1eefe;
+  --color-control: #f2f2f5;
+  --color-borde: #e4e4e8;
+  --color-borde-control: #878a92;
+  --color-separador: #ececef;
+  --color-texto: #141417;
+  --color-texto-2: #3c3f45;
+  --color-texto-tenue: #686b73;
+  --color-acento: #5b41f2;
+  --color-acento-hover: #4330d0;
+  --color-acento-suave: #eeeafe;
+  --color-acento-borde: #cfc6fb;
+  --color-negro: #141417;
+  --color-blanco: #ffffff;
+  --color-riesgo-bg: #fef0c7;
+  --color-riesgo: #b54708;
+  --color-retraso-bg: #fdecea;
+  --color-retraso: #b42318;
+  --color-ok-bg: #dcfae6;
+  --color-ok: #067647;
+  --color-delta-positiva-bg: #d9f99d;
+  --color-delta-positiva: #365314;
+  --color-neutro-bg: #f2f2f5;
+  --color-neutro: #55585f;
+
+  /*
+   * Tipografía: Inter variable servida desde la salida del build, tres pesos y
+   * una escala fija. Sin las familias, pesos ni tamaños de Tailwind: `font-bold`
+   * o `text-sm` no generan CSS. El tamaño de celular de cada rol está abajo,
+   * en el @media.
+   */
+  --font-*: initial;
+  --font-weight-*: initial;
+  --text-*: initial;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
   --text-titulo-pagina: 2.5rem;
-  --text-titulo-pagina--letter-spacing: -0.02em;
+  --text-titulo-pagina--line-height: 1.1;
+  --text-titulo-pagina--letter-spacing: -0.05em;
+  --text-titulo-pagina--font-weight: 500;
+  --text-kpi: 2.25rem;
+  --text-kpi--line-height: 1.1;
+  --text-kpi--letter-spacing: -0.05em;
+  --text-kpi--font-weight: 500;
+  --text-hora: 1.75rem;
+  --text-hora--line-height: 1.15;
+  --text-hora--letter-spacing: -0.04em;
+  --text-hora--font-weight: 500;
+  --text-titulo-tarjeta: 1.625rem;
+  --text-titulo-tarjeta--line-height: 1.2;
+  --text-titulo-tarjeta--letter-spacing: -0.035em;
+  --text-titulo-tarjeta--font-weight: 500;
+  --text-seccion: 1.0625rem;
+  --text-seccion--line-height: 1.35;
+  --text-seccion--letter-spacing: -0.02em;
+  --text-seccion--font-weight: 600;
+  --text-cuerpo: 1rem;
+  --text-cuerpo--line-height: 1.5;
+  --text-cuerpo--letter-spacing: -0.011em;
+  --text-cuerpo--font-weight: 400;
+  --text-cuerpo-chico: 0.875rem;
+  --text-cuerpo-chico--line-height: 1.45;
+  --text-cuerpo-chico--letter-spacing: -0.006em;
+  --text-cuerpo-chico--font-weight: 400;
+  /* La etiqueta va en MAYÚSCULAS con `uppercase` al usarla; el chip, sin ellas. */
+  --text-etiqueta: 0.75rem;
+  --text-etiqueta--line-height: 1.3;
+  --text-etiqueta--letter-spacing: 0.04em;
+  --text-etiqueta--font-weight: 500;
+
+  /*
+   * Espaciado: las clases 1, 2, 3, 4, 5, 6 y 8 son la escala de 4, 8, 12, 16,
+   * 20, 24 y 32 px. Riel y barra inferior son medidas del marco con nombre
+   * (w-riel, md:pl-riel, h-barra-inferior).
+   */
+  --spacing: 0.25rem;
+  --spacing-riel: 5rem;
+  --spacing-barra-inferior: 4rem;
+  --container-pagina: 110rem;
+
+  /* Radios y sombras: solo los de visual-direction §3. */
+  --radius-*: initial;
+  --radius-tarjeta: 24px;
+  --radius-modal: 24px;
+  --radius-chip: 14px;
+  --radius-campo: 12px;
+  --radius-icono: 12px;
+  --radius-pildora: 999px;
+
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --shadow-flotante: 0 4px 16px rgb(20 20 23 / 0.08), 0 1px 3px rgb(20 20 23 / 0.06);
+  --shadow-modal: 0 24px 60px rgb(20 20 23 / 0.25);
+  --shadow-toast: 0 12px 30px rgb(20 20 23 / 0.25);
+
+  /* Movimiento: 150 ms con ease-out (la curva de Tailwind) por defecto. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Celular (debajo de 768 px): la misma variable con su valor; la clase no cambia. */
+@media (width < 48rem) {
+  :root {
+    --text-titulo-pagina: 1.875rem;
+    --text-kpi: 1.5rem;
+    --text-hora: 1.25rem;
+    --text-titulo-tarjeta: 1.375rem;
+    --text-etiqueta: 0.6875rem;
+  }
+}
+
+/*
+ * Alias de shadcn/ui (visual-direction §3, «Alias de shadcn/ui»): los nombres
+ * semánticos que usan los componentes de lib/ui/shadcn/, sin valor propio.
+ * Con «inline», la clase lleva el token de tracker y no la variable intermedia.
+ * Ojo: `accent` de shadcn es el gris del hover, no el `acento` de tracker.
+ */
+@theme inline {
+  --color-background: var(--color-fondo);
+  --color-foreground: var(--color-texto);
+  --color-card: var(--color-tarjeta);
+  --color-card-foreground: var(--color-texto);
+  --color-popover: var(--color-fondo);
+  --color-popover-foreground: var(--color-texto);
+  --color-primary: var(--color-acento);
+  --color-primary-foreground: var(--color-blanco);
+  --color-secondary: var(--color-control);
+  --color-secondary-foreground: var(--color-texto);
+  --color-muted: var(--color-control);
+  --color-muted-foreground: var(--color-texto-tenue);
+  --color-accent: var(--color-control);
+  --color-accent-foreground: var(--color-texto);
+  --color-destructive: var(--color-retraso);
+  --color-border: var(--color-borde);
+  --color-input: var(--color-borde-control);
+  --color-ring: var(--color-acento);
+}
+
+/* Radio base que algunos componentes de shadcn leen directo. */
+:root {
+  --radius: var(--radius-campo);
+}
+
+/*
+ * Foco visible: contorno sólido de 2 px en acento, separado 2 px del control.
+ * Se usa con `focus-visible:foco`, nunca con `:focus`. Dentro de un menú, que
+ * recorta lo que sale de él, el contorno va hacia dentro (`foco-dentro`).
+ */
+@utility foco {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 2px;
+}
+
+@utility foco-dentro {
+  outline: 2px solid var(--color-acento);
+  outline-offset: -2px;
+}
+
+/* Barra inferior del celular: su alto y el relleno del contenido, con el área segura. */
+@utility barra-segura {
+  height: calc(var(--spacing-barra-inferior) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility relleno-barra-inferior {
+  padding-bottom: calc(var(--spacing-barra-inferior) + env(safe-area-inset-bottom));
+}
+
+/* Al tabular, la barra fija no debe tapar el control ni su contorno. */
+@utility margen-barra-inferior {
+  scroll-margin-bottom: calc(
+    var(--spacing-barra-inferior) + env(safe-area-inset-bottom) + var(--spacing)
+  );
+}
+
+/* Trazo de 1.75 en todos los íconos de Lucide: la propiedad gana al atributo stroke-width. */
+@layer base {
+  .lucide {
+    stroke-width: 1.75;
+  }
 }

@@ -1,24 +1,36 @@
 // La web con Clerk (migracion-auth-roles, R26–R34): el proveedor de Clerk, la
 // caché de TanStack Query y el router, con el estado de la sesión en el
-// contexto del router.
-import { esMX } from "@clerk/localizations";
-import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+// contexto del router. Clerk llega en un chunk aparte con import()
+// (sistema-de-diseno, R30–R32): ver con-clerk.tsx.
+import type { QueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import type { crearRouter } from "../../router";
-import { crearClienteApi } from "./api";
-import type { EstadoDeAuth } from "./estado";
 import { CargandoSesion, FallaDeClerk } from "./pantallas";
 
 type Router = ReturnType<typeof crearRouter>;
+type ModuloClerk = typeof import("./con-clerk");
 
-/** Si Clerk no cargó en este tiempo, se avisa (R33). */
+/** Si Clerk no cargó en este tiempo desde el montaje, chunk incluido, se avisa (R33; R31). */
 export const LIMITE_DE_CARGA_DE_CLERK = 10_000;
 
-/** `--color-acento` de docs/visual-direction.md. */
-export const COLOR_ACENTO = "#5B41F2";
+let promesaDeClerk: Promise<ModuloClerk> | null = null;
+let clerkEnMemoria: ModuloClerk | null = null;
+
+/** Pide el chunk de Clerk una sola vez; si falla, la siguiente llamada lo vuelve a pedir. */
+export function cargarClerk(): Promise<ModuloClerk> {
+  promesaDeClerk ??= import("./con-clerk").then(
+    (modulo) => {
+      clerkEnMemoria = modulo;
+      return modulo;
+    },
+    (motivo: unknown) => {
+      promesaDeClerk = null;
+      throw motivo;
+    },
+  );
+  return promesaDeClerk;
+}
 
 export interface PropsDeAplicacion {
   /** `VITE_CLERK_PUBLISHABLE_KEY`. */
@@ -27,6 +39,8 @@ export interface PropsDeAplicacion {
   queryClient: QueryClient;
   /** Recarga la página («Reintentar» cuando Clerk no carga). */
   recargar?: () => void;
+  /** Cómo llega el chunk de Clerk; las pruebas lo cambian (R30, R31). */
+  cargarClerk?: () => Promise<ModuloClerk>;
 }
 
 export function Aplicacion({
@@ -34,73 +48,39 @@ export function Aplicacion({
   router,
   queryClient,
   recargar = () => window.location.reload(),
+  cargarClerk: cargar = cargarClerk,
 }: PropsDeAplicacion) {
-  // Sin clave, ClerkProvider no puede montarse (R33).
-  if (!clavePublicable) return <FallaDeClerk alReintentar={recargar} />;
+  // El límite de 10 s cuenta desde aquí, con la descarga del chunk (R31).
+  const [limite] = useState(() => Date.now() + LIMITE_DE_CARGA_DE_CLERK);
+  // Ya en memoria (p. ej. precargado), Clerk se monta en el mismo paso.
+  const [modulo, setModulo] = useState(() => (cargar === cargarClerk ? clerkEnMemoria : null));
+  const [falla, setFalla] = useState(false);
+
+  useEffect(() => {
+    if (modulo || !clavePublicable) return;
+    let vigente = true;
+    cargar().then(
+      (llegado) => vigente && setModulo(llegado),
+      () => vigente && setFalla(true),
+    );
+    const temporizador = setTimeout(() => setFalla(true), Math.max(0, limite - Date.now()));
+    return () => {
+      vigente = false;
+      clearTimeout(temporizador);
+    };
+  }, [modulo, clavePublicable, cargar, limite]);
+
+  // Sin clave, ClerkProvider no puede montarse y el chunk no se pide (R33; R30).
+  if (!clavePublicable || falla) return <FallaDeClerk alReintentar={recargar} />;
+  if (!modulo) return <CargandoSesion />;
+  const { ConClerk } = modulo;
   return (
-    <ClerkProvider
-      publishableKey={clavePublicable}
-      localization={esMX}
-      appearance={{ variables: { colorPrimary: COLOR_ACENTO } }}
-      signInUrl="/entrar"
-      afterSignOutUrl="/entrar"
-      routerPush={(destino) => router.navigate({ href: destino })}
-      routerReplace={(destino) => router.navigate({ href: destino, replace: true })}
-    >
-      <QueryClientProvider client={queryClient}>
-        <ConSesion router={router} queryClient={queryClient} recargar={recargar} />
-      </QueryClientProvider>
-    </ClerkProvider>
+    <ConClerk
+      clavePublicable={clavePublicable}
+      router={router}
+      queryClient={queryClient}
+      recargar={recargar}
+      limite={limite}
+    />
   );
-}
-
-interface PropsDeConSesion {
-  router: Router;
-  queryClient: QueryClient;
-  recargar: () => void;
-}
-
-function ConSesion({ router, queryClient, recargar }: PropsDeConSesion) {
-  const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useAuth();
-  const clerk = useClerk();
-  // Un estado por sesión de Clerk: al cerrar o al entrar de nuevo se crea otro.
-  const auth = useMemo<EstadoDeAuth>(() => {
-    let cerrada = false;
-    const cerrar = async (aviso?: "sesion_vencida") => {
-      cerrada = true;
-      queryClient.clear();
-      await signOut();
-      void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
-    };
-    return {
-      get conSesion() {
-        return !cerrada && isSignedIn === true && sessionId !== null;
-      },
-      api: crearClienteApi({
-        obtenerToken: () => getToken(),
-        alPerderLaSesion: () => cerrar("sesion_vencida"),
-      }),
-      cerrarSesion: () => cerrar(),
-      abrirMiCuenta: () => clerk.openUserProfile(),
-      abrirSeguridad: () => clerk.openUserProfile({ __experimental_startPath: "/security" }),
-    };
-  }, [isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);
-  // Al entrar o salir, las rutas vuelven a decidir con la sesión nueva.
-  useEffect(() => {
-    void router.invalidate();
-  }, [router, auth]);
-
-  // Clerk que no termina de cargar (su script no responde): aviso a los 10 s.
-  const [vencido, setVencido] = useState(false);
-  useEffect(() => {
-    if (isLoaded) return;
-    const temporizador = setTimeout(() => setVencido(true), LIMITE_DE_CARGA_DE_CLERK);
-    return () => clearTimeout(temporizador);
-  }, [isLoaded]);
-
-  if (clerk.status === "error" || (!isLoaded && vencido)) {
-    return <FallaDeClerk alReintentar={recargar} />;
-  }
-  if (!isLoaded) return <CargandoSesion />;
-  return <RouterProvider router={router} context={{ queryClient, auth }} />;
 }

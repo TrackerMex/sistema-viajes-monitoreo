@@ -2,6 +2,8 @@ import { SignIn } from "@clerk/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { esRutaPropia } from "../lib/auth/redireccion";
+import { Aviso } from "../lib/ui/Aviso";
+import { PantallaDePaso } from "../lib/ui/PantallaDePaso";
 
 interface BusquedaDeEntrar {
   /** La ruta pedida antes de iniciar sesión (R26). */
@@ -31,12 +33,12 @@ export const Route = createFileRoute("/entrar")({
 function Entrar() {
   const { redirect: pedida, aviso } = Route.useSearch();
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
+    <PantallaDePaso>
       <h1 className="sr-only">Iniciar sesión</h1>
       {aviso === "sesion_vencida" && (
-        <p role="alert">Tu sesión no es válida o ya venció. Vuelve a iniciar sesión.</p>
+        <Aviso tono="error">Tu sesión no es válida o ya venció. Vuelve a iniciar sesión.</Aviso>
       )}
       <SignIn routing="hash" forceRedirectUrl={pedida ?? "/"} />
-    </main>
+    </PantallaDePaso>
   );
 }

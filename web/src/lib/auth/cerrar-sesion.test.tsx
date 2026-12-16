@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 // migracion-auth-roles, R34: el nombre, «Mi cuenta» y «Cerrar sesión» en los
 // layouts; tras cerrar, volver atrás no muestra datos del usuario anterior.
+// sistema-de-diseno, R34: los tres están en el menú de la cuenta («Menú de la
+// cuenta»), que se abre antes de buscarlos; «Mi cuenta» y «Cerrar sesión» son
+// `menuitem`.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { falso } from "./prueba/clerk-falso";
@@ -20,12 +24,17 @@ describe("R34: cerrar sesión y «Mi cuenta»", () => {
       respuestas.set(YO, yo(rol, "Ana Pérez"));
       const { router, queryClient } = montar(ruta);
       await screen.findByRole("heading", { name: titulo });
+      const usuario = userEvent.setup();
+      const abrirMenu = () =>
+        usuario.click(screen.getByRole("button", { name: "Menú de la cuenta" }));
+      await abrirMenu();
       expect(screen.getByText("Ana Pérez")).toBeTruthy();
 
-      fireEvent.click(screen.getByRole("button", { name: "Mi cuenta" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Mi cuenta" }));
       expect(falso.openUserProfile).toHaveBeenCalledTimes(1);
 
-      fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+      await abrirMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Cerrar sesión" }));
       await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
       // La ruta cambia antes de que se pinte /entrar: se espera a que se vea.
       await screen.findByText("Formulario de Clerk");

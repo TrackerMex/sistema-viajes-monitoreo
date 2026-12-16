@@ -1,33 +1,35 @@
-// Marco de los layouts con sesión (migracion-auth-roles, R34): el nombre del
-// usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble factor) y
-// «Cerrar sesión». sistema-de-diseno lo reviste.
+// Marco de los layouts con sesión (migracion-auth-roles, R34; sistema-de-diseno,
+// R33): MarcoApp con los destinos del grupo y el menú de la cuenta, con el
+// nombre del usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble
+// factor) y «Cerrar sesión».
 import type { ReactNode } from "react";
 
+import { DESTINOS_DE_CLIENTE, DESTINOS_DE_MONITOREO } from "../navegacion";
+import { MarcoApp } from "../ui/MarcoApp";
 import type { EstadoDeAuth } from "./estado";
+import type { Grupo } from "./guardas";
 
-const BOTON = "min-h-11 rounded-full border px-4";
+const DESTINOS = { monitoreo: DESTINOS_DE_MONITOREO, cliente: DESTINOS_DE_CLIENTE };
 
 export function MarcoDeUsuario({
+  grupo,
   nombre,
   auth,
   children,
 }: {
+  grupo: Grupo;
   nombre: string;
   auth: EstadoDeAuth;
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-dvh">
-      <header className="flex flex-wrap items-center justify-end gap-2 border-b p-2">
-        <span className="mr-auto px-2">{nombre}</span>
-        <button type="button" className={BOTON} onClick={() => auth.abrirMiCuenta()}>
-          Mi cuenta
-        </button>
-        <button type="button" className={BOTON} onClick={() => void auth.cerrarSesion()}>
-          Cerrar sesión
-        </button>
-      </header>
+    <MarcoApp
+      usuario={{ nombre }}
+      destinos={DESTINOS[grupo]}
+      alAbrirMiCuenta={() => auth.abrirMiCuenta()}
+      alCerrarSesion={() => void auth.cerrarSesion()}
+    >
       {children}
-    </div>
+    </MarcoApp>
   );
 }

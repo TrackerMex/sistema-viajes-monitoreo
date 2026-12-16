@@ -1,0 +1,106 @@
+// Clerk en su chunk (sistema-de-diseno, R30): el único módulo de la app que
+// importa @clerk/react y @clerk/localizations, además de la ruta /entrar.
+// aplicacion.tsx lo carga con import(). La lógica de la sesión es la de
+// migracion-auth-roles (R26–R34).
+import { esMX } from "@clerk/localizations";
+import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+
+import type { crearRouter } from "../../router";
+import { crearClienteApi } from "./api";
+import { aparienciaDeClerk } from "./apariencia";
+import type { EstadoDeAuth } from "./estado";
+import { CargandoSesion, FallaDeClerk } from "./pantallas";
+
+type Router = ReturnType<typeof crearRouter>;
+
+/** Los colores de Clerk salen de tokens.css (sistema-de-diseno, R29). */
+const APARIENCIA = aparienciaDeClerk();
+
+export interface PropsDeConClerk {
+  clavePublicable: string;
+  router: Router;
+  queryClient: QueryClient;
+  recargar: () => void;
+  /** Instante (`Date.now()`) en que se avisa si Clerk no cargó: 10 s desde el montaje (R31). */
+  limite: number;
+}
+
+export function ConClerk({
+  clavePublicable,
+  router,
+  queryClient,
+  recargar,
+  limite,
+}: PropsDeConClerk) {
+  return (
+    <ClerkProvider
+      publishableKey={clavePublicable}
+      localization={esMX}
+      appearance={APARIENCIA}
+      signInUrl="/entrar"
+      afterSignOutUrl="/entrar"
+      routerPush={(destino) => router.navigate({ href: destino })}
+      routerReplace={(destino) => router.navigate({ href: destino, replace: true })}
+    >
+      <QueryClientProvider client={queryClient}>
+        <ConSesion router={router} queryClient={queryClient} recargar={recargar} limite={limite} />
+      </QueryClientProvider>
+    </ClerkProvider>
+  );
+}
+
+interface PropsDeConSesion {
+  router: Router;
+  queryClient: QueryClient;
+  recargar: () => void;
+  limite: number;
+}
+
+function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) {
+  const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useAuth();
+  const clerk = useClerk();
+  // Un estado por sesión de Clerk: al cerrar o al entrar de nuevo se crea otro.
+  const auth = useMemo<EstadoDeAuth>(() => {
+    let cerrada = false;
+    const cerrar = async (aviso?: "sesion_vencida") => {
+      cerrada = true;
+      queryClient.clear();
+      await signOut();
+      void router.navigate({ to: "/entrar", search: aviso ? { aviso } : {}, replace: true });
+    };
+    return {
+      get conSesion() {
+        return !cerrada && isSignedIn === true && sessionId !== null;
+      },
+      api: crearClienteApi({
+        obtenerToken: () => getToken(),
+        alPerderLaSesion: () => cerrar("sesion_vencida"),
+      }),
+      cerrarSesion: () => cerrar(),
+      abrirMiCuenta: () => clerk.openUserProfile(),
+      abrirSeguridad: () => clerk.openUserProfile({ __experimental_startPath: "/security" }),
+    };
+  }, [isSignedIn, sessionId, getToken, signOut, clerk, queryClient, router]);
+  // Al entrar o salir, las rutas vuelven a decidir con la sesión nueva.
+  useEffect(() => {
+    void router.invalidate();
+  }, [router, auth]);
+
+  // Clerk que no termina de cargar (su script no responde): aviso en el límite
+  // que fijó Aplicacion al montarse, con la descarga del chunk incluida.
+  const [vencido, setVencido] = useState(false);
+  useEffect(() => {
+    if (isLoaded) return;
+    const temporizador = setTimeout(() => setVencido(true), Math.max(0, limite - Date.now()));
+    return () => clearTimeout(temporizador);
+  }, [isLoaded, limite]);
+
+  if (clerk.status === "error" || (!isLoaded && vencido)) {
+    return <FallaDeClerk alReintentar={recargar} />;
+  }
+  if (!isLoaded) return <CargandoSesion />;
+  return <RouterProvider router={router} context={{ queryClient, auth }} />;
+}
