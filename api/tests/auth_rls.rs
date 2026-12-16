@@ -403,10 +403,14 @@ fn de_los_clientes(tabla: &str) -> Option<String> {
         }
         "despacho_origen_destino" => {
             return Some(
-                "(t.cliente_id = ANY($1) OR EXISTS (SELECT 1 FROM despachos d \
-                 JOIN unidades u ON u.id = d.unidad_id WHERE d.cliente_id = ANY($1) \
-                 AND d.folio = t.folio AND d.fecha_programada = t.fecha_programada \
-                 AND u.economico = t.unidad))"
+                "(t.cliente_id = ANY($1) OR (t.cliente_id IS NULL AND EXISTS ( \
+                    SELECT 1 FROM despachos d \
+                    JOIN unidades u ON u.id = d.unidad_id AND u.cliente_id = d.cliente_id \
+                    WHERE (t.despacho_id IS NULL OR d.id = t.despacho_id) \
+                      AND d.folio = t.folio AND d.fecha_programada = t.fecha_programada \
+                      AND u.economico = t.unidad \
+                    HAVING count(*) > 0 AND count(*) FILTER (WHERE d.cliente_id = ANY($1)) = count(*) \
+                 )))"
                     .to_owned(),
             );
         }
