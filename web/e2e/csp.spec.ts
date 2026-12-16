@@ -195,7 +195,7 @@ test.describe("R10: CSP de la web servida por el binario", () => {
 
     await page.screenshot({
       path: `${testInfo.outputDir}/csp-inicio-${testInfo.project.name}.png`,
-      fullPage: true,
+      fullPage: false,
     });
   });
 
@@ -239,4 +239,74 @@ test.describe("R10: CSP de la web servida por el binario", () => {
     );
     expect(desborde).toBeLessThanOrEqual(1);
   });
+});
+
+test("R22 R23: la copia larga cabe entre la navegación y el encabezado sin mover el contenido", async ({
+  page,
+}) => {
+  const { errores } = await vigilarConsola(page);
+  await instalarApiSintetica(page);
+  let continuar!: () => void;
+  const pausa = new Promise<void>((resolver) => {
+    continuar = resolver;
+  });
+  await page.route("**/api/v2/fase", async (ruta) => {
+    await pausa;
+    await ruta.fulfill({
+      json: {
+        escritura_nativa: false,
+        solo_lectura: true,
+        ultimo_refresco: "2024-09-25T15:42:00-06:00",
+        atrasado: true,
+      },
+    });
+  });
+  await page.goto("/inicio");
+  const linea = page.locator('[data-slot="estado-datos"]');
+  const titulo = page.getByRole("heading", { level: 1 });
+  await expect(titulo).toBeVisible();
+  await expect(linea).toHaveText("");
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const antes = await titulo.evaluate((el) => el.getBoundingClientRect().top);
+  continuar();
+  await expect(linea.locator("p")).toContainText("del 25 de septiembre a las 15:42");
+  const caja = await linea.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      borde: r.bottom,
+      sobra: el.scrollWidth - el.clientWidth,
+      alto: el.scrollHeight - el.clientHeight,
+    };
+  });
+  const despues = await titulo.evaluate((el) => el.getBoundingClientRect().top);
+  expect(caja.sobra).toBeLessThanOrEqual(1);
+  expect(caja.alto).toBeLessThanOrEqual(1);
+  expect(caja.borde).toBeLessThanOrEqual(despues);
+  expect(Math.abs(despues - antes), "el aviso debe reservar su altura").toBeLessThanOrEqual(1);
+  await afirmarSinViolaciones(page, errores);
+});
+
+test("R23: el reintento recupera el aviso sin copia y mantiene la navegación", async ({ page }) => {
+  await instalarApiSintetica(page);
+  await instalarFase(page, { escritura_nativa: false, ultimo_refresco: null, atrasado: true });
+  await page.route(
+    "**/api/v2/fase",
+    (ruta) =>
+      ruta.fulfill({
+        status: 503,
+        json: { error: { code: "base_no_disponible", message: "No disponible" } },
+      }),
+    { times: 1 },
+  );
+  await page.goto("/inicio");
+  const linea = page.locator('[data-slot="estado-datos"]');
+  const boton = linea.getByRole("button", { name: "Reintentar" });
+  await expect(boton).toBeVisible();
+  const caja = await boton.boundingBox();
+  expect(caja?.height).toBeGreaterThanOrEqual(44);
+  expect(caja?.width).toBeGreaterThanOrEqual(44);
+  await boton.click();
+  await expect(linea.locator("p")).toContainText("Todavía no hay una copia");
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
+  await expect(boton).toHaveCount(0);
 });

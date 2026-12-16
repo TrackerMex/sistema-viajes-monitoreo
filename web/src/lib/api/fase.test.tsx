@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 // migracion-convivencia-lectura, R24: consulta compartida de /api/v2/fase,
-// sondeo cada 60 s, vuelta al foco antes de 30 s, validación de respuesta,
-// invalidación al cambiar ultimo_refresco o escritura_nativa y 503 solo_lectura.
+// sondeo cada 60 s, vuelta al foco (focus aislado y visibilitychange sin
+// duplicados), montaje y remontaje dentro de staleTime, múltiples consumidores,
+// validación de respuesta, invalidación al cambiar ultimo_refresco o
+// escritura_nativa y 503 solo_lectura.
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -22,7 +24,13 @@ async function vaciarPromesas() {
   });
 }
 
-function montarPrueba() {
+function contarLlamadasFase(pedir: ReturnType<typeof vi.fn>): number {
+  return pedir.mock.calls.filter(
+    ([u]) => new URL(u instanceof Request ? u.url : String(u)).pathname === "/api/v2/fase",
+  ).length;
+}
+
+function montarPrueba({ conSegundoConsumidor = false } = {}) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-16T10:45:00-06:00"));
 
@@ -56,7 +64,12 @@ function montarPrueba() {
 
   let peticionesViajes = 0;
 
-  function Vista() {
+  function SegundoConsumidor() {
+    const fase = useFase(api);
+    return <span data-testid="escritura-2">{String(fase.escrituraNativa)}</span>;
+  }
+
+  function Vista({ mostrarSegundo = conSegundoConsumidor }: { mostrarSegundo?: boolean }) {
     const fase = useFase(api);
     useQuery({
       queryKey: ["viajes"],
@@ -73,11 +86,12 @@ function montarPrueba() {
         <span data-testid="escritura">{String(fase.escrituraNativa)}</span>
         <span data-testid="solo-lectura">{String(fase.soloLectura)}</span>
         <span data-testid="refresco">{fase.ultimoRefresco ?? "null"}</span>
+        {mostrarSegundo ? <SegundoConsumidor /> : null}
       </div>
     );
   }
 
-  render(
+  const vista = render(
     <QueryClientProvider client={queryClient}>
       <Vista />
     </QueryClientProvider>,
@@ -86,6 +100,10 @@ function montarPrueba() {
   return {
     api,
     pedir,
+    queryClient,
+    Vista,
+    rerender: vista.rerender,
+    unmount: vista.unmount,
     getPeticionesViajes: () => peticionesViajes,
     setRespuestaFase: (fn: () => Response) => {
       respuestaFase = fn;
@@ -111,7 +129,7 @@ describe("R24: useFase", () => {
   });
 
   it("refresca cada 60 s, invalida las demás consultas cuando cambia ultimo_refresco o escritura_nativa, y no en la primera respuesta", async () => {
-    const { getPeticionesViajes, setRespuestaFase } = montarPrueba();
+    const { getPeticionesViajes, setRespuestaFase } = montarPrueba({ conSegundoConsumidor: true });
 
     await vaciarPromesas();
     expect(screen.getByTestId("estado").textContent).toBe("al_dia");
@@ -156,15 +174,11 @@ describe("R24: useFase", () => {
     expect(getPeticionesViajes()).toBe(3);
   });
 
-  it("al volver el foco a la ventana vuelve a pedir /api/v2/fase incluso antes de 30 s", async () => {
-    const { pedir, setRespuestaFase } = montarPrueba();
+  it("al volver el foco a la ventana (solo evento focus, sin ocultar la pestaña) refresca antes de 30 s y sin duplicados con varios consumidores", async () => {
+    const { pedir, setRespuestaFase } = montarPrueba({ conSegundoConsumidor: true });
     await vaciarPromesas();
-    const llamadasIniciales = pedir.mock.calls.filter(
-      ([u]) => new URL(u instanceof Request ? u.url : String(u)).pathname === "/api/v2/fase",
-    ).length;
-    expect(llamadasIniciales).toBe(1);
+    expect(contarLlamadasFase(pedir)).toBe(1);
 
-    // Solo pasan 5 s (< staleTime de 30 s) y la ventana recupera el foco.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
@@ -176,26 +190,88 @@ describe("R24: useFase", () => {
         atrasado: false,
       } satisfies RespuestaFase),
     );
+
+    // Solo evento focus (sin visibilitychange), con dos consumidores activos.
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    expect(contarLlamadasFase(pedir)).toBe(2);
+    expect(screen.getByTestId("escritura").textContent).toBe("true");
+    expect(screen.getByTestId("escritura-2").textContent).toBe("true");
+  });
+
+  it("al volver desde una pestaña oculta (visibilitychange + focus) hace una sola petición", async () => {
+    const { pedir, setRespuestaFase } = montarPrueba({ conSegundoConsumidor: true });
+    await vaciarPromesas();
+    expect(contarLlamadasFase(pedir)).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    setRespuestaFase(() =>
+      Response.json({
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: "2026-12-16T10:45:00-06:00",
+        atrasado: false,
+      } satisfies RespuestaFase),
+    );
+
     await act(async () => {
       window.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("focus"));
       await vi.advanceTimersByTimeAsync(1);
     });
 
-    const llamadasTrasFoco = pedir.mock.calls.filter(
-      ([u]) => new URL(u instanceof Request ? u.url : String(u)).pathname === "/api/v2/fase",
-    ).length;
-    expect(llamadasTrasFoco).toBe(2);
+    expect(contarLlamadasFase(pedir)).toBe(2);
+    expect(screen.getByTestId("escritura").textContent).toBe("true");
+  });
+
+  it("al remontar el marco dentro de 30 s vuelve a pedir /api/v2/fase, pero montar un segundo consumidor con el marco activo no duplica", async () => {
+    const { pedir, queryClient, Vista, rerender, unmount, setRespuestaFase } = montarPrueba({
+      conSegundoConsumidor: false,
+    });
+    await vaciarPromesas();
+    expect(contarLlamadasFase(pedir)).toBe(1);
+
+    // Pasan 5 s (< staleTime de 30 s) y se monta una pantalla que también usa useFase().
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <Vista mostrarSegundo />
+      </QueryClientProvider>,
+    );
+    await vaciarPromesas();
+    expect(contarLlamadasFase(pedir)).toBe(1);
+
+    // Se desmonta todo (el marco sale) y se vuelve a montar dentro de los 30 s: sí consulta.
+    unmount();
+    setRespuestaFase(() =>
+      Response.json({
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: "2026-12-16T10:45:10-06:00",
+        atrasado: false,
+      } satisfies RespuestaFase),
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Vista mostrarSegundo={false} />
+      </QueryClientProvider>,
+    );
+    await vaciarPromesas();
+    expect(contarLlamadasFase(pedir)).toBe(2);
     expect(screen.getByTestId("escritura").textContent).toBe("true");
   });
 
   it("ante un 503 solo_lectura en otra petición vuelve a pedir /api/v2/fase de inmediato", async () => {
     const { api, pedir, setRespuestaFase, setRespuestaMutacion } = montarPrueba();
     await vaciarPromesas();
-    const llamadasInicialesFase = pedir.mock.calls.filter(
-      ([u]) => new URL(u instanceof Request ? u.url : String(u)).pathname === "/api/v2/fase",
-    ).length;
-    expect(llamadasInicialesFase).toBe(1);
+    expect(contarLlamadasFase(pedir)).toBe(1);
 
     setRespuestaMutacion(() =>
       Response.json(

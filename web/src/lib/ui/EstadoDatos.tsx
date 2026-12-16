@@ -60,16 +60,18 @@ export function EstadoDatos({ estado, ultimoRefresco, ahora, alReintentar }: Pro
 
   const Icono = estado === "al_dia" ? RefreshCw : estado === "error" ? CircleAlert : Hourglass;
 
+  // Reservar tres líneas en celular y dos en tableta. La fecha larga
+  // puede llegar después del encabezado y no debe desplazarlo.
   return (
     <div
       data-slot="estado-datos"
-      className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-chip bg-control px-4 py-2 text-cuerpo text-texto"
+      className="flex min-h-11 max-sm:min-h-22 sm:max-lg:min-h-16 w-full min-w-0 items-center justify-between gap-3 rounded-chip bg-control px-4 text-cuerpo text-texto"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3 py-2">
         {estado !== "cargando" ? (
           <Icono aria-hidden="true" className="size-4 shrink-0 text-texto" />
         ) : null}
-        {texto ? <p className="min-w-0 wrap-break-word">{texto}</p> : null}
+        {texto ? <p className="min-w-0 text-balance wrap-break-word">{texto}</p> : null}
       </div>
       {estado === "error" && alReintentar ? (
         <Boton variante="enlace" onClick={alReintentar}>

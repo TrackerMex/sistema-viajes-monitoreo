@@ -7,7 +7,6 @@ import {
   createElement,
   useContext,
   useEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -74,39 +73,45 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: CLAVE_FASE,
-    queryFn: async () => {
-      const { data } = await api.GET("/api/v2/fase");
-      return validarRespuestaFase(data);
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET("/api/v2/fase", { signal });
+      const actual = validarRespuestaFase(data);
+      // La consulta se ejecuta una vez aunque varias pantallas lean su resultado.
+      // Invalidar desde cada consumidor duplicaría la recarga de los viajes.
+      const anterior = queryClient.getQueryData<RespuestaFase>(CLAVE_FASE);
+      if (
+        !signal.aborted &&
+        anterior &&
+        (anterior.ultimo_refresco !== actual.ultimo_refresco ||
+          anterior.escritura_nativa !== actual.escritura_nativa)
+      ) {
+        void queryClient.invalidateQueries({
+          predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
+        });
+      }
+      return actual;
     },
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
+    // Al montar el primer consumidor, incluso con datos recientes.
+    refetchOnMount: (consulta) => (consulta.getObserversCount() <= 1 ? "always" : false),
     staleTime: 30_000,
     retry: false,
   });
 
-  const previoRef = useRef<{
-    ultimo_refresco: string | null;
-    escritura_nativa: boolean;
-  } | null>(null);
-
   useEffect(() => {
-    if (!query.data || query.isError) return;
-    const actual = {
-      ultimo_refresco: query.data.ultimo_refresco,
-      escritura_nativa: query.data.escritura_nativa,
+    // TanStack Query escucha visibilitychange. focus también se dispara
+    // al volver desde otra ventana sin ocultar la pestaña. Si ya está en
+    // curso, los consumidores comparten esa petición sin reiniciarla.
+    const alVolver = () => {
+      void queryClient.refetchQueries(
+        { queryKey: CLAVE_FASE, type: "active" },
+        { cancelRefetch: false },
+      );
     };
-    const anterior = previoRef.current;
-    previoRef.current = actual;
-    if (
-      anterior !== null &&
-      (anterior.ultimo_refresco !== actual.ultimo_refresco ||
-        anterior.escritura_nativa !== actual.escritura_nativa)
-    ) {
-      void queryClient.invalidateQueries({
-        predicate: (consulta) => consulta.queryKey[0] !== CLAVE_FASE[0],
-      });
-    }
-  }, [query.data, query.isError, queryClient]);
+    window.addEventListener("focus", alVolver);
+    return () => window.removeEventListener("focus", alVolver);
+  }, [queryClient]);
 
   const reintentar = () => {
     void query.refetch();
