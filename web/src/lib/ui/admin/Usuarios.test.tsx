@@ -4,7 +4,7 @@
 // rol, asignación de clientes, baja y reactivación, con diálogos de
 // confirmación que nombran a la persona y devuelven el foco.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../../auth/api";
@@ -571,7 +571,11 @@ describe("R20-R23: carga, vacío, error, solo lectura y conflicto", () => {
   });
 
   it("un guardado rechazado conserva el diálogo y la captura, con el aviso junto al formulario", async () => {
-    const ops = montar(operaciones({ alCrear: vi.fn(async () => false) }), {
+    let resolver!: (confirmada: boolean) => void;
+    const promesa = new Promise<boolean>((resolve) => {
+      resolver = resolve;
+    });
+    const ops = montar(operaciones({ alCrear: vi.fn(() => promesa) }), {
       aviso: <p role="alert">Esta ficha cambió. Vuelve a cargarla antes de guardar.</p>,
     });
     const dialogo = await abrirDialogo(screen.getByRole("button", { name: "Agregar usuario" }));
@@ -585,13 +589,53 @@ describe("R20-R23: carga, vacío, error, solo lectura y conflicto", () => {
       target: { value: "monitorista" },
     });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(ops.alCrear).toHaveBeenCalled());
+    await waitFor(() => expect(ops.alCrear).toHaveBeenCalledTimes(1));
+    // Se espera a que la petición termine de verdad antes de comprobar: si
+    // el alta cerrara el diálogo al fallar, el cierre ya habría ocurrido.
+    resolver(false);
+    await act(async () => {
+      await promesa;
+    });
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(within(dialogo).getByLabelText(/Nombre/)).toBeTruthy();
     expect((within(dialogo).getByLabelText(/Nombre/) as HTMLInputElement).value).toBe(
       "Ana Usuario",
     );
     expect(within(dialogo).getByRole("alert").textContent).toContain("Esta ficha cambió");
+  });
+
+  it("R24: el error de «Clientes asignados» se anuncia en el grupo (alta)", async () => {
+    montar(operaciones());
+    const dialogo = await abrirDialogo(screen.getByRole("button", { name: "Agregar usuario" }));
+    fireEvent.change(within(dialogo).getByLabelText(/Rol/), {
+      target: { value: "cliente_editor" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    const grupo = within(dialogo).getByRole("group", { name: "Clientes asignados" });
+    const descrito = grupo.getAttribute("aria-describedby");
+    expect(descrito).toBeTruthy();
+    const error = document.getElementById(descrito ?? "");
+    expect(error?.textContent).toContain("Selecciona al menos un cliente activo");
+    expect(error?.querySelector("svg")).toBeTruthy();
+  });
+
+  it("R24: el error de «Clientes asignados» se anuncia en el grupo (asignar clientes)", async () => {
+    montar(operaciones());
+    const dialogo = await abrirDialogo(
+      within(filaDe("María Fernanda Hernández Villalobos")).getByRole("button", {
+        name: "Asignar clientes",
+      }),
+    );
+    alternarCasilla(dialogo, /Alimentos del Bajío/);
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    const grupo = within(dialogo).getByRole("group", { name: "Clientes asignados" });
+    const descrito = grupo.getAttribute("aria-describedby");
+    expect(descrito).toBeTruthy();
+    const error = document.getElementById(descrito ?? "");
+    expect(error?.textContent).toContain(
+      "Una cuenta activa de cliente necesita al menos un cliente activo",
+    );
+    expect(error?.querySelector("svg")).toBeTruthy();
   });
 
   it("con datos ya cargados, un error al recargar conserva tabla y diálogo y muestra el error aparte", async () => {
