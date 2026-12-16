@@ -153,9 +153,9 @@ tags: [harness, spec]
 
 ## R21 — RLS de seguimiento y origen-destino por el despacho visible
 
-- [ ] (1) Escribir test que falla para R21
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R21
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R22 — Paridad con las fotografías de los 7 endpoints PHP
 
@@ -171,9 +171,9 @@ tags: [harness, spec]
 
 ## R24 — Migración `0005`: índice en toda clave foránea, sin el índice repetido
 
-- [ ] (1) Escribir test que falla para R24
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R24
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R25 — p95 por debajo de la línea base del PHP con el volumen sintético
 
