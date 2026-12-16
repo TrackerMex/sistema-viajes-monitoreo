@@ -161,7 +161,7 @@ const ORIGEN_DESTINO_POR_UNIDAD_AJENA: &str = "\
     VALUES (92, 'MIX-1', 'TN-101', '2026-12-11', 'Origen por unidad ajena');";
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r21_e1_e2_origen_destino_ambiguo_o_por_unidad_ajena_solo_lo_ve_monitoreo(pool: PgPool) {
+async fn r21_e1_e2_origen_ambiguo_exige_todos_los_clientes_y_excluye_unidad_ajena(pool: PgPool) {
     escenario(&pool).await;
     sql(&pool, ORIGEN_DESTINO_CON_DOS_DUENOS).await;
     sql(&pool, ORIGEN_DESTINO_POR_UNIDAD_AJENA).await;
@@ -247,8 +247,8 @@ async fn r17_e2_seguimiento_no_entrega_el_id_de_un_despacho_invisible_o_de_otro_
     assert_eq!(ids_de(&norte, "seguimientos"), [1, 3]);
     let tres = fila(&norte, 3);
     assert_eq!(tres["cliente_id"], 1);
-    assert_eq!(tres["despacho_id"], Value::Null);
-    assert_eq!(tres["tramo_numero"], Value::Null);
+    assert_eq!(tres.get("despacho_id"), Some(&Value::Null));
+    assert_eq!(tres.get("tramo_numero"), Some(&Value::Null));
     assert_eq!(fila(&norte, 1)["despacho_id"], 3);
     let por_id = api
         .ok("/api/v2/seguimiento?despachos=12", LECTOR_NORTE)
@@ -261,8 +261,8 @@ async fn r17_e2_seguimiento_no_entrega_el_id_de_un_despacho_invisible_o_de_otro_
     for ruta in ["/api/v2/seguimiento", "/api/v2/seguimiento?clientes=1"] {
         let dos = api.ok(ruta, LECTOR_DOS_CLIENTES).await;
         let tres = fila(&dos, 3);
-        assert_eq!(tres["despacho_id"], Value::Null, "{ruta}");
-        assert_eq!(tres["tramo_numero"], Value::Null, "{ruta}");
+        assert_eq!(tres.get("despacho_id"), Some(&Value::Null), "{ruta}");
+        assert_eq!(tres.get("tramo_numero"), Some(&Value::Null), "{ruta}");
     }
     let por_id = api
         .ok("/api/v2/seguimiento?despachos=12", LECTOR_DOS_CLIENTES)
