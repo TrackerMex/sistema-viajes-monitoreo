@@ -41,6 +41,29 @@ pub enum AppError {
     Conflicto,
     CuerpoGrande,
     TipoNoAdmitido,
+    /// Administración: el id es válido, pero no hay cliente ni usuario.
+    FichaNoEncontrada,
+    /// Administración: falta `If-Match` al editar una ficha.
+    VersionRequerida,
+    /// Administración: la versión de `If-Match` ya no es la de la ficha.
+    FichaActualizada,
+    /// Administración (R5, R6): otro cliente ya tiene ese nombre.
+    ClienteYaExiste,
+    /// Administración (R7): el correo ya está en una ficha, activa o no.
+    CorreoYaRegistrado,
+    /// Administración (R10, R11): se añade un cliente inactivo.
+    ClienteInactivo,
+    /// Administración (R11, R12): un rol cliente activo se quedaría sin
+    /// ningún cliente activo.
+    SinClienteActivo,
+    /// Administración (R9): acceso de un `admin` o de la cuenta propia.
+    ReservadoAlOperador,
+    /// Administración (R14): quitaría al último `admin` con acceso.
+    UltimoAdmin,
+    /// Administración (R9): el rol solo se edita en una cuenta activa.
+    CuentaInactiva,
+    /// Administración: la misma `Idempotency-Key` llegó con otros datos.
+    EnvioConOtrosDatos,
     /// Un parámetro de la URL no cumple su regla (migracion-lectura-viajes,
     /// R2). El mensaje nombra el parámetro y la regla, nunca el valor.
     Invalido {
@@ -71,8 +94,18 @@ impl AppError {
             Self::SinAcceso | Self::DobleFactorRequerido | Self::SinPermiso => {
                 StatusCode::FORBIDDEN
             }
-            Self::NoEncontrado => StatusCode::NOT_FOUND,
-            Self::Conflicto => StatusCode::CONFLICT,
+            Self::NoEncontrado | Self::FichaNoEncontrada => StatusCode::NOT_FOUND,
+            Self::Conflicto
+            | Self::ClienteYaExiste
+            | Self::CorreoYaRegistrado
+            | Self::ClienteInactivo
+            | Self::SinClienteActivo
+            | Self::ReservadoAlOperador
+            | Self::UltimoAdmin
+            | Self::CuentaInactiva
+            | Self::EnvioConOtrosDatos => StatusCode::CONFLICT,
+            Self::VersionRequerida => StatusCode::PRECONDITION_REQUIRED,
+            Self::FichaActualizada => StatusCode::PRECONDITION_FAILED,
             Self::CuerpoGrande => StatusCode::PAYLOAD_TOO_LARGE,
             Self::TipoNoAdmitido => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::MetodoNoPermitido => StatusCode::METHOD_NOT_ALLOWED,
@@ -90,8 +123,16 @@ impl AppError {
             Self::DobleFactorRequerido => "doble_factor_requerido",
             Self::SinPermiso => "sin_permiso",
             Self::SoloLectura | Self::SoloLecturaNotificaciones => "solo_lectura",
-            Self::NoEncontrado => "no_encontrado",
-            Self::Conflicto => "conflicto",
+            Self::NoEncontrado | Self::FichaNoEncontrada => "no_encontrado",
+            Self::Conflicto | Self::CuentaInactiva | Self::EnvioConOtrosDatos => "conflicto",
+            Self::VersionRequerida => "version_requerida",
+            Self::FichaActualizada => "ficha_actualizada",
+            Self::ClienteYaExiste => "cliente_ya_existe",
+            Self::CorreoYaRegistrado => "correo_ya_registrado",
+            Self::ClienteInactivo => "cliente_inactivo",
+            Self::SinClienteActivo => "sin_cliente_activo",
+            Self::ReservadoAlOperador => "reservado_al_operador",
+            Self::UltimoAdmin => "ultimo_admin",
             Self::CuerpoGrande => "cuerpo_demasiado_grande",
             Self::TipoNoAdmitido => "tipo_no_admitido",
             Self::MetodoNoPermitido => "metodo_no_permitido",
@@ -122,6 +163,19 @@ impl AppError {
             }
             Self::NoEncontrado => "No encontramos ese viaje.",
             Self::Conflicto => "El viaje cambió. Revisa los datos antes de guardar.",
+            Self::FichaNoEncontrada => "No encontramos esa ficha.",
+            Self::VersionRequerida => "Falta la versión de la ficha. Vuelve a cargarla.",
+            Self::FichaActualizada => "Esta ficha cambió. Vuelve a cargarla antes de guardar.",
+            Self::ClienteYaExiste => "Ya hay un cliente con ese nombre.",
+            Self::CorreoYaRegistrado => "Ese correo ya está registrado en otra cuenta.",
+            Self::ClienteInactivo => "Ese cliente está inactivo. Reactívalo antes de asignarlo.",
+            Self::SinClienteActivo => "Asigna al menos un cliente activo a esta cuenta.",
+            Self::ReservadoAlOperador => {
+                "El acceso de un administrador y el de tu propia cuenta los cambia el operador."
+            }
+            Self::UltimoAdmin => "Es el último administrador con acceso. No se puede quitar.",
+            Self::CuentaInactiva => "La cuenta está inactiva. Reactívala antes de cambiar su rol.",
+            Self::EnvioConOtrosDatos => "Ese envío ya se usó con otros datos. Vuelve a capturarlo.",
             Self::CuerpoGrande => "La petición supera los 64 KiB.",
             Self::TipoNoAdmitido => "Envía el contenido como JSON.",
             Self::MetodoNoPermitido => "El método solicitado no está permitido.",

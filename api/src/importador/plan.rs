@@ -179,7 +179,9 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
         if let Some(tabla_origen) = tabla_origen {
             // R5: columnas del origen que no existen en PostgreSQL.
             for columna in &tabla_origen.columnas {
-                if !tabla_pg.columnas.iter().any(|c| c.nombre == columna.nombre) {
+                if catalogo::es_nativa(nombre, &columna.nombre)
+                    || !tabla_pg.columnas.iter().any(|c| c.nombre == columna.nombre)
+                {
                     aviso(
                         TipoAviso::ColumnaDesconocida,
                         nombre,
@@ -193,6 +195,9 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
 
         let mut columnas = Vec::new();
         for columna in &tabla_pg.columnas {
+            if catalogo::es_nativa(nombre, &columna.nombre) {
+                continue;
+            }
             let en_origen = tabla_origen.is_some_and(|t| t.tiene(&columna.nombre));
             if !en_origen {
                 // R6: con la tabla ausente basta el aviso de la tabla: queda

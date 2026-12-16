@@ -22,15 +22,6 @@ implementer: en curso: codex (API) y antigravity (web)
 reviewer: pendiente
 ```
 
-## Plantilla (sesión sin iniciar)
-
-```
-feature: —
-inicio: —
-agentes lanzados: —
-estado: sin sesión activa
-```
-
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_

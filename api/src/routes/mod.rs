@@ -1,7 +1,9 @@
 //! INFRASTRUCTURE: rutas HTTP con Axum. Un módulo por recurso; los handlers
 //! no escriben SQL: llaman a `casos`.
 
+pub mod administracion;
 pub mod auth;
+pub mod bitacora;
 pub mod cabeceras;
 pub mod despachos;
 mod envio;
@@ -48,6 +50,7 @@ pub fn router(state: AppState) -> Router {
     // Rutas de lectura (migracion-lectura-viajes): solo GET (405 a lo demás)
     // y toda respuesta con `Cache-Control: no-store` (R1).
     let lectura = Router::new()
+        .route("/api/v2/bitacora", get(bitacora::listar))
         .route("/api/v2/incidencias", get(incidencias::listar))
         .route("/api/v2/viajes", get(viajes::listar))
         .route("/api/v2/viajes/{id}", get(viajes::obtener))
@@ -69,5 +72,6 @@ pub fn router(state: AppState) -> Router {
         .merge(solicitudes::rutas())
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
+        .merge(administracion::rutas())
         .with_state(state)
 }

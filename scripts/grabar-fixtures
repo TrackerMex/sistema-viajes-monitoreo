@@ -28,6 +28,9 @@
 #     {"caso":"admin-gps","usuario":"admin","tablas":["viaje_tramos"],
 #      "cuerpo":{"tramo_id":12,"gps_estado":[{"key":"camara","ok":true}]}}]}
 # usuario puede ser null. consulta, cuerpo, normalizar y orden_libre son opcionales.
+# En las escrituras de src/admin/ se puede pedir la tabla usuarios, que se guarda
+# sin password_hash, y "clave_temporal": true envía una clave al azar que la
+# fotografía muestra como <clave>. casos.json nunca lleva la clave.
 # La foto incluye antes y despues por tabla en orden de clave primaria. efectos
 # enumera las tablas modificadas. Si falta alguna en tablas, la grabación falla.
 # El reloj fijo es el de MariaDB. Cuando el Planificador usa su reloj PHP

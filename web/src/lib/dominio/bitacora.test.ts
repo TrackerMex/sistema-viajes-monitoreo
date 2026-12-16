@@ -1,0 +1,223 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+
+import { cambiosDeEvento, etiquetaDeAccion, resumenDeCambios, textoDeNota } from "./bitacora";
+
+describe("R8: formato legible de eventos de bitácora", () => {
+  it("R8: convierte acciones conocidas de operación y administración a etiquetas en español", () => {
+    expect(etiquetaDeAccion("nota_agregada")).toBe("Nota agregada");
+    expect(etiquetaDeAccion("seguimiento")).toBe("Seguimiento");
+    expect(etiquetaDeAccion("gps")).toBe("GPS actualizado");
+    expect(etiquetaDeAccion("estado_viaje")).toBe("Estado del viaje");
+    expect(etiquetaDeAccion("estado_tramo")).toBe("Estado del tramo");
+    expect(etiquetaDeAccion("uso_ruta")).toBe("Uso de ruta");
+    expect(etiquetaDeAccion("reapertura")).toBe("Reapertura de viaje");
+    expect(etiquetaDeAccion("registrar_incidencia")).toBe("Incidencia registrada");
+    expect(etiquetaDeAccion("estado_incidencia")).toBe("Estado de incidencia");
+    expect(etiquetaDeAccion("anular_incidencia")).toBe("Incidencia anulada");
+    expect(etiquetaDeAccion("enviar_papelera")).toBe("Enviado a papelera");
+    expect(etiquetaDeAccion("restaurar")).toBe("Restaurado de papelera");
+    expect(etiquetaDeAccion("solicitud_creada")).toBe("Solicitud creada");
+    expect(etiquetaDeAccion("solicitud_aplicada")).toBe("Solicitud aplicada");
+    expect(etiquetaDeAccion("solicitud_rechazada")).toBe("Solicitud rechazada");
+    expect(etiquetaDeAccion("programacion_corregida")).toBe("Programación corregida");
+    expect(etiquetaDeAccion("folio_corregido")).toBe("Folio corregido");
+
+    expect(etiquetaDeAccion("cliente_creado")).toBe("Cliente creado");
+    expect(etiquetaDeAccion("cliente_renombrado")).toBe("Cliente renombrado");
+    expect(etiquetaDeAccion("cliente_desactivado")).toBe("Cliente desactivado");
+    expect(etiquetaDeAccion("cliente_reactivado")).toBe("Cliente reactivado");
+    expect(etiquetaDeAccion("usuario_creado")).toBe("Usuario creado");
+    expect(etiquetaDeAccion("usuario_renombrado")).toBe("Usuario renombrado");
+    expect(etiquetaDeAccion("rol_cambiado")).toBe("Rol cambiado");
+    expect(etiquetaDeAccion("clientes_asignados")).toBe("Clientes asignados");
+    expect(etiquetaDeAccion("usuario_desactivado")).toBe("Usuario desactivado");
+    expect(etiquetaDeAccion("usuario_reactivado")).toBe("Usuario reactivado");
+    expect(etiquetaDeAccion("usuario_vinculado")).toBe("Usuario vinculado");
+    expect(etiquetaDeAccion("correo_cambiado")).toBe("Correo cambiado");
+  });
+
+  it("R8: muestra una acción desconocida de forma legible sin lanzar errores", () => {
+    expect(etiquetaDeAccion("seguimiento_guardado")).toBe("Seguimiento guardado");
+    expect(etiquetaDeAccion("evento_futuro_raro")).toBe("Evento futuro raro");
+    expect(etiquetaDeAccion("")).toBe("Evento");
+  });
+
+  it("R8: convierte antes, después y motivo en líneas legibles en español", () => {
+    const lineas = cambiosDeEvento({
+      accion: "seguimiento",
+      antes: { descarga_real: null },
+      despues: { descarga_real: "2026-12-16T12:30:00-06:00" },
+      motivo: null,
+    });
+    expect(lineas).toEqual(["Descarga real: — → 16/12/2026 12:30"]);
+
+    const resumen = resumenDeCambios({
+      accion: "reapertura",
+      antes: { estado: "completado" },
+      despues: { estado: "en_curso" },
+      motivo: "Faltó registrar vacío",
+    });
+    expect(resumen.cambios).toEqual(["Estado: Completado → En curso"]);
+    expect(resumen.motivo).toBe("Faltó registrar vacío");
+  });
+
+  it("R8: extrae el texto de nota_agregada y maneja valores no-objeto", () => {
+    const eventoNota = {
+      accion: "nota_agregada",
+      antes: null,
+      despues: { texto: "Se avisó al cliente." },
+      motivo: null,
+    };
+    expect(textoDeNota(eventoNota)).toBe("Se avisó al cliente.");
+    expect(cambiosDeEvento(eventoNota)).toEqual([]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "gps",
+        antes: null,
+        despues: "En ruta",
+        motivo: null,
+      }),
+    ).toEqual(["Después: En ruta"]);
+  });
+
+  it("B2/R8: la solicitud creada abre «cambios» por campo y no muestra ids internos ni JSON", () => {
+    // Forma real de 0011_solicitudes.sql: despues {estado, cambios:{...programados}, despachos:[ids], tramo_id}.
+    const lineas = cambiosDeEvento({
+      accion: "solicitud_creada",
+      antes: null,
+      despues: {
+        estado: "pendiente",
+        cambios: {
+          cita_carga: "2026-12-11T09:10:00-06:00",
+          origen: "Patio León",
+          destino: "Patio Querétaro",
+        },
+        despachos: [12, 98],
+        tramo_id: 12,
+      },
+      motivo: null,
+    });
+    expect(lineas).toEqual(
+      expect.arrayContaining([
+        "Estado: — → Pendiente",
+        "Cita de carga: — → 11/12/2026 09:10",
+        "Origen: — → Patio León",
+        "Destino: — → Patio Querétaro",
+      ]),
+    );
+    for (const linea of lineas) {
+      expect(linea).not.toMatch(/[{}[\]"']/);
+      expect(linea).not.toMatch(/Despachos|Tramo id/);
+    }
+  });
+
+  it("B2/R8: la reapertura cuenta los tramos y no muestra el id devuelto", () => {
+    // Forma real de monitoreo.rs: despues {id, estado_previo, tramos:[ids]}.
+    expect(
+      cambiosDeEvento({
+        accion: "reapertura",
+        antes: null,
+        despues: { id: 101, estado_previo: "completado", tramos: [30, 31] },
+        motivo: null,
+      }),
+    ).toEqual(["Estado previo: — → Completado", "Tramos: — → 2"]);
+  });
+
+  it("B2/R8: el estado del viaje no muestra la línea «Id» interna", () => {
+    // Forma real: antes {estado}, despues {id, estado}.
+    expect(
+      cambiosDeEvento({
+        accion: "estado_viaje",
+        antes: { estado: "planificado" },
+        despues: { id: 101, estado: "en_curso" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: Programado → En curso"]);
+  });
+
+  it("B2/R8: una lista de ids se muestra como cantidad y una de textos con comas", () => {
+    // Forma real de la 14 (0012): antes/despues {clientes:[ids]}.
+    expect(
+      cambiosDeEvento({
+        accion: "clientes_asignados",
+        antes: { clientes: [1] },
+        despues: { clientes: [1, 2] },
+        motivo: null,
+      }),
+    ).toEqual(["Clientes: 1 → 2"]);
+    // Forma real de la 15 (catálogos): despues {campos_cambiados:[nombres]}.
+    expect(
+      cambiosDeEvento({
+        accion: "unidad_cambiada",
+        antes: null,
+        despues: { campos_cambiados: ["telefonos", "correos"] },
+        motivo: null,
+      }),
+    ).toEqual(["Campos cambiados: — → Teléfonos, Correos"]);
+  });
+
+  it("N2-web2/R8: una lista de ids del mismo tamaño con distintos ids dice «(con cambios)»", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "clientes_asignados",
+        antes: { clientes: [1] },
+        despues: { clientes: [2] },
+        motivo: null,
+      }),
+    ).toEqual(["Clientes: 1 → 1 (con cambios)"]);
+  });
+
+  it("N2-web2/R8: un código de estado se lee con su etiqueta, no con el código interno", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "estado_viaje",
+        antes: { estado: "completado" },
+        despues: { estado: "en_curso" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: Completado → En curso"]);
+  });
+
+  it("N2-web2/R8: dos objetos anidados con el mismo campo muestran las dos líneas", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "programacion_corregida",
+        antes: {
+          cita_carga: "2026-12-11T09:00:00-06:00",
+          cambios: { cita_carga: "2026-12-11T10:00:00-06:00" },
+        },
+        despues: {
+          cita_carga: "2026-12-11T11:00:00-06:00",
+          cambios: { cita_carga: "2026-12-11T12:00:00-06:00" },
+        },
+        motivo: null,
+      }),
+    ).toEqual([
+      "Cita de carga: 11/12/2026 09:00 → 11/12/2026 11:00",
+      "Cita de carga: 11/12/2026 10:00 → 11/12/2026 12:00",
+    ]);
+  });
+
+  it("B2/R8: una forma desconocida no muestra JSON y un evento de solo ids no deja líneas", () => {
+    const lineas = cambiosDeEvento({
+      accion: "evento_futuro",
+      antes: null,
+      despues: { raro: { anidado: { profundo: "x" } }, lista_mixta: [1, "dos", true] },
+      motivo: null,
+    });
+    for (const linea of lineas) expect(linea).not.toMatch(/[{}[\]"']/);
+    expect(lineas).toEqual(
+      expect.arrayContaining(["Profundo: — → x", "Lista mixta: — → 1, dos, Sí"]),
+    );
+    expect(
+      cambiosDeEvento({
+        accion: "estado_viaje",
+        antes: null,
+        despues: { id: 5, tramo_id: 9 },
+        motivo: null,
+      }),
+    ).toEqual([]);
+  });
+});

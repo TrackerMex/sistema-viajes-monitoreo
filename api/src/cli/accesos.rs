@@ -1,18 +1,22 @@
-//! `tracker-api accesos …` (specs/migracion-auth-roles, R9 y R10): los
-//! argumentos, que se validan antes de leer el entorno y de conectarse, y el
+//! `tracker-api accesos …` (specs/migracion-auth-roles, R9 y R10, y el estado
+//! de los admin de specs/migracion-administracion, R9 y R12): los argumentos, que se validan antes de leer el entorno y de conectarse, y el
 //! texto de la salida. La salida lleva nombre y correo porque es para que una
 //! persona decida; nunca el hash de la contraseña.
 
 use sqlx::PgPool;
 
 use crate::casos::accesos::asignar_rol::{Asignacion, ErrorAsignar, asignar_rol};
+use crate::casos::accesos::cambiar_estado::{CambioDeEstado, ErrorEstado, cambiar_estado};
 use crate::casos::accesos::listar_accesos::listar_accesos;
 use crate::db::accesos::{EstadoDeAcceso, FilaAcceso};
 use crate::domain::roles::Rol;
 
 pub const USO: &str = "tracker-api accesos lista [--pendientes]
        tracker-api accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]
-       (rol: admin, monitorista, cliente_editor o cliente_lector)";
+       (rol: admin, monitorista, cliente_editor o cliente_lector)
+       tracker-api accesos desactivar <usuario_id> --por <nombre> [--nota <texto>]
+       tracker-api accesos reactivar <usuario_id> --por <nombre> [--nota <texto>]
+       (solo cuentas admin; las demás, desde Administración)";
 
 /// Largo máximo de `--por` y de `--nota`, en caracteres (R10).
 const MAXIMO_POR: usize = 100;
@@ -23,12 +27,13 @@ const MAXIMO_NOTA: usize = 500;
 pub enum Orden {
     Lista { solo_pendientes: bool },
     Asignar(Asignacion),
+    Estado(CambioDeEstado),
 }
 
 /// Lee los argumentos que siguen a `accesos`. No lee el entorno.
 pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
     let Some((subcomando, resto)) = argumentos.split_first() else {
-        return Err("falta el subcomando (lista o asignar)".to_owned());
+        return Err("falta el subcomando (lista, asignar, desactivar o reactivar)".to_owned());
     };
     match subcomando.as_str() {
         "lista" => match resto {
@@ -41,6 +46,8 @@ pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
             _ => Err("lista solo acepta --pendientes, una vez".to_owned()),
         },
         "asignar" => leer_asignacion(resto).map(Orden::Asignar),
+        "desactivar" => leer_estado(resto, false).map(Orden::Estado),
+        "reactivar" => leer_estado(resto, true).map(Orden::Estado),
         otro => Err(format!("subcomando desconocido: {otro}")),
     }
 }
@@ -51,14 +58,44 @@ fn leer_asignacion(argumentos: &[String]) -> Result<Asignacion, String> {
     let [usuario, rol, opciones @ ..] = argumentos else {
         return Err("faltan el usuario y el rol".to_owned());
     };
-    let usuario_id = usuario
-        .parse::<i64>()
-        .ok()
-        .filter(|id| *id > 0)
-        .ok_or_else(|| format!("«{}» no es un id de usuario", una_linea(usuario)))?;
+    let usuario_id = leer_usuario(usuario)?;
     let rol: Rol = rol
         .parse()
         .map_err(|_| format!("«{}» no es un rol", una_linea(rol)))?;
+    let (por, nota) = leer_por_y_nota(opciones)?;
+    Ok(Asignacion {
+        usuario_id,
+        rol,
+        por,
+        nota,
+    })
+}
+
+/// `<usuario_id> --por <nombre> [--nota <texto>]`.
+fn leer_estado(argumentos: &[String], activo: bool) -> Result<CambioDeEstado, String> {
+    let [usuario, opciones @ ..] = argumentos else {
+        return Err("falta el usuario".to_owned());
+    };
+    let usuario_id = leer_usuario(usuario)?;
+    let (por, nota) = leer_por_y_nota(opciones)?;
+    Ok(CambioDeEstado {
+        usuario_id,
+        activo,
+        por,
+        nota,
+    })
+}
+
+fn leer_usuario(texto: &str) -> Result<i64, String> {
+    texto
+        .parse::<i64>()
+        .ok()
+        .filter(|id| *id > 0)
+        .ok_or_else(|| format!("«{}» no es un id de usuario", una_linea(texto)))
+}
+
+/// `--por <nombre> [--nota <texto>]`, quién decide y por qué.
+fn leer_por_y_nota(opciones: &[String]) -> Result<(String, Option<String>), String> {
     let mut por = None;
     let mut nota = None;
     let mut resto = opciones.iter();
@@ -89,12 +126,7 @@ fn leer_asignacion(argumentos: &[String]) -> Result<Asignacion, String> {
     {
         return Err(format!("--nota pasa de {MAXIMO_NOTA} caracteres"));
     }
-    Ok(Asignacion {
-        usuario_id,
-        rol,
-        por,
-        nota,
-    })
+    Ok((por, nota))
 }
 
 /// Resultado de una orden: código de salida y texto para la salida estándar
@@ -137,15 +169,65 @@ pub async fn correr(orden: Orden, pool: &PgPool) -> Resultado {
                         "el usuario {id} no tiene clientes activos: no puede tener el rol {}",
                         asignacion.rol
                     ),
+                    ErrorAsignar::UltimoAdmin => ultimo_admin(id),
                     ErrorAsignar::Base(_) => String::new(),
                 };
-                Resultado {
-                    codigo: 2,
-                    salida: String::new(),
-                    error: format!("{motivo}. No se cambió nada."),
-                }
+                sin_cambios(&motivo)
             }
         },
+        Orden::Estado(cambio) => estado(&cambio, pool).await,
+    }
+}
+
+async fn estado(cambio: &CambioDeEstado, pool: &PgPool) -> Resultado {
+    let id = cambio.usuario_id;
+    match cambiar_estado(&pool.connect_options(), cambio).await {
+        Ok(hecho) => {
+            let mut salida = format!(
+                "usuario {id} ({})\nantes: {}\ndespués: {}\n",
+                una_linea(&hecho.nombre),
+                describir(&hecho.antes),
+                describir(&hecho.despues)
+            );
+            if hecho.antes.activo == hecho.despues.activo {
+                salida.push_str("sin cambios: ya estaba así\n");
+            }
+            if hecho.vinculado {
+                salida.push_str(&format!(
+                    "en Clerk: tracker-api clerk reconciliar --usuario {id} --control <id> \
+                     --por <nombre>\n"
+                ));
+            }
+            Resultado {
+                codigo: 0,
+                salida,
+                error: String::new(),
+            }
+        }
+        Err(ErrorEstado::Base(error)) => error_de_base(&error),
+        Err(ErrorEstado::Fase(salida)) => Resultado {
+            codigo: salida.codigo(),
+            salida: String::new(),
+            error: salida.to_string(),
+        },
+        Err(ErrorEstado::NoExiste) => sin_cambios(&format!("el usuario {id} no existe")),
+        Err(ErrorEstado::NoEsAdmin) => sin_cambios(&format!(
+            "el usuario {id} no es admin: su estado se cambia desde Administración"
+        )),
+        Err(ErrorEstado::UltimoAdmin) => sin_cambios(&ultimo_admin(id)),
+    }
+}
+
+fn ultimo_admin(id: i64) -> String {
+    format!("el usuario {id} es el único admin con acceso: habilita otro antes")
+}
+
+/// Los datos no permiten el cambio (código 2).
+fn sin_cambios(motivo: &str) -> Resultado {
+    Resultado {
+        codigo: 2,
+        salida: String::new(),
+        error: format!("{motivo}. No se cambió nada."),
     }
 }
 

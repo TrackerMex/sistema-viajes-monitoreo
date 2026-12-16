@@ -1,0 +1,112 @@
+{
+  "endpoint": "POST bitacora:src/admin/clientes.php",
+  "caso": "admin-alta-slug-repetido",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/admin/clientes.php",
+    "consulta": {},
+    "cuerpo": {
+      "nombre": "Transportes / del Norte"
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Cliente guardado",
+      "data": {
+        "clienteId": 4
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["clientes"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/admin/clientes.php": "2ff9aa728844eb3902da5f672f46bcccdf388a94073b3e2c417d8a0a0bcf325f",
+      "bitacora/src/admin/admin_common.php": "2d71daa86fbe921f8fc4c59adacc5295204dbbd141f8c7bb3faf463a1c0b34cf"
+    }
+  },
+  "antes": {
+    "clientes": [
+      {
+        "id": 1,
+        "nombre": "Transportes del Norte",
+        "slug": "transportes-del-norte",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      },
+      {
+        "id": 2,
+        "nombre": "Logística Bajío",
+        "slug": "logistica-bajio",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      },
+      {
+        "id": 3,
+        "nombre": "Transportes Sierra Gorda",
+        "slug": "transportes-sierra-gorda",
+        "activo": 0,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      }
+    ]
+  },
+  "despues": {
+    "clientes": [
+      {
+        "id": 1,
+        "nombre": "Transportes del Norte",
+        "slug": "transportes-del-norte",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      },
+      {
+        "id": 2,
+        "nombre": "Logística Bajío",
+        "slug": "logistica-bajio",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      },
+      {
+        "id": 3,
+        "nombre": "Transportes Sierra Gorda",
+        "slug": "transportes-sierra-gorda",
+        "activo": 0,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      },
+      {
+        "id": 4,
+        "nombre": "Transportes / del Norte",
+        "slug": "transportes-del-norte-2",
+        "activo": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00",
+        "permite_viajes_simultaneos": 0
+      }
+    ]
+  }
+}
