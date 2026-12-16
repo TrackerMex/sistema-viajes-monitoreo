@@ -189,8 +189,8 @@ tags: [harness, spec]
   (comparativa y filas clave según su `tipo`), el aviso «La decisión quedará
   guardada en la bitácora.» y las acciones «Descartar» (destructivo), «Ver
   viaje» (borde) y «Aprobar» (negro), más «Editar» (enlace) que abre los campos
-  editables del `tipo` (con `Casilla` de 19 donde aplique). `Esc` cierra y
-  devuelve el foco; aprobar o descartar muestra el `Toast` (de 19)
+  editables del `tipo` (con `Casilla` de 13 donde aplique). `Esc` cierra y
+  devuelve el foco; aprobar o descartar muestra el `Toast` (de 13)
   «Propuesta aprobada · registrada en la bitácora.» (o «descartada»).
 - **R22**: **(pregunta 8)** WHEN un `admin` abre Administración THE SYSTEM SHALL
   mostrar la sección «Reglas» (ruta `_monitoreo/admin/reglas.tsx`, sobre el

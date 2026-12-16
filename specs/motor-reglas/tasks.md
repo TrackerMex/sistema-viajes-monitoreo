@@ -13,9 +13,9 @@ tags: [harness, spec]
 >
 > - Las respuestas del humano a las preguntas de [[requirements]], ya reflejadas
 >   en la spec aprobada (en especial la 1: conjunto inicial y umbrales).
-> - `migracion-lectura-viajes`, `migracion-escritura-monitoreo` (casos a
->   reusar), `sistema-de-diseno`, pantallas 7–10, `migracion-notificaciones` y
->   `enlace-publico-seguimiento` (19: `Toast`, `Interruptor`, `Casilla`)
+> - `migracion-lectura-viajes`, `migracion-escritura-monitoreo` (`Toast` y
+>   `Casilla` a reusar; casos a reusar), `sistema-de-diseno`, pantallas 7–10,
+>   `migracion-notificaciones` y `enlace-publico-seguimiento` (19: `Interruptor`)
 >   implementadas; `mensajes-viaje` (23) implementada antes de probar
 >   `avisar_cliente` (pregunta 3).
 > - Migración `NNNN` aplicada en dev (`compose.dev.yml down -v` y levantar si

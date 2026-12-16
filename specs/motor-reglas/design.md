@@ -98,8 +98,9 @@ evento con actor y regla. Si el caso reusado rechaza (409/400), la acción sigue
 
 ### Diálogo, panel y admin (web)
 
-- **Reuso (pantallas-componentes):** `Dialogo` de 7; `Toast`, `Interruptor` y
-  `Casilla` de 19 — la parte web de esta feature se implementa **después de 19**.
+- **Reuso (pantallas-componentes):** `Dialogo` de 7; `Toast` y `Casilla` de 13;
+  `Interruptor` de 19 — la parte web de esta feature se implementa **después de 19**
+  (dueña del `Interruptor` del admin).
   `Tabla` de 8, `Esqueleto`/`Vacio` de 7, `ChipEstado`/`Boton`/`Campo`/`Aviso`/
   `Tarjeta` de 6, cliente tipado y `useEventos` propio en `web/src/lib/tiempo-real/`
   (carpeta ya prevista en architecture).

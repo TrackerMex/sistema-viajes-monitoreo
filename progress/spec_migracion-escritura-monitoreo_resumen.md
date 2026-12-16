@@ -39,3 +39,31 @@ El tuteo de los mensajes es un supuesto de producto §7 (R31, R35, R37 y R39). L
 
 - Formato aplicado y comprobación de formato en verde. Se verificó la correspondencia de R1 a R44 entre los tres documentos y los 132 pasos de TDD.
 - `bash scripts/validate-feature-gates migracion-escritura-monitoreo spec_ready` terminó con código 1. El script comprueba primero que el frontmatter diga `status: approved` y se detiene ahí. No llega a comprobar la casilla mientras el documento está en borrador. Los cuatro archivos conservan `status: draft` y «Aprobado por humano» sigue sin marcar. La feature queda `pending` para el leader.
+
+## Revisión 1 (leader, aplicada por OpenCode)
+
+Puntos 2 y 3 de `progress/revision-cruzada-specs.md` (decisión del leader).
+No se tocó nada más: el resto de la 13 y sus 9 preguntas quedan como están.
+
+- **`bitacora_eventos`: columnas unificadas con pantalla-bitacora (24).**
+  R6 decía «usuario de sesión, fecha y hora del servidor, acción, entidad,
+  identificador»; ahora dice «instante del servidor, actor_id y actor_nombre
+  de la sesión, acción, entidad, entidad_id» (más lo que ya tenía: cliente,
+  viaje, tramo, antes, después, motivo y regla proponente). Design §5 lista las
+  mismas columnas en el mismo orden que 24 Términos/R4 (`instante`,
+  `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`, más cliente,
+  viaje, folio, tramo, antes, después, motivo y regla proponente).
+- **13 crea `Toast` y `Casilla`.** Design §8 «Componentes» lo dice explícito
+  (`Toast` de `toast` de Base UI y `Casilla` de `checkbox`, en
+  `web/src/lib/ui/`; los reusan 18, 19 y 23 según
+  `progress/pantallas-componentes.md`) y tasks R38 lo ata a la implementación.
+  `Interruptor` (`switch`) sigue siendo de 19.
+- **Spec 18 corregida en el mismo pase:** `Toast` y `Casilla` ahora dicen
+  «de 13» (requirements R21, design «Reuso», tasks «Antes de R1»); el
+  `Interruptor` del admin sigue diciendo «de 19», y la parte web de 18 sigue
+  yendo después de 19 (dueña del `Interruptor`).
+- **Lo de la 23:** nada que corregir. `mensajes-viaje` no nombra columnas de
+  `bitacora_eventos` (usa nombres de acciones: `mensaje_enviado`,
+  `aviso_operador_whatsapp`, y `regla_proponente` en `viaje_mensajes`), no usa
+  `Casilla`, y su `Toast` ya decía «reusado de `migracion-escritura-monitoreo`»
+  (requirements y design). Queda anotado aquí a pedido del leader.

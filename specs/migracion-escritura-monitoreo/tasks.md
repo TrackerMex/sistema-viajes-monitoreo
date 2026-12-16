@@ -238,7 +238,7 @@ tags: [harness, spec]
 ## R38 — Confirmación
 
 - [ ] (1) Escribir test que falla para R38 al distinguir éxito, fallo de refresco y fallo de guardado sin duplicar acciones.
-- [ ] (2) Implementación mínima para anunciar la confirmación e invalidar consultas afectadas.
+- [ ] (2) Implementación mínima para anunciar la confirmación e invalidar consultas afectadas, creando `Toast` (`toast` de Base UI) y `Casilla` (`checkbox`) en `web/src/lib/ui/` (dueña 13; los reusan 18, 19 y 23).
 - [ ] (3) Refactor con tests verdes.
 
 ## R39 — Sin permiso
