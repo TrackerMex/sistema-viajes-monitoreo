@@ -14,7 +14,7 @@ usarEntornoDePrueba();
 describe("R26: sin sesión de Clerk", () => {
   it("R26: cualquier ruta salvo /entrar lleva a /entrar?redirect=<ruta pedida>", async () => {
     falso.poner({ isSignedIn: false, sessionId: null });
-    for (const ruta of ["/inicio", "/mis-viajes?folio=7", "/", "/no-existe", "/sin-acceso"]) {
+    for (const ruta of ["/inicio", "/mis-viajes?viaje=7", "/", "/no-existe", "/sin-acceso"]) {
       const { router } = montar(ruta);
       await screen.findByText("Formulario de Clerk");
       expect(router.state.location.pathname).toBe("/entrar");

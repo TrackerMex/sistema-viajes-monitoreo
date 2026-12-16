@@ -118,6 +118,44 @@ describe("R8: ResumenMisViajes", () => {
     expect(screen.getByText(/Regreso a origen · programada 15:00/)).toBeTruthy();
   });
 
+  it("R8: con regreso requerido y hora nula la línea dice Pendiente", () => {
+    render(
+      <ResumenMisViajes
+        viaje={crearViaje({
+          tramos: [
+            crearTramo({
+              requiere_regreso_origen: true,
+              regreso_origen_programado: null,
+              regreso_origen_real: null,
+            }),
+          ],
+        })}
+        ahora={AHORA}
+      />,
+    );
+
+    expect(screen.getByText(/Regreso a origen · Pendiente/)).toBeTruthy();
+  });
+
+  it("R8: sin regreso requerido el hito no aparece aunque traiga fecha heredada", () => {
+    render(
+      <ResumenMisViajes
+        viaje={crearViaje({
+          tramos: [
+            crearTramo({
+              requiere_regreso_origen: false,
+              regreso_origen_programado: "2026-12-16T15:00:00-06:00",
+              regreso_origen_real: "2026-12-16T15:20:00-06:00",
+            }),
+          ],
+        })}
+        ahora={AHORA}
+      />,
+    );
+
+    expect(screen.queryByText(/Regreso a origen/)).toBeNull();
+  });
+
   it("R8: las acciones pasan al slot de la tarjeta y sin acciones no hay botones", () => {
     render(
       <ResumenMisViajes
