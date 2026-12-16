@@ -51,7 +51,9 @@ de esta feature deja las 4 `activa` con estos umbrales.
   decisión registra su evento (con regla) en la misma transacción.
 - **DB (`api/src/db/reglas.rs`, `api/src/db/alertas.rs`):** consultas con
   parámetros, sin SQL armado. La visibilidad y el retraso se reutilizan de
-  `db/viajes.rs` (lectura) en vez de reescribirse.
+  `db/viajes.rs` (lectura) en vez de reescribirse. El módulo de base de alertas
+  se cita siempre como `crate::db::alertas`, para no confundirlo con el emisor
+  de Sentry, `crate::alertas` (enmienda técnica del leader, 2026-12-16).
 - **Rutas (`api/src/routes/reglas.rs`, `alertas.rs`, `acciones.rs`, `eventos.rs`):**
   DTOs serde + `validator` + `utoipa`; extractor `UsuarioMonitoreo` en todas
   (401/403/2FA como lectura R1) y `UsuarioAdmin` en `PUT /api/v2/reglas/{clave}`;
@@ -63,8 +65,10 @@ de esta feature deja las 4 `activa` con estos umbrales.
 - **Filtro `en_riesgo` en `GET /api/v2/viajes`:** parámetro aditivo
   (`true`/`false`, formato de lectura R2): filtra viajes no `cancelado` con
   (o sin) alertas `activa`. Lo implementa esta feature sobre la consulta del
-  listado; coordina R2/R7 y pruebas de `migracion-lectura-viajes` (aún
-  `in_progress`), su `docs/api-v2.md` y la regeneración (`pnpm generar:api`).
+  listado; `migracion-lectura-viajes` (5) ya está cerrada (`done`), así que esta
+  feature agrega el parámetro con sus pruebas, sin cambiar el resto de su
+  contrato, y actualiza su `docs/api-v2.md` y la regeneración
+  (`pnpm generar:api`) (enmienda técnica del leader, 2026-12-16).
 
 ### Job, idempotencia y reloj
 
@@ -80,7 +84,10 @@ de esta feature deja las 4 `activa` con estos umbrales.
   crea las funciones `SECURITY DEFINER` del motor (crear/resolver alerta y
   acción y registrar su evento) propiedad de un rol sin login y ajeno a las
   tablas, `search_path` fijo y sin `EXECUTE` público, con `EXECUTE` solo para
-  `tracker_servicio`. Sin sesión, el mismo DML directo da `42501` (también
+  `tracker_servicio`. El registro del evento sin usuario usa el escritor que
+  crea `mensajes-viaje` (23) —`actor_id` nulo y `regla_proponente` con valor,
+  solo para `tracker_servicio`—; esta feature lo reutiliza y no crea otro
+  escritor para ese evento (enmienda técnica del leader, 2026-12-16). Sin sesión, el mismo DML directo da `42501` (también
   sobre las tablas importadas). `tracker_app` no escribe alertas ni acciones
   por DML directo fuera de los casos de sesión.
 - **Dedupe (R5, R15):** clave de alcance estable `alcance` (`viaje:<id>`,
@@ -98,7 +105,9 @@ de esta feature deja las 4 `activa` con estos umbrales.
   DML directo sin sesión (`42501`).
 - **Reloj (R6):** `AppState.reloj` (trait de `clerk::verificador`, como en
   lectura): `RelojDelSistema` en `main.rs`, fijo en pruebas (fecha ancla
-  2026-12-11 12:00 `-06:00` donde aplique).
+  2026-12-11 12:00 `-06:00` donde aplique). En las pruebas se usa el `RelojFijo`
+  ya existente (`api/tests/comun/clerk.rs`, con `reloj_en_fecha_ancla`), sin
+  crear otro (enmienda técnica del leader, 2026-12-16).
 - **Auto-resolución (R7):** cada pasada reevalúa las alertas `activa`; la que ya
   no cumple pasa a `resuelta` (`resuelta_por: auto`) con evento de la regla.
 - **Tolerancia (R4):** error de base → `tracing::warn!` y siguiente minuto; el
@@ -111,17 +120,25 @@ motor solo arma sus parámetros y añade la regla:
 
 | `tipo` | Ejecuta (reusado) | Parámetros editables (R13) |
 |---|---|---|
-| `abrir_incidencia` | `migracion-escritura-monitoreo`: alta `abierta` en el tramo (su R18) | `severidad` (`alta`/`media`/`baja`), `notas` |
-| `reasignar_monitorista` | `migracion-escritura-monitoreo`: cambiar `operador_monitoreo` (su R10, GEO-01…GEO-06) | `a` (GEO destino válido y distinto), `tramo_ids` (tramos elegibles de la propuesta, activos del GEO `de`) |
+| `abrir_incidencia` | `db::incidencias::alta` de `migracion-escritura-monitoreo` (recibe la transacción; no su caso `guardar`, que abre la suya): alta `abierta` en el tramo (su R18) (enmienda técnica del leader, 2026-12-16) | `severidad` (`alta`/`media`/`baja`), `notas` |
+| `reasignar_monitorista` | `casos::monitoreo::aplicar` de `migracion-escritura-monitoreo` (recibe la transacción de sesión): cambiar `operador_monitoreo` (su R10, GEO-01…GEO-06) (enmienda técnica del leader, 2026-12-16) | `a` (GEO destino válido y distinto), `tramo_ids` (tramos elegibles de la propuesta, activos del GEO `de`) |
 | `avisar_cliente` | `mensajes-viaje` (23 R9 `publicar_aviso_regla`): publicar aviso en la conversación del viaje | `mensaje` (1–2000, solo datos de ese viaje), `incluir_detalle` (bool) |
 | `tarea` | nada en la base (constancia humana); aprobar la marca aceptada | `texto` (1–500) — reservado a reglas futuras |
 
 Todo en una transacción: escritura + acción `aprobada` + alerta resuelta +
 evento con actor y regla (el `avisar_cliente` de `citas_empalmadas` se parte en
-una acción por viaje, cada una solo con sus datos). Aprobar acepta
+una acción por viaje, cada una solo con sus datos). El evento de la aprobación
+lleva a la persona que aprueba y la regla: como el escritor de la 23 solo admite
+`actor_id` nulo para `tracker_servicio`, esta feature lo amplía si hace falta
+para aceptar actor y regla dentro de la transacción de sesión (enmienda técnica
+del leader, 2026-12-16). Aprobar acepta
 `Idempotency-Key` UUID y reutiliza los recibos de la 13 (dueña): repetir el
 mismo UUID devuelve el resultado sin duplicar. Antes de ejecutar se revalidan
-condición, estado, papelera y versión; propuesta caducada → 409 sin efectos. Si
+condición, estado, papelera y versión; propuesta caducada → 409 sin efectos. El
+409 `conflicto` de aprobar, editar y descartar usa el mensaje sin «viaje» de la
+15 (su R9) —«Alguien cambió estos datos mientras los editabas. Vuelve a
+cargarlos y revisa tus cambios.»—, no el genérico de `AppError::Conflicto`
+(enmienda técnica del leader, 2026-12-16). Si
 el caso reusado rechaza (409/400), la acción sigue
 `pendiente` y el error vuelve tal cual. Editar y descartar exigen `If-Match`
 con la `version` de la acción (sube en 1 con cada edición); desactualizada →
@@ -131,9 +148,12 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
 ### Diálogo, panel y admin (web)
 
 - **Reuso (pantallas-componentes):** `Dialogo` de 7; `Toast` y `Casilla` de 13;
-  `Interruptor` de 19 — la parte web de esta feature se implementa **después de 19**
-  (dueña del `Interruptor` del admin).
-  `Tabla` de 8, `Esqueleto`/`Vacio` de 7, `ChipEstado`/`Boton`/`Campo`/`Aviso`/
+  `Interruptor` de 19 — la parte web de esta feature se implementa **después de la
+  12, la 14, la 19 y la 23** (la 19 es dueña del `Interruptor` del admin; la 12,
+  de la campana, y la 14, del layout y guardas del admin) (enmienda técnica del
+  leader, 2026-12-16).
+  Las primitivas de `shadcn/table` que usa la `Tabla` de 8 (enmienda técnica del
+  leader, 2026-12-16), `Esqueleto`/`Vacio` de 7, `ChipEstado`/`Boton`/`Campo`/`Aviso`/
   `Tarjeta` de 6, cliente tipado y `useEventos` propio en `web/src/lib/tiempo-real/`
   (carpeta ya prevista en architecture).
 - **Panel (R20):** `PanelReglas` en `lib/ui/` (tarjeta `acento`, sin degradado ni
@@ -147,7 +167,9 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
   según `tipo` (sin rutas, km ni ventanas: product §9), aviso informativo «La
   decisión quedará guardada en la bitácora.», acciones «Descartar»
   (destructivo), «Ver viaje» (borde, enlace al detalle) y «Aprobar» (negro);
-  «Editar» (enlace) alterna los campos del `tipo` (`Campo` numérico/texto y
+  «Editar» (enlace) alterna los campos del `tipo` (`Campo` de texto —con
+  `inputMode="numeric"` donde el parámetro es un número, y validación de rango;
+  `Campo` no cambia— y
   `Casilla` «incluir el detalle» para `avisar_cliente`) con errores junto al
   campo. `Esc` cierra y devuelve el foco; X con nombre accesible. Decisión →
   `Toast` negro con el nombre de la acción y «registrada en la bitácora».
@@ -156,15 +178,23 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
   del viaje en v1, mapa con 20, «Descartar» destructivo); resuelta: «… ·
   registrada en la bitácora».
 - **Admin (R22):** `_monitoreo/admin/reglas.tsx` sobre el layout y las guardas
-  de 14 (dependencia): `Tabla` con regla, condición (texto fijo), umbral (`Campo` numérico +
-  unidad), `activa` (`Interruptor`); «Guardar» por fila (PUT), error junto al
+  de 14 (dependencia): tabla con las primitivas de `shadcn/table` de regla,
+  condición (texto fijo), umbral (`Campo` de texto con `inputMode="numeric"` +
+  unidad, con validación de rango por fila; `Campo` no cambia),
+  `activa` (`Interruptor`); «Guardar» por fila (PUT), error junto al
   campo, `Toast` «Regla guardada.». Sin venue para crear tipos (fuera de alcance).
+  (enmiendas técnicas del leader, 2026-12-16).
 - **En riesgo en pantallas (R16):** `estados.ts` (7) gana entrada opcional
   `alertasActivas` (0 por omisión; no rompe a 7–9): con > 0 y sin retraso →
   «En riesgo» (`riesgo`/`TriangleAlert`). Las pantallas 7–9 piden
   `alertas/resumen` para sus viajes visibles y lo pasan al mapper; el SSE lo
   mantiene fresco. El KPI «En riesgo» de Inicio navega a
-  `/despacho?en_riesgo=true` (filtro nuevo, arriba).
+  `/despacho?en_riesgo=true` (filtro nuevo, arriba) y se agrega al arreglo
+  `indicadores` de `FilaKpis` (componente de la 7), no en otro lugar (enmienda
+  técnica del leader, 2026-12-16). Su número es el `total` de
+  `GET /api/v2/viajes?en_riesgo=true&limite=1` con la fecha de Inicio: el mismo
+  filtro que abre, así que el número y la lista nunca difieren. No se amplía
+  `KpisDeHoy` (enmienda técnica del leader, 2026-12-16).
 
 ### SSE (R17–R19)
 
@@ -179,7 +209,12 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
   PostgreSQL; cada réplica escucha y emite a sus suscriptores por su
   `broadcast::channel` en `AppState` (distribuye entre réplicas). Capacidad de
   emisión acotada; receptor lento pierde eventos viejos y recarga (documentado,
-  no es error).
+  no es error). El canal vive en `AppState`; en las pruebas el estado se
+  construye con ese canal vacío, sin envíos (enmienda técnica del leader,
+  2026-12-16). El flujo SSE se apoya en `tokio-stream` con su feature `sync` y
+  en la feature `sync` de `tokio`, en la versión ya resuelta en `api/Cargo.lock`
+  (`tokio-stream 0.1.19` pasa a dependencia directa; registrado en
+  `docs/stack.md` §5) (enmienda técnica del leader, 2026-12-16).
 - **Cliente:** `useEventos(mapaTipo→queryKeys)` con `fetch` y streaming
   (`ReadableStream`, no `EventSource`: no admite cabeceras) y
   `Authorization: Bearer` del `obtenerToken`; reconexión con retroceso, recarga
@@ -212,11 +247,17 @@ aprobar se valida que cada uno siga activo y con el GEO `de`.
   silencio: sin posiciones en vivo el dato es ruidoso; por eso `gps_silencio`
   se difiere a 20 aunque el campo exista. El proveedor GPS es un **dato
   pendiente antes del despliegue** (N39/N42): no bloquea esta spec.
-- Eventos del motor: actor de sistema + regla obligatoria (extiende la lista de
-  la 13, dueña de `bitacora_eventos`).
+- Eventos del motor: el escritor con regla lo crea `mensajes-viaje` (23) —
+  `actor_id` nulo y `regla_proponente` con valor, solo para `tracker_servicio` —
+  y esta feature lo reutiliza para los eventos sin usuario (job, R5/R7). Para
+  los eventos de una persona (aprobar, editar, descartar), que llevan actor y
+  regla, esta feature lo amplía si el escritor no lo permite (enmienda técnica
+  del leader, 2026-12-16).
 - Dependencia: `mensajes-viaje` (23) expone `publicar_aviso_regla` (su R9);
-  18 lo reusa sin duplicarlo. Orden de `progress/orden-api.md`:
-  … → 19 → 23 → 18, así 23 va antes de probar `avisar_cliente`.
+  18 lo reusa sin duplicarlo. Orden: la 18 va **después de la 12, la 14, la 19 y
+  la 23** (enmienda técnica del leader, 2026-12-16); en `progress/orden-api.md`
+  la secuencia de API es … → 14 → 12 → 19 → 23 → 18, así 23 va antes de probar
+  `avisar_cliente`.
 
 ### Variables de entorno nuevas
 
@@ -254,9 +295,16 @@ Ninguna.
 - **application:** `api/src/casos/reglas/{evaluar_reglas,listar_acciones,listar_alertas,resumen_alertas,aprobar_accion,editar_accion,descartar_accion,actualizar_regla}.rs` (+ `mod.rs`).
 - **db:** `api/src/db/{reglas,alertas}.rs`, `api/src/db/mod.rs`, `api/src/db/viajes.rs` (filtro `en_riesgo` aditivo + reuso de visibilidad).
 - **routes:** `api/src/routes/{reglas,alertas,acciones,eventos}.rs`, `api/src/routes/mod.rs` (rutas + canal SSE en `AppState`), `api/src/error.rs` (nada nuevo: códigos reusados), `api/src/routes/viajes.rs` (parámetro `en_riesgo`, anotación utoipa).
-- **resto API:** `api/src/main.rs` (job 60 s + canal), `api/tests/{reglas_evaluacion,reglas_acciones,reglas_aislamiento,reglas_sse}.rs`, `api/tests/comun/reloj.rs` (reloj fijo, si no existe).
-- **migraciones:** migración de esta feature (`motor_reglas`: tablas, funciones
-  acotadas `SECURITY DEFINER` para `tracker_servicio` y RLS de R26) + `README.md`
+- **resto API:** `api/src/main.rs` (job 60 s + canal en `AppState`; en las
+  pruebas ese canal se construye vacío), `api/Cargo.toml` (dependencia directa
+  `tokio-stream` con feature `sync` y feature `sync` de `tokio`; enmienda
+  técnica del leader, 2026-12-16),
+  `api/tests/{reglas_evaluacion,reglas_acciones,reglas_aislamiento,reglas_sse}.rs`,
+  `api/tests/comun/clerk.rs` (se reusa su `RelojFijo` existente; no se crea
+  `reloj.rs`) (enmienda técnica del leader, 2026-12-16).
+- **migraciones:** migración prevista `0019_motor_reglas` de esta feature
+  (tablas, funciones acotadas `SECURITY DEFINER` para `tracker_servicio` y RLS
+  de R26) + `README.md`
   (dueñas 13 de `bitacora_eventos` y 11 de capacidad, `GET /api/v2/fase`,
   `tracker_servicio` y `SoloLectura`; dependencias).
 - **web:** `web/src/lib/tiempo-real/{useEventos.ts,useEventos.test.ts}` (nuevo),
@@ -266,7 +314,8 @@ Ninguna.
   14, dependencia), `web/src/lib/dominio/estados.ts`
   (parámetro opcional `alertasActivas`), pantallas 7–9 (chip En riesgo + resumen),
   `web/src/lib/api/fase.ts` de la 11 (`useFase()`, reusado sin pedir la fase por
-  cuenta propia),
+  cuenta propia), `web/src/lib/ui/FilaKpis.tsx` (KPI «En riesgo» en su arreglo
+  `indicadores`) (enmienda técnica del leader, 2026-12-16),
   `web/src/lib/notificaciones/CampanaNotificaciones.tsx` (SSE para
   planificaciones, sin sondeo),
   `web/e2e/motor-reglas.spec.ts` (1440/390 sobre config de 7).
@@ -284,7 +333,10 @@ Ninguna.
   importador es convivencia; desacoplar evita que un fallo de reglas bloquee
   altas o importaciones.
 - **Una acción por tipo de escritura duplicada:** 13 y 23 ya validan y registran;
-  duplicarlas partiría la regla de oro y la bitácora en dos. Se reusan sus casos.
+  duplicarlas partiría la regla de oro y la bitácora en dos. Se reusa la capa que
+  recibe la transacción de la 13 (`db::incidencias::alta`,
+  `casos::monitoreo::aplicar`) y el caso de la 23, no los casos que abren la
+  suya (enmienda técnica del leader, 2026-12-16).
 - **Resolver `avisar_cliente` por correo/WhatsApp Business/SMS directo:**
   product §9 lo deja fuera; sale por la conversación de 23 (y al operador por
   wa.me manual de 23). El borrador no promete ETAs ni distancias.

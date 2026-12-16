@@ -87,6 +87,9 @@ const SELECCION: &str = "SELECT coalesce(u.id, v.usuario_id) AS usuario_id, \
        FROM usuarios u \
        FULL JOIN vinculos_clerk v ON v.usuario_id = u.id";
 
+/// También las filas sin usuario: son vínculos de uno que el PHP borró.
+const HEREDADA: &str = "u.origen IS DISTINCT FROM 'nativo'";
+
 /// Toma el bloqueo de las corridas de `tracker-api clerk` en esta conexión,
 /// hasta que se cierre. `false` si otra corrida lo tiene.
 pub async fn tomar_bloqueo(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
@@ -102,11 +105,14 @@ pub async fn hay_vinculos(conn: &mut PgConnection) -> Result<bool, sqlx::Error> 
         .await
 }
 
-/// Los activos y los vinculados, por id.
+/// Los activos y los vinculados, por id. Una ficha nativa no entra: no tiene
+/// hash que copiar y su vínculo es del canal de operador (administración, R8).
 pub async fn para_sincronizar(
     conn: &mut PgConnection,
 ) -> Result<Vec<UsuarioParaClerk>, sqlx::Error> {
-    let consulta = format!("{SELECCION} WHERE u.activo OR v.usuario_id IS NOT NULL ORDER BY 1");
+    let consulta = format!(
+        "{SELECCION} WHERE (u.activo OR v.usuario_id IS NOT NULL) AND {HEREDADA} ORDER BY 1"
+    );
     let filas: Vec<Fila> = sqlx::query_as(sqlx::AssertSqlSafe(consulta))
         .fetch_all(conn)
         .await?;
@@ -114,12 +120,12 @@ pub async fn para_sincronizar(
 }
 
 /// El usuario `id`, con su vínculo si lo tiene. `None` si no existe ni
-/// tiene vínculo.
+/// tiene vínculo, o si es una ficha nativa.
 pub async fn uno(
     conn: &mut PgConnection,
     id: i64,
 ) -> Result<Option<UsuarioParaClerk>, sqlx::Error> {
-    let consulta = format!("{SELECCION} WHERE coalesce(u.id, v.usuario_id) = $1");
+    let consulta = format!("{SELECCION} WHERE coalesce(u.id, v.usuario_id) = $1 AND {HEREDADA}");
     let fila: Option<Fila> = sqlx::query_as(sqlx::AssertSqlSafe(consulta))
         .bind(id)
         .fetch_optional(conn)

@@ -99,7 +99,9 @@ tags: [harness, spec]
   igual por clave de alcance estable (`regla_id` y `alcance`: `viaje:<id>`,
   `tramo:<id>` o `geo:<geo>`, también para tramos nulos) THE SYSTEM SHALL crear la alerta
   `activa` y, si la regla lo pide, su acción `pendiente`, más un evento en
-  `bitacora_eventos` con la regla (sin usuario). El mismo disparo persistente no
+  `bitacora_eventos` con la regla (sin usuario), escrito con el escritor de la 23 —
+  `actor_id` nulo, `regla_proponente` con valor, solo `tracker_servicio` — que esta
+  feature reutiliza (enmienda técnica del leader, 2026-12-16). El mismo disparo persistente no
   crea una segunda alerta ni una segunda acción, aunque el job corra dos veces o
   en dos réplicas.
 - **R6**: IF el valor medido no cumple la condición de su regla THEN THE SYSTEM
@@ -109,7 +111,8 @@ tags: [harness, spec]
   límite, con el reloj fijo.
 - **R7**: WHEN una evaluación encuentra que la condición de una alerta `activa`
   ya no se cumple THE SYSTEM SHALL marcarla `resuelta` (`resuelta_por: auto`)
-  con un evento con la regla, sin borrar su historial ni tocar su acción.
+  con un evento con la regla (sin usuario, con el mismo escritor de la 23 de R5),
+  sin borrar su historial ni tocar su acción.
 - **R8**: WHILE la capacidad de escritura nativa está apagada THE SYSTEM SHALL no
   correr el job. `GET /api/v2/alertas`, `GET /api/v2/acciones` y el resumen
   responden 200 con listas vacías; la web mantiene el aviso de que las acciones
@@ -135,13 +138,22 @@ tags: [harness, spec]
   `POST /api/v2/acciones/{id}/aprobar` con una acción `pendiente` y
   `Idempotency-Key` UUID THE SYSTEM SHALL, en una sola transacción: revalidar
   condición, estado, papelera y versión; ejecutar la escritura que pide su `tipo`
-  reutilizando los casos de `migracion-escritura-monitoreo` (incidencia,
-  `operador_monitoreo`) o de `mensajes-viaje` (23 R9, aviso en la conversación);
+  reutilizando `db::incidencias::alta` y `casos::monitoreo::aplicar` de
+  `migracion-escritura-monitoreo` —que reciben la transacción— dentro de esa sola
+  transacción (no los casos que abren la suya), o el caso de `mensajes-viaje`
+  (23 R9, aviso en la conversación) (enmienda técnica del leader, 2026-12-16);
   marcar la acción `aprobada` y su alerta resuelta (`resuelta_por: decision`); y
   registrar el evento en `bitacora_eventos` con actor y regla (reutiliza los
   recibos de la 13, dueña: repetir el mismo UUID devuelve el resultado sin
-  duplicar). Una acción no `pendiente` o una propuesta caducada responde 409
-  `conflicto` sin escribir nada. Si un disparo involucra dos viajes
+  duplicar). El evento de la aprobación lleva a la persona que aprueba y la
+  regla: el escritor de la 23 solo admite `actor_id` nulo con `regla_proponente`
+  para `tracker_servicio`, así que si no lo permite, esta feature lo amplía para
+  aceptar actor y regla en la transacción de sesión (enmienda técnica del leader,
+  2026-12-16). Una acción no `pendiente` o una propuesta caducada responde 409
+  `conflicto` sin escribir nada, con el mensaje sin «viaje» de la 15 (su R9):
+  «Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa
+  tus cambios.», no el de `AppError::Conflicto` (enmienda técnica del leader,
+  2026-12-16). Si un disparo involucra dos viajes
   (`citas_empalmadas`), se genera una acción por viaje con solo sus datos
   (mensaje, parámetros y evento nunca mezclan clientes; prueba con dos clientes
   en el mismo lugar). `reasignar_monitorista` trae los tramos elegibles en la
@@ -153,18 +165,22 @@ tags: [harness, spec]
   ([[design]]), guardarlos (la `version` sube en 1), registrar
   el evento de edición con actor y regla, y responder 200 con la acción todavía
   `pendiente`. Parámetros inválidos responden 400 `datos_invalidos`; versión
-  desactualizada o acción no `pendiente`, 409 `conflicto`.
+  desactualizada o acción no `pendiente`, 409 `conflicto` con el mensaje sin
+  «viaje» de la 15 definido en R12 (enmienda técnica del leader, 2026-12-16).
 - **R14**: WHEN un usuario de monitoreo pide
   `POST /api/v2/acciones/{id}/descartar` con `motivo` opcional (hasta 500
   caracteres) e `If-Match` con la `version` de la acción THE SYSTEM SHALL marcar
   la acción `descartada` y cerrar su alerta
   (no vuelve a disparar hasta que la condición se limpie y reaparezca),
   registrar el evento con actor y regla, y responder 200. Un motivo más largo
-  responde 400 `datos_invalidos`; versión desactualizada, 409 `conflicto`.
+  responde 400 `datos_invalidos`; versión desactualizada, 409 `conflicto` con el
+  mensaje sin «viaje» de la 15 definido en R12 (enmienda técnica del leader,
+  2026-12-16).
 - **R15**: WHEN dos aprobaciones de la misma acción llegan a la vez THE SYSTEM
   SHALL ejecutar la escritura una sola vez: la primera confirma y la segunda
-  responde 409 `conflicto` con la acción ya `aprobada`, sin duplicar filas ni
-  eventos.
+  responde 409 `conflicto` con la acción ya `aprobada` —con el mensaje sin
+  «viaje» de R12 (enmienda técnica del leader, 2026-12-16)—, sin duplicar filas
+  ni eventos.
 - **R16**: WHILE un viaje no `cancelado` tiene al menos una
   alerta `activa` y no tiene retraso (`con_retraso` de lectura es falso) THE
   SYSTEM SHALL marcarlo `en_riesgo` en el resumen (R11), en los eventos SSE y
@@ -219,9 +235,12 @@ tags: [harness, spec]
   «Propuesta aprobada · registrada en la bitácora.» (o «descartada»).
 - **R22**: WHEN un `admin` abre Administración THE SYSTEM SHALL
   mostrar la sección «Reglas» (ruta `_monitoreo/admin/reglas.tsx`, sobre el
-  layout y las guardas de `migracion-administracion`) con la `Tabla` (de 8) de
-  regla, condición, umbral (con `Campo` numérico y su unidad) y `activa` (con
-  `Interruptor` de 19); «Guardar» valida por fila, muestra el error junto al
+  layout y las guardas de `migracion-administracion`) con una tabla construida
+  con las primitivas de `shadcn/table` que usa la `Tabla` de 8, de regla,
+  condición, umbral (con `Campo` de texto con `inputMode="numeric"` y su unidad,
+  con validación de rango por regla; `Campo` no cambia) y `activa` (con
+  `Interruptor` de 19) (enmiendas técnicas del leader, 2026-12-16); «Guardar»
+  valida por fila, muestra el error junto al
   campo y confirma con `Toast` «Regla guardada.». Mientras `useFase()` (11)
   reporta solo lectura, umbral e `activa` quedan deshabilitados (sin pedir la
   fase por su cuenta). Un `monitorista` recibe el
@@ -263,7 +282,7 @@ tags: [harness, spec]
 
 ## Entregables sin requisito EARS (los revisa el reviewer)
 
-- **Migración de esta feature** (`motor_reglas`) + `db/migrations/README.md`:
+- **Migración prevista `0019_motor_reglas`** de esta feature + `db/migrations/README.md`:
   tablas `reglas` (con las 4 iniciales decididas, N43, y sus umbrales),
   `alertas` (columna `alcance` estable; única parcial en (`regla_id`, `alcance`)
   donde `activa`), `acciones_propuestas` (única por `alerta_id`; columna
@@ -271,8 +290,10 @@ tags: [harness, spec]
   (R4/R26), grants y RLS de R26.
 - **`docs/api-v2.md`** (de `migracion-lectura-viajes`): las rutas nuevas con
   parámetros, respuestas y errores; el parámetro nuevo `en_riesgo` de
-  `GET /api/v2/viajes` (lo implementa esta feature; coordina su R2/R7 y su
-  prueba con esa feature, aún `in_progress`) y la regeneración de
+  `GET /api/v2/viajes` (lo implementa esta feature; `migracion-lectura-viajes`
+  (5) ya está cerrada (`done`), así que esta feature agrega el parámetro aditivo
+  con sus pruebas, sin cambiar el resto de su contrato (enmienda técnica del
+  leader, 2026-12-16)) y la regeneración de
   `web/src/lib/api/openapi.json` y `tipos.ts` (`pnpm generar:api`).
 - **`docs/security.md`**, «Entradas externas»: una fila por ruta nueva (SSE con
   Bearer por streaming, sin registro del token y sin reenvío) y la
@@ -283,11 +304,15 @@ tags: [harness, spec]
   y su hook en `web/src/lib/tiempo-real/`.
 - **`docs/architecture.md`**: `domain/reglas/` (evaluar → disparos),
   `routes/reglas.rs` + `alertas.rs` + `acciones.rs` + `eventos.rs`, `db/reglas.rs`
-  + `db/alertas.rs`, el job en `main.rs`, el canal SSE en `AppState` y
-  `web/src/lib/tiempo-real/`.
+  + `db/alertas.rs` (el módulo de base de alertas se escribe siempre
+  `crate::db::alertas`, para no confundirlo con el emisor de Sentry,
+  `crate::alertas`; enmienda técnica del leader, 2026-12-16), el job en `main.rs`,
+  el canal SSE en `AppState` —en las pruebas ese canal se construye vacío
+  (enmienda técnica del leader, 2026-12-16)— y `web/src/lib/tiempo-real/`.
 - **`progress/impl_motor-reglas.md`**: el cambio a `migracion-notificaciones`
-  R16 (sondeo → SSE), la coordinación de `en_riesgo` con
-  `migracion-lectura-viajes`, y la comparación de capturas con sus diferencias.
+  R16 (sondeo → SSE), el parámetro `en_riesgo` agregado sobre
+  `migracion-lectura-viajes` (5, ya cerrada), y la comparación de capturas con
+  sus diferencias.
 - **Pruebas aprobadas cuya expectativa cambia**, cada una con su motivo en
   `progress/impl_motor-reglas.md`: las de `migracion-notificaciones` R16
   (campana por SSE solo para planificaciones; mensajes mantienen sondeo) y, si

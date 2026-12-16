@@ -1,0 +1,21 @@
+# Reparto de mensajes-viaje (23)
+
+Worktree: `.claude/worktrees/mensajes-23`. Base: `postgres://tracker:tracker@localhost:5433/tracker_dev_23`. Manda la [spec](../../specs/mensajes-viaje/requirements.md); la comprobación previa está en `../../progress/preparacion/16-y-23.md` (parte 23) y las enmiendas aplicadas, en `../../progress/preparacion/enmiendas-16-23.md`. Supuesto de base: la rama de implementación parte de `main` con la 14 y la 12 ya fusionadas (así lo fija `progress/orden-api.md`: 14 → 12 → … → 19 → 23 → 18). Si alguna pieza de esas dos no está en la base, cada encargo dice qué hacer; no se copia una feature entera.
+
+| Parte | Requisitos | Archivos |
+|---|---|---|
+| **1 · API de mensajes, avisos y campana** | R1 a R9 (enteros) | `db/migrations/0018_mensajes_viaje.sql`, `db/migrations/README.md`, `api/src/domain/mensajes.rs`, `api/src/domain/mod.rs`, `api/src/db/mensajes.rs`, `api/src/db/mod.rs`, `api/src/db/eventos.rs`, `api/src/casos/mensajes/{mod,listar_mensajes,enviar_mensaje,publicar_aviso_regla,avisar_operador,notificaciones_mensajes}.rs`, `api/src/casos/mod.rs`, `api/src/routes/mensajes.rs`, `api/src/routes/mod.rs`, `api/src/routes/openapi.rs`, `api/tests/mensajes_viaje.rs`, `api/tests/auth_rls.rs`, `web/src/lib/api/{openapi.json,tipos.ts}`, `docs/{api-v2,security}.md`. Condicional: `api/src/routes/envio.rs` solo si la base no trae `EnvioDeAlta` de la 14 (copia literal de esa rama al empezar; si ya está fusionada, no se toca) |
+| **2 · Conversación y aviso al operador (web)** | R10, R11 y la parte de conversación/diálogo de R13 | `web/src/lib/ui/ConversacionViaje.tsx`, `web/src/lib/ui/ConversacionViaje.test.tsx`, `web/src/lib/ui/DialogoAvisoOperador.tsx`, `web/src/lib/ui/DialogoAvisoOperador.test.tsx`, `web/src/routes/_monitoreo/viajes.$viajeId.tsx`, `web/src/routes/_cliente/mis-viajes.tsx`, `web/e2e/mensajes-viaje.spec.ts`. Condicional: `web/src/lib/ui/Campo.tsx` y `web/src/lib/ui/shadcn/textarea.tsx` solo si la base no trae ya la variante `multilinea` de la 15 |
+| **3 · Campana de mensajes (web)** | R12 y la parte de campana de R13 | `web/src/lib/ui/CampanaMensajes.tsx`, `web/src/lib/ui/CampanaMensajes.test.tsx`, `web/src/lib/api/notificaciones-mensajes.ts`, `web/src/lib/api/notificaciones-mensajes.test.tsx`, `web/src/lib/auth/marco.tsx`, `web/e2e/mensajes-campana.spec.ts`. Condicionales: `web/src/lib/ui/CampanaNotificaciones.tsx` y `web/src/lib/ui/CampanaNotificaciones.test.tsx` solo si la base trae la 12 fusionada (sin la 12 no se crean: la sección «Mensajes» de monitoreo queda anotada); `web/src/lib/ui/MarcoApp.tsx` solo si la base no trae la prop `campana` de la 12 |
+
+Playwright: la parte 2 usa `E2E_PUERTO=4181` y la 3, `E2E_PUERTO=4182`. Cada una instala sus respuestas simuladas en su propia prueba (`page.route`), sin tocar `web/e2e/api-sintetica.ts` compartido.
+
+## Orden
+
+1. La parte 1 publica primero la migración `0018_mensajes_viaje.sql` entera (tablas, RLS, políticas de eventos y el escritor con regla) y el contrato completo de las seis rutas —`GET`/`POST /api/v2/viajes/{id}/mensajes`, `POST /api/v2/viajes/{id}/avisos-operador`, `GET /api/v2/notificaciones/mensajes`, `POST /api/v2/notificaciones/mensajes/marcar-leida`, `POST /api/v2/notificaciones/mensajes/marcar-todas`— con sus casos. Hace commit de sus archivos por nombre y escribe `contrato-listo.md` en esta carpeta.
+2. Las partes 2 y 3 empiezan ya con tipos locales que copian las formas de R2, R6 y R7 de la spec, contra API simulada (Vitest y `page.route` en Playwright), y los cambian por los generados cuando exista el contrato.
+3. La parte 3 depende además del panel de la 12: si la base no lo trae, entrega primero la campana de cliente y deja la sección «Mensajes» de monitoreo para cuando la 12 esté fusionada (lo anota en su informe; no copia la feature 12).
+
+Ningún archivo está en dos partes: el registro (`routes/mod.rs`, `routes/openapi.rs`, contrato generado, `api/tests/auth_rls.rs`) es solo de la parte 1; `_monitoreo/viajes.$viajeId.tsx` y `_cliente/mis-viajes.tsx` son solo de la 2; `marco.tsx` y el panel de la 12 son solo de la 3. R13 se parte por superficie (conversación/diálogo en la 2, campana en la 3), con pruebas e2e en archivos distintos, como hizo el modelo de la 19 con R10/R15/R16.
+
+La parte 1 hace commit de sus archivos por nombre, nunca `git add -A`. Las partes 2 y 3 no hacen commit.

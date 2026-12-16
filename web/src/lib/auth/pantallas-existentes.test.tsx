@@ -156,7 +156,15 @@ describe("R33: layouts con MarcoApp", () => {
         .filter((a) => a.getAttribute("aria-label") !== "TrackerMex");
       expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual(
         rol === "admin"
-          ? ["Inicio", "Viajes", "Despacho", "Incidencias", "Papelera", "Solicitudes de edición"]
+          ? [
+              "Inicio",
+              "Viajes",
+              "Despacho",
+              "Incidencias",
+              "Papelera",
+              "Solicitudes de edición",
+              "Administración",
+            ]
           : [titulo, "Mis solicitudes"],
       );
       const [destino] = destinos;

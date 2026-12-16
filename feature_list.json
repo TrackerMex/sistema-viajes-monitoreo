@@ -236,7 +236,7 @@
   {
     "id": 14,
     "name": "migracion-administracion",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P2",
     "description": "Administración de usuarios, clientes y asignación de clientes a usuarios (src/admin de Bitácora).",
     "acceptance_criteria": [
