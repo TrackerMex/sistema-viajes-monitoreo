@@ -11,19 +11,23 @@ vi.mock("@clerk/react", async () => (await import("./prueba/clerk-falso")).modul
 usarEntornoDePrueba();
 
 describe("R29: ruta del otro grupo", () => {
-  it("R29: un cliente en una ruta de monitoreo ve el aviso y no pide sus datos", async () => {
-    respuestas.set(YO, yo("cliente_editor"));
-    montar("/inicio");
-    expect(
-      await screen.findByText("Esta sección es solo para el centro de monitoreo."),
-    ).toBeTruthy();
-    const enlace = screen.getByRole("link", { name: "Ir a Mis viajes" });
-    expect(enlace.getAttribute("href")).toBe("/mis-viajes");
-    expect(screen.queryByRole("heading", { name: "Inicio" })).toBeNull();
-    expect(rutasPedidas()).toEqual([YO]);
-    fireEvent.click(enlace);
-    expect(await screen.findByRole("heading", { name: "Mis viajes" })).toBeTruthy();
-  });
+  it.each(["cliente_editor", "cliente_lector"] as const)(
+    "R1, R29: %s en una ruta de monitoreo ve el aviso y no pide sus datos",
+    async (rol) => {
+      respuestas.set(YO, yo(rol));
+      montar("/inicio");
+      expect(
+        await screen.findByText("Esta sección es solo para el centro de monitoreo."),
+      ).toBeTruthy();
+      const enlace = screen.getByRole("link", { name: "Ir a Mis viajes" });
+      expect(enlace.getAttribute("href")).toBe("/mis-viajes");
+      expect(screen.queryByRole("link", { name: "Inicio" })).toBeNull();
+      expect(screen.getByText("Sin permiso")).toBeTruthy();
+      expect(rutasPedidas()).toEqual([YO]);
+      fireEvent.click(enlace);
+      expect(await screen.findByRole("heading", { name: "Mis viajes" })).toBeTruthy();
+    },
+  );
 
   it("R29: monitoreo en una ruta de cliente ve el aviso con «Ir a Inicio»", async () => {
     respuestas.set(YO, yo("monitorista"));

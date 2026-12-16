@@ -10,6 +10,7 @@
 Inicio a las 10:54 CDMX. Coordinación desde Codex mediante Herdr.
 Estado en implementación en rama propia. Montar la vista de monitoreo, probar estados, teclado y las cuatro anchuras con datos simulados del contrato.
 La 11 coordina Docker. La 7 trabaja con la web y evita tocar las bases.
+El implementer comprobó los contratos de lectura, la sesión de Clerk y las capturas. Empieza con pruebas de permisos, fecha, estado y diferencias entre hitos. El equipo de Herdr prepara Playwright en paralelo.
 
 ---
 
