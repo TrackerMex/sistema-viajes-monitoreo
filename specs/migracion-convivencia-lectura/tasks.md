@@ -221,3 +221,9 @@ siguen abiertas requieren la comprobación indicada antes de dar por verificada 
 - [x] (1) Escribir test que falla para R29
 - [x] (2) Implementación mínima que lo pasa
 - [x] (3) Refactor con tests verdes
+
+## R30 — Entorno local de lectura
+
+- [ ] (1) Probar en rojo el arranque sin servicios reales y el acceso de ambos perfiles.
+- [ ] (2) Implementar el entorno efímero y comprobar el aislamiento.
+- [ ] (3) Verificar los recorridos, la retirada y el reinicio.

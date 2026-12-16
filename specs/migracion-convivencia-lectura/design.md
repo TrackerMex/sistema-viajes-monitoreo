@@ -384,3 +384,7 @@ El 2026-12-16 ya quedaron escritos: una sección «Enmienda del 2026-12-16 (la i
 - **La hora en el menú de la cuenta o en el encabezado de cada página:** en el menú no se ve; en el encabezado, cada pantalla tendría que acordarse de ponerla. `MarcoApp` la pone en todas.
 - **El servidor con el rol dueño, como en desarrollo:** RLS no aplica a los dueños de las tablas fuera de `SET ROLE`, y un error en una ruta podría escribir en el catálogo. El rol de la API solo puede lo que `tracker_app`.
 - **Precomprimir los archivos de la web en el build:** pide un plugin de Vite más; el tráfico es bajo y el JSON se comprime al vuelo de todas formas.
+
+## R30 — Ejecución local
+
+El script crea un entorno efímero de PostgreSQL y MariaDB con los datos de paridad, aplica migraciones, importa y prepara vínculos de prueba. Arranca Axum en 127.0.0.1:8181 y Vite en 127.0.0.1:5174. Un complemento exclusivo de la configuración local de Vite emite identidades de prueba y expone su JWKS. Solo existe en esa ejecución. No se altera la verificación de Clerk en la API ni la compilación habitual de la web. Cerrar la ejecución retira sus procesos y sus dos contenedores temporales.

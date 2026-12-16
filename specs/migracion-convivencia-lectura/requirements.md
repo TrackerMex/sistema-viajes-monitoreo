@@ -44,6 +44,14 @@ Hostinger) no bloquean la spec: todo se implementa y se prueba en local y con el
 ensayo, y solo el despliegue a producción espera esos datos («Datos pendientes
 antes del despliegue»).
 
+## Entrega local prioritaria del 2026-12-16
+
+Por decisión del usuario, la puesta en producción y sus verificaciones R27 y R28 se reservan para el final. Siguen siendo obligatorias antes del anuncio y del corte. La aceptación local comprueba la herramienta de verificación sobre datos sintéticos y la retirada y reactivación local. La evidencia real se registra por separado en `progress/produccion-pendiente.md`. Ningún ensayo local se presenta como despliegue.
+
+- **R30**: Al ejecutar `bash scripts/tracker-local` en el equipo de desarrollo, el usuario podrá navegar por las cinco pantallas con la API Rust, PostgreSQL, viajes y cuentas sintéticas de hoy, en modo lectura. El acceso local permitirá alternar monitoreo y cliente y salir. Solo se simula la identidad, con un emisor aislado y efímero en loopback. El servidor real verifica los tokens, roles y asignaciones. La compilación ordinaria no incluirá esta opción. Detener y reiniciar el entorno no cambiará otras bases, ni usará datos de producción o claves reales.
+
+Ampliación aprobada por el leader con la aprobación general del humano del 2026-12-16 y su instrucción de priorizar el funcionamiento local.
+
 ## Términos
 
 - **App nueva:** el binario `tracker-api` más la salida de `pnpm --dir web build`, en una sola imagen.

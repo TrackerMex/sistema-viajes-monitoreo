@@ -81,6 +81,8 @@ En el portal se verificaron la selección de viaje, el cambio de tramo y el
 aviso de lectura en móvil y escritorio. Coordinación valida el conjunto,
 actualiza el grafo y mantiene pendientes los ensayos reales autorizados.
 
+A las 12:11 el usuario reservó infraestructura, servicios externos y GPS para el final. Se aprobó R30 para que la aplicación funcione en local con la API, las bases de ensayo y dos perfiles. Quedan pendientes las verificaciones reales, separadas del flujo local.
+
 ## Plantilla (sesión sin iniciar)
 
 ```
