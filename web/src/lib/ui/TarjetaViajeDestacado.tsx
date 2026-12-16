@@ -48,6 +48,11 @@ export function TarjetaViajeDestacado({
   folioComoEnlace: boolean;
 }) {
   const tramo = tramoEnCurso(viaje.tramos);
+  // El agregado puede excluir cancelados y la papelera deja huecos en la numeración.
+  const visibles = viaje.tramos ?? [];
+  const total = folioComoEnlace ? viaje.total_tramos : visibles.length;
+  const numeracionContinua = visibles.every((t, i) => t.tramo_numero === i + 1);
+  const cantidad = total === 1 ? "1 tramo visible" : total + " tramos visibles";
   const estado = estadoViaje(viaje, tramo, ahora);
   const edad = antiguedad(tramo?.gps_timestamp, ahora);
   return (
@@ -71,7 +76,10 @@ export function TarjetaViajeDestacado({
           <h2 className="text-titulo-tarjeta">{rutaDeTramo(tramo)}</h2>
           <p className="text-cuerpo-chico text-texto-2">
             {viaje.cliente_nombre}
-            {tramo && " · Tramo " + tramo.tramo_numero + " de " + viaje.total_tramos}
+            {tramo &&
+              " · Tramo " +
+                tramo.tramo_numero +
+                (numeracionContinua ? " de " + total : " · " + cantidad)}
           </p>
         </div>
         {tramo?.descarga_programada && (

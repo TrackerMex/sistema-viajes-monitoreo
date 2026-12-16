@@ -2,7 +2,7 @@
 // solo lectura con una fila por incidencia, agrupada por tramo. Sin estados
 // ni acciones: el historial completo llega con migracion-escritura-monitoreo.
 // Al cliente (ocultarMonitorista) se le ocultan el monitorista asignado y las
-// notas internas de la incidencia, aunque vengan en la respuesta (E3 de la API).
+// direcciones y notas internas de la incidencia, aunque vengan en la respuesta (E3 de la API).
 import { CircleAlert } from "lucide-react";
 
 import { hora, formatearFechaHora } from "../dominio/fechas";
@@ -58,7 +58,9 @@ export function BitacoraViaje({ tramos, ocultarMonitorista }: PropsDeBitacoraVia
                         <time dateTime={incidencia.fecha} className="tabular-nums">
                           {formatearFechaHora(incidencia.fecha).split(" ")[0]}
                         </time>
-                        {incidencia.direccion ? <span>{` · ${incidencia.direccion}`}</span> : null}
+                        {!ocultarMonitorista && incidencia.direccion ? (
+                          <span>{` · ${incidencia.direccion}`}</span>
+                        ) : null}
                       </p>
                       {!ocultarMonitorista && incidencia.notas?.trim() ? (
                         <p className="text-cuerpo-chico text-texto-2">{incidencia.notas}</p>
