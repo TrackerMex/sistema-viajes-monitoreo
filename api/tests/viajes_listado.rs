@@ -421,3 +421,70 @@ async fn r8_cinco_ordenes_con_sus_desempates_y_el_id_al_final(pool: PgPool) {
     .await;
     assert_ordenes(&api, &[("salida_asc", [3, 4, 2, 10, 5, 6, 1, 9])]).await;
 }
+
+// ── R9 ──────────────────────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_cada_viaje_una_sola_vez_en_las_paginas_de_los_cinco_ordenes(pool: PgPool) {
+    escenario(&pool).await;
+    // Con empates en cada orden (los de R8).
+    sql(
+        &pool,
+        "UPDATE viajes SET created_at = '2026-12-11 12:00:00-06' WHERE id IN (6, 9);
+         UPDATE viaje_tramos SET salida_patio = '2026-12-12 06:00:00-06' WHERE id = 19;
+         UPDATE viaje_tramos SET salida_patio = '2026-12-09 06:00:00-06' WHERE id IN (8, 9);
+         UPDATE viaje_tramos SET salida_patio = '2026-12-11 05:00:00-06' WHERE id = 20;",
+    )
+    .await;
+    let api = Api::nueva(pool).await;
+
+    let cuerpo = api.ok("/api/v2/viajes", ADMIN).await;
+    assert_eq!(
+        (&cuerpo["limite"], &cuerpo["pagina"]),
+        (&50.into(), &1.into())
+    );
+    assert_eq!(cuerpo["total"], 8);
+
+    for orden in [
+        "reciente",
+        "salida_asc",
+        "salida_desc",
+        "estado",
+        "incidencias",
+    ] {
+        let todos = ids_de(&api, &format!("/api/v2/viajes?orden={orden}&limite=500")).await;
+        assert_eq!(todos.len(), 8);
+        for limite in 1..=3_usize {
+            let mut recorridos = Vec::new();
+            for pagina in 1.. {
+                let cuerpo = api
+                    .ok(
+                        &format!("/api/v2/viajes?orden={orden}&limite={limite}&pagina={pagina}"),
+                        ADMIN,
+                    )
+                    .await;
+                assert_eq!(cuerpo["total"], 8, "{orden} {limite} {pagina}");
+                assert_eq!(cuerpo["limite"], limite);
+                assert_eq!(cuerpo["pagina"], pagina);
+                let de_la_pagina = ids(&cuerpo);
+                let inicio = ((pagina - 1) * limite).min(todos.len());
+                let fin = (pagina * limite).min(todos.len());
+                assert_eq!(
+                    de_la_pagina,
+                    todos[inicio..fin],
+                    "{orden} {limite} {pagina}"
+                );
+                if de_la_pagina.is_empty() {
+                    break;
+                }
+                recorridos.extend(de_la_pagina);
+            }
+            assert_eq!(recorridos, todos, "{orden} con limite {limite}");
+        }
+    }
+
+    // Más allá del final: 200, sin viajes y el mismo total.
+    let cuerpo = api.ok("/api/v2/viajes?pagina=10000", ADMIN).await;
+    assert_eq!(ids(&cuerpo), Vec::<i64>::new());
+    assert_eq!(cuerpo["total"], 8);
+}
