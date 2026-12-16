@@ -44,7 +44,10 @@ const REGLAS: Regla[] = [
   },
   {
     motivo: "valor arbitrario de Tailwind",
-    patron: re(String.raw`(?<![\w[-])-?[a-z][a-z0-9-]*-\[[^\]\s]*\](?!:)`),
+    // Admite un nivel de corchetes adentro: has-[[aria-invalid=true]]:… es variante.
+    patron: re(
+      String.raw`(?<![\w[-])-?[a-z][a-z0-9-]*-\[(?:[^[\]\s]|\[[^\]\s]*\])*\](?!:|\/[\w-]+:)`,
+    ),
   },
   {
     motivo: "propiedad arbitraria de Tailwind",

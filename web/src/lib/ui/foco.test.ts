@@ -13,7 +13,8 @@ function contornosSinFoco(archivo: string, texto: string): string[] {
   texto.split("\n").forEach((linea, i) => {
     for (const [cadena = ""] of linea.matchAll(/"[^"]*"|`[^`]*`|'[^']*'/g)) {
       const quita = /(?:^|[\s"'`:])outline-none(?=[\s"'`])/.test(cadena);
-      const pone = /(?:^|[\s"'`])(?:[\w-]+:)*foco(?:-dentro)?(?=[\s"'`])/.test(cadena);
+      // El foco lo puede poner el contenedor: has-[…:focus-visible]:foco.
+      const pone = /(?:^|[\s"'`])(?:\S*:)?foco(?:-dentro)?(?=[\s"'`])/.test(cadena);
       if (quita && !pone) {
         hallazgos.push(`${archivo}:${i + 1}: outline-none sin foco visible`);
       }
@@ -41,6 +42,12 @@ describe("R8: foco visible en todo lib/ui", () => {
     expect(contornosSinFoco("a.tsx", 'const c = "outline-none focus-visible:foco"')).toEqual([]);
     expect(
       contornosSinFoco("a.tsx", "const c = 'outline-none data-highlighted:foco-dentro'"),
+    ).toEqual([]);
+    expect(
+      contornosSinFoco(
+        "a.tsx",
+        'const c = "[&_input]:focus-visible:outline-none has-[input:focus-visible]:foco"',
+      ),
     ).toEqual([]);
     expect(contornosSinFoco("a.tsx", 'const c = "focus-visible:outline-none"')).toEqual([
       "a.tsx:1: outline-none sin foco visible",
