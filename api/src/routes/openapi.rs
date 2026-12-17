@@ -147,6 +147,7 @@ const SEGURIDAD: &str = "clerk";
         reglas::EditarRegla,
         alertas::Alerta,
         alertas::ListaAlertas,
+        alertas::ResumenAlertas,
         alertas::ResumenPorViaje,
         acciones::Accion,
         acciones::ListaAcciones,

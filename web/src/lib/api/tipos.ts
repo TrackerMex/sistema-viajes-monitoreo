@@ -1800,7 +1800,7 @@ export interface components {
             estado: string;
         };
         DescartarAccion: {
-            motivo: string | null;
+            motivo?: string | null;
         };
         /** @description Un despacho fuera de la papelera. */
         Despacho: (components["schemas"]["EdicionDisponible"] | null) & {
@@ -2889,6 +2889,9 @@ export interface components {
             /** @description Hasta cinco, también inactivos. */
             usuarios_recientes: components["schemas"]["CuentaReciente"][];
         };
+        ResumenAlertas: {
+            [key: string]: components["schemas"]["ResumenPorViaje"];
+        };
         ResumenDeInforme: {
             /** @description Solo para monitoreo. */
             autor_nombre?: string | null;
@@ -3462,13 +3465,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            /** @description Las acciones paginadas. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListaAcciones"];
                 };
             };
             /** @description datos_invalidos */
@@ -3498,35 +3501,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description no_encontrado */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDeLaApi"];
-                };
-            };
-            /** @description conflicto (versión desactualizada o acción no pendiente) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDeLaApi"];
-                };
-            };
             /** @description error_interno (provisional de la parte 1) */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDeLaApi"];
-                };
-            };
-            /** @description solo_lectura durante la convivencia (al escribir) */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3555,13 +3531,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            /** @description La acción ya editada, aprobada o descartada. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Accion"];
                 };
             };
             /** @description datos_invalidos */
@@ -3644,13 +3620,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            /** @description La acción ya editada, aprobada o descartada. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Accion"];
                 };
             };
             /** @description datos_invalidos */
@@ -3737,13 +3713,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            /** @description La acción ya editada, aprobada o descartada. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Accion"];
                 };
             };
             /** @description datos_invalidos */
@@ -4786,13 +4762,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Alertas (o el resumen por viaje) según la ruta. */
+            /** @description Las alertas paginadas. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListaAlertas"];
                 };
             };
             /** @description datos_invalidos */
@@ -4845,13 +4821,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Alertas (o el resumen por viaje) según la ruta. */
+            /** @description Alertas activas y riesgo por viaje. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ResumenAlertas"];
                 };
             };
             /** @description datos_invalidos */
@@ -9404,13 +9380,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Las reglas con su umbral vigente. */
+            /** @description La regla ya guardada. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListaReglas"];
+                    "application/json": components["schemas"]["Regla"];
                 };
             };
             /** @description datos_invalidos */
@@ -9458,7 +9434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description solo_lectura durante la convivencia (al editar) */
+            /** @description solo_lectura durante la convivencia */
             503: {
                 headers: {
                     [name: string]: unknown;

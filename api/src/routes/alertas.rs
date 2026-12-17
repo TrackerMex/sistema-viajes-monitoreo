@@ -73,9 +73,9 @@ pub struct ResumenAlertas {
 #[derive(IntoResponses)]
 #[allow(dead_code)]
 enum RespuestasAlertas {
-    /// Alertas (o el resumen por viaje) según la ruta.
+    /// Las alertas paginadas.
     #[response(status = 200)]
-    Ok(serde_json::Value),
+    Listado(ListaAlertas),
     /// datos_invalidos
     #[response(status = 400)]
     Invalido(ErrorDeLaApi),
@@ -109,12 +109,32 @@ pub async fn listar(
     Err(AppError::Interno)
 }
 
+#[derive(IntoResponses)]
+#[allow(dead_code)]
+enum RespuestasResumen {
+    /// Alertas activas y riesgo por viaje.
+    #[response(status = 200)]
+    Resumen(ResumenAlertas),
+    /// datos_invalidos
+    #[response(status = 400)]
+    Invalido(ErrorDeLaApi),
+    /// sin_sesion
+    #[response(status = 401)]
+    SinSesion(ErrorDeLaApi),
+    /// sin_permiso, sin_acceso o doble_factor_requerido
+    #[response(status = 403)]
+    SinPermiso(ErrorDeLaApi),
+    /// error_interno (provisional de la parte 1)
+    #[response(status = 500)]
+    Interno(ErrorDeLaApi),
+}
+
 #[utoipa::path(
     get, path = "/api/v2/alertas/resumen", operation_id = "resumen_alertas", tag = "alertas",
     params(
         ("viajes" = String, Query, description = "Ids de viaje separados por coma (1–100)"),
     ),
-    responses(RespuestasAlertas)
+    responses(RespuestasResumen)
 )]
 pub async fn resumen(
     _monitoreo: UsuarioMonitoreo,

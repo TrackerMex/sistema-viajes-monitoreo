@@ -22,6 +22,8 @@ import { ErrorDeConsulta } from "../../lib/ui/ErrorDeConsulta";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { TablaProgramadoVsReal } from "../../lib/ui/TablaProgramadoVsReal";
 import { TarjetaViajeDestacado } from "../../lib/ui/TarjetaViajeDestacado";
+import { PanelReglas } from "../../lib/ui/PanelReglas";
+import { activasDe, useResumenAlertas } from "../../lib/api/reglas";
 import { Vacio } from "../../lib/ui/Vacio";
 import { useAhora } from "../../lib/useAhora";
 
@@ -86,6 +88,7 @@ function Consulta({ id }: { id: number }) {
       return data.viaje;
     },
   });
+  const resumen = useResumenAlertas(api, fase.soloLectura ? [] : [id]);
   const tramos = viaje?.tramos ?? [];
   const elegido = tramos.find((t) => t.tramo_numero === tramo) ?? tramoEnCurso(tramos);
   const cambios = useGuardarMonitoreo(api, id, viaje?.version, elegido?.id);
@@ -189,7 +192,13 @@ function Consulta({ id }: { id: number }) {
       <Distribucion
         principal={
           <>
-            <TarjetaViajeDestacado viaje={viaje} ahora={ahora} folioComoEnlace={false} />
+            <PanelReglas api={api} />
+            <TarjetaViajeDestacado
+              viaje={viaje}
+              ahora={ahora}
+              folioComoEnlace={false}
+              alertasActivas={activasDe(resumen.data, viaje.id)}
+            />
             <TablaProgramadoVsReal
               tramos={tramos}
               tramo={tramo}

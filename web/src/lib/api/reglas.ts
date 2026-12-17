@@ -66,9 +66,9 @@ export async function obtenerAcciones(
   const { data } = await api.GET("/api/v2/acciones", {
     params: {
       query: {
-        estado: filtros.estado,
-        regla: filtros.regla,
-        viaje: filtros.viaje,
+        ...(filtros.estado ? { estado: filtros.estado } : {}),
+        ...(filtros.regla ? { regla: filtros.regla } : {}),
+        ...(filtros.viaje !== undefined ? { viaje: filtros.viaje } : {}),
         limite: filtros.limite ?? 50,
         pagina: filtros.pagina ?? 1,
       },
@@ -94,7 +94,7 @@ export async function obtenerResumenAlertas(
 
 export async function aprobarAccion(api: ClienteApi, id: number, clave: string): Promise<Accion> {
   const { data } = await api.POST("/api/v2/acciones/{id}/aprobar", {
-    params: { path: { id: String(id) }, header: { "Idempotency-Key": clave } },
+    params: { path: { id }, header: { "Idempotency-Key": clave } },
   });
   if (!data) throw new Error("Respuesta de aprobación incompleta.");
   return data;
@@ -108,7 +108,7 @@ export async function editarAccion(
 ): Promise<Accion> {
   const { data } = await api.PATCH("/api/v2/acciones/{id}", {
     params: {
-      path: { id: String(id) },
+      path: { id },
       header: { "If-Match": versionConComillas(String(version)) },
     },
     body: { parametros },
@@ -125,10 +125,10 @@ export async function descartarAccion(
 ): Promise<Accion> {
   const { data } = await api.POST("/api/v2/acciones/{id}/descartar", {
     params: {
-      path: { id: String(id) },
+      path: { id },
       header: { "If-Match": versionConComillas(String(version)) },
     },
-    body: { motivo },
+    body: motivo ? { motivo } : {},
   });
   if (!data) throw new Error("Respuesta de descarte incompleta.");
   return data;
@@ -141,28 +141,44 @@ export async function actualizarRegla(
 ): Promise<Regla> {
   const { data } = await api.PUT("/api/v2/reglas/{clave}", {
     params: { path: { clave } },
-    body: edicion,
+    body: {
+      ...(edicion.umbral !== undefined ? { umbral: edicion.umbral } : {}),
+      ...(edicion.activa !== undefined ? { activa: edicion.activa } : {}),
+    },
   });
   if (!data) throw new Error("Respuesta de regla incompleta.");
   return data;
 }
 
 export function useReglas(api: ClienteApi, habilitado = true) {
-  return useQuery<ListaReglas>({
+  const consulta = useQuery<ListaReglas>({
     queryKey: claveReglas,
     enabled: habilitado,
     retry: false,
     queryFn: ({ signal }) => obtenerReglas(api, signal),
   });
+  return {
+    reglas: consulta.data?.reglas ?? [],
+    cargando: consulta.isPending,
+    error: consulta.isError,
+    reintentar: consulta.refetch,
+  };
 }
 
 export function useAcciones(api: ClienteApi, filtros: FiltrosDeAcciones, habilitado = true) {
-  return useQuery<ListaAcciones>({
+  const consulta = useQuery<ListaAcciones>({
     queryKey: claveAcciones(filtros),
     enabled: habilitado,
     retry: false,
     queryFn: ({ signal }) => obtenerAcciones(api, filtros, signal),
   });
+  return {
+    acciones: consulta.data?.acciones ?? [],
+    total: consulta.data?.total ?? 0,
+    cargando: consulta.isPending,
+    error: consulta.isError,
+    reintentar: consulta.refetch,
+  };
 }
 
 export function useResumenAlertas(api: ClienteApi, ids: number[]) {

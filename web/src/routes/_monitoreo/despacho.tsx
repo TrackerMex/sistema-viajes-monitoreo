@@ -16,6 +16,10 @@ import { Filtros } from "../../lib/ui/Filtros";
 import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
 import { Tarjeta } from "../../lib/ui/Tarjeta";
 import { Vacio } from "../../lib/ui/Vacio";
+import { AccionPropuesta } from "../../lib/ui/AccionPropuesta";
+import { PanelReglas } from "../../lib/ui/PanelReglas";
+import { activasDe, useAcciones, useResumenAlertas } from "../../lib/api/reglas";
+import { useFase } from "../../lib/api/fase";
 import { useAhora } from "../../lib/useAhora";
 
 export const Route = createFileRoute("/_monitoreo/despacho")({
@@ -23,9 +27,17 @@ export const Route = createFileRoute("/_monitoreo/despacho")({
   validateSearch: validarCola,
 });
 
-function Resumen({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
+function Resumen({
+  viaje,
+  ahora,
+  alertasActivas,
+}: {
+  viaje: Viaje;
+  ahora: Date;
+  alertasActivas?: number | undefined;
+}) {
   const tramo = tramoEnCurso(viaje.tramos);
-  const estado = estadoViaje(viaje, tramo, ahora);
+  const estado = estadoViaje(viaje, tramo, ahora, undefined, 30, alertasActivas ?? 0);
   const cita = tramo?.descarga_programada ?? viaje.ultima_descarga;
   return (
     <Tarjeta aria-label="Viaje seleccionado" className="wrap-break-word">
@@ -71,6 +83,12 @@ function Despacho() {
   const { viajes, total, consulta } = lista;
   const idSeleccionado = busqueda.viaje ?? viajes[0]?.id;
   const seleccionado = viajes.find((v) => v.id === idSeleccionado);
+  // Motor de reglas (R16/R20): alertas activas de los viajes cargados y las
+  // acciones pendientes para las tarjetas de esta pantalla. En convivencia
+  // no se consulta el motor (R8).
+  const fase = useFase(api);
+  const resumen = useResumenAlertas(api, fase.soloLectura ? [] : viajes.map((viaje) => viaje.id));
+  const pendientes = useAcciones(api, { estado: "pendiente" }, !fase.soloLectura);
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <EncabezadoPagina
@@ -109,6 +127,7 @@ function Despacho() {
               {idSeleccionado !== undefined && (
                 <ColaViajes
                   viajes={viajes}
+                  resumen={resumen.data}
                   seleccionado={idSeleccionado}
                   alSeleccionar={(viaje) =>
                     void navegar({ search: { ...busqueda, viaje }, resetScroll: false })
@@ -128,7 +147,11 @@ function Despacho() {
             viajes.length > 0 && (
               <>
                 {seleccionado ? (
-                  <Resumen viaje={seleccionado} ahora={ahora} />
+                  <Resumen
+                    viaje={seleccionado}
+                    ahora={ahora}
+                    alertasActivas={activasDe(resumen.data, seleccionado.id)}
+                  />
                 ) : (
                   <Vacio>
                     {consulta.hasNextPage
@@ -139,6 +162,7 @@ function Despacho() {
                 <CronogramaOperadores
                   viajes={viajes.slice(0, 3)}
                   ahora={ahora}
+                  resumen={resumen.data}
                   titulo="Turno de operadores"
                   enlace={{ a: "/viajes", texto: "Ver viajes" }}
                 />
@@ -146,17 +170,12 @@ function Despacho() {
             )
           )}
         </div>
-        <Tarjeta
-          tono="acento"
-          aria-label="Acciones propuestas"
-          className="wrap-break-word lg:col-span-12 xl:col-span-3"
-        >
-          <h2 className="text-titulo-tarjeta">Acciones propuestas</h2>
-          <Vacio>
-            No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de
-            reglas.
-          </Vacio>
-        </Tarjeta>
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-12 xl:col-span-3">
+          <PanelReglas api={api} />
+          {pendientes.acciones.map((accion) => (
+            <AccionPropuesta key={accion.id} api={api} accion={accion} />
+          ))}
+        </div>
       </div>
     </div>
   );

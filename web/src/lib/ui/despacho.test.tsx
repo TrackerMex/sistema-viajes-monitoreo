@@ -148,8 +148,10 @@ it("R3 R4 R5 R6 la cola selecciona sin recargar y conserva el turno y las reserv
   expect(
     screen.getByText("El mapa de despacho llegará con la integración de GPS en vivo."),
   ).toBeTruthy();
-  expect((await region("Acciones propuestas")).textContent).toContain(
-    "No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas.",
+  // Motor de reglas (18, R8/R20): el panel provisional se reemplazó por el
+  // del motor; en solo lectura muestra su aviso.
+  expect((await region("Acciones propuestas del motor")).textContent).toContain(
+    "Las acciones propuestas llegan con el motor de reglas.",
   );
   expect(rutasSinMarco()).toEqual([YO, lista()]);
 });

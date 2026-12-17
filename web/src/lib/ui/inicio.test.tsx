@@ -122,26 +122,24 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
   ).toBeTruthy();
   expect(screen.getByText("MARTES, 15 DE DICIEMBRE · 11:58 H · CDMX")).toBeTruthy();
   const fila = within(await region("Indicadores de hoy"));
-  expect(fila.getAllByRole("button")).toHaveLength(5);
+  expect(fila.getAllByRole("button")).toHaveLength(6);
   for (const [nombre, cantidad] of [
     ["Viajes activos", 6],
     ["En ruta", 4],
     ["Completados", 3],
     ["Con retraso", 1],
+    // Motor de reglas (18, R16): en convivencia no hay motor y el KPI va en 0.
+    ["En riesgo", 0],
     ["Incidencias", 2],
   ]) {
     expect(
       fila.getByRole("button", { name: new RegExp("^" + nombre + ": " + cantidad) }),
     ).toBeTruthy();
   }
-  const panel = await region("Resumen de hoy");
-  for (const texto of [
-    "1 viaje con retraso en curso",
-    "2 incidencias (1 alta)",
-    "4 tramos en curso",
-    "Las acciones propuestas llegan con el motor de reglas.",
-  ])
-    expect(panel.textContent).toContain(texto);
+  // El panel del motor (18, R20) reemplaza al «Resumen de hoy» provisional:
+  // en solo lectura muestra el mismo aviso que traía aquel.
+  const panel = await region("Acciones propuestas del motor");
+  expect(panel.textContent).toContain("Las acciones propuestas llegan con el motor de reglas.");
   const turnos = within(await region("Cronograma de viajes"));
   for (const texto of ["06:00", "18:00", "ahora", "F-123", "F-444", "F-555"])
     expect(turnos.getByText(texto)).toBeTruthy();
@@ -149,7 +147,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
     "/despacho",
   );
   expect(document.body.textContent).not.toMatch(
-    /ETA|km restantes|km\/h|En riesgo|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
+    /ETA|km restantes|km\/h|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
   );
   expect(rutasPedidas().sort()).toEqual(
     [

@@ -67,16 +67,36 @@ pub struct EditarAccion {
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DescartarAccion {
-    #[schema(required, max_length = 500)]
+    #[schema(max_length = 500)]
     pub motivo: Option<String>,
 }
 
 #[derive(IntoResponses)]
 #[allow(dead_code)]
-enum RespuestasAcciones {
-    /// Acciones (o la acción decidida/editada) según la ruta.
+enum RespuestasListaAcciones {
+    /// Las acciones paginadas.
     #[response(status = 200)]
-    Ok(serde_json::Value),
+    Listado(ListaAcciones),
+    /// datos_invalidos
+    #[response(status = 400)]
+    Invalido(ErrorDeLaApi),
+    /// sin_sesion
+    #[response(status = 401)]
+    SinSesion(ErrorDeLaApi),
+    /// sin_permiso, sin_acceso o doble_factor_requerido
+    #[response(status = 403)]
+    SinPermiso(ErrorDeLaApi),
+    /// error_interno (provisional de la parte 1)
+    #[response(status = 500)]
+    Interno(ErrorDeLaApi),
+}
+
+#[derive(IntoResponses)]
+#[allow(dead_code)]
+enum RespuestasAccion {
+    /// La acción ya editada, aprobada o descartada.
+    #[response(status = 200)]
+    Accion(Accion),
     /// datos_invalidos
     #[response(status = 400)]
     Invalido(ErrorDeLaApi),
@@ -109,7 +129,7 @@ enum RespuestasAcciones {
         ("limite" = Option<i64>, Query),
         ("pagina" = Option<i64>, Query),
     ),
-    responses(RespuestasAcciones)
+    responses(RespuestasListaAcciones)
 )]
 pub async fn listar(
     _monitoreo: UsuarioMonitoreo,
@@ -126,7 +146,7 @@ pub async fn listar(
         ("If-Match" = String, Header, description = "Versión de la acción, entre comillas"),
     ),
     request_body = EditarAccion,
-    responses(RespuestasAcciones)
+    responses(RespuestasAccion)
 )]
 pub async fn editar(
     _monitoreo: UsuarioMonitoreo,
@@ -144,7 +164,7 @@ pub async fn editar(
         ("id" = i64, Path, description = "Id de la acción"),
         ("Idempotency-Key" = String, Header, description = "UUID de la aprobación"),
     ),
-    responses(RespuestasAcciones)
+    responses(RespuestasAccion)
 )]
 pub async fn aprobar(
     _monitoreo: UsuarioMonitoreo,
@@ -162,7 +182,7 @@ pub async fn aprobar(
         ("If-Match" = String, Header, description = "Versión de la acción, entre comillas"),
     ),
     request_body = DescartarAccion,
-    responses(RespuestasAcciones)
+    responses(RespuestasAccion)
 )]
 pub async fn descartar(
     _monitoreo: UsuarioMonitoreo,

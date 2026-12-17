@@ -65,10 +65,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "description": "Las acciones paginadas.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ListaAcciones"
+                }
               }
             }
           },
@@ -102,38 +104,8 @@
               }
             }
           },
-          "404": {
-            "description": "no_encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDeLaApi"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "conflicto (versión desactualizada o acción no pendiente)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDeLaApi"
-                }
-              }
-            }
-          },
           "500": {
             "description": "error_interno (provisional de la parte 1)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDeLaApi"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "solo_lectura durante la convivencia (al escribir)",
             "content": {
               "application/json": {
                 "schema": {
@@ -184,10 +156,12 @@
         },
         "responses": {
           "200": {
-            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "description": "La acción ya editada, aprobada o descartada.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Accion"
+                }
               }
             }
           },
@@ -293,10 +267,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "description": "La acción ya editada, aprobada o descartada.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Accion"
+                }
               }
             }
           },
@@ -412,10 +388,12 @@
         },
         "responses": {
           "200": {
-            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "description": "La acción ya editada, aprobada o descartada.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Accion"
+                }
               }
             }
           },
@@ -1609,10 +1587,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Alertas (o el resumen por viaje) según la ruta.",
+            "description": "Las alertas paginadas.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ListaAlertas"
+                }
               }
             }
           },
@@ -1678,10 +1658,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Alertas (o el resumen por viaje) según la ruta.",
+            "description": "Alertas activas y riesgo por viaje.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenAlertas"
+                }
               }
             }
           },
@@ -7012,11 +6994,11 @@
         },
         "responses": {
           "200": {
-            "description": "Las reglas con su umbral vigente.",
+            "description": "La regla ya guardada.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListaReglas"
+                  "$ref": "#/components/schemas/Regla"
                 }
               }
             }
@@ -7072,7 +7054,7 @@
             }
           },
           "503": {
-            "description": "solo_lectura durante la convivencia (al editar)",
+            "description": "solo_lectura durante la convivencia",
             "content": {
               "application/json": {
                 "schema": {
@@ -12849,9 +12831,6 @@
       },
       "DescartarAccion": {
         "type": "object",
-        "required": [
-          "motivo"
-        ],
         "properties": {
           "motivo": {
             "type": [
@@ -16317,6 +16296,12 @@
             },
             "description": "Hasta cinco, también inactivos."
           }
+        }
+      },
+      "ResumenAlertas": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/ResumenPorViaje"
         }
       },
       "ResumenDeInforme": {
