@@ -11212,9 +11212,25 @@
           "code": {
             "$ref": "#/components/schemas/CodigoDeError"
           },
+          "informe_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Solo en el 409 de copia de informe duplicada (R22): el id de la\ncopia vigente para poder reemplazarla.",
+            "minimum": 1
+          },
           "message": {
             "type": "string",
             "description": "Texto para el usuario, en español; nunca trae detalles internos."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Versión vigente de esa copia, para el `If-Match` del reemplazo."
           }
         }
       },
@@ -11957,7 +11973,6 @@
         "type": "object",
         "description": "Un tramo del informe. Nunca trae contactos, monitorista, notas,\ninstrucciones ni descripción de incidencias.",
         "required": [
-          "viaje_id",
           "folio",
           "economico"
         ],
@@ -12106,8 +12121,12 @@
             ]
           },
           "viaje_id": {
-            "type": "integer",
-            "format": "int64"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Nulo para los roles de cliente: su proyección no lleva el\nidentificador interno del viaje (cruce 5, 2k)."
           }
         }
       },

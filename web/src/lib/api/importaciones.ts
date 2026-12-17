@@ -214,6 +214,27 @@ export async function guardarInforme(
   return data as ResumenInformeGuardado;
 }
 
+/** Reemplaza la copia guardada con la versión que se leyó (`If-Match`). */
+export async function reemplazarInforme(
+  api: ClienteApi,
+  id: number,
+  cuerpo: InformeNuevo,
+  clave: string,
+  version: string,
+): Promise<ResumenInformeGuardado> {
+  const { data } = await api.PUT("/api/v2/informes/{id}", {
+    params: {
+      header: {
+        "Idempotency-Key": clave,
+        "If-Match": versionConComillas(version),
+      },
+      path: { id },
+    },
+    body: cuerpo,
+  });
+  return data as ResumenInformeGuardado;
+}
+
 export async function retirarInforme(
   api: ClienteApi,
   id: number,

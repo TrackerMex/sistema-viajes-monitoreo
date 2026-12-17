@@ -62,7 +62,9 @@ pub struct ValidacionGuardada {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FilaGuardada {
-    pub viaje_id: i64,
+    /// El id real para monitoreo; `None` en la proyección del cliente,
+    /// que no guarda ni recibe identificadores internos (cruce 5, 2k).
+    pub viaje_id: Option<i64>,
     pub folio: String,
     pub economico: String,
     pub cliente: Option<String>,
@@ -307,7 +309,7 @@ fn detalle_interno(datos: Option<&str>) -> Option<DetalleReconocido> {
     for fila in filas_valor {
         let gps_fecha = entero_de(fila, "validacion_gps_fecha");
         filas.push(FilaGuardada {
-            viaje_id: entero_de(fila, "viaje_id")?,
+            viaje_id: entero_de(fila, "viaje_id"),
             folio: texto_de(fila, "folio").unwrap_or_default(),
             economico: texto_de(fila, "economico").unwrap_or_default(),
             cliente: texto_de(fila, "cliente"),
@@ -358,7 +360,7 @@ fn detalle_interno(datos: Option<&str>) -> Option<DetalleReconocido> {
 
 fn fila_heredada_a_guardada(fila: &FilaHeredada) -> FilaGuardada {
     FilaGuardada {
-        viaje_id: fila.viaje_id,
+        viaje_id: Some(fila.viaje_id),
         folio: fila.folio.clone(),
         economico: fila.economico.clone().unwrap_or_default(),
         cliente: fila.cliente.clone(),
@@ -421,7 +423,7 @@ fn detalle_proyeccion(detalle_texto: &str) -> Option<DetalleReconocido> {
             // La proyección no guarda el id interno del viaje (cruce 5):
             // ningún valor guardado se devuelve al cliente aunque una
             // copia antigua lo trajera.
-            viaje_id: 0,
+            viaje_id: None,
             folio: texto_de(fila, "folio").unwrap_or_default(),
             economico: texto_de(fila, "economico").unwrap_or_default(),
             cliente: None,
@@ -742,9 +744,7 @@ pub async fn obtener(
 fn validar_estado(estado: &Option<String>) -> Result<(), AppError> {
     match estado.as_deref() {
         None => Ok(()),
-        Some(valor) if ["planificado", "en_curso", "completado", "cancelado"].contains(&valor) => {
-            Ok(())
-        }
+        Some(valor) if crate::domain::informes::estado_de_viaje_valido(valor) => Ok(()),
         Some(_) => Err(AppError::datos(
             "estado",
             "debe ser planificado, en_curso, completado o cancelado",

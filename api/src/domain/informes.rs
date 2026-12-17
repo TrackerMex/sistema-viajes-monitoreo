@@ -365,6 +365,16 @@ pub fn etiqueta_tipo_incidencia(tipo: &str) -> &'static str {
     "Otro"
 }
 
+/// Los estados de viaje que aceptan los filtros de informes y de guardado
+/// (los mismos del enum `viajes_estado`): una sola lista para la ruta y
+/// para el caso, para que un texto fuera de ella sea 400 y nunca un 22P02.
+pub fn estado_de_viaje_valido(estado: &str) -> bool {
+    matches!(
+        estado,
+        "planificado" | "en_curso" | "completado" | "cancelado"
+    )
+}
+
 #[cfg(test)]
 mod pruebas {
     #![allow(clippy::unwrap_used)]

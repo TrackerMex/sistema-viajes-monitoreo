@@ -80,3 +80,21 @@ Diferencias con los tipos locales de la web:
 ### v2 (parte 2 en curso, 2026-12-16)
 
 `GET /api/v2/viajes` acepta `vista_informe=kpis|ejecutivo` (obligatorios `desde` y `hasta`), `categoria` (`a_tiempo|con_retraso|en_ruta|programados|cancelados`) y `pagina_detalle`/`limite_detalle`. Con la vista, la respuesta trae `informe` (`InformeDePeriodo`) y `facetas.clientes` (`{cliente_id, nombre, viajes}`); sin ella, la respuesta normal no cambia. `openapi.json` y `tipos.ts` ya están regenerados con estas formas. La pieza común es `casos::informes::periodo::calcular_periodo` (firma publicada por la parte 2; la usan la vista, guardar/reemplazar y las descargas).
+
+### v3 (cierre de la parte 2G, 2026-12-17)
+
+- `FilaDeInforme.viaje_id` es opcional: trae el id real para monitoreo y
+  es nulo para los roles de cliente, cuya proyección ya no guarda ese
+  identificador interno (cruce 5). La proyección suma
+  `tipos_incidencia` (`[{tipo, cantidad}]`, solo tipo normalizado).
+- El 409 de copia duplicada al guardar (`conflicto`) lleva además
+  `error.informe_id` y `error.version` con la copia vigente del autor;
+  el resto de errores no los trae (cruce 10).
+- La 0017 suma `unidad_id` y `economicos` a `informes_control` e
+  `informes_proyeccion` (los escriben `tracker_informe_guardar` y
+  `tracker_informe_reemplazar`, que reciben la unidad como último
+  parámetro) para filtrar y paginar la lista en SQL sin leer el detalle.
+  **La base `tracker_dev_16` hay que recrearla** tras este cambio; la
+  vuelta corrió contra `tracker_dev_16g`.
+- `openapi.json` y `tipos.ts` regenerados con estas formas
+  (`pnpm --dir web generar:api`).

@@ -411,6 +411,69 @@ test("R30/R39: informes consulta el periodo, filtra por indicador y guarda solo 
   }
 });
 
+test("R22/R33: el 409 de copia repetida ofrece reemplazarla con su versión", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el flujo de guardado se prueba a 1440 px");
+  await instalarFeature(page, "monitorista");
+  let ifMatch: string | undefined;
+  let tituloPut: string | undefined;
+  await page.route("**/api/v2/informes", async (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "conflicto",
+            message: "Ya guardaste una copia de este informe. Reemplázala para actualizarla.",
+            informe_id: 77,
+            version: "v9",
+          },
+        }),
+      });
+    }
+    return route.fallback();
+  });
+  await page.route("**/api/v2/informes/77", async (route) => {
+    if (route.request().method() === "PUT") {
+      ifMatch = route.request().headers()["if-match"];
+      tituloPut = (route.request().postDataJSON() as { titulo?: string }).titulo;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: 77,
+          titulo: "Informe de diciembre",
+          cliente: "Logística Bajío",
+          desde: "2026-12-01",
+          hasta: "2026-12-16",
+          creado_en: "2026-12-16T10:00:00-06:00",
+          detalle_disponible: true,
+          puede_reemplazar: true,
+          puede_retirar: true,
+          version: "v-consulta-1",
+          totales: PERIODO_OK.informe.indicadores,
+        }),
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/informes");
+  await expect(page.getByRole("heading", { name: "Informes", exact: true })).toBeVisible();
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+  await page.getByLabel(/Título del informe/).fill("Informe de diciembre");
+  await page.getByRole("button", { name: "Guardar informe" }).click();
+  await page.getByRole("button", { name: "Reemplazar la copia guardada" }).click();
+  expect(ifMatch).toBe('"v9"');
+  expect(tituloPut).toBe("Informe de diciembre");
+  await expect(page.getByText("Informe guardado en Informes.").first()).toBeVisible();
+});
+
 test("R30/R39: KPIs consulta el periodo y se captura", async ({ page }, testInfo) => {
   await instalarFeature(page, "monitorista");
   await page.goto("/kpis");

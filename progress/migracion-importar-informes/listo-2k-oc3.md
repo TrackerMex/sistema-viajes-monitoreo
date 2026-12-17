@@ -1,0 +1,1 @@
+16 parte 2P (2k) lista: trazabilidad R17–R41 llena con huecos anotados, prueba de contrato R41, informes en api-v2/security/stack y resumen en impl_migracion-importar-informes.md (ver informe-2.md §2k).

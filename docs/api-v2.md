@@ -567,6 +567,32 @@ El detector corre por separado cada 30 segundos. Los POST reemplazan las accione
 `marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.
 
 
+## Informes (16): operaciones v2
+
+- `GET /viajes?vista_informe=kpis|ejecutivo&desde&hasta&clientes&unidad&estado&categoria`:
+  la vista del periodo devuelve `informe` (indicadores de R18, desglose por
+  tipo de incidencia y detalle paginado) y `facetas.clientes` con el mismo
+  alcance. Es **solo de monitoreo**: un rol cliente recibe 403 `sin_permiso`,
+  también sin `formato`. El KPI selecciona por viajes que cruzan el periodo
+  inclusivo (también cancelados, sin papelera); el ejecutivo, por la fecha
+  local de `salida_patio` programada dentro del periodo (sin salida, fuera).
+- Descarga del periodo: el mismo `GET` con `formato=pdf|csv` exige
+  `If-Match` con la `version_consulta` que vio la persona (400 sin ella, 409
+  si cambió); el CSV solo existe para el ejecutivo. Límites: 10 000 filas,
+  500 páginas PDF, 25 MiB y 30 s de generación (413/503), una sola plaza de
+  archivo compartida (429 con `Retry-After`); selección vacía, 422 sin
+  archivo parcial. El nombre lleva tipo y fechas ISO, nunca un id.
+- `/informes`: lista y detalle congelado por rol (R21/R23), alta que
+  recalcula en el servidor y compara la versión (R22), reemplazo con
+  `If-Match` y retiro lógico con versión (R25). El PDF de una copia lleva la
+  **hora de la copia** como referencia, los filtros por nombre y el desglose
+  por tipo; el de una consulta, su hora de cálculo.
+- PDF y CSV comparten visibilidad con la vista: para roles cliente solo la
+  proyección (título «Informe ejecutivo», sin autor, título libre, teléfonos,
+  notas, instrucciones, texto libre de incidencias, `operador_monitoreo` ni
+  JSON interno). El texto del usuario se trata como texto: sin contenido
+  activo en el PDF y con las fórmulas neutralizadas en el CSV (R28).
+
 ## Informes (16): diferencias deliberadas con el PHP fotografiado
 
 Paridad ejecutable en `api/tests/informes_paridad.rs` contra las fotografías
@@ -582,3 +608,4 @@ sobre el comportamiento heredado.
 | `inf-detalle-cliente` | El detalle devuelve el JSON guardado tal cual, también a un lector (con autor y texto libre) | El cliente solo ve la proyección: título «Informe ejecutivo», sin autor, teléfonos, notas, instrucciones ni JSON interno | R21: la copia interna no es visible para roles de cliente en ningún campo |
 | `inf-sheet-descargar` | `sheet_descargar` baja un Google Sheet por URL a XLSX en base64 | No existe ninguna ruta de descarga desde Sheets ni por URL; el archivo entra solo como `.xlsx` local (`POST /importaciones/hojas`) | R8/R9 y retiro de la fila 28 de la 17: sin peticiones salientes ni credenciales ajenas |
 | `inf-periodo-gps` | La validación GPS del ejecutivo se infiere al dibujar; una fecha de validación sola puede leerse como validado | Se clasifica por conceptos (`ok`/`pending`/`na`, con la forma legada de solo seleccionados): «Validado», «Validación parcial», «No aplica», «Pendiente de validación» | R19: la fecha sola no valida; el caso «con fecha pero sin validar» queda «Pendiente de validación» |
+| `inf-pdf-sustituciones` | El carácter que la fuente no tiene impedía el archivo o salía sin avisar | No impide la descarga: se dibuja como «?» y el PDF termina con el aviso «Algunos caracteres no se pueden mostrar en este archivo y aparecen como “?”. En pantalla se ven completos.» (enmienda técnica del leader, 2026-12-17) | R26: un emoji en un folio no debe impedir la descarga completa, pero la sustitución no se calla |

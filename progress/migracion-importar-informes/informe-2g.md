@@ -193,3 +193,44 @@ informes_guardados -- -D warnings` limpio; el de `--all-targets` sigue
 rojo solo por lints en código de P en curso (ya anotados). Formato
 aplicado. A mitad de la vuelta el árbol no compilaba por
 `InformeArchivo` de P a medias: esperé un minuto y compiló, sin tocarlo.
+
+## Vuelta 2k (cierre)
+
+1. **`viaje_id` opcional en el contrato.** `FilaDeInforme.viaje_id` y
+   `FilaGuardada.viaje_id` pasan a `Option`: monitoreo conserva el id
+   real y la proyección del cliente va nula (ya no se guarda esa clave,
+   cruce 5). La web no arma enlaces con el id de las filas del cliente
+   (no lo consultaba). Prueba actualizada:
+   `informes_guardados.rs::r21_copia_del_cliente_sin_viaje_id` (roja
+   antes: devolvía `0`; ahora `null` en el cliente y el id real en
+   monitoreo, y la proyección guardada sin la clave).
+2. **La web usa el 409 de la copia repetida (R22, R33).**
+   `ErrorDeApi` lleva `informe_id`/`version` del cuerpo del error y
+   `importaciones.ts` suma `reemplazarInforme`. Al guardar, si viene un
+   409 con esa referencia, la pantalla ofrece «Reemplazar la copia
+   guardada» y lo hace con esa versión reutilizando el título ya escrito
+   (de paso se corrigió que el guardado mandaba `version_consulta: ""` en
+   vez de la de la consulta). Si la copia vuelve a cambiar, el aviso
+   explica que cambió otra vez, conserva el título y la oferta sigue con
+   la versión nueva. Pruebas: unitaria
+   `InformesPeriodo.test.tsx::r22_guardar_con_copia_repetida_ofrece_reemplazarla_sin_reescribir_el_titulo`
+   y e2e `importar-informes.spec.ts::R22/R33: el 409 de copia repetida
+   ofrece reemplazarla con su versión` (a 1440, con `E2E_PUERTO=4186`:
+   captura el `If-Match: "v9"` y el mismo título en el PUT).
+3. **Validación de `estado` en una sola función de dominio.**
+   `domain::informes::estado_de_viaje_valido` la usan la ruta
+   (`informe_nuevo_de`) y el caso (`validar_estado` quedó como envoltorio
+   de error); fuera de ahí no queda ninguna lista repetida. La prueba
+   `r22_estado_invalido_es_400_no_500` de la vuelta anterior sigue
+   cubriendo el 400 de punta a punta.
+4. **Contrato regenerado.** `pnpm --dir web generar:api` tras el cambio
+   de `viaje_id` opcional, y la entrada «v3» quedó en
+   `contrato-listo.md` §Cambios posteriores (incluye el aviso de recrear
+   `tracker_dev_16` por la 0017 de la vuelta 2h).
+
+Resultados: `cargo test --test informes_guardados` en
+`tracker_dev_16g`: **17/17**. Web: unitarias de informes **16/16**,
+`typecheck` y `lint` en 0, e2e nuevo en verde a 1440 con puerto 4186.
+`cargo clippy --lib --test informes_guardados -- -D warnings` limpio; el
+de `--all-targets` sigue rojo solo por lints en pruebas de P ya anotados.
+Formato aplicado a lo tocado.

@@ -14,6 +14,7 @@ import {
   listarInformes,
   nuevaClave,
   obtenerInforme,
+  reemplazarInforme,
   retirarInforme,
   type DetalleInformeGuardado,
   type FilaInforme,
@@ -159,6 +160,10 @@ export function InformesPeriodo({
   const [titulo, setTitulo] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [copiaGuardada, setCopiaGuardada] = useState<ResumenInformeGuardado | null>(null);
+  // 409 de copia duplicada: la vigente para reemplazarla sin reescribir el título (R22, 2k).
+  const [conflictoCopia, setConflictoCopia] = useState<{ id: number; version: string } | null>(
+    null,
+  );
   const [guardados, setGuardados] = useState<ResumenInformeGuardado[]>([]);
   const [paginaGuardados, setPaginaGuardados] = useState(1);
   const [totalGuardados, setTotalGuardados] = useState(0);
@@ -218,6 +223,7 @@ export function InformesPeriodo({
       if (secuencia.current !== miSecuencia) return;
       setInforme(respuesta.informe);
       setConsultados(filtrosConsulta);
+      setConflictoCopia(null);
       setFalloDescarga(null);
       setSinPermiso(false);
     } catch (error) {
@@ -264,37 +270,87 @@ export function InformesPeriodo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modo]);
 
+  // El cuerpo de guardar/reemplazar sale de la foto consultada y del
+  // título ya escrito: reemplazar no vuelve a pedirlo (2k).
+  const cuerpoGuardado = () => {
+    if (!informe?.version_consulta || !consultados || typeof consultados.clienteId !== "number") {
+      return null;
+    }
+    return {
+      titulo: titulo.trim(),
+      cliente_id: consultados.clienteId,
+      desde: consultados.desde,
+      hasta: consultados.hasta,
+      estado: consultados.estadoFiltro || null,
+      version_consulta: informe.version_consulta,
+    };
+  };
+
+  const alGuardarOk = (guardado: ResumenInformeGuardado) => {
+    setCopiaGuardada(guardado);
+    setConflictoCopia(null);
+    anunciar?.("Informe guardado en Informes.");
+    void cargarGuardados(1);
+  };
+
   const guardar = async () => {
     // El contrato pide `cliente_id` numérico: sin un cliente consultado no se guarda.
-    if (
-      !informe?.version_consulta ||
-      !consultados ||
-      typeof consultados.clienteId !== "number" ||
-      desactualizado ||
-      !titulo.trim() ||
-      guardando
-    )
-      return;
+    const cuerpo = cuerpoGuardado();
+    if (!cuerpo || desactualizado || !titulo.trim() || guardando) return;
     setGuardando(true);
     setFallo(null);
     try {
-      const guardado = await guardarInforme(
-        api,
-        {
-          titulo: titulo.trim(),
-          cliente_id: consultados.clienteId,
-          desde: consultados.desde,
-          hasta: consultados.hasta,
-          estado: consultados.estadoFiltro || null,
-          version_consulta: "",
-        },
-        nuevaClave(),
-      );
-      setCopiaGuardada(guardado);
-      anunciar?.("Informe guardado en Informes.");
-      void cargarGuardados(1);
+      const guardado = await guardarInforme(api, cuerpo, nuevaClave());
+      alGuardarOk(guardado);
     } catch (error) {
-      if (error instanceof ErrorDeApi) setFallo(error.message);
+      if (
+        error instanceof ErrorDeApi &&
+        error.estado === 409 &&
+        typeof error.informe_id === "number" &&
+        typeof error.version === "string"
+      ) {
+        // Ya hay una copia vigente de esta consulta: se ofrece reemplazarla
+        // con su versión, sin volver a escribir el título (R22, 2k).
+        setConflictoCopia({ id: error.informe_id, version: error.version });
+        setFallo(null);
+      } else if (error instanceof ErrorDeApi) {
+        setFallo(error.message);
+      }
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const reemplazarCopia = async () => {
+    const cuerpo = cuerpoGuardado();
+    if (!cuerpo || !conflictoCopia || guardando) return;
+    setGuardando(true);
+    setFallo(null);
+    try {
+      const guardado = await reemplazarInforme(
+        api,
+        conflictoCopia.id,
+        cuerpo,
+        nuevaClave(),
+        conflictoCopia.version,
+      );
+      alGuardarOk(guardado);
+    } catch (error) {
+      if (
+        error instanceof ErrorDeApi &&
+        error.estado === 409 &&
+        typeof error.informe_id === "number" &&
+        typeof error.version === "string"
+      ) {
+        // Volvió a cambiar: la oferta sigue con la versión nueva y el
+        // aviso explica qué pasó; el título escrito se conserva.
+        setConflictoCopia({ id: error.informe_id, version: error.version });
+        setFallo(
+          "La copia guardada volvió a cambiar mientras la reemplazabas. Tu título se conserva: revísala y vuelve a reemplazarla.",
+        );
+      } else if (error instanceof ErrorDeApi) {
+        setFallo(error.message);
+      }
     } finally {
       setGuardando(false);
     }
@@ -447,6 +503,19 @@ export function InformesPeriodo({
         </Aviso>
       ) : null}
       {fallo ? <Aviso tono="error">{fallo}</Aviso> : null}
+      {conflictoCopia ? (
+        <Aviso
+          tono="info"
+          acciones={
+            <Boton variante="borde" cargando={guardando} onClick={() => void reemplazarCopia()}>
+              Reemplazar la copia guardada
+            </Boton>
+          }
+        >
+          Ya tienes una copia guardada de este informe. Puedes reemplazarla con tu título actual,
+          sin volver a escribirlo.
+        </Aviso>
+      ) : null}
 
       {mostrarConsulta ? (
         <Tarjeta

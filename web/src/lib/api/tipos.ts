@@ -1516,8 +1516,16 @@ export interface components {
         };
         DetalleDelError: {
             code: components["schemas"]["CodigoDeError"];
+            /**
+             * Format: int64
+             * @description Solo en el 409 de copia de informe duplicada (R22): el id de la
+             *     copia vigente para poder reemplazarla.
+             */
+            informe_id?: number | null;
             /** @description Texto para el usuario, en español; nunca trae detalles internos. */
             message: string;
+            /** @description Versión vigente de esa copia, para el `If-Match` del reemplazo. */
+            version?: string | null;
         };
         DiagnosticoDeFila: {
             /** @description `DestinoDeImportacion`; nulo si es de toda la fila. */
@@ -1786,8 +1794,12 @@ export interface components {
             /** Format: int64 */
             tramo_numero?: number | null;
             validacion_gps?: components["schemas"]["ValidacionGpsDeInforme"] | null;
-            /** Format: int64 */
-            viaje_id: number;
+            /**
+             * Format: int64
+             * @description Nulo para los roles de cliente: su proyección no lleva el
+             *     identificador interno del viaje (cruce 5, 2k).
+             */
+            viaje_id?: number | null;
         };
         FilaDeVistaPrevia: {
             diagnosticos: components["schemas"]["DiagnosticoDeFila"][];

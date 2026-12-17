@@ -83,7 +83,9 @@ pub struct ValidacionGpsDeInforme {
 /// instrucciones ni descripción de incidencias.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct FilaDeInforme {
-    pub viaje_id: i64,
+    /// Nulo para los roles de cliente: su proyección no lleva el
+    /// identificador interno del viaje (cruce 5, 2k).
+    pub viaje_id: Option<i64>,
     pub folio: String,
     pub economico: String,
     pub cliente: Option<String>,
@@ -331,7 +333,7 @@ pub(super) fn fila_de_informe(
 ) -> FilaDeInforme {
     let texto = crate::casos::informes::periodo::texto_de_instante;
     FilaDeInforme {
-        viaje_id: fila.viaje_id,
+        viaje_id: Some(fila.viaje_id),
         folio: fila.folio.clone(),
         economico: fila.economico.clone(),
         cliente: fila.cliente.clone(),
@@ -801,12 +803,7 @@ fn informe_nuevo_de(cuerpo: &Value) -> Result<InformeNuevoEntrada, AppError> {
     let estado = match objeto.get("estado") {
         None | Some(Value::Null) => None,
         // 2j/2: un estado fuera del enum del viaje es 400, nunca un 500 de la base.
-        Some(Value::String(texto))
-            if matches!(
-                texto.as_str(),
-                "planificado" | "en_curso" | "completado" | "cancelado"
-            ) =>
-        {
+        Some(Value::String(texto)) if crate::domain::informes::estado_de_viaje_valido(texto) => {
             Some(texto.clone())
         }
         Some(Value::String(_)) => {

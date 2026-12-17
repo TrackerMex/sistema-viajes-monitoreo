@@ -562,4 +562,74 @@ describe("InformesPeriodo", () => {
       within(document.body).getAllByRole("button", { name: "Ver copia" }).length,
     ).toBeGreaterThanOrEqual(1);
   });
+
+  it("r22_guardar_con_copia_repetida_ofrece_reemplazarla_sin_reescribir_el_titulo", async () => {
+    const usuario = userEvent.setup();
+    const { api } = await montar();
+    await consultarPeriodo();
+    expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
+
+    let ifMatch: string | undefined;
+    let cuerpoPut: { titulo?: string; version_consulta?: string } | undefined;
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      throw new ErrorDeApi(
+        409,
+        "conflicto",
+        "Ya guardaste una copia de este informe. Reemplázala para actualizarla.",
+        77,
+        "v9",
+      );
+    });
+    (api.PUT as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async (
+        _ruta: string,
+        opts?: {
+          params?: { header?: Record<string, string> };
+          body?: { titulo?: string; version_consulta?: string };
+        },
+      ) => {
+        ifMatch = opts?.params?.header?.["If-Match"];
+        cuerpoPut = opts?.body;
+        return {
+          data: {
+            id: 77,
+            titulo: "Titulo conservado",
+            cliente: "Logística Bajío",
+            desde: "2026-12-01",
+            hasta: "2026-12-16",
+            creado_en: "2026-12-16T10:00:00-06:00",
+            detalle_disponible: true,
+            puede_reemplazar: true,
+            puede_retirar: true,
+            version: "v-consulta-1",
+            totales: {
+              total_tramos: 5,
+              a_tiempo: 2,
+              con_retraso: 1,
+              en_ruta: 1,
+              programados: 1,
+              cancelados: 0,
+              total_incidencias: 0,
+            },
+          },
+        };
+      },
+    );
+
+    fireEvent.change(screen.getByLabelText(/Título del informe/), {
+      target: { value: "Titulo conservado" },
+    });
+    await usuario.click(screen.getByRole("button", { name: "Guardar informe" }));
+    const reemplazar = await screen.findByRole("button", {
+      name: "Reemplazar la copia guardada",
+    });
+    expect(reemplazar).toBeTruthy();
+
+    await usuario.click(reemplazar);
+    expect(ifMatch).toBe('"v9"');
+    expect(cuerpoPut?.titulo).toBe("Titulo conservado");
+    expect(cuerpoPut?.version_consulta).toBe("v-consulta-1");
+    const avisos = await screen.findAllByRole("status");
+    expect(avisos.some((a) => a.textContent?.includes("Informe guardado en Informes."))).toBe(true);
+  });
 });

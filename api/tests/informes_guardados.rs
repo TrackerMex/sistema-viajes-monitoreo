@@ -1385,7 +1385,7 @@ async fn r21_copia_del_cliente_sin_viaje_id(pool: PgPool) {
     let filas = detalle["detalle"]["filas"].as_array().unwrap();
     assert!(!filas.is_empty());
     for fila in filas {
-        assert_eq!(fila["viaje_id"], 0, "{fila}");
+        assert_eq!(fila["viaje_id"], Value::Null, "{fila}");
     }
     // Monitoreo sí conserva su detalle interno completo.
     let interno = api.ok(&informe(id), MONITORISTA).await;
