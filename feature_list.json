@@ -270,7 +270,7 @@
   {
     "id": 16,
     "name": "migracion-importar-informes",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P2",
     "description": "Importar programación desde Excel, informes (guardar, consultar, PDF) y KPIs.",
     "acceptance_criteria": [
