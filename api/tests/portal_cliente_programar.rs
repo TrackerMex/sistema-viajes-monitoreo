@@ -689,12 +689,15 @@ async fn r21_completa_la_ruta_del_catalogo_y_no_reactiva_la_oculta(pool: PgPool)
     assert_eq!(
         filas(
             &pool,
-            "SELECT id, ruta, instrucciones, veces_usada, activo FROM tramos_catalogo ORDER BY id"
+            "SELECT id, ruta, origen, instrucciones, veces_usada, activo FROM tramos_catalogo \
+             ORDER BY id"
         )
         .await,
         [
-            json!({ "id": 51, "ruta": "R-1", "instrucciones": "Guardada", "veces_usada": 5, "activo": true }),
-            json!({ "id": 52, "ruta": "Vieja", "instrucciones": "Guardada", "veces_usada": 5, "activo": false }),
+            json!({ "id": 51, "ruta": "R-1", "origen": "Patio León", "instrucciones": "Guardada",
+                "veces_usada": 5, "activo": true }),
+            json!({ "id": 52, "ruta": "Vieja", "origen": "Patio Querétaro",
+                "instrucciones": "Guardada", "veces_usada": 5, "activo": false }),
         ]
     );
     // Un evento por la ruta que cambió; la repetida y la oculta, ninguno.
@@ -702,9 +705,17 @@ async fn r21_completa_la_ruta_del_catalogo_y_no_reactiva_la_oculta(pool: PgPool)
         .await
         .into_iter()
         .filter(|e| e["entidad"] == "ruta")
-        .map(|e| json!([e["accion"], e["entidad_id"]]))
+        .map(|e| json!([e["accion"], e["entidad_id"], e["antes"], e["despues"]]))
         .collect();
-    assert_eq!(rutas, [json!(["ruta_cambiada", 51])]);
+    let campos = |ruta: Value, origen: &str| {
+        json!({
+            "ruta": ruta, "origen": origen, "lugar_carga": null,
+            "destino": "Patio Querétaro", "instrucciones": "Guardada",
+        })
+    };
+    let antes = campos(Value::Null, "PATIO LEON");
+    let despues = campos(json!("R-1"), "Patio León");
+    assert_eq!(rutas, [json!(["ruta_cambiada", 51, antes, despues])]);
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -848,6 +859,45 @@ async fn r21_r30_una_firma_de_mas_de_700_caracteres_no_entra_al_catalogo(pool: P
             .collect()
     };
     assert_eq!(sin_recibo(foto(&pool).await), sin_recibo(antes));
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r21_r30_una_firma_de_mas_de_2600_bytes_no_entra_al_catalogo(pool: PgPool) {
+    let api = montar(&pool).await;
+    // Emojis de 4 bytes sin repetir: repetidos, PostgreSQL los comprime y sí
+    // caben en el índice.
+    let emojis = |desde: u32, cuantos: u32| -> String {
+        (desde..desde + cuantos)
+            .map(|n| char::from_u32(0x1F300 + n).unwrap())
+            .collect()
+    };
+    // Dos lugares de 255 emojis y dos separadores: 2 042 bytes.
+    let lugares = |destino: String| {
+        json!({
+            "origen": emojis(0, 255), "lugar_carga": emojis(255, 255), "destino": destino,
+        })
+    };
+    let de_700_caracteres = emojis(510, 188);
+    let justo = format!("{}ab", emojis(510, 139));
+    let uno_de_mas = format!("{}abc", emojis(510, 139));
+    let tramos = vec![
+        con(jornada(HOY), lugares(de_700_caracteres.clone())),
+        con(jornada("2026-12-17"), lugares(uno_de_mas.clone())),
+        con(jornada("2026-12-18"), lugares(justo)),
+    ];
+    let v = programar(&api, viaje("F-1", UNIDAD, JUAN, tramos)).await;
+    assert_eq!(v["tramos"][0]["destino"], de_700_caracteres);
+    let catalogo = "SELECT octet_length(firma_ruta) AS firma, activo FROM tramos_catalogo";
+    let rutas = filas(&pool, catalogo).await;
+    assert_eq!(rutas, [json!({ "firma": 2600, "activo": true })]);
+    for destino in [de_700_caracteres, uno_de_mas] {
+        let larga = con(lugares(destino), json!({ "cliente_id": 2 }));
+        let respuesta = mandar(&api, Envio::alta("rutas-frecuentes/ocultar", larga)).await;
+        assert_eq!(respuesta.estado, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(filas(&pool, catalogo).await, rutas);
+    let ocultas = eventos(&pool).await;
+    assert!(ocultas.iter().all(|e| e["accion"] != "ruta_oculta"));
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
