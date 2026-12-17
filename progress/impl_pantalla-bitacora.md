@@ -38,3 +38,7 @@ Detalle en [`informe-correccion-api.md`](pantalla-bitacora/informe-correccion-ap
 ## Verificación de la versión unida
 
 `./init.sh` completo sobre `6850c25`, que ya incluye Administración (14), con un PostgreSQL propio: código de salida 0. Los conteos están en la revisión. La primera corrida falló en `entorno_dev` porque la base compartida de desarrollo no tenía aplicada la `0012`; se aplicó y se repitió.
+
+## Última vuelta de correcciones
+
+La segunda revisión dejó B2: el estado del GPS se veía como texto JSON. Se corrigió en `9b8ba4e`, junto con M1 a M6 y N5. R4 y R8 llevan una enmienda del leader: un evento sobre una cuenta muestra el nombre de esa cuenta (`entidad_nombre`), nunca el correo. La misma entrega hace exacta la búsqueda de «Cliente» en la prueba de navegador, que chocaba con la campana de la 12 (B6 de esa revisión). Detalle y comprobaciones: `progress/pantalla-bitacora/informe-correccion-final.md`.
