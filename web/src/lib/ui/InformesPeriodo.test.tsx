@@ -356,7 +356,7 @@ describe("InformesPeriodo", () => {
     expect((await screen.findAllByText(/Validado · .*hace 12 min/)).length).toBeGreaterThanOrEqual(
       1,
     );
-    expect(screen.getAllByText("Sin fecha de validación").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Sin fecha de validación")).toBeTruthy();
     expect(document.body.textContent).not.toContain("Sin GPS");
   });
 

@@ -3,7 +3,8 @@
 // equivalente textual, guardar/descargar desde «Total», lista y detalle de
 // copias guardadas (la proyección de cliente, sin historial) y retiro
 // confirmado. Solo monitoreo consulta y guarda; el cliente solo ve sus copias.
-import { useEffect, useRef, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { ErrorDeApi, type ClienteApi } from "../auth/api";
 import {
@@ -21,6 +22,7 @@ import {
   type InformeDePeriodo,
   type ResumenInformeGuardado,
 } from "../api/importaciones";
+import { bloquearEscritura } from "../api/fase";
 import { formatearFechaHora } from "../dominio/fechas";
 import { cn } from "../utils";
 import { Aviso } from "./Aviso";
@@ -144,6 +146,23 @@ export function InformesPeriodo({
   modo,
 }: PropsDeInformesPeriodo) {
   const anunciar = useConfirmacion();
+  const queryClient = useContext(QueryClientContext);
+  // Un 503 `solo_lectura` al guardar o retirar actualiza el estado común por
+  // el mismo camino que el resto de las pantallas: `bloquearEscritura` marca
+  // la fase compartida (la ruta la refleja en la prop) y aquí se refleja de
+  // inmediato (R31, patrón de `api/fase`).
+  const [bloqueadaLocal, setBloqueadaLocal] = useState(false);
+  const soloLecturaEfectiva = soloLectura || bloqueadaLocal;
+  const alResponder503 = (error: unknown): boolean => {
+    if (error instanceof ErrorDeApi && error.estado === 503 && error.codigo === "solo_lectura") {
+      setBloqueadaLocal(true);
+      if (queryClient) bloquearEscritura(queryClient);
+      return true;
+    }
+    return false;
+  };
+  const primerFiltroRef = useRef<HTMLInputElement | null>(null);
+  const enfocarPrimerFiltro = () => primerFiltroRef.current?.focus();
   const esCliente = rol === "cliente_editor" || rol === "cliente_lector";
   const puedeConsultar = !esCliente;
   const [desde, setDesde] = useState("");
@@ -321,7 +340,9 @@ export function InformesPeriodo({
       const guardado = await guardarInforme(api, cuerpo, nuevaClave());
       alGuardarOk(guardado);
     } catch (error) {
-      if (
+      if (alResponder503(error)) {
+        setFallo(null);
+      } else if (
         error instanceof ErrorDeApi &&
         error.estado === 409 &&
         typeof error.informe_id === "number" &&
@@ -354,7 +375,9 @@ export function InformesPeriodo({
       );
       alGuardarOk(guardado);
     } catch (error) {
-      if (
+      if (alResponder503(error)) {
+        setFallo(null);
+      } else if (
         error instanceof ErrorDeApi &&
         error.estado === 409 &&
         typeof error.informe_id === "number" &&
@@ -454,7 +477,7 @@ export function InformesPeriodo({
       await cargarGuardados(paginaGuardados);
       setRetirarId(null);
     } catch (error) {
-      if (error instanceof ErrorDeApi) setFallo(error.message);
+      if (!alResponder503(error) && error instanceof ErrorDeApi) setFallo(error.message);
     } finally {
       setGuardando(false);
     }
@@ -517,7 +540,7 @@ export function InformesPeriodo({
           </EnlaceBoton>
         </Aviso>
       ) : null}
-      {soloLectura && !esCliente ? (
+      {soloLecturaEfectiva && !esCliente ? (
         <Aviso tono="info">
           No se pueden guardar cambios: la aplicación está en modo de solo lectura. Puedes
           consultar, pero no guardar, descargar ni retirar informes.
@@ -563,6 +586,7 @@ export function InformesPeriodo({
           </p>
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Campo
+              ref={primerFiltroRef}
               tipo="fecha"
               etiqueta="Desde"
               obligatorio
@@ -698,18 +722,18 @@ export function InformesPeriodo({
                   tipo="texto"
                   etiqueta="Título del informe"
                   ayuda={
-                    !titulo.trim() && !soloLectura && !esCliente
+                    !titulo.trim() && !soloLecturaEfectiva && !esCliente
                       ? "Escribe un título para guardar"
                       : undefined
                   }
-                  disabled={soloLectura || esCliente}
+                  disabled={soloLecturaEfectiva || esCliente}
                   value={titulo}
                   onChange={(e) => setTitulo(e.currentTarget.value)}
                 />
                 <Boton
                   variante="borde"
                   disabled={
-                    soloLectura ||
+                    soloLecturaEfectiva ||
                     esCliente ||
                     categoria !== null ||
                     desactualizado ||
@@ -725,7 +749,7 @@ export function InformesPeriodo({
                 <Boton
                   variante="borde"
                   disabled={
-                    soloLectura ||
+                    soloLecturaEfectiva ||
                     categoria !== null ||
                     desactualizado ||
                     !informe?.version_consulta
@@ -738,7 +762,7 @@ export function InformesPeriodo({
                   <Boton
                     variante="borde"
                     disabled={
-                      soloLectura ||
+                      soloLecturaEfectiva ||
                       categoria !== null ||
                       desactualizado ||
                       !informe?.version_consulta
@@ -785,6 +809,13 @@ export function InformesPeriodo({
                 tarjetas
                 vacio="No hay tramos para estos filtros."
               />
+              {filasTabla.length === 0 ? (
+                <div>
+                  <Boton variante="borde" onClick={enfocarPrimerFiltro}>
+                    Cambiar filtros
+                  </Boton>
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Boton
                   variante="borde"
@@ -812,7 +843,15 @@ export function InformesPeriodo({
               </div>
             </div>
           ) : !cargando ? (
-            <Vacio>No hay tramos para estos filtros.</Vacio>
+            <Vacio
+              accion={
+                <Boton variante="borde" onClick={enfocarPrimerFiltro}>
+                  Cambiar filtros
+                </Boton>
+              }
+            >
+              No hay tramos para estos filtros.
+            </Vacio>
           ) : null}
         </div>
       ) : null}
@@ -831,7 +870,15 @@ export function InformesPeriodo({
             Informes guardados
           </h2>
           {guardados.length === 0 ? (
-            <Vacio>No hay informes guardados.</Vacio>
+            <Vacio
+              accion={
+                <EnlaceBoton variante="borde" to="/informes">
+                  Volver
+                </EnlaceBoton>
+              }
+            >
+              No hay informes guardados.
+            </Vacio>
           ) : (
             <>
               <TablaDeInforme
@@ -855,7 +902,7 @@ export function InformesPeriodo({
                     </Boton>
                     <Boton
                       variante="borde"
-                      disabled={soloLectura}
+                      disabled={soloLecturaEfectiva}
                       onClick={() => void descargarCopia(copia, "pdf")}
                     >
                       PDF
@@ -863,7 +910,7 @@ export function InformesPeriodo({
                     {!esCliente ? (
                       <Boton
                         variante="borde"
-                        disabled={soloLectura}
+                        disabled={soloLecturaEfectiva}
                         onClick={() => void descargarCopia(copia, "csv")}
                       >
                         CSV
@@ -872,7 +919,7 @@ export function InformesPeriodo({
                     {!esCliente && copia.puede_retirar ? (
                       <Boton
                         variante="destructivo"
-                        disabled={soloLectura}
+                        disabled={soloLecturaEfectiva}
                         onClick={(evento) => {
                           botonRetirarRef.current = evento.currentTarget;
                           setRetirarId(copia);
@@ -967,7 +1014,7 @@ export function InformesPeriodo({
               <Boton
                 variante="destructivo"
                 cargando={guardando}
-                disabled={soloLectura}
+                disabled={soloLecturaEfectiva}
                 onClick={() => void confirmarRetiro()}
               >
                 Retirar informe

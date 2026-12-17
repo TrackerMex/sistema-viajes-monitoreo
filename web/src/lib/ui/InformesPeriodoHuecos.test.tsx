@@ -314,11 +314,8 @@ describe("InformesPeriodo huecos R33", () => {
   });
 });
 
-// DEFECTOS (bloque aparte, encargo-huecos-web): estas pruebas quedan en rojo
-// contra el código actual; no se aflojan ni se arreglan aquí. Se listan en
-// informe-huecos-oc.md con archivo y línea.
-describe("DEFECTOS conocidos (ver informe-huecos-oc.md)", () => {
-  it("R31 DEFECTO: un 503 solo_lectura al guardar actualiza el estado común sin reintentar solo", async () => {
+describe("InformesPeriodo huecos R31–R32 (arreglos 4i)", () => {
+  it("R31: un 503 solo_lectura al guardar actualiza el estado común sin reintentar solo", async () => {
     const error503 = new ErrorDeApi(
       503,
       "solo_lectura",
@@ -345,7 +342,7 @@ describe("DEFECTOS conocidos (ver informe-huecos-oc.md)", () => {
     );
   });
 
-  it("R31 DEFECTO: un 503 solo_lectura al retirar actualiza el estado común sin reintentar solo", async () => {
+  it("R31: un 503 solo_lectura al retirar actualiza el estado común sin reintentar solo", async () => {
     const error503 = new ErrorDeApi(
       503,
       "solo_lectura",
@@ -363,7 +360,7 @@ describe("DEFECTOS conocidos (ver informe-huecos-oc.md)", () => {
     expect((api.DELETE as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
   });
 
-  it("R32 DEFECTO: «No hay tramos para estos filtros.» ofrece «Cambiar filtros» y ningún vacío lleva ícono de éxito", async () => {
+  it("R32: «No hay tramos para estos filtros.» ofrece «Cambiar filtros» y ningún vacío lleva ícono de éxito", async () => {
     await montar({
       periodo: (pagina) => periodo(pagina, 0, []),
     });
@@ -376,14 +373,14 @@ describe("DEFECTOS conocidos (ver informe-huecos-oc.md)", () => {
     ).toBeNull();
   });
 
-  it("R32 DEFECTO: «No hay informes guardados.» ofrece «Volver» y ningún vacío lleva ícono de éxito", async () => {
+  it("R32: «No hay informes guardados.» ofrece «Volver» y ningún vacío lleva ícono de éxito", async () => {
     await montar(
       { guardados: () => ({ informes: [], total: 0, pagina: 1, limite: 25, solo_lectura: false }) },
       "monitorista",
       "guardados",
     );
     expect(await screen.findByText("No hay informes guardados.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Volver" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver" })).toBeTruthy();
     const vacio = screen.getByText("No hay informes guardados.").closest("div");
     expect(
       vacio?.querySelector("svg.lucide-circle-check") ?? vacio?.querySelector(".text-ok"),
