@@ -1,14 +1,136 @@
 # review: pantalla-bitacora
 
-Fecha: 2026-12-16 20:10 CDMX (tercera revisión)
+Fecha: 2026-12-16 21:20 CDMX (quinta revisión)
+Versión revisada: `b299555` (arreglo `14d9f5f`)
+Veredicto: **APROBADO**
+
+B6 está corregido, las tres vistas que ahora comparten el texto se ven igual que antes y `./init.sh` pasa completo. No quedan
+bloqueos.
+
+# Quinta revisión
+
+## Lo que pidió esta vuelta
+
+| Punto | Resultado | Cómo lo comprobé |
+|---|---|---|
+| B6 | corregido | Los 42 eventos que guardó la API dicen «Estado: Abierta → En seguimiento» y «Estado: — → Abierta» en las dos bitácoras. No aparecen JSON, códigos ni `— → —` |
+| Pruebas nuevas | fallan cuando deben | Quitar `abierta`, `en_seguimiento` o `resuelta`, o que la bitácora no las use, pone en rojo las dos de estado. Quitar «Viaje» o «Seguimiento» pone en rojo la de `origen`. Son 7 roturas de 7 |
+| Estados de la base | completos | Los 12 valores de `db/migrations/` tienen etiqueta |
+| `ColaIncidencias` | igual que antes | Mismo HTML que en `6b3b396` con los tres estados y los cinco filtros |
+| `IncidenciasDeViaje` | igual que antes | Mismo HTML con los tres estados |
+| `ResumenMisViajes` | igual que antes | Mismo HTML con los tres estados, con uno desconocido y sin estado; en estos dos casos sigue sin mostrar texto |
+| Trazabilidad | correcta | Existen las 70 pruebas citadas. Los siete hashes están en la rama y sus asuntos coinciden. No hay filas pendientes |
+
+## Hallazgo menor, no bloquea
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| M13 | `web/src/lib/dominio/bitacora.test.ts`, `estados.ts` | La lista de 12 estados de la prueba está escrita a mano. Si una migración agrega un estado, la prueba sigue verde y la bitácora muestra el código. Conviene recordarlo al agregar estados, o volver a `textoLegible` como respaldo solo para `estado`. | baja |
+
+M8, M9 y M10 de la tercera revisión siguen aceptados para después (`progress/impl_pantalla-bitacora.md`).
+
+## Checklist de la quinta revisión
+
+C2 [x]. C3 [x]. C4 [x]. C5 [x]. C6 [x]. C7 [x]. C8 [x] auditoría limpia; sin entradas nuevas. C9 N/A, sin cambios de
+dependencias. C10 [x]. C11 [x].
+
+## Ejecución sobre `b299555`
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh` completo en el worktree, PostgreSQL de 5434, `CARGO_BUILD_JOBS=4` | código **0**. Rust 591 pasan, 0 fallan, 6 ignoradas. Web 697 de 697 en 79 archivos |
+| Playwright con `E2E_PUERTO=4174`, en una copia: `bitacora`, `cola-monitoreo`, `elegir-incidencia`, `detalle-viaje` y `mis-viajes` | código **0**, 84 pasan (2.8 min) |
+
+Nada falló por tiempo. No corrí Playwright completo en esta vuelta; pasó entero sobre `6b3b396`.
+
+## Lo que no comprobé
+
+- Reutilicé los eventos de la tercera revisión, porque `api/` y `db/` no cambian. La bitácora del viaje la comprobé con su componente.
+- Siguen sin comprobar Clerk real, el rol de producción y un lector de pantalla.
+
+Borré la copia. No modifiqué código, specs ni pruebas. Registros en `/tmp/claude-1000/s/128621444770/scratchpad/rev24e/`.
+
+---
+
+# Cuarta revisión
+
+Fecha: 2026-12-16 21:10 CDMX
+Versión revisada: `6b3b396` (arreglo `1f814e5`)
+Veredicto: **CAMBIOS** (rechazado)
+
+B5, M7, M11, M12 y los R-id están corregidos. Queda **un** bloqueo pequeño, causado por este arreglo: los estados de
+incidencia salen como código («Estado: abierta → en_seguimiento»). Faltan tres etiquetas y una prueba.
+
+## Bloqueo
+
+### B6 · R8 · El estado de una incidencia sale como código interno · gravedad media · regresión
+
+No es el B6 de la revisión de la 12.
+
+- **Dónde:** `web/src/lib/dominio/bitacora.ts:224` y la tabla de la línea 87. Afecta a `/bitacora` y a la bitácora del viaje.
+- **Qué pasa:** antes, un estado sin etiqueta pasaba por `textoLegible`. Ahora sale literal, y la tabla no tiene los tres
+  estados de incidencia: `abierta`, `en_seguimiento` y `resuelta`. Los otros nueve estados de la base sí están.
+- **Cómo se reproduce:** `PUT /api/v2/incidencias/viaje/3/estado` con `{"estado":"en_seguimiento"}`.
+
+  | Evento real | En `c40708b` | En `6b3b396` |
+  |---|---|---|
+  | Estado de incidencia | `Estado: Abierta → En seguimiento` | `Estado: abierta → en_seguimiento` |
+  | Incidencia registrada | `Estado: — → Abierta` | `Estado: — → abierta` |
+
+- **Ninguna prueba lo detecta:** las 694 de la web pasan así.
+- **Para cerrar:** agregar las tres etiquetas a `ETIQUETAS_DE_VALOR_ESTADO` y una prueba con los tres estados. Lo probé en la
+  copia: los eventos reales se leen bien y las pruebas de la Bitácora siguen verdes. `estado` nunca lo escribe una persona, así que
+  volver a `textoLegible` como respaldo tampoco oculta nada.
+
+## Lo que pidió esta vuelta
+
+| Punto | Resultado | Cómo lo comprobé |
+|---|---|---|
+| B5 texto literal | corregido | Con los eventos que guardó la API se leen «[URGENTE] Llanta trasera, se avisó al cliente», «[1] Primera llamada», «{Otro}» y «[URGENTE] Avisar al llegar» en las dos bitácoras. «[Norte] SA» y «[1,2]», con las pruebas nuevas |
+| GPS heredado | corregido | «[Patio] Carr. 57» se lee completo. El GPS capturado sigue saliendo por conceptos |
+| `origen` | corregido | «PATIO_NORTE» queda como se escribió |
+| Efecto contrario | **falla en `estado`** (B6) | En 42 eventos reales no aparecen JSON, `— → —` ni otros códigos |
+| M7 | corregido | Ya no sale «Tramo activado: — → 13» |
+| M12 | corregido | «Severidad: — → Alta» y «Lugar de carga». La primera captura sobre un GPS heredado sigue diciendo «Validación actualizada», sin los conceptos; no bloquea |
+| M11 | corregido | Su prueba falla con `fuePropia = false` y también sin marcar en `actualizar` |
+| R-id | corregido | Todas lo nombran en el título, salvo cuatro que lo llevan en el grupo (`R7 y R10: …`, `R8: …`) |
+| Trazabilidad | correcta | Existen las 67 pruebas citadas, con los títulos nuevos. Los seis hashes están en la rama y sus asuntos coinciden. No hay filas pendientes |
+| M8, M9 y M10 | aceptados para después | Anotados en `impl_pantalla-bitacora.md` |
+
+**Menor:** quitar las etiquetas «Viaje» y «Seguimiento» de `origen` no rompe ninguna prueba.
+
+## Checklist de la cuarta revisión
+
+C2 [x]. C3 [x]. C4 [ ] falta la prueba de B6. C5 [x]. C6 [x]. C7 [x]. C8 [x] auditoría limpia; sin entradas nuevas.
+C9 N/A. C10 [x]. C11 [ ] código interno en la interfaz (B6).
+
+## Ejecución sobre `6b3b396`
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh` completo en el worktree, PostgreSQL de 5434, `CARGO_BUILD_JOBS=4` | código **0**. Rust 591 pasan, 0 fallan, 6 ignoradas. Web 694 de 694 en 79 archivos |
+| `web/e2e/bitacora.spec.ts` con `E2E_PUERTO=4174`, en una copia | código **0**, 24 pasan |
+| Playwright completo, en la copia | código **0**, 264 pasan (4.6 min) |
+| Quitar cada arreglo, en la copia | Vitest 8 de 8 en rojo |
+
+Corrí Playwright completo porque `bitacora.ts` también lo usa el detalle del viaje (`BitacoraViaje.tsx:152`).
+
+Los eventos reales son las respuestas de la API que guardé en la tercera revisión. No los volví a generar, porque `api/` y `db/` no
+cambian desde `c40708b`. La bitácora del viaje la comprobé con su componente, no con la página completa.
+
+Borré la copia. No modifiqué código, specs ni pruebas. Registros en `/tmp/claude-1000/s/128621444770/scratchpad/rev24d/`.
+
+---
+
+# Tercera revisión
+
+Fecha: 2026-12-16 20:10 CDMX
 Versión revisada: `c40708b` (diff `3b35cf8..c40708b`)
 Veredicto: **CAMBIOS** (rechazado)
 
 El GPS ya se lee en palabras (B2) y M1 a M6 y N5 están corregidos. Queda **un** bloqueo nuevo, causado por la
 corrección de B2: la bitácora oculta texto escrito por personas cuando empieza con `[` o `{` (B5). Se arregla
 quitando un bloque de nueve líneas. `./init.sh` y Playwright pasan completos.
-
-# Tercera revisión
 
 ## Bloqueo
 

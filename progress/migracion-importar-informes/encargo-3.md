@@ -12,7 +12,7 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Sin commit. Playwrig
 
 - Componentes base en `main`: `MarcoApp`, `EncabezadoPagina`, `Boton`, `EnlaceBoton`, `Campo`, `ChipEstado`, `Tarjeta`, `Aviso`, `Avatar`, `Esqueleto`, `Vacio`, `Filtros`, `Segmentado`, `Dialogo`, `Casilla`, `Toast` — todos en `web/src/lib/ui/` de este árbol; no importes shadcn directo desde una pantalla. La `Tabla` de la 8 es la de viajes (`web/src/lib/ui/Tabla.tsx:11-15`, `PropsDeTabla { viajes }`): no la reusás. Tus tablas (correspondencias, vista previa, informes) se construyen con las primitivas de `shadcn/table` que ya viven en `web/src/lib/ui/shadcn/table.tsx`, envueltas en un componente propio de esta feature en `web/src/lib/ui/` (`TablaDeInforme.tsx`, con su prueba).
 - `useFase()` y `GET /api/v2/fase` de la 11: `web/src/lib/api/fase.ts` en `main`.
-- La variante multilínea de `Campo` y TanStack Form + Zod: están en la rama 15 (`feat/migracion-portal-cliente:web/src/lib/ui/Campo.tsx` y su `web/package.json` con `@tanstack/react-form` 1.33.6 y `zod` 4.6.7, verificado), pero **no** en `main`. Al empezar compruebas tu base: si ya vienen mergeados, no agregas nada; si faltan, agregas solo lo que usen tus pantallas con las versiones de `docs/stack.md` §5 (`@tanstack/react-form` 1.33.6, `zod` 4.6.7, `@tanstack/react-table` 9.3.1 si la necesitás), siempre con pnpm.
+- La variante multilínea de `Campo` y TanStack Form + Zod: están en la rama 15 (`feat/migracion-portal-cliente:web/src/lib/ui/Campo.tsx` y su `web/package.json` con `@tanstack/react-form` 1.33.6 y `zod` 4.6.7, verificado), pero **no** en `main`. Tu base ya trae la 15 fusionada, así que `@tanstack/react-form` y `zod` ya vienen (verificado en `portal-15:web/package.json`): no agregas dependencias y `@tanstack/react-table` no se usa en esta feature, siempre con pnpm.
 
 ## Pruebas por R-id (nombre y cómo falla si se rompe)
 
@@ -36,6 +36,9 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Sin commit. Playwrig
 - Con un envío incierto en espera, editar el campo y pulsar «Reintentar» perdería la edición (hallazgo 4 de la revisión web de la 15): bloqueá los campos mientras haya reintento pendiente y ofrecé las dos salidas.
 - `Campo` en `main` no trae multilínea ni archivo: reusar la variante de la 15 solo si ya está en tu base; el soporte de archivo lo agregás vos a `Campo.tsx`, sin crear otro campo paralelo.
 - La fase se lee solo de `GET /api/v2/fase` con `useFase()`; ante fallo se asume solo lectura y no se inventa otra consulta de fase.
+- La prueba de texto largo incluye una sola palabra sin espacios (título o ruta de ~400 caracteres) y falla si se quitan los `wrap-*` (lección B4 de la revisión de la 24).
+- Espera a que la respuesta se procese antes de afirmar que el diálogo conserva lo capturado al fallar; mutar «cerrar al fallar» debe poner la prueba en rojo (lecciones B8 de la 12 y O2 de la 14).
+- Corre `src/salida-del-build.test.ts` en tu entrega: el paquete principal tiene presupuesto de 500 000 bytes y no caben exports extra en los archivos de ruta.
 - `api-sintetica.ts` lo edita otra feature: instalá tus respuestas con `page.route` en tu propia spec.
 
 ## Qué no tocar

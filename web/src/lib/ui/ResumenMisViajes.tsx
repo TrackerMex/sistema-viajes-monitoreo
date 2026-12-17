@@ -4,7 +4,7 @@
 // El slot `acciones` lo pone el padre (p. ej. «Compartir seguimiento», 19).
 import type { ReactNode } from "react";
 
-import { estadoViaje } from "../dominio/estados";
+import { estadoViaje, ETIQUETAS_ESTADO_INCIDENCIA } from "../dominio/estados";
 import { formatearFechaHora, hora } from "../dominio/fechas";
 import { rutaDeTramo, tramoEnCurso, type Tramo, type Viaje } from "../dominio/viajes";
 import { Avatar } from "./Avatar";
@@ -58,14 +58,7 @@ export function ResumenMisViajes({ viaje, ahora, acciones }: PropsDeResumenMisVi
 // En lectura (E3) no llega estado. Cuando la API de escritura lo incluya
 // solo se muestran los tres valores del contrato, sin inferirlos de las notas.
 function EstadoDeIncidencia({ estado }: { estado: unknown }) {
-  const texto =
-    estado === "abierta"
-      ? "Abierta"
-      : estado === "en_seguimiento"
-        ? "En seguimiento"
-        : estado === "resuelta"
-          ? "Resuelta"
-          : null;
+  const texto = typeof estado === "string" ? (ETIQUETAS_ESTADO_INCIDENCIA[estado] ?? null) : null;
   return texto ? (
     <>
       {" "}

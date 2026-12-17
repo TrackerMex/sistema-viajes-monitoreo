@@ -327,3 +327,25 @@ La primera verificación completa falló en tres pruebas de la web: el paquete p
 El ensayo de unión con la 24 mostró que la `0012` ocultaba a `monitorista` los eventos administrativos, contra la decisión N5 de `pantalla-bitacora`. Se quitó ese filtro.
 
 Verificación final: 575 pruebas de Rust y 647 de la web, dos veces (quien integra y el revisor), y 240 casos de navegador. El revisor rompió el código a propósito en 28 puntos y las pruebas detectaron 27. [Entrega](impl_migracion-administracion.md) y [revisión](review_migracion-administracion.md). Quedan dos detalles menores por corregir (O1 y O2 de la revisión). Clerk real se prueba en la 17.
+
+
+## 2026-12-16 · pantalla-bitacora (24)
+
+Base, API y web en su propio worktree; consultas e índices con subagentes de Claude, la pantalla con agentes de herdr.
+
+Hicieron falta cinco revisiones. La primera encontró que el filtro de fecha no usaba su índice con RLS. Las siguientes, textos que mostraban JSON, identificadores o códigos internos, y un arreglo que ocultaba lo que escribe una persona. La regla que quedó: lo que escribe una persona se muestra tal cual y solo los códigos conocidos llevan etiqueta.
+
+Cada evento muestra a quién o a qué afecta (`entidad_nombre`), nunca el correo. Admin y monitorista ven lo mismo (N5).
+
+Verificación final: 591 pruebas de Rust y 697 de la web por el revisor, y 264 casos de navegador. [Entrega](impl_pantalla-bitacora.md) y [revisión](review_pantalla-bitacora.md). Quedan cuatro detalles menores (M8, M9, M10 y M13).
+
+
+## 2026-12-16 · migracion-notificaciones (12)
+
+API y detector por una parte, campana por otra, en su propio worktree.
+
+La base y la API pasaron la primera revisión sin bloqueos; la campana necesitó cuatro. Varios arreglos seguidos tapaban un caso y abrían otro (B7 a B9) hasta que se quitó la causa: el error de una marca vive en un solo estado y lo visible se calcula de él.
+
+El margen del detector pasó de 500 a 10 000 ids, porque un alta de cientos de viajes que confirmaba tarde perdía avisos.
+
+Verificación final sobre la unión con la 14 y la 24: 616 pruebas de Rust, 749 de la web y 280 casos de navegador. [Entrega](impl_migracion-notificaciones.md) y [revisión](review_migracion-notificaciones.md). Quedan tres detalles menores (N16 a N18), que resuelve la 23. Sin comprobar: el aviso de escritorio en un navegador real y la web con Clerk real.

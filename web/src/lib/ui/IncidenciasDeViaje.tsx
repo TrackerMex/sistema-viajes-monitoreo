@@ -2,6 +2,7 @@
 // internos se reservan a monitoreo, incluso si los trae una respuesta antigua.
 import { CircleAlert, CircleCheck, Hourglass } from "lucide-react";
 
+import { ETIQUETAS_ESTADO_INCIDENCIA } from "../dominio/estados";
 import { hora, formatearFechaHora } from "../dominio/fechas";
 import { rutaDeTramo, type Tramo } from "../dominio/viajes";
 import { ChipEstado } from "./ChipEstado";
@@ -9,9 +10,13 @@ import { Tarjeta } from "./Tarjeta";
 import { Vacio } from "./Vacio";
 
 const ESTADOS = {
-  abierta: { texto: "Abierta", tono: "retraso", icono: CircleAlert },
-  en_seguimiento: { texto: "En seguimiento", tono: "neutro", icono: Hourglass },
-  resuelta: { texto: "Resuelta", tono: "ok", icono: CircleCheck },
+  abierta: { texto: ETIQUETAS_ESTADO_INCIDENCIA.abierta!, tono: "retraso", icono: CircleAlert },
+  en_seguimiento: {
+    texto: ETIQUETAS_ESTADO_INCIDENCIA.en_seguimiento!,
+    tono: "neutro",
+    icono: Hourglass,
+  },
+  resuelta: { texto: ETIQUETAS_ESTADO_INCIDENCIA.resuelta!, tono: "ok", icono: CircleCheck },
 } as const;
 
 export interface PropsDeIncidenciasDeViaje {
