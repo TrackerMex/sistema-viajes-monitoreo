@@ -529,7 +529,7 @@ describe("B3/N3/N4: error inicial, espacio en Folio e historial", () => {
     expect(screen.getByLabelText("Tipo")).toBeTruthy();
   });
 
-  it("N3: una pausa después de un espacio en Folio no borra el espacio", async () => {
+  it("N3/R7: una pausa después de un espacio en Folio no borra el espacio", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const cambios: FiltrosBitacora[] = [];
     function Contenedor() {
@@ -580,7 +580,7 @@ describe("B3/N3/N4: error inicial, espacio en Folio e historial", () => {
     ).toBeTruthy();
   });
 
-  it("N2: la paginación deja entrada en el historial y «Atrás» regresa a la página 1", async () => {
+  it("N2/R9: la paginación deja entrada en el historial y «Atrás» regresa a la página 1", async () => {
     const api = {
       GET: vi.fn(
         async (
@@ -687,7 +687,7 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     });
   });
 
-  it("M1: cambiar URL por otra vía antes de 300 ms cancela el temporizador de Folio y limpia el campo", async () => {
+  it("M1/R7: cambiar URL por otra vía antes de 300 ms cancela el temporizador de Folio y limpia el campo", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const cambios: Array<FiltrosBitacora> = [];
     let actualizarExterno: ((f: FiltrosBitacora) => void) | null = null;
@@ -724,7 +724,7 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(cambios).toEqual([]);
   });
 
-  it("M1: limpiar filtros durante una navegación lenta limpia folioPendienteRef", async () => {
+  it("M1/R7: limpiar filtros durante una navegación lenta limpia folioPendienteRef", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let navegarA: ((f: FiltrosBitacora) => void) | null = null;
     function Contenedor() {
@@ -758,7 +758,7 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(campo.value).toBe("TN");
   });
 
-  it("M2: muestra entidad_nombre junto al evento solo cuando llega", async () => {
+  it("M2/R8: muestra entidad_nombre junto al evento solo cuando llega", async () => {
     await montar({
       datos: {
         ...RESPUESTA_BASE,
@@ -821,7 +821,7 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(screen.getByText(/· Juan Pérez/)).toBeTruthy();
   });
 
-  it("M4 y N5: limpiar cancela temporizador, escribir usa replace=true, y el salto de línea aplica en folio, cambios y usuario", async () => {
+  it("M4/N5/R7/R13: limpiar cancela temporizador, escribir usa replace=true, y el salto de línea aplica en folio, cambios y usuario", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const llamadas: Array<{ filtros: FiltrosBitacora; reemplazar?: boolean | undefined }> = [];
     await montar({
@@ -871,7 +871,7 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(actor.className).toContain("break-words");
   });
 
-  it("M5: al reintentar tras un error inicial muestra el esqueleto de carga", async () => {
+  it("M5/R10: al reintentar tras un error inicial muestra el esqueleto de carga", async () => {
     let reintentarContenedor: (() => void) | null = null;
     function Contenedor() {
       const [estado, setEstado] = useState<{ cargando: boolean; error: Error | null }>({
@@ -897,5 +897,87 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
       reintentarContenedor?.();
     });
     expect(screen.getByText("Cargando eventos de la bitácora")).toBeTruthy();
+  });
+
+  it("B5/R8: en BitácoraGeneral notas, nombres, instrucciones, GPS heredado con «[» y origen libre se muestran literales", async () => {
+    await montar({
+      datos: {
+        ...RESPUESTA_BASE,
+        total: 3,
+        eventos: [
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 21,
+            accion: "registrar_incidencia",
+            antes: null,
+            despues: {
+              notas: "[URGENTE] Llanta trasera, se avisó al cliente",
+              instrucciones: "{ver correo}",
+            },
+          },
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 22,
+            accion: "cliente_renombrado",
+            antes: { nombre: "[Norte] SA" },
+            despues: { nombre: "[Norte] SA de CV" },
+          },
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 23,
+            accion: "gps",
+            antes: { id: 12, gps_estado: "[Patio] Carr. 57" },
+            despues: { id: 12, gps_estado: "Carr. 57 km 180, Qro." },
+          },
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 24,
+            accion: "solicitud_creada",
+            antes: { origen: "PATIO_NORTE", notas: "[1,2]" },
+            despues: { origen: "PATIO_SUR", notas: "[1,2]" },
+          },
+        ],
+      },
+    });
+    expect(screen.getByText(/\[URGENTE\] Llanta trasera, se avisó al cliente/)).toBeTruthy();
+    expect(screen.getByText(/\{ver correo\}/)).toBeTruthy();
+    expect(screen.getByText(/\[Norte\] SA → \[Norte\] SA de CV/)).toBeTruthy();
+    expect(screen.getByText(/\[Patio\] Carr\. 57/)).toBeTruthy();
+    expect(screen.getByText(/PATIO_NORTE → PATIO_SUR/)).toBeTruthy();
+  });
+
+  it("M11/R7: escribir en Folio y cambiar Tipo antes de 300 ms conserva lo escrito y aplica ambos filtros", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cambios: FiltrosBitacora[] = [];
+    function Contenedor() {
+      const [filtros, setFiltros] = useState<FiltrosBitacora>({});
+      return (
+        <BitacoraGeneral
+          datos={RESPUESTA_BASE}
+          facetas={{ clientes: [], usuarios: [], tipos: ["gps", "seguimiento"] }}
+          cargando={false}
+          error={null}
+          filtros={filtros}
+          alCambiarFiltros={(siguiente) => {
+            setFiltros(siguiente);
+            cambios.push(siguiente);
+          }}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={vi.fn()}
+          claveNavegacion={JSON.stringify(filtros)}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora");
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = screen.getByLabelText("Folio") as HTMLInputElement;
+    await usuario.type(campo, "TN");
+    await usuario.selectOptions(screen.getByLabelText("Tipo"), "gps");
+    expect(campo.value).toBe("TN");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(campo.value).toBe("TN");
+    expect(cambios.at(-1)).toEqual(expect.objectContaining({ folio: "TN", tipo: "gps" }));
   });
 });

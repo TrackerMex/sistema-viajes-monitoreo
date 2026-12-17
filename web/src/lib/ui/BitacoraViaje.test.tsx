@@ -263,4 +263,33 @@ describe("R40 y R42: texto largo y controles", () => {
     }
     expect(within(document.body).getByRole("heading", { name: "Bitácora del viaje" })).toBeTruthy();
   });
+
+  it("B5/R8: textos con «[» o «{», GPS heredado con «[» y origen libre se leen literales en la bitácora del viaje", () => {
+    montar({
+      eventos: pagina([
+        {
+          ...EVENTO_BASE,
+          id: 50,
+          accion: "registrar_incidencia",
+          antes: undefined,
+          despues: {
+            notas: "[URGENTE] Llanta trasera, se avisó al cliente",
+            instrucciones: "{ver correo}",
+            origen: "PATIO_NORTE",
+          },
+        },
+        {
+          ...EVENTO_BASE,
+          id: 51,
+          accion: "gps",
+          antes: { id: 12, gps_estado: "[Patio] Carr. 57" },
+          despues: { id: 12, gps_estado: "Carr. 57 km 180, Qro." },
+        },
+      ]),
+    });
+    expect(screen.getByText(/\[URGENTE\] Llanta trasera, se avisó al cliente/)).toBeTruthy();
+    expect(screen.getByText(/\{ver correo\}/)).toBeTruthy();
+    expect(screen.getByText(/PATIO_NORTE/)).toBeTruthy();
+    expect(screen.getByText(/\[Patio\] Carr\. 57/)).toBeTruthy();
+  });
 });

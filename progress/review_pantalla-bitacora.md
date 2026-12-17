@@ -1,13 +1,128 @@
 # review: pantalla-bitacora
 
-Fecha: 2026-12-16 18:35 CDMX (segunda revisión)
+Fecha: 2026-12-16 20:10 CDMX (tercera revisión)
+Versión revisada: `c40708b` (diff `3b35cf8..c40708b`)
+Veredicto: **CAMBIOS** (rechazado)
+
+El GPS ya se lee en palabras (B2) y M1 a M6 y N5 están corregidos. Queda **un** bloqueo nuevo, causado por la
+corrección de B2: la bitácora oculta texto escrito por personas cuando empieza con `[` o `{` (B5). Se arregla
+quitando un bloque de nueve líneas. `./init.sh` y Playwright pasan completos.
+
+# Tercera revisión
+
+## Bloqueo
+
+### B5 · R8 · Un texto que empieza con «[» o «{» sale como «Formato no reconocido» · gravedad media · regresión
+
+- **Dónde:** `web/src/lib/dominio/bitacora.ts:162-170` (`textoValor`). Afecta a `/bitacora` y a la bitácora del viaje
+  (`BitacoraViaje.tsx:152`).
+- **Qué pasa:** la función intenta leer como JSON cualquier texto que empiece así, sin mirar de qué campo viene. Si no es
+  JSON, lo sustituye. R8 pide mostrar el texto literalmente. El dato sigue en la base, pero la pantalla no lo enseña.
+- **Cómo se reproduce:** por la API real, `POST /api/v2/viajes/5/tramos/12/incidencias` con
+  `"notas":"[URGENTE] Llanta trasera, se avisó al cliente"`. Lo mismo pasa con `instrucciones` de una solicitud de edición.
+
+  | Texto guardado | En `3b35cf8` | En `c40708b` |
+  |---|---|---|
+  | `[URGENTE] Llanta trasera` (notas) | se lee completo | `Notas: — → Formato no reconocido` |
+  | `[Norte] SA` → `[Norte] SA de CV` (nombre) | se lee completo | `Nombre: Formato no reconocido → Formato no reconocido` |
+  | `[1,2]` (notas) | se lee completo | `Notas: — → 2` |
+
+- **Mismo origen, línea 228:** `origen` pasa por `textoLegible`, y en una solicitud `origen` es un lugar que escribe el
+  cliente. `PATIO_NORTE` sale como «PATIO NORTE».
+- **Para cerrar:** quitar ese bloque de `textoValor`. `gps_estado` ya se atiende antes, en `lineasDeGps`, así que el bloque
+  sobra. Lo probé en la copia: las 56 pruebas de bitácora siguen verdes, los eventos reales no vuelven a mostrar JSON y las
+  notas se leen. En `origen`, etiquetar solo los códigos conocidos y dejar lo demás como está escrito. Hace falta una
+  prueba con una nota que empiece con `[`.
+- **Decidir a la vez:** un GPS heredado como «[Patio] Carr. 57» también se oculta (línea 244).
+
+## Para aprobar, por regla del reviewer
+
+Las pruebas nuevas `M1: …` (dos), `M2: …`, `M4 y N5: …`, `M5: …` y la de Playwright `M1 y M6: …` no nombran su requisito, ni
+en el título ni en su grupo. Hay que agregar R7, R8, R10 o R13 según toque. Otras de vueltas anteriores tienen la misma falta
+(`N2: …`, `N3: …`) y no lo señalé entonces; conviene corregirlas juntas y actualizar la trazabilidad con los títulos nuevos.
+
+## Estado de los hallazgos anteriores
+
+| Hallazgo | Estado | Cómo lo comprobé |
+|---|---|---|
+| B2 GPS legible | cerrado | Cuatro capturas con `PUT …/gps` real: «Paro de motor: Pendiente → Validado». Ningún evento real muestra JSON, guiones bajos de códigos ni `— → —` |
+| M1 Folio antes de 300 ms | corregido | «Atrás», «Atrás» dos veces, enlace «Bitácora» y limpiar con navegación en curso: con `3b35cf8` fallan, con `c40708b` no |
+| M2 cuenta afectada | corregido | Ver `entidad_nombre` |
+| M3 códigos internos | corregido | Roles, origen de la decisión y «Salida de patio real» en palabras |
+| M4 y N5 pruebas | corregido | Quitar cada arreglo pone en rojo su prueba: 8 de 8 |
+| M5 espera tras un error | corregido | Quitar el esqueleto pone en rojo su prueba |
+| M6 «Administrador» partido | corregido | Con 34 eventos reales y nombres de prueba cabe en una línea a 1440, 1280, 1024 y 768 px. Sin el arreglo se parte a 1024 y 768 px |
+
+## `entidad_nombre`
+
+- **Correo:** ninguno de los nueve correos de la base sale en la respuesta. Cambiar `u.nombre` por `u.email` pone en rojo la prueba.
+- **Cuenta borrada:** la clave no llega. **Cuenta sin nombre:** llega `""`. En los dos casos la pantalla solo muestra la acción.
+- **Identificadores repetidos:** 13 eventos de viaje, tramo u otra entidad comparten número con una cuenta y ninguno toma su nombre.
+- **Clientes:** editor, lector y una cuenta cliente creada con la 14 reciben 403.
+- **Plan con 100 000 eventos, como `tracker_app`:** los dos límites de la fecha siguen en `Index Cond`. El `JOIN` se aplica
+  solo a los 50 eventos de la página. La consulta completa tarda 4.0 ms y un día por HTTP, entre 22 y 42 ms con la máquina cargada.
+
+## Hallazgos que no bloquean
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| M7 | `api/src/casos/monitoreo.rs:221`, `bitacora.ts` (`esIdInterno`) | Al completar un tramo se lee «Tramo activado: — → 13». El 13 es el id interno, no el número de tramo, y confunde. Pasa cada vez que se completa un tramo y otro se activa. La activación ya tiene su propio evento. Conviene ocultarlo en esta vuelta. | media-baja |
+| M8 | `BitacoraGeneral.tsx:168` | **Ya pasaba en `3b35cf8`.** Los filtros nuevos parten de la URL que ya cargó, no de la última pedida. Con una navegación en curso se pierde el cambio anterior. Con 900 ms de espera, igual en las dos versiones: «Limpiar» y luego Tipo deja `?folio=TN&tipo=gps` con Folio vacío; Folio y luego Tipo deja «TN» escrito sin filtrar; Tipo y luego Folio pierde Tipo. Solo ocurre con la sesión en caché vencida (5 min) y una respuesta lenta. | media-baja |
+| M9 | `BitacoraGeneral.tsx:110-128` | **Ya pasaba en `3b35cf8`.** «Atrás» con la navegación de Folio en curso deja «AB» en el campo y la URL sin folio: la marca de navegación propia se gasta en el «Atrás». Misma condición que M8. | baja |
+| M10 | `BitacoraGeneral.tsx:461` | **Nuevo.** Escribir en Folio y pulsar «Página siguiente» antes de 300 ms borra lo escrito. Antes se aplicaba el folio. | baja |
+| M11 | pruebas | Ninguna prueba cubre que una navegación propia respete lo escrito: con `fuePropia = false`, o sin marcar en `actualizar`, escribir «TN» y elegir Tipo borra «TN», y Vitest y Playwright siguen verdes. La prueba de M6 en Playwright tampoco detecta que se quite el arreglo; a 1024 px y con varias filas sí se notaría. | media-baja |
+| M12 | `bitacora.ts` | La primera captura sobre un GPS heredado dice «Carr. 45D km 120, Gto. → Validación actualizada», sin los conceptos. «Severidad: — → alta» va en minúscula y se lee «Lugar carga». | baja |
+
+## M1: cómo intenté desfasarlo
+
+- **Navegación rápida:** ningún desfase entre campo, URL y consulta.
+- **Secuencias al azar:** 70 por ancho, con esperas de 200 a 900 ms. Terminan desfasadas 7 a 1440 px y 8 a 390 px. Con
+  `3b35cf8` y la misma semilla son 6 a 1440 px. Todas incluyen una navegación lenta. Las que seguí paso a paso son M8 y M9.
+- **Tecleo mientras carga otra navegación propia:** 28 combinaciones de red y ritmo. Nunca se pierde texto; en 3 se pierde Tipo (M8).
+- **Navegación propia que no cambia la URL** («TN » sobre «TN») seguida de más texto y «Atrás»: coincide.
+- **`StrictMode`:** todo lo anterior corrió con él, porque Playwright usa el servidor de desarrollo. No lo probé con el build de producción.
+
+## B6 de la 12
+
+`{ exact: true }` solo precisa la búsqueda. Las líneas que cambian conservan la misma acción y la misma comprobación, y no se quitó ninguna.
+
+## Checklist de la tercera revisión
+
+C2 [x]. C3 [x]. C4 [ ] pruebas sin R-id, y falta la de B5. C5 [x] existen las 61 pruebas citadas; los cinco hashes están en la
+rama y sus asuntos coinciden; las filas con pruebas nuevas citan `9b8ba4e`; no hay filas pendientes. C6 [x]. C7 [x]. C8 [x] auditoría limpia, sin correos y con 403 para clientes.
+C9 N/A. C10 [x]. C11 [ ] texto oculto (B5).
+
+## Ejecución sobre `c40708b`
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh` completo en el worktree, PostgreSQL de 5434, `CARGO_BUILD_JOBS=4` | código **0**. Rust 591 pasan, 0 fallan, 6 ignoradas. Web 689 de 689 en 79 archivos |
+| `E2E_PUERTO=4174 pnpm --dir web test:e2e`, en una copia | código **0**, 264 pasan (9.5 min) |
+| Romper los arreglos, en la copia | API 3 de 3 en rojo. Vitest 22 de 34. Playwright 5 de 13 |
+
+Nada de lo anterior falló por tiempo. Una corrida de mi sondeo al azar a 390 px sí agotó el suyo, porque esperaba un botón que ya
+no estaba; corregí el sondeo y la repetición terminó. Las cifras del informe (689, 16 y 24) son correctas.
+
+## Lo que no pude comprobar en esta vuelta
+
+- Los eventos del operador (`clerk`, `accesos`) salen de `registrar_evento`, no de los comandos completos.
+- El enlace «Bitácora» antes de 300 ms solo lo probé a 1440 px; a 390 px no está a la vista.
+- Usé datos sintéticos. Siguen sin comprobar Clerk real, el rol de producción y un lector de pantalla.
+
+Borré las copias y su compilación. No modifiqué código, specs ni pruebas. Registros en
+`/tmp/claude-1000/s/128621444770/scratchpad/rev24c/`: `init.log`, `e2e.log`, `formas.txt`, `rev24c.log`, `sondeos.log`,
+`sondeos-viejo.log`, `final3.log`, `mutw3.log`, `mutw4.log`, `mute3.log`, `mutr3.log`, `rev24c.rs` y `rev24c.spec.ts`.
+
+---
+
+# Segunda revisión
+
+Fecha: 2026-12-16 18:35 CDMX
 Versión revisada: `657c31b`, unida con Administración (14)
 Veredicto: **CAMBIOS** (rechazado)
 
 Queda **un** bloqueo: los eventos de GPS siguen mostrando JSON crudo (B2). B1, B3 y B4 están cerrados, N1 a N5
 están corregidos y la unión con la 14 está bien. `./init.sh` y Playwright pasan completos.
-
-# Segunda revisión
 
 ## Bloqueo
 
