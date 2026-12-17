@@ -11,6 +11,7 @@ pub mod estado_copia;
 pub mod eventos;
 pub mod fase;
 pub mod formato;
+pub mod importaciones;
 pub mod importaciones_alta;
 pub mod importaciones_plantillas;
 pub mod incidencias;

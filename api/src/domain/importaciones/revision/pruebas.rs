@@ -169,6 +169,7 @@ fn guardado(tramos: Vec<TramoProgramado>) -> ViajeConocido {
         tramos: tramos
             .into_iter()
             .map(|programado| TramoConocido {
+                id: 0,
                 en_papelera: false,
                 programado,
             })

@@ -17,6 +17,10 @@ use crate::domain::programacion::{
     revisar_tramo,
 };
 
+/// Los avisos de una fila que se omite (R13).
+pub const YA_IMPORTADO: &str = "ya_importado";
+pub const EN_PAPELERA: &str = "en_papelera";
+
 /// Un texto comparado sin mayúsculas, acentos ni espacios a los lados. La
 /// calcula la base, con la misma regla de sus únicas.
 pub type Clave = i64;
@@ -44,6 +48,7 @@ pub struct OperadorConocido {
 
 #[derive(Debug, Clone)]
 pub struct TramoConocido {
+    pub id: i64,
     pub en_papelera: bool,
     pub programado: TramoProgramado,
 }
@@ -628,7 +633,7 @@ impl Revisor<'_> {
                     i,
                     Hallazgo::aviso(
                         Some(Destino::TramoNumero),
-                        "ya_importado",
+                        YA_IMPORTADO,
                         "Ya importado: este tramo está en Tracker y no se cambia.",
                         "Si algo cambió, corrígelo en el viaje.",
                     ),
@@ -639,7 +644,7 @@ impl Revisor<'_> {
                     i,
                     Hallazgo::aviso(
                         Some(Destino::TramoNumero),
-                        "en_papelera",
+                        EN_PAPELERA,
                         "En papelera: este tramo se eliminó y no se vuelve a crear.",
                         "Restáuralo desde la Papelera si lo necesitas.",
                     ),

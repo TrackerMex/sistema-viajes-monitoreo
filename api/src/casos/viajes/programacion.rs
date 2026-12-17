@@ -26,10 +26,10 @@ use crate::error::AppError;
 /// `Conflicto` aquí dentro no llega al usuario: dice que, entre leer qué
 /// bloquear y tener los bloqueos, otra petición cambió el conjunto, y que hay
 /// que repetir la adquisición completa (design §4).
-pub(super) const INTENTOS: usize = 5;
+pub(in crate::casos) const INTENTOS: usize = 5;
 
 /// «Hoy» en Ciudad de México.
-pub(super) fn hoy(ahora: SystemTime) -> Result<Fecha, AppError> {
+pub(in crate::casos) fn hoy(ahora: SystemTime) -> Result<Fecha, AppError> {
     // Solo los segundos enteros: una fracción no cambia de día.
     fecha_local_cdmx(db::formato::segundos(ahora).floor() as Instante).ok_or(AppError::Interno)
 }

@@ -18,7 +18,7 @@ use utoipa::{IntoParams, IntoResponses, ToSchema};
 
 use super::{
     AppState,
-    archivo::{Archivo, MAXIMO_DEL_ENVIO},
+    archivo::{Archivo, EnvioArchivo, EnvioArchivoConVersion, MAXIMO_DEL_ENVIO},
     auth::UsuarioAdmin,
     captura::{Objeto, Texto},
     envio::EnvioDeAlta,
@@ -26,11 +26,17 @@ use super::{
     parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
 };
+use crate::casos::importaciones::analisis::{Importacion, PlantillaUsada};
+use crate::casos::importaciones::confirmar as caso_confirmar;
 use crate::casos::importaciones::diagnosticos as caso_diagnosticos;
 use crate::casos::importaciones::inspeccion::{self, Inspeccion};
 use crate::casos::importaciones::plantillas::{self as caso_plantillas, EntradaPlantilla};
+use crate::casos::importaciones::resultado::{ImportacionConfirmada, VistaPreviaDeImportacion};
+use crate::casos::importaciones::vista_previa;
 use crate::db::importaciones_plantillas::Plantilla as DbPlantilla;
-use crate::domain::importaciones::{Destino, MAXIMO_DE_FILAS_POR_HOJA};
+use crate::domain::fechas::Fecha;
+use crate::domain::importaciones::columnas::{leer_destino, revisar_mapeo};
+use crate::domain::importaciones::{Destino, MAXIMO_DE_COLUMNAS, MAXIMO_DE_FILAS_POR_HOJA};
 use crate::error::{AppError, Recurso};
 use crate::excel::HojaLeida;
 use crate::pdf::generar_csv_campos;
@@ -48,11 +54,11 @@ pub fn rutas() -> Router<AppState> {
         )
         .route(
             "/api/v2/importaciones/vistas-previas",
-            solo("POST", post(validar)),
+            solo("POST", post(validar)).layer(DefaultBodyLimit::max(MAXIMO_DEL_ENVIO)),
         )
         .route(
             "/api/v2/importaciones/vistas-previas/{id}/confirmaciones",
-            solo("POST", post(confirmar)),
+            solo("POST", post(confirmar)).layer(DefaultBodyLimit::max(MAXIMO_DEL_ENVIO)),
         )
         .route(
             "/api/v2/importaciones/lotes/{id}/errores.csv",
@@ -226,99 +232,6 @@ pub struct HojasDelArchivo {
     /// En el orden del libro, también las ocultas.
     pub hojas: Vec<HojaDetectada>,
     pub solo_lectura: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum GravedadDeDiagnostico {
-    /// Impide importar el archivo.
-    Error,
-    /// Informa; la fila se importa o se omite.
-    Aviso,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct DiagnosticoDeFila {
-    pub hoja: String,
-    /// Número de fila de Excel.
-    pub fila: i64,
-    /// Número de columna desde 1; nulo si no es de una sola celda.
-    pub columna: Option<i64>,
-    /// `DestinoDeImportacion`; nulo si es de toda la fila.
-    pub campo: Option<String>,
-    pub gravedad: GravedadDeDiagnostico,
-    /// Código estable, p. ej. `orden_horarios`.
-    pub codigo: String,
-    /// Qué pasa, sin repetir el valor de la celda.
-    pub mensaje: String,
-    /// Qué hacer.
-    pub correccion: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum EstadoDeFila {
-    /// Se va a importar.
-    Nueva,
-    /// Ya está en Tracker o en la papelera: no se toca.
-    Omitida,
-    /// Tiene al menos un error.
-    ConErrores,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct FilaDeVistaPrevia {
-    /// Número de fila de Excel.
-    pub numero: i64,
-    pub estado: EstadoDeFila,
-    /// `DestinoDeImportacion` → valor ya leído: fechas `AAAA-MM-DD`, horarios
-    /// `AAAA-MM-DD HH:MM`, regreso `sí` o `no`. Lo ilegible va tal cual.
-    pub valores: BTreeMap<String, Option<String>>,
-    pub diagnosticos: Vec<DiagnosticoDeFila>,
-}
-
-/// `seleccionadas = nuevas + omitidas + con_errores`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct TotalesDeVistaPrevia {
-    pub seleccionadas: i64,
-    pub nuevas: i64,
-    pub omitidas: i64,
-    pub con_errores: i64,
-    /// Diagnósticos de gravedad `aviso`, no filas.
-    pub avisos: i64,
-    /// Filas con datos que el filtro de fecha dejó fuera.
-    pub fuera_de_fecha: i64,
-    /// Viajes que se van a crear o ampliar.
-    pub viajes: i64,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct VistaPreviaDeImportacion {
-    pub lote_id: i64,
-    /// Versión opaca para el `If-Match` de la confirmación.
-    pub version: String,
-    pub hoja: String,
-    pub fila_encabezado: i64,
-    /// En el orden del archivo.
-    pub filas: Vec<FilaDeVistaPrevia>,
-    /// Los de todas las filas, por hoja, fila, columna y código.
-    pub diagnosticos: Vec<DiagnosticoDeFila>,
-    pub totales: TotalesDeVistaPrevia,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-pub struct ImportacionConfirmada {
-    /// El lote importado; no es el de la vista previa.
-    pub lote_id: i64,
-    pub viajes_creados: i64,
-    /// Creados y ampliados.
-    pub viajes_afectados: i64,
-    pub tramos_creados: i64,
-    /// Primera y última fecha de los viajes afectados.
-    #[schema(format = Date)]
-    pub desde: String,
-    #[schema(format = Date)]
-    pub hasta: String,
 }
 
 /// Los errores de las rutas de importación.
@@ -567,11 +480,121 @@ impl From<HojaLeida> for HojaDetectada {
             otros datos", body = ErrorDeLaApi),
         ErroresDeImportacion))]
 pub async fn validar(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
+    State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
     _fase: EscrituraNativa,
+    envio: EnvioArchivo,
 ) -> Result<Json<VistaPreviaDeImportacion>, AppError> {
-    Err(AppError::Interno)
+    let importacion = leer_importacion(&envio.archivo.opciones)?;
+    let _reserva = plaza.reservar(usuario.id)?;
+    let vista = vista_previa::validar(
+        &estado.pool,
+        &usuario,
+        &*estado.reloj,
+        envio.clave,
+        importacion,
+        envio.archivo.libro,
+    )
+    .await?;
+    Ok(Json(vista))
+}
+
+const VERSION_DE_PLANTILLA: Texto = Texto::hasta(128, "no es una versión de esta API");
+
+/// Las opciones de la vista previa y de su confirmación.
+fn leer_importacion(opciones: &Value) -> Result<Importacion, AppError> {
+    // Antes que los demás campos: un dato de monitoreo en las correspondencias
+    // se nombra en el error.
+    let mapeo = leer_mapeo(opciones)?;
+    let columnas = leer_columnas(opciones)?;
+    let campos = Objeto::raiz(
+        opciones,
+        &[
+            "cliente_id",
+            "hoja",
+            "fila_encabezado",
+            "mapeo",
+            "columnas",
+            "filtro_fecha",
+            "plantilla_id",
+            "version_plantilla",
+        ],
+    )?;
+    let cliente_id = campos.requerido("cliente_id", campos.id("cliente_id")?)?;
+    let hoja = campos.requerido("hoja", campos.texto("hoja", NOMBRE_DE_HOJA)?)?;
+    let dia = match campos.valor("filtro_fecha") {
+        None | Some(Value::Null) => None,
+        Some(valor) => Some(
+            valor
+                .as_str()
+                .and_then(Fecha::desde_texto)
+                .ok_or_else(|| campos.error("filtro_fecha", "debe ser una fecha AAAA-MM-DD"))?,
+        ),
+    };
+    let version = campos
+        .texto("version_plantilla", VERSION_DE_PLANTILLA)?
+        .flatten();
+    let plantilla = match (campos.id("plantilla_id")?.flatten(), version) {
+        (Some(id), Some(version)) => Some(PlantillaUsada { id, version }),
+        (None, None) => None,
+        _ => {
+            return Err(campos.error("version_plantilla", "va junto con «plantilla_id»"));
+        }
+    };
+    Ok(Importacion {
+        cliente_id,
+        hoja,
+        fila_encabezado: leer_fila_encabezado(&campos)?,
+        mapeo,
+        columnas,
+        dia,
+        plantilla,
+    })
+}
+
+fn leer_mapeo(opciones: &Value) -> Result<BTreeMap<Destino, String>, AppError> {
+    let Some(pares) = opciones.get("mapeo").and_then(Value::as_object) else {
+        return Err(AppError::datos(
+            "mapeo",
+            "es obligatorio: el encabezado de cada dato",
+        ));
+    };
+    let mapeo = pares
+        .iter()
+        .map(|(clave, valor)| match valor.as_str() {
+            Some(encabezado) => Ok((clave.clone(), encabezado.to_owned())),
+            None => Err(AppError::datos(
+                &format!("mapeo.{clave}"),
+                "debe ser un texto",
+            )),
+        })
+        .collect::<Result<BTreeMap<String, String>, _>>()?;
+    revisar_mapeo(&mapeo)
+        .map_err(|(clave, falla)| AppError::datos(&format!("mapeo.{clave}"), falla.regla()))
+}
+
+fn leer_columnas(opciones: &Value) -> Result<BTreeMap<Destino, u32>, AppError> {
+    let pares = match opciones.get("columnas") {
+        None | Some(Value::Null) => return Ok(BTreeMap::new()),
+        Some(valor) => valor
+            .as_object()
+            .ok_or_else(|| AppError::datos("columnas", "debe ser un objeto"))?,
+    };
+    pares
+        .iter()
+        .map(|(clave, valor)| {
+            let campo = format!("columnas.{clave}");
+            let destino =
+                leer_destino(clave).map_err(|(_, falla)| AppError::datos(&campo, falla.regla()))?;
+            let numero = valor
+                .as_u64()
+                .and_then(|numero| u32::try_from(numero).ok())
+                .filter(|numero| (1..=MAXIMO_DE_COLUMNAS).contains(numero))
+                .ok_or_else(|| AppError::datos(&campo, "debe ser un entero de 1 a 100"))?;
+            Ok((destino, numero))
+        })
+        .collect()
 }
 
 /// Programa los viajes de una vista previa sin errores, todos o ninguno (R15,
@@ -589,12 +612,30 @@ pub async fn validar(
             body = ErrorDeLaApi),
         ErroresDeImportacion))]
 pub async fn confirmar(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
+    State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
     _fase: EscrituraNativa,
-    _ruta: Id,
+    ruta: Id,
+    envio: EnvioArchivoConVersion,
 ) -> Result<(StatusCode, Json<ImportacionConfirmada>), AppError> {
-    Err(AppError::Interno)
+    let lote_id = lote_de(ruta)?;
+    let importacion = leer_importacion(&envio.archivo.opciones)?;
+    let _reserva = plaza.reservar(usuario.id)?;
+    let resultado = caso_confirmar::confirmar(
+        &estado.pool,
+        &usuario,
+        &*estado.reloj,
+        caso_confirmar::Confirmacion {
+            lote_id,
+            clave: envio.clave,
+            version: envio.version,
+        },
+        importacion,
+        envio.archivo.libro,
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(resultado)))
 }
 
 /// Los errores y avisos de una vista previa propia, o los avisos de su lote

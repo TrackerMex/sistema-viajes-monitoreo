@@ -3,7 +3,7 @@
 use axum::body::Bytes;
 use sqlx::PgPool;
 
-use super::cliente_activo;
+use super::{cliente_activo, exigir_admin};
 use crate::db::sesion::transaccion_de_lectura;
 use crate::domain::roles::Usuario;
 use crate::error::AppError;
@@ -23,6 +23,7 @@ pub async fn inspeccionar(
 ) -> Result<Vec<HojaLeida>, AppError> {
     // La conexión no espera a que se lea el libro.
     let mut tx = transaccion_de_lectura(pool, usuario).await?;
+    exigir_admin(&mut tx).await?;
     cliente_activo(&mut tx, pedida.cliente_id).await?;
     tx.commit().await?;
     proceso::hojas(pedida.hoja, pedida.fila_encabezado, &libro).await

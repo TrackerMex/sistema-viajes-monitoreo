@@ -6,6 +6,7 @@
 use serde_json::{Map, Value, json};
 use sha1::{Digest, Sha1};
 
+use super::mapear;
 use crate::casos::viajes::programacion::campos;
 use crate::db::eventos::{self, Evento, EventoDeCatalogo};
 use crate::db::fase::confirmar_escritura;
@@ -324,17 +325,6 @@ async fn registrar_evento(
     )
     .await?;
     Ok(())
-}
-
-/// Los códigos de la base de las funciones restringidas, sin filtrar SQL:
-/// 42501 es rol/fase/cliente (la fase ya se confirmó arriba; queda el rol),
-/// 23505 un choque de unicidad al aplicar.
-fn mapear(error: sqlx::Error) -> AppError {
-    match error.as_database_error().and_then(|e| e.code()).as_deref() {
-        Some("42501") => AppError::SinPermiso,
-        Some("23505") => AppError::ConflictoDelPortal,
-        _ => AppError::from(error),
-    }
 }
 
 /// La firma del PHP: lugares en minúsculas con un solo espacio, unidos con

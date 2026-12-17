@@ -236,6 +236,61 @@ pub(crate) async fn bloquear_texto(
     Ok(())
 }
 
+/// Como `bloquear_texto`, para muchos textos de una vez. La lista ya va
+/// ordenada: `unnest` la entrega en su orden.
+pub(crate) async fn bloquear_textos(
+    tx: &mut TransaccionDeUsuario,
+    recurso: &str,
+    cliente: i64,
+    textos: &[String],
+) -> Result<(), AppError> {
+    let claves: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT hashtextextended(
+             ($1::text || ':' || $2::bigint::text || ':' || btrim(valor)) COLLATE ci_ai, 0
+         ) AS clave
+         FROM unnest($3::text[]) AS valor ORDER BY clave",
+    )
+    .bind(recurso)
+    .bind(cliente)
+    .bind(textos)
+    .fetch_all(tx.conexion())
+    .await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(clave) FROM unnest($1::bigint[]) AS clave")
+        .bind(claves)
+        .execute(tx.conexion())
+        .await
+        .map_err(repetible)?;
+    Ok(())
+}
+
+/// Como `bloquear_asesor`, para muchas claves, en el orden de la lista.
+pub(crate) async fn bloquear_asesores(
+    tx: &mut TransaccionDeUsuario,
+    claves: &[String],
+) -> Result<(), AppError> {
+    sqlx::query(
+        "SELECT pg_advisory_xact_lock(hashtextextended(clave, 0)) FROM unnest($1::text[]) AS clave",
+    )
+    .bind(claves)
+    .execute(tx.conexion())
+    .await
+    .map_err(repetible)?;
+    Ok(())
+}
+
+/// PostgreSQL deshizo esta transacción para romper un interbloqueo: se puede
+/// repetir desde el principio.
+fn repetible(error: sqlx::Error) -> AppError {
+    let interbloqueo = error
+        .as_database_error()
+        .is_some_and(|e| e.code().as_deref() == Some("40P01"));
+    if interbloqueo {
+        AppError::Conflicto
+    } else {
+        error.into()
+    }
+}
+
 pub(crate) fn clave_unidad(unidad_id: i64) -> String {
     format!("unidad:{unidad_id}")
 }
@@ -387,23 +442,23 @@ impl Empalme {
 }
 
 /// Un viaje activo con su ocupación.
-struct Ocupado {
-    viaje_id: i64,
+pub(crate) struct Ocupado {
+    pub viaje_id: i64,
     folio: String,
     estado: String,
-    unidad_id: i64,
+    pub unidad_id: i64,
     economico: String,
-    operador_id: Option<i64>,
+    pub operador_id: Option<i64>,
     operador: Option<String>,
-    ocupacion: Ocupacion,
+    pub ocupacion: Ocupacion,
 }
 
-/// Los viajes activos (Términos) de la unidad o de las unidades con ese
-/// operador, por id. Un viaje de otro cliente no existe para esta consulta.
-async fn ocupados(
+/// Los viajes activos (Términos) de esas unidades o de las unidades con esos
+/// operadores, por id. Un viaje de otro cliente no existe para esta consulta.
+pub(crate) async fn ocupados(
     tx: &mut TransaccionDeUsuario,
-    unidad_id: Option<i64>,
-    operador_id: Option<i64>,
+    unidades: &[i64],
+    operadores: &[i64],
     excluir_viaje: Option<i64>,
 ) -> Result<Vec<Ocupado>, AppError> {
     let filas = sqlx::query(
@@ -422,12 +477,12 @@ async fn ocupados(
          JOIN viaje_tramos vt ON vt.viaje_id = v.id AND vt.eliminado_at IS NULL \
            AND vt.estado <> 'cancelado' \
          WHERE v.eliminado_at IS NULL AND v.estado IN ('planificado', 'en_curso') \
-           AND v.id IS DISTINCT FROM $3 AND (v.unidad_id = $1 OR u.operador_id = $2) \
+           AND v.id IS DISTINCT FROM $3 AND (v.unidad_id = ANY($1) OR u.operador_id = ANY($2)) \
            AND (tracker_es_monitoreo() OR v.cliente_id = ANY(tracker_clientes_del_usuario())) \
          ORDER BY v.id, vt.tramo_numero, vt.id",
     )
-    .bind(unidad_id)
-    .bind(operador_id)
+    .bind(unidades)
+    .bind(operadores)
     .bind(excluir_viaje)
     .fetch_all(tx.conexion())
     .await?;
@@ -482,7 +537,13 @@ pub async fn empalmes(
     intervalo: &Ocupacion,
     excluir_viaje: Option<i64>,
 ) -> Result<Vec<Empalme>, AppError> {
-    let mut lista: Vec<Empalme> = ocupados(tx, unidad_id, operador_id, excluir_viaje)
+    let vecinos = ocupados(
+        tx,
+        unidad_id.as_slice(),
+        operador_id.as_slice(),
+        excluir_viaje,
+    );
+    let mut lista: Vec<Empalme> = vecinos
         .await?
         .into_iter()
         .filter(|viaje| se_empalman(&viaje.ocupacion, intervalo))
@@ -516,7 +577,7 @@ pub async fn comprobar_operador_de_unidad(
     unidad_id: i64,
     operador_id: i64,
 ) -> Result<(), AppError> {
-    for viaje in ocupados(tx, Some(unidad_id), None, None).await? {
+    for viaje in ocupados(tx, &[unidad_id], &[], None).await? {
         let ocupado = empalmes(tx, None, Some(operador_id), &viaje.ocupacion, None)
             .await?
             .into_iter()

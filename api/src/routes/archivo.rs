@@ -28,6 +28,42 @@ pub struct Archivo {
     pub opciones: Value,
 }
 
+/// Un libro con la clave del intento.
+pub struct EnvioArchivo {
+    pub clave: String,
+    pub archivo: Archivo,
+}
+
+/// Un libro con la clave del intento y la versión leída.
+pub struct EnvioArchivoConVersion {
+    pub clave: String,
+    pub version: String,
+    pub archivo: Archivo,
+}
+
+impl FromRequest<AppState> for EnvioArchivo {
+    type Rejection = AppError;
+    async fn from_request(peticion: Request, estado: &AppState) -> Result<Self, AppError> {
+        let clave = envio::clave(peticion.headers())?;
+        let archivo = Archivo::from_request(peticion, estado).await?;
+        Ok(Self { clave, archivo })
+    }
+}
+
+impl FromRequest<AppState> for EnvioArchivoConVersion {
+    type Rejection = AppError;
+    async fn from_request(peticion: Request, estado: &AppState) -> Result<Self, AppError> {
+        let clave = envio::clave(peticion.headers())?;
+        let version = envio::version(peticion.headers())?;
+        let archivo = Archivo::from_request(peticion, estado).await?;
+        Ok(Self {
+            clave,
+            version,
+            archivo,
+        })
+    }
+}
+
 impl FromRequest<AppState> for Archivo {
     type Rejection = AppError;
     async fn from_request(peticion: Request, estado: &AppState) -> Result<Self, AppError> {
