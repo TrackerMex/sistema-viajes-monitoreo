@@ -23,6 +23,7 @@ use rsa::{Generate, PrivateKey};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
+use tokio::sync::Notify;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{Reloj, Verificador};
 use tracker_api::config::ConfigClerk;
@@ -415,6 +416,27 @@ pub struct InvitacionFalsa {
     pub estado: &'static str,
 }
 
+/// Una petición que Clerk ya recibió y que no contesta hasta que la prueba la
+/// suelta: lo que debe pasar «mientras Clerk responde» no depende de cuánto
+/// tarde la máquina. El producto sigue esperando a Clerk 10 s como máximo.
+#[derive(Debug, Clone, Default)]
+pub struct Retenida {
+    llego: Arc<Notify>,
+    suelta: Arc<Notify>,
+}
+
+impl Retenida {
+    pub async fn llego(&self) {
+        tokio::time::timeout(Duration::from_secs(60), self.llego.notified())
+            .await
+            .expect("Clerk no recibió la petición");
+    }
+
+    pub fn soltar(&self) {
+        self.suelta.notify_one();
+    }
+}
+
 /// Una respuesta forzada para las peticiones cuyo `METODO ruta` contiene
 /// `patron`, las siguientes `veces`.
 #[derive(Debug, Clone)]
@@ -424,6 +446,7 @@ struct Falla {
     code: String,
     retry_after: Option<u64>,
     espera: Option<Duration>,
+    retenida: Option<Retenida>,
     veces: usize,
 }
 
@@ -545,6 +568,15 @@ impl ClerkFalso {
         self.agregar_falla(patron, 200, "", None, Some(espera), veces);
     }
 
+    /// La siguiente petición con `patron` no se contesta hasta `soltar`.
+    pub fn retener(&self, patron: &str) -> Retenida {
+        self.demorar(patron, Duration::ZERO, 1);
+        let retenida = Retenida::default();
+        let mut datos = self.datos.lock().unwrap();
+        datos.fallas.last_mut().unwrap().retenida = Some(retenida.clone());
+        retenida
+    }
+
     fn agregar_falla(
         &self,
         patron: &str,
@@ -560,6 +592,7 @@ impl ClerkFalso {
             code: code.to_owned(),
             retry_after,
             espera,
+            retenida: None,
             veces,
         });
     }
@@ -669,7 +702,10 @@ async fn atender(State(falso): State<ClerkFalso>, peticion: axum::extract::Reque
         return error_clerk(401, "authentication_invalid");
     }
     if let Some(falla) = falla {
-        if let Some(espera) = falla.espera {
+        if let Some(retenida) = falla.retenida {
+            retenida.llego.notify_one();
+            retenida.suelta.notified().await;
+        } else if let Some(espera) = falla.espera {
             tokio::time::sleep(espera).await;
         } else {
             let mut respuesta = error_clerk(falla.estado, &falla.code);
