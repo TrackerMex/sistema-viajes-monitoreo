@@ -2791,6 +2791,206 @@
           "tablas": ["clientes", "usuarios", "usuario_clientes", "usuario_tabs"]
         }
       ]
+    },
+    {
+      "id": "POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "cliente_id": 2,
+            "nombre": "Plantilla puente",
+            "mapeo": {
+              "unidad": "Economico",
+              "fecha_inicio": "Fecha",
+              "origen": "Origen",
+              "destino": "Destino"
+            },
+            "encabezados": ["Economico", "Fecha", "Origen", "Destino"]
+          },
+          "tablas": ["import_plantillas_excel"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/importaciones/importar_viajes.php?action=commit",
+      "casos": [
+        {
+          "caso": "admin",
+          "usuario": "admin",
+          "cuerpo": {
+            "cliente_id": 2,
+            "plantilla_id": 0,
+            "archivo_nombre": "programacion-escenario.xlsx",
+            "hoja_nombre": "Hoja1",
+            "rows": [
+              {
+                "source_row": 2,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "salida_patio": "06:00",
+                "cita_carga": "2026-12-12 08:00",
+                "descarga_programada": "2026-12-12 14:00"
+              },
+              {
+                "source_row": 3,
+                "folio": "",
+                "unidad": "LB-299",
+                "fecha_inicio": "2026-12-12",
+                "origen": "Patio León",
+                "destino": "Bodega Celaya",
+                "requiere_regreso_origen": "si",
+                "regreso_origen_programado": "2026-12-12 20:00"
+              },
+              {
+                "source_row": 4,
+                "unidad": "",
+                "fecha_inicio": "",
+                "origen": "",
+                "destino": ""
+              },
+              {
+                "source_row": 5,
+                "folio": "LB-IMP-01",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-12",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Patio Querétaro"
+              },
+              {
+                "source_row": 6,
+                "folio": "LB-0201",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-09",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Almacén Aguascalientes"
+              },
+              {
+                "source_row": 7,
+                "folio": "LB-0290",
+                "unidad": "LB-201",
+                "fecha_inicio": "2026-12-10",
+                "tramo_numero": 1,
+                "origen": "Patio León",
+                "destino": "Bodega Celaya"
+              }
+            ]
+          },
+          "tablas": [
+            "import_lotes",
+            "import_lote_errores",
+            "viajes",
+            "viaje_tramos",
+            "despachos",
+            "unidades",
+            "tramos_catalogo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/informe/guardar_informe.php",
+      "casos": [
+        {
+          "caso": "admin-inserta",
+          "usuario": "admin",
+          "cuerpo": {
+            "titulo": "Informe puente",
+            "fecha_despacho": "2026-12-12",
+            "cliente_id": 2,
+            "total_despachos": 1,
+            "a_tiempo": 1,
+            "con_retraso": 0,
+            "en_ruta": 0,
+            "programados": 0,
+            "total_incidencias": 0,
+            "datos_informe": [
+              {
+                "folio": "LB-0202",
+                "estado": "en_ruta"
+              }
+            ],
+            "operador_monitoreo": "GEO-02"
+          },
+          "tablas": ["informes_guardados"]
+        },
+        {
+          "caso": "admin-actualiza",
+          "usuario": "admin",
+          "cuerpo": {
+            "titulo": "Informe Logistica Bajio actualizado",
+            "fecha_despacho": "2026-12-10",
+            "cliente_id": 2,
+            "total_despachos": 2,
+            "a_tiempo": 1,
+            "con_retraso": 1,
+            "en_ruta": 0,
+            "programados": 0,
+            "total_incidencias": 0,
+            "datos_informe": [
+              {
+                "folio": "LB-0290",
+                "estado": "con_retraso"
+              }
+            ],
+            "operador_monitoreo": "GEO-02"
+          },
+          "tablas": ["informes_guardados"]
+        },
+        {
+          "caso": "editor-inserta",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "titulo": "Informe del editor puente",
+            "fecha_despacho": "2026-12-12",
+            "cliente_id": 2,
+            "total_despachos": 1,
+            "a_tiempo": 0,
+            "con_retraso": 1,
+            "en_ruta": 0,
+            "programados": 0,
+            "total_incidencias": 0,
+            "datos_informe": [
+              {
+                "folio": "LB-0201",
+                "estado": "con_retraso"
+              }
+            ],
+            "operador_monitoreo": "GEO-01"
+          },
+          "tablas": ["informes_guardados"]
+        }
+      ]
+    },
+    {
+      "id": "POST bitacora:src/informe/eliminar_informe.php",
+      "casos": [
+        {
+          "caso": "admin-elimina",
+          "usuario": "admin",
+          "cuerpo": {
+            "id": 2
+          },
+          "tablas": ["informes_guardados"]
+        },
+        {
+          "caso": "lector-elimina-propio",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "id": 3
+          },
+          "tablas": ["informes_guardados"]
+        }
+      ]
     }
   ]
 }

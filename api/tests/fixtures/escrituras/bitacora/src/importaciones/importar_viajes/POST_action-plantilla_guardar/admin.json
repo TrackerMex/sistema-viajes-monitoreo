@@ -1,0 +1,193 @@
+{
+  "endpoint": "POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar",
+  "caso": "admin",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/importaciones/importar_viajes.php",
+    "consulta": {
+      "action": "plantilla_guardar"
+    },
+    "cuerpo": {
+      "cliente_id": 2,
+      "nombre": "Plantilla puente",
+      "mapeo": {
+        "unidad": "Economico",
+        "fecha_inicio": "Fecha",
+        "origen": "Origen",
+        "destino": "Destino"
+      },
+      "encabezados": ["Economico", "Fecha", "Origen", "Destino"]
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Plantilla guardada",
+      "data": {
+        "id": 5
+      }
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["import_plantillas_excel"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/importaciones/importar_viajes.php": "ca3e6cc40ced897901d2480c051b202817520f60e15a72dbef9900f9317dea6e",
+      "bitacora/src/admin/admin_common.php": "2d71daa86fbe921f8fc4c59adacc5295204dbbd141f8c7bb3faf463a1c0b34cf"
+    }
+  },
+  "antes": {
+    "import_plantillas_excel": [
+      {
+        "id": 1,
+        "cliente_id": 2,
+        "nombre": "Plantilla principal",
+        "mapeo_json": {
+          "unidad": "Económico",
+          "fecha_inicio": "Fecha",
+          "origen": "Origen",
+          "destino": "Destino"
+        },
+        "encabezados_json": ["Económico", "Fecha", "Origen", "Destino"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-12-01 12:00:00",
+        "updated_at": "2026-12-09 12:00:00"
+      },
+      {
+        "id": 2,
+        "cliente_id": 2,
+        "nombre": "Plantilla diciembre",
+        "mapeo_json": {
+          "unidad": "Unidad",
+          "folio": "Folio",
+          "fecha_inicio": "Fecha de salida",
+          "ruta": "Ruta"
+        },
+        "encabezados_json": ["Unidad", "Folio", "Fecha de salida", "Ruta"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-12-06 12:00:00",
+        "updated_at": "2026-12-10 12:00:00"
+      },
+      {
+        "id": 3,
+        "cliente_id": 2,
+        "nombre": "Plantilla vieja",
+        "mapeo_json": {
+          "unidad": "Eco"
+        },
+        "encabezados_json": ["Eco"],
+        "activo": 0,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-11-01 12:00:00",
+        "updated_at": "2026-11-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "cliente_id": 1,
+        "nombre": "Plantilla principal",
+        "mapeo_json": {
+          "unidad": "Unidad",
+          "fecha_inicio": "Fecha"
+        },
+        "encabezados_json": ["Unidad", "Fecha"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-11-21 12:00:00",
+        "updated_at": "2026-12-08 12:00:00"
+      }
+    ]
+  },
+  "despues": {
+    "import_plantillas_excel": [
+      {
+        "id": 1,
+        "cliente_id": 2,
+        "nombre": "Plantilla principal",
+        "mapeo_json": {
+          "unidad": "Económico",
+          "fecha_inicio": "Fecha",
+          "origen": "Origen",
+          "destino": "Destino"
+        },
+        "encabezados_json": ["Económico", "Fecha", "Origen", "Destino"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-12-01 12:00:00",
+        "updated_at": "2026-12-09 12:00:00"
+      },
+      {
+        "id": 2,
+        "cliente_id": 2,
+        "nombre": "Plantilla diciembre",
+        "mapeo_json": {
+          "unidad": "Unidad",
+          "folio": "Folio",
+          "fecha_inicio": "Fecha de salida",
+          "ruta": "Ruta"
+        },
+        "encabezados_json": ["Unidad", "Folio", "Fecha de salida", "Ruta"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-12-06 12:00:00",
+        "updated_at": "2026-12-10 12:00:00"
+      },
+      {
+        "id": 3,
+        "cliente_id": 2,
+        "nombre": "Plantilla vieja",
+        "mapeo_json": {
+          "unidad": "Eco"
+        },
+        "encabezados_json": ["Eco"],
+        "activo": 0,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-11-01 12:00:00",
+        "updated_at": "2026-11-11 12:00:00"
+      },
+      {
+        "id": 4,
+        "cliente_id": 1,
+        "nombre": "Plantilla principal",
+        "mapeo_json": {
+          "unidad": "Unidad",
+          "fecha_inicio": "Fecha"
+        },
+        "encabezados_json": ["Unidad", "Fecha"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-11-21 12:00:00",
+        "updated_at": "2026-12-08 12:00:00"
+      },
+      {
+        "id": 5,
+        "cliente_id": 2,
+        "nombre": "Plantilla puente",
+        "mapeo_json": {
+          "unidad": "Economico",
+          "fecha_inicio": "Fecha",
+          "origen": "Origen",
+          "destino": "Destino"
+        },
+        "encabezados_json": ["Economico", "Fecha", "Origen", "Destino"],
+        "activo": 1,
+        "created_by_usuario_id": 1,
+        "created_at": "2026-12-11 12:00:00",
+        "updated_at": "2026-12-11 12:00:00"
+      }
+    ]
+  }
+}
