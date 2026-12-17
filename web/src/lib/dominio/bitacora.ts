@@ -77,6 +77,7 @@ const ETIQUETAS_CAMPO: Record<string, string> = {
   campos_cambiados: "Campos cambiados",
   fecha_inicio: "Fecha de inicio",
   fecha_fin: "Fecha de fin",
+  lugar_carga: "Lugar de carga",
   direccion: "Dirección",
   telefonos: "Teléfonos",
   correos: "Correos",
@@ -100,6 +101,14 @@ const ETIQUETAS_ORIGEN: Record<string, string> = {
   decision: "Decisión",
   legacy: "Heredado",
   nativo: "Nativo",
+  viaje: "Viaje",
+  seguimiento: "Seguimiento",
+};
+
+const ETIQUETAS_SEVERIDAD: Record<string, string> = {
+  alta: "Alta",
+  media: "Media",
+  baja: "Baja",
 };
 
 const ETIQUETAS_GPS: Record<EstadoGps, string> = {
@@ -139,7 +148,9 @@ function etiquetaDeCampo(clave: string): string {
 }
 
 function esIdInterno(clave: string): boolean {
-  return clave === "id" || clave === "despachos" || clave.endsWith("_id");
+  return (
+    clave === "id" || clave === "despachos" || clave === "tramo_activado" || clave.endsWith("_id")
+  );
 }
 
 function textoDeLista(lista: unknown[]): string {
@@ -157,15 +168,6 @@ export function textoValor(valor: unknown): string {
         return formatearFechaHora(valor);
       } catch {
         return valor;
-      }
-    }
-    const rec = valor.trim();
-    if (rec.startsWith("{") || rec.startsWith("[")) {
-      try {
-        const parsed: unknown = JSON.parse(rec);
-        return textoValor(parsed);
-      } catch {
-        return "Formato no reconocido";
       }
     }
     return valor;
@@ -219,13 +221,16 @@ function textoDeLado(clave: string, valor: unknown): string {
     return valor.map((item) => etiquetaDeCampo(String(item))).join(", ");
   }
   if (CAMPOS_DE_ESTADO.has(clave) && typeof valor === "string") {
-    return ETIQUETAS_DE_VALOR_ESTADO[valor] ?? textoLegible(valor);
+    return ETIQUETAS_DE_VALOR_ESTADO[valor] ?? valor;
   }
   if (clave === "rol" && typeof valor === "string") {
-    return ROLES_CONOCIDOS.has(valor) ? textoRol(valor as RolEfectivo) : textoLegible(valor);
+    return ROLES_CONOCIDOS.has(valor) ? textoRol(valor as RolEfectivo) : valor;
   }
   if (clave === "origen" && typeof valor === "string") {
-    return ETIQUETAS_ORIGEN[valor] ?? textoLegible(valor);
+    return ETIQUETAS_ORIGEN[valor] ?? valor;
+  }
+  if (clave === "severidad" && typeof valor === "string") {
+    return ETIQUETAS_SEVERIDAD[valor] ?? valor;
   }
   return textoValor(valor);
 }
@@ -242,6 +247,11 @@ function interpretarGpsEstado(valor: unknown): GpsInterpretado {
   const crudo = valor.trim();
   if (!crudo) return { tipo: "vacio" };
   if (crudo.startsWith("{") || crudo.startsWith("[")) {
+    try {
+      JSON.parse(crudo);
+    } catch {
+      return { tipo: "libre", texto: crudo };
+    }
     if (!esJsonGpsReconocido(crudo)) return { tipo: "no_reconocido" };
     return { tipo: "mapa", mapa: gpsDe({ gps_estado: crudo }) };
   }
