@@ -609,3 +609,34 @@ sobre el comportamiento heredado.
 | `inf-sheet-descargar` | `sheet_descargar` baja un Google Sheet por URL a XLSX en base64 | No existe ninguna ruta de descarga desde Sheets ni por URL; el archivo entra solo como `.xlsx` local (`POST /importaciones/hojas`) | R8/R9 y retiro de la fila 28 de la 17: sin peticiones salientes ni credenciales ajenas |
 | `inf-periodo-gps` | La validación GPS del ejecutivo se infiere al dibujar; una fecha de validación sola puede leerse como validado | Se clasifica por conceptos (`ok`/`pending`/`na`, con la forma legada de solo seleccionados): «Validado», «Validación parcial», «No aplica», «Pendiente de validación» | R19: la fecha sola no valida; el caso «con fecha pero sin validar» queda «Pendiente de validación» |
 | `inf-pdf-sustituciones` | El carácter que la fuente no tiene impedía el archivo o salía sin avisar | No impide la descarga: se dibuja como «?» y el PDF termina con el aviso «Algunos caracteres no se pueden mostrar en este archivo y aparecen como “?”. En pantalla se ven completos.» (enmienda técnica del leader, 2026-12-17) | R26: un emoji en un folio no debe impedir la descarga completa, pero la sustitución no se calla |
+
+## Importación desde Excel (16): operaciones v2 y diferencias deliberadas con el PHP fotografiado
+
+Paridad ejecutable en `api/tests/importaciones_paridad.rs` contra las
+fotografías de `plantillas_listar`, `preview`, `plantilla_guardar` y `commit`.
+Cada diferencia va por id, con su motivo; ninguna es aceptación general.
+
+- Operaciones: `GET /api/v2/importaciones/plantillas?cliente=`,
+  `PUT /api/v2/importaciones/plantillas` (JSON, `Idempotency-Key` y
+  `If-Match` al cambiar una activa), `POST /api/v2/importaciones/hojas`,
+  `POST /api/v2/importaciones/vistas-previas`,
+  `POST /api/v2/importaciones/vistas-previas/{id}/confirmaciones` (el mismo
+  libro y opciones otra vez, `Idempotency-Key` e `If-Match`) y
+  `GET /api/v2/importaciones/lotes/{id}/errores.csv`. Todo es exclusivo de
+  `admin` con segundo factor, y las escrituras respetan la fase.
+
+| Id | PHP (fotografiado) | v2 | Motivo |
+|---|---|---|---|
+| `imp-plantillas-lista` | `POST importar_viajes.php?action=plantillas_listar` con `cliente_id`; `data[]` con `id`, `cliente_id`, `nombre`, `mapeo`, `encabezados` y `updated_at` | `GET /importaciones/plantillas?cliente=`; `plantillas[]` con los mismos datos (`actualizado_en` en RFC 3339 de México), más `version` y `solo_lectura` | R7 y el contrato de la v2: lectura con método GET, y la versión opaca que el `If-Match` necesita |
+| `imp-preview-libro` | `preview` recibe `rows` ya parseadas por el navegador | `POST /vistas-previas` recibe el libro `.xlsx` real en multipart y lo lee en el servidor con calamine | R8/R10 y C16-11: el servidor no confía en las filas que manda el navegador; la paridad alimenta el libro `preview-rows.xlsx` |
+| `imp-preview-mas-estricta` | El PHP dio por válidas las filas 2 y 3 del libro, sin operador ni horarios (la 3 sin folio) | La v2 exige operador activo identificable, los cuatro horarios y folio: esas filas quedan con error (R11/R12) | R11/R12: el PHP importaba viajes imposibles de operar; el folio obligatorio no se genera |
+| `imp-preview-duplicado-doble` | El PHP solo marcó la fila 5 como duplicada | La v2 marca las dos filas implicadas del mismo número de tramo (2 y 5) (R13) | R13: las filas implicadas, aunque difieran las rutas |
+| `imp-preview-conteos` | `summary`: `total_rows`, `valid_rows`, `error_rows`, `duplicate_rows` | `totales`: `seleccionadas`, `nuevas`, `omitidas`, `con_errores`, `avisos`, `fuera_de_fecha`, `viajes`; los tres estados suman `seleccionadas` | R14: conteos disjuntos y una fila con errores cuenta una vez |
+| `imp-preview-lote` | `lote_id` del PHP, sin versión | `lote_id` y `version` de la v2 para confirmar con `If-Match` | R15: la confirmación revalida el mismo archivo y opciones |
+| `imp-plantilla-guarda` | `plantilla_guardar` devuelve solo `{id}` y da de alta otra fila con el mismo nombre | `PUT` devuelve la plantilla completa; crea o actualiza por cliente y nombre, reactiva y registra al último autor; 201 si creó o reactivó y 200 si cambió | R7: una activa por cliente y nombre, con versión |
+| `imp-commit` | `commit` aplica las `rows` y devuelve `summary` con `viajes_creados`, `tramos_creados` y `viajes_afectados`; la foto creó 2 viajes y 2 tramos | La v2 confirma una vista previa propia por id, con el mismo libro y opciones y `If-Match`; devuelve `lote_id` nuevo, `viajes_creados`, `viajes_afectados`, `tramos_creados`, `desde` y `hasta`. Con este libro no hay filas nuevas válidas y responde 400 | R15/R16: la confirmación revalida y no aplica nada de filas con error |
+| `inf-sheet-descargar` | `sheet_descargar` bajaba un Google Sheet por URL | Sin ruta de descarga externa; el archivo entra como `.xlsx` local | Ya documentada en la sección de informes (R8/R9) |
+
+El contrato publicado (`web/src/lib/api/openapi.json`) incluye estas operaciones
+con los errores nuevos `limite_excedido` (413), `archivo_invalido` (422) y el
+429 `limite` de la variante `Limite`.
