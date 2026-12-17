@@ -48,3 +48,7 @@ Detalle en [`informe-correccion-api.md`](migracion-notificaciones/informe-correc
 ## Verificación de la versión unida
 
 `./init.sh` completo sobre `32235b0`, que ya incluye la 14 y la 24: pasaron las 615 pruebas de Rust, las 720 de la web y el lint. Se detuvo en el formato, por el orden de dos líneas de `api/src/db/mod.rs` que dejó la unión. Se corrigió y pasaron por separado formato, clippy, tipos y auditoría. La corrida completa sobre la versión final es la del revisor.
+
+## Segunda vuelta de correcciones
+
+La segunda revisión dejó tres puntos: B6 (una prueba de la Bitácora que choca con la campana, se corrige en la 24), B7 («Reintentar» podía repetir «Marcar todas») y B8 (pruebas que no protegían la caché). B7, B8, N10, N11 y N12 entraron en `356563f`. Detalle y comprobaciones: `progress/migracion-notificaciones/informe-correccion-final.md`. Vitest completo: 724 pasan.
