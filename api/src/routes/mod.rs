@@ -2,6 +2,7 @@
 //! no escriben SQL: llaman a `casos`.
 
 pub mod administracion;
+mod archivo;
 pub mod auth;
 pub mod bitacora;
 pub mod cabeceras;
@@ -46,6 +47,7 @@ use sqlx::PgPool;
 use self::envio::LimiteDelCuerpo;
 use self::respuestas::solo;
 use crate::clerk::verificador::{Reloj, Verificador};
+use crate::plaza::Plaza;
 
 /// Estado compartido que Axum entrega a los handlers con `State<AppState>`.
 #[derive(Clone)]
@@ -94,6 +96,8 @@ pub fn router(state: AppState) -> Router {
         .merge(seguimiento_publico::rutas())
         .merge(importaciones::rutas())
         .merge(informes::rutas())
+        // Una sola reserva para leer libros y generar archivos.
+        .layer(Extension(Plaza::default()))
         .with_state(state)
 }
 

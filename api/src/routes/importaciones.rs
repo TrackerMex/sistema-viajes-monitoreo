@@ -5,27 +5,34 @@
 use std::collections::BTreeMap;
 
 use axum::{
-    Json, Router,
-    extract::{Path, RawQuery, State, rejection::PathRejection},
+    Extension, Json, Router,
+    extract::{DefaultBodyLimit, Path, RawQuery, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode, header},
     middleware,
     response::Response,
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use utoipa::{IntoParams, IntoResponses, ToSchema};
 
 use super::{
     AppState,
+    archivo::{Archivo, MAXIMO_DEL_ENVIO},
     auth::UsuarioAdmin,
+    captura::{Objeto, Texto},
     envio::EnvioDeAlta,
     escritura::EscrituraNativa,
     parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
 };
+use crate::casos::importaciones::inspeccion::{self, Inspeccion};
 use crate::casos::importaciones::plantillas::{self as caso_plantillas, EntradaPlantilla};
 use crate::db::importaciones_plantillas::Plantilla as DbPlantilla;
+use crate::domain::importaciones::{Destino, MAXIMO_DE_FILAS_POR_HOJA};
 use crate::error::AppError;
+use crate::excel::HojaLeida;
+use crate::plaza::Plaza;
 
 pub fn rutas() -> Router<AppState> {
     Router::new()
@@ -35,7 +42,7 @@ pub fn rutas() -> Router<AppState> {
         )
         .route(
             "/api/v2/importaciones/hojas",
-            solo("POST", post(inspeccionar)),
+            solo("POST", post(inspeccionar)).layer(DefaultBodyLimit::max(MAXIMO_DEL_ENVIO)),
         )
         .route(
             "/api/v2/importaciones/vistas-previas",
@@ -193,7 +200,8 @@ pub struct ColumnaDetectada {
     pub columna: i64,
     pub encabezado: String,
     /// Dato que le corresponde por su encabezado, si está claro.
-    pub destino: Option<DestinoDeImportacion>,
+    #[schema(value_type = Option<DestinoDeImportacion>)]
+    pub destino: Option<Destino>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -476,11 +484,73 @@ pub async fn guardar_plantilla(
     responses((status = 200, description = "Las hojas del libro", body = HojasDelArchivo),
         ErroresDeImportacion))]
 pub async fn inspeccionar(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
+    State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
     _fase: EscrituraNativa,
+    archivo: Archivo,
 ) -> Result<Json<HojasDelArchivo>, AppError> {
-    Err(AppError::Interno)
+    let pedida = leer_inspeccion(&archivo.opciones)?;
+    let _reserva = plaza.reservar(usuario.id)?;
+    let hojas = inspeccion::inspeccionar(&estado.pool, &usuario, pedida, archivo.libro).await?;
+    Ok(Json(HojasDelArchivo {
+        hojas: hojas.into_iter().map(HojaDetectada::from).collect(),
+        // La guarda de la fase ya respondió 503 si lo estuviera.
+        solo_lectura: false,
+    }))
+}
+
+const NOMBRE_DE_HOJA: Texto = Texto::hasta(120, "debe tener como máximo 120 caracteres");
+
+fn leer_inspeccion(opciones: &Value) -> Result<Inspeccion, AppError> {
+    let campos = Objeto::raiz(opciones, &["cliente_id", "hoja", "fila_encabezado"])?;
+    let cliente_id = campos.requerido("cliente_id", campos.id("cliente_id")?)?;
+    let hoja = campos.texto("hoja", NOMBRE_DE_HOJA)?.flatten();
+    let fila_encabezado = leer_fila_encabezado(&campos)?;
+    if fila_encabezado.is_some() && hoja.is_none() {
+        return Err(campos.error("hoja", "es obligatoria con «fila_encabezado»"));
+    }
+    Ok(Inspeccion {
+        cliente_id,
+        hoja,
+        fila_encabezado,
+    })
+}
+
+fn leer_fila_encabezado(campos: &Objeto<'_>) -> Result<Option<u32>, AppError> {
+    match campos.valor("fila_encabezado") {
+        None | Some(Value::Null) => Ok(None),
+        Some(valor) => valor
+            .as_u64()
+            .and_then(|fila| u32::try_from(fila).ok())
+            .filter(|fila| *fila <= MAXIMO_DE_FILAS_POR_HOJA)
+            .map(Some)
+            .ok_or_else(|| campos.error("fila_encabezado", "debe ser un entero de 0 a 10000")),
+    }
+}
+
+impl From<HojaLeida> for HojaDetectada {
+    fn from(hoja: HojaLeida) -> Self {
+        let (mut encabezados, mut columnas, mut ejemplo) = (Vec::new(), Vec::new(), Vec::new());
+        for leida in hoja.columnas {
+            encabezados.push(leida.columna.encabezado.clone());
+            columnas.push(ColumnaDetectada {
+                columna: leida.columna.numero.into(),
+                encabezado: leida.columna.encabezado,
+                destino: leida.destino,
+            });
+            ejemplo.push(leida.ejemplo);
+        }
+        Self {
+            nombre: hoja.nombre,
+            oculta: hoja.oculta,
+            fila_encabezado: hoja.fila_encabezado.into(),
+            encabezados,
+            columnas,
+            ejemplo,
+            filas: hoja.filas.into(),
+        }
+    }
 }
 
 /// Revisa las filas elegidas sin crear viajes (R10–R14). Con errores también

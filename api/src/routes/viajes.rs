@@ -1,10 +1,10 @@
 //! `GET /api/v2/viajes` y `GET /api/v2/viajes/{id}` (specs/migracion-lectura-viajes,
 //! R5–R13): DTO de respuesta y parámetros de URL.
 
-use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, RawQuery, State};
 use axum::response::IntoResponse;
+use axum::{Extension, Json};
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
@@ -20,6 +20,7 @@ use crate::domain::viajes::{
     ve_campos_internos,
 };
 use crate::error::AppError;
+use crate::plaza::Plaza;
 use crate::routes::AppState;
 use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
@@ -641,6 +642,7 @@ pub struct ParametrosDelListado {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
     sesion: SesionClerk,
     cabeceras: axum::http::HeaderMap,
     RawQuery(cruda): RawQuery,
@@ -721,7 +723,7 @@ pub async fn listar(
                 "desde y hasta son obligatorios con formato",
             ));
         };
-        let _plaza = crate::pdf::adquirir_plaza_de_archivo().await?;
+        let _reserva = plaza.reservar(usuario.id)?;
         let ahora = crate::db::formato::segundos(estado.reloj.ahora()) as i64;
         let filtros_periodo = crate::casos::informes::periodo::FiltrosDePeriodo {
             desde,

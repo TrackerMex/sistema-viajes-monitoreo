@@ -426,25 +426,6 @@ pub enum ErrorPdf {
     DemasiadasPaginas,
 }
 
-/// La plaza única de trabajo de archivos: la misma reserva que Excel
-/// (429 `limite` si ya hay otro archivo en proceso). Quien llama a generar
-/// un archivo la adquiere antes de calcular/dibujar y la suelta al terminar;
-/// la parte 1 comparte esta misma plaza para su carga cuando la exponga.
-static PLAZA_DE_ARCHIVO: std::sync::LazyLock<std::sync::Arc<tokio::sync::Semaphore>> =
-    std::sync::LazyLock::new(|| std::sync::Arc::new(tokio::sync::Semaphore::new(1)));
-
-/// Adquiere la plaza de archivo sin esperar: si ya hay otro trabajo en
-/// proceso, 429 `limite` con `Retry-After`.
-pub async fn adquirir_plaza_de_archivo()
--> Result<tokio::sync::OwnedSemaphorePermit, crate::error::AppError> {
-    PLAZA_DE_ARCHIVO
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| crate::error::AppError::Limite {
-            reintentar_en_segundos: 30,
-        })
-}
-
 /// Genera el PDF completo del informe. Determinista para el mismo modelo y
 /// la misma fecha de generación (la sonda lo verificó byte a byte). Falla
 /// con `DemasiadasPaginas` si el modelo supera el tope, antes de terminar

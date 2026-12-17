@@ -7,6 +7,7 @@ pub mod administracion;
 pub mod clerk;
 pub mod enlaces;
 pub mod importador;
+pub mod importar;
 pub mod inventario;
 pub mod lectura;
 pub mod legacy;

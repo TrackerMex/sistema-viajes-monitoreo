@@ -3,7 +3,7 @@
 //! los roles de cliente solo leen su proyección.
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Path, RawQuery, State, rejection::PathRejection},
     http::StatusCode,
     middleware,
@@ -30,6 +30,7 @@ use crate::casos::informes::guardados::{
 };
 use crate::domain::roles::Usuario;
 use crate::error::{AppError, Recurso};
+use crate::plaza::Plaza;
 
 pub fn rutas() -> Router<AppState> {
     Router::new()
@@ -586,12 +587,13 @@ pub async fn retirar(
         ErroresDeDescarga, ErroresDeLectura))]
 pub async fn pdf(
     State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
     usuario: Usuario,
     ruta: Id,
     RawQuery(_): RawQuery,
 ) -> Result<Response, AppError> {
     let id = informe_de(ruta)?;
-    let _plaza = crate::pdf::adquirir_plaza_de_archivo().await?;
+    let _reserva = plaza.reservar(usuario.id)?;
     let (informe, generado, nombre_base) = cargar_archivo(&estado, &usuario, id).await?;
     // Fuera del ejecutor async y con 30 s de tope (design §9): el dibujo por
     // glifos no debe bloquearlo (R26). Sin variante propia de tiempo agotado,
@@ -712,12 +714,13 @@ pub(super) fn archivo_resp(bytes: Vec<u8>, tipo: &str, nombre: &str) -> Result<R
         ErroresDeDescarga, ErroresDeLectura))]
 pub async fn csv(
     State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
     usuario: Usuario,
     ruta: Id,
     RawQuery(_): RawQuery,
 ) -> Result<Response, AppError> {
     let id = informe_de(ruta)?;
-    let _plaza = crate::pdf::adquirir_plaza_de_archivo().await?;
+    let _reserva = plaza.reservar(usuario.id)?;
     let (informe, _, nombre_base) = cargar_archivo(&estado, &usuario, id).await?;
     let texto = crate::pdf::generar_csv(&informe);
     if texto.len() > crate::pdf::MAX_BYTES_ARCHIVO {
