@@ -5,23 +5,7 @@
 
 ---
 
-## Sesión en curso
-
-```
-feature: enlace-publico-seguimiento
-id: 19
-inicio: 2026-12-16 17:00 CDMX
-plan:
-  - Contrato, migración 0016 y enlace con sesión (Claude)
-  - Enlace público y límite de peticiones en la API (tracker-oc2)
-  - Diálogo «Compartir seguimiento» (tracker-oc3)
-  - Vista pública (tracker-sq1)
-  - Integración con ./init.sh y revisión independiente
-estado: in_progress
-bloqueos: —
-implementer: en curso
-reviewer: pendiente
-```
+Sin sesión activa.
 
 ---
 

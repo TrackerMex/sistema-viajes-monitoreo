@@ -349,3 +349,14 @@ La base y la API pasaron la primera revisión sin bloqueos; la campana necesitó
 El margen del detector pasó de 500 a 10 000 ids, porque un alta de cientos de viajes que confirmaba tarde perdía avisos.
 
 Verificación final sobre la unión con la 14 y la 24: 616 pruebas de Rust, 749 de la web y 280 casos de navegador. [Entrega](impl_migracion-notificaciones.md) y [revisión](review_migracion-notificaciones.md). Quedan tres detalles menores (N16 a N18), que resuelve la 23. Sin comprobar: el aviso de escritorio en un navegador real y la web con Clerk real.
+
+
+## 2026-12-16 · enlace-publico-seguimiento (19)
+
+Enlace con sesión, vista pública en la API, diálogo y página pública por cuatro partes, en su propio worktree.
+
+La primera revisión encontró dos bloqueos: un token que no era UTF-8 no daba el 404 único ni contaba para el límite de peticiones, y el token viajaba en el `Referer` de los recursos de la página. La segunda repitió cada reproducción y aprobó.
+
+El servidor calcula el tramo en curso y lo manda junto con el permiso del mapa, porque sin horarios la página no puede deducirlo. La vista pública nunca dice «Sin GPS»: quien recibe el enlace no puede hacer nada con ese dato.
+
+Verificación final: 684 pruebas de Rust, 800 de la web y 375 casos de navegador. [Entrega](impl_enlace-publico-seguimiento.md) y [revisión](review_enlace-publico-seguimiento.md). Quedan seis detalles menores (A a F de la revisión), que resuelve la 20, junto con el mapa y la ETA.
