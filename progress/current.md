@@ -175,3 +175,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - 18: oc3 asentó Veredicto APROBADA la parte API (review-motor-api.md, con observaciones menores; rutas/SSE/en_riesgo son parte 2). oc4 commiteó panel del motor + diálogo de propuesta (b58e22e) y fix de edición de regla (8e23584); sigue con notificaciones/SSE en web.
 - Unión 20: init completo de oc2 sigue corriendo (~44 min). Al pasar: fusión integracion-20 a main y cierre de la 20.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2, a petición del humano)
+- Nueva automatización "Leader tracker w5 — hasta 24/24" (aut_28640558) reemplaza a la anterior: mismo cadence 10 min, ahora corre hasta cerrar todo lo ejecutable localmente (20 → 18 → 17 local → 21 local). Permite recrear db/legacy-db SIN -v solo si un healthcheck lo exige; máx. 2 init completos vivos. Los pasos de producción (ventana de corte real, PHP apagado, MariaDB archivada, Clerk/GPS/datos reales) quedan como checklist del humano en STATUS/produccion-pendiente; no se marcan done criterios que exigen producción.
