@@ -289,10 +289,10 @@ test("R11: el aviso abre wa.me solo tras el 201, con noopener,noreferrer y sin e
   expect(enviosAviso()).toBe(2);
 
   // El respaldo abre la misma URL en una pestaña nueva y no re-registra nada.
+  // La pestaña no llega a WhatsApp: ninguna prueba sale a internet.
+  await page.context().route("https://wa.me/**", (ruta) => ruta.fulfill({ body: "WhatsApp" }));
   const [popup] = await Promise.all([page.waitForEvent("popup"), enlace.click()]);
-  // wa.me redirige a api.whatsapp.com: vale cualquiera de los dos hosts.
-  expect(popup.url()).toMatch(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//);
-  expect(popup.url()).toContain("521234567890");
+  await expect(popup).toHaveURL(URL_WA);
   await popup.close();
   expect(enviosAviso()).toBe(2);
   expect(await page.locator("body").innerText()).not.toContain("521234567890");

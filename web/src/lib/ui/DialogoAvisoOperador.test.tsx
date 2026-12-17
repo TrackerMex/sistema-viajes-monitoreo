@@ -4,13 +4,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../auth/api";
 import { SesionActiva } from "../auth/estado";
 import { ErrorDeApi } from "../api/cliente";
 import { DialogoAvisoOperador } from "./DialogoAvisoOperador";
 import { Confirmaciones } from "./Toast";
+
+// happy-dom navega de verdad: sin esto, cada corrida pediría la URL a WhatsApp.
+beforeEach(() => {
+  vi.stubGlobal("open", vi.fn());
+});
 
 afterEach(() => {
   cleanup();
@@ -177,6 +182,7 @@ describe("R11: DialogoAvisoOperador", () => {
     // El teléfono sigue sin verse en ningún texto (solo va en el href).
     expect(dialogo.textContent).not.toContain("521234567890");
     // Usar el respaldo no vuelve a registrar el aviso.
+    enlace.addEventListener("click", (evento) => evento.preventDefault());
     await usuario.click(enlace);
     expect(llamadas.filter((l) => l.ruta.endsWith("/avisos-operador"))).toHaveLength(1);
   });
