@@ -125,6 +125,16 @@ Pendientes fuera de este repo:
 
 ### Continuar con Claude Code
 
+**Punto de reanudación, 2026-12-16 22:45 (se alcanzó el límite de uso).** Ramas en `.claude/worktrees/`; nada se ha subido a GitHub.
+
+- **15** (`portal-15`): correcciones de la revisión guardadas (API 768 pruebas, web 976). Falta: horas alineadas, H1–H3 y pruebas P3, P5 y P10 de `cruce-planificar.md` (en curso, sin commit), trazabilidad, traer `main`, y el paso 2 del revisor. La 0015 cambió: recrear las bases que ya la tenían (`tracker_rev15` en 5435 trae la nueva).
+- **19** (`enlace-19`): en el paso 2 del revisor; el veredicto irá en `progress/review_enlace-publico-seguimiento.md`. Si aprueba, cerrar y unir.
+- **23** (`mensajes-23`): web completa; API repartida en `progress/mensajes-viaje/encargo-1-reparto.md` (B tracker-oc2, C tracker-agy y A, que quedó a medias en R2–R4 y R9).
+- **16** (`importar-16`): migración 0017 escrita sin commit; falta su contrato y la API de importación. Correcciones en `encargo-3c.md` (tracker-oc) y `encargo-2b.md` (tracker-oc3).
+- **20 y 18**: encargos listos en `todo-union`, `progress/mapa-en-vivo/` y `progress/motor-reglas/`.
+- Pendiente aparte: `POST /despachos/{id}/solicitudes-edicion` (13) responde mal ante un decimal reservado, como el hallazgo 9 de la 15; visto en el código, sin probar.
+
+
 Abre la raíz de Tracker en `main`. Los commits siguen en este equipo, sin publicar. La prioridad del usuario es que todo funcione **en local con datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS, los datos reales y el corte quedan para el final.
 
 1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta `./init.sh --harness-only`.
