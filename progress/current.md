@@ -187,3 +187,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - Unión 20: el primer init de oc2 murió por timeout de herramienta (~60 min, sin veredicto); oc2 lo relanzó con margen mayor y sigue corriendo. Al pasar: fusión a main y cierre 21/24.
 - sq2 terminó progress/pendiente-humano-final.md en todo-union (checklist exacta post-cierre). oc4 sigue con la web/SSE de la 18.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #2)
+- Unión 20: dos corridas previas de oc2 pasaron todas las pruebas (cargo 1173, Vitest 1283) y cayeron solo en el paso de formato sobre los mod.rs/README resueltos; ya corregidos y relanzada la corrida completa (único init vivo). Ojo al fusionar: verificar que los fixes de formato queden commiteados en integracion-20 antes del merge.
+- 18: oc4 sigue con la web (notificaciones/SSE) sin commits nuevos desde 8e23584.
+- Nada despachado esta corrida.
