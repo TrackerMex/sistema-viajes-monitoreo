@@ -1,0 +1,1 @@
+Huecos de cobertura cerrados en `informe-10.md`: lector JSON de la 14 compartido (con `visit_f64`), pruebas de R2/R3 en convivencia, purga sin bloquear lecturas, evento de R6 con `antes`/`despues` y actor por nombre, dos pasadas simultáneas y filas de R2/R3/R6 de trazabilidad y cobertura completadas; mapa_gps 17/17, mapa_* en verde y cinco mutaciones detectadas.

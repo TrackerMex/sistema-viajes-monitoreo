@@ -130,14 +130,30 @@ async fn r6_patch_ubicaciones_actualiza_y_registra_evento_en_misma_tx(pool: PgPo
     assert!((body["lng"].as_f64().unwrap() - (-100.3899)).abs() < 1e-6);
 
     // Quién, qué y solo lo que cambió (AGENTS.md §9.1).
-    let evento = "SELECT accion, actor_id, entidad_id, antes, despues FROM bitacora_eventos \
-                   WHERE entidad = 'ubicacion'";
-    let (accion, actor, entidad_id, antes, despues): (String, i64, i64, Value, Value) =
-        sqlx::query_as(evento).fetch_one(&pool).await.unwrap();
+    let evento = "SELECT accion, actor_id, actor_nombre, entidad_id, antes, despues \
+                    FROM bitacora_eventos WHERE entidad = 'ubicacion'";
+    let (accion, actor, actor_nombre, entidad_id, antes, despues): (
+        String,
+        i64,
+        String,
+        i64,
+        Value,
+        Value,
+    ) = sqlx::query_as(evento).fetch_one(&pool).await.unwrap();
     assert_eq!(
         (accion.as_str(), actor, entidad_id),
         ("ubicacion_actualizada", ADMIN, id)
     );
+    // La persona queda por su nombre, nunca por su correo.
+    let (nombre, correo): (String, String) =
+        sqlx::query_as("SELECT nombre, email FROM usuarios WHERE id = $1")
+            .bind(ADMIN)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(actor_nombre, nombre);
+    assert!(correo.contains('@'));
+    assert!(!actor_nombre.contains('@'), "{actor_nombre}");
     assert_eq!(
         antes,
         json!({"lat": 20.50, "lng": -100.30, "etiqueta": "CEDIS Qro", "verificado": false})

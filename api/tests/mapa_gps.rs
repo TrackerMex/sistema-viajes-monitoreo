@@ -15,7 +15,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{Acquire, PgPool};
 use tower::ServiceExt;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
@@ -674,4 +674,192 @@ async fn r3_una_pasada_cancelada_no_deja_la_llave_tomada(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(quedan, 0, "quedaron posiciones vencidas");
+}
+
+// ── Huecos de cobertura (encargo 10) ────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_r3_en_convivencia_el_receptor_guarda_y_la_purga_borra(pool: PgPool) {
+    sembrar(&pool).await;
+    // Fase de escritura apagada de forma explícita.
+    sqlx::raw_sql("SELECT tracker_cambiar_fase(false, 'prueba de convivencia')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let encendida: bool = sqlx::query_scalar("SELECT encendida FROM capacidad_escritura")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(!encendida);
+
+    // R2: el receptor guarda igual (tabla nueva sin contraparte en MariaDB).
+    let app = router(estado(
+        pool.clone(),
+        ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some(SECRETO), 600),
+    ));
+    let ts = format!("{}-06:00", ahora_bd(&pool).await);
+    let (estado1, _, cuerpo) = post_gps(&app, reporte("EQ-1", &ts), Some(SECRETO)).await;
+    assert_eq!(estado1, StatusCode::ACCEPTED, "{cuerpo}");
+    let filas: i64 = sqlx::query_scalar("SELECT count(*) FROM posiciones_gps")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(filas, 1);
+
+    // R3: la purga también corre y borra lo vencido.
+    sqlx::raw_sql(
+        "INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         VALUES (913, 902, '2026-01-01 00:00:00-06', \
+                 ST_SetSRID(ST_MakePoint(-101.6, 21.1), 4326)::geography, 50, 90);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let ahora: i64 = sqlx::query_scalar(
+        "SELECT extract(epoch FROM '2026-12-16 12:00:00-06'::timestamptz)::bigint",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(retencion::pasada(&pool, ahora, 1000).await.unwrap(), 1);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_la_purga_no_bloquea_lecturas_ni_ingesta(pool: PgPool) {
+    sembrar(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         SELECT 913, 902, '2026-01-01 00:00:00-06'::timestamptz + (n || ' seconds')::interval, \
+                ST_SetSRID(ST_MakePoint(-101.6, 21.1), 4326)::geography, 50, 90 \
+           FROM generate_series(1, 50) n; \
+         INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         VALUES (913, 902, now() - interval '1 hour', \
+                 ST_SetSRID(ST_MakePoint(-101.6, 21.1), 4326)::geography, 50, 90);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let ahora: i64 = sqlx::query_scalar(
+        "SELECT extract(epoch FROM '2026-12-16 12:00:00-06'::timestamptz)::bigint",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    // Una purga abierta sobre un lote, sin confirmar.
+    let mut conexion_purga = pool.acquire().await.unwrap();
+    let mut purga = conexion_purga.begin().await.unwrap();
+    sqlx::query("SET LOCAL ROLE tracker_servicio")
+        .execute(&mut *purga)
+        .await
+        .unwrap();
+    let tomada: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
+        .bind(retencion::LLAVE_ADVISORY)
+        .fetch_one(&mut *purga)
+        .await
+        .unwrap();
+    assert!(tomada);
+    let borradas: i64 =
+        sqlx::query_scalar("SELECT tracker_purgar_posiciones(to_timestamp($1), $2)")
+            .bind(ahora)
+            .bind(1000)
+            .fetch_one(&mut *purga)
+            .await
+            .unwrap();
+    assert!(borradas > 0);
+
+    // Un usuario de monitoreo para la sesión de `tracker_app` de la lectura.
+    sqlx::raw_sql(
+        "INSERT INTO usuarios (id, email, nombre, password_hash, role, activo) \
+         VALUES (901, 'revision@example.com', 'Revisión', 'x', 'admin', true); \
+         INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por) \
+         VALUES (901, 'admin', 'admin', 'prueba');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Otra conexión como `tracker_app` lee la última posición con un tope de
+    // tiempo corto: si la purga la bloqueara, la consulta fallaría.
+    let mut conexion_lectora = pool.acquire().await.unwrap();
+    let mut lectura = conexion_lectora.begin().await.unwrap();
+    sqlx::query("SET LOCAL statement_timeout = '2s'")
+        .execute(&mut *lectura)
+        .await
+        .unwrap();
+    sqlx::query("SET LOCAL ROLE tracker_app")
+        .execute(&mut *lectura)
+        .await
+        .unwrap();
+    sqlx::query("SELECT set_config('tracker.usuario_id', $1, true)")
+        .bind("901")
+        .execute(&mut *lectura)
+        .await
+        .unwrap();
+    let ultima: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM posiciones_gps ORDER BY ts DESC LIMIT 1")
+            .fetch_optional(&mut *lectura)
+            .await
+            .unwrap();
+    assert!(ultima.is_some(), "no leyó la última posición");
+    lectura.rollback().await.unwrap();
+
+    // Y el receptor guarda otra posición distinta mientras la purga sigue abierta.
+    let ts_segundos: i64 = sqlx::query_scalar("SELECT extract(epoch FROM now())::bigint")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let reporte = tracker_api::domain::gps::ReporteGps {
+        identificador: "REV-3".to_owned(),
+        lat: 21.1,
+        lng: -101.6,
+        velocidad: 50.0,
+        rumbo: 90.0,
+        ts_segundos: ts_segundos - 30,
+    };
+    let resultado = tokio::time::timeout(
+        Duration::from_secs(2),
+        tracker_api::gps::ingesta::registrar(&pool, &reporte),
+    )
+    .await
+    .expect("la ingesta no debe esperar a la purga")
+    .unwrap();
+    assert!(matches!(
+        resultado,
+        tracker_api::gps::ingesta::ResultadoIngesta::Aceptado
+    ));
+
+    purga.rollback().await.unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_dos_pasadas_a_la_vez_borran_cada_fila_una_vez(pool: PgPool) {
+    sembrar(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         SELECT 913, 902, '2026-01-01 00:00:00-06'::timestamptz + (n || ' seconds')::interval, \
+                ST_SetSRID(ST_MakePoint(-101.6, 21.1), 4326)::geography, 50, 90 \
+           FROM generate_series(1, 400) n;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let ahora: i64 = sqlx::query_scalar(
+        "SELECT extract(epoch FROM '2026-12-16 12:00:00-06'::timestamptz)::bigint",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (una, otra) = tokio::join!(
+        retencion::pasada(&pool, ahora, 100),
+        retencion::pasada(&pool, ahora, 100)
+    );
+    let total = una.unwrap() + otra.unwrap();
+    assert_eq!(total, 400, "cada fila se borra una sola vez");
+    let quedan: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM posiciones_gps WHERE unidad_id = 913")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(quedan, 0);
 }

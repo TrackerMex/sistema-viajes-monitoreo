@@ -206,8 +206,11 @@ impl<'de> Visitor<'de> for Lector {
     fn visit_u64<E>(self, n: u64) -> Result<Campo, E> {
         Ok(Campo(n.into()))
     }
+    fn visit_f64<E>(self, n: f64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
 }
-fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
+pub(super) fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
     match serde_json::from_slice::<Campo>(datos) {
         Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Ok(Value::Object(m)),
         _ => Err(AppError::datos(

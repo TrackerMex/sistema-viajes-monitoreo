@@ -19,23 +19,23 @@ hoy en el árbol (incluye «escrita pero sin implementar»).
 | R1 | Funciones con `search_path` pg_temp al final y EXECUTE mínimo | `mapa_ingesta.rs::r1_las_funciones_dejan_pg_temp_al_final_y_solo_las_ejecuta_quien_debe` | Cubierta |
 | R1 | Texto del lugar normalizado (sin acentos/mayúsculas/espacios) | `mapa_ingesta.rs::r1_un_lugar_se_reconoce_…` | Cubierta |
 | R2 | Latitud `-90..90` y longitud `-180..180` (bordes incluidos) | `domain/gps.rs::pruebas::r2_bordes_de_coordenadas_velocidad_y_rumbo`; `mapa_gps.rs::r2_ingesta_fuera_de_rango_es_400_nunca_500`; `mapa_funciones.rs::r2_registrar_coordenadas_en_el_borde_y_no_finitas` | Cubierta |
-| R2 | No finitos (NaN, ±Inf, 1e400) rechazados | Las mismas + `mapa_gps.rs::r2_la_guarda_sql_detiene_nan…` (sin implementar: no compila hoy) | Débil: dominio y HTTP cubiertos; la de la guarda SQL está escrita sin implementar |
+| R2 | No finitos (NaN, ±Inf, 1e400) rechazados | Las mismas + `mapa_gps.rs::r2_la_guarda_sql_detiene_nan_porque_postgres_lo_ordena_arriba` | Cubierta |
 | R2 | Velocidad `>= 0` finita | `r2_bordes_de_coordenadas…`; `r2_ingesta_fuera_de_rango…` | Cubierta |
 | R2 | Rumbo `0..360` | Las mismas | Cubierta |
 | R2 | Instante: formato RFC 3339 y ventana (5 min futuro / 30 días) | `domain/gps.rs::pruebas::r2_bordes_del_instante`; `mapa_funciones.rs::r2_registrar_instante_en_el_borde`; `r2_ingesta_fuera_de_rango…` | Cubierta |
 | R2 | Rechazo sin guardar nada (inválido y no autenticado) | `r2_ingesta_fuera_de_rango…` (0 filas), `r2_ingesta_sin_secreto_o_apagado_es_401` | Cubierta |
 | R2 | Idempotente: repetir no duplica y responde igual de bien (202) | `mapa_gps.rs::r2_ingesta_acepta_repetida_y_guarda_una_sola_vez`; `mapa_funciones.rs::r2_registrar_guardada_repetida…` | Cubierta |
 | R2 | Ambigua y desconocida indistinguibles hacia afuera | `mapa_gps.rs::r2_ingesta_ambigua_y_desconocida_dan_la_misma_respuesta` | Cubierta |
-| R2 | Corre en convivencia sin `EscrituraNativa`/`confirmar_escritura` | `r2_ingesta_acepta…` corre sin habilitar fase en su DB de prueba; ninguna prueba apaga la fase para el receptor | Débil: falta un caso con la fase apagada afirmando 202 |
+| R2 | Corre en convivencia sin `EscrituraNativa`/`confirmar_escritura` | `mapa_gps.rs::r2_r3_en_convivencia_el_receptor_guarda_y_la_purga_borra` (fase apagada de forma explícita) | Cubierta |
 | R2 | Proveedor falso para pruebas (`falso` no arranca en producción) | `mapa_gps.rs::r2_proveedor_falso_publica_y_el_servicio_registra`; el no-arranque en `main.rs` no tiene prueba | Débil: falta afirmar que el servidor no arranca con `falso` |
-| R2 | Secreto constante y mínimo de longitud al configurar | `mapa_gps.rs::r2_un_secreto_corto_impide_arrancar…` (sin implementar: no compila) | Sin prueba efectiva |
-| R2 | Límite de peticiones 429 por origen + tras proxy de confianza | `r2_ingesta_pasado_el_limite_es_429` (cubierta); `r2_origen_detras_del_proxy…` y `r2_los_fallos_no_gastan_la_cuota…` (sin implementar) | Débil: el caso del proxy y la cuota separada no existen aún en el código |
-| R2 | Cuerpo ≤ 64 KiB (413), solo JSON (415), JSON estricto (400) | `r2_ingesta_cuerpo_grande_413_y_tipo_no_json_415`; `r2_cuerpo_json_estricto` (sin implementar) | Débil en lo estricto (repetidas, profundo, número enorme) |
+| R2 | Secreto constante y mínimo de longitud al configurar | `mapa_gps.rs::r2_un_secreto_corto_impide_arrancar_y_no_se_muestra` | Cubierta |
+| R2 | Límite de peticiones 429 por origen + tras proxy de confianza | `mapa_gps.rs::r2_ingesta_pasado_el_limite_es_429` (con `Retry-After`), `r2_origen_detras_del_proxy_y_dos_origenes`, `r2_los_fallos_no_gastan_la_cuota_del_proveedor` | Cubierta |
+| R2 | Cuerpo ≤ 64 KiB (413), solo JSON (415), JSON estricto (400) | `mapa_gps.rs::r2_ingesta_cuerpo_grande_413_y_tipo_no_json_415`, `r2_cuerpo_json_estricto` (repetidas, NUL, profundo, número enorme, inválido, identificador vacío, longitud) | Cubierta |
 | R3 | Elimina únicamente lo anterior a 90 días (el borde exacto se queda) | `mapa_gps.rs::r3_retencion_purga_por_lotes_y_no_dos_a_la_vez`; `mapa_funciones.rs::r3_purgar_en_el_borde_de_90_dias_y_por_lotes` | Cubierta |
-| R3 | Sin bloquear lecturas en vivo (lotes, SKIP LOCKED) | Las mismas afirman el borrado por lotes; ninguna abre una lectura concurrente durante la purga | Débil: falta afirmar que una lectura simultánea no se bloquea ni falla |
+| R3 | Sin bloquear lecturas en vivo (lotes, SKIP LOCKED) | `mapa_gps.rs::r3_la_purga_no_bloquea_lecturas_ni_ingesta` (con `statement_timeout` corto, no `sleep`) | Cubierta |
 | R3 | Sin dos pasadas a la vez | `r3_retencion…` (llave advisory tomada por otra sesión → 0) | Cubierta |
-| R3 | Una pasada cancelada no deja la llave tomada | `mapa_gps.rs::r3_una_pasada_cancelada_no_deja_la_llave_tomada` (escrita, sin implementar) | Sin prueba efectiva |
-| R3 | Corre siempre, también en convivencia | Igual que R2: ninguna prueba lo afirma con la fase apagada | Débil |
+| R3 | Una pasada cancelada no deja la llave tomada | `mapa_gps.rs::r3_una_pasada_cancelada_no_deja_la_llave_tomada` | Cubierta |
+| R3 | Corre siempre, también en convivencia | `mapa_gps.rs::r2_r3_en_convivencia_el_receptor_guarda_y_la_purga_borra` | Cubierta |
 | R4 | `km_restantes = ST_Distance × 1.25 / 1000` | `domain/eta.rs::pruebas::r4_calculo_normal_con_velocidad_mayor_a_10_y_sinuosidad` (80 000 m → 100 km a mano) | Cubierta en el dominio; sin prueba de integración SQL→ETA (casos R5 en curso) |
 | R4 | `avance_pct` 0–100 (recorte, total cero, restante > total) | `r4_total_cero_restante_mayor_que_total_sin_coords_y_no_finitos`; `r4_redondeo_con_medios_hacia_arriba` (62.5 → 63) | Cubierta |
 | R4 | `detenido` = velocidad ≤ 2 con GPS reciente | `eta.rs::r4_borde_detenido_exactamente_2_kmh` y `r4_borde_antiguedad…` (1800 sí, 1801 no) | Cubierta |
@@ -52,7 +52,7 @@ hoy en el árbol (incluye «escrita pero sin implementar»).
 | R6 | Cliente 403 `sin_permiso` en lista y PATCH | `r6_solo_monitoreo_401_403_mfa_403_clientes_y_perdida_de_rol_y_405` (+ `r6_los_rechazos_de_los_extractores_son_json_del_proyecto`) | Cubierta |
 | R6 | Rol perdido a media petición → 403 (no lista vacía) | `r6_perder_el_rol_a_media_peticion_da_403` | Cubierta |
 | R6 | Funciona en convivencia (sin escritura nativa) | `r6_patch_ubicaciones_funciona_durante_convivencia` | Cubierta |
-| R6 | Evento de auditoría en la misma transacción | `r6_patch_ubicaciones_actualiza…` afirma el evento `ubicacion_actualizada`; no afirma su contenido (`antes`/`despues`) | Débil en el contenido del evento |
+| R6 | Evento de auditoría en la misma transacción | `r6_patch_ubicaciones_actualiza…` afirma la acción, `antes`, `despues` y que el actor va por nombre (nunca correo) | Cubierta |
 | R6 | 401 sin sesión, 403 MFA, 405 con `Allow`, `no-store` | `r6_solo_monitoreo…` | Cubierta |
 | R7 | Sondeo cada 30 s como base | `web/src/lib/api/mapa.ts` (`INTERVALO_SONDEO_MAPA_MS = 30_000`); `-seguimiento.test.tsx::R7 (4d/7): sondea a los 30 s…` | Cubierta |
 | R7 | SSE de motor-reglas acelera cuando esté disponible | — | Sin prueba (no implementado en esta feature) |
