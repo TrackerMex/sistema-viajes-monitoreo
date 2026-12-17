@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use axum::{
     Json, Router,
     extract::{Path, RawQuery, State, rejection::PathRejection},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     middleware,
     response::Response,
     routing::{get, post},
@@ -18,9 +18,13 @@ use utoipa::{IntoParams, IntoResponses, ToSchema};
 use super::{
     AppState,
     auth::UsuarioAdmin,
+    envio::EnvioDeAlta,
     escritura::EscrituraNativa,
+    parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
 };
+use crate::casos::importaciones::plantillas::{self as caso_plantillas, EntradaPlantilla};
+use crate::db::importaciones_plantillas::Plantilla as DbPlantilla;
 use crate::error::AppError;
 
 pub fn rutas() -> Router<AppState> {
@@ -100,12 +104,12 @@ pub struct ListaDePlantillas {
 }
 
 /// Con el nombre de una plantilla dada de baja, la vuelve a activar.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[allow(dead_code)]
 pub struct PlantillaNueva {
     #[schema(minimum = 1)]
     cliente_id: i64,
+    #[serde(default)]
     #[schema(min_length = 1, max_length = 120)]
     nombre: String,
     /// De 1 a 100 textos de hasta 255 caracteres.
@@ -363,6 +367,20 @@ pub struct ParametrosDePlantillas {
 
 type Id = Result<Path<i64>, PathRejection>;
 
+impl From<DbPlantilla> for PlantillaDeImportacion {
+    fn from(p: DbPlantilla) -> Self {
+        Self {
+            id: p.id,
+            cliente_id: p.cliente_id,
+            nombre: p.nombre,
+            encabezados: p.encabezados,
+            mapeo: p.mapeo,
+            version: p.version,
+            actualizado_en: p.actualizado_en,
+        }
+    }
+}
+
 /// Las plantillas activas de un cliente (R7). Solo `admin`.
 #[utoipa::path(get, path = "/api/v2/importaciones/plantillas",
     operation_id = "listar_plantillas_de_importacion", tag = "importaciones",
@@ -371,11 +389,20 @@ type Id = Result<Path<i64>, PathRejection>;
         (status = 404, description = "El cliente no existe o está inactivo", body = ErrorDeLaApi),
         ErroresDeLectura))]
 pub async fn plantillas(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
-    RawQuery(_): RawQuery,
+    State(estado): State<AppState>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Json<ListaDePlantillas>, AppError> {
-    Err(AppError::Interno)
+    let params = parametros::leer(consulta.as_deref(), &[("cliente", parametros::Formato::Id)])?;
+    let cliente_id = params.id_obligatorio("cliente")?;
+    let (lista, solo_lectura) = caso_plantillas::listar(&estado.pool, &usuario, cliente_id).await?;
+    Ok(Json(ListaDePlantillas {
+        plantillas: lista
+            .into_iter()
+            .map(PlantillaDeImportacion::from)
+            .collect(),
+        solo_lectura,
+    }))
 }
 
 /// Guarda las correspondencias de un cliente con un nombre (R7). Sin
@@ -394,11 +421,51 @@ pub async fn plantillas(
             que se leyó o la clave ya se usó con otros datos", body = ErrorDeLaApi),
         ErroresDeImportacion))]
 pub async fn guardar_plantilla(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
+    State(estado): State<AppState>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
     _fase: EscrituraNativa,
+    cabeceras: HeaderMap,
+    envio: EnvioDeAlta,
 ) -> Result<(StatusCode, Json<PlantillaDeImportacion>), AppError> {
-    Err(AppError::Interno)
+    let if_match = cabeceras
+        .get(header::IF_MATCH)
+        .map(|v| {
+            v.to_str()
+                .ok()
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .map(|s| {
+                    s.strip_prefix('"')
+                        .and_then(|r| r.strip_suffix('"'))
+                        .unwrap_or(s)
+                        .to_owned()
+                })
+                .ok_or_else(|| AppError::datos("If-Match", "indica la versión vigente"))
+        })
+        .transpose()?;
+
+    let peticion: PlantillaNueva = serde_json::from_value(envio.cuerpo).map_err(|_| {
+        AppError::datos(
+            "cuerpo",
+            "revisa cliente_id, nombre, encabezados y mapeo de la plantilla",
+        )
+    })?;
+
+    let (status, plantilla) = caso_plantillas::guardar(
+        &estado.pool,
+        &usuario,
+        envio.clave,
+        if_match,
+        EntradaPlantilla {
+            cliente_id: peticion.cliente_id,
+            nombre: peticion.nombre,
+            encabezados: peticion.encabezados,
+            mapeo: peticion.mapeo,
+        },
+    )
+    .await?;
+
+    Ok((status, Json(plantilla.into())))
 }
 
 /// Las hojas, encabezados y columnas de un libro, sin guardar nada (R8–R10).

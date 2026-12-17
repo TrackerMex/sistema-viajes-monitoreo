@@ -12,6 +12,7 @@ pub mod consultar_fase;
 pub mod despachos;
 pub mod enlaces;
 pub mod guardar_viaje;
+pub mod importaciones;
 pub mod incidencias;
 pub mod informes;
 pub mod kpis;
