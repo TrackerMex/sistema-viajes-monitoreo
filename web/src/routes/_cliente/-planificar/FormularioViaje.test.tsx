@@ -1420,7 +1420,8 @@ describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–2
     expect(
       (screen.getByRole("button", { name: "Agregar tramo" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-  });
+    // Dibujar 20 tramos tarda unos 2 s a solas; con el equipo cargado pasa de 5.
+  }, 20_000);
 
   it("R63: textos largos de ruta e instrucciones se conservan completos en el resumen", async () => {
     const largo = "Parque Industrial Querétaro Norte, acceso de unidades de carga, andén veinte";

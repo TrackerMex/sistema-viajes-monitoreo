@@ -33,6 +33,14 @@ const HORARIOS: Array<{
   { campo: "descarga", etiqueta: "Descarga" },
 ];
 
+// Fecha y hora de un horario: una junto a la otra y, en celular, una bajo la
+// otra a todo el ancho (R63). Lado a lado comparten las filas de etiqueta,
+// control y error: quedan a la misma altura aunque solo una etiqueta se parta en
+// dos líneas o solo un campo tenga error.
+const FECHA_Y_HORA = "grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-0";
+const EN_FILAS_COMUNES =
+  "sm:row-span-3 sm:grid sm:grid-rows-subgrid sm:gap-y-0 sm:[&>*+*]:mt-2 sm:[&>label]:self-end";
+
 interface Props {
   numero: number;
   /** Recibe el foco al quitar el tramo vecino (R63). */
@@ -61,9 +69,10 @@ export function TarjetaTramo(props: Props) {
   const bloqueado = deshabilitado || soloLectura;
 
   const horario = (campo: (typeof HORARIOS)[number]["campo"], etiqueta: string) => (
-    <div className="grid min-w-0 grid-cols-2 gap-3" key={campo}>
+    <div className={FECHA_Y_HORA} key={campo}>
       <Campo
         tipo="fecha"
+        className={EN_FILAS_COMUNES}
         etiqueta={`${etiqueta} (fecha)`}
         name={`${campo}-fecha`}
         obligatorio
@@ -74,8 +83,8 @@ export function TarjetaTramo(props: Props) {
       />
       <Campo
         tipo="hora"
+        className={EN_FILAS_COMUNES}
         etiqueta={`${etiqueta} (hora)`}
-        etiquetaOculta
         name={`${campo}-hora`}
         obligatorio
         disabled={bloqueado}
@@ -176,8 +185,8 @@ export function TarjetaTramo(props: Props) {
         />
       </div>
 
-      <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="text-seccion text-texto">Horarios programados</legend>
+      <fieldset className="flex min-w-0 flex-col gap-4">
+        <legend className="mb-4 text-seccion text-texto">Horarios programados</legend>
         {HORARIOS.map(({ campo, etiqueta }) => horario(campo, etiqueta))}
         <Casilla
           etiqueta="Requiere regreso a origen"
@@ -186,9 +195,10 @@ export function TarjetaTramo(props: Props) {
           alCambiar={props.alCambiarRegreso}
         />
         {tramo.requiere_regreso_origen ? (
-          <div className="grid min-w-0 grid-cols-2 gap-3">
+          <div className={FECHA_Y_HORA}>
             <Campo
               tipo="fecha"
+              className={EN_FILAS_COMUNES}
               etiqueta="Regreso a origen (fecha)"
               name="regreso-fecha"
               disabled={bloqueado}
@@ -200,8 +210,8 @@ export function TarjetaTramo(props: Props) {
             />
             <Campo
               tipo="hora"
+              className={EN_FILAS_COMUNES}
               etiqueta="Regreso a origen (hora)"
-              etiquetaOculta
               name="regreso-hora"
               disabled={bloqueado}
               error={errores.regreso_origen}

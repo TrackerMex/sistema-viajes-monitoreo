@@ -574,3 +574,75 @@ test("R53 R63: al quitar un tramo, el foco va al encabezado del anterior", async
   await expect(page.getByRole("heading", { name: "Tramo 2" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tramo 1" })).toBeFocused();
 });
+
+test("R52 R53 R63: los campos de una misma línea quedan alineados y con etiqueta visible", async ({
+  page,
+}, testInfo) => {
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await page.getByText("Requiere regreso a origen").click();
+  await expect(page.getByLabel(/Regreso a origen \(hora\)/)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+
+  const cajaDe = async (parte: Locator, nombre: string) => {
+    const caja = await parte.boundingBox();
+    expect(caja, `${nombre} visible`).not.toBeNull();
+    return caja!;
+  };
+  const enDosColumnas = Number(testInfo.project.name) >= 768;
+  const parejas = [
+    ["Folio", "Fecha de inicio"],
+    ...["Salida de patio", "Cita de carga", "Salida de carga", "Descarga", "Regreso a origen"].map(
+      (horario) => [`${horario} (fecha)`, `${horario} (hora)`],
+    ),
+  ] as Array<[string, string]>;
+  for (const [izquierda, derecha] of parejas) {
+    const campos = [izquierda, derecha].map((etiqueta) => page.getByLabel(etiqueta));
+    const [a, b] = [await cajaDe(campos[0]!, izquierda), await cajaDe(campos[1]!, derecha)];
+    if (enDosColumnas) {
+      expect(Math.abs(a.y - b.y), `${izquierda} y ${derecha}: mismo borde superior`).toBeLessThan(
+        1,
+      );
+      expect(b.x, `${derecha} a la derecha`).toBeGreaterThan(a.x + a.width);
+    } else {
+      // R63: en celular, cada campo ocupa el ancho completo, uno bajo el otro.
+      expect(Math.abs(a.x - b.x), `${izquierda} y ${derecha}: mismo borde izquierdo`).toBeLessThan(
+        1,
+      );
+      expect(Math.abs(a.width - b.width), `${izquierda} y ${derecha}: mismo ancho`).toBeLessThan(1);
+      expect(b.y, `${derecha} debajo`).toBeGreaterThan(a.y + a.height);
+    }
+    for (const [etiqueta, campo] of [
+      [izquierda, a],
+      [derecha, b],
+    ] as const) {
+      const texto = await cajaDe(page.locator("label", { hasText: etiqueta }), etiqueta);
+      expect(texto.height, `etiqueta «${etiqueta}» visible`).toBeGreaterThan(12);
+      expect(texto.y + texto.height, `«${etiqueta}» sobre su campo`).toBeLessThanOrEqual(campo.y);
+    }
+  }
+
+  // El título del grupo se separa de la primera etiqueta.
+  const titulo = await cajaDe(page.getByText("Horarios programados"), "Horarios programados");
+  const primera = await cajaDe(
+    page.locator("label", { hasText: "Salida de patio (fecha)" }),
+    "primera etiqueta",
+  );
+  expect(primera.y - (titulo.y + titulo.height)).toBeGreaterThanOrEqual(12);
+
+  if (!enDosColumnas) return;
+  // Con la barra de desplazamiento clásica la columna se angosta y una etiqueta
+  // puede partirse sola; y al enviar vacío, el error sale solo bajo la hora.
+  await page.getByRole("button", { name: "Enviar a monitoreo" }).click();
+  await expect(page.getByLabel(/Salida de carga \(hora\)/)).toHaveAttribute("aria-invalid", "true");
+  for (const barra of [0, 15, 20, 25, 40]) {
+    await page.evaluate((px) => {
+      document.body.style.paddingRight = `${px}px`;
+    }, barra);
+    for (const [izquierda, derecha] of parejas.slice(1)) {
+      const a = await cajaDe(page.getByLabel(izquierda), izquierda);
+      const b = await cajaDe(page.getByLabel(derecha), derecha);
+      expect(Math.abs(a.y - b.y), `${izquierda} con ${barra} px menos`).toBeLessThan(1);
+    }
+  }
+});

@@ -777,3 +777,223 @@ describe("Quitar un tramo", () => {
     expect(campos(/Destino/)[1]!.getAttribute("aria-invalid")).toBeNull();
   });
 });
+
+describe("Etiquetas de los campos", () => {
+  it("R52/R53: fecha y hora de cada horario, también el regreso, muestran su etiqueta", async () => {
+    servir();
+    await abrirCrear();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Requiere regreso a origen/ }));
+    const tramo1 = screen.getByRole("region", { name: "Tramo 1" });
+    const etiquetas = [...tramo1.querySelectorAll("fieldset label")].filter((etiqueta) =>
+      /\((fecha|hora)\)/.test(etiqueta.textContent ?? ""),
+    );
+    expect(etiquetas).toHaveLength(10);
+    for (const etiqueta of etiquetas)
+      expect(etiqueta.classList.contains("sr-only"), etiqueta.textContent ?? "").toBe(false);
+  });
+
+  it("R52: la hora de Ciudad de México se dice una vez y describe a «Datos generales»", async () => {
+    servir();
+    await abrirCrear();
+    const ayuda = screen.getByText("Horarios en hora de Ciudad de México");
+    const datos = screen.getByRole("region", { name: "Datos generales" });
+    expect(ayuda.id).not.toBe("");
+    expect(datos.getAttribute("aria-describedby")).toBe(ayuda.id);
+  });
+});
+
+describe("Revisión cruzada: errores que ya no valen y permiso perdido", () => {
+  const DOS_CLIENTES = bien({
+    usuario: {
+      nombre: "Ana Pérez",
+      correo: "ana@example.com",
+      rol: "cliente_editor",
+      clientes: [
+        { id: 1, nombre: "Transportes Uno" },
+        { id: 2, nombre: "Transportes Dos" },
+      ],
+    },
+  });
+
+  it("R54/R58: elegir una ruta frecuente quita los errores de la API en lo que rellena", async () => {
+    const mensaje = "Revisa «tramos[1].origen»: tiene un formato incorrecto.";
+    servir(({ metodo, ruta }) => {
+      if (metodo === "POST") return falla(400, "datos_invalidos", mensaje);
+      if (!ruta.startsWith("/api/v2/rutas-frecuentes")) return undefined;
+      const lugares = { origen: "Silao", lugar_carga: "", destino: "Toluca", instrucciones: "" };
+      const ruta7 = { id: 7, ruta: "Silao → Toluca", etiqueta: "Silao → Toluca", ...lugares };
+      return bien({ rutas: [{ ...ruta7, veces_usada: 3 }], total: 1 });
+    });
+    await abrirCrear();
+    llenarSinFechas();
+    pulsar("Enviar a monitoreo");
+    await screen.findByText(mensaje);
+
+    fireEvent.focus(screen.getByLabelText("Ruta frecuente"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Silao → Toluca/ }));
+    expect(valores(/Origen/)).toEqual(["Silao"]);
+    expect(screen.queryByText(mensaje)).toBeNull();
+  });
+
+  it.each(["unidad_id", "operador_id"])(
+    "R52/R58: cambiar de cliente quita el error de la API en «%s»",
+    async (campo) => {
+      const mensaje = `Revisa «${campo}»: tiene un formato incorrecto.`;
+      servir(({ metodo, ruta }) =>
+        ruta === YO
+          ? DOS_CLIENTES
+          : metodo === "POST"
+            ? falla(400, "datos_invalidos", mensaje)
+            : undefined,
+      );
+      await abrirCrear();
+      llenarSinFechas();
+      pulsar("Enviar a monitoreo");
+      await screen.findByText(mensaje);
+      escribir(/^Cliente/, "2");
+      expect(screen.queryByText(mensaje)).toBeNull();
+    },
+  );
+
+  it("R52/R58: cambiar de cliente quita el empalme del envío anterior", async () => {
+    const mensaje = "La unidad 101 ya tiene el viaje TN-9 en ese horario.";
+    servir(({ metodo, ruta }) =>
+      ruta === YO ? DOS_CLIENTES : metodo === "POST" ? falla(409, "empalme", mensaje) : undefined,
+    );
+    await abrirCrear();
+    llenarSinFechas();
+    pulsar("Enviar a monitoreo");
+    await waitFor(() => expect(screen.getAllByText(mensaje)).toHaveLength(2));
+    escribir(/^Cliente/, "2");
+    expect(screen.queryByText(mensaje)).toBeNull();
+  });
+
+  it("R50/R58: si pierde el permiso al enviar, consulta la sesión, lo explica y conserva la captura", async () => {
+    let rol: "cliente_editor" | "cliente_lector" = "cliente_editor";
+    const { peticiones } = servir(({ metodo, ruta }) => {
+      if (ruta === YO) return yo(rol) as Respuesta;
+      if (metodo !== "POST") return undefined;
+      rol = "cliente_lector";
+      return falla(403, "sin_permiso", "Tu usuario no tiene permiso para hacer esto.");
+    });
+    const consultas = () => peticiones.filter(({ ruta }) => ruta === YO).length;
+    const { router } = await abrirCrear();
+    llenarSinFechas();
+    const antes = consultas();
+    pulsar("Enviar a monitoreo");
+    const aviso = await screen.findByText(
+      /Tu usuario solo puede consultar viajes\. Pide a un usuario editor de tu empresa que programe el viaje\./,
+    );
+    expect(aviso.textContent).toContain("Lo que capturaste sigue aquí");
+    expect(consultas()).toBe(antes + 1);
+    await waitFor(() => expect(document.activeElement?.contains(aviso)).toBe(true));
+    expect(valores(/Folio/)).toEqual(["TN-1"]);
+    expect(valores(HORAS.salida)).toEqual(["08:40"]);
+
+    // Al salir, el portal ya se ve como corresponde al rol nuevo.
+    fireEvent.click(screen.getByRole("link", { name: "Volver a Mis viajes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin enviar" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/mis-viajes"));
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Planificar viaje" })).toBeNull(),
+    );
+  });
+
+  it("R58: un 403 con el rol de editor vigente, o sin poder consultar la sesión, muestra el mensaje de la API", async () => {
+    const mensaje = "Tu usuario no tiene permiso para hacer esto.";
+    let caida = false;
+    servir(({ metodo, ruta }) => {
+      if (ruta === YO && caida) return "red";
+      return metodo === "POST" ? falla(403, "sin_permiso", mensaje) : undefined;
+    });
+    await abrirCrear();
+    llenarSinFechas();
+    for (const sinRed of [false, true]) {
+      caida = sinRed;
+      pulsar("Enviar a monitoreo");
+      await waitFor(() => expect(document.activeElement?.textContent).toBe(mensaje));
+      expect(valores(/Folio/)).toEqual(["TN-1"]);
+    }
+  });
+
+  it.each([
+    [403, "sin_acceso", "/sin-acceso"],
+    [401, "sin_sesion", "/entrar"],
+  ])(
+    "R58/R60: con un %i %s al enviar, la aplicación va a %s sin preguntar",
+    async (estado, codigo, destino) => {
+      servir(({ metodo }) => (metodo === "POST" ? falla(estado, codigo, "") : undefined));
+      const { router } = await abrirCrear();
+      llenarSinFechas();
+      pulsar("Enviar a monitoreo");
+      await waitFor(() => expect(router.state.location.pathname).toBe(destino));
+      expect(screen.queryByText("¿Salir sin enviar el viaje?")).toBeNull();
+    },
+  );
+});
+
+describe("Lo que cuidan los topes y el resumen", () => {
+  it("R42/R59: con la escritura apagada, ni Enter ni «Reintentar» mandan nada", async () => {
+    let apagada = false;
+    const { envios } = servir(({ metodo, ruta }) => {
+      if (metodo === "POST") return "red";
+      return ruta === "/api/v2/fase" && apagada
+        ? bien({
+            escritura_nativa: false,
+            solo_lectura: true,
+            ultimo_refresco: `${HOY}T09:00:00-06:00`,
+            atrasado: false,
+          })
+        : undefined;
+    });
+    const { queryClient } = await abrirCrear();
+    llenarSinFechas();
+    pulsar("Enviar a monitoreo");
+    await screen.findByRole("button", { name: "Reintentar" });
+    expect(envios()).toHaveLength(1);
+
+    // La escritura se apaga con el reintento pendiente.
+    apagada = true;
+    await act(() => queryClient.invalidateQueries());
+    const enviar = screen.getByRole("button", { name: "Enviar a monitoreo" }) as HTMLButtonElement;
+    await waitFor(() => expect(enviar.disabled).toBe(true));
+    for (const intentar of [
+      () => pulsar("Reintentar"),
+      () => fireEvent.submit(campos(/Folio/)[0]!.form!),
+    ])
+      await act(async () => {
+        intentar();
+        await new Promise((listo) => setTimeout(listo, 50));
+      });
+    expect(envios()).toHaveLength(1);
+    expect(valores(/Folio/)).toEqual(["TN-1"]);
+  });
+
+  it("R53: dos pulsaciones seguidas con 19 tramos dejan 20, no 21", async () => {
+    servir();
+    await abrirCrear();
+    for (let i = 0; i < 18; i++) pulsar("Agregar tramo");
+    const agregar = screen.getByRole("button", { name: "Agregar tramo" });
+    // Las dos llegan antes de que el botón se deshabilite.
+    act(() => {
+      agregar.click();
+      agregar.click();
+    });
+    expect(screen.getAllByRole("heading", { name: /^Tramo \d+$/ })).toHaveLength(20);
+    // Son 20 tramos dibujados: con el equipo cargado pasa de 5 s.
+  }, 20_000);
+
+  it("R56: el resumen nombra cada tramo con su número y su ruta", async () => {
+    servir();
+    await abrirCrear();
+    llenarSinFechas();
+    pulsar("Agregar tramo");
+    escribir(/Origen/, "Celaya", 1);
+    escribir(/Destino/, "Toluca", 1);
+    const resumen = within(screen.getByRole("region", { name: "Resumen del viaje" }));
+    expect(resumen.getAllByRole("listitem").map((tramo) => tramo.textContent)).toEqual([
+      expect.stringMatching(/^Tramo 1: Patio León → Patio Querétaro/),
+      expect.stringMatching(/^Tramo 2: Celaya → Toluca/),
+    ]);
+  });
+});

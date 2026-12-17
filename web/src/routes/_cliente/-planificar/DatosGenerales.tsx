@@ -76,10 +76,19 @@ export function DatosGenerales(props: Props) {
   );
 
   return (
-    <section aria-labelledby="datos-generales" className="flex min-w-0 flex-col gap-4">
-      <h2 id="datos-generales" className="text-seccion text-texto">
-        Datos generales
-      </h2>
+    <section
+      aria-labelledby="datos-generales"
+      aria-describedby="datos-generales-ayuda"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id="datos-generales" className="text-seccion text-texto">
+          Datos generales
+        </h2>
+        <p id="datos-generales-ayuda" className="text-cuerpo-chico text-texto-tenue">
+          Horarios en hora de Ciudad de México
+        </p>
+      </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {mostrarCliente ? (
           <Campo
@@ -121,7 +130,6 @@ export function DatosGenerales(props: Props) {
           etiqueta="Fecha de inicio"
           name="fecha_inicio"
           obligatorio
-          ayuda="Horarios en hora de Ciudad de México"
           min={props.hoy}
           disabled={deshabilitado || soloLectura}
           error={errores.fecha_inicio}

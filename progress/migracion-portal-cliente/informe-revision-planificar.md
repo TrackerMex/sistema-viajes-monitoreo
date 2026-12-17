@@ -129,7 +129,7 @@ contra el código sin corregir.
 
 1. **Queda un camino que puede borrar la captura, fuera de mis archivos.** Al llegar otra copia de
    datos (`ultimo_refresco` distinto), el marco de la feature 11 vuelve a montar la pantalla. Lo vi
-   leyendo el código; no lo reproduje. Importa durante la convivencia, si el portal ya escribe
+   leyendo el código; lo reproduje en la segunda vuelta (abajo). Importa durante la convivencia, si el portal ya escribe
    mientras se sigue refrescando la copia.
 2. **Duplicar toma el viaje como una foto.** Si el original cambia mientras se edita la copia, la
    copia no cambia. Me pareció lo correcto porque será un viaje aparte.
@@ -142,3 +142,96 @@ contra el código sin corregir.
    se diga pronto.
 6. `traceability.md` no lo toqué: le faltan las pruebas nuevas de este informe.
 7. Los `planificar-<ancho>.png` se regeneraron con el e2e y ya muestran el resumen con fechas.
+
+# Segunda vuelta: horarios alineados y revisión cruzada
+
+Parte del commit `d42c0a4`. Sin commits. `Campo.tsx` no se tocó.
+
+## Campos alineados y con etiqueta (R52, R53, R63)
+
+- **Causa:** no era `Campo`, que solo oculta la etiqueta si se lo piden. `TarjetaTramo` se lo pedía en
+  las horas, y sin etiqueta la hora subía 28 px. Los demás que usan `tipo="hora"` la muestran.
+- **Horarios y «Regreso a origen»:** las dos etiquetas se ven. Lado a lado, fecha y hora comparten
+  filas (subgrid), así que quedan a la misma altura aunque solo una etiqueta se parta o solo la hora
+  tenga error. Sin eso, con una barra de desplazamiento de 15 px a 1024, «Salida de carga» quedaba
+  20 px desalineada.
+- **Celular:** cada campo ocupa el ancho completo, uno bajo el otro, como pide R63. Antes iban de dos
+  en dos. El formulario queda más alto.
+- **«Horarios programados»:** 16 px de separación con la primera etiqueta.
+- **Folio y «Fecha de inicio»:** la ayuda «Horarios en hora de Ciudad de México» pasó bajo «Datos
+  generales», como en la captura 14.
+- **Pruebas:** e2e `R52 R53 R63: los campos de una misma línea quedan alineados y con etiqueta
+  visible`, en los cuatro anchos, con error bajo la hora y con 0 a 40 px menos de ancho;
+  `captura.test.tsx::R52/R53: fecha y hora de cada horario, también el regreso, muestran su etiqueta`
+  y `::R52: la hora de Ciudad de México se dice una vez y describe a «Datos generales»`. Fallaron
+  antes del arreglo.
+
+## Revisión cruzada (`cruce-planificar.md`)
+
+| # | ¿Se reproduce? | Arreglo | Prueba (`captura.test.tsx`) |
+|---|---|---|---|
+| H1 | Sí | Elegir una ruta quita los errores de la API en los cinco campos que rellena | `R54/R58: elegir una ruta frecuente quita los errores de la API en lo que rellena` |
+| H2, error en unidad u operador | Sí | Cambiar de cliente los quita | `R52/R58: cambiar de cliente quita el error de la API en «unidad_id»` y `«operador_id»` |
+| H2, empalme del envío anterior | **No** | Ninguno: ya dependía de la unidad, y al cambiar de cliente se vacía | `R52/R58: cambiar de cliente quita el empalme del envío anterior` (pasaba sin cambios) |
+| H3 | Sí | Ver abajo | `R50/R58: si pierde el permiso al enviar, consulta la sesión, lo explica y conserva la captura`; `R58: un 403 con el rol de editor vigente, o sin poder consultar la sesión, muestra el mensaje de la API` |
+
+**H3.** Hay dos códigos y cada uno sigue el patrón que ya existe:
+
+- `sin_permiso` (cambió el rol): nadie volvía a consultar la sesión. Ahora el formulario la consulta y,
+  si la persona ya solo puede ver viajes, usa el texto de R50 y agrega «Lo que capturaste sigue aquí.».
+  Al salir, el portal ya muestra los destinos del rol nuevo. No oculto el formulario en ese momento
+  porque se perdería la captura. El botón de enviar sigue activo: si le devuelven el permiso, puede
+  enviar sin volver a capturar.
+- `sin_acceso` (cuenta sin acceso): el cliente de la API ya lleva a «Sin acceso», como en las demás
+  pantallas. Pero «¿Salir sin enviar el viaje?» lo frenaba y dejaba la pantalla a la vista. Ya no
+  pregunta cuando quien sale es la aplicación. Ahí la captura sí se pierde. Prueba: `R58/R60: con un
+  403 sin_acceso al enviar, la aplicación va a /sin-acceso sin preguntar` (y la del 401).
+
+**Pruebas que faltaban**, también en `captura.test.tsx`:
+
+- P3: `R42/R59: con la escritura apagada, ni Enter ni «Reintentar» mandan nada`
+- P5: `R53: dos pulsaciones seguidas con 19 tramos dejan 20, no 21`
+- P10: `R56: el resumen nombra cada tramo con su número y su ruta`
+
+## Roturas repetidas
+
+Cada una se aplicó sola sobre `FormularioViaje.tsx` o `ResumenViaje.tsx` y se revirtió. El lote se
+cortó a la vista, pero terminó: las sumas sha256 coinciden con la versión buena.
+
+| Rotura | Resultado |
+|---|---|
+| P3: `procesar()` sin revisar la escritura | Detectada |
+| P3, la otra guarda: `intentarEnviar()` sin revisarla | No se detecta: `procesar()` la respalda y no sale nada |
+| P3, sin ninguna de las dos | Detectada |
+| P5: sin tope de 20 | Detectada |
+| P10: resumen sin «Tramo N:» | Detectada |
+| H1 | Detectada |
+| H2, error en unidad y operador | Detectada (2 pruebas) |
+| H3: sin consultar la sesión | Detectada |
+| H3: la pregunta frena la salida por `sin_acceso` | Detectada |
+| Fecha y hora sin filas comunes (e2e a 1024) | Detectada: 20 px |
+
+## Comandos y resultados
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --dir web typecheck` y `lint` | sin errores ni avisos |
+| `pnpm --dir web test` | 91 archivos, 989 de 989 |
+| `E2E_PUERTO=4178 pnpm exec playwright test e2e/planificar.spec.ts` | 30 pasan, 38 omitidas por ancho |
+| `bash scripts/format --check` de mis archivos | al día |
+
+Las dos pruebas que dibujan 20 tramos tienen ahora 20 s de margen: la que ya existía tarda 2 s sola,
+pero venció una vez (tope de 5 s) con el equipo cargado.
+
+Miré las capturas regeneradas de 1440 y 768, y dos temporales: 1440 con errores y 390 completa.
+
+## Pendientes de esta vuelta
+
+1. **Otra copia de datos borra la captura: ya reproducido.** Con el formulario a medias, si
+   `GET /api/v2/fase` responde otro `ultimo_refresco`, el folio queda vacío. Lo causa el marco de la
+   11, fuera de mis archivos. Contradice R58 mientras el portal escriba y la copia se siga refrescando.
+2. Al elegir un operador que no es el de la unidad, su ayuda («Se asignará a la unidad…») baja ese
+   campo respecto a «Unidad». Es el mismo efecto que tenía «Fecha de inicio»; no lo cambié.
+3. El resumen no muestra «Regreso a origen» hasta que tiene hora; los demás horarios sí salen con «—».
+4. A 390 px el texto de ejemplo de «Ruta frecuente» se corta («Escribe para buscar una ruta g…»).
+   Es de `BuscadorRutaFrecuente.tsx`.

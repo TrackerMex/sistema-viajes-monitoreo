@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } 
 
 import { entreComillas } from "../../../lib/api/portal";
 import { ErrorDeApi, type ClienteApi } from "../../../lib/auth/api";
+import { consultaDeSesion } from "../../../lib/auth/sesion";
 import { aRfc3339, diferenciaDias, esFechaValida } from "../../../lib/dominio/fechas";
 import {
   CAMPOS_DE_HORARIO,
@@ -73,6 +74,9 @@ interface PropsInternas extends Props {
 
 const TEXTO_SOLO_LECTURA =
   "No se pueden guardar cambios: la aplicación está en modo de solo lectura.";
+
+const TEXTO_SOLO_CONSULTA =
+  "Tu usuario solo puede consultar viajes. Pide a un usuario editor de tu empresa que programe el viaje. Lo que capturaste sigue aquí.";
 
 const TEXTO_SIN_CONEXION = "No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.";
 
@@ -552,6 +556,8 @@ export function FormularioViajeInterno(props: PropsInternas) {
   };
 
   const alElegirRuta = (indice: number, ruta: RutaFrecuente) => {
+    for (const campo of ["ruta", "origen", "lugar_carga", "destino", "instrucciones"])
+      quitarErrorServidor(`${claveDe(indice)}:${campo}`);
     fijar(`tramos[${indice}].ruta`, ruta.ruta ?? "");
     fijar(`tramos[${indice}].origen`, ruta.origen ?? "");
     fijar(`tramos[${indice}].lugar_carga`, ruta.lugar_carga ?? "");
@@ -684,7 +690,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
       });
       return true;
     } catch (error) {
-      tratarErrorDeEnvio(error);
+      await tratarErrorDeEnvio(error);
       return false;
     } finally {
       setEnviando(false);
@@ -692,7 +698,20 @@ export function FormularioViajeInterno(props: PropsInternas) {
   }
   procesarRef.current = procesar;
 
-  function tratarErrorDeEnvio(error: unknown) {
+  /**
+   * R50/R58: con un 403 el rol pudo cambiar con el formulario abierto. Se vuelve
+   * a consultar la sesión para decir qué pasó, sin tocar la captura; el resto
+   * del portal toma el rol nuevo al navegar.
+   */
+  async function avisarSinPermiso(mensaje: string) {
+    const sesion = await conTope(() =>
+      queryClient.fetchQuery({ ...consultaDeSesion(api), staleTime: 0 }),
+    ).catch(() => null);
+    const soloConsulta = sesion !== null && sesion.rol !== "cliente_editor";
+    setAvisoEnvio({ mensaje: soloConsulta ? TEXTO_SOLO_CONSULTA : mensaje });
+  }
+
+  async function tratarErrorDeEnvio(error: unknown) {
     if (!(error instanceof ErrorDeApi)) {
       // No vino de la API (el cliente ya envuelve la red en ErrorDeApi):
       // es un error al preparar el envío en la propia web, no la conexión.
@@ -745,7 +764,9 @@ export function FormularioViajeInterno(props: PropsInternas) {
       return;
     }
     if (estado === 403) {
-      setAvisoEnvio({ mensaje: message });
+      // Sin acceso a Tracker, el cliente de la API ya lleva a «Sin acceso».
+      if (codigo === "sin_permiso") await avisarSinPermiso(message);
+      else setAvisoEnvio({ mensaje: message });
       return;
     }
     setAvisoEnvio({ mensaje: TEXTO_SIN_CONEXION, accion: "reintentar" });
@@ -1054,7 +1075,8 @@ export function FormularioViajeInterno(props: PropsInternas) {
               errores={erroresGenerales}
               clientes={clientes}
               alCambiarCliente={(valor) => {
-                quitarErrorServidor("cliente_id");
+                for (const campo of ["cliente_id", "unidad_id", "operador_id"])
+                  quitarErrorServidor(campo);
                 fijar("cliente_id", valor === "" ? "" : Number(valor));
                 fijar("unidad_id", "");
                 fijar("operador_id", "");
@@ -1204,6 +1226,13 @@ export function FormularioViajeInterno(props: PropsInternas) {
   );
 }
 
+/** A dónde lleva la aplicación, no la persona, al perder la sesión o el acceso. */
+const SALIDAS_DE_LA_SESION: ReadonlySet<string> = new Set([
+  "/entrar",
+  "/sin-acceso",
+  "/doble-factor",
+]);
+
 /** R60: pregunta antes de salir con cambios sin enviar; Esc equivale a seguir. */
 export function FormularioViaje(props: Props) {
   const sucioRef = useRef(false);
@@ -1214,9 +1243,11 @@ export function FormularioViaje(props: Props) {
   const blocker = useBlocker({
     withResolver: true,
     // Solo pregunta si al navegar se pierde el formulario: quedarse en el mismo
-    // («Planificar viaje» en el riel, «Ir al contenido») no borra nada.
+    // («Planificar viaje» en el riel, «Ir al contenido») no borra nada. Tampoco
+    // frena a la aplicación cuando retira la pantalla porque la sesión ya no vale.
     shouldBlockFn: ({ current, next }) =>
       hayCambios() &&
+      !SALIDAS_DE_LA_SESION.has(next.pathname) &&
       (current.pathname !== next.pathname ||
         claveDelFormulario(current.search) !== claveDelFormulario(next.search)),
     // Al recargar o cerrar la pestaña, el navegador frena solo si hay cambios.
