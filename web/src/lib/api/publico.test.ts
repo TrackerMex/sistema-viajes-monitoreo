@@ -91,4 +91,12 @@ describe("R18: cliente sin sesión del enlace público", () => {
     );
     expect(await obtenerSeguimiento(TOKEN)).toEqual({ estado: "error" });
   });
+
+  it("correccion-4/H3: un token con formato inválido es «no_encontrado» sin llamar a la API", async () => {
+    const pedir = vi.fn(async () => respuesta(200, { folio: "TN-1", tramos: [] }));
+    vi.stubGlobal("fetch", pedir);
+    expect(await obtenerSeguimiento("abc")).toEqual({ estado: "no_encontrado" });
+    expect(await obtenerSeguimiento(`${TOKEN}/extra`)).toEqual({ estado: "no_encontrado" });
+    expect(pedir).not.toHaveBeenCalled();
+  });
 });

@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { Outlet, createRootRouteWithContext, redirect } from "@tanstack/react-router";
 
 import type { EstadoDeAuth } from "../lib/auth/estado";
+import { esRutaDelEnlacePublico } from "../lib/ruta-del-enlace";
 
 export interface ContextoDeRutas {
   queryClient: QueryClient;
@@ -14,7 +15,7 @@ export const Route = createRootRouteWithContext<ContextoDeRutas>()({
   beforeLoad: ({ context, location }) => {
     if (
       location.pathname !== "/entrar" &&
-      !location.pathname.startsWith("/s/") &&
+      !esRutaDelEnlacePublico(location.pathname) &&
       !context.auth.conSesion
     ) {
       throw redirect({ to: "/entrar", search: { redirect: location.href } });
