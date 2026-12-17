@@ -14,6 +14,7 @@ pub mod enlaces;
 pub mod guardar_viaje;
 pub mod incidencias;
 pub mod kpis;
+pub mod mensajes;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod origen_destino;

@@ -15,6 +15,7 @@ use crate::routes::administracion;
 use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::bitacora;
 use crate::routes::incidencias;
+use crate::routes::mensajes;
 use crate::routes::notificaciones;
 use crate::routes::papelera;
 use crate::routes::parametros;
@@ -103,6 +104,12 @@ const SEGURIDAD: &str = "clerk";
         enlaces::ver,
         enlaces::actualizar,
         enlaces::revocar,
+        mensajes::listar,
+        mensajes::enviar,
+        mensajes::avisar,
+        mensajes::sin_leer,
+        mensajes::marcar_leida,
+        mensajes::marcar_todas,
         seguimiento_publico::ver,
         documento,
     ),

@@ -15,6 +15,7 @@ pub mod escritura;
 pub mod fase;
 pub mod incidencias;
 pub mod kpis;
+pub mod mensajes;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod numeros_emergencia;
@@ -89,6 +90,7 @@ pub fn router(state: AppState) -> Router {
         .merge(incidencias::rutas())
         .merge(administracion::rutas())
         .merge(enlaces::rutas())
+        .merge(mensajes::rutas())
         .merge(seguimiento_publico::rutas())
         .with_state(state)
 }

@@ -145,9 +145,9 @@ impl From<notificaciones::Listado> for ListaPlanificaciones {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Todas {}
+pub(super) struct Todas {}
 
-async fn cuerpo(req: Request) -> Result<Bytes, AppError> {
+pub(super) async fn cuerpo(req: Request) -> Result<Bytes, AppError> {
     super::parametros::leer(req.uri().query(), &[])?;
     let (partes, cuerpo) = req.into_parts();
     let datos = to_bytes(cuerpo, 65536)
@@ -169,7 +169,7 @@ async fn cuerpo(req: Request) -> Result<Bytes, AppError> {
     Ok(datos)
 }
 
-fn json<T: serde::de::DeserializeOwned>(datos: &[u8]) -> Result<T, AppError> {
+pub(super) fn json<T: serde::de::DeserializeOwned>(datos: &[u8]) -> Result<T, AppError> {
     let invalido = || {
         AppError::datos(
             "cuerpo",
