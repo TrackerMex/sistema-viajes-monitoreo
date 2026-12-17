@@ -178,3 +178,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2, a petición del humano)
 - Nueva automatización "Leader tracker w5 — hasta 24/24" (aut_28640558) reemplaza a la anterior: mismo cadence 10 min, ahora corre hasta cerrar todo lo ejecutable localmente (20 → 18 → 17 local → 21 local). Permite recrear db/legacy-db SIN -v solo si un healthcheck lo exige; máx. 2 init completos vivos. Los pasos de producción (ventana de corte real, PHP apagado, MariaDB archivada, Clerk/GPS/datos reales) quedan como checklist del humano en STATUS/produccion-pendiente; no se marcan done criterios que exigen producción.
+
+## Corrida 2026-12-17 (interactiva: alcance final)
+- El humano confirmó: la automatización termina todo lo ejecutable (casi todo); su parte queda reducida a los pasos de producción/datos al final. Despachado a sq2 preparar progress/pendiente-humano-final.md (checklist exacta Clerk/GPS/ventana/Hostinger/Dokploy desde security.md, stack §6.2/§6.6, produccion-pendiente y STATUS).
+- En vuelo: init completo de integracion-20 con oc2 (~52 min); oc4 con la web/SSE de la 18.
