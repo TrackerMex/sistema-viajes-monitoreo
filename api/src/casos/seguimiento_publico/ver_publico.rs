@@ -31,6 +31,8 @@ pub struct HorariosPublicos {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TramoPublico {
     pub tramo_numero: i64,
+    /// Estado real del tramo (interno: solo para `tramo_en_curso`, R7).
+    pub estado: String,
     pub ruta: Option<String>,
     pub origen: Option<String>,
     pub lugar_carga: Option<String>,
@@ -47,6 +49,11 @@ pub struct VistaPublica {
     pub con_retraso: bool,
     /// Solo con `mostrar_operador`.
     pub operador: Option<String>,
+    pub mostrar_mapa: bool,
+    /// Número del tramo en curso según la regla de Mis viajes (R7): el
+    /// primero `en_curso`; sin él, el primero `pendiente`; sin ninguno, el
+    /// último. `None` si no hay tramos visibles.
+    pub tramo_en_curso: Option<i64>,
     pub tramos: Vec<TramoPublico>,
 }
 
@@ -140,6 +147,7 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
         };
         tramos.push(TramoPublico {
             tramo_numero: numero,
+            estado: texto(&tramo, "estado").unwrap_or_default(),
             ruta: texto(&tramo, "ruta"),
             origen: texto(&tramo, "origen"),
             lugar_carga: texto(&tramo, "lugar_carga"),
@@ -147,6 +155,16 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
             horarios,
         });
     }
+    let tramo_en_curso = {
+        let mut ordenados: Vec<&TramoPublico> = tramos.iter().collect();
+        ordenados.sort_by_key(|t| t.tramo_numero);
+        ordenados
+            .iter()
+            .find(|t| t.estado == "en_curso")
+            .or_else(|| ordenados.iter().find(|t| t.estado == "pendiente"))
+            .or_else(|| ordenados.last())
+            .map(|t| t.tramo_numero)
+    };
     Ok(VistaPublica {
         folio: fila.folio,
         economico: fila.economico,
@@ -157,6 +175,8 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
         } else {
             None
         },
+        mostrar_mapa: fila.mostrar_mapa,
+        tramo_en_curso,
         tramos,
     })
 }
@@ -184,9 +204,10 @@ mod pruebas {
             con_retraso: true,
             mostrar_operador,
             mostrar_horarios,
+            mostrar_mapa: true,
             operador_nombre: Some("Juan Pérez".to_owned()),
             tramos: json!([{
-                "tramo_numero": 1, "ruta": "León → Querétaro", "origen": "Patio León",
+                "tramo_numero": 1, "estado": "en_curso", "ruta": "León → Querétaro", "origen": "Patio León",
                 "lugar_carga": "Silao", "destino": "Querétaro",
                 "salida_patio": "2026-12-11T06:00:00-06:00",
                 "cita_carga": "2026-12-11T07:00:00-06:00",
@@ -206,6 +227,51 @@ mod pruebas {
         assert_eq!(vista.operador, None);
         assert_eq!(vista.tramos[0].horarios, None);
         assert_eq!(vista.tramos[0].origen.as_deref(), Some("Patio León"));
+    }
+
+    #[test]
+    fn r7_tramo_en_curso_sigue_la_regla_de_mis_viajes_aun_sin_horarios() {
+        // Sin mostrar_horarios el estado igual llega (es interno) y la regla
+        // aplica: en curso primero, luego primer pendiente, luego el último.
+        let con_estados = |estados: &[&str]| {
+            let mut fila = fila(false, false);
+            fila.tramos = json!(
+                estados
+                    .iter()
+                    .enumerate()
+                    .map(|(i, estado)| json!({
+                        "tramo_numero": i + 1,
+                        "estado": estado,
+                        "origen": "Patio León",
+                        "destino": "Patio Querétaro",
+                    }))
+                    .collect::<Vec<_>>()
+            );
+            fila
+        };
+        assert_eq!(
+            armar(con_estados(&["pendiente", "en_curso", "pendiente"]))
+                .unwrap()
+                .tramo_en_curso,
+            Some(2)
+        );
+        assert_eq!(
+            armar(con_estados(&["completado", "pendiente", "pendiente"]))
+                .unwrap()
+                .tramo_en_curso,
+            Some(2)
+        );
+        assert_eq!(
+            armar(con_estados(&["completado", "cancelado"]))
+                .unwrap()
+                .tramo_en_curso,
+            Some(2)
+        );
+        assert_eq!(armar(con_estados(&[])).unwrap().tramo_en_curso, None);
+        // El permiso de mapa viaja tal cual, sin horarios.
+        let vista = armar(con_estados(&["en_curso"])).unwrap();
+        assert!(vista.mostrar_mapa);
+        assert_eq!(vista.tramos[0].horarios, None);
     }
 
     #[test]

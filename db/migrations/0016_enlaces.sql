@@ -161,7 +161,7 @@ CREATE POLICY evento_enlace ON bitacora_eventos FOR INSERT TO tracker_app
 CREATE FUNCTION tracker_enlace_publico(p_huella text)
     RETURNS TABLE (
         folio text, economico text, estado text, con_retraso boolean,
-        mostrar_operador boolean, mostrar_horarios boolean,
+        mostrar_operador boolean, mostrar_horarios boolean, mostrar_mapa boolean,
         operador_nombre text, tramos jsonb
     )
     LANGUAGE sql STABLE SECURITY DEFINER ROWS 1
@@ -170,7 +170,7 @@ CREATE FUNCTION tracker_enlace_publico(p_huella text)
 AS $$
     SELECT v.folio::text, u.economico::text, v.estado::text,
            v.estado <> 'cancelado' AND t.con_retraso,
-           e.mostrar_operador, e.mostrar_horarios,
+           e.mostrar_operador, e.mostrar_horarios, e.mostrar_mapa,
            CASE WHEN e.mostrar_operador
                 THEN coalesce(nullif(btrim(u.operador::text), ''), o.nombre::text) END,
            t.lista
@@ -193,7 +193,8 @@ AS $$
                  jsonb_agg(
                      jsonb_build_object(
                          'tramo_numero', vt.tramo_numero, 'ruta', vt.ruta, 'origen', vt.origen,
-                         'lugar_carga', vt.lugar_carga, 'destino', vt.destino)
+                         'lugar_carga', vt.lugar_carga, 'destino', vt.destino,
+                         'estado', vt.estado::text)
                      || CASE WHEN e.mostrar_horarios THEN jsonb_build_object(
                          'salida_patio', to_char(vt.salida_patio, f.formato),
                          'salida_patio_real', to_char(vt.salida_patio_real, f.formato),

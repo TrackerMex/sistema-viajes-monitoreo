@@ -9554,6 +9554,7 @@
           "economico",
           "estado",
           "con_retraso",
+          "mostrar_mapa",
           "tramos"
         ],
         "properties": {
@@ -9569,11 +9570,21 @@
           "folio": {
             "type": "string"
           },
+          "mostrar_mapa": {
+            "type": "boolean"
+          },
           "operador": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "tramo_en_curso": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           },
           "tramos": {
             "type": "array",

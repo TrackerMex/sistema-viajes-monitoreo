@@ -788,7 +788,17 @@ async fn r7_r8_la_funcion_solo_devuelve_lo_visible_y_permitido(pool: PgPool) {
         .unwrap();
     assert_eq!(operador, None, "sin permiso no sale ni de la base");
     let claves: Vec<&String> = tramos[0].as_object().unwrap().keys().collect();
-    let sin_horarios = ["ruta", "origen", "destino", "lugar_carga", "tramo_numero"];
+    // `estado` sí sale de la función (interno, para `tramo_en_curso` de R7);
+    // el DTO público no lo serializa, como prueba la lista cerrada de
+    // `enlaces_publico.rs`.
+    let sin_horarios = [
+        "ruta",
+        "origen",
+        "destino",
+        "lugar_carga",
+        "tramo_numero",
+        "estado",
+    ];
     assert_eq!(claves.len(), sin_horarios.len(), "{claves:?}");
     assert!(claves.iter().all(|c| sin_horarios.contains(&c.as_str())));
 

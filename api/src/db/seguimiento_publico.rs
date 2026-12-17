@@ -8,7 +8,8 @@
 //! está revocado o venció, o el viaje está en la papelera. El contrato de la
 //! función (columnas de vuelta) es el que fija este módulo al llamarla:
 //! `folio`, `economico`, `estado`, `con_retraso`, `mostrar_operador`,
-//! `mostrar_horarios`, `operador_nombre` y `tramos` (jsonb, con los horarios
+//! `mostrar_horarios`, `mostrar_mapa`, `operador_nombre` y `tramos` (jsonb,
+//! con los horarios
 //! ya como texto RFC 3339 en la zona de la transacción). Ningún rol de la API
 //! lee `token_hash` fuera de la función.
 
@@ -26,6 +27,7 @@ pub struct FilaPublica {
     pub con_retraso: bool,
     pub mostrar_operador: bool,
     pub mostrar_horarios: bool,
+    pub mostrar_mapa: bool,
     pub operador_nombre: Option<String>,
     pub tramos: Value,
 }
@@ -41,7 +43,7 @@ pub async fn por_huella(pool: &PgPool, huella: &str) -> Result<Option<FilaPublic
         .await?;
     let fila = sqlx::query_as::<_, FilaPublica>(
         "SELECT folio, economico, estado, con_retraso, mostrar_operador, \
-                mostrar_horarios, operador_nombre, tramos \
+                mostrar_horarios, mostrar_mapa, operador_nombre, tramos \
          FROM tracker_enlace_publico($1)",
     )
     .bind(huella)
