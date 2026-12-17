@@ -59,6 +59,12 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - agy recreó la base y relanzó ./init.sh completo sobre d58d6d1 (5435, E2E 4183); sigue corriendo, único init vivo. Veredicto paso 3 completo al terminar.
 - Nada más despachado: sin slot de init hasta que cierre la 15.
 
+## Corrida 2026-12-17 ~14:47 (automatización) — CIERRE DE LA 15
+- La 15 quedó fusionada a main local (merge ca08037, solo chocó progress/current.md, resuelto con la bitácora del leader), harness-only en verde, feature_list en done y STATUS en 18/24 (commits 65dc187 grafo + 3a7e3ac docs). Borrado portal-15/api/target.
+- Previsualizaciones: portal→main sin conflictos; importar sobre portal trae 28 conflictos de base vieja (se resuelven al fusionar de verdad con base correcta); mensajes y mapa sobre main, sin conflictos.
+- 20: su init repetido cayó en entorno_dev::r8 porque tracker_dev_20 no tenía la 0022. Despachado a agy2: sqlx migrate run de la 22 en esa base + init completo repetido.
+- Sigue: fusionar 16 (con resolución de conflictos) y 23 en orden; init de la 20 corriendo con agy2.
+
 ## Corrida 2026-12-17 ~14:07 (automatización)
 - El init relanzado de la 15 volvió a morir por checksum: la recreación previa con psql no registró migraciones en _sqlx_migrations. agy quedó blocked otra vez pidiendo DROP/CREATE tracker_rev15 + sqlx migrate run; el leader aprobó una vez (opción 1).
 - agy recrea con sqlx y relanza el init completo de cierre sobre d58d6d1. Único init en curso; veredicto paso 3 completo al terminar para fusionar la 15.
