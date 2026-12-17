@@ -77,6 +77,12 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - 20: agy2 relanzó el init (task-198, fuera de sandbox); mientras corre vio 5 fallos de esquema_paridad por definiciones de esquema (probable lista de tablas nativas sin gps_equipos) y los investiga. Si confirma, va corrección en la rama mapa (theo: esquema_paridad/indices) antes de aprobar.
 - 16: oc4 corre las focalizadas de la unión en integracion-16 (importar + portal + esquema + entorno, en tracker_dev_16_integracion). Merge aún sin commitear en esa rama.
 - Nada despachado esta corrida: ambos agentes en curso correcto.
+
+## Corrida 2026-12-17 ~15:27 (automatización) — CIERRE DE LA 16
+- La 16 quedó fusionada a main local desde la unión de prueba integracion-16 (merge 462f82c de oc4, conflictos resueltos conservando cf36453/d58): merge 7b758c2 sin conflictos en main, harness-only en verde, feature_list en done y STATUS en 19/24 (commit 6d78b88, grafo regenerado). Borrados importar-16/api/target, integracion-16/api/target y la caché target-16-oc4-paridad.
+- La 20 sumó un tercer tropiezo de entorno: ya con 0022 aplicada y db healthy, su init cayó en esquema_paridad (5 failed) por no excluir gps_equipos y ubicaciones como nativas. Veredicto CAMBIOS de agy2 asentado.
+- Despachada la corrección a oc3 (listas de esquema_paridad/indices en mapa-20 + suites en verde + commit R2). Tras su commit, agy2 repetirá el init completo en el siguiente slot.
+- Sigue: fusionar la 23 (ya aprobada; su rama trae la 15, entra después de la 16 ya en main) y cerrar la 20.
 - oc4 sigue con la unión de prueba de la 16 en integracion-16.
 
 ## Corrida 2026-12-17 ~14:07 (automatización)
