@@ -8,12 +8,13 @@
 ## Sesión en curso
 
 ```
-feature: mensajes-viaje
-id: 23
-inicio: 2026-12-16 21:22 (America/Mexico_City)
+feature: migracion-importar-informes
+id: 16
+inicio: 2026-12-16 21:34 (America/Mexico_City)
 plan:
-  - API, migración 0018 y contrato primero
-  - conversación y aviso al operador; campana de mensajes
+  - contrato, migración 0017 e importación de Excel primero
+  - informes, KPI y archivos PDF y CSV
+  - pantallas de importación e informes; paridad con el PHP
   - integración con ./init.sh completo y revisión independiente
 base: la unión de la 14, la 24, la 12, la 15 y la 19; las correcciones de la 15 y la 19 se traen al terminar
 estado: in_progress
@@ -22,8 +23,6 @@ spec_author: done
 implementer: en curso
 reviewer: pendiente
 ```
-
-## Plantilla (sesión sin iniciar)
 
 ---
 
