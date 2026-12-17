@@ -21,6 +21,7 @@ pub struct HorariosPublicos {
     pub descarga_real: Option<String>,
     pub requiere_regreso_origen: bool,
     pub regreso_origen_programado: Option<String>,
+    pub regreso_origen_real: Option<String>,
     /// Descarga real menos programada, en minutos, si están ambas.
     pub diferencia_descarga_minutos: Option<i64>,
 }
@@ -131,6 +132,7 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
                 regreso_origen_programado: horario(&tramo, "regreso_origen_programado"),
+                regreso_origen_real: horario(&tramo, "regreso_origen_real"),
                 diferencia_descarga_minutos: diferencia,
             })
         } else {

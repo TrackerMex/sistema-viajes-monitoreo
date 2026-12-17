@@ -6753,6 +6753,12 @@
               "null"
             ]
           },
+          "regreso_origen_real": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "requiere_regreso_origen": {
             "type": "boolean"
           },

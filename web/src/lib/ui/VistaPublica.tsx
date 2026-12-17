@@ -62,6 +62,7 @@ function aTramoDeTabla(tramo: TramoPublico): TramoDeTabla {
     salida_carga_real: tramo.horarios?.salida_carga_real ?? undefined,
     descarga_real: tramo.horarios?.descarga_real ?? undefined,
     regreso_origen_programado: tramo.horarios?.regreso_origen_programado ?? undefined,
+    regreso_origen_real: tramo.horarios?.regreso_origen_real ?? undefined,
   };
 }
 

@@ -1081,6 +1081,7 @@ export interface components {
              */
             diferencia_descarga_minutos?: number | null;
             regreso_origen_programado?: string | null;
+            regreso_origen_real?: string | null;
             requiere_regreso_origen: boolean;
             salida_carga?: string | null;
             salida_carga_real?: string | null;

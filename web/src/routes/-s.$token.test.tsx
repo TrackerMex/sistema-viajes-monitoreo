@@ -40,6 +40,7 @@ const VIAJE = {
         descarga_real: null,
         requiere_regreso_origen: false,
         regreso_origen_programado: null,
+        regreso_origen_real: null,
         diferencia_descarga_minutos: null,
       },
     },
@@ -76,6 +77,34 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(document.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe(
       "no-referrer",
     );
+  });
+
+  it("R7/R10: un regreso a origen que ya ocurrió muestra su hora real y su diferencia", async () => {
+    const [tramo] = VIAJE.tramos;
+    const conRegreso = {
+      ...VIAJE,
+      tramos: [
+        {
+          ...tramo,
+          horarios: {
+            ...tramo!.horarios,
+            requiere_regreso_origen: true,
+            regreso_origen_programado: "2026-12-16T20:00:00-06:00",
+            regreso_origen_real: "2026-12-16T20:25:00-06:00",
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, conRegreso)),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    const fila = (await screen.findByText("Regreso a origen")).closest("tr");
+    expect(fila?.textContent).toContain("20:00");
+    expect(fila?.textContent).toContain("20:25");
+    expect(fila?.textContent).toContain("+25 min");
+    expect(fila?.textContent).not.toContain("—");
   });
 
   it("R7: sin permiso de horarios no hay tabla y el operador no se muestra", async () => {

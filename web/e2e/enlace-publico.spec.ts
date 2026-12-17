@@ -31,6 +31,7 @@ const VIAJE_PUBLICO = {
         descarga_real: null,
         requiere_regreso_origen: false,
         regreso_origen_programado: null,
+        regreso_origen_real: null,
         diferencia_descarga_minutos: null,
       },
     },

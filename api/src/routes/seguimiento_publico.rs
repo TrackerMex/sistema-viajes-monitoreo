@@ -41,6 +41,7 @@ pub struct Horarios {
     pub descarga_real: Option<String>,
     pub requiere_regreso_origen: bool,
     pub regreso_origen_programado: Option<String>,
+    pub regreso_origen_real: Option<String>,
     /// Descarga real menos programada, en minutos, si están ambas.
     pub diferencia_descarga_minutos: Option<i64>,
 }
@@ -58,6 +59,7 @@ impl From<HorariosPublicos> for Horarios {
             descarga_real: horarios.descarga_real,
             requiere_regreso_origen: horarios.requiere_regreso_origen,
             regreso_origen_programado: horarios.regreso_origen_programado,
+            regreso_origen_real: horarios.regreso_origen_real,
             diferencia_descarga_minutos: horarios.diferencia_descarga_minutos,
         }
     }

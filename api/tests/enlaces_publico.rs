@@ -109,90 +109,98 @@ fn claves(valor: &Value, salida: &mut BTreeSet<String>) {
     }
 }
 
+/// Las claves de la vista sin permisos (R7). La lista es cerrada: nada de ids,
+/// placas, teléfonos, monitorista, incidencias, horarios, mapa ni token.
+const CLAVES_SIN_PERMISOS: [&str; 11] = [
+    "folio",
+    "economico",
+    "estado",
+    "con_retraso",
+    "operador",
+    "tramos",
+    "tramo_numero",
+    "ruta",
+    "origen",
+    "lugar_carga",
+    "destino",
+];
+
+/// Lo que añade `mostrar_horarios`.
+const CLAVES_DE_HORARIOS: [&str; 13] = [
+    "horarios",
+    "salida_patio",
+    "cita_carga",
+    "salida_carga",
+    "descarga_programada",
+    "salida_patio_real",
+    "cita_carga_real",
+    "salida_carga_real",
+    "descarga_real",
+    "requiere_regreso_origen",
+    "regreso_origen_programado",
+    "regreso_origen_real",
+    "diferencia_descarga_minutos",
+];
+
+/// La vista del enlace y todas sus claves, a cualquier nivel.
+async fn vista(api: &Api) -> (Value, BTreeSet<String>) {
+    let respuesta = pedir(api, TOKEN).await;
+    assert_eq!(respuesta.estado, 200, "{}", respuesta.texto);
+    let cuerpo: Value = serde_json::from_str(&respuesta.texto).unwrap();
+    let mut todas = BTreeSet::new();
+    claves(&cuerpo, &mut todas);
+    (cuerpo, todas)
+}
+
+fn conjunto(listas: &[&[&str]]) -> BTreeSet<String> {
+    listas.concat().into_iter().map(str::to_owned).collect()
+}
+
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r7_vista_filtrada_por_permisos_y_lista_cerrada(pool: PgPool) {
     let api = preparar(&pool).await;
     // Sin operador y sin horarios: ni el nombre ni ningún horario sale.
     sembrar(&pool, false, false).await;
-    let sin = pedir(&api, TOKEN).await;
-    assert_eq!(sin.estado, 200, "{}", sin.texto);
-    let cuerpo: Value = serde_json::from_str(&sin.texto).unwrap();
+    let (cuerpo, todas) = vista(&api).await;
     assert_eq!(cuerpo["operador"], Value::Null);
-    let mut todas = BTreeSet::new();
-    claves(&cuerpo, &mut todas);
-    for prohibida in [
-        "id",
-        "cliente_id",
-        "unidad_id",
-        "viaje_id",
-        "placas",
-        "telefonos",
-        "equipos",
-        "operador_monitoreo",
-        "correos",
-        "incidencias",
-        "salida_patio",
-        "cita_carga",
-        "salida_carga",
-        "descarga_programada",
-        "salida_patio_real",
-        "descarga_real",
-        "mapa",
-        "eta",
-        "token",
-        "token_hash",
-    ] {
-        assert!(!todas.contains(prohibida), "sale «{prohibida}» sin permiso");
-    }
     assert!(cuerpo["tramos"][0]["origen"].is_string());
+    assert_eq!(todas, conjunto(&[&CLAVES_SIN_PERMISOS]));
 
     // Con ambos permisos: operador y horarios presentes, y nada de más.
     sembrar(&pool, true, true).await;
-    let con = pedir(&api, TOKEN).await;
-    assert_eq!(con.estado, 200, "{}", con.texto);
-    let cuerpo: Value = serde_json::from_str(&con.texto).unwrap();
-    assert!(cuerpo["operador"].is_string(), "{}", con.texto);
-    let mut todas = BTreeSet::new();
-    claves(&cuerpo, &mut todas);
-    let permitidas: BTreeSet<&str> = [
-        "folio",
-        "economico",
-        "estado",
-        "con_retraso",
-        "operador",
-        "tramos",
-        "tramo_numero",
-        "ruta",
-        "origen",
-        "lugar_carga",
-        "destino",
-        "horarios",
-        "salida_patio",
-        "cita_carga",
-        "salida_carga",
-        "descarga_programada",
-        "salida_patio_real",
-        "cita_carga_real",
-        "salida_carga_real",
-        "descarga_real",
-        "requiere_regreso_origen",
-        "regreso_origen_programado",
-        "diferencia_descarga_minutos",
-    ]
-    .into_iter()
-    .collect();
-    for clave in &todas {
-        assert!(
-            permitidas.contains(clave.as_str()),
-            "clave fuera de R7: {clave}"
-        );
-    }
-    for prohibida in ["id", "cliente_id", "unidad_id", "placas", "telefonos"] {
-        assert!(
-            !todas.contains(prohibida),
-            "sale «{prohibida}» con permisos"
-        );
-    }
+    let (cuerpo, todas) = vista(&api).await;
+    assert!(cuerpo["operador"].is_string(), "{cuerpo}");
+    assert_eq!(
+        todas,
+        conjunto(&[&CLAVES_SIN_PERMISOS, &CLAVES_DE_HORARIOS])
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_el_regreso_real_sale_solo_con_horarios(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let viaje = sembrar(&pool, false, true).await;
+    sqlx::query(
+        "UPDATE viaje_tramos SET requiere_regreso_origen = true, \
+                regreso_origen_programado = '2026-12-11 20:00:00-06', \
+                regreso_origen_real = '2026-12-11 20:25:00-06' WHERE viaje_id = $1",
+    )
+    .bind(viaje)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (cuerpo, _) = vista(&api).await;
+    let horarios = &cuerpo["tramos"][0]["horarios"];
+    assert_eq!(horarios["requiere_regreso_origen"], true);
+    assert_eq!(
+        horarios["regreso_origen_programado"],
+        "2026-12-11T20:00:00-06:00"
+    );
+    assert_eq!(horarios["regreso_origen_real"], "2026-12-11T20:25:00-06:00");
+
+    sembrar(&pool, false, false).await;
+    let (_, todas) = vista(&api).await;
+    assert_eq!(todas, conjunto(&[&CLAVES_SIN_PERMISOS]));
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
