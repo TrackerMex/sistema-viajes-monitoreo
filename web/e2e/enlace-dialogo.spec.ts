@@ -6,9 +6,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import type { components } from "../src/lib/api/tipos";
 import { instalarApiSintetica, viajesDeOperacion } from "./api-sintetica";
 
 const TOKEN = "token-de-prueba-0123456789-abcdefghij";
+
+/** Respuesta simulada con la forma exacta del contrato (`EnlaceDelViaje`). */
+const ENLACE_SIMULADO: components["schemas"]["EnlaceDelViaje"] = {
+  url: `/s/${TOKEN}`,
+  mostrar_mapa: true,
+  mostrar_horarios: true,
+  mostrar_operador: false,
+  vence_el: "2026-12-23T12:00:00-06:00",
+};
+
+const respuestaSimulada = (
+  enlace: components["schemas"]["EnlaceDelViaje"],
+): components["schemas"]["RespuestaDeEnlace"] => ({ enlace });
 
 async function instalarEnlace(
   page: Page,
@@ -53,31 +67,39 @@ async function instalarEnlace(
         });
         return;
       }
-      await responder(200, {
-        enlace: {
-          url: `/s/${TOKEN}`,
-          mostrar_mapa: true,
-          mostrar_horarios: true,
-          mostrar_operador: false,
-          vence_el: "2026-12-23T12:00:00-06:00",
-        },
-      });
+      await responder(200, respuestaSimulada(ENLACE_SIMULADO));
       return;
     }
     if (peticion.method() === "POST") {
       creado = true;
-      await responder(201, {
-        enlace: {
-          url: `/s/${TOKEN}`,
-          mostrar_mapa: true,
-          mostrar_horarios: true,
-          mostrar_operador: false,
-          vence_el: "2026-12-23T12:00:00-06:00",
-        },
-      });
+      const cuerpo = (JSON.parse(peticion.postData() ?? "{}") ??
+        {}) as components["schemas"]["EnlaceNuevo"];
+      await responder(
+        201,
+        respuestaSimulada({
+          ...ENLACE_SIMULADO,
+          mostrar_mapa: cuerpo.mostrar_mapa ?? ENLACE_SIMULADO.mostrar_mapa,
+          mostrar_horarios: cuerpo.mostrar_horarios ?? ENLACE_SIMULADO.mostrar_horarios,
+          mostrar_operador: cuerpo.mostrar_operador ?? ENLACE_SIMULADO.mostrar_operador,
+        }),
+      );
       return;
     }
-    await responder(200, {});
+    if (peticion.method() === "PATCH") {
+      const cuerpo = (JSON.parse(peticion.postData() ?? "{}") ??
+        {}) as components["schemas"]["CambioDeEnlace"];
+      await responder(
+        200,
+        respuestaSimulada({
+          ...ENLACE_SIMULADO,
+          mostrar_mapa: cuerpo.mostrar_mapa ?? ENLACE_SIMULADO.mostrar_mapa,
+          mostrar_horarios: cuerpo.mostrar_horarios ?? ENLACE_SIMULADO.mostrar_horarios,
+          mostrar_operador: cuerpo.mostrar_operador ?? ENLACE_SIMULADO.mostrar_operador,
+        }),
+      );
+      return;
+    }
+    await responder(204, {});
   });
   return peticiones;
 }

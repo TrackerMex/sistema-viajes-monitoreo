@@ -8,10 +8,11 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   useEnlaceDeViaje,
+  type CambioEnlace,
   type CuerpoEnlace,
-  type EnlaceDeViaje,
   type VigenciaEnlace,
 } from "../api/enlaces";
+import { fechaDeInicio } from "../dominio/fechas";
 import type { ClienteApi } from "../auth/api";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
@@ -32,11 +33,10 @@ export interface PropsDeDialogoCompartir {
   puedeCompartir?: boolean;
 }
 
-function vigenciaDesde(enlace: EnlaceDeViaje): VigenciaEnlace {
-  const restante = Date.parse(enlace.vence_el) - Date.now();
-  if (Number.isNaN(restante) || restante <= 36 * 3_600_000) return "24h";
-  if (restante <= 8 * 24 * 3_600_000) return "7d";
-  return "30d";
+interface ValoresIniciales {
+  mostrarMapa: boolean;
+  mostrarHorarios: boolean;
+  mostrarOperador: boolean;
 }
 
 export function DialogoCompartir({
@@ -66,7 +66,10 @@ export function DialogoCompartir({
   const [mostrarMapa, setMostrarMapa] = useState(true);
   const [mostrarHorarios, setMostrarHorarios] = useState(true);
   const [mostrarOperador, setMostrarOperador] = useState(false);
-  const [vigencia, setVigencia] = useState<VigenciaEnlace>("24h");
+  // "" = sin cambio: la vigencia cuenta desde la creación (R3) y el tiempo
+  // que falta no dice cuál opción era; mostrar una induciría un cambio.
+  const [vigencia, setVigencia] = useState<VigenciaEnlace | "">("24h");
+  const [iniciales, setIniciales] = useState<ValoresIniciales | null>(null);
   const [confirmandoBaja, setConfirmandoBaja] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
   const entradaEnlace = useRef<HTMLInputElement | null>(null);
@@ -81,7 +84,12 @@ export function DialogoCompartir({
       setMostrarMapa(enlace.mostrar_mapa);
       setMostrarHorarios(enlace.mostrar_horarios);
       setMostrarOperador(enlace.mostrar_operador);
-      setVigencia(vigenciaDesde(enlace));
+      setIniciales({
+        mostrarMapa: enlace.mostrar_mapa,
+        mostrarHorarios: enlace.mostrar_horarios,
+        mostrarOperador: enlace.mostrar_operador,
+      });
+      setVigencia(Date.parse(enlace.vence_el) > Date.now() ? "" : "24h");
     }
     // Solo al aparecer el enlace o al desbloquearse tras «Seguir editando».
   }, [enlace, reintentoPendiente]);
@@ -100,12 +108,25 @@ export function DialogoCompartir({
     setErrorCopiar(false);
   };
 
-  const cuerpo = (): CuerpoEnlace => ({
+  const cuerpoCrear = (): CuerpoEnlace => ({
     mostrar_mapa: mostrarMapa,
     mostrar_horarios: mostrarHorarios,
     mostrar_operador: mostrarOperador,
-    vigencia,
+    vigencia: vigencia || "24h",
   });
+
+  // PATCH solo con lo que la persona cambió respecto del enlace cargado (R3):
+  // la vigencia omitida conserva la que ya tenía el enlace activo.
+  const cambioParaGuardar = (): CambioEnlace => {
+    const cambio: CambioEnlace = {};
+    if (!iniciales) return cambio;
+    if (mostrarMapa !== iniciales.mostrarMapa) cambio.mostrar_mapa = mostrarMapa;
+    if (mostrarHorarios !== iniciales.mostrarHorarios) cambio.mostrar_horarios = mostrarHorarios;
+    if (mostrarOperador !== iniciales.mostrarOperador) cambio.mostrar_operador = mostrarOperador;
+    if (vigencia) cambio.vigencia = vigencia;
+    return cambio;
+  };
+  const sinCambios = Object.keys(cambioParaGuardar()).length === 0;
 
   const copiar = async () => {
     if (!urlAbsoluta) return;
@@ -230,8 +251,15 @@ export function DialogoCompartir({
                 etiqueta="Vigencia del enlace"
                 disabled={bloqueado}
                 value={vigencia}
-                onChange={(evento) => setVigencia(evento.currentTarget.value as VigenciaEnlace)}
+                onChange={(evento) =>
+                  setVigencia(evento.currentTarget.value as VigenciaEnlace | "")
+                }
               >
+                {vigente ? (
+                  <option value="" disabled>
+                    Sin cambio (vence el {fechaDeInicio(vigente.vence_el.slice(0, 10))})
+                  </option>
+                ) : null}
                 <option value="24h">24 horas</option>
                 <option value="7d">7 días</option>
                 <option value="30d">30 días</option>
@@ -322,11 +350,11 @@ export function DialogoCompartir({
                       <Boton
                         type="submit"
                         cargando={guardando}
-                        disabled={deshabilitado}
+                        disabled={deshabilitado || (vigente !== null && sinCambios)}
                         onClick={() => {
                           void (async () => {
-                            if (vigente) await gancho.guardar(cuerpo());
-                            else await gancho.crear(cuerpo());
+                            if (vigente) await gancho.guardar(cambioParaGuardar());
+                            else await gancho.crear(cuerpoCrear());
                           })();
                         }}
                       >

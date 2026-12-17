@@ -8,26 +8,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 
-import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
+import { ErrorDeApi, type ClienteApi } from "../auth/api";
 import { useConfirmacion } from "../ui/Toast";
 import { useFase } from "./fase";
+import type { components } from "./tipos";
 
-export interface EnlaceDeViaje {
-  url: string;
-  mostrar_mapa: boolean;
-  mostrar_horarios: boolean;
-  mostrar_operador: boolean;
-  vence_el: string;
-}
-
-export type VigenciaEnlace = "24h" | "7d" | "30d";
-
-export interface CuerpoEnlace {
-  mostrar_mapa: boolean;
-  mostrar_horarios: boolean;
-  mostrar_operador: boolean;
-  vigencia: VigenciaEnlace;
-}
+export type EnlaceDeViaje = components["schemas"]["EnlaceDelViaje"];
+export type VigenciaEnlace = components["schemas"]["VigenciaDeEnlace"];
+export type CuerpoEnlace = components["schemas"]["EnlaceNuevo"];
+export type CambioEnlace = components["schemas"]["CambioDeEnlace"];
 
 export interface FalloDeEnlace {
   estado: number;
@@ -38,10 +27,10 @@ export interface FalloDeEnlace {
 type MetodoEnlace = "POST" | "PATCH" | "DELETE";
 
 interface OperacionEnlace {
-  ruta: RutaDeApi;
   metodo: MetodoEnlace;
-  cuerpo: string | undefined;
   clave: string;
+  /** La MISMA operación tipada en cada reintento: mismos cuerpo y clave. */
+  ejecutar: (signal: AbortSignal) => Promise<unknown>;
   exito: string;
   mensajeRed: string;
   resolver?: (confirmada: boolean) => void;
@@ -68,7 +57,7 @@ export interface UsoEnlaceDeViaje {
   errorEnlace: boolean;
   reintentarCarga: () => void;
   crear: (cuerpo: CuerpoEnlace) => Promise<boolean>;
-  guardar: (cuerpo: CuerpoEnlace) => Promise<boolean>;
+  guardar: (cambio: CambioEnlace) => Promise<boolean>;
   desactivar: () => Promise<boolean>;
   cancelar: () => void;
   seguirEditando: () => Promise<boolean>;
@@ -103,10 +92,11 @@ export function useEnlaceDeViaje(
     retry: false,
     queryFn: async ({ signal }): Promise<EnlaceDeViaje | null> => {
       try {
-        const datos = await api<{ enlace: EnlaceDeViaje }>(`/api/v2/viajes/${viajeId}/enlaces`, {
+        const { data } = await api.GET("/api/v2/viajes/{id}/enlaces", {
+          params: { path: { id: viajeId } },
           signal,
         });
-        return datos.enlace;
+        return data?.enlace ?? null;
       } catch (error) {
         if (error instanceof ErrorDeApi && error.estado === 404) return null;
         throw error;
@@ -139,10 +129,6 @@ export function useEnlaceDeViaje(
       const tope = setTimeout(() => abortador.abort(), TOPE_MS);
       setGuardando(true);
       setFallo(null);
-      const cabeceras: Record<string, string> = {
-        "Idempotency-Key": op.clave,
-      };
-      if (op.cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
       const finalizar = (valor: boolean) => {
         clearTimeout(tope);
         controlador.current = null;
@@ -151,13 +137,7 @@ export function useEnlaceDeViaje(
         return valor;
       };
       try {
-        const init: RequestInit = {
-          method: op.metodo,
-          headers: cabeceras,
-          signal: abortador.signal,
-          ...(op.cuerpo !== undefined ? { body: op.cuerpo } : {}),
-        };
-        await api(op.ruta, init);
+        await op.ejecutar(abortador.signal);
         if (anunciar) anunciar(op.exito);
         cerrarPendiente(true);
         const resultado = finalizar(true);
@@ -232,18 +212,23 @@ export function useEnlaceDeViaje(
   }, [cerrarPendiente, queryClient, viajeId]);
 
   const enviar = useCallback(
-    (metodo: MetodoEnlace, cuerpo: object | null, exito: string, mensajeRed: string) => {
+    (
+      ejecutar: (clave: string, signal: AbortSignal) => Promise<unknown>,
+      metodo: MetodoEnlace,
+      exito: string,
+      mensajeRed: string,
+    ) => {
       if (deshabilitado) return Promise.resolve(false);
+      const clave = nuevaClave();
       return procesar({
-        ruta: `/api/v2/viajes/${viajeId}/enlaces`,
         metodo,
-        cuerpo: cuerpo === null ? undefined : JSON.stringify(cuerpo),
-        clave: nuevaClave(),
+        clave,
+        ejecutar: (signal) => ejecutar(clave, signal),
         exito,
         mensajeRed,
       });
     },
-    [deshabilitado, procesar, viajeId],
+    [deshabilitado, procesar],
   );
 
   const reintentar = pendiente ? () => procesar(pendiente) : null;
@@ -255,22 +240,36 @@ export function useEnlaceDeViaje(
     reintentarCarga: () => void consulta.refetch(),
     crear: (cuerpo) =>
       enviar(
+        (clave, signal) =>
+          api.POST("/api/v2/viajes/{id}/enlaces", {
+            params: { header: { "Idempotency-Key": clave }, path: { id: viajeId } },
+            body: cuerpo,
+            signal,
+          }),
         "POST",
-        cuerpo,
         "Enlace creado. Cópialo y compártelo por tu cuenta.",
         "No se pudo crear el enlace. Vuelve a intentarlo.",
       ),
-    guardar: (cuerpo) =>
+    guardar: (cambio) =>
       enviar(
+        (clave, signal) =>
+          api.PATCH("/api/v2/viajes/{id}/enlaces", {
+            params: { header: { "Idempotency-Key": clave }, path: { id: viajeId } },
+            body: cambio,
+            signal,
+          }),
         "PATCH",
-        cuerpo,
         "Cambios guardados en el enlace.",
         "No se pudo guardar el enlace. Vuelve a intentarlo.",
       ),
     desactivar: () =>
       enviar(
+        (_clave, signal) =>
+          api.DELETE("/api/v2/viajes/{id}/enlaces", {
+            params: { path: { id: viajeId } },
+            signal,
+          }),
         "DELETE",
-        null,
         "Enlace desactivado.",
         "No se pudo desactivar el enlace. Vuelve a intentarlo.",
       ),

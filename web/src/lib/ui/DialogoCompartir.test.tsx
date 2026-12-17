@@ -42,6 +42,13 @@ interface Escenario {
   fallarCarga?: boolean;
 }
 
+function rutaConId(ruta: string, path?: Record<string, unknown>): string {
+  let url = ruta;
+  for (const [clave, valor] of Object.entries(path ?? {}))
+    url = url.replace(`{${clave}}`, String(valor));
+  return url;
+}
+
 function montar(escenario: Escenario = {}) {
   const mutaciones: Array<{ ruta: string; init: RequestInit }> = [];
   const peticion = vi.fn(async (ruta: string, init?: RequestInit) => {
@@ -59,7 +66,10 @@ function montar(escenario: Escenario = {}) {
     throw new Error(`Ruta no simulada: ${ruta}`);
   });
   const api = Object.assign(peticion, {
-    GET: async (ruta: string) => {
+    GET: async (
+      ruta: string,
+      opciones?: { signal?: AbortSignal; params?: { path?: Record<string, unknown> } },
+    ) => {
       if (ruta === "/api/v2/fase")
         return {
           data: escenario.fase ?? {
@@ -69,8 +79,39 @@ function montar(escenario: Escenario = {}) {
             ultimo_refresco: null,
           },
         };
-      throw new Error(`GET no simulado: ${ruta}`);
+      return {
+        data: await peticion(ruta, opciones?.signal ? { signal: opciones.signal } : undefined),
+      };
     },
+    POST: async (
+      ruta: string,
+      opciones?: {
+        body?: unknown;
+        params?: { header?: Record<string, string>; path?: Record<string, unknown> };
+      },
+    ) => ({
+      data: await peticion(rutaConId(ruta, opciones?.params?.path), {
+        method: "POST",
+        ...(opciones?.params?.header ? { headers: opciones.params.header } : {}),
+        ...(opciones?.body !== undefined ? { body: JSON.stringify(opciones.body) } : {}),
+      }),
+    }),
+    PATCH: async (
+      ruta: string,
+      opciones?: {
+        body?: unknown;
+        params?: { header?: Record<string, string>; path?: Record<string, unknown> };
+      },
+    ) => ({
+      data: await peticion(rutaConId(ruta, opciones?.params?.path), {
+        method: "PATCH",
+        ...(opciones?.params?.header ? { headers: opciones.params.header } : {}),
+        ...(opciones?.body !== undefined ? { body: JSON.stringify(opciones.body) } : {}),
+      }),
+    }),
+    DELETE: async (ruta: string, opciones?: { params?: { path?: Record<string, unknown> } }) => ({
+      data: await peticion(rutaConId(ruta, opciones?.params?.path), { method: "DELETE" }),
+    }),
   }) as unknown as ClienteApi;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -299,6 +340,9 @@ describe("R16: errores junto a donde ocurren", () => {
     );
     const dialogo = await abrirDialogo();
     await dialogo.findByLabelText(/Enlace público/);
+    await userEvent
+      .setup()
+      .click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
     fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(alPerderLaSesion).toHaveBeenCalled());
     expect(dialogo.queryByText("Tu sesión venció. Vuelve a entrar.")).toBeNull();
@@ -375,4 +419,79 @@ describe("R13/R15: interruptor, solo lectura y lector", () => {
     );
     expect(screen.queryByRole("button", { name: "Compartir seguimiento" })).toBeNull();
   });
+});
+
+describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
+  const venceEn25Dias = () => new Date(Date.now() + 25 * 24 * 3_600_000).toISOString();
+
+  it("R3: con un enlace de 30 días creado hace 25, prender un permiso manda solo ese permiso, sin vigencia", async () => {
+    const { mutaciones } = montar({
+      enlace: { ...ENLACE, vence_el: venceEn25Dias() },
+      alMutar: async () => ({ enlace: { ...ENLACE, mostrar_operador: true } }),
+    });
+    const dialogo = await abrirDialogo();
+    const vigencia = (await dialogo.findByLabelText(/Vigencia del enlace/)) as HTMLSelectElement;
+    // Sin cambio: el plazo que falta (25 días) no es ninguna opción y el
+    // selector lo dice sin inducir un cambio.
+    expect(vigencia.value).toBe("");
+    expect(vigencia.textContent).toContain("Sin cambio");
+
+    const usuario = userEvent.setup();
+    await usuario.click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(mutaciones).toHaveLength(1));
+    expect(mutaciones[0]?.init.method).toBe("PATCH");
+    expect(JSON.parse(String(mutaciones[0]?.init.body))).toEqual({ mostrar_operador: true });
+  });
+
+  it("R3: cambiar solo la vigencia manda solo la vigencia", async () => {
+    const { mutaciones } = montar({
+      enlace: { ...ENLACE, vence_el: venceEn25Dias() },
+      alMutar: async () => ({ enlace: { ...ENLACE, vence_el: "2026-12-23T12:00:00-06:00" } }),
+    });
+    const dialogo = await abrirDialogo();
+    fireEvent.change(await dialogo.findByLabelText(/Vigencia del enlace/), {
+      target: { value: "7d" },
+    });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(mutaciones).toHaveLength(1));
+    expect(JSON.parse(String(mutaciones[0]?.init.body))).toEqual({ vigencia: "7d" });
+  });
+
+  it.each([
+    [400, "datos_invalidos", "Revisa «vigencia»: usa 24h, 7d o 30d."],
+    [403, "sin_permiso", "Sin permiso para cambiar el enlace."],
+    [404, "no_encontrado", "No encontramos ese enlace."],
+    [
+      409,
+      "conflicto",
+      "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa tus cambios.",
+    ],
+    [413, "cuerpo_demasiado_grande", "El cuerpo es demasiado grande."],
+    [415, "tipo_no_admitido", "El tipo de contenido no es JSON."],
+    [503, "solo_lectura", "La aplicación está en modo de solo lectura."],
+  ] as const)(
+    "R11: un %i %s al guardar muestra su mensaje junto al diálogo y conserva lo capturado",
+    async (estado, codigo, mensaje) => {
+      const { mutaciones } = montar({
+        alMutar: async () => {
+          throw new ErrorDeApi(estado, codigo, mensaje);
+        },
+      });
+      const dialogo = await abrirDialogo();
+      const usuario = userEvent.setup();
+      await usuario.click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
+      fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
+
+      expect(await dialogo.findByText(mensaje)).toBeTruthy();
+      await waitFor(() => expect(mutaciones).toHaveLength(1));
+      // Lo capturado se conserva: el interruptor sigue prendido y el diálogo abierto.
+      expect(
+        dialogo.getByRole("switch", { name: "Nombre del operador" }).getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(dialogo.getByRole("button", { name: "Guardar cambios" })).toBeTruthy();
+    },
+  );
 });
