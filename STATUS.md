@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 14/24 (`feature_list.json`)
-**Siguiente entrega local** — Notificaciones (12), Bitácora (24) y portal del cliente (15), en curso. [Continuar con Claude Code](#continuar-con-claude-code)
+**Features completadas**: 15/24 (`feature_list.json`)
+**Siguiente entrega local** — Notificaciones (12), enlace público (19) y portal del cliente (15), en curso. [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -60,7 +60,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Convivencia en lectura (11) aprobada para uso local. Ejecuta `bash scripts/tracker-local` y abre [Tracker](http://127.0.0.1:5174/). El selector de perfiles es exclusivo de este entorno. [Guía y evidencia](progress/impl_migracion-convivencia-lectura.md).
 - Escritura de monitoreo (13) aprobada para uso local. En [Monitoreo local](http://127.0.0.1:5175/) se prueban cuatro perfiles con la API real sobre datos sintéticos. [Pruebas y capturas](progress/impl_migracion-escritura-monitoreo.md) y [revisión independiente](progress/review_migracion-escritura-monitoreo.md).
 - Administración (14) aprobada para uso local: usuarios, clientes, asignaciones, bajas y trámites del operador. [Entrega](progress/impl_migracion-administracion.md) y [revisión](progress/review_migracion-administracion.md).
-- Las 10 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Bitácora (24) aprobada para uso local: todos los eventos en una tabla con filtros en la URL. [Entrega](progress/impl_pantalla-bitacora.md) y [revisión](progress/review_pantalla-bitacora.md).
+- Las 9 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -119,15 +120,15 @@ Pendientes fuera de este repo:
 
 ## Última sesión
 
-**2026-12-16** — Se cerró Administración (14) con 575 pruebas de Rust, 647 de la web y 240 de navegador. Las especificaciones de la 16, 17, 18, 20, 21 y 23 se compararon con el código actual y se corrigieron. El límite de features en paralelo subió a 4 por decisión del usuario. Siguen la 12, la 24 y la 15, ya en curso, y después la 19.
+**2026-12-16** — Se cerró la Bitácora (24) con 591 pruebas de Rust, 697 de la web y 264 de navegador. Notificaciones (12) está aprobada y entra enseguida. El enlace público (19) y el portal del cliente (15) corrigen lo que pidió su revisión. Las cinco juntas, con la 14, pasaron 824 pruebas de Rust, 971 de la web y 411 de navegador. Sigue la 23 sobre esa unión.
 
 ### Continuar con Claude Code
 
 Abre la raíz de Tracker en `main`. Los commits siguen en este equipo, sin publicar. La prioridad del usuario es que todo funcione **en local con datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS, los datos reales y el corte quedan para el final.
 
 1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta `./init.sh --harness-only`.
-2. Mira los worktrees con `git worktree list`. Cada feature en curso tiene el suyo, su rama y su `progress/current.md`: 12 en `feat/migracion-notificaciones`, 24 en `feat/pantalla-bitacora` y 15 en `feat/migracion-portal-cliente`. La 19 está preparada en `feat/enlace-publico-seguimiento`.
-3. Después van la 16, la 23 y la 20, luego la 18 y la 17, y al final la 21. Cada carpeta `progress/<feature>/` trae `reparto.md`, los encargos y las decisiones ya tomadas. El de la 19 está en su rama.
+2. Mira los worktrees con `git worktree list`. Cada feature en curso tiene el suyo, su rama y su `progress/current.md`: 12 en `feat/migracion-notificaciones`, 15 en `feat/migracion-portal-cliente`, 19 en `feat/enlace-publico-seguimiento` y 23 en `feat/mensajes-viaje`. Las ramas `integracion/*` prueban la unión antes de entrar a `main`.
+3. Después van la 23, la 16 y la 20, luego la 18 y la 17, y al final la 21. Cada carpeta `progress/<feature>/` trae `reparto.md`, los encargos y las decisiones ya tomadas.
 4. Los agentes de herdr se ven con `herdr agent list`, en el espacio `w5`.
 
 | Servicio de usuario | Uso | Directorio de arranque |

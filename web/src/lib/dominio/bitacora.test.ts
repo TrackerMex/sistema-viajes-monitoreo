@@ -268,6 +268,75 @@ describe("R8: formato legible de eventos de bitácora", () => {
     ).toEqual(["Estado: Completado → En curso"]);
   });
 
+  it("B6/R8: los estados de una incidencia se leen con su etiqueta, no con el código interno", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "estado_incidencia",
+        antes: { estado: "abierta" },
+        despues: { estado: "en_seguimiento" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: Abierta → En seguimiento"]);
+    expect(
+      cambiosDeEvento({
+        accion: "estado_incidencia",
+        antes: { estado: "en_seguimiento" },
+        despues: { estado: "resuelta" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: En seguimiento → Resuelta"]);
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: { estado: null },
+        despues: { estado: "abierta" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: — → Abierta"]);
+  });
+
+  it("B6/R8: todo valor de estado de las migraciones tiene etiqueta legible", () => {
+    // Valores de las columnas `estado` en db/migrations/*.sql: los enums
+    // viajes_estado y viaje_tramos_estado y solicitudes_edicion_tramo_estado
+    // de 0001, y el CHECK de estados_incidencia de 0009.
+    const valores: Array<[string, string]> = [
+      ["planificado", "Programado"],
+      ["en_curso", "En curso"],
+      ["completado", "Completado"],
+      ["cancelado", "Cancelado"],
+      ["pendiente", "Pendiente"],
+      ["en_revision", "En revisión"],
+      ["aplicada", "Aplicada"],
+      ["rechazada", "Rechazada"],
+      ["cancelada", "Cancelada"],
+      ["abierta", "Abierta"],
+      ["en_seguimiento", "En seguimiento"],
+      ["resuelta", "Resuelta"],
+    ];
+    for (const [valor, etiqueta] of valores) {
+      expect(
+        cambiosDeEvento({
+          accion: "estado_incidencia",
+          antes: { estado: null },
+          despues: { estado: valor },
+          motivo: null,
+        }),
+        valor,
+      ).toEqual([`Estado: — → ${etiqueta}`]);
+    }
+  });
+
+  it("B6/R8: el origen viaje y seguimiento conservan su etiqueta", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "seguimiento",
+        antes: { origen: "viaje" },
+        despues: { origen: "seguimiento" },
+        motivo: null,
+      }),
+    ).toEqual(["Origen: Viaje → Seguimiento"]);
+  });
+
   it("N2-web2/R8: dos objetos anidados con el mismo campo muestran las dos líneas", () => {
     expect(
       cambiosDeEvento({

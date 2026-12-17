@@ -11,6 +11,14 @@ const estados = {
   sinGps: { texto: "Sin GPS", tono: "neutro", icono: WifiOff },
 } as const;
 
+/** Estados de una incidencia (`viaje_incidencias`, 0009) con su texto: la
+ * única fuente para las vistas de incidencias y para la bitácora (24, B6). */
+export const ETIQUETAS_ESTADO_INCIDENCIA: Record<string, string> = {
+  abierta: "Abierta",
+  en_seguimiento: "En seguimiento",
+  resuelta: "Resuelta",
+};
+
 export function estadoTramo(tramo: Pick<Tramo, "estado" | "con_retraso">) {
   return tramo.con_retraso ? estados.retraso : estados[tramo.estado];
 }
