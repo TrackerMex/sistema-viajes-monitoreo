@@ -596,3 +596,85 @@ async fn r8_viaje_ajeno_o_en_papelera_es_404_y_no_toca_filas(pool: PgPool) {
         json!([])
     );
 }
+
+/// Una marca que espera a otra más reciente del mismo usuario no la hace
+/// retroceder.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_una_marca_que_espera_a_otra_no_la_hace_retroceder(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let leido = escribir(&pool, DE_BAJIO, "cliente", "uno", "2026-12-11T17:00:00Z").await;
+    let mut otra = pool.begin().await.unwrap();
+    sqlx::query("INSERT INTO viaje_mensaje_lecturas VALUES (2, 5, $1)")
+        .bind(leido + 10)
+        .execute(&mut *otra)
+        .await
+        .unwrap();
+    let terminar = async {
+        for _ in 0..200 {
+            let esperan = contar(
+                &pool,
+                "SELECT count(*) FROM pg_stat_activity \
+                  WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+            .await;
+            if esperan > 0 {
+                otra.commit().await.unwrap();
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        panic!("la marca no esperó a la otra");
+    };
+    let cuerpo = json!({"viaje_id": DE_BAJIO});
+    tokio::join!(marcar(&api, MONITORISTA, MARCAR_LEIDA, cuerpo), terminar);
+    assert_eq!(
+        contar(
+            &pool,
+            "SELECT ultimo_mensaje_id FROM viaje_mensaje_lecturas"
+        )
+        .await,
+        leido + 10
+    );
+}
+
+/// El filtro por cliente de cada consulta basta aunque la RLS no esté.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_r3_r7_r8_las_consultas_filtran_por_cliente_aun_sin_rls(pool: PgPool) {
+    let api = preparar(&pool).await;
+    for viaje in [DE_BAJIO, DEL_NORTE] {
+        escribir(&pool, viaje, "monitoreo", "m", "2026-12-11T17:00:00Z").await;
+    }
+    sql(
+        &pool,
+        "ALTER TABLE clientes DISABLE ROW LEVEL SECURITY; \
+         ALTER TABLE unidades DISABLE ROW LEVEL SECURITY; \
+         ALTER TABLE viajes DISABLE ROW LEVEL SECURITY; \
+         ALTER TABLE viaje_tramos DISABLE ROW LEVEL SECURITY; \
+         ALTER TABLE viaje_mensajes DISABLE ROW LEVEL SECURITY; \
+         ALTER TABLE viaje_mensaje_lecturas DISABLE ROW LEVEL SECURITY",
+    )
+    .await;
+    let conversacion = format!("/api/v2/viajes/{DE_BAJIO}/mensajes");
+    rechazada(
+        &api.get(&conversacion, LECTOR_NORTE).await,
+        404,
+        "no_encontrado",
+    );
+    for (ruta, con, cuerpo) in [
+        (conversacion.as_str(), Con::Clave(1), json!({"cuerpo": "x"})),
+        (MARCAR_LEIDA, Con::Nada, json!({"viaje_id": DE_BAJIO})),
+    ] {
+        let cuerpo = cuerpo.to_string();
+        let respuesta = enviar_crudo(&api, LECTOR_NORTE, Method::POST, ruta, con, cuerpo).await;
+        rechazada(&respuesta, 404, "no_encontrado");
+    }
+    let campana = api.ok(CAMPANA, LECTOR_NORTE).await;
+    assert_eq!(campana["no_leidos"], 1);
+    assert_eq!(campana["conversaciones"][0]["viaje_id"], DEL_NORTE);
+    marcar(&api, LECTOR_NORTE, MARCAR_TODAS, json!({})).await;
+    let marcados: Vec<i64> = sqlx::query_scalar("SELECT viaje_id FROM viaje_mensaje_lecturas")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(marcados, [DEL_NORTE]);
+}

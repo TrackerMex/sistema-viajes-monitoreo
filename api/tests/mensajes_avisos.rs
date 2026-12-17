@@ -400,6 +400,13 @@ async fn r6_rol_perdido_a_media_peticion_da_403_y_sql_directo_tracker_app_bloque
     .await;
     rechazada(&resp, 403, "sin_acceso");
 
+    // Hay un aviso de un viaje de su cliente: que no lo vea no es por vacío.
+    sql(
+        &pool,
+        "INSERT INTO viaje_avisos_operador (viaje_id, cliente_id, actor_id, telefono, mensaje) \
+         VALUES (5, 2, 1, '524771234567', 'De monitoreo')",
+    )
+    .await;
     // SQL directo como tracker_app con rol cliente: no ve ni puede insertar avisos.
     let mut tx = pool.begin().await.unwrap();
     sqlx::query("SET LOCAL ROLE tracker_app")

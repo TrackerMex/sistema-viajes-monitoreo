@@ -665,6 +665,50 @@ async fn r3_perder_el_acceso_mientras_escribe_da_403(pool: PgPool) {
     }
 }
 
+/// El acceso se pierde entre la comprobación y el mensaje: la petición espera
+/// al leer su recibo, con el viaje ya comprobado.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_perder_el_acceso_tras_la_comprobacion_da_403(pool: PgPool) {
+    let api = preparar(&pool).await;
+    for (usuario, cambio) in [
+        (
+            LECTOR_BAJIO,
+            "DELETE FROM usuario_clientes WHERE usuario_id = 4",
+        ),
+        (
+            MONITORISTA,
+            "UPDATE usuarios SET activo = false WHERE id = 2",
+        ),
+    ] {
+        let mut bloqueo = pool.begin().await.unwrap();
+        sqlx::query("LOCK TABLE recibos_escritura IN ACCESS EXCLUSIVE MODE")
+            .execute(&mut *bloqueo)
+            .await
+            .unwrap();
+        let cambiar = async {
+            for _ in 0..400 {
+                let esperan = contar(
+                    &pool,
+                    "SELECT count(*) FROM pg_stat_activity \
+                      WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                )
+                .await;
+                if esperan > 0 {
+                    sql(&pool, cambio).await;
+                    bloqueo.commit().await.unwrap();
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            }
+            panic!("la petición no esperó su recibo");
+        };
+        let (respuesta, ()) = tokio::join!(enviar(&api, usuario, DE_BAJIO, 1, "hola"), cambiar);
+        assert_eq!(respuesta.estado, 403, "{usuario}: {}", respuesta.texto);
+        rechazada(&respuesta, 403, "sin_permiso");
+        nada_guardado(&pool).await;
+    }
+}
+
 // ── R4 y aislamiento con SQL directo ────────────────────────────────────
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -810,6 +854,24 @@ fn alta(viaje: i64, cliente: i64, autor: i64, origen: &str) -> String {
                  (SELECT nombre FROM usuarios WHERE id = tracker_usuario_actual()), \
                  '{origen}', 'x')"
     )
+}
+
+/// La política de los mensajes no depende de la de los viajes.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_rls_de_los_mensajes_aisla_por_si_sola(pool: PgPool) {
+    preparar(&pool).await;
+    for viaje in [DE_BAJIO, DEL_NORTE] {
+        escribir(&pool, viaje, "monitoreo", "m", "2026-12-11T18:00:00Z").await;
+    }
+    sql(&pool, "ALTER TABLE viajes DISABLE ROW LEVEL SECURITY").await;
+    for (usuario, propio) in [(LECTOR_BAJIO, DE_BAJIO), (LECTOR_NORTE, DEL_NORTE)] {
+        let mut tx = como(&pool, usuario).await;
+        let vistos: Vec<i64> = sqlx::query_scalar("SELECT viaje_id FROM viaje_mensajes")
+            .fetch_all(tx.conexion())
+            .await
+            .unwrap();
+        assert_eq!(vistos, [propio], "{usuario}");
+    }
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
