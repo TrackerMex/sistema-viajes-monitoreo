@@ -1,14 +1,84 @@
 # review: pantalla-bitacora
 
-Fecha: 2026-12-16 20:10 CDMX (tercera revisión)
+Fecha: 2026-12-16 21:10 CDMX (cuarta revisión)
+Versión revisada: `6b3b396` (arreglo `1f814e5`)
+Veredicto: **CAMBIOS** (rechazado)
+
+B5, M7, M11, M12 y los R-id están corregidos. Queda **un** bloqueo pequeño, causado por este arreglo: los estados de
+incidencia salen como código («Estado: abierta → en_seguimiento»). Faltan tres etiquetas y una prueba.
+
+# Cuarta revisión
+
+## Bloqueo
+
+### B6 · R8 · El estado de una incidencia sale como código interno · gravedad media · regresión
+
+No es el B6 de la revisión de la 12.
+
+- **Dónde:** `web/src/lib/dominio/bitacora.ts:224` y la tabla de la línea 87. Afecta a `/bitacora` y a la bitácora del viaje.
+- **Qué pasa:** antes, un estado sin etiqueta pasaba por `textoLegible`. Ahora sale literal, y la tabla no tiene los tres
+  estados de incidencia: `abierta`, `en_seguimiento` y `resuelta`. Los otros nueve estados de la base sí están.
+- **Cómo se reproduce:** `PUT /api/v2/incidencias/viaje/3/estado` con `{"estado":"en_seguimiento"}`.
+
+  | Evento real | En `c40708b` | En `6b3b396` |
+  |---|---|---|
+  | Estado de incidencia | `Estado: Abierta → En seguimiento` | `Estado: abierta → en_seguimiento` |
+  | Incidencia registrada | `Estado: — → Abierta` | `Estado: — → abierta` |
+
+- **Ninguna prueba lo detecta:** las 694 de la web pasan así.
+- **Para cerrar:** agregar las tres etiquetas a `ETIQUETAS_DE_VALOR_ESTADO` y una prueba con los tres estados. Lo probé en la
+  copia: los eventos reales se leen bien y las pruebas de la Bitácora siguen verdes. `estado` nunca lo escribe una persona, así que
+  volver a `textoLegible` como respaldo tampoco oculta nada.
+
+## Lo que pidió esta vuelta
+
+| Punto | Resultado | Cómo lo comprobé |
+|---|---|---|
+| B5 texto literal | corregido | Con los eventos que guardó la API se leen «[URGENTE] Llanta trasera, se avisó al cliente», «[1] Primera llamada», «{Otro}» y «[URGENTE] Avisar al llegar» en las dos bitácoras. «[Norte] SA» y «[1,2]», con las pruebas nuevas |
+| GPS heredado | corregido | «[Patio] Carr. 57» se lee completo. El GPS capturado sigue saliendo por conceptos |
+| `origen` | corregido | «PATIO_NORTE» queda como se escribió |
+| Efecto contrario | **falla en `estado`** (B6) | En 42 eventos reales no aparecen JSON, `— → —` ni otros códigos |
+| M7 | corregido | Ya no sale «Tramo activado: — → 13» |
+| M12 | corregido | «Severidad: — → Alta» y «Lugar de carga». La primera captura sobre un GPS heredado sigue diciendo «Validación actualizada», sin los conceptos; no bloquea |
+| M11 | corregido | Su prueba falla con `fuePropia = false` y también sin marcar en `actualizar` |
+| R-id | corregido | Todas lo nombran en el título, salvo cuatro que lo llevan en el grupo (`R7 y R10: …`, `R8: …`) |
+| Trazabilidad | correcta | Existen las 67 pruebas citadas, con los títulos nuevos. Los seis hashes están en la rama y sus asuntos coinciden. No hay filas pendientes |
+| M8, M9 y M10 | aceptados para después | Anotados en `impl_pantalla-bitacora.md` |
+
+**Menor:** quitar las etiquetas «Viaje» y «Seguimiento» de `origen` no rompe ninguna prueba.
+
+## Checklist de la cuarta revisión
+
+C2 [x]. C3 [x]. C4 [ ] falta la prueba de B6. C5 [x]. C6 [x]. C7 [x]. C8 [x] auditoría limpia; sin entradas nuevas.
+C9 N/A. C10 [x]. C11 [ ] código interno en la interfaz (B6).
+
+## Ejecución sobre `6b3b396`
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh` completo en el worktree, PostgreSQL de 5434, `CARGO_BUILD_JOBS=4` | código **0**. Rust 591 pasan, 0 fallan, 6 ignoradas. Web 694 de 694 en 79 archivos |
+| `web/e2e/bitacora.spec.ts` con `E2E_PUERTO=4174`, en una copia | código **0**, 24 pasan |
+| Playwright completo, en la copia | código **0**, 264 pasan (4.6 min) |
+| Quitar cada arreglo, en la copia | Vitest 8 de 8 en rojo |
+
+Corrí Playwright completo porque `bitacora.ts` también lo usa el detalle del viaje (`BitacoraViaje.tsx:152`).
+
+Los eventos reales son las respuestas de la API que guardé en la tercera revisión. No los volví a generar, porque `api/` y `db/` no
+cambian desde `c40708b`. La bitácora del viaje la comprobé con su componente, no con la página completa.
+
+Borré la copia. No modifiqué código, specs ni pruebas. Registros en `/tmp/claude-1000/s/128621444770/scratchpad/rev24d/`.
+
+---
+
+# Tercera revisión
+
+Fecha: 2026-12-16 20:10 CDMX
 Versión revisada: `c40708b` (diff `3b35cf8..c40708b`)
 Veredicto: **CAMBIOS** (rechazado)
 
 El GPS ya se lee en palabras (B2) y M1 a M6 y N5 están corregidos. Queda **un** bloqueo nuevo, causado por la
 corrección de B2: la bitácora oculta texto escrito por personas cuando empieza con `[` o `{` (B5). Se arregla
 quitando un bloque de nueve líneas. `./init.sh` y Playwright pasan completos.
-
-# Tercera revisión
 
 ## Bloqueo
 
