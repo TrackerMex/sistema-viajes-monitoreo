@@ -119,3 +119,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 ~16:07 (interactiva: acelerar)
 - A petición del humano: máximo paralelismo. Despachado: oc2 unión de prueba 20 en integracion-20 (resolver ~25 conflictos contra main actual conservando portal/0017/0018 y todo el mapa; regenerar contrato; focalizadas); oc4 arranque de la 18 en feat/motor-reglas (migración 0019 + dominio/casos, encargos 1-2); sq2 plan web/SSE de la 18 en todo-union (solo documento). oc3 sigue con bloqueos 18; agy2 con el init repetido de la 20 (4.º intento, único init completo vivo: los demás solo focalizadas).
 - sq1 sigue bloqueado (herdr rechaza prompts): se deja fuera.
+
+## Corrida 2026-12-17 ~15:47
+- 20: el init de agy2 cayó en calidad.rs::ci_cargo_deny (espera la llamada registrada "cargo deny --manifest-path api/Cargo.toml"). Verificado por el leader en shell normal dentro de mapa-20: la prueba pasa (1 passed). Era el PATH del sandbox de agy, no el código. agy2 repite el init con entorno normal explícito (bash -lc, PATH completo, which cargo/pnpm primero).
+- oc2: unión de prueba 20 en integracion-20 en curso (merge a medio resolver en el árbol). oc4: implementación 18 en motor-18 (0019 ya creada, en curso). oc3 y sq2 terminaron su preparación de la 18 (bloqueos-resueltos.md y web-sse-plan.md en todo-union).
