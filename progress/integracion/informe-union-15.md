@@ -129,3 +129,79 @@ Ninguna prueba de la 15 en `api/tests/portal_cliente_*` ni su migración
   no como limpieza de merge.
 - Las capturas `progress/migracion-notificaciones/campana-*.png` quedaron
   regeneradas por la corrida e2e (figuran modificadas en el árbol).
+
+---
+
+## Comprobación final
+
+Sobre la unión ya confirmada (`eaa6fd2`) más los últimos arreglos de la 15
+(`3a89f0c`) y la versión final de la 24 y la 12 (`ea5444f`), que git unió sin
+conflictos. Sin commits; no se corrió `cargo test` completo ni Playwright
+(los hace el revisor, bases de 5433 ocupadas).
+
+1. **Contrato:** `CARGO_BUILD_JOBS=3 pnpm --dir web generar:api` no dejó
+   cambios en `openapi.json` ni `tipos.ts` (el contrato ya generado de la
+   unión sigue siendo el mismo con el código de la 24 y la 12 finales).
+2. **Bitácora con eventos del portal:** la 24 reescribió la lectura de
+   eventos en `web/src/lib/dominio/bitacora.ts` (GPS interpretado, valores
+   que vienen como texto JSON, líneas «— → —» omitidas). Se agregó la
+   prueba `unión 15: las formas reales de los eventos del portal se leen sin
+   llaves, corchetes, guiones bajos ni «— → —»` en
+   `web/src/lib/dominio/bitacora.test.ts`, con las 20 formas reales que
+   escriben `api/src/casos/viajes/programacion.rs` (`viaje_creado`,
+   `tramo_creado`, `despacho_creado`, `viaje_corregido` por fechas),
+   `corregir_programacion.rs` (`folio_corregido`, `tramo_corregido`,
+   `despacho_corregido`), `api/src/casos/catalogos/*` (`unidad_*`,
+   `operador_*`, `contacto_*` vía el acumulador de `catalogos/mod.rs`) y
+   las funciones `tracker_prog_registrar_ruta`/`_ocultar_ruta` de la 0015
+   (`ruta_agregada`, `ruta_cambiada`, `ruta_oculta` nueva y existente),
+   tal como quedaron tras la corrección de la ruta activa de la 15. La
+   prueba exige, por evento: etiqueta de acción sin guion bajo, al menos
+   una línea de cambios, y ninguna línea con `{`, `[`, `]`, códigos
+   `a_b` ni el texto `— → —`. Todo pasa con las etiquetas de acción de la
+   unión anterior; para los nombres de campo se agregaron las etiquetas
+   que faltaban (`Lugar de carga`, `Requiere regreso a origen`,
+   `Fecha programada`, `Económico`, `Placas`, `Equipos`, `Operador`,
+   `Activo`, `Nombre`, `Cargo`, `Área`, `Prioridad`, `Acciones`,
+   `Observaciones`, `Etiqueta`, `Ruta`, `Origen`, `Destino`,
+   `Instrucciones`, `Folio`) — sin ellas salían legibles por el respaldo
+   («Lugar carga») pero incompletos.
+3. **`entidad_nombre` (24) y los eventos de catálogo de la 15.** La API
+   solo lo rellena para `entidad = 'usuario'`
+   (`api/src/db/eventos.rs`, `LEFT JOIN usuarios`), y la pantalla lo muestra
+   junto a la acción cuando llega. Sin él, hoy se entiende qué registro es
+   solo cuando el propio evento trae el nombre en sus cambios:
+   - Se entiende: `viaje_*`/`tramo_*`/`despacho_*` (la fila trae folio
+     enlazado y «· Tramo N»), `unidad_creada` (trae `economico`),
+     `operador_creado`/`operador_cambiado` (traen `nombre`),
+     `contacto_creado` (trae `nombre`), `ruta_agregada`/`ruta_oculta`
+     (traen `etiqueta`) y `ruta_cambiada` (se identifica por
+     origen→destino).
+   - **No se entiende del todo** (queda descrito, sin cambiar la API, como
+     pide el encargo): `operador_baja` y `contacto_baja` (el evento solo
+     trae `activo: true → false`; la fila dice «Operador dado de baja»
+     sin decir cuál), `unidad_reactivada` (trae placas y operador, pero no
+     el económico), `unidad_cambiada` cuando no cambia el económico, y
+     `contacto_cambiado` cuando no cambia el nombre. En todos esos casos
+     la fila muestra la acción y el cambio, pero no de qué registro se
+     trata; haría falta que la API devolviera un nombre para estas
+     entidades (como ya hace con `usuario`) o que los eventos guardaran
+     el económico/nombre/etiqueta también en la baja, que es texto de la
+     15 y no se adelantó aquí.
+4. **Campana y navegación tras los cambios de la 12:** la prueba de unión
+   `api/tests/portal_union_notificaciones.rs::union_un_viaje_del_portal_aparece_una_sola_vez_en_la_campana`
+   sigue en verde (corrida sola, contra la base de pruebas de otro puerto,
+   sin tocar las de 5433), y las suites web de navegación/marco
+   (`navegacion.test.ts`, `pantallas-existentes.test.tsx`,
+   `misViajes.test.tsx`, `MarcoApp.test.tsx`) pasan: 66/66.
+5. **Comprobaciones corridas, con resultado real:**
+   - `cargo clippy --all-targets -- -D warnings`: limpio.
+   - `cargo fmt --check`: exit 0.
+   - `pnpm typecheck`: exit 0. `pnpm lint`: exit 0.
+   - `pnpm test`: **920/920 en 89 archivos** (incluye la prueba nueva de
+     formas del portal y la del ícono de éxito de la corrección anterior).
+   - `pnpm build`: ok; paquete principal `index-*.js` **489,33 kB** (< 500 000).
+   - `bash scripts/format --check`: exit 0 («OK formato al día»; el aviso de
+     SQL/Dockerfile sin formateador es el informativo habitual).
+   - No se corrió `cargo test` completo ni Playwright, por instrucción
+     expresa (bases ocupadas; los hará el revisor).

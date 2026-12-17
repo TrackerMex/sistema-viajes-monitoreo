@@ -375,6 +375,193 @@ describe("R8: formato legible de eventos de bitácora", () => {
     ).toEqual([]);
   });
 
+  it("unión 15: las formas reales de los eventos del portal se leen sin llaves, corchetes, guiones bajos ni «— → —»", () => {
+    // Formas tal como las guardan api/src/casos/viajes/programacion.rs,
+    // programar_viaje.rs, corregir_programacion.rs, casos/catalogos/* y
+    // las funciones tracker_prog_* de la 0015.
+    const eventos = [
+      {
+        accion: "viaje_creado",
+        antes: null,
+        despues: {
+          unidad_id: 201,
+          operador_id: 21,
+          fecha_inicio: "2026-12-16",
+          fecha_fin: "2026-12-17",
+        },
+      },
+      {
+        accion: "tramo_creado",
+        antes: null,
+        despues: {
+          ruta: "León - Querétaro",
+          origen: "Patio León",
+          lugar_carga: "Planta 2",
+          destino: "Patio Querétaro",
+          instrucciones: "Llamar al llegar.",
+          salida_patio: "2026-12-16T08:00:00-06:00",
+          cita_carga: "2026-12-16T09:00:00-06:00",
+          salida_carga: "2026-12-16T10:00:00-06:00",
+          descarga_programada: "2026-12-16T18:00:00-06:00",
+          requiere_regreso_origen: true,
+          regreso_origen_programado: "2026-12-16T20:00:00-06:00",
+        },
+      },
+      {
+        accion: "despacho_creado",
+        antes: null,
+        despues: { fecha_programada: "2026-12-16" },
+      },
+      {
+        accion: "folio_corregido",
+        antes: { folio: "F-1" },
+        despues: { folio: "F-1B" },
+      },
+      {
+        accion: "tramo_corregido",
+        antes: { destino: "Patio Querétaro", salida_patio: "2026-12-17T08:00:00-06:00" },
+        despues: { destino: "Patio Silao", salida_patio: "2026-12-17T22:00:00-06:00" },
+      },
+      {
+        accion: "despacho_corregido",
+        antes: {
+          folio: "F-1",
+          destino: "Patio Querétaro",
+          salida_patio_programada: "2026-12-17T08:00:00-06:00",
+        },
+        despues: {
+          folio: "F-1B",
+          destino: "Patio Silao",
+          salida_patio_programada: "2026-12-17T22:00:00-06:00",
+        },
+      },
+      {
+        accion: "viaje_corregido",
+        antes: { fecha_inicio: "2026-12-16", fecha_fin: "2026-12-17" },
+        despues: { fecha_inicio: "2026-12-16", fecha_fin: "2026-12-18" },
+      },
+      {
+        accion: "unidad_creada",
+        antes: null,
+        despues: {
+          economico: "LB-300",
+          placas: "GTO3000",
+          operador_id: 3,
+          operador: "Alberto Nava Ruiz",
+          equipos: "GPS-1",
+          campos_cambiados: ["telefonos"],
+        },
+      },
+      {
+        accion: "unidad_reactivada",
+        antes: {
+          activo: false,
+          placas: "GTO2099",
+          operador_id: 4,
+          operador: "Operador Dado de Baja",
+        },
+        despues: { activo: true, placas: "NUEVA-1", operador_id: null, operador: null },
+      },
+      {
+        accion: "unidad_cambiada",
+        antes: { economico: "LB-202", placas: "GTO2026" },
+        despues: { economico: "LB-212", placas: null, campos_cambiados: ["telefonos"] },
+      },
+      {
+        accion: "operador_creado",
+        antes: null,
+        despues: { nombre: "Rosa Íñiguez", campos_cambiados: ["telefonos"] },
+      },
+      {
+        accion: "operador_cambiado",
+        antes: { nombre: "Alberto Nava Ruiz" },
+        despues: { nombre: "Alberto Nava", campos_cambiados: ["telefonos"] },
+      },
+      {
+        accion: "operador_baja",
+        antes: { activo: true },
+        despues: { activo: false },
+      },
+      {
+        accion: "contacto_creado",
+        antes: null,
+        despues: {
+          nombre: "Julia Vera",
+          cargo: "Jefa de turno",
+          acciones: "Llamar\nAvisar",
+          campos_cambiados: ["telefonos", "correos"],
+        },
+      },
+      {
+        accion: "contacto_cambiado",
+        antes: { prioridad: null },
+        despues: { prioridad: "Alta", campos_cambiados: ["telefonos", "correos"] },
+      },
+      {
+        accion: "contacto_baja",
+        antes: { activo: true },
+        despues: { activo: false },
+      },
+      {
+        accion: "ruta_agregada",
+        antes: null,
+        despues: {
+          etiqueta: "Patio León → Patio Querétaro",
+          ruta: "León - Querétaro",
+          origen: "Patio León",
+          lugar_carga: "Planta 2",
+          destino: "Patio Querétaro",
+          instrucciones: "Llamar",
+        },
+      },
+      {
+        accion: "ruta_cambiada",
+        antes: {
+          ruta: null,
+          origen: "PATIO LEON",
+          lugar_carga: "PLANTA 2",
+          destino: "Patio Querétaro",
+          instrucciones: "Guardada",
+        },
+        despues: {
+          ruta: "R-1",
+          origen: "Patio León",
+          lugar_carga: "Planta 2",
+          destino: "Patio Querétaro",
+          instrucciones: "Nueva",
+        },
+      },
+      {
+        accion: "ruta_oculta",
+        antes: { etiqueta: "Patio León → Patio Querétaro", activo: true },
+        despues: { etiqueta: "Patio León → Patio Querétaro", activo: false },
+      },
+      {
+        accion: "ruta_oculta",
+        antes: null,
+        despues: { etiqueta: "Patio León → Patio Querétaro", activo: false },
+      },
+    ];
+    for (const evento of eventos) {
+      expect(etiquetaDeAccion(evento.accion), evento.accion).not.toContain("_");
+      const lineas = cambiosDeEvento(evento);
+      expect(lineas.length, evento.accion).toBeGreaterThan(0);
+      for (const linea of lineas) {
+        expect(linea, `${evento.accion}: ${linea}`).not.toMatch(/[{}[\]]/);
+        expect(linea, `${evento.accion}: ${linea}`).not.toMatch(/\b[a-z]+_[a-z]+\b/);
+        expect(linea, `${evento.accion}: ${linea}`).not.toContain("— → —");
+      }
+    }
+    // El lugar de carga tiene su etiqueta completa, no el texto por defecto.
+    expect(
+      cambiosDeEvento({
+        accion: "ruta_cambiada",
+        antes: { lugar_carga: "PLANTA 2" },
+        despues: { lugar_carga: "Planta 2" },
+      }),
+    ).toEqual(["Lugar de carga: PLANTA 2 → Planta 2"]);
+  });
+
   it("M4/R8: una lista de objetos tampoco muestra JSON crudo", () => {
     const lineas = cambiosDeEvento({
       accion: "evento_futuro",

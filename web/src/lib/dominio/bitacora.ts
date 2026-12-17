@@ -100,6 +100,27 @@ const ETIQUETAS_CAMPO: Record<string, string> = {
   direccion: "Dirección",
   telefonos: "Teléfonos",
   correos: "Correos",
+  // Portal del cliente: campos de lo programado y de sus catálogos.
+  ruta: "Ruta",
+  origen: "Origen",
+  lugar_carga: "Lugar de carga",
+  destino: "Destino",
+  instrucciones: "Instrucciones",
+  requiere_regreso_origen: "Requiere regreso a origen",
+  fecha_programada: "Fecha programada",
+  folio: "Folio",
+  economico: "Económico",
+  placas: "Placas",
+  equipos: "Equipos",
+  operador: "Operador",
+  activo: "Activo",
+  nombre: "Nombre",
+  cargo: "Cargo",
+  area: "Área",
+  prioridad: "Prioridad",
+  acciones: "Acciones",
+  observaciones: "Observaciones",
+  etiqueta: "Etiqueta",
 };
 
 /** Códigos de estado que guardan los eventos, con la etiqueta del dominio web. */
