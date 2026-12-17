@@ -3,7 +3,7 @@
 // nombre del usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble
 // factor) y «Cerrar sesión».
 import { useQuery } from "@tanstack/react-query";
-import { Suspense, lazy, useContext, type ReactNode } from "react";
+import { Suspense, lazy, useContext, useRef, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
 import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
@@ -18,6 +18,7 @@ const CampanaMensajes = lazy(async () =>
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
+import { SalidaDeSesion, type PreguntaAlSalir } from "./salida";
 import type { Grupo } from "./guardas";
 
 interface PropsDeMarco {
@@ -63,7 +64,13 @@ function MarcoDeSesion({
       return data?.activas ?? null;
     },
   });
+  const preguntaRef = useRef<PreguntaAlSalir | null>(null);
   if (revisando) return <CargandoSesion />;
+  const alCerrarSesion = () => {
+    const pregunta = preguntaRef.current;
+    if (!pregunta) return void auth.cerrarSesion();
+    void pregunta().then((salir) => (salir ? auth.cerrarSesion() : undefined));
+  };
   const aviso = fase.escrituraNativa ? undefined : (
     <EstadoDatos
       estado={fase.estado}
@@ -85,7 +92,7 @@ function MarcoDeSesion({
           : destinosDeCliente(esEditor)
       }
       alAbrirMiCuenta={() => auth.abrirMiCuenta()}
-      alCerrarSesion={() => void auth.cerrarSesion()}
+      alCerrarSesion={alCerrarSesion}
       aviso={aviso}
       campana={
         grupo === "monitoreo" ? (
@@ -97,7 +104,7 @@ function MarcoDeSesion({
         )
       }
     >
-      {children}
+      <SalidaDeSesion value={preguntaRef}>{children}</SalidaDeSesion>
     </MarcoApp>
   );
 }

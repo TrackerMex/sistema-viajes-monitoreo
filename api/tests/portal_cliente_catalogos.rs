@@ -964,6 +964,7 @@ async fn r10_r32_el_bloqueo_compara_el_nombre_sin_espacios(pool: PgPool) {
                 clave: clave_nueva(),
                 version: String::new(),
                 cuerpo: json!({"nombre": nombre}),
+                cliente: std::sync::Arc::default(),
             },
             catalogos::operadores::AltaDeOperador {
                 cliente_id: BAJIO,

@@ -302,7 +302,7 @@ pub async fn programar(
     let datos = viaje_nuevo(&envio.cuerpo)?;
     let envio = envio.into();
     let escritura = programar_viaje(&estado.pool, &usuario, &*estado.reloj, &envio, &datos);
-    let detalle = del_editor(&estado.pool, &usuario, escritura).await?;
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     let detalle = DetalleDeViaje::para(detalle, usuario.rol, Paginacion::default());
     let ruta = format!("/api/v2/viajes/{}", detalle.viaje.viaje.id);
     Ok((
@@ -344,7 +344,7 @@ pub async fn agregar(
     let tramo = tramo_nuevo(&Objeto::raiz(&envio.cuerpo, CAMPOS_DEL_TRAMO)?)?;
     let envio = envio.into();
     let escritura = agregar_tramo(&estado.pool, &usuario, &*estado.reloj, id, &envio, &tramo);
-    let detalle = del_editor(&estado.pool, &usuario, escritura).await?;
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     let detalle = DetalleDeViaje::para(detalle, usuario.rol, Paginacion::default());
     Ok((StatusCode::CREATED, Json(detalle)))
 }
@@ -396,7 +396,7 @@ pub async fn corregir(
         &envio,
         &correccion,
     );
-    let detalle = del_editor(&estado.pool, &usuario, escritura).await?;
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     Ok(Json(DetalleDeViaje::para(
         detalle,
         usuario.rol,

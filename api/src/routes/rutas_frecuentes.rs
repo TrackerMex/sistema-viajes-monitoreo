@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::casos::catalogos::{del_editor, rutas};
+use crate::casos::catalogos::{self, del_editor, rutas};
 use crate::clerk::verificador::SesionClerk;
 use crate::db::rutas::FilaRuta;
 use crate::domain::viajes::RUTA_FRECUENTE_MIN_USOS;
@@ -177,10 +177,12 @@ pub async fn ocultar(
         lugar_carga: cuerpo.texto("lugar_carga", HASTA_255)?.flatten(),
         destino: cuerpo.texto("destino", HASTA_255)?.flatten(),
     };
+    let envio = catalogos::Envio::from(envio);
     del_editor(
         &estado.pool,
         &usuario,
-        rutas::ocultar(&estado.pool, &usuario, envio.into(), ruta),
+        &envio,
+        rutas::ocultar(&estado.pool, &usuario, envio.clone(), ruta),
     )
     .await?;
     Ok(StatusCode::NO_CONTENT)

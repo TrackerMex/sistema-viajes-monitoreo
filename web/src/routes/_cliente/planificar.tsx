@@ -6,7 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useFase } from "../../lib/api/fase";
-import type { ClienteApi } from "../../lib/auth/api";
+import { ErrorDeApi, type ClienteApi } from "../../lib/auth/api";
 import { hoyEnCdmx } from "../../lib/dominio/fechas";
 import { Aviso } from "../../lib/ui/Aviso";
 import { Boton } from "../../lib/ui/Boton";
@@ -33,6 +33,12 @@ function Planificar() {
     sesion,
   } = Route.useRouteContext();
   const busqueda = Route.useSearch();
+  const clave = claveDelFormulario(busqueda);
+  const esEditor = sesion.rol === "cliente_editor";
+  // El formulario que se abrió con permiso. Si el permiso se pierde, no se quita
+  // hasta que él mismo lo pida: antes pregunta por lo capturado (R50, R60).
+  const [abierto, setAbierto] = useState<string | null>(null);
+  if (esEditor && abierto !== clave) setAbierto(clave);
   const miga =
     sesion.clientes.length === 1 && sesion.clientes[0]
       ? sesion.clientes[0].nombre
@@ -49,7 +55,7 @@ function Planificar() {
           </EnlaceBoton>
         }
       />
-      {sesion.rol !== "cliente_editor" ? (
+      {!esEditor && abierto !== clave ? (
         <Aviso
           tono="info"
           titulo="Sin permiso"
@@ -65,10 +71,12 @@ function Planificar() {
       ) : (
         // Otro modo u otro viaje es otro formulario: empieza limpio (R51, R60).
         <Editor
-          key={claveDelFormulario(busqueda)}
+          key={clave}
           api={api}
           clientes={sesion.clientes}
           pedido={formularioPedido(busqueda)}
+          permisoPerdido={!esEditor}
+          alQuitar={() => setAbierto(null)}
         />
       )}
     </div>
@@ -79,10 +87,14 @@ function Editor({
   api,
   clientes,
   pedido: { modo, viajeId },
+  permisoPerdido,
+  alQuitar,
 }: {
   api: ClienteApi;
   clientes: Array<{ id: number; nombre: string }>;
   pedido: FormularioPedido;
+  permisoPerdido: boolean;
+  alQuitar: () => void;
 }) {
   const navegar = Route.useNavigate();
   const queryClient = useQueryClient();
@@ -105,22 +117,28 @@ function Editor({
   // Con el viaje ya cargado el formulario no se desmonta: si una recarga falla,
   // lo dice el propio formulario y lo capturado sigue ahí (R58).
   if (viajeId !== undefined && viajeConsulta.data === undefined) {
-    if (!viajeConsulta.isError) return <Esqueleto etiqueta="Cargando viaje" className="min-h-96" />;
+    const { error } = viajeConsulta;
+    if (!error) return <Esqueleto etiqueta="Cargando viaje" className="min-h-96" />;
+    const yaNoExiste = error instanceof ErrorDeApi && error.estado === 404;
     return (
       <Aviso
         tono="error"
         acciones={
           <>
-            <Boton variante="borde" onClick={() => void viajeConsulta.refetch()}>
-              Reintentar
-            </Boton>
+            {yaNoExiste ? null : (
+              <Boton variante="borde" onClick={() => void viajeConsulta.refetch()}>
+                Reintentar
+              </Boton>
+            )}
             <EnlaceBoton variante="borde" to="/mis-viajes">
               Ir a Mis viajes
             </EnlaceBoton>
           </>
         }
       >
-        No se pudo cargar el viaje. Revisa tu conexión o vuelve a intentarlo.
+        {yaNoExiste
+          ? error.message
+          : "No se pudo cargar el viaje. Revisa tu conexión o vuelve a intentarlo."}
       </Aviso>
     );
   }
@@ -133,6 +151,8 @@ function Editor({
       modo={modo}
       escrituraHabilitada={fase.escrituraNativa}
       viajePrecargado={viajeConsulta.data ?? null}
+      permisoPerdido={permisoPerdido}
+      alQuitar={alQuitar}
       alTerminar={alTerminar}
       alRecargarViaje={async () => {
         const { error } = await viajeConsulta.refetch();

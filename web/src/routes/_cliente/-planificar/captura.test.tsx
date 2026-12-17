@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { falso } from "../../../lib/auth/prueba/clerk-falso";
 import { YO, montar, usarEntornoDePrueba, yo } from "../../../lib/auth/prueba/entorno";
 import type { TramoDetalle, ViajeDetalle } from "./envio";
 
@@ -518,6 +519,138 @@ describe("Lo capturado no se pierde", () => {
     });
   });
 
+  /** El viaje con los mismos datos del tramo 2 que cambia la persona, cambiados por otro. */
+  const CAMBIADO_POR_OTRO = viaje({
+    version: "v8",
+    folio: "TN-48340-B",
+    tramos: [
+      tramo({ id: 1001, tramo_numero: 1 }),
+      {
+        ...TRAMO_2,
+        destino: "San Juan del Río",
+        descarga_programada: `${HOY}T19:00:00-06:00`,
+        instrucciones: "Llamar antes",
+      },
+    ],
+  });
+  const EN_LOS_DOS_LADOS = /Alguien cambió los mismos datos que tú/;
+  const VALORES_NUEVOS = "Tramo 2: destino «San Juan del Río», descarga 16 dic. 19:00";
+
+  it("R9/R58: si la recarga trae otro valor en lo que cambió la persona, lo nombra con el valor nuevo", async () => {
+    let guardado = viaje();
+    const { envios } = servir(({ metodo, ruta, cabeceras }) => {
+      if (ruta !== "/api/v2/viajes/201") return undefined;
+      if (metodo === "GET") return bien({ viaje: guardado });
+      if (cabeceras.get("If-Match") === '"v8"')
+        return bien({ viaje: { id: 201, folio: "TN-48340" } });
+      guardado = CAMBIADO_POR_OTRO;
+      return falla(409, "conflicto", CONFLICTO);
+    });
+    await abrirViaje("corregir");
+    escribir(/Destino/, "Toluca", 1);
+    escribir(HORAS.descarga, "18:30", 1);
+    pulsar("Guardar correcciones");
+    await screen.findByText(CONFLICTO);
+    pulsar("Volver a cargar");
+
+    const aviso = await screen.findByText(EN_LOS_DOS_LADOS);
+    // Solo lo que cambió en los dos lados: el folio y las instrucciones no los tocó.
+    expect(screen.getByText(VALORES_NUEVOS)).toBeTruthy();
+    expect(valores(/Folio/)).toEqual(["TN-48340-B"]);
+    expect(valores(/Destino/)[1]).toBe("Toluca");
+    expect(valores(HORAS.descarga)[1]).toBe("18:30");
+    await waitFor(() => expect(document.activeElement?.contains(aviso)).toBe(true));
+
+    pulsar("Guardar correcciones");
+    await waitFor(() => expect(envios()).toHaveLength(2));
+    expect(envios()[1]!.cuerpo).toEqual({
+      tramos: [{ id: 1002, destino: "Toluca", descarga_programada: `${HOY}T18:30:00-06:00` }],
+    });
+  });
+
+  it("R9/R58: si el viaje se refresca por detrás también lo dice, y no guarda encima hasta que se vea", async () => {
+    let guardado = viaje();
+    const { envios } = servir(({ metodo, ruta }) =>
+      ruta !== "/api/v2/viajes/201"
+        ? undefined
+        : metodo === "GET"
+          ? bien({ viaje: guardado })
+          : bien({ viaje: { id: 201, folio: "TN-48340" } }),
+    );
+    const { queryClient } = await abrirViaje("corregir");
+    escribir(/Folio/, "TN-9");
+    escribir(/Destino/, "Toluca", 1);
+    const destino = campos(/Destino/)[1]!;
+    destino.focus();
+    guardado = CAMBIADO_POR_OTRO;
+    await refrescarPorDetras(queryClient);
+
+    const aviso = await screen.findByText(EN_LOS_DOS_LADOS);
+    expect(screen.getByText("Folio «TN-48340-B»")).toBeTruthy();
+    expect(screen.getByText("Tramo 2: destino «San Juan del Río»")).toBeTruthy();
+    expect(aviso.closest('[role="alert"]')).not.toBeNull();
+    // No le quita el foco a quien está escribiendo.
+    expect(document.activeElement).toBe(destino);
+    expect(valores(/Folio/)).toEqual(["TN-9"]);
+
+    // Escribir lo que ya dice el viaje resuelve ese dato.
+    escribir(/Folio/, "TN-48340-B");
+    expect(screen.queryByText("Folio «TN-48340-B»")).toBeNull();
+
+    // El botón está al final: la primera vez lleva al aviso en lugar de enviar.
+    pulsar("Guardar correcciones");
+    await waitFor(() => expect(document.activeElement?.contains(aviso)).toBe(true));
+    expect(envios()).toHaveLength(0);
+    pulsar("Guardar correcciones");
+    await waitFor(() => expect(envios()).toHaveLength(1));
+    expect(envios()[0]!.cabeceras.get("If-Match")).toBe('"v8"');
+    expect(envios()[0]!.cuerpo).toEqual({ tramos: [{ id: 1002, destino: "Toluca" }] });
+  });
+
+  it("R62: guardar sin haber cambiado nada lo explica y no manda la corrección", async () => {
+    const { envios } = servir(({ metodo, ruta }) =>
+      ruta === "/api/v2/viajes/201" && metodo === "GET" ? bien({ viaje: viaje() }) : undefined,
+    );
+    await abrirViaje("corregir");
+    pulsar("Guardar correcciones");
+    const aviso = await screen.findByText(/No hay cambios que guardar/);
+    await waitFor(() => expect(document.activeElement?.contains(aviso)).toBe(true));
+    expect(envios()).toHaveLength(0);
+
+    // Al cambiar algo el aviso ya no dice la verdad: se quita.
+    escribir(/Destino/, "Toluca", 1);
+    await waitFor(() => expect(screen.queryByText(/No hay cambios que guardar/)).toBeNull());
+    // Un espacio de más tampoco es un cambio.
+    escribir(/Destino/, "Querétaro ", 1);
+    pulsar("Guardar correcciones");
+    await screen.findByText(/No hay cambios que guardar/);
+    expect(envios()).toHaveLength(0);
+  });
+
+  it("R58: si al recargar el viaje ya no existe, lo dice sin ofrecer reintentar y conserva la captura", async () => {
+    let existe = true;
+    servir(({ metodo, ruta }) => {
+      if (ruta !== "/api/v2/viajes/201") return undefined;
+      if (metodo === "GET" && existe) return bien({ viaje: viaje() });
+      existe = false;
+      return falla(404, "no_encontrado", "No encontramos ese viaje.");
+    });
+    await abrirViaje("corregir");
+    escribir(/Destino/, "Toluca", 1);
+    pulsar("Guardar correcciones");
+    await screen.findByText("No encontramos ese viaje.");
+    pulsar("Volver a cargar");
+
+    const aviso = await screen.findByText(
+      "No encontramos ese viaje. Lo que capturaste ya no se puede guardar; sigue aquí por si quieres copiarlo.",
+    );
+    expect(screen.queryByRole("button", { name: /Volver a cargar|Reintentar/ })).toBeNull();
+    expect(screen.queryByText(/vuelve a intentarlo/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Ir a Mis viajes" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.contains(aviso)).toBe(true));
+    expect(valores(/Destino/)[1]).toBe("Toluca");
+  });
+
   it("R62: si el día cambió, al volver a cargar el tramo queda sin editar con su causa", async () => {
     servir(({ metodo, ruta }) => {
       if (ruta !== "/api/v2/viajes/201") return undefined;
@@ -648,6 +781,44 @@ describe("Cambiar de modo o de viaje", () => {
     });
     expect(screen.queryByText("¿Salir sin enviar el viaje?")).toBeNull();
     expect(valores(/Folio/)).toEqual(["TN-3"]);
+  });
+});
+
+describe("Cerrar sesión con cambios sin enviar", () => {
+  const cerrarSesion = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Menú de la cuenta" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cerrar sesión" }));
+  };
+
+  it("R60: pregunta antes de cerrarla; «Seguir capturando» conserva la sesión y la captura", async () => {
+    servir();
+    const { router } = await abrirCrear();
+    escribir(/Folio/, "TN-3");
+    await cerrarSesion();
+    expect(await screen.findByText("¿Salir sin enviar el viaje?")).toBeTruthy();
+    expect(falso.signOut).not.toHaveBeenCalled();
+    pulsar("Seguir capturando");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(falso.signOut).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/planificar");
+    expect(valores(/Folio/)).toEqual(["TN-3"]);
+
+    await cerrarSesion();
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin enviar" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect(falso.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("R60: sin cambios, o ya en otra pantalla, la cierra sin preguntar", async () => {
+    servir();
+    const { router } = await abrirCrear();
+    escribir(/Folio/, "TN-3");
+    fireEvent.click(screen.getByRole("link", { name: "Volver a Mis viajes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin enviar" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/mis-viajes"));
+    await cerrarSesion();
+    await waitFor(() => expect(falso.signOut).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("¿Salir sin enviar el viaje?")).toBeNull();
   });
 });
 
@@ -897,6 +1068,73 @@ describe("Revisión cruzada: errores que ya no valen y permiso perdido", () => {
     await waitFor(() =>
       expect(screen.queryByRole("link", { name: "Planificar viaje" })).toBeNull(),
     );
+  });
+
+  it("R50/R60: sin el permiso, elegir «Planificar viaje» pregunta antes de quitar lo capturado", async () => {
+    let rol: "cliente_editor" | "cliente_lector" = "cliente_editor";
+    const { peticiones } = servir(({ metodo, ruta }) => {
+      if (ruta === YO) return yo(rol) as Respuesta;
+      if (metodo !== "POST") return undefined;
+      rol = "cliente_lector";
+      return falla(403, "sin_permiso", "Tu usuario no tiene permiso para hacer esto.");
+    });
+    const alRiel = () =>
+      fireEvent.click(
+        within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", {
+          name: "Planificar viaje",
+        }),
+      );
+    await abrirCrear();
+    llenarSinFechas();
+    pulsar("Enviar a monitoreo");
+    await screen.findByText(/Lo que capturaste sigue aquí/);
+
+    alRiel();
+    await screen.findByText("¿Salir sin enviar el viaje?");
+    pulsar("Seguir capturando");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(valores(/Folio/)).toEqual(["TN-1"]);
+    expect(valores(HORAS.salida)).toEqual(["08:40"]);
+
+    // Si le devuelven el permiso, envía sin volver a capturar; si no, al volver a
+    // fallar sigue sin perder nada.
+    pulsar("Enviar a monitoreo");
+    await waitFor(() => expect(peticiones.filter((p) => p.metodo === "POST")).toHaveLength(2));
+    expect(valores(/Folio/)).toEqual(["TN-1"]);
+  });
+
+  it("R50/R60: sin el permiso, «Salir sin enviar» deja el estado «Sin permiso»", async () => {
+    let rol: "cliente_editor" | "cliente_lector" = "cliente_editor";
+    servir(({ ruta }) => (ruta === YO ? (yo(rol) as Respuesta) : undefined));
+    const { router, queryClient } = await abrirCrear();
+    const volverAConsultar = async () => {
+      rol = "cliente_lector";
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: ["sesion"] });
+        await router.invalidate();
+      });
+    };
+    escribir(/Folio/, "TN-3");
+    await volverAConsultar();
+    // Nadie había enviado nada: el aviso dice por qué se pregunta.
+    expect(await screen.findByText(/Lo que capturaste sigue aquí/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin enviar" }));
+    expect(await screen.findByText("Sin permiso")).toBeTruthy();
+    expect(screen.queryByLabelText(/Folio/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("R50: si pierde el permiso sin haber capturado nada, ve «Sin permiso» sin que se le pregunte", async () => {
+    let rol: "cliente_editor" | "cliente_lector" = "cliente_editor";
+    servir(({ ruta }) => (ruta === YO ? (yo(rol) as Respuesta) : undefined));
+    const { router, queryClient } = await abrirCrear();
+    rol = "cliente_lector";
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["sesion"] });
+      await router.invalidate();
+    });
+    expect(await screen.findByText("Sin permiso")).toBeTruthy();
+    expect(screen.queryByText("¿Salir sin enviar el viaje?")).toBeNull();
   });
 
   it("R58: un 403 con el rol de editor vigente, o sin poder consultar la sesión, muestra el mensaje de la API", async () => {

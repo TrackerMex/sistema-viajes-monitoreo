@@ -155,10 +155,12 @@ export function cuerpoCorregir(
   const cuerpo: components["schemas"]["CorreccionDeViaje"] = {};
   if (datos.folio.trim() !== original.folio.trim()) cuerpo.folio = datos.folio.trim();
 
-  const porNumero = new Map((original.tramos ?? []).map((t) => [t.tramo_numero, t]));
+  // En el orden del formulario (`datosDesdeViaje`): a un viaje le pueden faltar
+  // números de tramo, así que el lugar no dice el número.
+  const guardados = [...(original.tramos ?? [])].sort((a, b) => a.tramo_numero - b.tramo_numero);
   const cambios: components["schemas"]["TramoCorregido"][] = [];
   datos.tramos.forEach((tramo, indice) => {
-    const guardado = porNumero.get(indice + 1);
+    const guardado = guardados[indice];
     if (!guardado) return;
     const payload = {
       ruta: tramo.ruta.trim(),

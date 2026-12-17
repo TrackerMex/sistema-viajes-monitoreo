@@ -15,7 +15,7 @@ use serde::{
     de::{self, MapAccess, SeqAccess, Visitor},
 };
 use serde_json::Value;
-use std::fmt;
+use std::{fmt, sync::Arc};
 
 pub struct Envio {
     pub clave: String,
@@ -81,6 +81,7 @@ impl From<Envio> for catalogos::Envio {
             clave: envio.clave,
             version: envio.version,
             cuerpo: envio.cuerpo,
+            cliente: Arc::default(),
         }
     }
 }
@@ -91,6 +92,7 @@ impl From<EnvioDeAlta> for catalogos::Envio {
             clave: envio.clave,
             version: String::new(),
             cuerpo: envio.cuerpo,
+            cliente: Arc::default(),
         }
     }
 }
@@ -101,6 +103,7 @@ impl From<EnvioDeBaja> for catalogos::Envio {
             clave: envio.clave,
             version: envio.version,
             cuerpo: Value::Null,
+            cliente: Arc::default(),
         }
     }
 }

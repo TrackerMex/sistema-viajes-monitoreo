@@ -662,6 +662,75 @@ async fn r1_r3_r6_quien_pierde_el_acceso_a_media_peticion_recibe_el_error_de_su_
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_r9_con_dos_clientes_solo_cuenta_perder_el_de_la_peticion(pool: PgPool) {
+    let (api, versiones) = con_sus_versiones(&pool).await;
+    ejecutar(
+        &pool,
+        "INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (5, 1)",
+    )
+    .await;
+    // Todo lo del editor es del cliente 2. Un envío con la versión de otro
+    // momento, o un alta con una clave ya usada, es un 409 verdadero.
+    let usada = clave_nueva();
+    let unidad = json!({ "cliente_id": 2, "economico": "B-300" });
+    esperar(&api, Envio::alta("unidades", unidad).con_clave(&usada), 201).await;
+    let viejas = versiones.clone().map(|_| "de-otro-momento".to_owned());
+    let antes = foto(&pool).await;
+    let pierde = async |envio: Envio<'_>, cliente: i64, espera: String| {
+        let respuesta = mientras_espera(
+            &pool,
+            &espera,
+            mandar(&api, envio),
+            async |conexion: &mut sqlx::PgConnection| {
+                sqlx::query(
+                    "DELETE FROM usuario_clientes WHERE usuario_id = 5 AND cliente_id = $1",
+                )
+                .bind(cliente)
+                .execute(conexion)
+                .await
+                .unwrap();
+            },
+        )
+        .await;
+        sqlx::query("INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (5, $1)")
+            .bind(cliente)
+            .execute(&pool)
+            .await
+            .unwrap();
+        (respuesta.estado.as_u16(), respuesta.error())
+    };
+    for envio in escrituras(&viejas) {
+        let caso = format!("{} {}", envio.metodo, envio.ruta);
+        let envio = match envio.version {
+            Some(_) => envio,
+            None => envio.con_clave(&usada),
+        };
+        let espera = format!("envio:{EDITOR_BAJIO}:{}", envio.clave);
+        let (estado, (codigo, mensaje)) = pierde(envio, 1, espera).await;
+        assert_eq!(
+            (estado, codigo.as_str()),
+            (409, "conflicto"),
+            "{caso}: {mensaje}"
+        );
+        assert_eq!(foto(&pool).await, antes, "{caso}");
+    }
+    // Conservar otro cliente no le deja escribir en el que perdió, ni con lo
+    // suyo ya escrito, al guardar su evento.
+    for envio in escrituras(&versiones) {
+        let caso = format!("{} {}", envio.metodo, envio.ruta);
+        let (estado, (codigo, mensaje)) =
+            pierde(envio, 2, "tabla:bitacora_eventos".to_owned()).await;
+        assert_eq!(
+            (estado, codigo.as_str()),
+            (404, "no_encontrado"),
+            "{caso}: {mensaje}"
+        );
+        assert_eq!(mensaje, "No encontramos ese cliente.", "{caso}");
+        assert_eq!(foto(&pool).await, antes, "{caso}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r6_un_permiso_que_falta_en_la_base_sigue_siendo_un_500(pool: PgPool) {
     let (api, versiones) = con_sus_versiones(&pool).await;
     // El editor conserva su acceso: si PostgreSQL le niega algo, el error es
