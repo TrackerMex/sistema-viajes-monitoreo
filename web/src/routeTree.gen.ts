@@ -16,6 +16,7 @@ import { Route as DobleFactorRouteImport } from './routes/doble-factor'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
 import { Route as ClienteContactosRouteImport } from './routes/_cliente/contactos'
+import { Route as ClienteMisInformesRouteImport } from './routes/_cliente/mis-informes'
 import { Route as ClienteMisSolicitudesRouteImport } from './routes/_cliente/mis-solicitudes'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
 import { Route as ClientePlanificarRouteImport } from './routes/_cliente/planificar'
@@ -23,8 +24,11 @@ import { Route as ClienteUnidadesRouteImport } from './routes/_cliente/unidades'
 import { Route as MonitoreoAdminRouteImport } from './routes/_monitoreo/admin'
 import { Route as MonitoreoBitacoraRouteImport } from './routes/_monitoreo/bitacora'
 import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despacho'
+import { Route as MonitoreoImportarRouteImport } from './routes/_monitoreo/importar'
 import { Route as MonitoreoIncidenciasRouteImport } from './routes/_monitoreo/incidencias'
+import { Route as MonitoreoInformesRouteImport } from './routes/_monitoreo/informes'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
+import { Route as MonitoreoKpisRouteImport } from './routes/_monitoreo/kpis'
 import { Route as MonitoreoPapeleraRouteImport } from './routes/_monitoreo/papelera'
 import { Route as MonitoreoSolicitudesEdicionRouteImport } from './routes/_monitoreo/solicitudes-edicion'
 import { Route as STokenRouteImport } from './routes/s.$token'
@@ -67,6 +71,11 @@ const ClienteContactosRoute = ClienteContactosRouteImport.update({
   path: '/contactos',
   getParentRoute: () => ClienteRoute,
 } as any)
+const ClienteMisInformesRoute = ClienteMisInformesRouteImport.update({
+  id: '/mis-informes',
+  path: '/mis-informes',
+  getParentRoute: () => ClienteRoute,
+} as any)
 const ClienteMisSolicitudesRoute = ClienteMisSolicitudesRouteImport.update({
   id: '/mis-solicitudes',
   path: '/mis-solicitudes',
@@ -102,14 +111,29 @@ const MonitoreoDespachoRoute = MonitoreoDespachoRouteImport.update({
   path: '/despacho',
   getParentRoute: () => MonitoreoRoute,
 } as any)
+const MonitoreoImportarRoute = MonitoreoImportarRouteImport.update({
+  id: '/importar',
+  path: '/importar',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoIncidenciasRoute = MonitoreoIncidenciasRouteImport.update({
   id: '/incidencias',
   path: '/incidencias',
   getParentRoute: () => MonitoreoRoute,
 } as any)
+const MonitoreoInformesRoute = MonitoreoInformesRouteImport.update({
+  id: '/informes',
+  path: '/informes',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoInicioRoute = MonitoreoInicioRouteImport.update({
   id: '/inicio',
   path: '/inicio',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
+const MonitoreoKpisRoute = MonitoreoKpisRouteImport.update({
+  id: '/kpis',
+  path: '/kpis',
   getParentRoute: () => MonitoreoRoute,
 } as any)
 const MonitoreoPapeleraRoute = MonitoreoPapeleraRouteImport.update({
@@ -160,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/contactos': typeof ClienteContactosRoute
+  '/mis-informes': typeof ClienteMisInformesRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/planificar': typeof ClientePlanificarRoute
@@ -167,8 +192,11 @@ export interface FileRoutesByFullPath {
   '/admin': typeof MonitoreoAdminRouteWithChildren
   '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
+  '/importar': typeof MonitoreoImportarRoute
   '/incidencias': typeof MonitoreoIncidenciasRoute
+  '/informes': typeof MonitoreoInformesRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/kpis': typeof MonitoreoKpisRoute
   '/papelera': typeof MonitoreoPapeleraRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
@@ -184,14 +212,18 @@ export interface FileRoutesByTo {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/contactos': typeof ClienteContactosRoute
+  '/mis-informes': typeof ClienteMisInformesRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
   '/planificar': typeof ClientePlanificarRoute
   '/unidades': typeof ClienteUnidadesRoute
   '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
+  '/importar': typeof MonitoreoImportarRoute
   '/incidencias': typeof MonitoreoIncidenciasRoute
+  '/informes': typeof MonitoreoInformesRoute
   '/inicio': typeof MonitoreoInicioRoute
+  '/kpis': typeof MonitoreoKpisRoute
   '/papelera': typeof MonitoreoPapeleraRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
@@ -210,6 +242,7 @@ export interface FileRoutesById {
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
   '/_cliente/contactos': typeof ClienteContactosRoute
+  '/_cliente/mis-informes': typeof ClienteMisInformesRoute
   '/_cliente/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
   '/_cliente/planificar': typeof ClientePlanificarRoute
@@ -217,8 +250,11 @@ export interface FileRoutesById {
   '/_monitoreo/admin': typeof MonitoreoAdminRouteWithChildren
   '/_monitoreo/bitacora': typeof MonitoreoBitacoraRoute
   '/_monitoreo/despacho': typeof MonitoreoDespachoRoute
+  '/_monitoreo/importar': typeof MonitoreoImportarRoute
   '/_monitoreo/incidencias': typeof MonitoreoIncidenciasRoute
+  '/_monitoreo/informes': typeof MonitoreoInformesRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
+  '/_monitoreo/kpis': typeof MonitoreoKpisRoute
   '/_monitoreo/papelera': typeof MonitoreoPapeleraRoute
   '/_monitoreo/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
@@ -236,6 +272,7 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/contactos'
+    | '/mis-informes'
     | '/mis-solicitudes'
     | '/mis-viajes'
     | '/planificar'
@@ -243,8 +280,11 @@ export interface FileRouteTypes {
     | '/admin'
     | '/bitacora'
     | '/despacho'
+    | '/importar'
     | '/incidencias'
+    | '/informes'
     | '/inicio'
+    | '/kpis'
     | '/papelera'
     | '/solicitudes-edicion'
     | '/s/$token'
@@ -260,14 +300,18 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/contactos'
+    | '/mis-informes'
     | '/mis-solicitudes'
     | '/mis-viajes'
     | '/planificar'
     | '/unidades'
     | '/bitacora'
     | '/despacho'
+    | '/importar'
     | '/incidencias'
+    | '/informes'
     | '/inicio'
+    | '/kpis'
     | '/papelera'
     | '/solicitudes-edicion'
     | '/s/$token'
@@ -285,6 +329,7 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/sin-acceso'
     | '/_cliente/contactos'
+    | '/_cliente/mis-informes'
     | '/_cliente/mis-solicitudes'
     | '/_cliente/mis-viajes'
     | '/_cliente/planificar'
@@ -292,8 +337,11 @@ export interface FileRouteTypes {
     | '/_monitoreo/admin'
     | '/_monitoreo/bitacora'
     | '/_monitoreo/despacho'
+    | '/_monitoreo/importar'
     | '/_monitoreo/incidencias'
+    | '/_monitoreo/informes'
     | '/_monitoreo/inicio'
+    | '/_monitoreo/kpis'
     | '/_monitoreo/papelera'
     | '/_monitoreo/solicitudes-edicion'
     | '/s/$token'
@@ -365,6 +413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClienteContactosRouteImport
       parentRoute: typeof ClienteRoute
     }
+    '/_cliente/mis-informes': {
+      id: '/_cliente/mis-informes'
+      path: '/mis-informes'
+      fullPath: '/mis-informes'
+      preLoaderRoute: typeof ClienteMisInformesRouteImport
+      parentRoute: typeof ClienteRoute
+    }
     '/_cliente/mis-solicitudes': {
       id: '/_cliente/mis-solicitudes'
       path: '/mis-solicitudes'
@@ -414,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoDespachoRouteImport
       parentRoute: typeof MonitoreoRoute
     }
+    '/_monitoreo/importar': {
+      id: '/_monitoreo/importar'
+      path: '/importar'
+      fullPath: '/importar'
+      preLoaderRoute: typeof MonitoreoImportarRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/incidencias': {
       id: '/_monitoreo/incidencias'
       path: '/incidencias'
@@ -421,11 +483,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoIncidenciasRouteImport
       parentRoute: typeof MonitoreoRoute
     }
+    '/_monitoreo/informes': {
+      id: '/_monitoreo/informes'
+      path: '/informes'
+      fullPath: '/informes'
+      preLoaderRoute: typeof MonitoreoInformesRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/inicio': {
       id: '/_monitoreo/inicio'
       path: '/inicio'
       fullPath: '/inicio'
       preLoaderRoute: typeof MonitoreoInicioRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
+    '/_monitoreo/kpis': {
+      id: '/_monitoreo/kpis'
+      path: '/kpis'
+      fullPath: '/kpis'
+      preLoaderRoute: typeof MonitoreoKpisRouteImport
       parentRoute: typeof MonitoreoRoute
     }
     '/_monitoreo/papelera': {
@@ -489,6 +565,7 @@ declare module '@tanstack/react-router' {
 
 interface ClienteRouteChildren {
   ClienteContactosRoute: typeof ClienteContactosRoute
+  ClienteMisInformesRoute: typeof ClienteMisInformesRoute
   ClienteMisSolicitudesRoute: typeof ClienteMisSolicitudesRoute
   ClienteMisViajesRoute: typeof ClienteMisViajesRoute
   ClientePlanificarRoute: typeof ClientePlanificarRoute
@@ -497,6 +574,7 @@ interface ClienteRouteChildren {
 
 const ClienteRouteChildren: ClienteRouteChildren = {
   ClienteContactosRoute: ClienteContactosRoute,
+  ClienteMisInformesRoute: ClienteMisInformesRoute,
   ClienteMisSolicitudesRoute: ClienteMisSolicitudesRoute,
   ClienteMisViajesRoute: ClienteMisViajesRoute,
   ClientePlanificarRoute: ClientePlanificarRoute,
@@ -526,8 +604,11 @@ interface MonitoreoRouteChildren {
   MonitoreoAdminRoute: typeof MonitoreoAdminRouteWithChildren
   MonitoreoBitacoraRoute: typeof MonitoreoBitacoraRoute
   MonitoreoDespachoRoute: typeof MonitoreoDespachoRoute
+  MonitoreoImportarRoute: typeof MonitoreoImportarRoute
   MonitoreoIncidenciasRoute: typeof MonitoreoIncidenciasRoute
+  MonitoreoInformesRoute: typeof MonitoreoInformesRoute
   MonitoreoInicioRoute: typeof MonitoreoInicioRoute
+  MonitoreoKpisRoute: typeof MonitoreoKpisRoute
   MonitoreoPapeleraRoute: typeof MonitoreoPapeleraRoute
   MonitoreoSolicitudesEdicionRoute: typeof MonitoreoSolicitudesEdicionRoute
   MonitoreoViajesViajeIdRoute: typeof MonitoreoViajesViajeIdRoute
@@ -538,8 +619,11 @@ const MonitoreoRouteChildren: MonitoreoRouteChildren = {
   MonitoreoAdminRoute: MonitoreoAdminRouteWithChildren,
   MonitoreoBitacoraRoute: MonitoreoBitacoraRoute,
   MonitoreoDespachoRoute: MonitoreoDespachoRoute,
+  MonitoreoImportarRoute: MonitoreoImportarRoute,
   MonitoreoIncidenciasRoute: MonitoreoIncidenciasRoute,
+  MonitoreoInformesRoute: MonitoreoInformesRoute,
   MonitoreoInicioRoute: MonitoreoInicioRoute,
+  MonitoreoKpisRoute: MonitoreoKpisRoute,
   MonitoreoPapeleraRoute: MonitoreoPapeleraRoute,
   MonitoreoSolicitudesEdicionRoute: MonitoreoSolicitudesEdicionRoute,
   MonitoreoViajesViajeIdRoute: MonitoreoViajesViajeIdRoute,

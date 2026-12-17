@@ -3,14 +3,21 @@
 // (name, value, onChange, onBlur…) pasan al control: es lo que da un campo de
 // TanStack Form.
 import { CircleAlert, Search } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "./shadcn/field";
 import { Input } from "./shadcn/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./shadcn/input-group";
 import { NativeSelect } from "./shadcn/native-select";
 
-export type TipoCampo = "texto" | "fecha" | "hora" | "seleccion" | "busqueda" | "multilinea";
+export type TipoCampo =
+  | "texto"
+  | "fecha"
+  | "hora"
+  | "seleccion"
+  | "busqueda"
+  | "multilinea"
+  | "archivo";
 
 /** Lo que pone Campo en el control: no se pasa desde fuera. */
 type Propias = "type" | "className" | "required" | "disabled" | "aria-invalid" | "aria-describedby";
@@ -40,7 +47,7 @@ interface DeBusqueda extends Comunes, Omit<ComponentProps<"input">, Propias> {
 interface DeSeleccion extends Comunes, Omit<ComponentProps<"select">, Propias> {
   tipo: "seleccion";
   children: ReactNode;
-  etiquetaOculta?: undefined;
+  etiquetaOculta?: boolean | undefined;
 }
 
 interface DeMultilinea extends Comunes, Omit<ComponentProps<"textarea">, Propias> {
@@ -48,12 +55,18 @@ interface DeMultilinea extends Comunes, Omit<ComponentProps<"textarea">, Propias
   etiquetaOculta?: undefined;
 }
 
-export type PropsDeCampo = DeTexto | DeBusqueda | DeSeleccion | DeMultilinea;
+interface DeArchivo extends Comunes, Omit<ComponentProps<"input">, Propias> {
+  tipo: "archivo";
+  etiquetaOculta?: undefined;
+}
+
+export type PropsDeCampo = DeTexto | DeBusqueda | DeSeleccion | DeMultilinea | DeArchivo;
 
 const TIPO_DE_INPUT = { texto: "text", fecha: "date", hora: "time", busqueda: "search" } as const;
 
 export function Campo(props: PropsDeCampo) {
   const generado = useId();
+  const [nombreArchivo, setNombreArchivo] = useState("");
   const { etiqueta, ayuda, error, obligatorio = false, disabled = false, className } = props;
   const idControl = props.id ?? `${generado}control`;
   const idAyuda = `${generado}ayuda`;
@@ -71,8 +84,46 @@ export function Campo(props: PropsDeCampo) {
 
   let control: ReactNode;
   if (props.tipo === "seleccion") {
-    const { tipo: _t, etiqueta: _e, ayuda: _a, error: _r, obligatorio: _o, ...nativas } = props;
+    const {
+      tipo: _t,
+      etiqueta: _e,
+      ayuda: _a,
+      error: _r,
+      obligatorio: _o,
+      etiquetaOculta: _x,
+      ...nativas
+    } = props;
     control = <NativeSelect {...nativas} {...delControl} className={undefined} />;
+  } else if (props.tipo === "archivo") {
+    const { tipo: _t, etiqueta: _e, ayuda: _a, error: _r, obligatorio: _o, ...nativas } = props;
+    // Control propio en español (el nativo dice «Choose File»): una etiqueta-botón
+    // abre el selector, el nombre elegido se ve una vez junto a él y el valor se
+    // limpia al elegir para que volver a elegir el mismo archivo dispare de
+    // nuevo (3c/H6). La ayuda va debajo (3c/8) para alinear las etiquetas en fila.
+    control = (
+      <span className="flex min-w-0 flex-wrap items-center gap-3">
+        <label
+          htmlFor={idControl}
+          className="inline-flex min-h-11 cursor-pointer items-center rounded-campo border border-borde-control bg-fondo px-4 text-cuerpo font-medium text-texto transition-colors hover:bg-control focus-within:foco"
+        >
+          Elegir archivo XLSX
+        </label>
+        <Input
+          {...nativas}
+          {...delControl}
+          type="file"
+          className="sr-only"
+          onChange={(evento) => {
+            setNombreArchivo(evento.currentTarget.files?.[0]?.name ?? "");
+            nativas.onChange?.(evento);
+            evento.currentTarget.value = "";
+          }}
+        />
+        <span className="min-w-0 text-cuerpo-chico text-texto-2 wrap-anywhere">
+          {nombreArchivo || "Ningún archivo elegido"}
+        </span>
+      </span>
+    );
   } else if (props.tipo === "multilinea") {
     const { tipo: _t, etiqueta: _e, ayuda: _a, error: _r, obligatorio: _o, ...nativas } = props;
     control = (
@@ -121,8 +172,13 @@ export function Campo(props: PropsDeCampo) {
           </>
         ) : null}
       </FieldLabel>
-      {hayAyuda ? <FieldDescription id={idAyuda}>{ayuda}</FieldDescription> : null}
+      {hayAyuda && props.tipo !== "archivo" ? (
+        <FieldDescription id={idAyuda}>{ayuda}</FieldDescription>
+      ) : null}
       {control}
+      {hayAyuda && props.tipo === "archivo" ? (
+        <FieldDescription id={idAyuda}>{ayuda}</FieldDescription>
+      ) : null}
       {hayError ? (
         <FieldError id={idError}>
           <CircleAlert aria-hidden="true" className="size-4 shrink-0" />

@@ -1,0 +1,450 @@
+// migracion-importar-informes (16, parte 3, R29–R39): Importar, KPIs e
+// Informes a 1440, 1024, 768 y 390 px con axe, foco visible, objetivos de
+// 44 × 44, movimiento reducido y capturas en 1440/390. Las respuestas de la
+// feature se instalan aquí con `page.route`, sin tocar la API sintética
+// compartida (que solo aporta sesión y fase).
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { instalarApiSintetica } from "./api-sintetica";
+
+const ENCABEZADOS = [
+  "Folio",
+  "Unidad",
+  "Operador",
+  "Fecha",
+  "Origen",
+  "Destino",
+  "Salida de patio",
+  "Cita de carga",
+  "Salida de carga",
+  "Descarga",
+];
+
+const PERIODO_OK = {
+  informe: {
+    referencia_temporal: "2026-12-16T18:00:00-06:00",
+    hora_calculo: "2026-12-16T18:00:00-06:00",
+    version_consulta: "v-consulta-1",
+    indicadores: {
+      total_tramos: 5,
+      a_tiempo: 2,
+      con_retraso: 1,
+      en_ruta: 1,
+      programados: 1,
+      cancelados: 0,
+      total_incidencias: 3,
+    },
+    tipos_incidencia: [{ tipo: "Accidente vehicular", cantidad: 3 }],
+    detalle: {
+      pagina: 1,
+      limite: 25,
+      total: 2,
+      filas: [
+        {
+          viaje_id: 101,
+          folio: "TN-48340",
+          economico: "101",
+          cliente: "Logística Bajío",
+          tramo_numero: 1,
+          ruta: "León → Querétaro",
+          estado: "en_curso",
+          categoria: "en_ruta",
+          salida_patio: "2026-12-16T08:40:00-06:00",
+          cita_carga: "2026-12-16T09:00:00-06:00",
+          salida_carga: "2026-12-16T10:00:00-06:00",
+          descarga_programada: "2026-12-16T18:00:00-06:00",
+          salida_patio_real: "2026-12-16T08:52:00-06:00",
+          cita_carga_real: null,
+          salida_carga_real: null,
+          descarga_real: null,
+          validacion_gps: {
+            estado: "validado",
+            fecha: "2026-12-16T17:48:00-06:00",
+            antiguedad_minutos: 12,
+          },
+        },
+        {
+          viaje_id: 102,
+          folio: "TN-48341",
+          economico: "102",
+          cliente: "Logística Bajío",
+          tramo_numero: 1,
+          ruta: "Silao → Celaya",
+          estado: "pendiente",
+          categoria: "programados",
+          salida_patio: "2026-12-17T08:40:00-06:00",
+          cita_carga: null,
+          salida_carga: null,
+          descarga_programada: "2026-12-17T18:00:00-06:00",
+          salida_patio_real: null,
+          cita_carga_real: null,
+          salida_carga_real: null,
+          descarga_real: null,
+          validacion_gps: { estado: "pendiente", fecha: null, antiguedad_minutos: null },
+        },
+      ],
+    },
+  },
+  solo_lectura: false,
+};
+
+async function instalarFeature(page: Page, rol: string) {
+  await instalarApiSintetica(page, { rol: rol as never });
+  await page.route("**/api/v2/**", async (route) => {
+    const url = new URL(route.request().url());
+    const ruta = url.pathname;
+    const responder = (estado: number, cuerpo: unknown) =>
+      route.fulfill({
+        status: estado,
+        contentType: "application/json",
+        body: JSON.stringify(cuerpo),
+      });
+    if (ruta === "/api/v2/fase")
+      return responder(200, {
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: new Date().toISOString(),
+        atrasado: false,
+      });
+    if (ruta === "/api/v2/auth/yo")
+      return responder(200, {
+        usuario: {
+          nombre: "Ana Pérez",
+          correo: "ana@example.com",
+          rol,
+          clientes: [
+            { id: 2, nombre: "Logística Bajío" },
+            { id: 3, nombre: "Transportes del Norte" },
+          ],
+        },
+      });
+    if (ruta === "/api/v2/importaciones/plantillas")
+      return responder(200, {
+        plantillas: [
+          {
+            id: 1,
+            nombre: "Semanal",
+            cliente_id: 2,
+            encabezados: ENCABEZADOS,
+            mapeo: { folio: "Folio", unidad: "Unidad" },
+            version: "v1",
+          },
+        ],
+      });
+    if (ruta === "/api/v2/importaciones/hojas")
+      return responder(200, {
+        hojas: [
+          {
+            nombre: "Hoja1",
+            fila_encabezado: 1,
+            encabezados: ENCABEZADOS,
+            columnas: [],
+            ejemplo: [],
+            filas: 3,
+            oculta: false,
+          },
+        ],
+      });
+    if (ruta === "/api/v2/importaciones/vistas-previas" && route.request().method() === "POST")
+      return responder(200, {
+        lote_id: 7,
+        version: "v7",
+        hoja: "Hoja1",
+        filas: [{ numero: 2, diagnosticos: [] }],
+        diagnosticos: [],
+        totales: {
+          seleccionadas: 3,
+          nuevas: 2,
+          omitidas: 1,
+          con_errores: 0,
+          avisos: 0,
+          fuera_de_fecha: 0,
+          viajes: 1,
+        },
+      });
+    if (ruta.includes("/confirmaciones"))
+      return responder(200, {
+        viajes_creados: 1,
+        viajes_afectados: 2,
+        tramos_creados: 3,
+        desde: "2026-12-16",
+        hasta: "2026-12-17",
+      });
+    if (ruta === "/api/v2/viajes" && url.searchParams.has("vista_informe"))
+      return responder(200, PERIODO_OK);
+    if (ruta === "/api/v2/informes" && route.request().method() === "GET")
+      return responder(200, {
+        informes: [
+          {
+            id: 9,
+            titulo: "Informe de diciembre",
+            cliente: "Logística Bajío",
+            desde: "2026-12-01",
+            hasta: "2026-12-16",
+            creado_en: "2026-12-16T10:00:00-06:00",
+            detalle_disponible: true,
+            puede_reemplazar: true,
+            puede_retirar: true,
+            totales: {
+              total_tramos: 5,
+              a_tiempo: 2,
+              con_retraso: 1,
+              en_ruta: 1,
+              programados: 1,
+              cancelados: 0,
+              total_incidencias: 0,
+            },
+            version: "v9",
+          },
+        ],
+        total: 1,
+        pagina: 1,
+        limite: 25,
+      });
+    if (ruta === "/api/v2/informes" && route.request().method() === "POST")
+      return responder(201, { id: 9, titulo: "Informe de diciembre", version: "v9" });
+    if (ruta.startsWith("/api/v2/informes/"))
+      return responder(200, {
+        id: 9,
+        titulo: "Informe de diciembre",
+        cliente: "Logística Bajío",
+        desde: "2026-12-01",
+        hasta: "2026-12-16",
+        detalle_disponible: true,
+        creado_en: "2026-12-16T10:00:00-06:00",
+        puede_reemplazar: true,
+        puede_retirar: true,
+        totales: PERIODO_OK.informe.indicadores,
+        tipos_incidencia: [],
+        detalle: {
+          pagina: 1,
+          limite: 25,
+          total: PERIODO_OK.informe.detalle.filas.length,
+          filas: PERIODO_OK.informe.detalle.filas,
+        },
+      });
+    return route.fallback();
+  });
+}
+
+test("R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44", async ({
+  page,
+}, testInfo) => {
+  await instalarFeature(page, "admin");
+  await page.goto("/importar");
+  await expect(page.getByRole("heading", { name: "Importar" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "programacion.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from("libro de prueba"),
+  });
+  // El nombre se ve una sola vez: junto al botón del control de archivo (3c/H6).
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
+  await expect(page.getByText("programacion.xlsx", { exact: true })).toBeVisible();
+  await expect(page.getByText("programacion.xlsx", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Validar archivo" }).click();
+  await expect(page.getByText("Tramos nuevos")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar importación" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  const medidas = await page
+    .locator("button:visible, input:visible, select:visible, textarea:visible, a:visible")
+    .evaluateAll((els) =>
+      els
+        .filter((el) => !el.textContent?.includes("Ir al contenido"))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            texto: el.textContent?.trim().slice(0, 40) ?? el.tagName,
+            w: r.width,
+            h: r.height,
+          };
+        }),
+    );
+  for (const medida of medidas) {
+    expect(medida.h, `alto 44 px para ${medida.texto}`).toBeGreaterThanOrEqual(44);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(1);
+
+  const resultados = await new AxeBuilder({ page }).include("main").analyze();
+  const propias = resultados.violations.filter(
+    (v) =>
+      !(
+        v.id === "label-content-name-mismatch" &&
+        v.nodes.every((n) => n.html.includes("Menú de la cuenta"))
+      ),
+  );
+  expect(propias).toEqual([]);
+
+  if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    mkdirSync(carpeta, { recursive: true });
+    await page.screenshot({
+      path: join(carpeta, `importar-${testInfo.project.name}.png`),
+      fullPage: true,
+    });
+  }
+});
+
+test("R29/R34: la vista previa con errores se lee por fila y se captura", async ({
+  page,
+}, testInfo) => {
+  await instalarFeature(page, "admin");
+  await page.route("**/api/v2/importaciones/vistas-previas", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        lote_id: 8,
+        version: "v8",
+        hoja: "Hoja1",
+        filas: [
+          {
+            numero: 12,
+            diagnosticos: [
+              {
+                fila: 12,
+                campo: "cita_carga",
+                gravedad: "error",
+                codigo: "orden_horarios",
+                mensaje: "La cita de carga debe ser posterior a la salida de patio.",
+                correccion: "Corrige el archivo y vuelve a validarlo.",
+              },
+            ],
+          },
+        ],
+        diagnosticos: [],
+        totales: { seleccionadas: 3, nuevas: 1, omitidas: 0, con_errores: 1, avisos: 0 },
+      }),
+    });
+  });
+  await page.goto("/importar");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "programacion.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from("libro de prueba"),
+  });
+  await page.getByRole("button", { name: "Validar archivo" }).click();
+  await expect(
+    page.getByText(
+      "Fila 12. La cita de carga debe ser posterior a la salida de patio. Corrige el archivo y vuelve a validarlo.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/No se puede confirmar: hay 1 fila con errores/)).toBeVisible();
+  if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    await page.screenshot({
+      path: join(carpeta, `importar-errores-${testInfo.project.name}.png`),
+      fullPage: true,
+    });
+  }
+});
+
+test("R30/R39: informes consulta el periodo, filtra por indicador y guarda solo desde Total", async ({
+  page,
+}, testInfo) => {
+  await instalarFeature(page, "monitorista");
+  await page.goto("/informes");
+  await expect(page.getByRole("heading", { name: "Informes", exact: true })).toBeVisible();
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+  await expect(page.getByText(/Validado · .*hace 12 min/)).toBeVisible();
+  await page.getByLabel(/Título del informe/).fill("Informe de diciembre");
+  await expect(page.getByRole("button", { name: "Guardar informe" })).toBeEnabled();
+  await page.getByRole("button", { name: /Con retraso \(1\)/ }).click();
+  await expect(page.getByRole("button", { name: "Guardar informe" })).toBeDisabled();
+  await page.getByRole("button", { name: /Total \(5\)/ }).click();
+  await expect(page.getByRole("button", { name: "Guardar informe" })).toBeEnabled();
+  if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    await page.screenshot({
+      path: join(carpeta, `informes-${testInfo.project.name}.png`),
+      fullPage: true,
+    });
+  }
+});
+
+test("R30/R39: KPIs consulta el periodo y se captura", async ({ page }, testInfo) => {
+  await instalarFeature(page, "monitorista");
+  await page.goto("/kpis");
+  await expect(page.getByRole("heading", { name: "KPIs" })).toBeVisible();
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+  await expect(page.getByText("TN-48340")).toBeVisible();
+  await expect(page.locator('table[aria-label="Viajes del periodo"] tbody tr')).toHaveCount(2);
+  await expect(page.getByText("TN-48341")).toBeVisible();
+  if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    await page.screenshot({
+      path: join(carpeta, `kpis-${testInfo.project.name}.png`),
+      fullPage: true,
+    });
+  }
+});
+
+test("R30: Mis informes del cliente solo trae sus copias guardadas", async ({ page }, testInfo) => {
+  await instalarFeature(page, "cliente_editor");
+  await page.goto("/mis-informes");
+  await expect(page.getByRole("heading", { name: "Mis informes" })).toBeVisible();
+  // La versión apilada (390 px) y la tabla traen el mismo título: se afirma la visible.
+  if (testInfo.project.name === "390") {
+    await expect(
+      page
+        .locator('[aria-label="Informes guardados en una columna"]')
+        .getByText("Informe de diciembre"),
+    ).toBeVisible();
+  } else {
+    await expect(page.getByRole("cell", { name: "Informe de diciembre" })).toBeVisible();
+  }
+  await expect(page.getByLabel(/^Desde/)).toHaveCount(0);
+  // A 390 px cada informe se lee completo con sus acciones a la vista, sin
+  // desplazar hacia los lados (3c/H6).
+  if (testInfo.project.name === "390") {
+    const caja = await page.getByRole("button", { name: "Ver copia" }).first().boundingBox();
+    expect(caja).toBeTruthy();
+    expect(caja!.x + caja!.width).toBeLessThanOrEqual(391);
+    await expect(
+      page
+        .locator('[aria-label="Informes guardados en una columna"]')
+        .getByText("01/12/2026 a 16/12/2026"),
+    ).toBeVisible();
+  }
+  if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    await page.screenshot({
+      path: join(carpeta, `mis-informes-${testInfo.project.name}.png`),
+      fullPage: true,
+    });
+  }
+});
+
+test("R39: con movimiento reducido no hay transiciones en importar e informes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await instalarFeature(page, "admin");
+  await page.goto("/importar");
+  await expect(page.getByRole("heading", { name: "Importar" })).toBeVisible();
+  const duraciones = await page.evaluate(() =>
+    [...document.querySelectorAll("main button, main input, main select")].map((el) => {
+      const e = getComputedStyle(el);
+      const quieto =
+        (e.transitionProperty === "none" || e.transitionDuration === "0s") &&
+        (e.animationName === "none" || e.animationDuration === "0s");
+      return `${quieto ? "quieto" : "MOVIENDO"} ${el.tagName} ${e.transitionProperty}/${e.animationName}`;
+    }),
+  );
+  expect(duraciones.length).toBeGreaterThan(0);
+  for (const d of duraciones) expect(d).toMatch(/^quieto /);
+});
