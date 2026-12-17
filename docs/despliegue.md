@@ -24,7 +24,7 @@
 Los dos contenedores son la misma imagen (`TRACKER_IMAGEN`, publicada por el
 CI como `sha-<commit>` cuando el ensayo pasa; ver `docs/verification.md`),
 con sistema de archivos de solo lectura, sin capacidades, `no-new-privileges`,
-`mem_limit: 256m` y `restart: unless-stopped`. El servidor no recibe la
+`mem_limit: 1g` el servidor y `256m` el refresco (el servidor lee libros XLSX en un proceso hijo: la suma de topes —API, dos envíos, dos lectores a 384 MiB y un PDF— llega a ~882 MiB; con 256m el grupo moría por OOM) y `restart: unless-stopped`. El servidor no recibe la
 credencial de MariaDB ni `CLERK_SECRET_KEY`: solo el refresco los tiene.
 
 ## Datos que solo el humano tiene (pendientes antes del despliegue)
@@ -171,7 +171,7 @@ Notas:
 
 - Cambiar de versión es poner otra etiqueta en `TRACKER_IMAGEN` y
   redesplegar; volver atrás de versión es poner la etiqueta anterior.
-- Los dos servicios llevan `mem_limit: 256m` y el límite de peticiones por
+- El servidor lleva `mem_limit: 1g` y el refresco `256m`, y el límite de peticiones por
   IP lo pone Traefik (`tracker-limite` en el compose: media 50/s, ráfaga
   100). Sin puerto publicado: solo se entra por Traefik con el certificado
   del subdominio.

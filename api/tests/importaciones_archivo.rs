@@ -657,7 +657,7 @@ async fn r9_tiempo_y_memoria_agotados_cierran_el_proceso() {
     let comunes = Limites::COMUNES;
     assert_eq!(
         (comunes.tiempo, comunes.memoria),
-        (Duration::from_secs(15), 512 * 1024 * 1024)
+        (Duration::from_secs(15), 384 * 1024 * 1024)
     );
 
     let leido = proceso::leer(&orden, &bueno().bytes(), comunes).await;

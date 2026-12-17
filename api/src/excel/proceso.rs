@@ -30,7 +30,10 @@ pub struct Limites {
 impl Limites {
     pub const COMUNES: Self = Self {
         tiempo: Duration::from_secs(15),
-        memoria: 512 * 1024 * 1024,
+        // El libro permitido más pesado midió ~128 MiB de pico repetido
+        // y una lectura aislada de 312 MiB sin explicar (encargos
+        // memoria, 2026-12-17): 384 MiB cubre ambos con margen.
+        memoria: 384 * 1024 * 1024,
     };
 }
 
