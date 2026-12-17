@@ -62,3 +62,5 @@ La tercera revisión dejó B9: tras fallar dos acciones distintas con una consul
 El revisor independiente aprobó `041fc96`: `./init.sh` con código 0, 616 pruebas de Rust y 739 de la web, y Playwright completo con 280. [Revisión](review_migracion-notificaciones.md).
 
 Quedan tres puntos de gravedad baja (N16 a N18). Sin comprobar: el aviso de escritorio en un navegador real y la web con una sesión real de Clerk.
+
+Al unirla con el cierre de la 24 (`8576827`) se repitió todo: `./init.sh` con código 0, 616 pruebas de Rust y 749 de la web, y Playwright completo con 280.
