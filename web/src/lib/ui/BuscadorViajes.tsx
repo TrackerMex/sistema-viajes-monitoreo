@@ -53,7 +53,6 @@ export function BuscadorViajes({ api, ahora }: { api: ClienteApi; ahora: Date })
       <button
         ref={boton}
         type="button"
-        aria-label="Buscar viaje, unidad…"
         aria-keyshortcuts="Control+k Meta+k"
         aria-haspopup="dialog"
         onClick={() => abrir(true)}

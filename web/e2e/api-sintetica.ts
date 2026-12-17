@@ -329,6 +329,112 @@ export async function instalarApiSintetica(page: Page, escenario: Escenario = {}
       });
       return;
     }
+    if (ruta === "/api/v2/bitacora") {
+      if (rol.startsWith("cliente_")) {
+        await responder(route, 403, { error: { code: "sin_permiso", message: "Sin permiso" } });
+        return;
+      }
+      const eventosBase = [
+        {
+          id: 204,
+          instante: instante(hoy, "12:30:00"),
+          actor_id: 1,
+          actor_nombre: "Ana Pérez",
+          accion: "seguimiento",
+          entidad: "tramo",
+          entidad_id: 1001,
+          cliente_id: 1,
+          cliente_nombre: "Transportes del Norte",
+          viaje_id: 101,
+          folio: "TN-48291",
+          tramo_numero: 2,
+          antes: { descarga_real: null },
+          despues: { descarga_real: instante(hoy, "12:30:00") },
+          motivo: null,
+          regla_proponente: "cita-en-riesgo",
+        },
+        {
+          id: 203,
+          instante: instante(hoy, "11:15:00"),
+          actor_id: 2,
+          actor_nombre: "Carlos Ruiz",
+          accion: "nota_agregada",
+          entidad: "viaje",
+          entidad_id: 102,
+          cliente_id: 2,
+          cliente_nombre: "Logística Bajío",
+          viaje_id: 102,
+          folio: "LB-9012",
+          tramo_numero: null,
+          antes: null,
+          despues: { texto: "Se confirmó acceso al andén 4 con el almacén." },
+          motivo: null,
+          regla_proponente: null,
+        },
+        {
+          id: 202,
+          instante: instante(hoy, "09:40:00"),
+          actor_id: 1,
+          actor_nombre: "Ana Pérez",
+          accion: "cliente_creado",
+          entidad: "cliente",
+          entidad_id: 3,
+          cliente_id: 3,
+          cliente_nombre: "Carga Express",
+          viaje_id: null,
+          folio: null,
+          tramo_numero: null,
+          antes: null,
+          despues: { nombre: "Carga Express" },
+          motivo: "Alta de nuevo cliente",
+          regla_proponente: null,
+        },
+      ];
+
+      const desde = q.get("desde");
+      const hasta = q.get("hasta");
+      const folioQ = q.get("folio")?.trim().toLowerCase();
+      const clienteQ = q.get("cliente") ? Number(q.get("cliente")) : undefined;
+      const usuarioQ = q.get("usuario") ? Number(q.get("usuario")) : undefined;
+      const tipoQ = q.get("tipo");
+
+      const filtrados = eventosBase.filter((ev) => {
+        const dia = ev.instante.slice(0, 10);
+        if (desde && dia < desde) return false;
+        if (hasta && dia > hasta) return false;
+        if (folioQ && !(ev.folio ?? "").toLowerCase().includes(folioQ)) return false;
+        if (clienteQ !== undefined && ev.cliente_id !== clienteQ) return false;
+        if (usuarioQ !== undefined && ev.actor_id !== usuarioQ) return false;
+        if (tipoQ && ev.accion !== tipoQ) return false;
+        return true;
+      });
+
+      const limite = Number(q.get("limite") ?? 50);
+      const pagina = Number(q.get("pagina") ?? 1);
+      const inicio = (pagina - 1) * limite;
+      const cuerpo: Record<string, unknown> = {
+        eventos: filtrados.slice(inicio, inicio + limite),
+        total: filtrados.length,
+        pagina,
+        limite,
+      };
+      if (q.get("incluir_facetas") === "true") {
+        cuerpo.facetas = {
+          clientes: [
+            { id: 1, nombre: "Transportes del Norte" },
+            { id: 2, nombre: "Logística Bajío" },
+            { id: 3, nombre: "Carga Express" },
+          ],
+          usuarios: [
+            { id: 1, nombre: "Ana Pérez" },
+            { id: 2, nombre: "Carlos Ruiz" },
+          ],
+          tipos: ["seguimiento", "nota_agregada", "cliente_creado"],
+        };
+      }
+      await responder(route, 200, cuerpo);
+      return;
+    }
     if (ruta === "/api/v2/viajes") {
       const filtrados = dataset.filter((viaje) => cumpleFiltros(viaje, q));
       const limite = Number(q.get("limite") ?? 50);
