@@ -103,6 +103,20 @@ export function DialogoCompartir({
     if (confirmandoBaja) cancelarBajaRef.current?.focus();
   }, [confirmandoBaja]);
 
+  // El panel de confirmación se cierra solo cuando el enlace deja de existir
+  // (tras un 404/409 y la nueva consulta, R15/R16): el aviso «Ese enlace ya no
+  // está activo.» sigue a la vista y el foco va a él, no a body.
+  const avisoFalloRef = useRef<HTMLDivElement | null>(null);
+  const enlacePrevioRef = useRef(enlace);
+  useEffect(() => {
+    const previo = enlacePrevioRef.current;
+    enlacePrevioRef.current = enlace;
+    if (confirmandoBaja && previo && !enlace) {
+      setConfirmandoBaja(false);
+      avisoFalloRef.current?.focus();
+    }
+  }, [enlace, confirmandoBaja]);
+
   if (!puedeCompartir) return null;
   const vigente = enlace && Date.parse(enlace.vence_el) > ahora.getTime() ? enlace : null;
   const urlAbsoluta = vigente ? `${window.location.origin}${vigente.url}` : null;
@@ -283,28 +297,30 @@ export function DialogoCompartir({
               ) : null}
 
               {textoFallo ? (
-                <Aviso
-                  tono="error"
-                  acciones={
-                    reintentar && !soloLectura ? (
-                      <>
-                        <Boton variante="borde" onClick={() => void reintentar()}>
-                          Reintentar
-                        </Boton>
+                <div ref={avisoFalloRef} tabIndex={-1}>
+                  <Aviso
+                    tono="error"
+                    acciones={
+                      reintentar && !soloLectura ? (
+                        <>
+                          <Boton variante="borde" onClick={() => void reintentar()}>
+                            Reintentar
+                          </Boton>
+                          <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
+                            Seguir editando
+                          </Boton>
+                        </>
+                      ) : reintentoPendiente ? (
                         <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
-                          Seguir editando
+                          Reintentar la recarga
                         </Boton>
-                      </>
-                    ) : reintentoPendiente ? (
-                      <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
-                        Reintentar la recarga
-                      </Boton>
-                    ) : null
-                  }
-                >
-                  {textoFallo}
-                  {reintentoPendiente ? " Los campos quedan bloqueados mientras tanto." : null}
-                </Aviso>
+                      ) : null
+                    }
+                  >
+                    {textoFallo}
+                    {reintentoPendiente ? " Los campos quedan bloqueados mientras tanto." : null}
+                  </Aviso>
+                </div>
               ) : null}
 
               {confirmandoBaja ? (

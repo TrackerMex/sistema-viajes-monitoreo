@@ -540,7 +540,7 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
     },
   );
 
-  it("R16: un 404 al desactivar dice «Ese enlace ya no está activo.» y deja de ofrecer la URL", async () => {
+  it("R15/R16: un 404 al desactivar cierra la confirmación tras reconsultar, avisa que el enlace ya no está activo y el foco va al aviso, no a body", async () => {
     const escenario: Escenario = {
       enlace: ENLACE,
       alMutar: async () => {
@@ -557,6 +557,15 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
     expect(await dialogo.findByText("Ese enlace ya no está activo.")).toBeTruthy();
     await waitFor(() => expect(dialogo.queryByLabelText(/Enlace público/)).toBeNull());
     expect(dialogo.queryByRole("button", { name: "Copiar enlace" })).toBeNull();
+    // El panel de confirmación se cierra solo cuando la nueva consulta
+    // confirma que el enlace ya no existe (R15/R16, remate): el aviso sigue
+    // a la vista y el foco queda en él, no en body.
+    await waitFor(() =>
+      expect(dialogo.queryByText(/El enlace dejará de funcionar de inmediato/)).toBeNull(),
+    );
+    expect(dialogo.getByText("Ese enlace ya no está activo.")).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.textContent).toContain("Ese enlace ya no está activo.");
   });
 
   it("R12/R15: dos Enter seguidos en «Desactivar enlace» no lo desactivan y el foco va a Cancelar", async () => {

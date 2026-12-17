@@ -94,11 +94,9 @@ function Diferencia({ programado, real }: { programado: Dato; real: Dato }) {
     return <TableCell className="text-right text-texto-tenue tabular-nums">Pendiente</TableCell>;
   }
   const minutos = diferenciaMinutos(programado, real);
-  const signo = minutos > 0 ? "+" : minutos < 0 ? "−" : "";
   return (
     <TableCell className={cn("text-right tabular-nums", minutos > 0 ? "text-retraso" : "text-ok")}>
-      {signo}
-      {Math.abs(minutos)} min
+      <ContenidoDiferencia programado={programado} real={real} />
     </TableCell>
   );
 }
