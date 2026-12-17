@@ -10,6 +10,7 @@
 import { History, NotebookPen } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type FormEvent } from "react";
 
+import { cambiosDeEvento, etiquetaDeAccion, textoDeNota } from "../dominio/bitacora";
 import { formatearFechaHora } from "../dominio/fechas";
 import { cn } from "../utils";
 import { Aviso } from "./Aviso";
@@ -42,65 +43,6 @@ export interface PropsDeBitacoraViaje {
   aviso?: ReactNode;
   alGuardar: (texto: string) => Promise<boolean>;
   alPaginar: (pagina: number) => void;
-}
-
-function esRegistro(valor: unknown): valor is Record<string, unknown> {
-  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
-}
-
-function legible(clave: string): string {
-  const texto = clave.replace(/_/g, " ");
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-function textoValor(valor: unknown): string {
-  if (valor === null || valor === undefined) return "—";
-  if (typeof valor === "boolean") return valor ? "Sí" : "No";
-  if (typeof valor === "string") {
-    if (/^\d{4}-\d{2}-\d{2}T/.test(valor)) {
-      try {
-        return formatearFechaHora(valor);
-      } catch {
-        return valor;
-      }
-    }
-    return valor;
-  }
-  if (typeof valor === "number" || typeof valor === "bigint") return String(valor);
-  return JSON.stringify(valor);
-}
-
-/** Texto publicado de una nota: el evento lleva `{texto}` en el después (R8). */
-function textoDeNota(evento: EventoViaje): string | undefined {
-  if (evento.accion !== "nota_agregada" || !esRegistro(evento.despues)) return undefined;
-  const texto = evento.despues.texto;
-  return typeof texto === "string" && texto.trim() ? texto : undefined;
-}
-
-/** Líneas «campo: antes → después» de un evento; la nota ya se muestra aparte. */
-function cambiosDe(evento: EventoViaje): string[] {
-  if (textoDeNota(evento) !== undefined) return [];
-  const { antes, despues } = evento;
-  if (esRegistro(antes) || esRegistro(despues)) {
-    const claves = [
-      ...new Set([
-        ...Object.keys(esRegistro(antes) ? antes : {}),
-        ...Object.keys(esRegistro(despues) ? despues : {}),
-      ]),
-    ];
-    return claves
-      .filter(
-        (clave) =>
-          JSON.stringify(esRegistro(antes) ? antes[clave] : undefined) !==
-          JSON.stringify(esRegistro(despues) ? despues[clave] : undefined),
-      )
-      .map(
-        (clave) =>
-          `${legible(clave)}: ${textoValor(esRegistro(antes) ? antes[clave] : undefined)} → ${textoValor(esRegistro(despues) ? despues[clave] : undefined)}`,
-      );
-  }
-  if (despues !== undefined && despues !== null) return [`Después: ${textoValor(despues)}`];
-  return [];
 }
 
 export function BitacoraViaje({
@@ -192,7 +134,7 @@ export function BitacoraViaje({
                 <Icono aria-hidden="true" className="mt-1 size-4 shrink-0 text-texto-2" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="min-w-0 text-cuerpo text-texto wrap-break-word">
-                    <strong>{legible(evento.accion)}</strong>
+                    <strong>{etiquetaDeAccion(evento.accion)}</strong>
                     {evento.tramo_numero !== null && evento.tramo_numero !== undefined ? (
                       <span className="text-texto-2"> · Tramo {evento.tramo_numero}</span>
                     ) : null}
@@ -207,7 +149,7 @@ export function BitacoraViaje({
                   {nota !== undefined ? (
                     <p className="min-w-0 font-medium text-texto wrap-break-word">{nota}</p>
                   ) : null}
-                  {cambiosDe(evento).map((cambio) => (
+                  {cambiosDeEvento(evento).map((cambio) => (
                     <p
                       key={cambio}
                       className="min-w-0 text-cuerpo-chico text-texto-2 wrap-break-word"

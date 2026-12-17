@@ -39,7 +39,7 @@ export function clientesValidos(clientes: unknown) {
   return validos ? ids : undefined;
 }
 
-function esFecha(valor: unknown): valor is string {
+export function esFecha(valor: unknown): valor is string {
   if (typeof valor !== "string" || valor.startsWith("0000-") || !/^\d{4}-\d{2}-\d{2}$/.test(valor))
     return false;
   const fecha = new Date(valor + "T00:00:00Z");
@@ -52,7 +52,7 @@ function esId(valor: unknown): valor is number {
 
 // TanStack entrecomilla las cadenas que parecen números. Solo cambiamos
 // de tipo si volver al texto conserva todos los dígitos, incluidos ceros.
-function valorParaUrl(texto: string) {
+export function valorParaUrl(texto: string) {
   const numero = Number(texto);
   return Number.isSafeInteger(numero) && String(numero) === texto ? numero : texto;
 }

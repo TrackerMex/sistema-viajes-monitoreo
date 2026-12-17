@@ -339,6 +339,116 @@ el orden por inicio e id con código cero. El rol del servidor carece de
 SELECT sobre el historial. Las pruebas de fase, escritura y rol de la API
 comprueban el límite de permisos en bases desechables.
 
+## 0013_bitacora_global.sql
+
+La consulta cuenta y pagina claves de `bitacora_eventos` antes de traer los cambios
+y el nombre del cliente. El índice existente por viaje no da el orden global.
+`idx_bitacora_eventos_instante` cubre el intervalo y el orden de la página.
+Los índices con sufijos `cliente`, `actor` y `accion` anteponen la igualdad del
+filtro y conservan el mismo desempate por id. Eso es lo que midieron las consultas
+de cliente, actor y acción de abajo. En cambio, el índice de actor **no** fue
+elegido para el `DISTINCT ON (actor_id)` de la faceta de usuarios de la app
+(recorrido secuencial y ordenación externa; ver el informe de medición).
+
+`idx_bitacora_eventos_folio` guarda solo filas con folio e incluye su texto. Permite
+evaluar el patrón con `ci_ai` sobre las entradas en orden temporal cuando hay
+coincidencias pronto (893 filas descartadas en la consulta medida). Un patrón con
+`%` inicial obliga a revisar candidatos: el B-tree no hace una búsqueda por prefijo
+y, sin coincidencias, la app recorre las 75 000 entradas con folio (y el conteo
+repite el recorrido). Un índice trigram sobre el folio no lo eligió el planificador
+bajo RLS en ninguna forma probada; ver el informe antes de proponerlo.
+
+### EXPLAIN reproducible con 100 000 eventos sintéticos
+
+Ejecutar desde la raíz del worktree con psql en `tracker_dev_24`. La tabla temporal
+oculta la permanente solo en esta sesión. Se ensaya la selección de claves de
+`pagina_global` con las cinco formas de filtro, sin cambiar datos ni índices
+persistentes. No se fuerza ningún plan.
+
+Medido el 2026-12-16 bajo `SET LOCAL ROLE tracker_app` (`tracker.usuario_id = '1'`,
+RLS activo) en una base desechable del contenedor `tracker-db-1` (PostgreSQL 18.7),
+ya borrada. Esa medición usó la tabla permanente con todas las migraciones del
+worktree, 100 000 eventos sintéticos con el reparto de abajo y `VACUUM ANALYZE`
+tras la carga (el script con tabla temporal de más abajo no tiene los índices
+preexistentes de la 0007 ni las políticas RLS de `tracker_app`). Cada consulta se
+ejecutó una vez de calentamiento y la medida es la segunda ejecución. Planes
+completos anteriores en `progress/pantalla-bitacora/informe-medicion.md` y
+planes bajo `tracker_app` en `progress/pantalla-bitacora/informe-correccion-api.md`.
+
+| Consulta                           | Con el índice de la 0013 (`tracker_app`)                                                            | Sin los índices de la 0013 (`tracker_app`)                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Fecha (`instante` en un día)       | `idx_bitacora_eventos_instante`, sin `Sort`, 0 filas descartadas, 11 bloques `shared hit`, 0.197 ms | `Index Only Scan` (skip scan) sobre `idx_bitacora_eventos_viaje`, con `Sort` top-N, 0 descartadas, 22 bloques, 0.996 ms |
+| Cliente (`cliente_id = 17`)        | `idx_bitacora_eventos_cliente`, sin `Sort`, 0 descartadas, 13 bloques, 0.168 ms                     | Recorrido secuencial, con `Sort` top-N, 99 601 descartadas, 5 891 bloques, 30.863 ms                                    |
+| Actor (`actor_id = 31`)            | `idx_bitacora_eventos_actor`, sin `Sort`, 0 descartadas, 13 bloques, 0.177 ms                       | Recorrido secuencial, con `Sort` top-N, 98 969 descartadas, 5 891 bloques, 18.992 ms                                    |
+| Acción (`accion = 'accion_7'`)     | `idx_bitacora_eventos_accion`, sin `Sort`, 0 descartadas, 12 bloques, 0.184 ms                      | Recorrido secuencial, con `Sort` top-N, 95 652 descartadas, 5 891 bloques, 24.803 ms                                    |
+| Folio (`folio LIKE '%mexico-12%'`) | `idx_bitacora_eventos_folio`, sin `Sort`, 893 descartadas, 17 bloques, 3.204 ms                     | Recorrido secuencial, con `Sort` top-N, 99 168 descartadas, 5 891 bloques, 258.770 ms                                   |
+
+Los tiempos son el `Execution Time` de la segunda ejecución, con todo en caché
+(`shared hit`, sin lecturas de disco). El índice de folio es el único que no baja
+de 1 ms porque debe evaluar el patrón sobre cada candidato hasta reunir los 50.
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL TIME ZONE 'America/Mexico_City';
+CREATE TEMP TABLE bitacora_eventos
+    (LIKE public.bitacora_eventos INCLUDING DEFAULTS INCLUDING IDENTITY)
+    ON COMMIT DROP;
+
+INSERT INTO bitacora_eventos
+    (operacion_id, instante, actor_id, actor_nombre, accion, entidad,
+     entidad_id, cliente_id, folio, despues)
+SELECT gen_random_uuid(), timestamptz '2026-12-16 12:00:00-06' - n * interval '1 minute',
+       n % 97 + 1, 'Usuario ' || (n % 97), 'accion_' || (n % 23), 'viaje',
+       n, n % 251 + 1, CASE WHEN n % 4 <> 0 THEN 'México-' || n END,
+       jsonb_build_object('nota', repeat('x', 300))
+FROM generate_series(1, 100000) AS g(n);
+
+\i db/migrations/0013_bitacora_global.sql
+ANALYZE bitacora_eventos;
+
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
+WHERE instante >= ('2026-12-10'::date::timestamp AT TIME ZONE 'America/Mexico_City')
+  AND instante < (('2026-12-10'::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City')
+ORDER BY instante DESC, id DESC LIMIT 50;
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
+WHERE cliente_id = 17 ORDER BY instante DESC, id DESC LIMIT 50;
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
+WHERE actor_id = 31 ORDER BY instante DESC, id DESC LIMIT 50;
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
+WHERE accion = 'accion_7' ORDER BY instante DESC, id DESC LIMIT 50;
+EXPLAIN (ANALYZE, BUFFERS) SELECT id, instante FROM bitacora_eventos
+WHERE folio IS NOT NULL AND folio COLLATE ci_ai LIKE '%mexico-12%' ESCAPE '\'
+ORDER BY instante DESC, id DESC LIMIT 50;
+ROLLBACK;
+```
+
+## 0014_notificaciones.sql
+
+Las cuatro tablas ya existen en 0001. La migración conserva la lectura con RLS
+de 0004 y usa la capacidad de 0006. No necesita las migraciones 0012 ni 0013.
+
+Después de la carga final, con la escritura nativa encendida y antes de admitir
+altas, la primera pasada de `tracker_detectar_planificaciones(timestamptz)`
+conserva la referencia importada. Si falta, la fija en el mayor id de viaje
+(o cero si la tabla está vacía). Así el histórico queda fuera de los avisos.
+
+La función tiene `SECURITY DEFINER`, ruta de búsqueda fija y permiso de ejecución
+para `tracker_servicio`. Usa el bloqueo compartido de fase y un bloqueo exclusivo
+de transacción sin espera para el detector. Las marcas toman esta última clave
+en modo compartido para mantener estables los totales hasta devolver la lista.
+Una pasada toma hasta 2,000 viajes
+en orden de id, revisa un margen de 10,000 y excluye los ya vinculados. Agrupa por
+cliente, creador y día de Ciudad de México. La suma del lote y sus vínculos se
+confirman juntos. Un conflicto en un vínculo revierte todo. En medición sobre
+100,000 viajes y 100,000 vínculos sin viajes nuevos (`EXPLAIN (ANALYZE, BUFFERS)`,
+2.ª ejecución tras `VACUUM ANALYZE`), la consulta de candidatos tardó 49.480 ms
+(`shared hit=30149`).
+
+`tracker_app` puede insertar y actualizar en `notificacion_lecturas` con la fase
+encendida, rol de monitoreo e id de usuario propio. La carga del importador
+conserva sus marcas originales.
+
 ## 0015_portal_cliente.sql
 
 Permisos de escritura de `cliente_editor` (`migracion-portal-cliente`). No

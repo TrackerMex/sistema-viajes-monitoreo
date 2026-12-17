@@ -486,6 +486,10 @@ const SOLO_EN_POSTGRES: &[(&str, &str)] = &[
     ("seguimiento_incidencias", "created_at"),
 ];
 
+/// Columnas propias de la app nueva, que el importador no busca en el origen:
+/// llevan el DEFAULT que describe a una fila importada (0012).
+const NATIVAS: &[(&str, &str)] = &[("usuarios", "origen")];
+
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default(pool: PgPool) {
     let produccion = produccion().await;
@@ -500,7 +504,7 @@ async fn r6_las_columnas_que_produccion_no_tiene_admiten_null_sin_default(pool: 
         .keys()
         .map(|(tabla, columna)| (tabla.as_str(), columna.as_str()))
         .filter(|(tabla, _)| produccion.tablas.contains(*tabla))
-        .filter(|columna| !de_produccion.contains(columna))
+        .filter(|columna| !de_produccion.contains(columna) && !NATIVAS.contains(columna))
         .collect();
     assert_eq!(
         solo_en_pg,

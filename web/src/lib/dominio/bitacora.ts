@@ -1,0 +1,274 @@
+// Dominio de la bitácora de eventos (pantalla-bitacora, R4, R8, R13).
+// Reutilizado por BitacoraViaje y BitacoraGeneral para que las etiquetas de
+// acciones y el formato de cambios antes→después vivan en un solo lugar.
+import type { components } from "../api/tipos";
+import { formatearFechaHora } from "./fechas";
+
+export type EventoBitacora = components["schemas"]["EventoBitacora"];
+export type FacetasBitacora = components["schemas"]["FacetasBitacora"];
+export type PaginaBitacora = components["schemas"]["PaginaBitacora"];
+
+const ETIQUETAS_ACCION: Record<string, string> = {
+  // Operación de viajes y monitoreo
+  nota_agregada: "Nota agregada",
+  seguimiento: "Seguimiento",
+  gps: "GPS actualizado",
+  estado_viaje: "Estado del viaje",
+  estado_tramo: "Estado del tramo",
+  uso_ruta: "Uso de ruta",
+  reapertura: "Reapertura de viaje",
+  registrar_incidencia: "Incidencia registrada",
+  estado_incidencia: "Estado de incidencia",
+  anular_incidencia: "Incidencia anulada",
+  enviar_papelera: "Enviado a papelera",
+  restaurar: "Restaurado de papelera",
+  // Solicitudes y correcciones de programación
+  solicitud_creada: "Solicitud creada",
+  solicitud_pendiente: "Solicitud pendiente",
+  solicitud_en_revision: "Solicitud en revisión",
+  solicitud_aplicada: "Solicitud aplicada",
+  solicitud_rechazada: "Solicitud rechazada",
+  solicitud_cancelada: "Solicitud cancelada",
+  programacion_corregida: "Programación corregida",
+  folio_corregido: "Folio corregido",
+  // Portal del cliente (migracion-portal-cliente): lo programado, sus
+  // despachos, sus catálogos y las rutas del catálogo.
+  viaje_creado: "Viaje creado",
+  viaje_corregido: "Viaje corregido",
+  tramo_creado: "Tramo creado",
+  tramo_corregido: "Tramo corregido",
+  despacho_creado: "Despacho creado",
+  despacho_corregido: "Despacho corregido",
+  unidad_creada: "Unidad creada",
+  unidad_reactivada: "Unidad reactivada",
+  unidad_cambiada: "Unidad cambiada",
+  operador_creado: "Operador creado",
+  operador_cambiado: "Operador cambiado",
+  operador_baja: "Operador dado de baja",
+  contacto_creado: "Contacto creado",
+  contacto_cambiado: "Contacto cambiado",
+  contacto_baja: "Contacto dado de baja",
+  ruta_agregada: "Ruta agregada",
+  ruta_cambiada: "Ruta cambiada",
+  ruta_oculta: "Ruta oculta",
+  // Administración
+  cliente_creado: "Cliente creado",
+  cliente_renombrado: "Cliente renombrado",
+  cliente_desactivado: "Cliente desactivado",
+  cliente_reactivado: "Cliente reactivado",
+  usuario_creado: "Usuario creado",
+  usuario_renombrado: "Usuario renombrado",
+  rol_cambiado: "Rol cambiado",
+  clientes_asignados: "Clientes asignados",
+  usuario_desactivado: "Usuario desactivado",
+  usuario_reactivado: "Usuario reactivado",
+  usuario_vinculado: "Usuario vinculado",
+  correo_cambiado: "Correo cambiado",
+};
+
+const ETIQUETAS_CAMPO: Record<string, string> = {
+  descripcion: "Descripción",
+  ubicacion: "Ubicación",
+  gps_estado: "Estado GPS",
+  gps_timestamp: "Hora GPS",
+  gps_ubicacion: "Ubicación GPS",
+  tramo_numero: "Número de tramo",
+  operador_monitoreo: "Monitorista",
+  regreso_origen_programado: "Regreso a origen programado",
+  regreso_origen_real: "Regreso a origen real",
+  vacio_real: "Vacío real",
+  cita_carga: "Cita de carga",
+  salida_patio: "Salida de patio",
+  salida_patio_programada: "Salida de patio programada",
+  salida_carga: "Salida de carga",
+  salida_carga_programada: "Salida de carga programada",
+  descarga: "Descarga",
+  descarga_programada: "Descarga programada",
+  estado_previo: "Estado previo",
+  en_papelera: "En papelera",
+  veces_usada: "Veces usada",
+  ultima_vez_usada: "Última vez usada",
+  campos_cambiados: "Campos cambiados",
+  fecha_inicio: "Fecha de inicio",
+  fecha_fin: "Fecha de fin",
+  direccion: "Dirección",
+  telefonos: "Teléfonos",
+  correos: "Correos",
+};
+
+/** Códigos de estado que guardan los eventos, con la etiqueta del dominio web. */
+const ETIQUETAS_DE_VALOR_ESTADO: Record<string, string> = {
+  planificado: "Programado",
+  pendiente: "Pendiente",
+  en_curso: "En curso",
+  completado: "Completado",
+  cancelado: "Cancelado",
+  cancelada: "Cancelada",
+  aplicada: "Aplicada",
+  rechazada: "Rechazada",
+  en_revision: "En revisión",
+};
+
+const CAMPOS_DE_ESTADO = new Set(["estado", "estado_previo", "estado_anterior"]);
+
+function esRegistro(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+export function textoLegible(clave: string): string {
+  const limpia = clave.replace(/_/g, " ").trim();
+  if (!limpia) return "Evento";
+  return limpia.charAt(0).toUpperCase() + limpia.slice(1);
+}
+
+/** Convierte un código de `accion` en etiqueta legible en español; nunca falla con desconocidas. */
+export function etiquetaDeAccion(accion: string): string {
+  const conocida = ETIQUETAS_ACCION[accion];
+  if (conocida) return conocida;
+  return textoLegible(accion);
+}
+
+function etiquetaDeCampo(clave: string): string {
+  return ETIQUETAS_CAMPO[clave] ?? textoLegible(clave);
+}
+
+function esIdInterno(clave: string): boolean {
+  return clave === "id" || clave === "despachos" || clave.endsWith("_id");
+}
+
+function textoDeLista(lista: unknown[]): string {
+  // Una lista de ids se lee como cantidad («Clientes: 1 → 2»); una de textos, con comas.
+  if (lista.every((item) => typeof item === "number")) return String(lista.length);
+  return lista.map((item) => textoValor(item)).join(", ");
+}
+
+export function textoValor(valor: unknown): string {
+  if (valor === null || valor === undefined) return "—";
+  if (typeof valor === "boolean") return valor ? "Sí" : "No";
+  if (typeof valor === "string") {
+    if (/^\d{4}-\d{2}-\d{2}T/.test(valor)) {
+      try {
+        return formatearFechaHora(valor);
+      } catch {
+        return valor;
+      }
+    }
+    return valor;
+  }
+  if (typeof valor === "number" || typeof valor === "bigint") return String(valor);
+  if (Array.isArray(valor)) return valor.length ? textoDeLista(valor) : "—";
+  if (esRegistro(valor)) {
+    // Nunca JSON: los valores de un objeto desconocido se unen legibles.
+    const partes = Object.entries(valor)
+      .filter(([clave]) => !esIdInterno(clave))
+      .map(([, item]) => textoValor(item))
+      .filter((texto) => texto !== "—");
+    return partes.length ? partes.join(", ") : "—";
+  }
+  return String(valor);
+}
+
+interface HojaDeEvento {
+  clave: string;
+  valor: unknown;
+}
+
+/** Hojas en orden de aparición, con claves repetidas si vienen de objetos distintos. */
+function aplanar(valor: unknown): HojaDeEvento[] {
+  const salida: HojaDeEvento[] = [];
+  const recorrer = (actual: unknown): void => {
+    if (!esRegistro(actual)) return;
+    for (const [clave, item] of Object.entries(actual)) {
+      if (esIdInterno(clave)) continue;
+      if (esRegistro(item)) recorrer(item);
+      else salida.push({ clave, valor: item });
+    }
+  };
+  recorrer(valor);
+  return salida;
+}
+
+function agrupar(hojas: HojaDeEvento[]): Map<string, unknown[]> {
+  const grupos = new Map<string, unknown[]>();
+  for (const { clave, valor } of hojas) {
+    const lista = grupos.get(clave) ?? [];
+    lista.push(valor);
+    grupos.set(clave, lista);
+  }
+  return grupos;
+}
+
+/** El texto de un lado de la línea, según el campo (estados y reservados con etiqueta). */
+function textoDeLado(clave: string, valor: unknown): string {
+  if (clave === "campos_cambiados" && Array.isArray(valor)) {
+    return valor.map((item) => etiquetaDeCampo(String(item))).join(", ");
+  }
+  if (CAMPOS_DE_ESTADO.has(clave) && typeof valor === "string") {
+    return ETIQUETAS_DE_VALOR_ESTADO[valor] ?? textoLegible(valor);
+  }
+  return textoValor(valor);
+}
+
+export interface EventoCambios {
+  accion: string;
+  antes?: unknown;
+  despues?: unknown;
+  motivo?: string | null;
+}
+
+/** Texto publicado de una nota: el evento lleva `{ texto }` en `despues`. */
+export function textoDeNota(evento: Pick<EventoCambios, "accion" | "despues">): string | undefined {
+  if (evento.accion !== "nota_agregada" || !esRegistro(evento.despues)) return undefined;
+  const texto = evento.despues.texto;
+  return typeof texto === "string" && texto.trim() ? texto : undefined;
+}
+
+/** Líneas «Campo: antes → después» de un evento; la nota se muestra aparte. */
+export function cambiosDeEvento(evento: EventoCambios): string[] {
+  if (textoDeNota(evento) !== undefined) return [];
+  const { antes, despues } = evento;
+  if (esRegistro(antes) || esRegistro(despues)) {
+    const antesPorClave = agrupar(aplanar(antes));
+    const despuesPorClave = agrupar(aplanar(despues));
+    const claves = [...new Set([...antesPorClave.keys(), ...despuesPorClave.keys()])];
+    const lineas: string[] = [];
+    for (const clave of claves) {
+      const listaAntes = antesPorClave.get(clave) ?? [];
+      const listaDespues = despuesPorClave.get(clave) ?? [];
+      const total = Math.max(listaAntes.length, listaDespues.length);
+      for (let indice = 0; indice < total; indice += 1) {
+        const valorAntes = listaAntes[indice];
+        const valorDespues = listaDespues[indice];
+        if (JSON.stringify(valorAntes) === JSON.stringify(valorDespues)) continue;
+        const esListaDeIds =
+          Array.isArray(valorAntes) &&
+          Array.isArray(valorDespues) &&
+          valorAntes.every((item) => typeof item === "number") &&
+          valorDespues.every((item) => typeof item === "number");
+        const mismoTamano =
+          esListaDeIds && (valorAntes as unknown[]).length === (valorDespues as unknown[]).length;
+        const textoAntes = textoValor(valorAntes);
+        const textoDespues = mismoTamano
+          ? `${textoValor(valorDespues)} (con cambios)`
+          : textoDeLado(clave, valorDespues);
+        const antesSegunCampo = mismoTamano ? textoAntes : textoDeLado(clave, valorAntes);
+        lineas.push(`${etiquetaDeCampo(clave)}: ${antesSegunCampo} → ${textoDespues}`);
+      }
+    }
+    return lineas;
+  }
+  if (despues !== undefined && despues !== null) return [`Después: ${textoValor(despues)}`];
+  return [];
+}
+
+/** Resumen completo de un evento para mostrar en tabla o lista. */
+export function resumenDeCambios(evento: EventoCambios): {
+  nota?: string | undefined;
+  cambios: string[];
+  motivo?: string | undefined;
+} {
+  const nota = textoDeNota(evento);
+  const cambios = cambiosDeEvento(evento);
+  const motivo = evento.motivo?.trim() ? evento.motivo.trim() : undefined;
+  return { nota, cambios, motivo };
+}

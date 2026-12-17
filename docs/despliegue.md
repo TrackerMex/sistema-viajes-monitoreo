@@ -126,7 +126,7 @@ marcadas **secreta** no se pegan en chats, issues ni capturas.
 | `REFRESCO_DATABASE_URL` | `refresco` como `DATABASE_URL` | **sí** | Conexión PostgreSQL del rol dueño (`tracker_owner`): aplica migraciones |
 | `REFRESCO_CADA_MINUTOS` | `refresco` (argumento) | no | Intervalo del refresco, 1–60; por omisión 5 |
 | `CLERK_ISSUER` | `servidor` | no | URL de la Frontend API de Clerk (`iss` y JWKS) |
-| `CLERK_SECRET_KEY` | `refresco` | **sí** | Backend API de Clerk, solo para sincronizar usuarios; el servidor no la tiene |
+| `CLERK_SECRET_KEY` | `refresco` | **sí** | Backend API de Clerk, solo para sincronizar usuarios y para los trámites del operador; el servidor no la tiene |
 | `LEGACY_DATABASE_URL` | `refresco` | **sí** | MariaDB de Hostinger, cuenta de solo `SELECT` con `ssl-mode` (ver «Preparar») |
 | `SENTRY_DSN` | los dos | **sí** | Alertas a Sentry; opcional: sin ella, las alertas van a la traza |
 | `RUST_LOG` | los dos | no | Nivel de trazas; por omisión `info` |
@@ -191,6 +191,126 @@ docker exec "<contenedor-refresco>" /app/tracker-api clerk importar --usuario "<
 Revisa uno por uno los `editor` heredados y su alcance antes de asignar un
 rol. La primera importación vincula al usuario elegido. El acceso requiere
 tanto un vínculo de Clerk como un rol efectivo en la aplicación.
+
+### El primer admin
+
+Se decide aquí, antes de encender la escritura nativa, porque la web no puede
+conceder `admin` y porque sus trámites necesitan una cuenta de control:
+
+1. `accesos asignar "<usuario_id>" admin --por "<tu-nombre>"`.
+2. `clerk importar --usuario "<usuario_id>"`.
+3. Esa persona entra en `https://<dominio-app>`, configura su doble factor y
+   abre Administración. Con eso queda probado que la clave de la Backend API y
+   el emisor de las sesiones son de la misma instancia de Clerk. Anota su
+   `usuario_id`: es la primera **cuenta de control** (`--control`).
+
+Conviene dejar dos personas con `admin` antes del corte: cada una sirve de
+cuenta de control para los trámites de la otra. Desde que hay un admin con
+acceso (activo, vinculado y sin baneo), ni `accesos` ni la web quitan al último.
+
+## Trámites del operador
+
+Con la escritura nativa **encendida**, el admin da de alta y edita cuentas en
+Administración, y el operador completa lo que toca a Clerk y a los admin. Los
+comandos corren igual que en «Primeros pasos»: en un contenedor con la imagen
+de la app, `DATABASE_URL` del rol dueño y `CLERK_SECRET_KEY`. El servidor web no
+recibe ninguna de las dos.
+
+> **Pendiente de `migracion-corte` (17):** hoy solo el contenedor `refresco`
+> tiene el rol dueño y la clave, y después del corte ya no importa ni
+> sincroniza. Antes de detenerlo o retirarlo, el operador necesita otro lugar
+> con esas dos variables; sin él no se pueden invitar, vincular, reconciliar ni
+> cambiar correos, ni decidir los admin.
+
+En los ejemplos se omite `docker exec "<contenedor-refresco>" /app/`.
+`--por` es tu nombre: queda en la bitácora de eventos y, al invitar y
+reconciliar, que no cambian datos de negocio en Tracker, en el registro del
+comando. `--control` es el `usuario_id` de **otra** cuenta ya vinculada que ya
+entró en este entorno. Si Clerk no la encuentra con el correo de su ficha, la
+clave es de otra instancia y el trámite se detiene.
+
+| Trámite | Comando |
+|---|---|
+| Invitar una cuenta sin vínculo | `tracker-api clerk invitar --usuario <id> --control <id> --por <nombre>` |
+| Vincularla con su identidad | `tracker-api clerk vincular --usuario <id> --clerk <user_…> --control <id> --por <nombre>` |
+| Llevar a Clerk una baja o una reactivación | `tracker-api clerk reconciliar --usuario <id> --control <id> --por <nombre>` |
+| Cambiar el correo | `tracker-api clerk correo --usuario <id> --correo <nuevo> --control <id> --por <nombre>` |
+| Conceder o quitar `admin` | `tracker-api accesos asignar <id> <rol> --por <nombre> [--nota <texto>]` |
+| Dar de baja o reactivar a un admin | `tracker-api accesos desactivar <id> --por <nombre> [--nota <texto>]` (o `reactivar`) |
+
+### Alta de una cuenta
+
+1. El admin crea el usuario en Administración. La ficha queda «pendiente de
+   vincular» y sin acceso. Su `usuario_id` sale en `accesos lista`.
+2. **Invitar.** Clerk manda el correo y aloja el registro; aquí no se ve ni se
+   guarda el enlace. Repetir el comando no manda otro correo mientras la
+   invitación siga pendiente (`invitacion_pendiente`). Si venció o se revocó en
+   Clerk, el mismo comando manda una nueva.
+3. La persona acepta la invitación con **ese mismo correo** y crea su
+   contraseña.
+4. **Vincular.** Copia su id (`user_…`) del panel de Clerk. El comando
+   comprueba que su correo principal esté verificado y sea exactamente el de la
+   ficha, y que ni la ficha ni la identidad estén vinculadas con otra. Repetirlo
+   no cambia nada (`sin_cambios`).
+5. Su próxima petición ya usa el rol y los clientes de Administración. Una
+   cuenta de monitoreo configura además su doble factor.
+
+Si el correo ya tenía cuenta en Clerk, `invitar` lo dice: pasa directo a
+«Vincular». Un conflicto (la ficha o la identidad ya son de otra cuenta) se
+revisa con el admin; el comando nunca reasigna un vínculo.
+
+### Cuentas importadas del PHP sin vínculo
+
+Después del corte `clerk importar` ya no corre. Una cuenta importada que
+estaba inactiva y se reactiva después se tramita igual que un alta: un admin la
+reactiva en Administración, el operador la invita y la vincula. Las
+comprobaciones son las mismas. Su contraseña del PHP no se copia: la persona
+crea una en Clerk. Si la cuenta ya tiene vínculo, no se invita ni se vincula
+otra vez; usa `clerk reconciliar`.
+
+### Baja y reactivación
+
+La baja vale en Tracker desde que se guarda, aunque la sesión de Clerk siga
+abierta. Después corre `clerk reconciliar` para bloquear también la identidad.
+Manda siempre el estado guardado en Tracker: el mismo comando bloquea o quita
+el bloqueo según la ficha. Si Clerk falla, la baja se conserva y el comando se
+repite. Si su identidad llegó a bloquearse, un admin reactivado no cuenta como
+admin con acceso hasta reconciliarlo.
+
+Las cuentas que no son admin se dan de baja y se reactivan en Administración;
+`accesos desactivar` y `accesos reactivar` son solo para admin.
+
+### Cambio de correo
+
+La persona agrega y verifica primero el correo nuevo en su cuenta de Clerk y lo
+pone como principal. Luego corre `clerk correo`: comprueba que es el principal
+verificado de la **misma** identidad y actualiza la ficha. No cambia nada en
+Clerk y conserva el vínculo. No crees otra cuenta para cambiar un correo.
+
+### Conceder o quitar `admin`
+
+El texto de `--por` y `--nota` queda en la Bitácora, que leen `admin` y
+`monitorista`: no escribas ahí correos, teléfonos ni contraseñas.
+
+`accesos asignar` vale con la escritura encendida o apagada. Para un admin
+nuevo después del corte: alta en Administración como monitorista, invitar,
+vincular y `accesos asignar <id> admin`. Quitar o dar de baja al último admin
+con acceso se rechaza: habilita otro antes.
+
+### Qué devuelven
+
+| Código | Significa | Qué hacer |
+|---|---|---|
+| 0 | Hecho, o ya estaba hecho | Nada |
+| 1 | Argumentos o variables no válidos, o no respondió PostgreSQL o Clerk | Corrige lo que dice el mensaje y repite; es seguro |
+| 2 | Los datos no lo permiten, o Clerk respondió un error | Lee el motivo. Tracker no cambió |
+| 4 | Otra corrida de `tracker-api clerk` o un cambio de fase en curso | Espera y repite |
+| 5 | La escritura nativa está apagada (para los comandos de `clerk importar` y `sincronizar`, encendida) | Es el comando de la otra fase |
+
+La salida y los registros de `clerk` llevan ids y resultados: nunca correos,
+claves, contraseñas ni enlaces de invitación. `accesos lista` sí muestra nombre
+y correo, para que decidas. Los cambios de rol, estado, vínculo y
+correo quedan en `bitacora_eventos` como «Operador: <nombre>».
 
 ## Comprobar
 

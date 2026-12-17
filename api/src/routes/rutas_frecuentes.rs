@@ -69,7 +69,7 @@ const LIMITE: i64 = 10;
 
 const PARAMETROS: &[Parametro] = &[
     ("cliente", Formato::Id),
-    ("q", Formato::Texto),
+    ("q", parametros::TEXTO),
     (
         "limite",
         Formato::Entero {

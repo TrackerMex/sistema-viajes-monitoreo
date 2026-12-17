@@ -228,7 +228,81 @@ test("R43: extrae filas tipadas por clave compuesta sin romper texto ni confundi
     return Buffer.from(JSON.stringify(fila)).toString("hex") + "\n";
   };
   assert.deepEqual(grabador.filas(["despacho_lectores"], consultar), { despacho_lectores: [fila] });
-  assert.throws(() => grabador.filas(["usuarios"], consultar), /R43/);
+  assert.throws(() => grabador.filas(["sesiones"], consultar), /R43/);
+});
+
+// migracion-administracion, R15. Las tres escrituras de src/admin/ tocan la
+// tabla de credenciales: sus fotografías no llevan ni la clave ni el hash.
+const alta = "POST bitacora:src/admin/cliente_usuario.php";
+const casoAlta = {
+  caso: "admin-alta",
+  usuario: "admin",
+  clave_temporal: true,
+  cuerpo: { clienteNombre: "Nuevo", email: "nueva@example.com" },
+  tablas: ["usuarios"],
+};
+
+test("R15 (administración): la tabla usuarios solo se fotografía en src/admin/ y sin leer el hash", () => {
+  const plan = grabador.seleccionar(
+    { usuarios, escrituras: [{ id: alta, casos: [casoAlta] }] },
+    {},
+  );
+  assert.deepEqual(plan.escrituras, [{ id: alta, casos: [casoAlta] }]);
+  const consultas = [];
+  const consultar = (sql) => {
+    consultas.push(sql);
+    if (sql.startsWith("SHOW COLUMNS")) {
+      return "id\tint\tNO\tPRI\npassword_hash\tvarchar\tNO\t\nnombre\tvarchar\tNO\t";
+    }
+    return Buffer.from(JSON.stringify({ id: 1, nombre: "Uno" })).toString("hex");
+  };
+  assert.deepEqual(grabador.filas(["usuarios"], consultar), {
+    usuarios: [{ id: 1, nombre: "Uno" }],
+  });
+  assert.equal(consultas.length, 2);
+  assert.ok(consultas.every((sql) => !sql.includes("password_hash")));
+});
+
+test("R15 (administración): la clave temporal no se escribe en casos.json", () => {
+  for (const cuerpo of [{ passwordTemporal: "x" }, { password: "x" }]) {
+    const caso = { ...casoAlta, cuerpo: { ...casoAlta.cuerpo, ...cuerpo } };
+    assert.throws(
+      () => grabador.seleccionar({ usuarios, escrituras: [{ id: alta, casos: [caso] }] }, {}),
+      /credenciales/,
+    );
+  }
+  // Solo las altas de src/admin/ la aceptan.
+  assert.throws(
+    () =>
+      grabador.seleccionar(
+        { usuarios, escrituras: [{ id, casos: [{ ...gps, clave_temporal: true }] }] },
+        {},
+      ),
+    /credenciales/,
+  );
+});
+
+test("R15 (administración): se envía una clave al azar y la fotografía solo dice <clave>", () => {
+  const cuerpo = { clienteNombre: "Nuevo" };
+  const a = grabador.conClaveTemporal(cuerpo);
+  const b = grabador.conClaveTemporal(cuerpo);
+  assert.deepEqual(a.registrado, { clienteNombre: "Nuevo", passwordTemporal: "<clave>" });
+  assert.equal(a.enviado.clienteNombre, "Nuevo");
+  assert.ok(a.enviado.passwordTemporal.length >= 20);
+  assert.notEqual(a.enviado.passwordTemporal, b.enviado.passwordTemporal);
+  assert.deepEqual(cuerpo, { clienteNombre: "Nuevo" });
+});
+
+test("R15 (administración): un hash en la fotografía detiene la grabación", async () => {
+  const hash = ["$2y$10$", "abcdefghijklmnopqrstuv"].join("");
+  const db = escenario((estado) => {
+    estado.viaje_tramos[0].gps_estado = hash;
+  });
+  await assert.rejects(grabador.grabarEscritura(endpoint, gps, usuarios, db), (error) => {
+    assert.match(error.message, /hash/);
+    assert.ok(!error.message.includes(hash));
+    return true;
+  });
 });
 
 test("R43: reconoce las 22 escrituras de monitoreo y conserva las variantes de ambas apps", () => {

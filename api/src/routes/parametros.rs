@@ -47,8 +47,8 @@ pub enum Formato {
     Fecha,
     /// `true` o `false`.
     Bandera,
-    /// De 1 a 100 caracteres sin contar los espacios de los lados.
-    Texto,
+    /// De 1 a `maximo` caracteres sin contar los espacios de los lados.
+    Texto { maximo: usize, regla: &'static str },
     /// Un correo de 3 a 255 caracteres con una `@`.
     Correo,
     /// RFC 3339 con segundos y zona explícita (migracion-portal-cliente, R28).
@@ -90,6 +90,11 @@ pub const PAGINA: Parametro = (
 pub const CLIENTES: Parametro = ("clientes", Formato::Ids);
 pub const DESDE: Parametro = ("desde", Formato::Fecha);
 pub const HASTA: Parametro = ("hasta", Formato::Fecha);
+/// Texto de 1 a 100 caracteres sin contar los espacios de los lados.
+pub const TEXTO: Formato = Formato::Texto {
+    maximo: MAXIMO_DE_TEXTO,
+    regla: REGLA_TEXTO,
+};
 
 /// Un valor ya validado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,15 +155,15 @@ fn validar(formato: Formato, valor: &str) -> Result<Valor, &'static str> {
             "false" => Ok(Valor::Bandera(false)),
             _ => Err(REGLA_BANDERA),
         },
-        Formato::Texto => {
+        Formato::Texto { maximo, regla } => {
             let texto = valor.trim();
             let largo = texto.chars().count();
             if texto.chars().any(char::is_control) {
                 Err(REGLA_CONTROL)
-            } else if (1..=MAXIMO_DE_TEXTO).contains(&largo) {
+            } else if (1..=maximo).contains(&largo) {
                 Ok(Valor::Texto(texto.to_owned()))
             } else {
-                Err(REGLA_TEXTO)
+                Err(regla)
             }
         }
         Formato::Correo => {
@@ -287,7 +292,7 @@ mod pruebas {
         DESDE,
         HASTA,
         ("con_tramos", Formato::Bandera),
-        ("q", Formato::Texto),
+        ("q", TEXTO),
         ("lector", Formato::Correo),
         ("inicio", Formato::Instante),
         LIMITE,

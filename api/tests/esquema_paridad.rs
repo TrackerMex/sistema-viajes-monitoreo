@@ -226,8 +226,19 @@ const NULIDAD_DE_PRODUCCION: &[(&str, &str, bool, Option<&str>)] = &[
     ("seguimiento_incidencias", "created_at", true, None),
 ];
 
+// ── Diferencias por la app nueva ────────────────────────────────────────
+// Escritura nativa que el PHP no conoce; el motivo está en la migración.
+
+/// Columnas que solo usa la app nueva: `usuarios.origen` (0012).
+const COLUMNAS_NATIVAS: &[(&str, &str)] = &[("usuarios", "origen")];
+
+/// Columnas que la app nueva deja nulas y el PHP no: una cuenta nativa no
+/// tiene contraseña local (0012, `ck_usuarios_password_hash`).
+const NULAS_EN_LO_NATIVO: &[(&str, &str)] = &[("usuarios", "password_hash")];
+
 fn es_columna_extra(tabla: &str, columna: &str) -> bool {
     TABLAS_EXTRA.contains(&tabla)
+        || COLUMNAS_NATIVAS.contains(&(tabla, columna))
         || COLUMNAS_EXTRA
             .iter()
             .any(|extra| extra.0 == tabla && extra.1 == columna)
@@ -449,7 +460,10 @@ async fn r2_cada_columna_tiene_el_tipo_traducido_su_nulidad_y_su_default(pool: P
             .find(|(tabla, columna, ..)| *tabla == c.tabla && *columna == c.columna);
         let (nula, defecto_esperado) = match de_produccion {
             Some((_, _, nula, defecto)) => (*nula, defecto.map(str::to_owned)),
-            None => (c.nula, defecto_esperado(&c)),
+            None => (
+                c.nula || NULAS_EN_LO_NATIVO.contains(&(c.tabla.as_str(), c.columna.as_str())),
+                defecto_esperado(&c),
+            ),
         };
         if p.tipo != tipo_esperado(&c) {
             errores.push(format!(

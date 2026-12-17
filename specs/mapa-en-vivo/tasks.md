@@ -17,7 +17,7 @@ tags: [harness, spec]
 
 ## R2 — Adaptador `ProveedorGps`, validación de rangos e ingesta idempotente
 
-- [ ] (1) Escribir test que falla para R2
+- [ ] (1) Escribir test que falla para R2, incluida la convivencia: ni el receptor ni la purga usan `EscrituraNativa` ni `confirmar_escritura` (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
@@ -29,7 +29,7 @@ tags: [harness, spec]
 
 ## R4 — Cálculo de `km_restantes`, `avance_pct`, `velocidad`, `detenido` y `eta`
 
-- [ ] (1) Escribir test que falla para R4
+- [ ] (1) Escribir test que falla para R4, con el umbral único de velocidad de la ETA: reciente si `> 10 km/h`; con 10 o menos, el promedio de 60 km/h (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
@@ -47,14 +47,14 @@ tags: [harness, spec]
 
 ## R7 — Actualización por SSE o sondeo 30 s en TanStack Query
 
-- [ ] (1) Escribir test que falla para R7
+- [ ] (1) Escribir test que falla para R7, con el sondeo cada 30 s como base y el canal SSE de la 18 como aceleración cuando esté disponible (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R8 — `MapaTracker` con MapLibre + OpenFreeMap y marcadores fuera de React
 
 - [ ] (1) Escribir test que falla para R8
-- [ ] (2) Implementación mínima que lo pasa
+- [ ] (2) Implementación mínima que lo pasa: `maplibre-gl` se agrega con pnpm en la versión de `docs/stack.md` §5 (6.22.0) (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes
 
 ## R9 — Marcadores 44×44, rutas por estado, leyenda siempre visible y ruta sin geocodificar
@@ -71,13 +71,13 @@ tags: [harness, spec]
 
 ## R11 — Pantalla `/seguimiento` con modos Mapa · Mixta · Lista y lista equivalente
 
-- [ ] (1) Escribir test que falla para R11
+- [ ] (1) Escribir test que falla para R11, con la tabla propia de unidades del modo Lista (sin cambiar la `Tabla` de viajes) y el destino bajo «Más» en móvil si no cabe, como dice `docs/visual-direction.md` §4 (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R12 — Activación de mapas y ETA en Inicio, Despacho, Detalle, Mis viajes y `/s/$token`
 
-- [ ] (1) Escribir test que falla para R12
+- [ ] (1) Escribir test que falla para R12, incluido el mapa en el enlace público sobre `s.$token.tsx` de la 19 y su permiso `mostrar_mapa` (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 

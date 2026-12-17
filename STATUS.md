@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 13/24 (`feature_list.json`)
-**Siguiente entrega local** — Administración de usuarios, clientes y asignaciones (14). [Continuar con Claude Code](#continuar-con-claude-code)
+**Features completadas**: 14/24 (`feature_list.json`)
+**Siguiente entrega local** — Notificaciones (12), Bitácora (24) y portal del cliente (15), en curso. [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -59,7 +59,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
   Las capturas están en `progress/pantalla-mis-viajes/`.
 - Convivencia en lectura (11) aprobada para uso local. Ejecuta `bash scripts/tracker-local` y abre [Tracker](http://127.0.0.1:5174/). El selector de perfiles es exclusivo de este entorno. [Guía y evidencia](progress/impl_migracion-convivencia-lectura.md).
 - Escritura de monitoreo (13) aprobada para uso local. En [Monitoreo local](http://127.0.0.1:5175/) se prueban cuatro perfiles con la API real sobre datos sintéticos. [Pruebas y capturas](progress/impl_migracion-escritura-monitoreo.md) y [revisión independiente](progress/review_migracion-escritura-monitoreo.md).
-- Las 11 funcionalidades restantes tienen especificación aprobada. Sigue la 14 según [el orden de API](progress/orden-api.md). Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Administración (14) aprobada para uso local: usuarios, clientes, asignaciones, bajas y trámites del operador. [Entrega](progress/impl_migracion-administracion.md) y [revisión](progress/review_migracion-administracion.md).
+- Las 10 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -118,61 +119,27 @@ Pendientes fuera de este repo:
 
 ## Última sesión
 
-**2026-12-16** — Se integraron los registros reales, el GPS manual, notas,
-estados, reaperturas, incidencias, solicitudes y papelera sobre la copia de
-prueba. Hay 44 requisitos trazados, 486 pruebas Rust y 581 de Vitest
-aprobadas en cada ejecución integral. Pasaron los 208 casos Playwright.
-Sigue Administración (14). La salida a producción y las conexiones reales
-quedan al final por decisión del usuario.
+**2026-12-16** — Se cerró Administración (14) con 575 pruebas de Rust, 647 de la web y 240 de navegador. Las especificaciones de la 16, 17, 18, 20, 21 y 23 se compararon con el código actual y se corrigieron. El límite de features en paralelo subió a 4 por decisión del usuario. Siguen la 12, la 24 y la 15, ya en curso, y después la 19.
 
 ### Continuar con Claude Code
 
-**Punto de partida del 16 de diciembre de 2026.** Abre la raíz de Tracker
-en `main`. La 13 se integró en `bbcc0ae` y el grafo se actualizó en
-`92818c7`. Los commits siguen en este equipo, sin publicar. Al entregar,
-[la sesión](progress/current.md) quedó cerrada y ninguna tarea estaba
-en curso. La prioridad del usuario es que todo funcione **en local con
-datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS,
-los datos reales y el corte quedan para el final.
+Abre la raíz de Tracker en `main`. Los commits siguen en este equipo, sin publicar. La prioridad del usuario es que todo funcione **en local con datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS, los datos reales y el corte quedan para el final.
 
-1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta
-   `./init.sh --harness-only`. Comprueba la rama, los worktrees y
-   [el estado de las tareas](feature_list.json) por si otra sesión avanzó.
-2. Si el estado sigue igual, empieza **14 · Administración** en
-   `feat/migracion-administracion`, con su propio worktree. Ya está en
-   `spec_ready` y la aprobación consta al pie de los
-   [requisitos](specs/migracion-administracion/requirements.md).
-   El [orden acordado](progress/orden-api.md) es 13 → 14 → 12 → 15.
-   Revisa el [diseño](specs/migracion-administracion/design.md) y empieza
-   por la [prueba de acceso R1](specs/migracion-administracion/tasks.md#r1--guarda-de-administración)
-   para administrador con segundo factor y los casos de denegación.
-3. Coordina Herdr desde la consola líder. `herdr agent list` mostraba
-   `tracker-codex`, `tracker-oc`, `tracker-oc2` y `tracker-agy` libres
-   en `w5`. Confirma su estado y asigna a cada uno el nuevo worktree y
-   archivos distintos. Sus instrucciones anteriores apuntaban a la 13.
-   Reserva la revisión para un agente independiente.
-
-**Servicios verificados en el traspaso**
+1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta `./init.sh --harness-only`.
+2. Mira los worktrees con `git worktree list`. Cada feature en curso tiene el suyo, su rama y su `progress/current.md`: 12 en `feat/migracion-notificaciones`, 24 en `feat/pantalla-bitacora` y 15 en `feat/migracion-portal-cliente`. La 19 está preparada en `feat/enlace-publico-seguimiento`.
+3. Después van la 16, la 23 y la 20, luego la 18 y la 17, y al final la 21. Cada carpeta `progress/<feature>/` trae `reparto.md`, los encargos y las decisiones ya tomadas. El de la 19 está en su rama.
+4. Los agentes de herdr se ven con `herdr agent list`, en el espacio `w5`.
 
 | Servicio de usuario | Uso | Directorio de arranque |
 |---|---|---|
 | `tracker-local.service` | [Lectura, dos perfiles](http://127.0.0.1:5174/) | Raíz de `main` |
 | `tracker-monitoreo.service` | [Escritura, cuatro perfiles](http://127.0.0.1:5175/) | `.claude/worktrees/monitoreo-13` |
 
-Antes de arrancar otra instancia, comprueba
-`systemctl --user is-active tracker-local.service tracker-monitoreo.service`.
-Conserva el worktree de la 13 mientras sirva la web de 5175. Detener esa
-instancia elimina su copia temporal. Para probarla, entra como monitorista
-y abre **LB-0202**. En **LB-0701** el editor puede solicitar un cambio y
-el administrador aplicarlo. El [README](README.md#probar-tracker-en-local)
-explica cómo arrancar los servicios si están apagados.
+Conserva el worktree de la 13 mientras sirva la web de 5175; detener esa instancia elimina su copia temporal. Ejecuta [las grabaciones PHP](docs/verification.md#paridad-con-php) por separado de `./init.sh` y Playwright.
 
-La base de desarrollo `tracker` quedó con las migraciones 0001–0011.
-Ejecuta [las grabaciones PHP](docs/verification.md#paridad-con-php) por
-separado de `./init.sh` y Playwright para evitar interferencias en los
-puertos 8083 y 8084 y en la red de Chromium. Además de la suite normal
-pasaron las cuatro grabaciones y la prueba de nonce del HTML de Vite.
-La prueba de Clerk real quedó aplazada.
+### Entrega anterior a Administración
+
+**2026-12-16** — Escritura de monitoreo (13): registros reales, GPS manual, notas, estados, reaperturas, incidencias, solicitudes y papelera sobre la copia de prueba. 44 requisitos trazados, 486 pruebas de Rust, 581 de Vitest y 208 de Playwright.
 
 ### Entrega anterior de convivencia
 

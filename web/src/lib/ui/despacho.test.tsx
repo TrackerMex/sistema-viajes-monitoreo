@@ -12,19 +12,22 @@ import {
   yo,
 } from "../auth/prueba/entorno";
 import type { Viaje } from "../dominio/viajes";
+import {
+  RUTA_CONTADOR_INCIDENCIAS as contador,
+  RUTA_FASE as fase,
+  RUTA_PLANIFICACIONES,
+  responderPlanificacionesVacias,
+  rutasSinMarco,
+} from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
 usarEntornoDePrueba();
-const contador = "/api/v2/incidencias?origen=viaje&limite=1";
 
 const ahora = "2026-12-16T17:00:00Z";
-const fase = "/api/v2/fase";
 const copia = (ultimo_refresco: string) => ({
   estado: 200,
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
 });
-// El marco consulta la fase y el contador en paralelo al listado.
-const rutasSinMarco = () => rutasPedidas().filter((ruta) => ruta !== fase && ruta !== contador);
 const viaje: Viaje = {
   id: 1,
   cliente_id: 7,
@@ -75,6 +78,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(ahora));
   respuestas.set(YO, yo("monitorista"));
   respuestas.set(fase, copia("2026-12-16T16:57:00Z"));
+  responderPlanificacionesVacias();
   respuestas.set(lista(), datos([viaje, segundo]));
 });
 
@@ -96,7 +100,9 @@ it.each([
     expect(screen.getByRole("button", { name: /Buscar viaje/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente|ETA/);
     await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
-    expect(rutasPedidas().sort()).toEqual([YO, fase, contador, lista()].sort());
+    expect(rutasPedidas().sort()).toEqual(
+      [YO, fase, contador, RUTA_PLANIFICACIONES, lista()].sort(),
+    );
     for (const [, init] of fetchFalso.mock.calls)
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
   },
