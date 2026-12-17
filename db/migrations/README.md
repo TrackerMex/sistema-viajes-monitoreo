@@ -338,3 +338,24 @@ correcta. El índice parcial `idx_importador_corridas_ultimo_refresco` cubre
 el orden por inicio e id con código cero. El rol del servidor carece de
 SELECT sobre el historial. Las pruebas de fase, escritura y rol de la API
 comprueban el límite de permisos en bases desechables.
+
+## 0016_enlaces.sql
+
+El enlace público de un viaje (`enlace-publico-seguimiento`). `enlaces` es nativa: el
+importador no la conoce y no tiene FK hacia `viajes` ni `usuarios`, como las demás desde 0007.
+
+- **Un enlace sin revocar por viaje** (`uq_enlaces_sin_revocar`). El índice no puede mirar el
+  reloj, así que uno vencido ocupa el lugar hasta que se crea otro, que primero lo cierra.
+- **Token y huella.** La ruta pública busca por `token_hash`, el sha256 del token. `token` queda
+  en claro para volver a mostrar la URL y se borra al revocar; las restricciones de la tabla
+  obligan a las dos cosas.
+- **Permisos.** `tracker_app` trabaja por columnas y nunca lee `token_hash`. La RLS deja pasar a
+  monitoreo y a un `cliente_editor` en los viajes de sus clientes, y escribir solo con la fase
+  encendida. `tracker_servicio` no tiene permisos sobre la tabla.
+- **Eventos.** `ck_bitacora_eventos_enlace` cierra la lista de acciones y campos.
+  `evento_enlace` deja que un `cliente_editor` inserte el suyo; sigue sin leer la bitácora, así
+  que ese `INSERT` no puede llevar `RETURNING`.
+- **`tracker_enlace_publico(huella)`** es `SECURITY DEFINER` del dueño de las tablas, con
+  `search_path` fijo. Solo la ejecuta `tracker_servicio`. Aplica la visibilidad y el retraso de
+  `api/src/db/viajes.rs`: si cambian ahí, cambian aquí. Lo comprueba
+  `r7_el_retraso_y_el_operador_son_los_del_detalle`.

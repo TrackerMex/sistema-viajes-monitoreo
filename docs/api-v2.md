@@ -358,3 +358,40 @@ Las fotografías están en `api/tests/fixtures/paridad/bitacora/src/admin/` y
 | `POST usuarios.php` alta | `POST /admin/usuarios` | Con un correo existente el PHP sobrescribía la cuenta: ahora es 409. Un cliente inexistente se descartaba: ahora es 400. Sin contraseña temporal |
 | `POST usuarios.php` cambio | `PATCH /admin/usuarios/{id}` y `PUT …/clientes` | Por id, no por correo. Las asignaciones se reemplazan: el PHP solo las añadía. El correo lo cambia el operador |
 | `POST cliente_usuario.php` | `POST /admin/cliente-usuario` | Reactivaba el cliente por su nombre y sobrescribía la cuenta: ahora los dos casos son 409 y no queda nada a medias |
+
+## Enlace público de un viaje (`enlace-publico-seguimiento`)
+
+Un viaje tiene como mucho un enlace activo. Lo administran `admin`, `monitorista` (con segundo factor) y
+`cliente_editor` en los viajes de sus clientes. `cliente_lector` recibe 403. El orden de las comprobaciones es: sesión,
+rol, fase, ruta, cabeceras, cuerpo y viaje. El GET sigue abierto en convivencia; las escrituras contestan 503
+`solo_lectura`.
+
+| Método y ruta | Cuerpo | Cabecera | Éxito |
+|---|---|---|---|
+| `POST /viajes/{id}/enlaces` | `{mostrar_mapa?, mostrar_horarios?, mostrar_operador?, vigencia?}`; `{}` usa `true`, `true`, `false` y `24h` | `Idempotency-Key` | 201 `{enlace}`. Si había uno activo, deja de funcionar |
+| `GET /viajes/{id}/enlaces` | — | — | 200 `{enlace}` |
+| `PATCH /viajes/{id}/enlaces` | Al menos uno de los mismos campos; lo omitido no cambia | `Idempotency-Key` | 200 `{enlace}`, con la misma URL |
+| `DELETE /viajes/{id}/enlaces` | — | — | 204 sin cuerpo |
+| `GET /s/{token}` | — | — (sin sesión) | 200 con la vista recortada por los permisos |
+
+`enlace` es `{url, mostrar_mapa, mostrar_horarios, mostrar_operador, vence_el}`. `url` es la ruta relativa `/s/<token>`.
+
+- **Vigencia.** `24h`, `7d` o `30d` son 24, 168 o 720 horas desde que se creó el enlace, también al cambiarla con
+  `PATCH`. Si ese plazo ya pasó, 400 y el enlace no cambia. Envía `vigencia` solo si la persona la cambió.
+- **Reintentos.** Repetir la clave con los mismos datos devuelve el mismo enlace sin crear otro ni aplicar dos veces el
+  cambio. Si ese enlace ya se desactivó, se reemplazó o venció, 409: un reintento nunca recupera una URL apagada.
+- **Papelera.** Enviar el viaje, o su último tramo vigente, apaga el enlace en la misma transacción. Restaurarlo no lo
+  revive.
+- **Vista pública.** Folio, económico, estado, retraso y tramos. `operador` y `horarios` solo con su permiso. Un viaje
+  cancelado se ve como cancelado. No abre si el viaje no es visible en el detalle (cliente o unidad inactivos).
+
+| Estado | `code` | Cuándo |
+|---|---|---|
+| 400 | `datos_invalidos` | Campo desconocido, nulo o de otro tipo, vigencia fuera del catálogo o ya pasada, `PATCH` vacío, clave ausente o que no es UUID |
+| 404 | `no_encontrado` | El viaje no existe, es de otro cliente o está en la papelera, o no tiene enlace activo (salvo en `POST`). En `/s/{token}`, cualquier enlace que no abre, con el mismo cuerpo |
+| 409 | `conflicto` | La clave se usó con otros datos, o el enlace de ese envío ya no está activo |
+| 413, 415 | `cuerpo_demasiado_grande`, `tipo_no_admitido` | Más de 64 KiB, o un cuerpo que no es JSON |
+| 429 | `limite` | Solo en `/s/{token}`: más de 120 peticiones por minuto desde la misma IP, con `Retry-After` |
+
+Cada cambio deja `enlace_creado`, `enlace_actualizado` o `enlace_revocado` en `bitacora_eventos`, con permisos y
+vencimiento, sin el token ni la URL. Guardar lo mismo y abrir el enlace no dejan evento.
