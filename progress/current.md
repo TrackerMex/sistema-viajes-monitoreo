@@ -201,3 +201,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - Unión 20: tercera corrida de init sigue (~22 min). Formato+informe se commitean al cerrar (instrucción dada a oc2).
 - 18: web terminada y commiteada por oc4 (bc09cf1). Despachada la revisión final independiente a tracker-agy: init completo en motor-18 (segundo init en paralelo, dentro del límite de 2) y veredicto en progress/review_motor-reglas.md que deja commiteado.
 - Nada más despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #5)
+- Unión 20: init de oc2 sigue (~32 min, único formato ya corregido en árbol sin commitear). Motor 18: init de revisión final de agy en curso (~9 min, segundo en paralelo). Al pasar ambos: fusión de la 20 primero, cierre 21/24; luego 18 (22/24).
+- Nada despachado esta corrida (límite de 2 inits alcanzado).
