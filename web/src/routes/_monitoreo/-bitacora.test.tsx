@@ -795,6 +795,32 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(screen.getByText(/· Juan Pérez/)).toBeTruthy();
   });
 
+  it("unión 15: una baja de operador del portal se lee con el nombre del operador, aunque el cambio no lo diga", async () => {
+    await montar({
+      datos: {
+        ...RESPUESTA_BASE,
+        total: 1,
+        eventos: [
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 20,
+            accion: "operador_baja",
+            entidad: "operador",
+            entidad_id: 21,
+            entidad_nombre: "Juan Pérez",
+            antes: { activo: true },
+            despues: { activo: false },
+            tramo_numero: null,
+            viaje_id: null,
+            folio: null,
+          },
+        ],
+      },
+    });
+    expect(screen.getByText(/Operador dado de baja/)).toBeTruthy();
+    expect(screen.getByText(/· Juan Pérez/)).toBeTruthy();
+  });
+
   it("M4 y N5: limpiar cancela temporizador, escribir usa replace=true, y el salto de línea aplica en folio, cambios y usuario", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const llamadas: Array<{ filtros: FiltrosBitacora; reemplazar?: boolean | undefined }> = [];
