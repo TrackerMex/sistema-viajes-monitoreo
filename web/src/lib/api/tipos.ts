@@ -271,6 +271,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/importaciones/hojas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Las hojas, encabezados y columnas de un libro, sin guardar nada (R8–R10).
+         *     Solo `admin`.
+         */
+        post: operations["inspeccionar_archivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/importaciones/lotes/{id}/errores.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Los errores y avisos de una vista previa propia, o los avisos de su lote
+         *     importado (R27). Columnas: hoja, fila, campo, gravedad, mensaje y
+         *     corrección. Solo `admin`.
+         */
+        get: operations["descargar_errores_de_importacion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/importaciones/plantillas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Las plantillas activas de un cliente (R7). Solo `admin`. */
+        get: operations["listar_plantillas_de_importacion"];
+        /**
+         * Guarda las correspondencias de un cliente con un nombre (R7). Sin
+         *     `If-Match` crea o reactiva; para cambiar una activa, `If-Match` con su
+         *     versión. Solo `admin`.
+         */
+        put: operations["guardar_plantilla_de_importacion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/importaciones/vistas-previas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revisa las filas elegidas sin crear viajes (R10–R14). Con errores también
+         *     responde 200, pero esa vista previa no se puede confirmar. Solo `admin`.
+         */
+        post: operations["crear_vista_previa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/importaciones/vistas-previas/{id}/confirmaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Programa los viajes de una vista previa sin errores, todos o ninguno (R15,
+         *     R16). Lleva otra vez el mismo archivo y las mismas opciones. Solo `admin`.
+         */
+        post: operations["confirmar_vista_previa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/incidencias": {
         parameters: {
             query?: never;
@@ -318,6 +421,83 @@ export interface paths {
         get?: never;
         /** Avanza de abierta a en seguimiento o de en seguimiento a resuelta. */
         put: operations["avanzar_incidencia"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/informes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Los informes guardados que puede ver el usuario (R21, R23). */
+        get: operations["listar_informes"];
+        put?: never;
+        /** Guarda el informe ejecutivo de una consulta (R22). Solo monitoreo. */
+        post: operations["guardar_informe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/informes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un informe guardado con una página de su detalle (R23, R24). */
+        get: operations["obtener_informe"];
+        /**
+         * Vuelve a calcular una copia propia (R22). Cliente, periodo y filtros tienen
+         *     que ser los suyos. Solo su autor.
+         */
+        put: operations["reemplazar_informe"];
+        post?: never;
+        /**
+         * Retira un informe de la lista, sin borrarlo (R25). Su autor o `admin`. No
+         *     lleva cuerpo.
+         */
+        delete: operations["retirar_informe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/informes/{id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** El detalle del informe guardado en CSV (R28). */
+        get: operations["descargar_informe_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/informes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** El informe guardado en PDF (R26). */
+        get: operations["descargar_informe_pdf"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1010,6 +1190,31 @@ export interface components {
         AplicacionEdicion: {
             comentario?: string | null;
         };
+        /**
+         * Format: binary
+         * @description Los bytes de un PDF.
+         */
+        ArchivoPdf: string;
+        /** @description `multipart/form-data` de la vista previa y de su confirmación. */
+        ArchivoPorImportar: {
+            /**
+             * Format: binary
+             * @description Libro `.xlsx` de hasta 25 MB.
+             */
+            archivo: string;
+            /** @description JSON de hasta 64 KiB. */
+            opciones: components["schemas"]["OpcionesDeImportacion"];
+        };
+        /** @description `multipart/form-data` de `POST /importaciones/hojas`. */
+        ArchivoPorInspeccionar: {
+            /**
+             * Format: binary
+             * @description Libro `.xlsx` de hasta 25 MB.
+             */
+            archivo: string;
+            /** @description JSON de hasta 64 KiB. */
+            opciones: components["schemas"]["OpcionesDeInspeccion"];
+        };
         AsignacionDeClientes: {
             /** @description El conjunto completo: lo que no está se retira. */
             cliente_ids: number[];
@@ -1145,7 +1350,16 @@ export interface components {
          * @description `code` estable de un error (docs/conventions.md, «Manejo de errores»).
          * @enum {string}
          */
-        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "limite" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
+        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "limite" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "limite_excedido" | "tipo_no_admitido" | "archivo_invalido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
+        ColumnaDetectada: {
+            /**
+             * Format: int64
+             * @description Desde 1, como en Excel.
+             */
+            columna: number;
+            destino?: components["schemas"]["DestinoDeImportacion"] | null;
+            encabezado: string;
+        };
         /** @enum {string} */
         Comprobacion: "ok" | "pending" | "na";
         ConceptosGps: {
@@ -1281,6 +1495,20 @@ export interface components {
             /** Format: int64 */
             unidad_id: number;
         };
+        /**
+         * @description Los 20 datos que puede llenar una columna del archivo.
+         * @enum {string}
+         */
+        DestinoDeImportacion: "folio" | "unidad" | "placas" | "id_equipos" | "operador" | "telefono" | "fecha_inicio" | "fecha_fin" | "tramo_numero" | "ruta" | "origen" | "lugar_carga" | "destino" | "salida_patio" | "cita_carga" | "salida_carga" | "descarga_programada" | "requiere_regreso_origen" | "regreso_origen_programado" | "instrucciones";
+        DetalleDeInforme: {
+            filas: components["schemas"]["FilaDeInforme"][];
+            /** Format: int64 */
+            limite: number;
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            total: number;
+        };
         /** @description `GET /api/v2/viajes/{id}` (R13). */
         DetalleDeViaje: {
             /** @description Con `tramos` siempre: todos los que están fuera de la papelera. */
@@ -1290,6 +1518,28 @@ export interface components {
             code: components["schemas"]["CodigoDeError"];
             /** @description Texto para el usuario, en español; nunca trae detalles internos. */
             message: string;
+        };
+        DiagnosticoDeFila: {
+            /** @description `DestinoDeImportacion`; nulo si es de toda la fila. */
+            campo?: string | null;
+            /** @description Código estable, p. ej. `orden_horarios`. */
+            codigo: string;
+            /**
+             * Format: int64
+             * @description Número de columna desde 1; nulo si no es de una sola celda.
+             */
+            columna?: number | null;
+            /** @description Qué hacer. */
+            correccion: string;
+            /**
+             * Format: int64
+             * @description Número de fila de Excel.
+             */
+            fila: number;
+            gravedad: components["schemas"]["GravedadDeDiagnostico"];
+            hoja: string;
+            /** @description Qué pasa, sin repetir el valor de la celda. */
+            mensaje: string;
         };
         /**
          * @description El detalle de edición se aplana solo en despachos del editor. Para el
@@ -1387,6 +1637,8 @@ export interface components {
         ErrorDeLaApi: {
             error: components["schemas"]["DetalleDelError"];
         };
+        /** @enum {string} */
+        EstadoDeFila: "nueva" | "omitida" | "con_errores";
         /**
          * @description Estado de un tramo.
          * @enum {string}
@@ -1484,8 +1736,93 @@ export interface components {
         FacetasDeViajes: {
             unidades: components["schemas"]["FacetaDeUnidad"][];
         };
+        /**
+         * @description Un tramo del informe. Nunca trae contactos, monitorista, notas,
+         *     instrucciones ni descripción de incidencias.
+         */
+        FilaDeInforme: {
+            /** @description `a_tiempo`, `con_retraso`, `en_ruta`, `programados` o `cancelados`. */
+            categoria?: string | null;
+            /** Format: date-time */
+            cita_carga?: string | null;
+            /** Format: date-time */
+            cita_carga_real?: string | null;
+            cliente?: string | null;
+            /** Format: date-time */
+            descarga_programada?: string | null;
+            /** Format: date-time */
+            descarga_real?: string | null;
+            destino?: string | null;
+            economico: string;
+            estado?: string | null;
+            folio: string;
+            /** Format: int64 */
+            incidencias?: number | null;
+            origen?: string | null;
+            /** Format: date-time */
+            regreso_origen_programado?: string | null;
+            /** Format: date-time */
+            regreso_origen_real?: string | null;
+            requiere_regreso_origen?: boolean | null;
+            ruta?: string | null;
+            /** Format: date-time */
+            salida_carga?: string | null;
+            /** Format: date-time */
+            salida_carga_real?: string | null;
+            /** Format: date-time */
+            salida_patio?: string | null;
+            /** Format: date-time */
+            salida_patio_real?: string | null;
+            /** Format: int64 */
+            tramo_numero?: number | null;
+            validacion_gps?: components["schemas"]["ValidacionGpsDeInforme"] | null;
+            /** Format: int64 */
+            viaje_id: number;
+        };
+        FilaDeVistaPrevia: {
+            diagnosticos: components["schemas"]["DiagnosticoDeFila"][];
+            estado: components["schemas"]["EstadoDeFila"];
+            /**
+             * Format: int64
+             * @description Número de fila de Excel.
+             */
+            numero: number;
+            /**
+             * @description `DestinoDeImportacion` → valor ya leído: fechas `AAAA-MM-DD`, horarios
+             *     `AAAA-MM-DD HH:MM`, regreso `sí` o `no`. Lo ilegible va tal cual.
+             */
+            valores: {
+                [key: string]: string | null;
+            };
+        };
         /** @enum {string} */
         FiltroIncidencias: "activas" | "abiertas" | "en_seguimiento" | "resueltas" | "todas";
+        /** @enum {string} */
+        GravedadDeDiagnostico: "error" | "aviso";
+        HojaDetectada: {
+            columnas: components["schemas"]["ColumnaDetectada"][];
+            /** @description Los valores de la primera fila de datos, en el orden de `encabezados`. */
+            ejemplo: string[];
+            encabezados: string[];
+            /**
+             * Format: int64
+             * @description Fila de Excel con los encabezados. `0`: no se encontraron y las
+             *     columnas van en el orden fijo.
+             */
+            fila_encabezado: number;
+            /**
+             * Format: int64
+             * @description Filas con datos debajo de los encabezados.
+             */
+            filas: number;
+            nombre: string;
+            oculta: boolean;
+        };
+        HojasDelArchivo: {
+            /** @description En el orden del libro, también las ocultas. */
+            hojas: components["schemas"]["HojaDetectada"][];
+            solo_lectura: boolean;
+        };
         /**
          * @description Horarios de un tramo: solo con `mostrar_horarios` (R7). Sin el permiso el
          *     campo `horarios` ni siquiera se serializa.
@@ -1507,6 +1844,29 @@ export interface components {
             salida_carga_real?: string | null;
             salida_patio?: string | null;
             salida_patio_real?: string | null;
+        };
+        ImportacionConfirmada: {
+            /**
+             * Format: date
+             * @description Primera y última fecha de los viajes afectados.
+             */
+            desde: string;
+            /** Format: date */
+            hasta: string;
+            /**
+             * Format: int64
+             * @description El lote importado; no es el de la vista previa.
+             */
+            lote_id: number;
+            /** Format: int64 */
+            tramos_creados: number;
+            /**
+             * Format: int64
+             * @description Creados y ampliados.
+             */
+            viajes_afectados: number;
+            /** Format: int64 */
+            viajes_creados: number;
         };
         /** @description Una incidencia de un tramo (R12). */
         Incidencia: {
@@ -1585,6 +1945,71 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        IncidenciasPorTipo: {
+            /** Format: int64 */
+            cantidad: number;
+            tipo: string;
+        };
+        /** @description `total_tramos` es la suma de los cinco conteos que le siguen. */
+        IndicadoresDeInforme: {
+            /** Format: int64 */
+            a_tiempo: number;
+            /** Format: int64 */
+            cancelados: number;
+            /** Format: int64 */
+            con_retraso: number;
+            /** Format: int64 */
+            en_ruta: number;
+            /** Format: int64 */
+            programados: number;
+            /** Format: int64 */
+            total_incidencias: number;
+            /** Format: int64 */
+            total_tramos: number;
+        };
+        /** @description `informe` de `GET /api/v2/viajes?vista_informe=kpis|ejecutivo` (R17–R20). */
+        InformeDePeriodo: {
+            detalle: components["schemas"]["DetalleDeInforme"];
+            /** Format: date-time */
+            hora_calculo: string;
+            indicadores: components["schemas"]["IndicadoresDeInforme"];
+            tipos_incidencia: components["schemas"]["IncidenciasPorTipo"][];
+            /** @description Versión opaca del resultado completo, para guardar o descargar. */
+            version_consulta: string;
+        };
+        InformeGuardado: components["schemas"]["ResumenDeInforme"] & {
+            /**
+             * Format: date-time
+             * @description Nula en un informe heredado.
+             */
+            calculado_en?: string | null;
+            detalle?: components["schemas"]["DetalleDeInforme"] | null;
+            estado?: string | null;
+            tipos_incidencia: components["schemas"]["IncidenciasPorTipo"][];
+            unidad?: string | null;
+        };
+        /** @description La copia la calcula el servidor: el cuerpo solo dice qué consulta se vio. */
+        InformeNuevo: {
+            /** Format: int64 */
+            cliente_id: number;
+            /** Format: date */
+            desde: string;
+            /** @description Estado del viaje. */
+            estado?: string | null;
+            /** Format: date */
+            hasta: string;
+            titulo: string;
+            /** Format: int64 */
+            unidad?: number | null;
+            /** @description `version_consulta` del informe ejecutivo en pantalla. */
+            version_consulta: string;
+        };
+        InformeRetirado: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            retirado_en: string;
+        };
         /** @description `GET /api/v2/kpis/hoy`. */
         KpisDeHoy: {
             /**
@@ -1610,6 +2035,22 @@ export interface components {
             /** @description Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`). */
             escritura_nativa: boolean;
             usuarios: components["schemas"]["CuentaAdmin"][];
+        };
+        ListaDeInformes: {
+            /** @description Del más reciente al más antiguo. */
+            informes: components["schemas"]["ResumenDeInforme"][];
+            /** Format: int64 */
+            limite: number;
+            /** Format: int64 */
+            pagina: number;
+            solo_lectura: boolean;
+            /** Format: int64 */
+            total: number;
+        };
+        ListaDePlantillas: {
+            /** @description Activas, de la más reciente a la más antigua. */
+            plantillas: components["schemas"]["PlantillaDeImportacion"][];
+            solo_lectura: boolean;
         };
         ListaIncidencias: {
             /** Format: int64 */
@@ -1758,6 +2199,56 @@ export interface components {
             /** @description Sin espacios. */
             telefono: string;
         };
+        /**
+         * @description La parte `opciones` de la vista previa y de su confirmación. Para confirmar
+         *     se mandan otra vez las mismas opciones y el mismo archivo.
+         */
+        OpcionesDeImportacion: {
+            /** Format: int64 */
+            cliente_id: number;
+            /**
+             * @description `DestinoDeImportacion` → número de columna desde 1. Solo hace falta para
+             *     un encabezado que se repite en la hoja.
+             */
+            columnas?: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int64
+             * @description La que devolvió la inspección. Sin ella, la detectada. `0` es una hoja
+             *     sin encabezados, con las columnas en el orden fijo.
+             */
+            fila_encabezado?: number;
+            /**
+             * Format: date
+             * @description Solo las filas con esta fecha de inicio. Nulo u omitido: todas.
+             */
+            filtro_fecha?: string | null;
+            hoja: string;
+            /** @description `DestinoDeImportacion` → encabezado de la hoja. */
+            mapeo: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description Con `version_plantilla`, si las correspondencias salieron de una.
+             */
+            plantilla_id?: number | null;
+            version_plantilla?: string | null;
+        };
+        /** @description La parte `opciones` de `POST /importaciones/hojas`. */
+        OpcionesDeInspeccion: {
+            /** Format: int64 */
+            cliente_id: number;
+            /**
+             * Format: int64
+             * @description Corrige la fila de encabezados detectada; pide `hoja`. `0` es una hoja
+             *     sin encabezados.
+             */
+            fila_encabezado?: number;
+            /** @description Solo esta hoja. Sin ella, todas. */
+            hoja?: string;
+        };
         /** @description Un operador activo. */
         Operador: {
             /** Format: date-time */
@@ -1786,6 +2277,8 @@ export interface components {
          * @enum {string}
          */
         OrdenDeViajes: "reciente" | "salida_asc" | "salida_desc" | "estado" | "incidencias";
+        /** @enum {string} */
+        OrigenDeInforme: "nativo" | "heredado";
         /**
          * @description De dónde sale el rol efectivo de una cuenta.
          * @enum {string}
@@ -1832,6 +2325,39 @@ export interface components {
             pagina: number;
             /** Format: int64 */
             total: number;
+        };
+        /** @description Las correspondencias guardadas de un cliente. */
+        PlantillaDeImportacion: {
+            /** Format: date-time */
+            actualizado_en: string;
+            /** Format: int64 */
+            cliente_id: number;
+            /** @description Encabezados del archivo con el que se guardó, en orden. */
+            encabezados: string[];
+            /** Format: int64 */
+            id: number;
+            /** @description `DestinoDeImportacion` → encabezado del archivo. */
+            mapeo: {
+                [key: string]: string;
+            };
+            nombre: string;
+            /** @description Versión opaca para `If-Match` y para `opciones.version_plantilla`. */
+            version: string;
+        };
+        /** @description Con el nombre de una plantilla dada de baja, la vuelve a activar. */
+        PlantillaNueva: {
+            /** Format: int64 */
+            cliente_id: number;
+            /** @description De 1 a 100 textos de hasta 255 caracteres. */
+            encabezados: string[];
+            /**
+             * @description `DestinoDeImportacion` → encabezado. No puede repetir un encabezado ni
+             *     dejar sin asignar un dato obligatorio.
+             */
+            mapeo: {
+                [key: string]: string;
+            };
+            nombre: string;
         };
         ProgramaSolicitado: {
             cita_carga?: string | null;
@@ -1894,6 +2420,30 @@ export interface components {
             usuarios_activos: number;
             /** @description Hasta cinco, también inactivos. */
             usuarios_recientes: components["schemas"]["CuentaReciente"][];
+        };
+        ResumenDeInforme: {
+            /** @description Solo para monitoreo. */
+            autor_nombre?: string | null;
+            cliente?: string | null;
+            /** Format: int64 */
+            cliente_id?: number | null;
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date */
+            desde: string;
+            detalle_disponible: boolean;
+            /** Format: date */
+            hasta: string;
+            /** Format: int64 */
+            id: number;
+            origen?: components["schemas"]["OrigenDeInforme"] | null;
+            puede_reemplazar: boolean;
+            puede_retirar: boolean;
+            /** @description Para los roles de cliente, siempre «Informe ejecutivo». */
+            titulo: string;
+            totales: components["schemas"]["IndicadoresDeInforme"];
+            /** @description Versión opaca para `If-Match`. */
+            version: string;
         };
         /** @description Conteos sobre todos los viajes que cumplen los filtros (R11). */
         ResumenDeViajes: {
@@ -2082,6 +2632,32 @@ export interface components {
             valores_actuales: unknown;
             valores_aplicados?: unknown;
         };
+        /** @description `seleccionadas = nuevas + omitidas + con_errores`. */
+        TotalesDeVistaPrevia: {
+            /**
+             * Format: int64
+             * @description Diagnósticos de gravedad `aviso`, no filas.
+             */
+            avisos: number;
+            /** Format: int64 */
+            con_errores: number;
+            /**
+             * Format: int64
+             * @description Filas con datos que el filtro de fecha dejó fuera.
+             */
+            fuera_de_fecha: number;
+            /** Format: int64 */
+            nuevas: number;
+            /** Format: int64 */
+            omitidas: number;
+            /** Format: int64 */
+            seleccionadas: number;
+            /**
+             * Format: int64
+             * @description Viajes que se van a crear o ampliar.
+             */
+            viajes: number;
+        };
         /**
          * @description Un tramo (R12). Los instantes van en RFC 3339 con el desfase de
          *     `America/Mexico_City` (R4).
@@ -2265,6 +2841,17 @@ export interface components {
         ValidacionGps: {
             gps_estado: components["schemas"]["ConceptosGps"];
         };
+        ValidacionGpsDeInforme: {
+            /** Format: int64 */
+            antiguedad_minutos?: number | null;
+            /**
+             * @description «Validado», «Validación parcial», «No aplica» o «Pendiente de
+             *     validación».
+             */
+            estado: string;
+            /** Format: date-time */
+            fecha?: string | null;
+        };
         /** @description Un viaje (R5). */
         Viaje: {
             /** Format: int64 */
@@ -2344,6 +2931,20 @@ export interface components {
             folio: string;
             operador?: string | null;
             tramos: components["schemas"]["TramoDelEnlace"][];
+        };
+        VistaPreviaDeImportacion: {
+            /** @description Los de todas las filas, por hoja, fila, columna y código. */
+            diagnosticos: components["schemas"]["DiagnosticoDeFila"][];
+            /** Format: int64 */
+            fila_encabezado: number;
+            /** @description En el orden del archivo. */
+            filas: components["schemas"]["FilaDeVistaPrevia"][];
+            hoja: string;
+            /** Format: int64 */
+            lote_id: number;
+            totales: components["schemas"]["TotalesDeVistaPrevia"];
+            /** @description Versión opaca para el `If-Match` de la confirmación. */
+            version: string;
         };
         Yo: {
             usuario: components["schemas"]["UsuarioDeSesion"];
@@ -4304,6 +4905,748 @@ export interface operations {
             };
         };
     };
+    inspeccionar_archivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ArchivoPorInspeccionar"];
+            };
+        };
+        responses: {
+            /** @description Las hojas del libro */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HojasDelArchivo"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera, parte, opción o campo que no cumple su
+             *     regla, o un archivo sin filas por importar.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el cliente no está activo, o la plantilla o la vista
+             *     previa no existe o es de otra persona.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o
+             *     100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la
+             *     ruta.
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `archivo_invalido`: está dañado, protegido, trae macros, vínculos
+             *     externos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué
+             *     corregir y, si es una fórmula, en qué celda.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    descargar_errores_de_importacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV UTF-8 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El lote no existe o es de otra persona */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_plantillas_de_importacion: {
+        parameters: {
+            query: {
+                /** @description Obligatorio. */
+                cliente: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Las plantillas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaDePlantillas"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El cliente no existe o está inactivo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    guardar_plantilla_de_importacion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+                /** @description Versión entrecomillada de la plantilla activa con ese nombre */
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantillaNueva"];
+            };
+        };
+        responses: {
+            /** @description La plantilla cambió */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantillaDeImportacion"];
+                };
+            };
+            /** @description La plantilla se creó o se reactivó */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantillaDeImportacion"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera, parte, opción o campo que no cumple su
+             *     regla, o un archivo sin filas por importar.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el cliente no está activo, o la plantilla o la vista
+             *     previa no existe o es de otra persona.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: ya hay una activa con ese nombre, cambió desde que se leyó o la clave ya se usó con otros datos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o
+             *     100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la
+             *     ruta.
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `archivo_invalido`: está dañado, protegido, trae macros, vínculos
+             *     externos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué
+             *     corregir y, si es una fórmula, en qué celda.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    crear_vista_previa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ArchivoPorImportar"];
+            };
+        };
+        responses: {
+            /** @description El resultado por fila */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaPreviaDeImportacion"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera, parte, opción o campo que no cumple su
+             *     regla, o un archivo sin filas por importar.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el cliente no está activo, o la plantilla o la vista
+             *     previa no existe o es de otra persona.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la plantilla cambió o la clave ya se usó con otros datos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o
+             *     100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la
+             *     ruta.
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `archivo_invalido`: está dañado, protegido, trae macros, vínculos
+             *     externos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué
+             *     corregir y, si es una fórmula, en qué celda.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    confirmar_vista_previa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+                /** @description Versión entrecomillada de la vista previa */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ArchivoPorImportar"];
+            };
+        };
+        responses: {
+            /** @description Los viajes quedaron programados */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacionConfirmada"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera, parte, opción o campo que no cumple su
+             *     regla, o un archivo sin filas por importar.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el cliente no está activo, o la plantilla o la vista
+             *     previa no existe o es de otra persona.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la vista previa ya se confirmó, el archivo o las opciones son otros, o los datos cambiaron y hay que validar de nuevo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o
+             *     100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la
+             *     ruta.
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `archivo_invalido`: está dañado, protegido, trae macros, vínculos
+             *     externos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué
+             *     corregir y, si es una fórmula, en qué celda.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     listar_incidencias: {
         parameters: {
             query?: {
@@ -4597,6 +5940,768 @@ export interface operations {
             };
             /** @description Se requiere JSON */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_informes: {
+        parameters: {
+            query?: {
+                /** @description Ids separados por comas. */
+                clientes?: string;
+                /** @description Primer día del periodo; incluye las copias que lo cruzan. */
+                desde?: string;
+                hasta?: string;
+                unidad?: number;
+                /** @description Título, fecha o económico; para monitoreo, también el autor. */
+                q?: string;
+                con_incidencias?: boolean;
+                pagina?: number;
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una página de informes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaDeInformes"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    guardar_informe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InformeNuevo"];
+            };
+        };
+        responses: {
+            /** @description La copia guardada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenDeInforme"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera o campo que no cumple su regla, o una
+             *     consulta sin tramos.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso`, `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el informe o el cliente no existe, está retirado o no
+             *     lo puede ver quien lo pide.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `conflicto`: el resultado o la copia cambió, ya hay una copia con ese
+             *     cliente, periodo y filtros, o la clave ya se usó con otros datos.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 10 000 tramos o 16 MiB.
+             *     `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `tipo_no_admitido`: el cuerpo no es `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    obtener_informe: {
+        parameters: {
+            query?: {
+                pagina_detalle?: number;
+                limite_detalle?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El informe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeGuardado"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description No existe, está retirado o no lo puede ver */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    reemplazar_informe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+                /** @description Versión entrecomillada de la copia */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InformeNuevo"];
+            };
+        };
+        responses: {
+            /** @description La copia reemplazada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenDeInforme"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera o campo que no cumple su regla, o una
+             *     consulta sin tramos.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso`, `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el informe o el cliente no existe, está retirado o no
+             *     lo puede ver quien lo pide.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `conflicto`: el resultado o la copia cambió, ya hay una copia con ese
+             *     cliente, periodo y filtros, o la clave ya se usó con otros datos.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 10 000 tramos o 16 MiB.
+             *     `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `tipo_no_admitido`: el cuerpo no es `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    retirar_informe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+                /** @description Versión entrecomillada de la copia */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quedó retirado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeRetirado"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: cabecera o campo que no cumple su regla, o una
+             *     consulta sin tramos.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_permiso`, `sin_acceso` o `doble_factor_requerido`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `no_encontrado`: el informe o el cliente no existe, está retirado o no
+             *     lo puede ver quien lo pide.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `conflicto`: el resultado o la copia cambió, ya hay una copia con ese
+             *     cliente, periodo y filtros, o la clave ya se usó con otros datos.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `limite_excedido`: más de 10 000 tramos o 16 MiB.
+             *     `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `tipo_no_admitido`: el cuerpo no es `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    descargar_informe_csv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV UTF-8 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `no_encontrado`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite_excedido`: más de 10 000 filas, 500 páginas o 25 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `archivo_invalido`: no hay detalle o un texto no se puede representar. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    descargar_informe_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ArchivoPdf"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `no_encontrado`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite_excedido`: más de 10 000 filas, 500 páginas o 25 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `archivo_invalido`: no hay detalle o un texto no se puede representar. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: hay otro archivo en proceso. Lleva `Retry-After`. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

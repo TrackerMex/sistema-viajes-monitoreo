@@ -1,0 +1,477 @@
+//! `/api/v2/importaciones` (specs/migracion-importar-informes, R1–R16 y R27):
+//! el admin revisa un libro de Excel y programa sus viajes. Orden de los
+//! extractores: sesión y rol, fase, ruta, cabeceras y contenido.
+
+use std::collections::BTreeMap;
+
+use axum::{
+    Json, Router,
+    extract::{Path, RawQuery, State, rejection::PathRejection},
+    http::StatusCode,
+    middleware,
+    response::Response,
+    routing::{get, post},
+};
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, IntoResponses, ToSchema};
+
+use super::{
+    AppState,
+    auth::UsuarioAdmin,
+    escritura::EscrituraNativa,
+    respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
+};
+use crate::error::AppError;
+
+pub fn rutas() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v2/importaciones/plantillas",
+            solo("GET, PUT", get(plantillas).put(guardar_plantilla)),
+        )
+        .route(
+            "/api/v2/importaciones/hojas",
+            solo("POST", post(inspeccionar)),
+        )
+        .route(
+            "/api/v2/importaciones/vistas-previas",
+            solo("POST", post(validar)),
+        )
+        .route(
+            "/api/v2/importaciones/vistas-previas/{id}/confirmaciones",
+            solo("POST", post(confirmar)),
+        )
+        .route(
+            "/api/v2/importaciones/lotes/{id}/errores.csv",
+            solo("GET", get(errores_csv)),
+        )
+        .layer(middleware::map_response(sin_cache))
+}
+
+// ── Formas ──────────────────────────────────────────────────────────────
+
+/// Los 20 datos que puede llenar una columna del archivo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DestinoDeImportacion {
+    Folio,
+    Unidad,
+    Placas,
+    IdEquipos,
+    Operador,
+    Telefono,
+    FechaInicio,
+    FechaFin,
+    TramoNumero,
+    Ruta,
+    Origen,
+    LugarCarga,
+    Destino,
+    SalidaPatio,
+    CitaCarga,
+    SalidaCarga,
+    DescargaProgramada,
+    RequiereRegresoOrigen,
+    RegresoOrigenProgramado,
+    Instrucciones,
+}
+
+/// Las correspondencias guardadas de un cliente.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PlantillaDeImportacion {
+    pub id: i64,
+    pub cliente_id: i64,
+    pub nombre: String,
+    /// Encabezados del archivo con el que se guardó, en orden.
+    pub encabezados: Vec<String>,
+    /// `DestinoDeImportacion` → encabezado del archivo.
+    pub mapeo: BTreeMap<String, String>,
+    /// Versión opaca para `If-Match` y para `opciones.version_plantilla`.
+    pub version: String,
+    #[schema(format = DateTime)]
+    pub actualizado_en: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ListaDePlantillas {
+    /// Activas, de la más reciente a la más antigua.
+    pub plantillas: Vec<PlantillaDeImportacion>,
+    pub solo_lectura: bool,
+}
+
+/// Con el nombre de una plantilla dada de baja, la vuelve a activar.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct PlantillaNueva {
+    #[schema(minimum = 1)]
+    cliente_id: i64,
+    #[schema(min_length = 1, max_length = 120)]
+    nombre: String,
+    /// De 1 a 100 textos de hasta 255 caracteres.
+    #[schema(min_items = 1, max_items = 100)]
+    encabezados: Vec<String>,
+    /// `DestinoDeImportacion` → encabezado. No puede repetir un encabezado ni
+    /// dejar sin asignar un dato obligatorio.
+    mapeo: BTreeMap<String, String>,
+}
+
+/// La parte `opciones` de `POST /importaciones/hojas`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct OpcionesDeInspeccion {
+    #[schema(minimum = 1)]
+    cliente_id: i64,
+    /// Solo esta hoja. Sin ella, todas.
+    #[schema(nullable = false)]
+    hoja: Option<String>,
+    /// Corrige la fila de encabezados detectada; pide `hoja`. `0` es una hoja
+    /// sin encabezados.
+    #[schema(nullable = false, minimum = 0, maximum = 10000)]
+    fila_encabezado: Option<i64>,
+}
+
+/// La parte `opciones` de la vista previa y de su confirmación. Para confirmar
+/// se mandan otra vez las mismas opciones y el mismo archivo.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct OpcionesDeImportacion {
+    #[schema(minimum = 1)]
+    cliente_id: i64,
+    #[schema(min_length = 1, max_length = 120)]
+    hoja: String,
+    /// La que devolvió la inspección. Sin ella, la detectada. `0` es una hoja
+    /// sin encabezados, con las columnas en el orden fijo.
+    #[schema(nullable = false, minimum = 0, maximum = 10000)]
+    fila_encabezado: Option<i64>,
+    /// `DestinoDeImportacion` → encabezado de la hoja.
+    mapeo: BTreeMap<String, String>,
+    /// `DestinoDeImportacion` → número de columna desde 1. Solo hace falta para
+    /// un encabezado que se repite en la hoja.
+    #[schema(nullable = false)]
+    columnas: Option<BTreeMap<String, i64>>,
+    /// Solo las filas con esta fecha de inicio. Nulo u omitido: todas.
+    #[schema(format = Date)]
+    filtro_fecha: Option<String>,
+    /// Con `version_plantilla`, si las correspondencias salieron de una.
+    #[schema(minimum = 1)]
+    plantilla_id: Option<i64>,
+    version_plantilla: Option<String>,
+}
+
+/// `multipart/form-data` de `POST /importaciones/hojas`.
+#[derive(ToSchema)]
+#[allow(dead_code)]
+pub struct ArchivoPorInspeccionar {
+    /// Libro `.xlsx` de hasta 25 MB.
+    #[schema(value_type = String, format = Binary)]
+    archivo: Vec<u8>,
+    /// JSON de hasta 64 KiB.
+    opciones: OpcionesDeInspeccion,
+}
+
+/// `multipart/form-data` de la vista previa y de su confirmación.
+#[derive(ToSchema)]
+#[allow(dead_code)]
+pub struct ArchivoPorImportar {
+    /// Libro `.xlsx` de hasta 25 MB.
+    #[schema(value_type = String, format = Binary)]
+    archivo: Vec<u8>,
+    /// JSON de hasta 64 KiB.
+    opciones: OpcionesDeImportacion,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ColumnaDetectada {
+    /// Desde 1, como en Excel.
+    pub columna: i64,
+    pub encabezado: String,
+    /// Dato que le corresponde por su encabezado, si está claro.
+    pub destino: Option<DestinoDeImportacion>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct HojaDetectada {
+    pub nombre: String,
+    pub oculta: bool,
+    /// Fila de Excel con los encabezados. `0`: no se encontraron y las
+    /// columnas van en el orden fijo.
+    pub fila_encabezado: i64,
+    pub encabezados: Vec<String>,
+    pub columnas: Vec<ColumnaDetectada>,
+    /// Los valores de la primera fila de datos, en el orden de `encabezados`.
+    pub ejemplo: Vec<String>,
+    /// Filas con datos debajo de los encabezados.
+    pub filas: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HojasDelArchivo {
+    /// En el orden del libro, también las ocultas.
+    pub hojas: Vec<HojaDetectada>,
+    pub solo_lectura: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GravedadDeDiagnostico {
+    /// Impide importar el archivo.
+    Error,
+    /// Informa; la fila se importa o se omite.
+    Aviso,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct DiagnosticoDeFila {
+    pub hoja: String,
+    /// Número de fila de Excel.
+    pub fila: i64,
+    /// Número de columna desde 1; nulo si no es de una sola celda.
+    pub columna: Option<i64>,
+    /// `DestinoDeImportacion`; nulo si es de toda la fila.
+    pub campo: Option<String>,
+    pub gravedad: GravedadDeDiagnostico,
+    /// Código estable, p. ej. `orden_horarios`.
+    pub codigo: String,
+    /// Qué pasa, sin repetir el valor de la celda.
+    pub mensaje: String,
+    /// Qué hacer.
+    pub correccion: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EstadoDeFila {
+    /// Se va a importar.
+    Nueva,
+    /// Ya está en Tracker o en la papelera: no se toca.
+    Omitida,
+    /// Tiene al menos un error.
+    ConErrores,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct FilaDeVistaPrevia {
+    /// Número de fila de Excel.
+    pub numero: i64,
+    pub estado: EstadoDeFila,
+    /// `DestinoDeImportacion` → valor ya leído: fechas `AAAA-MM-DD`, horarios
+    /// `AAAA-MM-DD HH:MM`, regreso `sí` o `no`. Lo ilegible va tal cual.
+    pub valores: BTreeMap<String, Option<String>>,
+    pub diagnosticos: Vec<DiagnosticoDeFila>,
+}
+
+/// `seleccionadas = nuevas + omitidas + con_errores`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct TotalesDeVistaPrevia {
+    pub seleccionadas: i64,
+    pub nuevas: i64,
+    pub omitidas: i64,
+    pub con_errores: i64,
+    /// Diagnósticos de gravedad `aviso`, no filas.
+    pub avisos: i64,
+    /// Filas con datos que el filtro de fecha dejó fuera.
+    pub fuera_de_fecha: i64,
+    /// Viajes que se van a crear o ampliar.
+    pub viajes: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct VistaPreviaDeImportacion {
+    pub lote_id: i64,
+    /// Versión opaca para el `If-Match` de la confirmación.
+    pub version: String,
+    pub hoja: String,
+    pub fila_encabezado: i64,
+    /// En el orden del archivo.
+    pub filas: Vec<FilaDeVistaPrevia>,
+    /// Los de todas las filas, por hoja, fila, columna y código.
+    pub diagnosticos: Vec<DiagnosticoDeFila>,
+    pub totales: TotalesDeVistaPrevia,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ImportacionConfirmada {
+    /// El lote importado; no es el de la vista previa.
+    pub lote_id: i64,
+    pub viajes_creados: i64,
+    /// Creados y ampliados.
+    pub viajes_afectados: i64,
+    pub tramos_creados: i64,
+    /// Primera y última fecha de los viajes afectados.
+    #[schema(format = Date)]
+    pub desde: String,
+    #[schema(format = Date)]
+    pub hasta: String,
+}
+
+/// Los errores de las rutas de importación.
+#[derive(IntoResponses)]
+#[allow(dead_code)]
+pub enum ErroresDeImportacion {
+    /// `datos_invalidos`: cabecera, parte, opción o campo que no cumple su
+    /// regla, o un archivo sin filas por importar.
+    #[response(status = 400)]
+    DatosInvalidos(ErrorDeLaApi),
+    /// `sin_sesion`.
+    #[response(status = 401)]
+    SinSesion(ErrorDeLaApi),
+    /// `sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`.
+    #[response(status = 403)]
+    SinPermiso(ErrorDeLaApi),
+    /// `no_encontrado`: el cliente no está activo, o la plantilla o la vista
+    /// previa no existe o es de otra persona.
+    #[response(status = 404)]
+    NoEncontrado(ErrorDeLaApi),
+    /// `limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o
+    /// 100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.
+    #[response(status = 413)]
+    LimiteExcedido(ErrorDeLaApi),
+    /// `tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la
+    /// ruta.
+    #[response(status = 415)]
+    TipoNoAdmitido(ErrorDeLaApi),
+    /// `archivo_invalido`: está dañado, protegido, trae macros, vínculos
+    /// externos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué
+    /// corregir y, si es una fórmula, en qué celda.
+    #[response(status = 422)]
+    ArchivoInvalido(ErrorDeLaApi),
+    /// `limite`: hay otro archivo en proceso. Lleva `Retry-After`.
+    #[response(status = 429)]
+    Limite(ErrorDeLaApi),
+    /// `error_interno`.
+    #[response(status = 500)]
+    Interno(ErrorDeLaApi),
+    /// `solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.
+    #[response(status = 503)]
+    NoDisponible(ErrorDeLaApi),
+}
+
+/// Parámetros de `GET /api/v2/importaciones/plantillas`.
+#[derive(IntoParams)]
+#[into_params(parameter_in = Query)]
+#[allow(dead_code)]
+pub struct ParametrosDePlantillas {
+    /// Obligatorio.
+    #[param(minimum = 1)]
+    cliente: i64,
+}
+
+// ── Rutas ───────────────────────────────────────────────────────────────
+
+type Id = Result<Path<i64>, PathRejection>;
+
+/// Las plantillas activas de un cliente (R7). Solo `admin`.
+#[utoipa::path(get, path = "/api/v2/importaciones/plantillas",
+    operation_id = "listar_plantillas_de_importacion", tag = "importaciones",
+    params(ParametrosDePlantillas),
+    responses((status = 200, description = "Las plantillas", body = ListaDePlantillas),
+        (status = 404, description = "El cliente no existe o está inactivo", body = ErrorDeLaApi),
+        ErroresDeLectura))]
+pub async fn plantillas(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    RawQuery(_): RawQuery,
+) -> Result<Json<ListaDePlantillas>, AppError> {
+    Err(AppError::Interno)
+}
+
+/// Guarda las correspondencias de un cliente con un nombre (R7). Sin
+/// `If-Match` crea o reactiva; para cambiar una activa, `If-Match` con su
+/// versión. Solo `admin`.
+#[utoipa::path(put, path = "/api/v2/importaciones/plantillas",
+    operation_id = "guardar_plantilla_de_importacion", tag = "importaciones",
+    params(("Idempotency-Key" = String, Header, description = "UUID de este envío"),
+        ("If-Match" = Option<String>, Header,
+            description = "Versión entrecomillada de la plantilla activa con ese nombre")),
+    request_body = PlantillaNueva,
+    responses((status = 200, description = "La plantilla cambió", body = PlantillaDeImportacion),
+        (status = 201, description = "La plantilla se creó o se reactivó",
+            body = PlantillaDeImportacion),
+        (status = 409, description = "`conflicto`: ya hay una activa con ese nombre, cambió desde \
+            que se leyó o la clave ya se usó con otros datos", body = ErrorDeLaApi),
+        ErroresDeImportacion))]
+pub async fn guardar_plantilla(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    _fase: EscrituraNativa,
+) -> Result<(StatusCode, Json<PlantillaDeImportacion>), AppError> {
+    Err(AppError::Interno)
+}
+
+/// Las hojas, encabezados y columnas de un libro, sin guardar nada (R8–R10).
+/// Solo `admin`.
+#[utoipa::path(post, path = "/api/v2/importaciones/hojas",
+    operation_id = "inspeccionar_archivo", tag = "importaciones",
+    request_body(content = ArchivoPorInspeccionar, content_type = "multipart/form-data"),
+    responses((status = 200, description = "Las hojas del libro", body = HojasDelArchivo),
+        ErroresDeImportacion))]
+pub async fn inspeccionar(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    _fase: EscrituraNativa,
+) -> Result<Json<HojasDelArchivo>, AppError> {
+    Err(AppError::Interno)
+}
+
+/// Revisa las filas elegidas sin crear viajes (R10–R14). Con errores también
+/// responde 200, pero esa vista previa no se puede confirmar. Solo `admin`.
+#[utoipa::path(post, path = "/api/v2/importaciones/vistas-previas",
+    operation_id = "crear_vista_previa", tag = "importaciones",
+    params(("Idempotency-Key" = String, Header, description = "UUID de este envío")),
+    request_body(content = ArchivoPorImportar, content_type = "multipart/form-data"),
+    responses((status = 200, description = "El resultado por fila",
+            body = VistaPreviaDeImportacion),
+        (status = 409, description = "`conflicto`: la plantilla cambió o la clave ya se usó con \
+            otros datos", body = ErrorDeLaApi),
+        ErroresDeImportacion))]
+pub async fn validar(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    _fase: EscrituraNativa,
+) -> Result<Json<VistaPreviaDeImportacion>, AppError> {
+    Err(AppError::Interno)
+}
+
+/// Programa los viajes de una vista previa sin errores, todos o ninguno (R15,
+/// R16). Lleva otra vez el mismo archivo y las mismas opciones. Solo `admin`.
+#[utoipa::path(post, path = "/api/v2/importaciones/vistas-previas/{id}/confirmaciones",
+    operation_id = "confirmar_vista_previa", tag = "importaciones",
+    params(("id" = i64, Path, minimum = 1),
+        ("Idempotency-Key" = String, Header, description = "UUID de este envío"),
+        ("If-Match" = String, Header, description = "Versión entrecomillada de la vista previa")),
+    request_body(content = ArchivoPorImportar, content_type = "multipart/form-data"),
+    responses((status = 201, description = "Los viajes quedaron programados",
+            body = ImportacionConfirmada),
+        (status = 409, description = "`conflicto`: la vista previa ya se confirmó, el archivo o \
+            las opciones son otros, o los datos cambiaron y hay que validar de nuevo",
+            body = ErrorDeLaApi),
+        ErroresDeImportacion))]
+pub async fn confirmar(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    _fase: EscrituraNativa,
+    _ruta: Id,
+) -> Result<(StatusCode, Json<ImportacionConfirmada>), AppError> {
+    Err(AppError::Interno)
+}
+
+/// Los errores y avisos de una vista previa propia, o los avisos de su lote
+/// importado (R27). Columnas: hoja, fila, campo, gravedad, mensaje y
+/// corrección. Solo `admin`.
+#[utoipa::path(get, path = "/api/v2/importaciones/lotes/{id}/errores.csv",
+    operation_id = "descargar_errores_de_importacion", tag = "importaciones",
+    params(("id" = i64, Path, minimum = 1)),
+    responses((status = 200, description = "CSV UTF-8", content_type = "text/csv", body = String),
+        (status = 404, description = "El lote no existe o es de otra persona", body = ErrorDeLaApi),
+        ErroresDeLectura))]
+pub async fn errores_csv(
+    State(_): State<AppState>,
+    UsuarioAdmin(_): UsuarioAdmin,
+    _ruta: Id,
+    RawQuery(_): RawQuery,
+) -> Result<Response, AppError> {
+    Err(AppError::Interno)
+}

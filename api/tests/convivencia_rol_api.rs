@@ -111,6 +111,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         ("tracker_solicitudes", 3),
         ("tracker_programacion", 9),
         ("tracker_administracion", 8),
+        ("tracker_importacion", 11),
     ] {
         let permisos = propio(&format!(
             "SELECT pg_has_role('tracker_owner','{rol}','SET')

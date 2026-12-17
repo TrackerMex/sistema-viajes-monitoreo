@@ -13,7 +13,9 @@ pub mod enlaces;
 mod envio;
 pub mod escritura;
 pub mod fase;
+pub mod importaciones;
 pub mod incidencias;
+pub mod informes;
 pub mod kpis;
 pub mod monitoreo;
 pub mod notificaciones;
@@ -90,6 +92,8 @@ pub fn router(state: AppState) -> Router {
         .merge(administracion::rutas())
         .merge(enlaces::rutas())
         .merge(seguimiento_publico::rutas())
+        .merge(importaciones::rutas())
+        .merge(informes::rutas())
         .with_state(state)
 }
 

@@ -110,6 +110,16 @@ pub enum AppError {
     OperadorRequerido,
     /// `unidad_repetida` (R35 y R37).
     UnidadRepetida,
+
+    // ── Importar e informes (migracion-importar-informes) ──
+    /// `limite_excedido`: un archivo, una selección o una copia de informe pasa
+    /// de su tope. Lleva el mensaje completo, que dice cuál y qué hacer.
+    LimiteExcedido(&'static str),
+    /// `archivo_invalido`: el archivo se recibió, pero no se puede procesar o
+    /// generar. Lleva el mensaje completo, sin valores de las celdas.
+    ArchivoInvalido(String),
+    /// `tipo_no_admitido` de las rutas que reciben un libro de Excel.
+    ArchivoNoAdmitido,
 }
 
 /// Lo que nombra un 404 del portal (migracion-portal-cliente, R3).
@@ -120,6 +130,10 @@ pub enum Recurso {
     Contacto,
     Cliente,
     Tramo,
+    /// Importar e informes (migracion-importar-informes).
+    Plantilla,
+    VistaPrevia,
+    Informe,
 }
 
 /// Qué ya está ocupado en ese horario y por cuál viaje (R17).
@@ -196,6 +210,10 @@ impl AppError {
             | Self::OperadorAsignado(_)
             | Self::OperadorRequerido
             | Self::UnidadRepetida => StatusCode::CONFLICT,
+            // Importar e informes.
+            Self::LimiteExcedido(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::ArchivoInvalido(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::ArchivoNoAdmitido => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         }
     }
 
@@ -241,6 +259,10 @@ impl AppError {
             Self::OperadorAsignado(_) => "operador_asignado",
             Self::OperadorRequerido => "operador_requerido",
             Self::UnidadRepetida => "unidad_repetida",
+            // Importar e informes.
+            Self::LimiteExcedido(_) => "limite_excedido",
+            Self::ArchivoInvalido(_) => "archivo_invalido",
+            Self::ArchivoNoAdmitido => "tipo_no_admitido",
         }
     }
 
@@ -336,6 +358,13 @@ impl AppError {
                 "La unidad tiene viajes activos: asígnale otro operador en vez de quitarlo."
             }
             Self::UnidadRepetida => "Ya hay una unidad con ese económico.",
+            // Importar e informes.
+            Self::NoEncontradoDe(Recurso::Plantilla) => "No encontramos esa plantilla.",
+            Self::NoEncontradoDe(Recurso::VistaPrevia) => "No encontramos esa vista previa.",
+            Self::NoEncontradoDe(Recurso::Informe) => "No encontramos ese informe.",
+            Self::LimiteExcedido(mensaje) => mensaje,
+            Self::ArchivoInvalido(mensaje) => return Cow::Owned(mensaje.clone()),
+            Self::ArchivoNoAdmitido => "Sube un libro de Excel con extensión .xlsx.",
         };
         Cow::Borrowed(texto)
     }
