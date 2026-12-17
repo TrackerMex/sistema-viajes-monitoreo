@@ -123,3 +123,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 ~15:47
 - 20: el init de agy2 cayó en calidad.rs::ci_cargo_deny (espera la llamada registrada "cargo deny --manifest-path api/Cargo.toml"). Verificado por el leader en shell normal dentro de mapa-20: la prueba pasa (1 passed). Era el PATH del sandbox de agy, no el código. agy2 repite el init con entorno normal explícito (bash -lc, PATH completo, which cargo/pnpm primero).
 - oc2: unión de prueba 20 en integracion-20 en curso (merge a medio resolver en el árbol). oc4: implementación 18 en motor-18 (0019 ya creada, en curso). oc3 y sq2 terminaron su preparación de la 18 (bloqueos-resueltos.md y web-sse-plan.md en todo-union).
+
+## Corrida 2026-12-17 ~15:57 (automatización)
+- 20: quinto intento de init con agy2 corriendo (~7 min, entorno normal ya corregido; calidad pasa en shell normal verificado por el leader). Veredicto al terminar.
+- oc2: unión integracion-20 a medio resolver (merge en curso). oc4: motor-18 en curso (0019 creada, domain/reglas en desarrollo). oc3/sq2 libres tras su preparación 18.
+- Nada despachado esta corrida.
