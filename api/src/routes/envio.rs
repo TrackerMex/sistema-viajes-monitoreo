@@ -1,6 +1,10 @@
 //! Validaciones comunes a las escrituras con versión e idempotencia.
 
-use crate::{casos::catalogos, error::AppError, routes::AppState};
+use crate::{
+    casos::catalogos,
+    error::AppError,
+    routes::{AppState, captura::trae_campos_reservados},
+};
 use axum::{
     body::{Bytes, to_bytes},
     extract::{FromRequest, Request},
@@ -45,7 +49,7 @@ impl FromRequest<AppState> for EnvioDeAlta {
     async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
         exigir_json(&req)?;
         let clave = clave(req.headers())?;
-        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        let cuerpo = cuerpo(req, false).await?;
         Ok(Self { clave, cuerpo })
     }
 }
@@ -102,7 +106,7 @@ impl FromRequest<AppState> for EnvioDeCambio {
             return Err(AppError::VersionRequerida);
         }
         let version = version(req.headers())?;
-        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        let cuerpo = cuerpo(req, false).await?;
         Ok(Self { version, cuerpo })
     }
 }
@@ -150,6 +154,22 @@ async fn contenido(req: Request) -> Result<Bytes, AppError> {
         .map_err(|_| AppError::CuerpoGrande)
 }
 
+/// Marca, con `Extension`, las rutas donde un campo reservado a monitoreo es
+/// 403 `sin_permiso` antes que cualquier 400 (migracion-portal-cliente, R4).
+/// Monitoreo usa los mismos extractores, y en sus rutas esos campos son los
+/// que escribe.
+#[derive(Clone, Copy)]
+pub struct SinCamposDeMonitoreo;
+
+async fn cuerpo(req: Request, admite_vacio: bool) -> Result<Value, AppError> {
+    let sin_reservados = req.extensions().get::<SinCamposDeMonitoreo>().is_some();
+    let datos = contenido(req).await?;
+    if sin_reservados && trae_campos_reservados(&datos) {
+        return Err(AppError::SinPermiso);
+    }
+    leer_json(&datos, admite_vacio)
+}
+
 impl FromRequest<AppState> for Envio {
     type Rejection = AppError;
     async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
@@ -165,7 +185,7 @@ impl FromRequest<AppState> for Envio {
             .extensions()
             .get::<axum::extract::MatchedPath>()
             .is_some_and(|p| p.as_str() == "/api/v2/solicitudes-edicion/{id}/aplicaciones");
-        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
+        let cuerpo = cuerpo(req, admite_vacio).await?;
         if es_propuesta && crate::casos::solicitudes::incluye_monitoreo(&cuerpo) {
             return Err(AppError::SinPermiso);
         }

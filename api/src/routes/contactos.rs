@@ -9,6 +9,7 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::catalogos::contactos::{self, correo_valido, partes, telefono_valido};
+use crate::casos::catalogos::del_editor;
 use crate::clerk::verificador::SesionClerk;
 use crate::db::contactos::FilaContacto;
 use crate::error::AppError;
@@ -260,7 +261,12 @@ pub async fn crear(
     let cuerpo = Objeto::raiz(&envio.cuerpo, &campos)?;
     let cliente = cuerpo.requerido("cliente_id", cuerpo.id("cliente_id")?)?;
     let cambio = cambio(&cuerpo)?;
-    let contacto = contactos::crear(&estado.pool, &usuario, envio.into(), cliente, cambio).await?;
+    let contacto = del_editor(
+        &estado.pool,
+        &usuario,
+        contactos::crear(&estado.pool, &usuario, envio.into(), cliente, cambio),
+    )
+    .await?;
     Ok((
         StatusCode::CREATED,
         Json(ContactoGuardado {
@@ -296,7 +302,12 @@ pub async fn cambiar(
 ) -> Result<Json<ContactoGuardado>, AppError> {
     let cambio = cambio(&Objeto::raiz(&envio.cuerpo, &CAMPOS)?)?;
     let id = parametros::id_de_la_ruta(ruta).ok_or(contactos::NO_ENCONTRADO)?;
-    let contacto = contactos::cambiar(&estado.pool, &usuario, id, envio.into(), cambio).await?;
+    let contacto = del_editor(
+        &estado.pool,
+        &usuario,
+        contactos::cambiar(&estado.pool, &usuario, id, envio.into(), cambio),
+    )
+    .await?;
     Ok(Json(ContactoGuardado {
         contacto: contacto.into(),
     }))
@@ -328,6 +339,11 @@ pub async fn dar_de_baja(
     envio: EnvioDeBaja,
 ) -> Result<StatusCode, AppError> {
     let id = parametros::id_de_la_ruta(ruta).ok_or(contactos::NO_ENCONTRADO)?;
-    contactos::dar_de_baja(&estado.pool, &usuario, id, envio.into()).await?;
+    del_editor(
+        &estado.pool,
+        &usuario,
+        contactos::dar_de_baja(&estado.pool, &usuario, id, envio.into()),
+    )
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }

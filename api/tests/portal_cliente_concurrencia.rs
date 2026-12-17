@@ -10,10 +10,10 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use comun::clerk::{JwksLocal, RelojDePrueba};
-use comun::lectura::{ADMIN, Api, MONITORISTA, Respuesta};
-use comun::portal::{Envio, clave_nueva, esperar, mandar, version};
+use comun::lectura::{ADMIN, Api, EDITOR_BAJIO, MONITORISTA, Respuesta};
+use comun::portal::{Envio, clave_nueva, con_id, esperar, mandar, rechazo, version};
 use comun::programar::{
-    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, a_la_vez, con, ejecutar, filas,
+    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, a_la_vez, con, ejecutar, filas, foto,
     heredado, jornada, mientras_espera, montar, viaje,
 };
 use serde_json::{Value, json};
@@ -537,4 +537,147 @@ async fn r16_r26_la_medianoche_que_pasa_mientras_espera_cuenta(pool: PgPool) {
         respuesta.error().1,
         "Revisa «tramos[1].salida_patio»: no puede ser de un día anterior a hoy."
     );
+}
+
+/// El viaje 1000 del editor, el contacto 700 y las versiones que leyó: del
+/// viaje, de la unidad 203, del operador 23 y del contacto.
+async fn con_sus_versiones(pool: &PgPool) -> (Api, [String; 4]) {
+    let api = montar(pool).await;
+    esperar(&api, de_un_dia("F-1", UNIDAD, JUAN, HOY), 201).await;
+    ejecutar(
+        pool,
+        "INSERT INTO directorio_monitoreo (id, cliente_id, nombre, telefonos, correos)
+         VALUES (700, 2, 'Contacto', '[]', '[]')",
+    )
+    .await;
+    let lista = async |ruta: &str, campo: &str, id: i64| {
+        let mut lista = api.ok(&format!("/api/v2/{ruta}"), EDITOR_BAJIO).await;
+        version(&con_id(&lista[campo].take(), id))
+    };
+    let versiones = [
+        version(&leer_como_editor(&api, 1000).await),
+        lista("unidades?cliente=2", "unidades", SIN_OPERADOR).await,
+        lista("operadores?cliente=2", "operadores", LUIS).await,
+        lista("contactos?cliente=2", "contactos", 700).await,
+    ];
+    (api, versiones)
+}
+
+/// Las doce escrituras del editor, todas válidas.
+fn escrituras([viaje_1000, unidad, operador, contacto]: &[String; 4]) -> Vec<Envio<'_>> {
+    let un_viaje = viaje("F-2", OTRA_UNIDAD, ANA, vec![jornada(HOY)]);
+    vec![
+        alta(un_viaje),
+        Envio {
+            version: Some(viaje_1000),
+            ..Envio::alta("viajes/1000/tramos", jornada(MANANA))
+        },
+        Envio::cambio("viajes/1000", viaje_1000, json!({ "folio": "F-9" })),
+        Envio::alta("unidades", json!({ "cliente_id": 2, "economico": "B-299" })),
+        Envio::cambio("unidades/203", unidad, json!({ "placas": "X-1" })),
+        Envio::alta("operadores", json!({ "cliente_id": 2, "nombre": "Nuevo" })),
+        Envio::cambio("operadores/23", operador, json!({ "nombre": "Otro" })),
+        Envio::baja("operadores/23", operador),
+        Envio::alta(
+            "contactos",
+            json!({ "cliente_id": 2, "nombre": "Nuevo", "telefonos": ["4775550001"] }),
+        ),
+        Envio::cambio("contactos/700", contacto, json!({ "cargo": "Jefa" })),
+        Envio::baja("contactos/700", contacto),
+        Envio::alta(
+            "rutas-frecuentes/ocultar",
+            json!({ "cliente_id": 2, "origen": "Patio León", "lugar_carga": null,
+                    "destino": "Patio Querétaro" }),
+        ),
+    ]
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r1_r3_r6_quien_pierde_el_acceso_a_media_peticion_recibe_el_error_de_su_rol(pool: PgPool) {
+    let (api, versiones) = con_sus_versiones(&pool).await;
+    let antes = foto(&pool).await;
+    let rol = (
+        "UPDATE decisiones_rol SET rol = 'cliente_lector' WHERE usuario_id = 5",
+        "UPDATE decisiones_rol SET rol = 'cliente_editor' WHERE usuario_id = 5",
+    );
+    let sin_permiso = (
+        403,
+        "sin_permiso",
+        "Tu rol no tiene permiso para esta sección.",
+    );
+    let sin_acceso = (
+        403,
+        "sin_acceso",
+        "Tu cuenta no tiene acceso a Tracker. Pide a un administrador de monitoreo que la revise.",
+    );
+    for (a_medias, (quitar, devolver), esperado) in [
+        // Antes de escribir: PostgreSQL niega el alta, y un cambio no toca
+        // ninguna fila.
+        (false, rol, sin_permiso),
+        // Con lo suyo ya escrito, al guardar su evento.
+        (true, rol, sin_permiso),
+        (
+            true,
+            (
+                "UPDATE usuarios SET activo = false WHERE id = 5",
+                "UPDATE usuarios SET activo = true WHERE id = 5",
+            ),
+            sin_acceso,
+        ),
+        (
+            true,
+            (
+                "DELETE FROM usuario_clientes WHERE usuario_id = 5",
+                "INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (5, 2)",
+            ),
+            (404, "no_encontrado", "No encontramos ese cliente."),
+        ),
+    ] {
+        for envio in escrituras(&versiones) {
+            let caso = format!("{} {}: {quitar}", envio.metodo, envio.ruta);
+            let espera = if a_medias {
+                "tabla:bitacora_eventos".to_owned()
+            } else {
+                format!("envio:{EDITOR_BAJIO}:{}", envio.clave)
+            };
+            let respuesta = mientras_espera(
+                &pool,
+                &espera,
+                mandar(&api, envio),
+                async |conexion: &mut sqlx::PgConnection| {
+                    sqlx::raw_sql(quitar).execute(conexion).await.unwrap();
+                },
+            )
+            .await;
+            let (codigo, mensaje) = respuesta.error();
+            assert_eq!(
+                (respuesta.estado.as_u16(), codigo.as_str(), mensaje.as_str()),
+                esperado,
+                "{caso}"
+            );
+            assert_eq!(foto(&pool).await, antes, "{caso}");
+            ejecutar(&pool, devolver).await;
+        }
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r6_un_permiso_que_falta_en_la_base_sigue_siendo_un_500(pool: PgPool) {
+    let (api, versiones) = con_sus_versiones(&pool).await;
+    // El editor conserva su acceso: si PostgreSQL le niega algo, el error es
+    // nuestro y no se disfraza de 403.
+    ejecutar(
+        &pool,
+        "REVOKE INSERT ON bitacora_eventos FROM tracker_app;
+         DROP POLICY evento_portal ON bitacora_eventos;",
+    )
+    .await;
+    let antes = foto(&pool).await;
+    for envio in escrituras(&versiones) {
+        let caso = format!("{} {}", envio.metodo, envio.ruta);
+        let (codigo, mensaje) = rechazo(&api, envio, 500).await;
+        assert_eq!(codigo, "error_interno", "{caso}");
+        assert!(!mensaje.contains("bitacora_eventos"), "{mensaje}");
+    }
+    assert_eq!(foto(&pool).await, antes);
 }

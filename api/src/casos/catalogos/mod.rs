@@ -16,9 +16,9 @@ use sqlx::PgPool;
 
 use crate::db::eventos::{EventoDeCatalogo, registrar_en_catalogo};
 use crate::db::recibos::{self, Recibo};
-use crate::db::sesion::{TransaccionDeUsuario, transaccion_de_usuario};
+use crate::db::sesion::{TransaccionDeUsuario, acceso_vigente, transaccion_de_usuario};
 use crate::db::{clientes, fase};
-use crate::domain::roles::Usuario;
+use crate::domain::roles::{Rol, Usuario};
 use crate::domain::viajes::FiltroDeCliente;
 use crate::error::{AppError, Recurso};
 
@@ -35,6 +35,38 @@ pub struct Envio {
     pub version: String,
     /// El cuerpo normalizado, para la huella del recibo; nulo en las bajas.
     pub cuerpo: Value,
+}
+
+/// Espera una escritura del editor. Si falló porque a media petición perdió el
+/// acceso, da el error de ese acceso (R1 y R3) y no el que causó: un 500
+/// porque PostgreSQL le negó algo (42501), o el 409 de un cambio que ya no
+/// tocó ninguna fila.
+///
+/// Un 42501 no dice de quién es la culpa: es igual si el usuario perdió su rol
+/// que si a una migración le faltó un permiso. Por eso no se mira el código,
+/// sino el acceso vigente: si sigue siendo el de la petición, el error es
+/// nuestro y se queda como estaba (R6).
+pub async fn del_editor<T>(
+    pool: &PgPool,
+    usuario: &Usuario,
+    escritura: impl Future<Output = Result<T, AppError>>,
+) -> Result<T, AppError> {
+    let error = match escritura.await {
+        Err(error @ (AppError::Interno | AppError::ConflictoDelPortal)) => error,
+        resultado => return resultado,
+    };
+    // Si tampoco se puede saber, vale el primer error.
+    let Ok((rol, clientes)) = acceso_vigente(pool, usuario).await else {
+        return Err(error);
+    };
+    Err(match rol {
+        None => AppError::SinAcceso,
+        Some(rol) if rol != Rol::ClienteEditor => AppError::SinPermiso,
+        Some(_) if !usuario.clientes.iter().all(|c| clientes.contains(c)) => {
+            AppError::NoEncontradoDe(Recurso::Cliente)
+        }
+        Some(_) => error,
+    })
 }
 
 pub(in crate::casos) async fn abrir(

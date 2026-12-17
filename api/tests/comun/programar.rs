@@ -360,12 +360,21 @@ pub async fn mientras_espera<A>(
 
 /// El mismo bloqueo asesor que toman los escritores: `unidad:201` u
 /// `operador:21`, o `folio:2:TN-1`, que no distingue mayúsculas ni acentos.
+/// Con `tabla:viajes` detiene a quien vaya a escribir en esa tabla.
 async fn retener(pool: &PgPool, recurso: &str) -> PgConnection {
     let mut conexion = conexion_aparte(pool).await;
     sqlx::query("BEGIN")
         .execute(&mut conexion)
         .await
         .expect("no se pudo abrir la transacción");
+    if let Some(tabla) = recurso.strip_prefix("tabla:") {
+        let bloqueo = format!("LOCK TABLE {tabla} IN EXCLUSIVE MODE");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(bloqueo))
+            .execute(&mut conexion)
+            .await
+            .expect("no se pudo retener la tabla");
+        return conexion;
+    }
     let clave = if recurso.starts_with("folio:") {
         "SELECT pg_advisory_xact_lock(hashtextextended($1::text COLLATE ci_ai, 0))"
     } else {

@@ -37,20 +37,72 @@ impl FromRow<'_, PgRow> for TramoGuardado {
             estado: EstadoTramo::leer(&estado)
                 .ok_or_else(|| sqlx::Error::Decode("estado de tramo desconocido".into()))?,
             datos: DatosDeTramo {
-                ruta: fila.try_get("ruta")?,
-                origen: fila.try_get("origen")?,
-                lugar_carga: fila.try_get("lugar_carga")?,
-                destino: fila.try_get("destino")?,
-                instrucciones: fila.try_get("instrucciones")?,
-                salida_patio: fila.try_get("salida_patio")?,
-                cita_carga: fila.try_get("cita_carga")?,
-                salida_carga: fila.try_get("salida_carga")?,
-                descarga: fila.try_get("descarga")?,
                 requiere_regreso: fila.try_get("requiere_regreso_origen")?,
                 regreso: fila.try_get("regreso")?,
+                ..datos_comunes(fila)?
             },
         })
     }
+}
+
+/// Lo que un tramo y su despacho tienen en común: todo menos el regreso.
+fn datos_comunes(fila: &PgRow) -> Result<DatosDeTramo, sqlx::Error> {
+    Ok(DatosDeTramo {
+        ruta: fila.try_get("ruta")?,
+        origen: fila.try_get("origen")?,
+        lugar_carga: fila.try_get("lugar_carga")?,
+        destino: fila.try_get("destino")?,
+        instrucciones: fila.try_get("instrucciones")?,
+        salida_patio: fila.try_get("salida_patio")?,
+        cita_carga: fila.try_get("cita_carga")?,
+        salida_carga: fila.try_get("salida_carga")?,
+        descarga: fila.try_get("descarga")?,
+        requiere_regreso: false,
+        regreso: None,
+    })
+}
+
+/// El despacho vinculado de un tramo. Puede diferir de él: monitoreo y el PHP
+/// también lo cambian (R25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DespachoGuardado {
+    pub folio: String,
+    /// `AAAA-MM-DD`.
+    pub fecha_programada: String,
+    /// Sin regreso a origen, que el despacho no tiene.
+    pub datos: DatosDeTramo,
+}
+
+impl FromRow<'_, PgRow> for DespachoGuardado {
+    fn from_row(fila: &PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            folio: fila.try_get("folio")?,
+            fecha_programada: fila.try_get("fecha_programada")?,
+            datos: datos_comunes(fila)?,
+        })
+    }
+}
+
+/// `None` si el despacho no existe, está en la papelera o no es de un cliente
+/// del usuario.
+pub async fn despacho_guardado(
+    tx: &mut TransaccionDeUsuario,
+    despacho: i64,
+) -> Result<Option<DespachoGuardado>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT d.folio, d.fecha_programada::text AS fecha_programada, d.ruta, d.origen, \
+                d.lugar_carga, d.destino, d.instrucciones, \
+                extract(epoch from d.salida_patio_programada)::bigint AS salida_patio, \
+                extract(epoch from d.cita_carga)::bigint AS cita_carga, \
+                extract(epoch from d.salida_carga_programada)::bigint AS salida_carga, \
+                extract(epoch from d.descarga_programada)::bigint AS descarga \
+         FROM despachos d \
+         WHERE d.id = $1 AND d.eliminado_at IS NULL \
+           AND (tracker_es_monitoreo() OR d.cliente_id = ANY(tracker_clientes_del_usuario()))",
+    )
+    .bind(despacho)
+    .fetch_optional(tx.conexion())
+    .await
 }
 
 /// Los tramos del viaje fuera de la papelera, por número.
@@ -221,25 +273,35 @@ pub async fn insertar_despacho(
         .await
 }
 
-/// Deja el despacho como el tramo. Va antes de cambiar el tramo o el folio del
-/// viaje, mientras siguen vinculados; falso si ya no lo están (R26).
+/// Lo que una corrección escribe en el despacho de un tramo (R25).
+pub struct CambioDeDespacho<'a> {
+    /// Las columnas que cambian. Las demás se quedan como están, aunque
+    /// `folio` y `datos` traigan otro valor.
+    pub cambian: Vec<&'static str>,
+    pub folio: &'a str,
+    pub datos: &'a DatosDeTramo,
+    pub campos_editados: String,
+}
+
+/// Va antes de cambiar el tramo o el folio del viaje, mientras el despacho y
+/// el tramo siguen vinculados; falso si ya no lo están (R26).
 pub async fn actualizar_despacho(
     tx: &mut TransaccionDeUsuario,
     despacho: i64,
     tramo: i64,
-    folio: &str,
-    datos: &DatosDeTramo,
-    campos_editados: &str,
+    cambio: &CambioDeDespacho<'_>,
     ahora: SystemTime,
 ) -> Result<bool, sqlx::Error> {
+    let datos = cambio.datos;
     sqlx::query_scalar(
-        "SELECT tracker_prog_actualizar_despacho($1, $2, $3, $4, $5, $6, $7, $8, \
-            to_timestamp($9::bigint), to_timestamp($10::bigint), to_timestamp($11::bigint), \
-            to_timestamp($12::bigint), $13, to_timestamp($14::float8))",
+        "SELECT tracker_prog_actualizar_despacho($1, $2, $3, $4, $5, $6, $7, $8, $9, \
+            to_timestamp($10::bigint), to_timestamp($11::bigint), to_timestamp($12::bigint), \
+            to_timestamp($13::bigint), $14, to_timestamp($15::float8))",
     )
     .bind(despacho)
     .bind(tramo)
-    .bind(folio)
+    .bind(&cambio.cambian)
+    .bind(cambio.folio)
     .bind(&datos.ruta)
     .bind(&datos.origen)
     .bind(&datos.lugar_carga)
@@ -249,7 +311,7 @@ pub async fn actualizar_despacho(
     .bind(datos.cita_carga)
     .bind(datos.salida_carga)
     .bind(datos.descarga)
-    .bind(campos_editados)
+    .bind(&cambio.campos_editados)
     .bind(segundos(ahora))
     .fetch_one(tx.conexion())
     .await
