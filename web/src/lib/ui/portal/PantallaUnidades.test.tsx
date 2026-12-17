@@ -451,6 +451,36 @@ describe("R66: diálogos de unidad y operador", () => {
     });
   });
 
+  it("R66: tras un 409, «Recargar datos» del operador conserva lo escrito, trae lo demás y guarda con la versión nueva", async () => {
+    const escenario: Escenario = {
+      alMutar: async () => {
+        escenario.operadores = [{ ...OPERADOR, telefonos: "477 888 9999", version: "v-o3b" }];
+        throw new ErrorDeApi(409, "conflicto", "Alguien cambió estos datos mientras los editabas.");
+      },
+    };
+    const { mutaciones } = montar("cliente_editor", escenario);
+    await pulsar(await screen.findByRole("button", { name: "Editar operador Juan Pérez" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const nombre = dialogo.getByLabelText(/Nombre/) as HTMLInputElement;
+    const telefonos = dialogo.getByLabelText(/Teléfonos/) as HTMLInputElement;
+    fireEvent.change(nombre, { target: { value: "Juan P. Pérez" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar operador" }));
+    expect(await dialogo.findByText(/Alguien cambió estos datos/)).toBeTruthy();
+
+    escenario.alMutar = async () => ({});
+    fireEvent.click(dialogo.getByRole("button", { name: "Recargar datos" }));
+    await waitFor(() => expect(telefonos.value).toBe("477 888 9999"));
+    expect(nombre.value).toBe("Juan P. Pérez");
+    expect(dialogo.queryByText(/Alguien cambió estos datos/)).toBeNull();
+
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar operador" }));
+    await waitFor(() => expect(mutaciones).toHaveLength(2));
+    const cabeceras = mutaciones[1]?.init.headers as Record<string, string>;
+    expect(cabeceras["If-Match"]).toBe('"v-o3b"');
+    expect(JSON.parse(String(mutaciones[1]?.init.body))).toEqual({ nombre: "Juan P. Pérez" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("dar de baja un operador asignado muestra el 409 y no cierra el diálogo", async () => {
     montar("cliente_editor", {
       alMutar: async () => {
