@@ -140,6 +140,21 @@ describe("R62: cuerpo de corrección solo con lo que cambió", () => {
     });
   });
 
+  it("R62: si faltan números de tramo, cada cambio va al tramo que se corrigió", () => {
+    const original = viaje();
+    const base = original.tramos![0]!;
+    original.tramos = [1, 3, 4].map((numero) => ({
+      ...base,
+      id: 1000 + numero,
+      tramo_numero: numero,
+      origen: `Origen ${numero}`,
+    }));
+    const datos = datosDesdeViaje(original, { folio: original.folio });
+    expect(cuerpoCorregir(datos, original)).toEqual({});
+    datos.tramos[2]!.destino = "Celaya";
+    expect(cuerpoCorregir(datos, original)).toEqual({ tramos: [{ id: 1004, destino: "Celaya" }] });
+  });
+
   it("R62: un tramo nuevo vacío no entra en la corrección", () => {
     const original = viaje();
     const datos: DatosDeProgramacion = {
