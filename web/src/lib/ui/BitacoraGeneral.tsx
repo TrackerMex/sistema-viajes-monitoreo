@@ -42,6 +42,7 @@ export interface PropsDeBitacoraGeneral {
   alCambiarFiltros: (siguiente: FiltrosBitacora, reemplazar?: boolean) => void;
   alLimpiarFiltros: () => void;
   alReintentar: () => void;
+  claveNavegacion?: string | number | undefined;
 }
 
 export function hayFiltrosActivos(filtros: FiltrosBitacora): boolean {
@@ -87,6 +88,7 @@ export function BitacoraGeneral({
   alCambiarFiltros,
   alLimpiarFiltros,
   alReintentar,
+  claveNavegacion,
 }: PropsDeBitacoraGeneral) {
   const folioUrl = filtros.folio !== undefined ? String(filtros.folio) : "";
   const tipoUrl = filtros.tipo !== undefined ? String(filtros.tipo) : "";
@@ -97,19 +99,29 @@ export function BitacoraGeneral({
   // mientras tanto la URL vieja no debe pisar lo escrito (N3).
   const folioPendienteRef = useRef<string | null>(null);
   const temporizadorFolio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navegacionPropiaRef = useRef(false);
+  const [ultimaClaveNav, setUltimaClaveNav] = useState(claveNavegacion);
   const filtrosRef = useRef(filtros);
   filtrosRef.current = filtros;
   const alCambiarRef = useRef(alCambiarFiltros);
   alCambiarRef.current = alCambiarFiltros;
 
-  if (folioUrl !== ultimoFolioUrl) {
+  const cambioClaveExterna = claveNavegacion !== ultimaClaveNav;
+  if (folioUrl !== ultimoFolioUrl || cambioClaveExterna) {
     const pendiente = folioPendienteRef.current;
-    setUltimoFolioUrl(folioUrl);
-    if (pendiente !== null && folioUrl === pendiente.trim()) {
+    const fuePropia = navegacionPropiaRef.current;
+    navegacionPropiaRef.current = false;
+    if (cambioClaveExterna) setUltimaClaveNav(claveNavegacion);
+    if (folioUrl !== ultimoFolioUrl) setUltimoFolioUrl(folioUrl);
+    if (folioUrl !== ultimoFolioUrl && pendiente !== null && folioUrl === pendiente.trim()) {
       // Es nuestra navegación: el campo conserva exactamente lo escrito.
       folioPendienteRef.current = null;
-    } else {
-      // «Atrás», «Limpiar filtros» u otro enlace: la URL manda.
+    } else if (folioUrl !== ultimoFolioUrl || !fuePropia) {
+      // «Atrás», «Limpiar filtros» u otro enlace: cancela espera y manda la URL.
+      if (temporizadorFolio.current) {
+        clearTimeout(temporizadorFolio.current);
+        temporizadorFolio.current = null;
+      }
       folioPendienteRef.current = null;
       setFolioLocal(folioUrl);
     }
@@ -154,6 +166,7 @@ export function BitacoraGeneral({
 
   const actualizar = (parcial: Partial<FiltrosBitacora>, reemplazar = false) => {
     const siguiente = { ...filtrosRef.current, ...parcial, pagina: undefined };
+    navegacionPropiaRef.current = true;
     if (reemplazar) alCambiarRef.current(siguiente, true);
     else alCambiarRef.current(siguiente);
   };
@@ -163,6 +176,8 @@ export function BitacoraGeneral({
       clearTimeout(temporizadorFolio.current);
       temporizadorFolio.current = null;
     }
+    folioPendienteRef.current = null;
+    navegacionPropiaRef.current = true;
     setFolioLocal("");
     alLimpiarFiltros();
   };
@@ -379,6 +394,12 @@ export function BitacoraGeneral({
                       <div className="flex min-w-0 flex-col gap-1">
                         <p className="min-w-0 font-medium text-texto wrap-anywhere">
                           {etiquetaDeAccion(evento.accion)}
+                          {evento.entidad_nombre ? (
+                            <span className="font-normal text-texto-2">
+                              {" "}
+                              · {evento.entidad_nombre}
+                            </span>
+                          ) : null}
                           {evento.tramo_numero !== null && evento.tramo_numero !== undefined ? (
                             <span className="font-normal text-texto-2">
                               {" "}
@@ -393,10 +414,10 @@ export function BitacoraGeneral({
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="min-w-40 whitespace-normal">
+                    <TableCell className="min-w-48 whitespace-normal">
                       <div className="flex min-w-0 items-center gap-2">
                         <Avatar nombre={evento.actor_nombre} decorativo />
-                        <span className="min-w-0 text-texto wrap-anywhere">
+                        <span className="min-w-0 break-words text-texto">
                           {evento.actor_nombre}
                         </span>
                       </div>
@@ -410,6 +431,8 @@ export function BitacoraGeneral({
             </Table>
           </div>
         )
+      ) : cargando && !rangoInvalido ? (
+        <Esqueleto etiqueta="Cargando eventos de la bitácora" className="min-h-144" />
       ) : null}
 
       {!error && datos && totalPaginas > 1 ? (

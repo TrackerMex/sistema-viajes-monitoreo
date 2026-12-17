@@ -6626,6 +6626,12 @@
             "type": "integer",
             "format": "int64"
           },
+          "entidad_nombre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "folio": {
             "type": [
               "string",

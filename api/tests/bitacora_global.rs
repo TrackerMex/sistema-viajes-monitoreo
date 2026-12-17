@@ -568,3 +568,47 @@ fn r14_migracion_incluida_solo_crea_indices_de_eventos() {
         );
     }
 }
+
+#[sqlx::test(migrations = "../db/migrations")]
+async fn r4_r8_nombre_de_cuenta_afectada_en_eventos_de_usuario(pool: PgPool) {
+    escenario(&pool).await;
+    pool.execute(
+        r#"
+        INSERT INTO usuarios (id, email, password_hash, nombre, role, activo)
+        VALUES (88, 'juan.secreto@example.com', 'x', 'Juan Pérez', 'lector', false);
+        INSERT INTO bitacora_eventos
+            (operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
+             cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo, regla_proponente)
+        VALUES
+            (gen_random_uuid(), '2026-12-16 12:00:00+00', 1, 'Ana', 'usuario_desactivado',
+             'usuario', 88, NULL, NULL, NULL, NULL, '{"activo":true}', '{"activo":false}', NULL, NULL),
+            (gen_random_uuid(), '2026-12-16 12:01:00+00', 1, 'Ana', 'usuario_desactivado',
+             'usuario', 999, NULL, NULL, NULL, NULL, '{"activo":true}', '{"activo":false}', NULL, NULL),
+            (gen_random_uuid(), '2026-12-16 12:02:00+00', 2, 'Bea', 'gps',
+             'tramo', 88, 2, 9, 'F-08', 1, NULL, NULL, NULL, NULL);
+        "#,
+    )
+    .await
+    .unwrap();
+
+    let api = Api::nueva(pool).await;
+    let body = api.ok(RUTA, ADMIN).await;
+    assert_eq!(body, api.ok(RUTA, MONITORISTA).await);
+    let texto = body.to_string();
+    assert!(!texto.contains("juan.secreto@example.com"));
+
+    let eventos = body["eventos"].as_array().unwrap();
+    assert_eq!(eventos.len(), 3);
+    // Orden descendente: id 3 (tramo 8), id 2 (usuario 999), id 1 (usuario 8)
+    assert!(eventos[0].get("entidad_nombre").is_none());
+    assert!(eventos[1].get("entidad_nombre").is_none());
+    assert_eq!(eventos[2]["entidad_nombre"], "Juan Pérez");
+    assert_eq!(
+        api.get(RUTA, EDITOR_BAJIO).await.estado,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        api.get(RUTA, LECTOR_BAJIO).await.estado,
+        StatusCode::FORBIDDEN
+    );
+}

@@ -93,7 +93,7 @@ async function montar(
     consultando: boolean;
     error: Error | null;
     filtros: FiltrosBitacora;
-    alCambiarFiltros: (s: FiltrosBitacora) => void;
+    alCambiarFiltros: (s: FiltrosBitacora, reemplazar?: boolean) => void;
     alLimpiarFiltros: () => void;
     alReintentar: () => void;
   }> = {},
@@ -685,5 +685,191 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     await waitFor(() => {
       expect(campo.value).toBe("");
     });
+  });
+
+  it("M1: cambiar URL por otra vía antes de 300 ms cancela el temporizador de Folio y limpia el campo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cambios: Array<FiltrosBitacora> = [];
+    let actualizarExterno: ((f: FiltrosBitacora) => void) | null = null;
+    function Contenedor() {
+      const [filtros, setFiltros] = useState<FiltrosBitacora>({ folio: "ABC" });
+      actualizarExterno = setFiltros;
+      return (
+        <BitacoraGeneral
+          datos={RESPUESTA_BASE}
+          cargando={false}
+          error={null}
+          filtros={filtros}
+          alCambiarFiltros={(siguiente) => {
+            setFiltros(siguiente);
+            cambios.push(siguiente);
+          }}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={vi.fn()}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora?folio=ABC");
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = screen.getByLabelText("Folio") as HTMLInputElement;
+    await usuario.clear(campo);
+    await usuario.type(campo, "XYZ");
+    await act(async () => {
+      actualizarExterno?.({});
+    });
+    expect(campo.value).toBe("");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(cambios).toEqual([]);
+  });
+
+  it("M1: limpiar filtros durante una navegación lenta limpia folioPendienteRef", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let navegarA: ((f: FiltrosBitacora) => void) | null = null;
+    function Contenedor() {
+      const [filtros, setFiltros] = useState<FiltrosBitacora>({ cliente: 1 });
+      navegarA = setFiltros;
+      return (
+        <BitacoraGeneral
+          datos={RESPUESTA_BASE}
+          cargando={false}
+          error={null}
+          filtros={filtros}
+          alCambiarFiltros={vi.fn()}
+          alLimpiarFiltros={() => setFiltros({})}
+          alReintentar={vi.fn()}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora");
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = screen.getByLabelText("Folio") as HTMLInputElement;
+    await usuario.type(campo, "TN ");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    await usuario.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(campo.value).toBe("");
+    // Si después llega ?folio=TN desde la URL, la URL debe mandar y actualizar el campo.
+    await act(async () => {
+      navegarA?.({ folio: "TN" });
+    });
+    expect(campo.value).toBe("TN");
+  });
+
+  it("M2: muestra entidad_nombre junto al evento solo cuando llega", async () => {
+    await montar({
+      datos: {
+        ...RESPUESTA_BASE,
+        total: 2,
+        eventos: [
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 10,
+            accion: "usuario_desactivado",
+            entidad: "usuario",
+            entidad_id: 88,
+            entidad_nombre: "Juan Pérez",
+            tramo_numero: null,
+            viaje_id: null,
+            folio: null,
+            cliente_id: null,
+            cliente_nombre: null,
+          },
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            id: 11,
+            accion: "usuario_desactivado",
+            entidad: "usuario",
+            entidad_id: 999,
+            tramo_numero: null,
+            viaje_id: null,
+            folio: null,
+            cliente_id: null,
+            cliente_nombre: null,
+          },
+        ],
+      },
+    });
+    expect(screen.getByText(/· Juan Pérez/)).toBeTruthy();
+  });
+
+  it("M4 y N5: limpiar cancela temporizador, escribir usa replace=true, y el salto de línea aplica en folio, cambios y usuario", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const llamadas: Array<{ filtros: FiltrosBitacora; reemplazar?: boolean | undefined }> = [];
+    await montar({
+      filtros: { cliente: 1 },
+      alCambiarFiltros: (filtros, reemplazar) => {
+        llamadas.push({ filtros, reemplazar });
+      },
+      datos: {
+        ...RESPUESTA_BASE,
+        total: 1,
+        eventos: [
+          {
+            ...RESPUESTA_BASE.eventos[0]!,
+            folio: "TN-" + "9".repeat(70),
+            actor_nombre: "Administrador",
+            antes: { nota: "a".repeat(60) },
+            despues: { nota: "b".repeat(60) },
+          },
+        ],
+      },
+    });
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const campo = screen.getByLabelText("Folio") as HTMLInputElement;
+    await usuario.type(campo, "ABC");
+    await usuario.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(campo.value).toBe("");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(llamadas).toEqual([]);
+
+    await usuario.type(campo, "DEF");
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(llamadas.at(-1)).toEqual({
+      filtros: { cliente: 1, folio: "DEF", pagina: undefined },
+      reemplazar: true,
+    });
+
+    const enlaceFolio = screen.getByRole("link", { name: "TN-" + "9".repeat(70) });
+    expect(enlaceFolio.className).toContain("wrap-anywhere");
+    const lineaCambio = screen.getByText(new RegExp("b".repeat(40)));
+    expect(lineaCambio.className).toContain("wrap-anywhere");
+    const actor = screen.getByText("Administrador");
+    expect(actor.className).not.toContain("wrap-anywhere");
+    expect(actor.className).toContain("break-words");
+  });
+
+  it("M5: al reintentar tras un error inicial muestra el esqueleto de carga", async () => {
+    let reintentarContenedor: (() => void) | null = null;
+    function Contenedor() {
+      const [estado, setEstado] = useState<{ cargando: boolean; error: Error | null }>({
+        cargando: false,
+        error: new Error("fallo"),
+      });
+      reintentarContenedor = () => setEstado({ cargando: true, error: null });
+      return (
+        <BitacoraGeneral
+          datos={undefined}
+          cargando={estado.cargando}
+          error={estado.error}
+          filtros={{}}
+          alCambiarFiltros={vi.fn()}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={() => reintentarContenedor?.()}
+        />
+      );
+    }
+    await montarConRouter(() => <Contenedor />, "/bitacora");
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    await act(async () => {
+      reintentarContenedor?.();
+    });
+    expect(screen.getByText("Cargando eventos de la bitácora")).toBeTruthy();
   });
 });

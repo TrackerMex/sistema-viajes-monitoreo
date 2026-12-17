@@ -32,6 +32,8 @@ pub struct EventoBitacora {
     pub cliente_id: Option<i64>,
     #[schema(required)]
     pub cliente_nombre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entidad_nombre: Option<String>,
     #[schema(required)]
     pub viaje_id: Option<i64>,
     #[schema(required)]
@@ -164,6 +166,7 @@ impl From<FilaBitacora> for EventoBitacora {
             entidad_id: fila.entidad_id,
             cliente_id: fila.cliente_id,
             cliente_nombre: fila.cliente_nombre,
+            entidad_nombre: fila.entidad_nombre,
             viaje_id: fila.viaje_id,
             folio: fila.folio,
             tramo_numero: e.tramo_numero,
