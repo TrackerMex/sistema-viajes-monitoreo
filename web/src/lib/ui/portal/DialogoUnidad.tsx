@@ -77,6 +77,20 @@ export function DialogoUnidad({
   );
   const [telefonos, setTelefonos] = useState(unidad?.telefonos ?? "");
   const [equipos, setEquipos] = useState(unidad?.equipos ?? "");
+  const [pendienteRecarga, setPendienteRecarga] = useState(false);
+  useEffect(() => {
+    if (!pendienteRecarga) return;
+    setPendienteRecarga(false);
+    if (!base || !unidad) return;
+    if (economico === base.economico) setEconomico(unidad.economico);
+    if (placas === (base.placas ?? "")) setPlacas(unidad.placas ?? "");
+    if (operadorId === (base.operador_id ? String(base.operador_id) : "")) {
+      setOperadorId(unidad.operador_id ? String(unidad.operador_id) : "");
+    }
+    if (telefonos === (base.telefonos ?? "")) setTelefonos(unidad.telefonos ?? "");
+    if (equipos === (base.equipos ?? "")) setEquipos(unidad.equipos ?? "");
+    setBase(unidad);
+  }, [pendienteRecarga, unidad, base, economico, placas, operadorId, telefonos, equipos]);
   const [errorEconomico, setErrorEconomico] = useState<string | undefined>();
   const [errorPlacas, setErrorPlacas] = useState<string | undefined>();
   const [errorTelefonos, setErrorTelefonos] = useState<string | undefined>();
@@ -197,6 +211,7 @@ export function DialogoUnidad({
       operacion={operacion}
       textoBoton="Guardar unidad"
       alCerrar={alCerrar}
+      alRecargar={() => setPendienteRecarga(true)}
       falloEnCampo={Boolean(
         servidorEconomico ||
         servidorOperador ||

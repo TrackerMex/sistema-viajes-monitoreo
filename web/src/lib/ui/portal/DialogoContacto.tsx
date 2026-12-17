@@ -116,6 +116,43 @@ export function DialogoContacto({
   );
   const [acciones, setAcciones] = useState<string[]>(tokensGuardados(contacto?.acciones));
   const [observaciones, setObservaciones] = useState(contacto?.observaciones ?? "");
+  const [pendienteRecarga, setPendienteRecarga] = useState(false);
+  useEffect(() => {
+    if (!pendienteRecarga) return;
+    setPendienteRecarga(false);
+    if (!base || !contacto) return;
+    if (nombre === base.nombre) setNombre(contacto.nombre);
+    if (cargo === (base.cargo ?? "")) setCargo(contacto.cargo ?? "");
+    if (area === (base.area ?? "")) setArea(contacto.area ?? "");
+    if (mismoValor(prioridades, tokensGuardados(base.prioridad))) {
+      setPrioridades(tokensGuardados(contacto.prioridad));
+    }
+    if (mismoValor(telefonos, base.telefonos.length ? base.telefonos : [""])) {
+      setTelefonos(contacto.telefonos.length ? [...contacto.telefonos] : [""]);
+    }
+    if (mismoValor(correos, base.correos.length ? base.correos : [""])) {
+      setCorreos(contacto.correos.length ? [...contacto.correos] : [""]);
+    }
+    if (mismoValor(acciones, tokensGuardados(base.acciones))) {
+      setAcciones(tokensGuardados(contacto.acciones));
+    }
+    if (observaciones === (base.observaciones ?? "")) {
+      setObservaciones(contacto.observaciones ?? "");
+    }
+    setBase(contacto);
+  }, [
+    pendienteRecarga,
+    contacto,
+    base,
+    nombre,
+    cargo,
+    area,
+    prioridades,
+    telefonos,
+    correos,
+    acciones,
+    observaciones,
+  ]);
   const [errorNombre, setErrorNombre] = useState<string | undefined>();
   const [errorGeneral, setErrorGeneral] = useState<string | undefined>();
   const [intento, setIntento] = useState(false);
@@ -297,6 +334,7 @@ export function DialogoContacto({
       operacion={operacion}
       textoBoton="Guardar contacto"
       alCerrar={alCerrar}
+      alRecargar={() => setPendienteRecarga(true)}
       falloEnCampo={Boolean(
         servidorNombre ||
         servidorTelefonos ||

@@ -189,6 +189,38 @@ it("R62: con un tramo corregible hoy, «Corregir programación» aparece y apunt
   expect(enlace.getAttribute("href")).toContain("modo=corregir");
 });
 
+it.each([
+  { estado: "planificado" as const, esperado: true },
+  { estado: "en_curso" as const, esperado: true },
+  { estado: "completado" as const, esperado: false },
+  { estado: "cancelado" as const, esperado: false },
+])(
+  "R61/R62: en estado «$estado», Agregar tramo y Corregir programación = $esperado",
+  async ({ estado, esperado }) => {
+    respuestas.set(YO, yo("cliente_editor"));
+    const viajeEstado: Viaje = {
+      ...primero,
+      estado,
+      tramos: (primero.tramos ?? []).map((t) => ({
+        ...t,
+        estado: "pendiente" as const,
+        dia_captura: "2026-12-31",
+      })),
+    };
+    respuestas.set(lista(), datos([viajeEstado]));
+    montar("/mis-viajes");
+    await region(resumen);
+    expect(screen.getByRole("link", { name: "Duplicar viaje" })).toBeTruthy();
+    if (esperado) {
+      expect(screen.getByRole("link", { name: "Agregar tramo" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Corregir programación" })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("link", { name: "Agregar tramo" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Corregir programación" })).toBeNull();
+    }
+  },
+);
+
 it("R3 la miga de varias empresas depende de la sesión aunque haya un solo viaje", async () => {
   respuestas.set(YO, {
     estado: 200,

@@ -42,10 +42,16 @@ function MisViajes() {
   const tramos = viaje?.tramos ?? [];
   const tramo = tramos.find((t) => t.tramo_numero === busqueda.tramo) ?? tramoEnCurso(tramos);
   const miga = clientes.length === 1 && clientes[0] ? clientes[0].nombre : "PORTAL DEL CLIENTE";
-  // R62: «Corregir programación» solo si algún tramo es corregible hoy.
+  // R61/R62: agregar tramo y corregir programación solo en viajes abiertos
+  // (`planificado` o `en_curso`, igual que la API en agregar_tramo.rs y
+  // corregir_programacion.rs).
+  const viajeAbierto = viaje?.estado === "planificado" || viaje?.estado === "en_curso";
+  const puedeAgregarTramo =
+    esEditor && viajeAbierto && tramos.some((t) => t.estado !== "cancelado");
   const hoy = hoyEnCdmx(ahora);
   const algunoCorregible =
     esEditor &&
+    viajeAbierto &&
     tramos.some(
       (t) =>
         matrizDeCorreccion(
@@ -158,13 +164,15 @@ function MisViajes() {
                   <EnlaceBoton variante="borde" to="/planificar" search={{ duplicar: viaje.id }}>
                     Duplicar viaje
                   </EnlaceBoton>
-                  <EnlaceBoton
-                    variante="borde"
-                    to="/planificar"
-                    search={{ viaje: viaje.id, modo: "agregar-tramo" }}
-                  >
-                    Agregar tramo
-                  </EnlaceBoton>
+                  {puedeAgregarTramo ? (
+                    <EnlaceBoton
+                      variante="borde"
+                      to="/planificar"
+                      search={{ viaje: viaje.id, modo: "agregar-tramo" }}
+                    >
+                      Agregar tramo
+                    </EnlaceBoton>
+                  ) : null}
                   {algunoCorregible ? (
                     <EnlaceBoton
                       variante="borde"

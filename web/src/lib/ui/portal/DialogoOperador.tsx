@@ -38,6 +38,15 @@ export function DialogoOperador({
   const [base, setBase] = useState(operador);
   const enviadoRef = useRef<Record<string, unknown> | null>(null);
   const bloqueadoPrevio = useRef(bloqueado);
+  const [pendienteRecarga, setPendienteRecarga] = useState(false);
+  useEffect(() => {
+    if (!pendienteRecarga) return;
+    setPendienteRecarga(false);
+    if (!base || !operador) return;
+    if (nombre === base.nombre) setNombre(operador.nombre);
+    if (telefonos === (base.telefonos ?? "")) setTelefonos(operador.telefonos ?? "");
+    setBase(operador);
+  }, [pendienteRecarga, operador, base, nombre, telefonos]);
   useEffect(() => {
     const fueBloqueado = bloqueadoPrevio.current;
     bloqueadoPrevio.current = bloqueado;
@@ -138,6 +147,7 @@ export function DialogoOperador({
       operacion={operacion}
       textoBoton={operador ? "Guardar operador" : "Guardar operador"}
       alCerrar={alCerrar}
+      alRecargar={() => setPendienteRecarga(true)}
       falloEnCampo={Boolean(servidorNombre || servidorTelefonos)}
       alEnviar={() => guardar()}
     >
