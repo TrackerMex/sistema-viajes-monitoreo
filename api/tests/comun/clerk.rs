@@ -305,6 +305,7 @@ pub fn estado(pool: PgPool, verificador: Arc<Verificador>) -> AppState {
         pool,
         verificador,
         reloj: reloj_en_fecha_ancla(),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
     }
 }
 

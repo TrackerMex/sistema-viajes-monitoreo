@@ -2303,6 +2303,112 @@
         }
       }
     },
+    "/api/v2/gps/ingesta": {
+      "post": {
+        "tags": [
+          "gps"
+        ],
+        "summary": "`POST /api/v2/gps/ingesta`: guarda un reporte del proveedor de GPS (R2).",
+        "operationId": "recibir_posicion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReporteDePosicion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Reporte aceptado; repetirlo no lo duplica",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteAceptado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un campo fuera de su regla, o una unidad que no se reconoce",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`gps_no_autorizado`: secreto ausente o incorrecto, o receptor apagado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`cuerpo_demasiado_grande`: más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: no es JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite_excedido`, con `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gps": []
+          }
+        ]
+      }
+    },
     "/api/v2/importaciones/hojas": {
       "post": {
         "tags": [
@@ -6635,6 +6741,77 @@
         }
       }
     },
+    "/api/v2/seguimiento-vivo": {
+      "get": {
+        "tags": [
+          "mapa"
+        ],
+        "summary": "`GET /api/v2/seguimiento-vivo`: las unidades activas que puede ver el\nusuario, con su última posición (R4, R5).",
+        "operationId": "seguimiento_vivo",
+        "responses": {
+          "200": {
+            "description": "Las unidades visibles y su última posición",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeguimientoEnVivo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/solicitudes-edicion": {
       "get": {
         "tags": [
@@ -7131,6 +7308,197 @@
           },
           "415": {
             "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/ubicaciones": {
+      "get": {
+        "tags": [
+          "mapa"
+        ],
+        "operationId": "listar_ubicaciones",
+        "responses": {
+          "200": {
+            "description": "Ubicaciones ordenadas (no verificadas primero)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDeUbicaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/ubicaciones/{id}": {
+      "patch": {
+        "tags": [
+          "mapa"
+        ],
+        "operationId": "actualizar_ubicacion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la ubicación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionActualizarUbicacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Ubicación actualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ubicacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ubicación no encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "No es JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -8942,6 +9310,98 @@
           },
           "415": {
             "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/mapa": {
+      "get": {
+        "tags": [
+          "mapa"
+        ],
+        "summary": "`GET /api/v2/viajes/{id}/mapa`: el mapa de un viaje (R4, R5).",
+        "operationId": "mapa_del_viaje",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id del viaje",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Posición, recorrido y ruta del viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaDelViaje"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: no existe, está en la papelera o es de otro cliente",
             "content": {
               "application/json": {
                 "schema": {
@@ -11281,6 +11741,8 @@
           "sin_permiso",
           "no_encontrado",
           "limite",
+          "limite_excedido",
+          "gps_no_autorizado",
           "metodo_no_permitido",
           "solo_lectura",
           "conflicto",
@@ -11302,7 +11764,6 @@
           "reservado_al_operador",
           "ultimo_admin",
           "cuerpo_demasiado_grande",
-          "limite_excedido",
           "tipo_no_admitido",
           "archivo_invalido",
           "autenticacion_no_disponible",
@@ -14166,6 +14627,175 @@
           }
         }
       },
+      "MapaDelEnlace": {
+        "type": "object",
+        "description": "El mapa del viaje en curso (mapa-en-vivo, R12). Nunca trae el recorrido.",
+        "required": [
+          "geocodificado",
+          "paradas"
+        ],
+        "properties": {
+          "avance_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "De 0 a 100.",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "aviso_ruta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "El texto para mostrar cuando `geocodificado` es `false`."
+          },
+          "eta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Llegada estimada al destino del tramo en curso."
+          },
+          "geocodificado": {
+            "type": "boolean",
+            "description": "El origen y el destino del tramo en curso tienen coordenadas."
+          },
+          "gps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PosicionDelEnlace",
+                "description": "`null` si la unidad no ha reportado durante el viaje."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "km_restantes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "paradas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParadaDelMapa"
+            }
+          }
+        }
+      },
+      "MapaDelViaje": {
+        "type": "object",
+        "required": [
+          "viaje_id",
+          "folio",
+          "economico",
+          "estado_viaje",
+          "con_retraso",
+          "geocodificado",
+          "paradas",
+          "traza_real",
+          "tramo_programado"
+        ],
+        "properties": {
+          "avance_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "De 0 a 100.",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "aviso_ruta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "El texto para mostrar cuando `geocodificado` es `false`."
+          },
+          "con_retraso": {
+            "type": "boolean"
+          },
+          "economico": {
+            "type": "string"
+          },
+          "estado_viaje": {
+            "$ref": "#/components/schemas/EstadoDeViaje"
+          },
+          "eta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "geocodificado": {
+            "type": "boolean",
+            "description": "El origen y el destino del tramo en curso tienen coordenadas."
+          },
+          "gps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PosicionGps",
+                "description": "Solo con el viaje en curso."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "km_restantes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "paradas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParadaDelMapa"
+            }
+          },
+          "tramo_programado": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "`[lng, lat]` de lo que falta: de la posición (o el origen) al destino."
+          },
+          "traza_real": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "`[lng, lat]` del recorrido real, en orden: 500 puntos como mucho."
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "MarcaDeMensajes": {
         "type": "object",
         "required": [
@@ -14737,6 +15367,59 @@
           }
         }
       },
+      "ParadaDelMapa": {
+        "type": "object",
+        "description": "Un lugar del tramo en curso con coordenadas.",
+        "required": [
+          "tipo",
+          "etiqueta",
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "etiqueta": {
+            "type": "string",
+            "description": "El texto que tiene el viaje."
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeParadaDelMapa"
+          }
+        }
+      },
+      "PeticionActualizarUbicacion": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng",
+          "etiqueta",
+          "verificado"
+        ],
+        "properties": {
+          "etiqueta": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "verificado": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlantillaDeImportacion": {
         "type": "object",
         "description": "Las correspondencias guardadas de un cliente.",
@@ -14828,6 +15511,69 @@
           }
         },
         "additionalProperties": false
+      },
+      "PosicionDelEnlace": {
+        "type": "object",
+        "description": "La última posición de la unidad durante este viaje. Sin velocidad, rumbo\nni si está detenida.",
+        "required": [
+          "lat",
+          "lng",
+          "ts"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PosicionGps": {
+        "type": "object",
+        "description": "El último reporte de una unidad, por viejo que sea: con más de 30 minutos\nla pantalla lo muestra como «Sin GPS».",
+        "required": [
+          "lat",
+          "lng",
+          "velocidad",
+          "rumbo",
+          "detenido",
+          "ts"
+        ],
+        "properties": {
+          "detenido": {
+            "type": "boolean",
+            "description": "2 km/h o menos en un reporte de 30 minutos o menos."
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "rumbo": {
+            "type": "number",
+            "format": "double",
+            "description": "Grados desde el norte, de 0 a 360."
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "velocidad": {
+            "type": "number",
+            "format": "double",
+            "description": "Kilómetros por hora."
+          }
+        }
       },
       "ProgramaSolicitado": {
         "type": "object",
@@ -14935,6 +15681,67 @@
         },
         "additionalProperties": false
       },
+      "ReporteAceptado": {
+        "type": "object",
+        "required": [
+          "aceptado"
+        ],
+        "properties": {
+          "aceptado": {
+            "type": "boolean",
+            "description": "Siempre `true`, también si el reporte ya se había recibido."
+          }
+        }
+      },
+      "ReporteDePosicion": {
+        "type": "object",
+        "description": "Un reporte de posición.",
+        "required": [
+          "economico_o_equipo",
+          "lat",
+          "lng",
+          "velocidad",
+          "rumbo",
+          "ts"
+        ],
+        "properties": {
+          "economico_o_equipo": {
+            "type": "string",
+            "description": "El económico de la unidad o uno de sus equipos."
+          },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90
+          },
+          "lng": {
+            "type": "number",
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180
+          },
+          "rumbo": {
+            "type": "number",
+            "format": "double",
+            "description": "Grados desde el norte.",
+            "maximum": 360,
+            "minimum": 0
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 con desfase: de hace 30 días a 5 minutos en el futuro."
+          },
+          "velocidad": {
+            "type": "number",
+            "format": "double",
+            "description": "Kilómetros por hora.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "RespuestaDeAviso": {
         "type": "object",
         "required": [
@@ -14960,6 +15767,20 @@
         "properties": {
           "enlace": {
             "$ref": "#/components/schemas/EnlaceDelViaje"
+          }
+        }
+      },
+      "RespuestaDeUbicaciones": {
+        "type": "object",
+        "required": [
+          "ubicaciones"
+        ],
+        "properties": {
+          "ubicaciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ubicacion"
+            }
           }
         }
       },
@@ -15605,6 +16426,27 @@
           }
         }
       },
+      "SeguimientoEnVivo": {
+        "type": "object",
+        "required": [
+          "unidades",
+          "actualizado_at"
+        ],
+        "properties": {
+          "actualizado_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "El «ahora» con el que se calculó la respuesta."
+          },
+          "unidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnidadEnVivo"
+            },
+            "description": "Por económico."
+          }
+        }
+      },
       "Severidad": {
         "type": "string",
         "description": "Severidad de una incidencia.",
@@ -15731,6 +16573,14 @@
               "valores_aplicados": {}
             }
           }
+        ]
+      },
+      "TipoDeParadaDelMapa": {
+        "type": "string",
+        "enum": [
+          "origen",
+          "parada",
+          "destino"
         ]
       },
       "TotalesDeVistaPrevia": {
@@ -16182,6 +17032,44 @@
         },
         "additionalProperties": false
       },
+      "Ubicacion": {
+        "type": "object",
+        "required": [
+          "id",
+          "texto_normalizado",
+          "etiqueta",
+          "lat",
+          "lng",
+          "fuente",
+          "verificado"
+        ],
+        "properties": {
+          "etiqueta": {
+            "type": "string"
+          },
+          "fuente": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "texto_normalizado": {
+            "type": "string"
+          },
+          "verificado": {
+            "type": "boolean"
+          }
+        }
+      },
       "UltimoMensaje": {
         "type": "object",
         "description": "El último mensaje de la otra parte.",
@@ -16263,6 +17151,101 @@
           "version": {
             "type": "string",
             "description": "Versión opaca para `If-Match`. Cambia también al reasignar o renombrar\nsu operador."
+          }
+        }
+      },
+      "UnidadEnVivo": {
+        "type": "object",
+        "description": "Una unidad activa. Los campos del viaje son del que tiene en curso.",
+        "required": [
+          "unidad_id",
+          "economico",
+          "cliente_id",
+          "cliente",
+          "con_retraso"
+        ],
+        "properties": {
+          "avance_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "De 0 a 100.",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "cliente": {
+            "type": "string"
+          },
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "con_retraso": {
+            "type": "boolean"
+          },
+          "economico": {
+            "type": "string"
+          },
+          "estado_viaje": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EstadoDeViaje"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Llegada estimada al destino del tramo en curso."
+          },
+          "folio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PosicionGps",
+                "description": "`null` si la unidad nunca ha reportado."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "km_restantes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unidad_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -16627,6 +17610,17 @@
           "folio": {
             "type": "string"
           },
+          "mapa": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MapaDelEnlace",
+                "description": "`null` sin `mostrar_mapa` o si el viaje no está en curso."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mostrar_mapa": {
             "type": "boolean"
           },
@@ -16715,6 +17709,12 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Token de sesión de Clerk"
+      },
+      "gps": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Tracker-Gps-Token",
+        "description": "Secreto compartido con el proveedor de GPS"
       }
     }
   },

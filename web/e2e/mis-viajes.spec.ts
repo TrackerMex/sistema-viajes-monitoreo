@@ -16,6 +16,53 @@ function region(page: Page, nombre: string): Locator {
   return page.getByRole("region", { name: nombre, exact: true });
 }
 
+const ESTILO_MINIMO = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+};
+
+async function instalarMapa(page: Page) {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(ESTILO_MINIMO),
+    });
+  });
+  await page.route(/\/api\/v2\/viajes\/\d+\/mapa$/, async (route) => {
+    const ruta = new URL(route.request().url()).pathname;
+    const id = Number(/(\d+)\/mapa$/.exec(ruta)?.[1] ?? 0);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viaje_id: id,
+        folio: "TN-48291",
+        economico: "TN-101",
+        estado_viaje: "en_curso",
+        con_retraso: true,
+        geocodificado: true,
+        aviso_ruta: null,
+        gps: {
+          lat: 21.1236,
+          lng: -101.6821,
+          velocidad: 72.5,
+          rumbo: 135,
+          detenido: false,
+          ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+        },
+        eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        km_restantes: 184.2,
+        avance_pct: 64,
+        paradas: [],
+        traza_real: [],
+        tramo_programado: [],
+      }),
+    });
+  });
+}
+
 function viajesParaCliente(): Viaje[] {
   const hoy = hoyEnCdmx();
   const base = viajesDeOperacion();
@@ -128,6 +175,7 @@ test("R1 R2 R3 R4 R8 R9 R10 R11 R16 R17: portal cliente, regiones, axe AA, contr
 }, testInfo) => {
   const viajes = viajesParaCliente();
   await instalarApiSintetica(page, { rol: "cliente_editor", viajes });
+  await instalarMapa(page);
 
   await page.goto("/mis-viajes");
 
@@ -217,6 +265,7 @@ test("R4 R5 R6 R9 R16: selección de viaje, teclado en filtros y tramos, y carru
   page,
 }, testInfo) => {
   await instalarApiSintetica(page, { rol: "cliente_editor", viajes: viajesParaCliente() });
+  await instalarMapa(page);
   await page.goto("/mis-viajes");
 
   const cola = region(page, "Viajes de la empresa");
@@ -268,6 +317,7 @@ test("R1 R13 R14: aislamiento de cliente, vacío sin filtros, limpiar filtros y 
 }) => {
   // R1: cliente_lector en ruta de monitoreo (/inicio) ve aviso sin permiso.
   await instalarApiSintetica(page, { rol: "cliente_lector", viajes: [] });
+  await instalarMapa(page);
   await page.goto("/inicio");
   await expect(page.getByRole("heading", { level: 1, name: "Inicio" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Mis viajes/i })).toBeVisible();
@@ -290,6 +340,7 @@ test("R1 R13 R14: aislamiento de cliente, vacío sin filtros, limpiar filtros y 
   // R14: error 503 muestra aviso y botón Reintentar.
   let fallar = true;
   await instalarApiSintetica(page, { rol: "cliente_editor", viajes: viajesParaCliente() });
+  await instalarMapa(page);
   await page.route("**/api/v2/viajes**", async (route) => {
     if (fallar) {
       await route.fulfill({
@@ -325,6 +376,7 @@ test("R15: datos largos se parten en líneas sin truncarse ni desbordar horizont
   viajes[0]!.tramos![1]!.instrucciones = instruccionLarga;
 
   await instalarApiSintetica(page, { rol: "cliente_editor", viajes });
+  await instalarMapa(page);
   await page.goto("/mis-viajes");
 
   for (const texto of [operadorLargo, origenLargo, instruccionLarga]) {

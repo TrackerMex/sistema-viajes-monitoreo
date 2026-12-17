@@ -85,6 +85,18 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "avisos de monitoreo al operador por WhatsApp (0018)",
     ),
     (
+        "ubicaciones",
+        "coordenadas de los lugares fijos, de la app nueva (0021). No se importa del PHP",
+    ),
+    (
+        "posiciones_gps",
+        "reportes GPS de las unidades, de la app nueva (0021). No se importa del PHP",
+    ),
+    (
+        "gps_equipos",
+        "equipo GPS confirmado por unidad, de la app nueva (0022). No se importa del PHP",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),

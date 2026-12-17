@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { ClienteApi } from "../../lib/auth/api";
 import { useViajesPaginados } from "../../lib/api/viajes";
 import { estadoViaje } from "../../lib/dominio/estados";
 import { hora } from "../../lib/dominio/fechas";
@@ -14,6 +15,7 @@ import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { Filtros } from "../../lib/ui/Filtros";
 import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
+import { SeccionMapaDelViaje } from "../../lib/ui/SeccionMapaDelViaje";
 import { Tarjeta } from "../../lib/ui/Tarjeta";
 import { Vacio } from "../../lib/ui/Vacio";
 import { useAhora } from "../../lib/useAhora";
@@ -23,7 +25,7 @@ export const Route = createFileRoute("/_monitoreo/despacho")({
   validateSearch: validarCola,
 });
 
-function Resumen({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
+function Resumen({ viaje, ahora, api }: { viaje: Viaje; ahora: Date; api: ClienteApi }) {
   const tramo = tramoEnCurso(viaje.tramos);
   const estado = estadoViaje(viaje, tramo, ahora);
   const cita = tramo?.descarga_programada ?? viaje.ultima_descarga;
@@ -53,9 +55,7 @@ function Resumen({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
         <span className="min-w-0 font-medium">{viaje.operador || "Sin operador asignado"}</span>
         <span className="min-w-0 text-texto-2">{viaje.economico}</span>
       </div>
-      <div className="flex min-h-40 rounded-chip bg-fondo">
-        <Vacio>El mapa de despacho llegará con la integración de GPS en vivo.</Vacio>
-      </div>
+      <SeccionMapaDelViaje api={api} viajeId={viaje.id} etiqueta="Mapa de despacho" />
     </Tarjeta>
   );
 }
@@ -128,7 +128,7 @@ function Despacho() {
             viajes.length > 0 && (
               <>
                 {seleccionado ? (
-                  <Resumen viaje={seleccionado} ahora={ahora} />
+                  <Resumen viaje={seleccionado} ahora={ahora} api={api} />
                 ) : (
                   <Vacio>
                     {consulta.hasNextPage

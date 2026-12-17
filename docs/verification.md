@@ -66,10 +66,12 @@ las que le apliquen:
 
 ### Features en paralelo
 
-`sqlx::test` nombra cada base temporal con un hash de la ruta de la prueba, no con `DATABASE_URL`. Dos worktrees que corren `cargo test` contra el mismo servidor usan los mismos nombres y se borran las bases entre sí. Por eso cada worktree tiene su propio PostgreSQL, no solo su propia base:
+`sqlx::test` nombra cada base temporal con un hash de la ruta de la prueba, no con `DATABASE_URL`. Dos worktrees que corren `cargo test` contra el mismo servidor usan los mismos nombres y se borran las bases entre sí. Por eso cada worktree tiene su propio PostgreSQL, no solo su propia base.
+
+Lo mismo pasa con dos corridas dentro de un worktree (un revisor, o alguien que rompe código en una copia): darle otra base a cada quien no basta. Para correr la misma suite a la vez hace falta otro contenedor; en uno compartido, cada quien corre archivos de prueba distintos. El choque no siempre se nota al conectar: si la otra corrida recrea la base a media prueba y todavía no siembra usuarios, la API responde 403 o 500 donde se esperaba otra cosa (visto en `mapa-en-vivo`, 2026-12-17). No se arregla con reintentos ni subiendo tiempos.
 
 ```bash
-docker run -d --name tracker-pruebas-<id> \
+docker run -d --init --name tracker-pruebas-<id> \
   -e POSTGRES_USER=tracker -e POSTGRES_PASSWORD=tracker -e POSTGRES_DB=tracker \
   -p 127.0.0.1:<puerto>:5432 -v "<worktree>/db/migrations:/migraciones:ro" \
   tracker-db-dev:18-3.7 postgres -c fsync=off -c synchronous_commit=off
@@ -78,6 +80,8 @@ DATABASE_URL=postgres://tracker:tracker@localhost:<puerto>/tracker ./init.sh
 ```
 
 - El puerto es 5434 o mayor; 5433 es el de `compose.dev.yml`. Con `fsync=off` las pruebas escriben más rápido: solo sirve para bases desechables.
+- `--init` hace falta porque, sin él, PostgreSQL es el proceso 1 del contenedor: si un `docker exec` queda huérfano y muere por una señal, lo toma como una caída propia y reinicia el servidor con todas las pruebas en curso. En el registro sale como `untracked child process … terminated by signal 13: Broken pipe`.
+- No cortes la salida de `docker exec … psql` con `| head`, que provoca justo eso. Guárdala en un archivo y lee de ahí, o conéctate desde fuera al puerto.
 - `legacy-db` se comparte, porque cada prueba crea ahí su base con un nombre único.
 - Al unir a `main` una migración nueva, `tracker-db-1` queda como `unhealthy` y `entorno_dev` falla en todos los worktrees hasta aplicarla: `docker exec tracker-db-1 aplicar-migraciones`.
 - Crear o borrar contenedores cambia la red del equipo y puede cortar una corrida de Playwright (`ERR_NETWORK_CHANGED`). Hazlo cuando no haya ninguna.

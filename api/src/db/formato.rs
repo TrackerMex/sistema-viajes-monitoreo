@@ -6,7 +6,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{AssertSqlSafe, PgConnection, Postgres, QueryBuilder};
 
 use crate::domain::viajes::FiltroDeCliente;
 
@@ -36,6 +36,22 @@ pub(crate) fn version(partes: &str) -> String {
 /// de la transacción, p. ej. `2026-12-11T05:00:00-06:00`.
 pub(crate) fn instante(expresion: &str) -> String {
     format!(r#"to_char({expresion}, 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM')"#)
+}
+
+/// Segundos Unix como [`instante`], en el mismo orden. Para los que calcula la
+/// API, como la ETA: la zona horaria la pone la transacción.
+pub(crate) async fn instantes(
+    conexion: &mut PgConnection,
+    segundos: &[Option<i64>],
+) -> Result<Vec<Option<String>>, sqlx::Error> {
+    let sql = format!(
+        "SELECT {} FROM unnest($1::bigint[]) WITH ORDINALITY AS i (segundos, n) ORDER BY n",
+        instante("to_timestamp(i.segundos::float8)")
+    );
+    sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(segundos)
+        .fetch_all(conexion)
+        .await
 }
 
 /// `to_char` de una fecha como `AAAA-MM-DD`.

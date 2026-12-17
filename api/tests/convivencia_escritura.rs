@@ -241,7 +241,37 @@ async fn r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas(pool: PgPo
             let mensaje = if es_marca { MARCAS } else { NEUTRO };
             for usuario in [ADMIN, EDITOR_BAJIO] {
                 let r = pedir(&api, metodo.clone(), &ruta, Some(usuario), r#"{"x":"#).await;
-                if r.0 == StatusCode::FORBIDDEN {
+                if ruta.starts_with("/api/v2/ubicaciones") && metodo == Method::PATCH {
+                    // Segunda excepción deliberada (mapa-en-vivo, R6): verificar
+                    // una ubicación sí corre en convivencia (sin EscrituraNativa;
+                    // política evento_ubicacion de la 0021). Con el cuerpo
+                    // truncado de esta sonda, el extractor responde 400 y no se
+                    // toca ninguna fila (lo afirma `cambios` al final); que con
+                    // un cuerpo válido sí escribe ya lo prueba
+                    // mapa_ubicaciones.rs en convivencia.
+                    if r.0 == StatusCode::FORBIDDEN {
+                        // El cliente ni llega al cuerpo: la guarda de monitoreo lo frena.
+                        assert_eq!(r.1["error"]["code"], "sin_permiso", "{metodo} {ruta}");
+                    } else {
+                        assert_eq!(
+                            r.0,
+                            StatusCode::BAD_REQUEST,
+                            "{metodo} {ruta}, usuario {usuario}"
+                        );
+                        assert_eq!(r.1["error"]["code"], "datos_invalidos", "{metodo} {ruta}");
+                    }
+                } else if ruta == "/api/v2/gps/ingesta" {
+                    // Excepción verificada (mapa-en-vivo, R2): el receptor de
+                    // GPS corre siempre, sin EscrituraNativa, y sin el secreto
+                    // del proveedor responde 401 sin tocar ninguna fila (lo
+                    // afirma la aserción de `cambios` al final).
+                    assert_eq!(
+                        r.0,
+                        StatusCode::UNAUTHORIZED,
+                        "{metodo} {ruta}, usuario {usuario}"
+                    );
+                    assert_eq!(r.1["error"]["code"], "gps_no_autorizado", "{metodo} {ruta}");
+                } else if r.0 == StatusCode::FORBIDDEN {
                     assert_eq!(r.1["error"]["code"], "sin_permiso");
                 } else {
                     assert_eq!(r, rechazo(mensaje), "{metodo} {ruta}, usuario {usuario}");

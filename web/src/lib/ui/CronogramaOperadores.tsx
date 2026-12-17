@@ -1,6 +1,10 @@
 import { estadoViaje } from "../dominio/estados";
 import { hora, hoyEnCdmx } from "../dominio/fechas";
 import { minutosDelDia, tramoEnCurso, type Viaje } from "../dominio/viajes";
+import type { UnidadSeguimientoVivo } from "../api/mapa";
+import { estadoEnVivo } from "../dominio/estadoEnVivo";
+import { textoEta } from "../dominio/fechas";
+import { kilometros } from "../dominio/kilometros";
 import { cn } from "../utils";
 import { Avatar } from "./Avatar";
 import { ChipEstado } from "./ChipEstado";
@@ -14,7 +18,15 @@ const colores = {
   retraso: "bg-retraso text-blanco",
 };
 const posicion = (minutos: number) => Math.max(0, Math.min(100, ((minutos - 360) / 720) * 100));
-function Barra({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
+function Barra({
+  viaje,
+  ahora,
+  unidad,
+}: {
+  viaje: Viaje;
+  ahora: Date;
+  unidad?: UnidadSeguimientoVivo | undefined;
+}) {
   const tramo = tramoEnCurso(viaje.tramos);
   const estado = estadoViaje(viaje, tramo, ahora);
   const hoy = hoyEnCdmx(ahora);
@@ -38,6 +50,20 @@ function Barra({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
         <div className="min-w-0 text-cuerpo-chico">
           <p className="font-medium">{viaje.operador || "Sin operador asignado"}</p>
           <p className="text-texto-2">{viaje.economico}</p>
+          {unidad?.gps &&
+          estadoEnVivo(unidad.gps, unidad.con_retraso, ahora).texto === "Sin GPS" ? (
+            <p className="text-texto-2 tabular-nums">
+              Sin GPS · Último reporte {hora(unidad.gps.ts)}
+            </p>
+          ) : unidad?.eta || unidad?.km_restantes != null ? (
+            <p className="text-texto-2 tabular-nums">
+              {unidad.eta ? `ETA ${textoEta(unidad.eta, ahora)}` : null}
+              {unidad.eta && unidad.km_restantes != null ? " · " : null}
+              {unidad.km_restantes != null
+                ? `${kilometros(unidad.km_restantes)} km restantes`
+                : null}
+            </p>
+          ) : null}
           <ChipEstado tono={estado.tono} icono={estado.icono}>
             {estado.texto}
           </ChipEstado>
@@ -93,8 +119,16 @@ interface PropsDeCronograma {
   ahora: Date;
   titulo: string;
   enlace: { a: string; texto: string };
+  /** Unidades en vivo para pintar ETA/km por viaje (R12); opcional. */
+  unidades?: readonly UnidadSeguimientoVivo[] | undefined;
 }
-export function CronogramaOperadores({ viajes, ahora, titulo, enlace }: PropsDeCronograma) {
+export function CronogramaOperadores({
+  viajes,
+  ahora,
+  titulo,
+  enlace,
+  unidades,
+}: PropsDeCronograma) {
   const minuto = minutosDelDia(ahora);
   return (
     <Tarjeta aria-label={titulo} className="@container wrap-break-word">
@@ -121,7 +155,12 @@ export function CronogramaOperadores({ viajes, ahora, titulo, enlace }: PropsDeC
         </div>
       </div>
       {viajes.map((v) => (
-        <Barra key={v.id} viaje={v} ahora={ahora} />
+        <Barra
+          key={v.id}
+          viaje={v}
+          ahora={ahora}
+          unidad={unidades?.find((u) => u.viaje_id === v.id)}
+        />
       ))}
     </Tarjeta>
   );

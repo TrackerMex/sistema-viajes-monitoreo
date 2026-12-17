@@ -16,6 +16,7 @@ export const ETIQUETAS_ACCION: Record<string, string> = {
   nota_agregada: "Nota agregada",
   seguimiento: "Seguimiento",
   gps: "GPS actualizado",
+  ubicacion_actualizada: "Ubicación actualizada",
   estado_viaje: "Estado del viaje",
   estado_tramo: "Estado del tramo",
   uso_ruta: "Uso de ruta",

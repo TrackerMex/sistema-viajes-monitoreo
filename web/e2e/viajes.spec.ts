@@ -36,12 +36,13 @@ test("R7 R8 R13 R15: tabla, tramo activo, horas de CDMX y contraste AA", async (
     "Operador",
     "Unidad",
     "Cita",
+    "ETA",
     "Estado",
   ]);
   await expect(lista.getByRole("link")).toHaveText([...TODOS, sinCita.folio]);
   const fila = lista.getByRole("row").filter({ hasText: "TN-48291" });
   const celdas = fila.getByRole("cell");
-  await expect(celdas).toHaveCount(6);
+  await expect(celdas).toHaveCount(7);
   await expect(celdas.nth(0)).toContainText("15/12/2026");
   await expect(celdas.nth(0).getByRole("link", { name: "TN-48291" })).toHaveAttribute(
     "href",
@@ -65,10 +66,11 @@ test("R7 R8 R13 R15: tabla, tramo activo, horas de CDMX y contraste AA", async (
   await expect(celdas.nth(3)).toHaveText("TN-101");
   await expect(celdas.nth(4)).toHaveText("18:00");
   await expect(celdas.nth(4)).toHaveCSS("font-variant-numeric", /tabular-nums/);
-  await expect(celdas.nth(5)).toHaveText("Con retraso");
+  await expect(celdas.nth(5)).toHaveText("—");
+  await expect(celdas.nth(6)).toHaveText("Con retraso");
   const terminado = lista.getByRole("row").filter({ hasText: "LB-31077" });
   await expect(terminado.getByRole("cell").nth(4)).toHaveText("19:30");
-  await expect(terminado.getByRole("cell").nth(5)).toHaveText("Completado");
+  await expect(terminado.getByRole("cell").nth(6)).toHaveText("Completado");
   await expect(
     lista.getByRole("row").filter({ hasText: sinCita.folio }).getByRole("cell").nth(4),
   ).toHaveText("—");

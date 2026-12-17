@@ -23,10 +23,75 @@ import {
 } from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
+vi.mock("./MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  interface MarcadorStub {
+    id: string | number;
+    economico: string;
+    estadoTexto: string;
+  }
+  const Mapa = (props: {
+    marcadores?: MarcadorStub[] | undefined;
+    etiqueta?: string | undefined;
+  }) =>
+    h(
+      "section",
+      { "aria-label": props.etiqueta ?? "Mapa" },
+      h(
+        "ul",
+        { "aria-label": "Leyenda del mapa" },
+        ["En tiempo", "En riesgo", "Con retraso", "Detenido", "Sin GPS"].map((texto) =>
+          h("li", { key: texto }, texto),
+        ),
+      ),
+      h(
+        "ul",
+        null,
+        (props.marcadores ?? []).map((m) =>
+          h("li", { key: String(m.id) }, `${m.economico} · ${m.estadoTexto}`),
+        ),
+      ),
+    );
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [] };
+});
+
 usarEntornoDePrueba();
 const ruta = "/viajes/812345";
 const detalle = "/api/v2" + ruta;
 const conversacion = detalle + "/mensajes?limite=50";
+const mapaDetalle = detalle + "/mapa";
+const cuerpoMapaDetalle = {
+  viaje_id: 812345,
+  folio: "T-901",
+  economico: "T-21",
+  estado_viaje: "en_curso",
+  con_retraso: false,
+  geocodificado: true,
+  aviso_ruta: null,
+  gps: {
+    lat: 21.1236,
+    lng: -101.6821,
+    velocidad: 72.5,
+    rumbo: 135,
+    detenido: false,
+    ts: "2026-12-16T16:55:00Z",
+  },
+  eta: "2026-12-16T19:10:00Z",
+  km_restantes: 184.2,
+  avance_pct: 64,
+  paradas: [
+    { tipo: "origen", etiqueta: "León", lat: 21.1167, lng: -101.6833 },
+    { tipo: "destino", etiqueta: "Toluca", lat: 19.2826, lng: -99.6557 },
+  ],
+  traza_real: [
+    [-101.6833, 21.1167],
+    [-101.6821, 21.1236],
+  ],
+  tramo_programado: [
+    [-101.6821, 21.1236],
+    [-99.6557, 19.2826],
+  ],
+};
 const copia = (ultimo_refresco: string) => ({
   estado: 200,
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
@@ -82,6 +147,7 @@ beforeEach(() => {
     cuerpo: { mensajes: [], total: 0, pagina: 1, limite: 100 },
   });
   respuestas.set(detalle, ok);
+  respuestas.set(mapaDetalle, { estado: 200, cuerpo: cuerpoMapaDetalle });
 });
 
 it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y cita sin exponer el id", async () => {
@@ -89,7 +155,16 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   await screen.findByRole("heading", { name: "Viaje T-901" }, { timeout: 4000 });
   await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
   expect(rutasPedidas().sort()).toEqual(
-    [YO, detalle, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, conversacion].sort(),
+    [
+      YO,
+      detalle,
+      fase,
+      contador,
+      RUTA_PLANIFICACIONES,
+      RUTA_MENSAJES,
+      conversacion,
+      mapaDetalle,
+    ].sort(),
   );
   const init = fetchFalso.mock.calls.find(([url]) => url === detalle)?.[1];
   expect(init?.method).toBe("GET");
@@ -115,6 +190,17 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   // Y monitoreo puede avisar al operador desde aquí (23, R11).
   expect(screen.getByRole("button", { name: "Avisar al operador por WhatsApp" })).toBeTruthy();
 });
+
+it("R12: el detalle muestra el mapa del trayecto con leyenda y la ETA", async () => {
+  montar(ruta);
+  await screen.findByRole("heading", { name: "Viaje T-901" }, { timeout: 4000 });
+  const mapa = within(await screen.findByRole("region", { name: "Mapa del viaje" }));
+  expect(mapa.getByText("En tiempo")).toBeTruthy();
+  expect(mapa.getByText(/ETA/)).toBeTruthy();
+  expect(mapa.getByText(/184.2 km restantes/)).toBeTruthy();
+  expect(rutasPedidas()).toContain(mapaDetalle);
+});
+
 it("R2 sin sesión solo hay ingreso", async () => {
   falso.poner({ isSignedIn: false, sessionId: null });
   montar(ruta);
@@ -154,6 +240,7 @@ it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", as
   await waitFor(() => expect(boton.getAttribute("aria-busy")).toBeNull());
   expect(document.activeElement).toBe(boton);
   respuestas.set(detalle, ok);
+  respuestas.set(mapaDetalle, { estado: 200, cuerpo: cuerpoMapaDetalle });
   fireEvent.click(boton);
   await screen.findByText("Viaje T-901");
   expect(rutasPedidas().sort()).toEqual(
@@ -167,6 +254,7 @@ it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", as
       detalle,
       detalle,
       detalle,
+      mapaDetalle,
     ].sort(),
   );
 });
@@ -203,7 +291,16 @@ it("R9 el tramo inválido usa el activo y cambiarlo conserva el viaje en caché"
   await screen.findByText("Andén 1");
   expect(router.state.location.searchStr).toBe("?tramo=1");
   expect(rutasPedidas().sort()).toEqual(
-    [YO, detalle, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, conversacion].sort(),
+    [
+      YO,
+      detalle,
+      fase,
+      contador,
+      RUTA_PLANIFICACIONES,
+      RUTA_MENSAJES,
+      conversacion,
+      mapaDetalle,
+    ].sort(),
   );
 });
 
@@ -260,6 +357,8 @@ it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo 
       conversacion,
       detalle,
       detalle,
+      mapaDetalle,
+      mapaDetalle,
     ].sort(),
   );
 });

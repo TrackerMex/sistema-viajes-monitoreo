@@ -39,9 +39,10 @@ describe("R21 R32: navegación de incidencias", () => {
       await act(async () => {
         await queryClient.invalidateQueries({ queryKey: ["incidencias"] });
       });
+      // Con cero no hay insignia visible (4e/6), aunque el nombre conserva el total.
       expect(
         (await screen.findByRole("link", { name: "Incidencias, 0 activas" })).textContent,
-      ).toBe("0");
+      ).toBe("");
     },
   );
 

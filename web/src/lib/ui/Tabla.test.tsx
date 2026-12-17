@@ -62,7 +62,7 @@ const clases = (elemento: Element | null | undefined) =>
   elemento?.getAttribute("class")?.split(/\s+/) ?? [];
 
 describe("R8, R13–R15: Tabla", () => {
-  it("R8: muestra las 6 columnas sin ETA, con encabezado en tarjeta, separadores y folio como único enlace", async () => {
+  it("R8: muestra las 7 columnas con ETA siempre presente, con encabezado en tarjeta, separadores y folio como único enlace", async () => {
     const viaje = crearViaje();
     await montarConRouter(() => <Tabla viajes={[viaje]} />);
 
@@ -70,8 +70,7 @@ describe("R8, R13–R15: Tabla", () => {
     const encabezados = within(tabla)
       .getAllByRole("columnheader")
       .map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(["Folio", "Ruta", "Operador", "Unidad", "Cita", "Estado"]);
-    expect(encabezados).not.toContain("ETA");
+    expect(encabezados).toEqual(["Folio", "Ruta", "Operador", "Unidad", "Cita", "ETA", "Estado"]);
 
     const thead = tabla.querySelector("thead");
     expect(clases(thead)).toContain("bg-tarjeta");
@@ -128,7 +127,7 @@ describe("R8, R13–R15: Tabla", () => {
 
     expect(screen.getByText("20:15")).toBeTruthy();
     expect(screen.getByText("Completado")).toBeTruthy();
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Sin asignar")).toBeTruthy();
     expect(screen.queryByText("SA")).toBeNull();
     expect(screen.getByText("Sin ruta registrada")).toBeTruthy();
@@ -157,5 +156,23 @@ describe("R8, R13–R15: Tabla", () => {
       expect(clases(elemento)).not.toContain("truncate");
     }
     expect(screen.getByText(/Parque Industrial Querétaro Norte/)).toBeTruthy();
+  });
+  it("R12: con `etas` muestra la columna ETA opcional sin romper la llamada sin ella", async () => {
+    const viaje = crearViaje();
+    await montarConRouter(() => (
+      <Tabla viajes={[viaje]} etas={{ 101: "2026-12-16T19:10:00-06:00" }} />
+    ));
+    const tabla = screen.getByRole("table");
+    expect(within(tabla).getByRole("columnheader", { name: "ETA" })).toBeTruthy();
+    expect(within(tabla).getByText(/19:10|13:10/)).toBeTruthy();
+  });
+  it("R12 (4b/6): la columna ETA está siempre, con «—» mientras carga o sin dato", async () => {
+    const viaje = crearViaje();
+    await montarConRouter(() => <Tabla viajes={[viaje]} />);
+    const tabla = screen.getByRole("table");
+    expect(within(tabla).getByRole("columnheader", { name: "ETA" })).toBeTruthy();
+    expect(within(tabla).getAllByRole("row")[1]?.querySelectorAll("td")[5]?.textContent).toContain(
+      "—",
+    );
   });
 });

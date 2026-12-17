@@ -8,6 +8,47 @@ import type { Tramo, Viaje } from "../lib/dominio/viajes";
 import { ResumenMisViajes } from "../lib/ui/ResumenMisViajes";
 import { VistaPublica } from "../lib/ui/VistaPublica";
 
+vi.mock("../lib/ui/MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  interface MarcadorStub {
+    id: string | number;
+    economico: string;
+    estadoTexto: string;
+  }
+  const Mapa = (props: {
+    marcadores?: MarcadorStub[] | undefined;
+    etiqueta?: string | undefined;
+    estados?: readonly string[] | undefined;
+  }) =>
+    h(
+      "section",
+      { "aria-label": props.etiqueta ?? "Mapa" },
+      h(
+        "ul",
+        { "aria-label": "Leyenda del mapa" },
+        (
+          [
+            ["ok", "En tiempo"],
+            ["riesgo", "En riesgo"],
+            ["retraso", "Con retraso"],
+            ["detenido", "Detenido"],
+            ["neutro", "Sin GPS"],
+          ] as readonly (readonly [string, string])[]
+        )
+          .filter(([tono]) => !props.estados || props.estados.includes(tono))
+          .map(([, texto]) => h("li", { key: texto }, texto)),
+      ),
+      h(
+        "ul",
+        null,
+        (props.marcadores ?? []).map((m) =>
+          h("li", { key: String(m.id) }, `${m.economico} · ${m.estadoTexto}`),
+        ),
+      ),
+    );
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [] };
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -46,6 +87,19 @@ const VIAJE = {
         diferencia_descarga_minutos: null,
       },
     },
+  ],
+};
+
+const MAPA_PUBLICO = {
+  geocodificado: true,
+  aviso_ruta: null,
+  gps: { lat: 21.1236, lng: -101.6821, ts: "2026-12-16T14:28:00-06:00" },
+  eta: "2026-12-16T17:10:00-06:00",
+  km_restantes: 184.2,
+  avance_pct: 64,
+  paradas: [
+    { tipo: "origen", etiqueta: "Patio León", lat: 21.1167, lng: -101.6833 },
+    { tipo: "destino", etiqueta: "Patio Querétaro", lat: 20.5888, lng: -100.3899 },
   ],
 };
 
@@ -313,7 +367,103 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(pedir).not.toHaveBeenCalled();
   });
 
-  it("R10 (enmienda tras la revisión): el mismo viaje en curso y sin retraso dice «Sin GPS» en Mis viajes y «En curso» en la vista pública, que nunca dice «Sin GPS»", async () => {
+  it("R12: con mostrar_mapa y viaje en curso el mapa se ve con leyenda y ETA, sin «Sin GPS» visible", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mapa: MAPA_PUBLICO })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    const mapa = await screen.findByRole("region", { name: "Mapa del viaje" });
+    expect(await within(mapa).findByText("En tiempo")).toBeTruthy();
+    expect(mapa.textContent).toContain("101");
+    expect(screen.getByText(/ETA/)).toBeTruthy();
+    expect(document.body.textContent).toContain("184.2 km restantes");
+    // La leyenda pública no enseña «Sin GPS» (prop sinEstadoSinGps).
+    expect(screen.queryByText("Sin GPS")).toBeNull();
+    expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+  });
+
+  it("R12: la ETA deja de llevar la fecha al cambiar el día, sin recargar la página", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T23:59:30-06:00"));
+    const mapa = { ...MAPA_PUBLICO, eta: "2026-12-17T01:10:00-06:00" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mapa })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    for (let i = 0; i < 10 && !document.body.textContent?.includes("ETA"); i++) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+    expect(document.body.textContent).toMatch(/ETA .+ 01:10/);
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(document.body.textContent).toMatch(/ETA 01:10/);
+  });
+
+  it("R12 (4d/4): el aviso_ruta del contrato público se muestra y el mapa sigue con la posición", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        respuesta(200, {
+          ...VIAJE,
+          mapa: {
+            ...MAPA_PUBLICO,
+            geocodificado: false,
+            aviso_ruta: "Falta georreferenciar esta ruta personalizada.",
+          },
+        }),
+      ),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Falta georreferenciar esta ruta personalizada.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Mapa del viaje" })).toBeTruthy();
+  });
+
+  it("R12 (4d/7): aunque la respuesta trajera velocidad o detenido, la pantalla pública no los usa", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        respuesta(200, {
+          ...VIAJE,
+          mapa: {
+            ...MAPA_PUBLICO,
+            gps: { ...MAPA_PUBLICO.gps, velocidad: 88, rumbo: 200, detenido: true },
+          },
+        }),
+      ),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    await screen.findByRole("region", { name: "Mapa del viaje" });
+    expect(await screen.findByText(/101 · Con retraso/)).toBeTruthy();
+    expect(screen.queryByText(/km\/h/)).toBeNull();
+    expect(screen.queryByText("Detenido")).toBeNull();
+    expect(screen.queryByText("88")).toBeNull();
+  });
+
+  it("R12: sin mostrar_mapa o sin viaje en curso el mapa no se dibuja aunque venga el dato", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mostrar_mapa: false, mapa: MAPA_PUBLICO })),
+    );
+    const vista = render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText(/TN-48340/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Mapa del viaje" })).toBeNull();
+    expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+    vista.unmount();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, estado: "completado", mapa: MAPA_PUBLICO })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText(/TN-48340/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Mapa del viaje" })).toBeNull();
+  });
+
+  it("R10 (enmienda tras la revisión): el mismo viaje en curso y sin retraso dice «Sin GPS» en Mis viajes y «En tiempo» en la vista pública, que nunca dice «Sin GPS»", async () => {
     // El mismo viaje: en_curso, sin retraso, tramo con salida de patio real
     // y sin descarga real, sin ningún último reporte GPS en ninguno de los
     // dos lados (ninguna pantalla lo pasa a estadoViaje).
@@ -379,10 +529,10 @@ describe("R7–R10: vista pública del enlace", () => {
     );
     render(<VistaPublica token={TOKEN} />);
     // R10 enmendado tras la revisión (hallazgo 13): quien recibe el enlace no
-    // puede hacer nada con el dato de GPS; el chip dice «En curso». Mis viajes
+    // puede hacer nada con el dato de GPS; el chip dice «En tiempo», como el marcador. Mis viajes
     // (arriba) conserva «Sin GPS» para monitoreo/cliente con sesión.
-    const textoPublica = (await screen.findByText("En curso")).textContent?.trim();
-    expect(textoPublica).toBe("En curso");
+    const textoPublica = (await screen.findByText("En tiempo")).textContent?.trim();
+    expect(textoPublica).toBe("En tiempo");
     expect(screen.queryByText("Sin GPS")).toBeNull();
   });
 
@@ -470,5 +620,78 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(apilada.textContent).toContain("Programado");
     expect(apilada.textContent).toContain("Real");
     expect(apilada.textContent).toContain("Diferencia");
+  });
+});
+
+describe("detalles D y F: tramo en curso y encabezado de nivel 1", () => {
+  it("D: la tabla pública abre en el tramo en curso del contrato, no en el inferido de los horarios", async () => {
+    const dosTramos = {
+      ...VIAJE,
+      tramo_en_curso: 2,
+      tramos: [
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 1,
+          origen: "Patio León",
+          destino: "Patio Querétaro",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            salida_patio_real: "2026-12-16T06:10:00-06:00",
+            descarga_real: null,
+          },
+        },
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 2,
+          origen: "Patio Querétaro",
+          destino: "Bodega Toluca",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            salida_patio_real: null,
+            cita_carga: "2026-12-16T15:30:00-06:00",
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, dosTramos)),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Programado vs. real")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tramo 2" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Tramo 1" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+
+  it("F: las páginas de 404, 429 y 503 tienen encabezado de nivel 1", async () => {
+    const casos = [
+      [
+        404,
+        { error: { code: "no_encontrado", message: "Este enlace venció o no está disponible." } },
+        {},
+      ],
+      [
+        429,
+        { error: { code: "limite", message: "Espera un minuto y vuelve a intentarlo." } },
+        { "Retry-After": "30" },
+      ],
+      [503, { error: { code: "base_no_disponible", message: "La base no respondió." } }, {}],
+    ] as const;
+    for (const [estado, cuerpo, cabeceras] of casos) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => respuesta(estado, cuerpo, { ...cabeceras })),
+      );
+      const { unmount } = render(<VistaPublica token={TOKEN} />);
+      expect(
+        await screen.findByRole("heading", { level: 1 }),
+        `el estado ${estado} no tiene encabezado de nivel 1`,
+      ).toBeTruthy();
+      unmount();
+    }
   });
 });

@@ -74,6 +74,7 @@ pub async fn api_a_las(pool: &PgPool, instante: &str) -> Api {
         reloj: Arc::new(RelojFijo(
             UNIX_EPOCH + Duration::from_secs(segundos.unsigned_abs()),
         )),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
     });
     Api {
         app,
