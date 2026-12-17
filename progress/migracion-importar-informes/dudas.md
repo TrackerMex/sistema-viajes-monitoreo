@@ -36,3 +36,4 @@ Sin más contradicciones encontradas entre la spec (ya enmendada) y el código: 
   - los valores se leen en flujo (`worksheet_cells_reader`), no con rangos completos, y un error de una hoja se propaga;
   - `zip` y `quick-xml` van en las versiones que ya trae `calamine` (9.1 y 0.42); una `zip` 2.x trae seis avisos de seguridad.
   - Falta probar con un libro cifrado de verdad: en este equipo no se pudo generar.
+- **1, resuelta (2026-12-16):** el PDF se genera con `krilla` 0.8.2 y `skrifa` 0.42.1, no con `printpdf`. `printpdf` 0.13.2 funciona, pero trae una dependencia MPL-2.0 que `api/deny.toml` no admite. Se acepta BSD-2-Clause, licencia permisiva. Detalle y código en `sonda-pdf.md`.
