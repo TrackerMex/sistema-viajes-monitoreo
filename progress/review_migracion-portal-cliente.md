@@ -1,5 +1,152 @@
 # review: migracion-portal-cliente
 
+## Segunda revisión
+
+Fecha: 2026-12-17
+Versión revisada: `e1d0865`, rama `feat/migracion-portal-cliente` (con la 14, la 24, la 12 y la 19 unidas)
+**Veredicto: CAMBIOS** (1 hallazgo bloquea, 1 de trazabilidad, 1 medio, 6 bajos)
+
+Las correcciones resuelven lo que se reportó, pero la unión con la 19 deshizo una
+parte del hallazgo 9 y por eso `./init.sh` termina en rojo. Es una línea: con ella,
+en mi copia, las dos pruebas que fallan pasan y no se rompe nada más.
+
+### Lo que hay que corregir
+
+**A. Bloquea · R4 · `api/src/routes/envio.rs`, `impl FromRequest for EnvioDeAlta`.**
+Un campo de monitoreo en un alta responde 400 en vez de 403.
+
+- **Causa:** en el conflicto de la unión `25e59ab` se tomó el lado de la 19
+  (`leer_json(&contenido(req).await?, admite_vacio)?`) y se perdió la búsqueda de
+  campos reservados que `57f68e0` había puesto en `cuerpo(...)`. `git show
+  --remerge-diff 25e59ab` lo muestra; en `api/`, `web/src` y `db/` es lo único que
+  la unión perdió.
+- **Alcance:** falla con cualquier campo reservado, no solo con decimales, en
+  `POST /viajes`, `/unidades`, `/operadores`, `/contactos` y
+  `/rutas-frecuentes/ocultar`. Los `PATCH` y `POST /viajes/{id}/tramos` responden 403.
+- **No es una fuga:** la petición se rechaza igual y la base no cambia (40
+  peticiones, misma foto antes y después). Lo que falla es la respuesta que pide R4.
+- **Reproducción:** `cargo test --test portal_cliente_permisos --test
+  portal_cliente_programar`. Fallan
+  `r4_r5_un_campo_de_monitoreo_es_403_aunque_el_cuerpo_no_se_pueda_leer` y
+  `r4_un_campo_de_monitoreo_es_403_antes_que_cualquier_400`.
+- **Corrección:** `let cuerpo = cuerpo(req, admite_vacio).await?;`. Probada en la
+  copia: 230 pruebas de `portal_cliente_*`, `enlaces_*` y `administracion*` pasan.
+
+**B. Trazabilidad · `specs/migracion-portal-cliente/traceability.md`.** Diez filas
+(R1, R3–R7, R25, R27, R47 y R48) tienen `________` en lugar del commit de
+«correcciones de la revisión en la API y la base». Es `57f68e0`.
+
+### Estado de los hallazgos anteriores
+
+| # | Estado | Cómo se comprobó |
+|---|---|---|
+| 1 Fecha de inicio | Corregido | Sonda en la ruta real: con inicio el 18, los cuatro horarios salen el 18; lo cambiado a mano no se mueve y se avisa |
+| 2 Captura borrada | Corregido | Recarga con otra versión, recarga fallida y 503: la captura sigue y se envía la versión nueva |
+| 3 Aviso fuera de vista | Corregido | Playwright a 1440 y 390: visible, sin nada encima y con foco. Falla al quitar el foco |
+| 4 Tablas temporales | Corregido | Ver «Abuso de lo nuevo» |
+| 5 Despacho pisado | Corregido | Cambiar solo el folio conserva cita, andén e instrucciones propios del despacho; el evento solo dice el folio |
+| 6 Catálogos fallidos | Corregido | Dice que no cargaron y ofrece «Reintentar» |
+| 7 Formulario anterior | Corregido | De «Corregir» a «Planificar viaje» empieza limpio |
+| 8 Protecciones sin prueba | Corregido | Las dos roturas que antes pasaban ahora fallan |
+| 9 403 antes que 400 | **Reapareció** | Corregido en `57f68e0`, deshecho en `25e59ab`: hallazgo A |
+| 10 500 al perder el acceso | Corregido | Seis formas de perderlo, en dos momentos de la petición: 403 o 404, nunca 500 |
+| 17 Observaciones | Corregido | Errores por tramo, viajes terminados, tope de 20 s, «Recargar datos», documentos |
+
+### Hallazgos nuevos que no bloquean
+
+**C. Medio · R9, R58 · `FormularioViaje.tsx` L862–871.** Al recargar con una versión
+nueva, si otra persona cambió **el mismo campo**, se conserva lo capturado sin decir
+que había otro valor. Tras un 409 al menos hay un aviso general. Si el viaje se
+refresca por detrás, sin 409, no hay ninguno: «Guardar correcciones» manda la versión
+nueva y pisa el cambio ajeno. Así, el control de versión de R9 no protege ese campo.
+Corrección sugerida: en `refrescarCaptura`, nombrar en un `Aviso` los campos que
+cambiaron en los dos lados.
+
+**D. Bajo · R6 · `api/src/casos/catalogos/mod.rs` L65.** `del_editor` exige conservar
+**todos** los clientes, no el de la petición. Con dos clientes, un 409 legítimo en uno
+mientras se retira el otro responde 404 «No encontramos ese cliente.». No escribe ni
+revela nada, pero el mensaje confunde. Bastaría con mirar el cliente de la petición.
+
+**E. Bajo · R62 · `FormularioViaje.tsx`.** «Guardar correcciones» sin haber cambiado
+nada manda `PATCH {}` y la API responde 400 «Revisa «cuerpo»: usa un objeto JSON no
+vacío sin claves repetidas.», un texto técnico para el cliente. Mejor no enviarlo.
+
+**F. Bajo · R60 · `FormularioViaje.tsx` L1230–1250.** «Cerrar sesión» con cambios sin
+enviar no pregunta, porque `/entrar` está en `SALIDAS_DE_LA_SESION`. La excepción hace
+falta cuando la aplicación expulsa a la persona, no cuando ella elige salir.
+
+**G. Bajo · R50, R58.** Tras perder el permiso se lee «Lo que capturaste sigue aquí»,
+pero elegir «Planificar viaje» en el riel quita el formulario sin preguntar.
+
+**H. Bajo · R58 · `FormularioViaje.tsx` L913.** Si al recargar el viaje ya no existe,
+dice «No encontramos ese viaje. […] revisa tu conexión y vuelve a intentarlo.».
+Reintentar no puede funcionar.
+
+**I. Bajo · R66 · `DialogoOperador.tsx`.** La recarga tras un 409 funciona (la probé
+con una sonda), pero ninguna prueba la cuida: quitarla, o seguir con la versión vieja,
+deja todo en verde. Unidad y contacto sí tienen prueba.
+
+### Abuso de lo nuevo
+
+- **Tablas temporales:** `tracker_app` y `tracker_servicio` reciben `42501` al crear
+  tablas, vistas, secuencias, tipos o funciones temporales, y no pueden crear nada en
+  `public` ni cambiar las funciones. Con el permiso devuelto a propósito, las guardas
+  siguen dando el rol y los clientes verdaderos.
+- **Perder el acceso a media petición:** cambio a lector, monitorista o admin, 403
+  `sin_permiso`; sin el cliente o con el cliente inactivo, 404; cuenta inactiva, 403
+  `sin_acceso`, o 404 del viaje si ocurre antes de leerlo. Si pierde un cliente ajeno
+  al viaje, la corrección se guarda, como debe.
+- **`cambian` en `tracker_prog_actualizar_despacho`:** admite nulo, vacío, nombres
+  repetidos y columnas de monitoreo sin error, pero no las escribe: la función no las
+  nombra y su rol dueño no tiene permiso sobre ellas. Una salida de patio nula da
+  `23502`.
+- **Recarga que conserva la captura:** si entretanto agregaron otro tramo, el nuevo
+  queda después, marca el error de orden y no envía. Lo único que encontré es C.
+
+### Roturas a propósito
+
+En una copia fuera del worktree con su propio `node_modules`, y con el arreglo de A
+aplicado para partir de verde: 45 roturas (16 en la API y la base, 29 en la web). Las
+pruebas notaron 43. Las dos que pasan son las de I. El aviso del navegador al recargar
+la página solo lo nota Playwright, y es suficiente.
+
+### El límite aceptado se sostiene
+
+Es más fuerte de lo que dice la entrega. `importar` y `refrescar` pasan por
+`tomar_para_comando` (`api/src/db/comando.rs`), que los rechaza con la escritura
+encendida y comparte bloqueo con el cambio de fase. Con el portal abierto,
+`ultimo_refresco` no puede cambiar. Queda una ventana: una pestaña que capturó en solo
+lectura y que se entera a la vez de la última copia y de la apertura. Es una sola vez,
+en el corte, y no pierde nada enviado. Conviene corregir la frase «No ocurre en la
+práctica» con ese caso.
+
+### Comprobaciones
+
+| Qué | Resultado |
+|---|---|
+| `./init.sh` completo | **Falla (101)** en `cargo test`, por A |
+| `cargo test --no-fail-fast` | 835 pasan, **2 fallan** (las de A), 6 ignoradas |
+| Clippy, tipos, lint, formato, auditoría | Sin errores |
+| Vitest | 1045 pasan (96 archivos) |
+| Playwright completo (`E2E_PUERTO=4178`) | 425 pasan, 43 omitidas por ancho, 0 fallan |
+| Trazabilidad | 67 filas; las 423 pruebas citadas existen; los commits citados están en la rama; falta B |
+
+Playwright reescribió 21 capturas versionadas; las devolví con `git restore`. El grafo
+de mapas está desactualizado (solo avisa).
+
+**Para aprobar:** A y B, y `./init.sh` en verde. C–I pueden ir aquí o quedar
+registrados para después; recomiendo C antes del corte.
+
+### Entorno, fuera del código
+
+Los enlaces de `web/node_modules` de este worktree pasan por
+`/tmp/opencode/portal15-mut/web/node_modules`. Si se limpia `/tmp`, la web deja de
+resolver módulos. Se arregla con `pnpm install` en `web/`. No lo toqué.
+
+---
+
+## Paso 1 (primera revisión)
+
 Fecha: 2026-12-16
 Versión revisada: `e235366`, rama `feat/migracion-portal-cliente` (base `570a849`)
 **Veredicto del paso 1: CAMBIOS** (2 hallazgos bloquean, 6 medios, 9 bajos)
