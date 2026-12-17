@@ -391,6 +391,70 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(result.current.noLeidas).toBe(0);
   });
 
+  it("R14/N11: un sondeo que empezó durante «Marcar todas» no pisa la respuesta al terminar", async () => {
+    let resolverMarcado!: (valor: RespuestaPlanificaciones) => void;
+    let resolverSondeoDuranteMarcado!: (valor: RespuestaPlanificaciones) => void;
+    let llamadaGet = 0;
+
+    const api = crearApiFalsa(async (ruta) => {
+      if (ruta.endsWith("/marcar-todas")) {
+        return new Promise<RespuestaPlanificaciones>((resolve) => {
+          resolverMarcado = resolve;
+        });
+      }
+      llamadaGet += 1;
+      if (llamadaGet === 1) {
+        return respuesta([lote({ id: 1, viajes_nuevos: 2, leida: false })]);
+      }
+      return new Promise<RespuestaPlanificaciones>((resolve) => {
+        resolverSondeoDuranteMarcado = resolve;
+      });
+    });
+
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () =>
+        useNotificacionesPlanificacion({
+          api,
+          idSesion: "ses-1",
+          habilitado: true,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    expect(result.current.noLeidas).toBe(1);
+
+    let promesaMarcado!: Promise<RespuestaPlanificaciones>;
+    act(() => {
+      promesaMarcado = result.current.marcarTodas();
+    });
+    await avanzarYVaciar(0);
+
+    // Mientras el marcado sigue pendiente, un refetch (foco) sale de verdad.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await avanzarYVaciar(1);
+    expect(llamadaGet).toBe(2);
+
+    // Termina «Marcar todas» primero: su cancelQueries cancela el sondeo.
+    await act(async () => {
+      resolverMarcado(respuesta([lote({ id: 1, viajes_nuevos: 0, leida: true })]));
+      await promesaMarcado;
+    });
+    await avanzarYVaciar(1);
+    expect(result.current.noLeidas).toBe(0);
+
+    // El sondeo cancelado responde después con lo viejo y no pisa.
+    await act(async () => {
+      resolverSondeoDuranteMarcado(respuesta([lote({ id: 1, viajes_nuevos: 2, leida: false })]));
+    });
+    await avanzarYVaciar(1);
+    expect(result.current.noLeidas).toBe(0);
+  });
+
   it("R16 (corr 2): si new Notification lanza TypeError, conserva el toast y no rompe la pantalla", async () => {
     const mockNotification = vi.fn(() => {
       throw new TypeError("Illegal constructor");
@@ -722,6 +786,13 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
       claveNotificaciones("ses-1"),
     );
     expect(cacheAnterior?.notificaciones[0]?.leida).not.toBe(true);
+    // La lista de la sesión activa tampoco se pisa con la respuesta tardía:
+    // sigue siendo la de «Cuenta Dos», sin marcar.
+    const cacheActiva = queryClient.getQueryData<RespuestaPlanificaciones>(
+      claveNotificaciones("ses-2"),
+    );
+    expect(cacheActiva?.notificaciones[0]?.cliente).toBe("Cuenta Dos");
+    expect(cacheActiva?.notificaciones[0]?.leida).not.toBe(true);
     expect(confirmar).not.toHaveBeenCalled();
   });
 
@@ -768,10 +839,16 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     const api = crearApiFalsa(async () => {
       llamada += 1;
       if (llamada === 1) return respuesta([lote({ id: 1, viajes_nuevos: 1 })]);
-      if (llamada === 4)
+      if (llamada === 4 || llamada === 5)
         return respuesta([
           lote({ id: 1, viajes_nuevos: 3, total_viajes: 4 }),
           lote({ id: 9, cliente: "Oculta", viajes_nuevos: 2 }),
+        ]);
+      if (llamada >= 6)
+        return respuesta([
+          lote({ id: 1, viajes_nuevos: 3, total_viajes: 4 }),
+          lote({ id: 9, cliente: "Oculta", viajes_nuevos: 2 }),
+          lote({ id: 10, cliente: "Oculta Dos", viajes_nuevos: 1 }),
         ]);
       return respuesta([lote({ id: 1, viajes_nuevos: 3, total_viajes: 4 })]);
     });
@@ -796,14 +873,28 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(confirmar).toHaveBeenCalledTimes(1);
     expect(mockNotification).not.toHaveBeenCalled();
 
-    // Oculta y con un lote nuevo: el aviso de escritorio sale una vez, con tag.
+    // Oculta y con un lote nuevo: el aviso de escritorio sale una vez, con
+    // un tag que incluye el id del lote (N10).
     visibilidad = "hidden";
     await avanzarYVaciar(30_000);
     await avanzarYVaciar(1);
     expect(mockNotification).toHaveBeenCalledTimes(1);
     expect(mockNotification).toHaveBeenCalledWith(
       "TrackerMex · Planificaciones",
-      expect.objectContaining({ tag: "planificaciones" }),
+      expect.objectContaining({ tag: "planificaciones-9" }),
+    );
+
+    // Otro sondeo igual no repite; uno con un lote distinto avisa otra vez
+    // con otro tag, sin reemplazar el anterior.
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(mockNotification).toHaveBeenCalledTimes(1);
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(mockNotification).toHaveBeenCalledTimes(2);
+    expect(mockNotification).toHaveBeenLastCalledWith(
+      "TrackerMex · Planificaciones",
+      expect.objectContaining({ tag: "planificaciones-10" }),
     );
   });
 });

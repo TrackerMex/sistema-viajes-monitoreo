@@ -86,10 +86,11 @@ interface VistosDeSesion {
 }
 
 /**
- * Lo ya visto vive junto al QueryClient (uno por sesión de Clerk), no en el
- * componente: el marco desmonta la campana al cambiar la copia y al volver
- * los lotes nuevos no deben tomarse como ya vistos (R16/B1). Al cambiar de
- * cuenta la entrada se reinicia.
+ * Lo ya visto vive junto al QueryClient (hay uno solo para toda la
+ * aplicación), no en el componente: el marco desmonta la campana al cambiar
+ * la copia y al volver los lotes nuevos no deben tomarse como ya vistos
+ * (R16/B1). Por eso la entrada guarda el `idSesion` y se reinicia al cambiar
+ * de cuenta.
  */
 const vistosPorCliente = new WeakMap<object, VistosDeSesion>();
 
@@ -146,7 +147,13 @@ export function useNotificacionesPlanificacion({
       Notification.permission === "granted"
     ) {
       try {
-        new Notification("TrackerMex · Planificaciones", { body: mensaje, tag: "planificaciones" });
+        // N10: el tag lleva los ids de los lotes avisados. Un tag fijo
+        // reemplazaría el aviso anterior sin volver a sonar; con los ids,
+        // cada lote avisa una vez y dos pestañas muestran el mismo aviso.
+        new Notification("TrackerMex · Planificaciones", {
+          body: mensaje,
+          tag: `planificaciones-${nuevas.map((n) => n.id).join("-")}`,
+        });
       } catch {
         // Algunos navegadores móviles lanzan TypeError al construir Notification; queda el toast.
       }
@@ -178,17 +185,16 @@ export function useNotificacionesPlanificacion({
   const marcarLeidaMutation = useMutation({
     mutationFn: (id: number) => marcarPlanificacionLeida(api, id),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey, exact: true });
+      // B8: la sesión se fija al pulsar, en el contexto de la mutación. El
+      // `onSuccess` de un hook re-renderizado ya trae la sesión nueva en su
+      // cierre, así que comparar contra la prop no basta al cambiar de cuenta.
+      return { idSesion };
     },
-    onSuccess: async (respuesta, id) => {
+    onSuccess: async (respuesta, id, contexto) => {
       if (!activoRef.current) return;
       // Si la cuenta cambió mientras la marca estaba pendiente, su respuesta
       // no pisa la caché ni los vistos de la sesión nueva (B5).
-      if (
-        vistosPorCliente.has(queryClient) &&
-        vistosPorCliente.get(queryClient)?.idSesion !== idSesion
-      )
-        return;
+      if (contexto && contexto.idSesion !== idSesion) return;
       ultimaAccionFallidaRef.current = null;
       await queryClient.cancelQueries({ queryKey, exact: true });
       const entrada = entradaVistos(queryClient, idSesion);
@@ -214,15 +220,11 @@ export function useNotificacionesPlanificacion({
   const marcarTodasMutation = useMutation({
     mutationFn: () => marcarTodasPlanificacionesLeidas(api),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey, exact: true });
+      return { idSesion };
     },
-    onSuccess: async (respuesta) => {
+    onSuccess: async (respuesta, _variables, contexto) => {
       if (!activoRef.current) return;
-      if (
-        vistosPorCliente.has(queryClient) &&
-        vistosPorCliente.get(queryClient)?.idSesion !== idSesion
-      )
-        return;
+      if (contexto && contexto.idSesion !== idSesion) return;
       ultimaAccionFallidaRef.current = null;
       await queryClient.cancelQueries({ queryKey, exact: true });
       entradaVistos(queryClient, idSesion).vistos = actualizarVistos(respuesta.notificaciones);
@@ -322,8 +324,17 @@ export function useNotificacionesPlanificacion({
     if (hayErrorDeAccion && errorDeAccionEn === null) setErrorDeAccionEn(Date.now());
     if (!hayErrorDeAccion && errorDeAccionEn !== null) setErrorDeAccionEn(null);
   }, [hayErrorDeAccion, errorDeAccionEn]);
-  const errorVisible =
-    query.isError || (hayErrorDeAccion && !(errorDeAccionEn !== null && exitoEn > errorDeAccionEn));
+  const errorDeAccionVisible =
+    hayErrorDeAccion && !(errorDeAccionEn !== null && exitoEn > errorDeAccionEn);
+  // B7: la acción fallida se olvida en cuanto su error deja de mostrarse,
+  // sea cual sea la causa (un sondeo bueno posterior, otra acción, el
+  // cierre/reapertura del panel o el cambio de sesión, que ya limpia el
+  // ref arriba). Así «Reintentar» solo repite lo que el error visible dice:
+  // si solo queda el error de la consulta, vuelve a consultar.
+  useEffect(() => {
+    if (!errorDeAccionVisible) ultimaAccionFallidaRef.current = null;
+  }, [errorDeAccionVisible]);
+  const errorVisible = query.isError || errorDeAccionVisible;
 
   const notificaciones = query.data?.notificaciones ?? [];
   const noLeidas = query.data?.no_leidas ?? 0;

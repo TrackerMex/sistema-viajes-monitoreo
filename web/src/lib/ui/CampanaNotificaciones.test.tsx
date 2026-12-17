@@ -16,7 +16,7 @@ import type { ClienteApi } from "../auth/api";
 import { CampanaNotificaciones } from "./CampanaNotificaciones";
 import { MarcoApp } from "./MarcoApp";
 import { montarConRouter } from "./prueba/router";
-import { Confirmaciones } from "./Toast";
+import { Confirmaciones, useConfirmacion } from "./Toast";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
 
@@ -759,6 +759,96 @@ describe("R16/B1 con el marco real: la copia nueva no se traga el aviso", () => 
   });
 });
 
+describe("R14/B7: «Reintentar» no repite una marca cuyo error ya no se ve", () => {
+  const ERROR = "No se pudieron cargar las planificaciones. Reintenta en un momento.";
+
+  async function montarConFallo() {
+    let fallarSondeos = false;
+    let conRecienLlegado = false;
+    let llamadasMarcarTodas = 0;
+    let llamadasSondeo = 0;
+    const montada = await montarCampana(async (ruta) => {
+      if (ruta.endsWith("/marcar-todas")) {
+        llamadasMarcarTodas += 1;
+        throw new Error("500 al marcar todas");
+      }
+      llamadasSondeo += 1;
+      if (fallarSondeos) throw new Error("500 al sondear");
+      const base = [lote({ id: 1 })];
+      return respuesta(
+        conRecienLlegado
+          ? [...base, lote({ id: 2, cliente: "Recién llegado", viajes_nuevos: 1 })]
+          : base,
+      );
+    });
+    return {
+      ...montada,
+      contarMarcarTodas: () => llamadasMarcarTodas,
+      contarSondeos: () => llamadasSondeo,
+      soltarRecienLlegado: (valor: boolean) => {
+        conRecienLlegado = valor;
+      },
+      soltarFalloSondeos: (valor: boolean) => {
+        fallarSondeos = valor;
+      },
+    };
+  }
+
+  async function pasos(
+    montar: () => Promise<Awaited<ReturnType<typeof montarConFallo>>>,
+    sinLeerFinal: string,
+  ) {
+    const { contarMarcarTodas, contarSondeos, soltarRecienLlegado, soltarFalloSondeos } =
+      await montar();
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    // 1. «Marcar todas» falla y su error se ve.
+    await usuario.click(within(panel).getByRole("button", { name: "Marcar todas" }));
+    expect(await within(panel).findByText(ERROR)).toBeTruthy();
+    expect(contarMarcarTodas()).toBe(1);
+
+    // 2. Un sondeo bueno retira el error (y puede traer un lote nuevo).
+    soltarRecienLlegado(true);
+    fireEvent.focus(window);
+    await waitFor(() => {
+      expect(within(panel).queryByText(ERROR)).toBeNull();
+    });
+
+    // 3. Más tarde un sondeo falla y vuelve un error: el de la consulta.
+    soltarFalloSondeos(true);
+    fireEvent.focus(window);
+    expect(await within(panel).findByText(ERROR)).toBeTruthy();
+
+    // 4. «Reintentar» repite la consulta que se ve fallando, no la marca vieja.
+    const sondeosAntes = contarSondeos();
+    await usuario.click(within(panel).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => {
+      expect(contarSondeos()).toBeGreaterThan(sondeosAntes);
+    });
+    expect(contarMarcarTodas()).toBe(1);
+    expect(document.body.textContent).not.toContain("Planificaciones marcadas como leídas.");
+    expect(screen.getByRole("button", { name: sinLeerFinal })).toBeTruthy();
+  }
+
+  it("R14/B7: con un lote nuevo llegado tras el fallo, reintentar no vuelve a marcar todas", async () => {
+    await pasos(montarConFallo, "Planificaciones registradas por clientes: 2 sin leer");
+  });
+
+  it("R14/B7: con un solo lote, reintentar tampoco repite el marcar todas fallido", async () => {
+    // El sondeo bueno del paso 2 devuelve el mismo lote: sin lote nuevo.
+    const montarUnLote = async () => {
+      const montada = await montarConFallo();
+      return { ...montada, soltarRecienLlegado: (_valor: boolean) => undefined };
+    };
+    await pasos(montarUnLote, "Planificaciones registradas por clientes: 1 sin leer");
+  });
+});
+
 describe("R15/B5 con la aplicación real: marca pendiente y cambio de cuenta o cierre de sesión", () => {
   const FASE_REAL = "/api/v2/fase";
   const LOTES_REAL = "/api/v2/notificaciones/planificaciones";
@@ -837,6 +927,12 @@ describe("R15/B5 con la aplicación real: marca pendiente y cambio de cuenta o c
     const ubicacionAlCambiar = `${router.state.location.pathname}${router.state.location.searchStr}`;
 
     responderMarca();
+    // Se espera a que la respuesta tardía se procese de verdad antes de
+    // afirmar: sin eso la aserción de abajo pasaría antes de tiempo y la
+    // guarda de `activoRef` quedaría sin probar.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
     await waitFor(() => {
       expect(sinClavesDeNotificaciones(queryClient)).toHaveLength(0);
     });
@@ -858,10 +954,53 @@ describe("R15/B5 con la aplicación real: marca pendiente y cambio de cuenta o c
     });
 
     responderMarca();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
     await waitFor(() => {
       expect(sinClavesDeNotificaciones(queryClient)).toHaveLength(0);
     });
     expect(router.state.location.pathname).toBe("/entrar");
     expect(router.state.location.searchStr).not.toContain("cliente_id");
+  });
+});
+
+describe("N11: íconos de la confirmación", () => {
+  it("N11: el éxito de las otras pantallas lleva el ícono de éxito y el aviso de la campana, el de campana", async () => {
+    function Consumidor() {
+      const avisar = useConfirmacion();
+      return (
+        <>
+          <button type="button" onClick={() => avisar?.("Unidad guardada")}>
+            Guardar
+          </button>
+          <button type="button" onClick={() => avisar?.("Planificaciones nuevas", true)}>
+            Avisar
+          </button>
+        </>
+      );
+    }
+    await montarConRouter(
+      () => (
+        <Confirmaciones>
+          <Consumidor />
+        </Confirmaciones>
+      ),
+      "/inicio",
+    );
+    const usuario = userEvent.setup();
+    const toastDe = (texto: string) =>
+      screen.getByText(texto).closest('[role="status"]') as HTMLElement;
+    await usuario.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Unidad guardada")).toBeTruthy();
+    // El Toast va en un portal a document.body: se acota al toast visible
+    // porque el anterior puede seguir montado en su salida.
+    expect(toastDe("Unidad guardada").querySelector(".lucide-circle-check")).not.toBeNull();
+    expect(toastDe("Unidad guardada").querySelector(".lucide-bell-ring")).toBeNull();
+
+    await usuario.click(screen.getByRole("button", { name: "Avisar" }));
+    expect(await screen.findByText("Planificaciones nuevas")).toBeTruthy();
+    expect(toastDe("Planificaciones nuevas").querySelector(".lucide-bell-ring")).not.toBeNull();
+    expect(toastDe("Planificaciones nuevas").querySelector(".lucide-circle-check")).toBeNull();
   });
 });
