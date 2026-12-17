@@ -65,6 +65,20 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - 20: su init repetido cayó en entorno_dev::r8 porque tracker_dev_20 no tenía la 0022. Despachado a agy2: sqlx migrate run de la 22 en esa base + init completo repetido.
 - Sigue: fusionar 16 (con resolución de conflictos) y 23 en orden; init de la 20 corriendo con agy2.
 
+## Corrida 2026-12-17 ~14:57 (automatización)
+- Main en a5abae6 (bitácora commiteada), 18/24. La 20: agy2 aplicó la 0022 a tracker_dev_20 y repite el init completo (único vivo).
+- Despachada a oc4 la unión de prueba de la 16 en worktree integracion-16 (rama integracion/importar-16 desde main): resolver conflictos conservando portal (cf36453/d58) e importar, regenerar contrato/routeTree y focalizadas, sin init completo. Al entregar limpia, el leader la fusiona a main y marca la 16 done; después la 23.
+
+## Corrida 2026-12-17 ~15:07 (automatización)
+- La 20 volvió a caer en el init repetido por infraestructura: entorno_dev r8_compose (contenedor db unhealthy). Diagnóstico: al DB tracker (5433) le faltaba la migración 0015 aplicada (15/16; su fila quedó success=false). Sin recrear contenedores: la 0015 ya estaba aplicada en objetos y su fila quedó success=true con checksum correcto (verificado: 16/16, ninguna faltante, tracker-db-1 healthy estable).
+- Despachado a agy2: repetir ./init.sh completo de la 20 (único init, con la 0022 ya aplicada en tracker_dev_20).
+
+## Corrida 2026-12-17 ~15:17 (automatización)
+- 20: agy2 relanzó el init (task-198, fuera de sandbox); mientras corre vio 5 fallos de esquema_paridad por definiciones de esquema (probable lista de tablas nativas sin gps_equipos) y los investiga. Si confirma, va corrección en la rama mapa (theo: esquema_paridad/indices) antes de aprobar.
+- 16: oc4 corre las focalizadas de la unión en integracion-16 (importar + portal + esquema + entorno, en tracker_dev_16_integracion). Merge aún sin commitear en esa rama.
+- Nada despachado esta corrida: ambos agentes en curso correcto.
+- oc4 sigue con la unión de prueba de la 16 en integracion-16.
+
 ## Corrida 2026-12-17 ~14:07 (automatización)
 - El init relanzado de la 15 volvió a morir por checksum: la recreación previa con psql no registró migraciones en _sqlx_migrations. agy quedó blocked otra vez pidiendo DROP/CREATE tracker_rev15 + sqlx migrate run; el leader aprobó una vez (opción 1).
 - agy recrea con sqlx y relanza el init completo de cierre sobre d58d6d1. Único init en curso; veredicto paso 3 completo al terminar para fusionar la 15.
