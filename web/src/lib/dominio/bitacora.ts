@@ -3,6 +3,7 @@
 // acciones y el formato de cambios antes→después vivan en un solo lugar.
 import type { components } from "../api/tipos";
 import { textoRol, type RolEfectivo } from "./administracion";
+import { ETIQUETAS_ESTADO_INCIDENCIA } from "./estados";
 import { formatearFechaHora } from "./fechas";
 import { CLAVES_GPS, esJsonGpsReconocido, gpsDe, type EstadoGps } from "./gpsManual";
 
@@ -94,6 +95,8 @@ const ETIQUETAS_DE_VALOR_ESTADO: Record<string, string> = {
   aplicada: "Aplicada",
   rechazada: "Rechazada",
   en_revision: "En revisión",
+  // Estados de incidencia (0009): los textos viven en dominio/estados.
+  ...ETIQUETAS_ESTADO_INCIDENCIA,
 };
 
 const ETIQUETAS_ORIGEN: Record<string, string> = {
