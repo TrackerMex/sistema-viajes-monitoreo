@@ -395,7 +395,7 @@
   {
     "id": 23,
     "name": "mensajes-viaje",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P3",
     "description": "Conversación por viaje entre monitoreo y el cliente dentro de la app, con aviso en la campana (SSE), y aviso al operador por WhatsApp con un enlace wa.me que abre el chat con el mensaje listo, sin API ni costo (decisión del humano del 2026-12-15).",
     "acceptance_criteria": [

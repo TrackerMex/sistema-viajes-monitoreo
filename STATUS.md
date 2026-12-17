@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-17
-**Features completadas**: 19/24 (`feature_list.json`)
-**Siguiente entrega local** — fusionar la 23 (ya aprobada) y cerrar la 20; después la 18 (motor de reglas). [Continuar con Claude Code](#continuar-con-claude-code)
+**Features completadas**: 20/24 (`feature_list.json`)
+**Siguiente entrega local** — cerrar la 20 (mapa en vivo) y después la 18 (motor de reglas). [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -65,7 +65,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Enlace público de seguimiento (19) aprobado para uso local: una persona con permiso comparte un viaje sin pedir cuenta, elige qué se ve y lo puede apagar. [Entrega](progress/impl_enlace-publico-seguimiento.md) y [revisión](progress/review_enlace-publico-seguimiento.md).
 - Portal del cliente (15) aprobada y fusionada a `main` local el 2026-12-17: el cliente_editor captura viajes y tramos programados con las guardas SQL del hallazgo 4, y la numeración real de tramos al corregir. [Revisión](progress/review_migracion-portal-cliente.md).
 - Importar e informes (16) aprobada y fusionada a `main` local el 2026-12-17: importación de la programación desde Excel con errores por fila, informes guardados con PDF/CSV y KPIs. [Revisión](progress/review_migracion-importar-informes.md).
-- Las 5 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Mensajes por viaje (23) aprobada y fusionada a `main` local el 2026-12-17: conversación monitoreo↔cliente con campana y marcas por último mensaje visto, y aviso al operador por WhatsApp con enlace `wa.me`. [Revisión](progress/review_mensajes-viaje.md).
+- Las 4 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -123,6 +124,8 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-17** — Mensajes por viaje (23) fusionada a `main` local: 9 conflictos resueltos por unión (módulos, auth_rls con bitácora_eventos=10, bitácora web), OpenAPI regenerado y focalizadas en verde. La 20 repite su init completo ya corregido `esquema_paridad`; después la 18.
 
 **2026-12-17** — Importar e informes (16) fusionada a `main` local desde la unión de prueba `integracion-16` (conflictos resueltos conservando las correcciones del portal). La 23 sigue aprobada esperando su turno; la 20 corrige `esquema_paridad` (tablas nativas `gps_equipos`/`ubicaciones`) y repetirá su init completo.
 
