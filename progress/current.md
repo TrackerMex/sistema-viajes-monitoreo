@@ -111,3 +111,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 ~15:57 (automatización)
 - 20: tercer init de agy2 sigue en cargo test (~18 min, único vivo). Veredicto final pendiente de esa corrida; al aprobar, fusión de la 20 a main (resolverá contra el portal ya corregido en main) y arranque de la 18.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~15:57 (automatización) — salud del compose
+- La 20 cayó por cuarta vez, otra vez entorno_dev r8_compose: tracker-db-1 regresó a unhealthy porque el repo creció a 18 migraciones (0017+0018) y la imagen solo trae 16 en /migraciones, mientras la base tracker tenía 16 aplicadas. Arreglo sin recrear contenedores: db/migrations copiado a /migraciones en el contenedor, 0017 y 0018 aplicadas a la base tracker con su registro sqlx (checksum SHA-384). Resultado: 18/18 y tracker-db-1 healthy estable. Lección: el healthcheck migraciones-al-dia exige resincronizar imagen o base al agregar migraciones; rebuild de la imagen queda para la 21.
+- Despachado: agy2 repite el init completo de la 20 (4.º intento, causas de entorno resueltas); oc2 previsualiza la fusión de la 20 sobre main; oc3 prepara la verificación de bloqueos de la 18 en todo-union (solo lectura).
