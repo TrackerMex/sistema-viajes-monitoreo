@@ -13,7 +13,9 @@ use crate::clerk::verificador::SesionClerk;
 use crate::error::AppError;
 use crate::routes::administracion;
 use crate::routes::auth::usuario_de_la_sesion;
+use crate::routes::bitacora;
 use crate::routes::incidencias;
+use crate::routes::notificaciones;
 use crate::routes::papelera;
 use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
@@ -38,7 +40,12 @@ const SEGURIDAD: &str = "clerk";
     paths(
         salud::salud,
         auth::yo,
+        bitacora::listar,
         fase::fase,
+        notificaciones::planificaciones,
+        notificaciones::marcar_leida,
+        notificaciones::marcar_leidas,
+        notificaciones::marcar_todas,
         viajes::listar,
         viajes::obtener,
         unidades::listar,
@@ -81,7 +88,12 @@ const SEGURIDAD: &str = "clerk";
         seguimiento_publico::ver,
         documento,
     ),
-    components(schemas(incidencias::FiltroIncidencias, incidencias::OrigenIncidencia, incidencias::EstadoIncidencia)),
+    components(schemas(
+        notificaciones::ListaPlanificaciones,
+        incidencias::FiltroIncidencias,
+        incidencias::OrigenIncidencia,
+        incidencias::EstadoIncidencia,
+    )),
     modifiers(&SesionDeClerk)
 )]
 pub struct ApiDoc;

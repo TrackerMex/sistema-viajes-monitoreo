@@ -8,6 +8,7 @@ pub mod estados;
 pub mod fechas;
 pub mod horarios;
 pub mod incidencias;
+pub mod notificaciones;
 pub mod paginacion;
 pub mod refresco;
 pub mod roles;

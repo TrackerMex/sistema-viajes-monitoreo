@@ -4,6 +4,7 @@
 pub mod accesos;
 pub mod administracion;
 pub mod auth;
+pub mod bitacora;
 pub mod clerk;
 pub mod consultar_fase;
 pub mod despachos;
@@ -12,6 +13,7 @@ pub mod guardar_viaje;
 pub mod incidencias;
 pub mod kpis;
 pub mod monitoreo;
+pub mod notificaciones;
 pub mod origen_destino;
 pub mod papelera;
 pub mod refrescar;

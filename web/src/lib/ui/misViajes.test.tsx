@@ -15,13 +15,18 @@ import {
   yo,
 } from "../auth/prueba/entorno";
 import type { Viaje } from "../dominio/viajes";
+import {
+  RUTA_CONTADOR_INCIDENCIAS,
+  RUTA_FASE as fase,
+  RUTA_PLANIFICACIONES,
+  responderPlanificacionesVacias,
+} from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
 usarEntornoDePrueba();
 
 // En CDMX todavía es 31 de diciembre. «Próximos» también cambia de año.
 const ahora = "2027-01-01T04:30:00Z";
-const fase = "/api/v2/fase";
 const copia = (ultimo_refresco: string) => ({
   estado: 200,
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
@@ -31,6 +36,7 @@ const copia = (ultimo_refresco: string) => ({
 function peticionesPortal() {
   const rutas = rutasPedidas();
   expect(rutas.filter((r) => r === fase)).toHaveLength(1);
+  expect(rutas.filter((r) => r === RUTA_PLANIFICACIONES)).toHaveLength(0);
   return rutas.filter((r) => r !== fase);
 }
 const hoy = "desde=2026-12-31&hasta=2026-12-31";
@@ -398,6 +404,7 @@ it("R22 R24 R2 una copia nueva retira el viaje que ya no pertenece al cliente si
 
 it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir viajes", async () => {
   respuestas.set(YO, yo("admin"));
+  responderPlanificacionesVacias();
   const { router, queryClient } = montar("/despacho");
   await region("Viaje seleccionado");
   await screen.findByText(/Solo lectura. Datos/);
@@ -407,12 +414,13 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
   expect(document.body.textContent).not.toContain(primero.folio);
   expect(queryClient.getQueriesData({ queryKey: ["viajes"] })).toEqual([]);
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([
-    YO,
-    lista(),
-    "/api/v2/incidencias?origen=viaje&limite=1",
-    YO,
-  ]);
+  expect(
+    rutasPedidas()
+      .filter((url) => url !== fase)
+      .sort(),
+  ).toEqual(
+    [YO, lista(), RUTA_CONTADOR_INCIDENCIAS, RUTA_PLANIFICACIONES, RUTA_PLANIFICACIONES, YO].sort(),
+  );
   await act(() => router.navigate({ to: "/viajes" }));
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
   expect(rutasPedidas().filter((url) => url === lista())).toHaveLength(1);

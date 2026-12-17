@@ -61,7 +61,7 @@ describe("R9: BitacoraViaje dibuja los eventos", () => {
     expect(screen.getByText(/Tramo 2/)).toBeTruthy();
     expect(screen.getByText(/María Hernández/)).toBeTruthy();
     expect(screen.getAllByText(/16\/12\/2026/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/salida patio real/i)).toBeTruthy();
+    expect(screen.getByText(/salida de patio real/i)).toBeTruthy();
     expect(screen.getByText(/Motivo: Cierre del tramo tras la descarga/)).toBeTruthy();
     expect(screen.getByText(/Regla: motor-horarios/)).toBeTruthy();
     expect(screen.getByText(/TN-0102/)).toBeTruthy();
