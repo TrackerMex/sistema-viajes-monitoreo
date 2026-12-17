@@ -1,6 +1,6 @@
 # Enlace público de seguimiento
 
-16 de diciembre de 2026 · `feat/enlace-publico-seguimiento` · código en `eaa50c6`
+16 de diciembre de 2026 · `feat/enlace-publico-seguimiento` · código en `8984994`
 
 Una persona con permiso crea desde un viaje un enlace que lo abre sin cuenta, elige qué se ve y por cuánto tiempo, y lo puede apagar. Los 19 requisitos tienen prueba y commit en `specs/enlace-publico-seguimiento/traceability.md`. La segunda frase de R10 (mapa y ETA) espera a `mapa-en-vivo` (20).
 
@@ -86,3 +86,17 @@ Para decidir o tener presente:
 - `5d9dafb` y `9ee4b82` llevan otro `Co-Authored-By`, no el que pide el encargo.
 - `./init.sh` avisa que el grafo del código quedó atrás; se actualiza en el cierre con `scripts/project-maps`.
 - `main` no se integró, por indicación.
+
+## Correcciones tras la revisión independiente
+
+La primera revisión pidió dos cambios y anotó otros quince. Se corrigieron en `c2ce595` (API), `4624cb4` (diálogo), `01cf5cc` (vista) y `8984994` (remate):
+
+- **El token ya no viaja en el `Referer`.** La capa global pisaba el `no-referrer` de la ruta pública, y el HTML de `/s/*` no lo llevaba. Ahora va en las dos desde la primera respuesta, con prueba sobre el servidor completo.
+- **Un token que no es texto válido** da el mismo 404 y cuenta para el límite.
+- **Un enlace que otra persona desactivó** deja de ofrecerse y lo dice con su propio mensaje.
+- **Dos Enter seguidos** ya no desactivan el enlace: el foco va a «Cancelar».
+- **En celular** se lee programado, real y diferencia sin desplazar.
+- **El tramo en curso** lo calcula el servidor y viene en la respuesta, junto con el permiso del mapa.
+- **Sin «Sin GPS»** en la vista pública: un viaje en curso dice «En curso».
+
+Límite aceptado (R4): con la unidad o el cliente inactivos el enlace no abre y tampoco se puede desactivar.
