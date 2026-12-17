@@ -28,6 +28,7 @@ import { Boton } from "./Boton";
 import { Campo } from "./Campo";
 import { Dialogo } from "./Dialogo";
 import { EnlaceBoton } from "./EnlaceBoton";
+import { Esqueleto } from "./Esqueleto";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./shadcn/table";
 import { Tarjeta } from "./Tarjeta";
 import { useConfirmacion } from "./Toast";
@@ -165,6 +166,10 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   const [fallo, setFallo] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<(() => Promise<void>) | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [validandoPrevia, setValidandoPrevia] = useState(false);
+  const [falloRefresco, setFalloRefresco] = useState<number | null>(null);
+  const [sinPermiso, setSinPermiso] = useState(false);
+  const entradaArchivoRef = useRef<HTMLInputElement | null>(null);
   const cancelarConfirmacionRef = useRef<HTMLButtonElement | null>(null);
   // El botón que abrió la confirmación y el encabezado de la vista previa:
   // al cerrar, el foco vuelve a aquél; si ya no está, al encabezado (R39).
@@ -218,6 +223,40 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         : d.gravedad !== "error",
   );
 
+  const limpiarPorSinPermiso = () => {
+    secuenciaRef.current++;
+    claveConfirmacionRef.current = null;
+    setArchivo(null);
+    if (entradaArchivoRef.current) entradaArchivoRef.current.value = "";
+    setHojas([]);
+    setHoja("");
+    setMapeo({});
+    setColumnasElegidas({});
+    setPlantillaId("");
+    setPrevia(null);
+    setConfirmando(false);
+    setPendiente(null);
+    setPendienteConfirmacion(false);
+    setFallo(null);
+    setFalloConfirmacion(null);
+    setFalloRefresco(null);
+    setSinPermiso(true);
+  };
+
+  const refrescarCatalogo = async (idCliente: number) => {
+    setFalloRefresco(null);
+    try {
+      const respuesta = await listarPlantillas(api, idCliente);
+      setPlantillas(respuesta.plantillas);
+    } catch (error) {
+      if (error instanceof ErrorDeApi && error.estado === 403) {
+        limpiarPorSinPermiso();
+        return;
+      }
+      setFalloRefresco(idCliente);
+    }
+  };
+
   const invalidarPrevia = () => {
     secuenciaRef.current++;
     claveConfirmacionRef.current = null;
@@ -268,6 +307,10 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       }
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
+      if (error instanceof ErrorDeApi && error.estado === 403) {
+        limpiarPorSinPermiso();
+        return;
+      }
       setFallo(
         error instanceof ErrorDeApi
           ? error.message
@@ -345,6 +388,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
     const clave = claveRef.current;
     const miSecuencia = secuenciaRef.current;
     setGuardando(true);
+    setValidandoPrevia(true);
     setFallo(null);
     const ejecutar = async () => {
       const resultado = await crearVistaPrevia(api, formularioDePrevia(), clave);
@@ -361,6 +405,10 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
       if (error instanceof ErrorDeApi) {
+        if (error.estado === 403) {
+          limpiarPorSinPermiso();
+          return;
+        }
         setFallo(error.message);
         if (error.estado === 0 || error.estado >= 500) setPendiente(() => ejecutar);
       } else {
@@ -368,6 +416,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         setPendiente(() => ejecutar);
       }
     } finally {
+      setValidandoPrevia(false);
       setGuardando(false);
     }
   };
@@ -426,15 +475,17 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       setConfirmada(resultado);
       setConfirmando(false);
       if (typeof clienteId === "number") {
-        void listarPlantillas(api, clienteId)
-          .then((respuesta) => setPlantillas(respuesta.plantillas))
-          .catch(() => undefined);
+        void refrescarCatalogo(clienteId);
       }
       anunciar?.(
         `Importación aplicada: ${conConteo(resultado.viajes_creados, "viaje creado", "viajes creados")} y ${conConteo(resultado.tramos_creados, "tramo nuevo", "tramos nuevos")}.`,
       );
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
+      if (error instanceof ErrorDeApi && error.estado === 403) {
+        limpiarPorSinPermiso();
+        return;
+      }
       const conocido = error instanceof ErrorDeApi;
       const incierto =
         !conocido || error.estado === 0 || (error.estado >= 500 && error.codigo !== "solo_lectura");
@@ -466,7 +517,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
     }
   };
 
-  if (rol !== "admin") {
+  if (rol !== "admin" || sinPermiso) {
     return (
       <Aviso tono="info" titulo="Sin permiso">
         No tienes permiso para esta acción.{" "}
@@ -626,6 +677,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           </Campo>
           <div className="flex min-w-0 flex-col gap-2">
             <Campo
+              ref={entradaArchivoRef}
               tipo="archivo"
               etiqueta="Archivo de Excel"
               ayuda="Solo se admite un archivo XLSX local de valores, hasta 25 MiB y 2 000 filas seleccionadas. Para otras fuentes, exporta los valores a XLSX."
@@ -810,128 +862,155 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         </Boton>
       </div>
 
-      {previa ? (
-        <Tarjeta tono="hoja" aria-label="Vista previa" className="flex min-w-0 flex-col gap-4">
-          <h2
-            ref={tituloPreviaRef}
-            tabIndex={-1}
-            className="text-titulo-tarjeta outline-none focus-visible:foco"
-          >
-            Vista previa
-          </h2>
-          {soloDuplicados ? (
-            <div className="flex flex-col gap-3">
-              <Vacio>No hay tramos nuevos por importar.</Vacio>
-              <div>
-                <EnlaceBoton variante="borde" to="/viajes">
-                  Ver viajes
-                </EnlaceBoton>
-              </div>
-            </div>
-          ) : null}
-          <fieldset className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-5">
-            <legend className="sr-only">Totales de la vista previa</legend>
-            {(
-              [
-                ["Filas seleccionadas", previa.totales.seleccionadas],
-                ["Tramos nuevos", previa.totales.nuevas],
-                ["Omitidas", previa.totales.omitidas],
-                ["Con errores", previa.totales.con_errores],
-                ["Avisos", previa.totales.avisos ?? 0],
-              ] as const
-            ).map(([etiqueta, valor]) => (
-              <div
-                key={etiqueta}
-                className="min-w-0 rounded-tarjeta border border-borde bg-tarjeta p-3"
-              >
-                <p className="text-titulo-tarjeta tabular-nums">{valor}</p>
-                <p className="text-etiqueta text-texto-2 wrap-anywhere">{etiqueta}</p>
-              </div>
-            ))}
-          </fieldset>
-          {previa.totales.con_errores === 0 && previa.totales.nuevas > 0 ? (
-            <Aviso tono="exito">Sin errores: la vista previa está lista para confirmar.</Aviso>
-          ) : null}
-          {diagnosticos.length > 0 ? (
-            <>
-              <Campo
-                tipo="seleccion"
-                etiqueta="Mostrar diagnósticos"
-                value={filtroDiagnosticos}
-                onChange={(evento) => {
-                  setFiltroDiagnosticos(evento.currentTarget.value);
-                  setDiagnosticosAMostrar(10);
-                }}
-              >
-                <option value="todos">Todos</option>
-                <option value="errores">Solo errores</option>
-                <option value="avisos">Solo avisos</option>
-              </Campo>
-              <p className="text-cuerpo-chico text-texto-2 wrap-anywhere">
-                Mostrando {Math.min(diagnosticosAMostrar, diagnosticosVisibles.length)} de{" "}
-                {diagnosticosVisibles.length} diagnósticos.
-              </p>
-              <ul className="flex min-w-0 flex-col gap-2" aria-label="Diagnósticos por fila">
-                {diagnosticosVisibles
-                  .slice(0, diagnosticosAMostrar)
-                  .map((d: DiagnosticoFila, indice: number) => (
-                    <li key={indice} className="text-cuerpo wrap-anywhere">
-                      Fila {d.fila}. {d.mensaje} {d.correccion ?? ""}
-                    </li>
-                  ))}
-              </ul>
-              {diagnosticosAMostrar < diagnosticosVisibles.length ? (
+      <section
+        aria-label="Vista previa de importación"
+        aria-busy={validandoPrevia || undefined}
+        className="min-h-48 min-w-0"
+      >
+        {validandoPrevia && !previa ? (
+          <Esqueleto etiqueta="Validando archivo de Excel" className="min-h-48" />
+        ) : previa ? (
+          <Tarjeta tono="hoja" aria-label="Vista previa" className="flex min-w-0 flex-col gap-4">
+            <h2
+              ref={tituloPreviaRef}
+              tabIndex={-1}
+              className="text-titulo-tarjeta outline-none focus-visible:foco"
+            >
+              Vista previa
+            </h2>
+            {soloDuplicados ? (
+              <div className="flex flex-col gap-3">
+                <Vacio>No hay tramos nuevos por importar.</Vacio>
                 <div>
-                  <Boton
-                    variante="borde"
-                    onClick={() => setDiagnosticosAMostrar((actual) => actual + 10)}
-                  >
-                    Mostrar más diagnósticos
+                  <EnlaceBoton variante="borde" to="/viajes">
+                    Ver viajes
+                  </EnlaceBoton>
+                </div>
+              </div>
+            ) : null}
+            <fieldset className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-5">
+              <legend className="sr-only">Totales de la vista previa</legend>
+              {(
+                [
+                  ["Filas seleccionadas", previa.totales.seleccionadas],
+                  ["Tramos nuevos", previa.totales.nuevas],
+                  ["Omitidas", previa.totales.omitidas],
+                  ["Con errores", previa.totales.con_errores],
+                  ["Avisos", previa.totales.avisos ?? 0],
+                ] as const
+              ).map(([etiqueta, valor]) => (
+                <div
+                  key={etiqueta}
+                  className="min-w-0 rounded-tarjeta border border-borde bg-tarjeta p-3"
+                >
+                  <p className="text-titulo-tarjeta tabular-nums">{valor}</p>
+                  <p className="text-etiqueta text-texto-2 wrap-anywhere">{etiqueta}</p>
+                </div>
+              ))}
+            </fieldset>
+            {previa.totales.con_errores === 0 && previa.totales.nuevas > 0 ? (
+              <Aviso tono="exito">Sin errores: la vista previa está lista para confirmar.</Aviso>
+            ) : null}
+            {diagnosticos.length > 0 ? (
+              <>
+                <Campo
+                  tipo="seleccion"
+                  etiqueta="Mostrar diagnósticos"
+                  value={filtroDiagnosticos}
+                  onChange={(evento) => {
+                    setFiltroDiagnosticos(evento.currentTarget.value);
+                    setDiagnosticosAMostrar(10);
+                  }}
+                >
+                  <option value="todos">Todos</option>
+                  <option value="errores">Solo errores</option>
+                  <option value="avisos">Solo avisos</option>
+                </Campo>
+                <p className="text-cuerpo-chico text-texto-2 wrap-anywhere">
+                  Mostrando {Math.min(diagnosticosAMostrar, diagnosticosVisibles.length)} de{" "}
+                  {diagnosticosVisibles.length} diagnósticos.
+                </p>
+                <ul className="flex min-w-0 flex-col gap-2" aria-label="Diagnósticos por fila">
+                  {diagnosticosVisibles
+                    .slice(0, diagnosticosAMostrar)
+                    .map((d: DiagnosticoFila, indice: number) => (
+                      <li key={indice} className="text-cuerpo wrap-anywhere">
+                        Fila {d.fila}. {d.mensaje} {d.correccion ?? ""}
+                      </li>
+                    ))}
+                </ul>
+                {diagnosticosAMostrar < diagnosticosVisibles.length ? (
+                  <div>
+                    <Boton
+                      variante="borde"
+                      onClick={() => setDiagnosticosAMostrar((actual) => actual + 10)}
+                    >
+                      Mostrar más diagnósticos
+                    </Boton>
+                  </div>
+                ) : null}
+                <div>
+                  <Boton variante="borde" onClick={() => void descargarDiagnosticos()}>
+                    Descargar diagnósticos
                   </Boton>
                 </div>
-              ) : null}
-              <div>
-                <Boton variante="borde" onClick={() => void descargarDiagnosticos()}>
-                  Descargar diagnósticos
-                </Boton>
-              </div>
-            </>
-          ) : null}
-          {previa.totales.con_errores > 0 ? (
-            <p className="text-cuerpo-chico text-retraso wrap-anywhere">
-              No se puede confirmar: hay{" "}
-              {conConteo(previa.totales.con_errores, "fila con errores", "filas con errores")}.
-              Corrige el archivo y vuelve a validarlo.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap justify-end gap-3">
-            <Boton
-              variante="principal"
-              disabled={
-                bloqueado ||
-                guardando ||
-                previa.totales.con_errores > 0 ||
-                soloDuplicados ||
-                previa.totales.nuevas === 0
-              }
-              onClick={(evento) => {
-                botonConfirmarRef.current = evento.currentTarget;
-                setConfirmando(true);
-              }}
-            >
-              Confirmar importación
-            </Boton>
-          </div>
-        </Tarjeta>
-      ) : null}
+              </>
+            ) : null}
+            {previa.totales.con_errores > 0 ? (
+              <p className="text-cuerpo-chico text-retraso wrap-anywhere">
+                No se puede confirmar: hay{" "}
+                {conConteo(previa.totales.con_errores, "fila con errores", "filas con errores")}.
+                Corrige el archivo y vuelve a validarlo.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-3">
+              <Boton
+                variante="principal"
+                disabled={
+                  bloqueado ||
+                  guardando ||
+                  previa.totales.con_errores > 0 ||
+                  soloDuplicados ||
+                  previa.totales.nuevas === 0
+                }
+                onClick={(evento) => {
+                  botonConfirmarRef.current = evento.currentTarget;
+                  setConfirmando(true);
+                }}
+              >
+                Confirmar importación
+              </Boton>
+            </div>
+          </Tarjeta>
+        ) : null}
+      </section>
 
       {confirmada ? (
         <Aviso tono="exito" titulo="Importación aplicada">
           {conConteo(confirmada.viajes_creados, "viaje creado", "viajes creados")} y{" "}
           {conConteo(confirmada.tramos_creados, "tramo nuevo", "tramos nuevos")}.{" "}
-          <EnlaceBoton variante="enlace" to="/viajes">
+          <EnlaceBoton
+            variante="enlace"
+            to="/viajes"
+            search={{
+              ...(confirmada.desde ? { desde: confirmada.desde } : {}),
+              ...(confirmada.hasta ? { hasta: confirmada.hasta } : {}),
+            }}
+          >
             Ver viajes
           </EnlaceBoton>
+        </Aviso>
+      ) : null}
+      {falloRefresco !== null ? (
+        <Aviso
+          tono="error"
+          acciones={
+            <Boton variante="borde" onClick={() => void refrescarCatalogo(falloRefresco)}>
+              Reintentar consulta
+            </Boton>
+          }
+        >
+          La importación se guardó, pero no se pudo actualizar el catálogo de plantillas.
         </Aviso>
       ) : null}
 

@@ -307,11 +307,7 @@ describe("ImportarExcelHuecos (R29–R36)", () => {
     const volver = screen.getByRole("link", { name: "Volver a Inicio" });
     expect(volver.getAttribute("href")).toBe("/inicio");
   });
-});
-
-describe("Defectos detectados en ImportarExcel (R33, R35, R36)", () => {
-  // Defecto ImportarExcel.tsx:813 — no reserva espacio (min-h-*) ni marca aria-busy durante la carga de vista previa.
-  it.fails("R33: durante la carga el foco sigue en el botón Validar archivo y el espacio de resultados está reservado", async () => {
+  it("R33: durante la carga el foco sigue en el botón Validar archivo y el espacio de resultados está reservado", async () => {
     let resolverPrevia!: (valor: { data: unknown }) => void;
     await montar({
       POST: async (ruta: string) => {
@@ -341,8 +337,7 @@ describe("Defectos detectados en ImportarExcel (R33, R35, R36)", () => {
     expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
   });
 
-  // Defecto ImportarExcel.tsx:932 — «Ver viajes» apunta a /viajes sin filtrar al periodo afectado (desde/hasta).
-  it.fails("R35: «Ver viajes» lleva el periodo afectado en su enlace", async () => {
+  it("R35: «Ver viajes» lleva el periodo afectado en su enlace", async () => {
     await montar();
     await elegirArchivo();
     fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
@@ -358,8 +353,7 @@ describe("Defectos detectados en ImportarExcel (R33, R35, R36)", () => {
     expect(href).toContain("2026-12-17");
   });
 
-  // Defecto ImportarExcel.tsx:428-431 — el refresco tras confirmar silencia errores con .catch(() => undefined).
-  it.fails("R35: si falla el refresco tras confirmar, permite repetir la consulta sin repetir la escritura", async () => {
+  it("R35: si falla el refresco tras confirmar, permite repetir la consulta sin repetir la escritura", async () => {
     let llamadasConfirmar = 0;
     let llamadasPlantillas = 0;
     await montar({
@@ -399,15 +393,16 @@ describe("Defectos detectados en ImportarExcel (R33, R35, R36)", () => {
     const dialogo = await screen.findByRole("dialog");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar importación" }));
 
-    expect(await screen.findByText(/Se crearon 1 viajes y 3 tramos nuevos/)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/1 viaje creado y 3 tramos nuevos/)).length,
+    ).toBeGreaterThanOrEqual(1);
     const reintentarRefresco = await screen.findByRole("button", { name: /Reintentar/i });
     fireEvent.click(reintentarRefresco);
     await waitFor(() => expect(llamadasPlantillas).toBe(3));
     expect(llamadasConfirmar).toBe(1);
   });
 
-  // Defecto ImportarExcel.tsx:363-365 y 438-444 — ante 403 no borra archivo ni vista previa ni muestra «No tienes permiso para esta acción.».
-  it.fails("R36: un 403 al validar o confirmar borra el archivo elegido y la vista previa", async () => {
+  it("R36: un 403 al validar o confirmar borra el archivo elegido y la vista previa", async () => {
     let forzar403 = false;
     await montar({
       POST: async (ruta: string) => {
