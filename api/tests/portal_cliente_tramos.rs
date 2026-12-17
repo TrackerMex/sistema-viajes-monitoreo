@@ -558,6 +558,39 @@ async fn r25_corrige_el_viaje_sus_tramos_y_sus_despachos_en_una_operacion(pool: 
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r21_r25_un_texto_vacio_heredado_no_borra_el_del_catalogo(pool: PgPool) {
+    let api = montar(&pool).await;
+    heredado(
+        &pool,
+        900,
+        ("H-1", UNIDAD),
+        (HOY, None),
+        &[jornada(HOY)],
+        Some("2026-12-16T08:00:00-06:00"),
+    )
+    .await;
+    // La importación conserva los textos vacíos que guardaba el PHP.
+    ejecutar(
+        &pool,
+        "UPDATE viaje_tramos SET ruta = '', lugar_carga = '  ', instrucciones = '';
+         INSERT INTO tramos_catalogo (id, cliente_id, etiqueta, ruta, origen, lugar_carga, destino,
+            instrucciones, firma_ruta, origen_tipo, activo)
+         VALUES (51, 2, 'Mía', 'R-1', 'Patio León', NULL, 'Patio Querétaro', 'Guardada',
+            tracker_prog_firma('Patio León', NULL, 'Patio Querétaro'), 'manual', true);",
+    )
+    .await;
+    let rutas = "SELECT * FROM tramos_catalogo";
+    let antes = filas(&pool, rutas).await;
+    let tramo = json!({ "id": 2000, "salida_patio": "2026-12-16T07:30:00-06:00" });
+    let v = corregir(&api, 900, json!({ "tramos": [tramo] }), 200).await;
+    assert_eq!(
+        v["viaje"]["tramos"][0]["salida_patio"],
+        "2026-12-16T07:30:00-06:00"
+    );
+    assert_eq!(filas(&pool, rutas).await, antes);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r25_sin_cambios_responde_200_sin_eventos(pool: PgPool) {
     let api = montar(&pool).await;
     let creado = programar(&api, viaje("F-1", UNIDAD, JUAN, vec![jornada(HOY)])).await;

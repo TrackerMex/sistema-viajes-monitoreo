@@ -323,11 +323,14 @@ API de R42; esta feature la consume con `useFase()`.
   le agrega « · <lugar de carga>» y después « (2)», « (3)»…, siempre dentro de
   100 caracteres. El PHP pisaba la otra ruta con su `ON DUPLICATE KEY`.
 - **Uso de una ruta (R21):** al guardar un tramo solo se registra la firma: se
-  agrega con `veces_usada` 0, los valores no vacíos del tramo reemplazan a los de
-  una activa (Enmienda técnica del 2026-12-16: manda R21), y una oculta sigue
-  oculta (el PHP la reactivaba: diferencia de R46). Cada alta o cambio de una fila
-  del catálogo deja su evento (`ruta_agregada`, `ruta_cambiada`). La suma de
-  `veces_usada` no la hace esta feature (ver «Para las features siguientes»).
+  agrega con `veces_usada` 0, los valores no vacíos del tramo reemplazan a los
+  de una activa (Enmienda técnica del 2026-12-16: manda R21), también `origen`,
+  `lugar_carga` y `destino`, que pueden cambiar de mayúsculas o acentos con la
+  misma firma, y una oculta sigue oculta (el PHP la reactivaba: diferencia de
+  R46). Una firma de más de 700 caracteres o de 2 600 bytes no entra al
+  catálogo. Cada alta o cambio de una fila del catálogo deja su evento
+  (`ruta_agregada`, `ruta_cambiada`). La suma de `veces_usada` no la hace esta
+  feature (ver «Para las features siguientes»).
 - **Rutas frecuentes (R29):** la misma consulta de
   `handle_buscar_rutas_historial` (catálogo más tramos agregados por firma) con
   sus prioridades, sin tramos en la papelera. `q` se busca como texto (sin

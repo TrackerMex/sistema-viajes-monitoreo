@@ -472,8 +472,11 @@ depende de 0012 a 0014, que son de otras ramas.
 - **Rutas (R21, R30):** `tracker_prog_registrar_ruta` agrega o completa y
   `tracker_prog_ocultar_ruta` oculta; las dos devuelven lo que cambió para el
   evento y toman el bloqueo `catalogo_rutas:<cliente>`, el mismo de `sumar_uso`
-  (`db/monitoreo.rs`). Una firma de más de 700 caracteres no cabe en `firma_ruta`:
-  el tramo se guarda y su ruta no entra al catálogo.
+  (`db/monitoreo.rs`). Completar una ruta activa toma los textos no vacíos del
+  tramo (ruta, los tres lugares e instrucciones), como el PHP. Una firma de más
+  de 700 caracteres no cabe en `firma_ruta`, y una de más de 2 600 bytes no cabe
+  en su índice (2 704 por fila): el tramo se guarda y su ruta no entra al
+  catálogo.
 - **Catálogos (R32–R40):** `INSERT` y `UPDATE` por columna y políticas
   `alta_del_portal` y `cambio_del_portal` en `unidades`, `operadores` y
   `directorio_monitoreo`. El operador de una unidad tiene que ser de su cliente.

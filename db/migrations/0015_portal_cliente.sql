@@ -58,7 +58,8 @@ GRANT UPDATE (folio, fecha_programada, ruta, origen, lugar_carga, destino, instr
 GRANT INSERT (cliente_id, etiqueta, ruta, origen, lugar_carga, destino, firma_ruta,
               instrucciones, origen_tipo, activo)
     ON tramos_catalogo TO tracker_programacion;
-GRANT UPDATE (ruta, instrucciones, activo) ON tramos_catalogo TO tracker_programacion;
+GRANT UPDATE (ruta, origen, lugar_carga, destino, instrucciones, activo)
+    ON tramos_catalogo TO tracker_programacion;
 
 DO $$
 DECLARE
@@ -328,16 +329,22 @@ CREATE FUNCTION tracker_prog_registrar_ruta(cliente bigint, ruta_nueva text, ori
     RETURNS TABLE (id bigint, accion text, antes jsonb, despues jsonb)
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
+    blancos CONSTANT text := E' \t\n\r\x0B';
     firma text := tracker_prog_firma(origen_nuevo, lugar_carga_nuevo, destino_nuevo);
     c tramos_catalogo;
     n tramos_catalogo;
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
-    -- Tres lugares casi llenos no caben en firma_ruta: el viaje se guarda y la
-    -- ruta no se ofrece.
-    IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
-    -- viaje_tramos.ruta heredada llega a 500 caracteres.
-    ruta_nueva := left(ruta_nueva, 100);
+    -- Tres lugares casi llenos no caben en firma_ruta (700 caracteres) o en su
+    -- índice (2 704 bytes por fila): el viaje se guarda y la ruta no se ofrece.
+    IF firma IS NULL OR length(firma) > 700 OR octet_length(firma) > 2600 THEN RETURN; END IF;
+    -- Un tramo heredado trae textos vacíos, que no borran los del catálogo, y
+    -- una ruta de hasta 500 caracteres.
+    ruta_nueva := left(nullif(btrim(ruta_nueva, blancos), ''), 100);
+    origen_nuevo := nullif(btrim(origen_nuevo, blancos), '');
+    lugar_carga_nuevo := nullif(btrim(lugar_carga_nuevo, blancos), '');
+    destino_nuevo := nullif(btrim(destino_nuevo, blancos), '');
+    instrucciones_nuevas := nullif(btrim(instrucciones_nuevas, blancos), '');
     PERFORM pg_advisory_xact_lock(hashtextextended('catalogo_rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN
@@ -350,15 +357,24 @@ BEGIN
         RETURN QUERY SELECT n.id, 'ruta_agregada'::text, NULL::jsonb,
             jsonb_build_object('etiqueta', n.etiqueta, 'ruta', n.ruta, 'origen', n.origen,
                 'lugar_carga', n.lugar_carga, 'destino', n.destino, 'instrucciones', n.instrucciones);
-    ELSIF c.activo AND (c.ruta IS DISTINCT FROM coalesce(ruta_nueva, c.ruta)
-            OR c.instrucciones IS DISTINCT FROM coalesce(instrucciones_nuevas, c.instrucciones)) THEN
-        UPDATE tramos_catalogo x SET ruta = coalesce(ruta_nueva, x.ruta),
-            instrucciones = coalesce(instrucciones_nuevas, x.instrucciones)
+    ELSIF c.activo THEN
+        -- La firma no distingue mayúsculas ni acentos: los lugares también
+        -- pueden cambiar.
+        n := c;
+        n.ruta := coalesce(ruta_nueva, c.ruta);
+        n.origen := coalesce(origen_nuevo, c.origen);
+        n.lugar_carga := coalesce(lugar_carga_nuevo, c.lugar_carga);
+        n.destino := coalesce(destino_nuevo, c.destino);
+        n.instrucciones := coalesce(instrucciones_nuevas, c.instrucciones);
+        IF n IS NOT DISTINCT FROM c THEN RETURN; END IF;
+        UPDATE tramos_catalogo x SET ruta = n.ruta, origen = n.origen, lugar_carga = n.lugar_carga,
+            destino = n.destino, instrucciones = n.instrucciones
         WHERE x.id = c.id;
         RETURN QUERY SELECT c.id, 'ruta_cambiada'::text,
-            jsonb_build_object('ruta', c.ruta, 'instrucciones', c.instrucciones),
-            jsonb_build_object('ruta', coalesce(ruta_nueva, c.ruta),
-                'instrucciones', coalesce(instrucciones_nuevas, c.instrucciones));
+            jsonb_build_object('ruta', c.ruta, 'origen', c.origen, 'lugar_carga', c.lugar_carga,
+                'destino', c.destino, 'instrucciones', c.instrucciones),
+            jsonb_build_object('ruta', n.ruta, 'origen', n.origen, 'lugar_carga', n.lugar_carga,
+                'destino', n.destino, 'instrucciones', n.instrucciones);
     END IF;
 END
 $$;
@@ -374,7 +390,7 @@ DECLARE
     c tramos_catalogo;
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
-    IF firma IS NULL OR length(firma) > 700 THEN RETURN; END IF;
+    IF firma IS NULL OR length(firma) > 700 OR octet_length(firma) > 2600 THEN RETURN; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('catalogo_rutas:' || cliente, 0));
     SELECT * INTO c FROM tramos_catalogo x WHERE x.cliente_id = cliente AND x.firma_ruta = firma;
     IF NOT FOUND THEN
