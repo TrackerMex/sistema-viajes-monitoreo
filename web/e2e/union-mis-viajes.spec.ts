@@ -62,7 +62,6 @@ test("union-15+19: en Mis viajes conviven las acciones del portal y «Compartir 
   const compartir = page.getByRole("button", { name: "Compartir seguimiento" });
   const duplicar = page.getByRole("link", { name: "Duplicar viaje" });
   const agregar = page.getByRole("link", { name: "Agregar tramo" });
-  const corregir = page.getByRole("link", { name: "Corregir programación" });
   await expect(compartir).toBeVisible();
   await expect(duplicar).toBeVisible();
   await expect(agregar).toBeVisible();
