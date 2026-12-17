@@ -58,7 +58,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 > Antes de (1), una comprobación previa: una prueba que fije si `calamine` 0.40.0 distingue una celda con fórmula de un valor ya calculado. Si no distingue, la fórmula se rechaza al inspeccionar el XML del libro (enmienda técnica del leader, 2026-12-16).
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R8 al inspeccionar XLSX al límite y excedido, tipo suplantado, URL, libro protegido, macro y vínculo externo.
-- [x] (2) Implementación mínima para acotar la carga y abrir un solo libro validado con calamine.
+- [x] (2) Implementación mínima para acotar la carga y abrir un solo libro validado con calamine. (Arreglo posterior: nombres rotos y constantes del libro, `c230801`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R9 — Estructura y fórmulas
@@ -112,7 +112,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R17 — KPI de periodo
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R17 al cruzar límites de fecha con más de una página, filtros combinados, cancelados y papelera y repetir la prueba de hoy.
-- [x] (2) Implementación mínima para ampliar viajes de la 5 con agregación previa a paginar.
+- [x] (2) Implementación mínima para ampliar viajes de la 5 con agregación previa a paginar. (Barreras por separado, cancelados y heredados: `8c05299`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R18 — Cumplimiento por tramo
@@ -166,7 +166,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R26 — PDF de la selección
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R26 al extraer texto de varias páginas con acentos, variar versión y forzar selección vacía y límites de salida.
-- [x] (2) Implementación mínima para componer el modelo autorizado en el servidor y verificar el archivo antes de enviarlo.
+- [x] (2) Implementación mínima para componer el modelo autorizado en el servidor y verificar el archivo antes de enviarlo. (Topes del PDF probados en `8c05299`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R27 — CSV de detalle y errores
@@ -190,19 +190,19 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R30 — Pantallas de KPIs e informes
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R30 al filtrar desde indicadores, comparar gráfica y tabla y consultar una copia con cada rol.
-- [x] (2) Implementación mínima para integrar navegación, filtros y acciones autorizadas con componentes comunes.
+- [x] (2) Implementación mínima para integrar navegación, filtros y acciones autorizadas con componentes comunes. (Arreglos de Informes: `ddf1515`; horas partidas y borde de tarjetas: `6e427d5`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R31 — Interfaz en convivencia
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R31 al abrir con fase desconocida y recibir 503 de solo lectura al confirmar. Probar pérdida de consulta y fase cambiada con igual hora de refresco.
-- [x] (2) Implementación mínima para desactivar envíos y sincronizar el aviso con la fase común. Usar `useFase()` de 11. Leer solo `GET /api/v2/fase` con sus cuatro campos, sin asumir fase ante fallo.
+- [x] (2) Implementación mínima para desactivar envíos y sincronizar el aviso con la fase común. Usar `useFase()` de 11. Leer solo `GET /api/v2/fase` con sus cuatro campos, sin asumir fase ante fallo. (La vuelta de solo lectura se arregló en `0c51832` y `ddf1515`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R32 — Estados vacíos
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R32 al abrir sin archivo, plantilla, resultados e informes y validar solo existentes.
-- [x] (2) Implementación mínima para ofrecer el siguiente paso específico en cada vacío.
+- [x] (2) Implementación mínima para ofrecer el siguiente paso específico en cada vacío. (Los defectos de `InformesPeriodoHuecos.test.tsx` (`5fc19d7`) quedaron verdes en `0c51832` y `ddf1515`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R33 — Carga y solicitudes repetidas
@@ -220,19 +220,19 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R35 — Éxito y refresco
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R35 al confirmar plantilla, lote, guardado y retiro con fallo posterior al recargar consultas.
-- [x] (2) Implementación mínima para anunciar resultado y destino y separar la actualización del envío.
+- [x] (2) Implementación mínima para anunciar resultado y destino y separar la actualización del envío. (Refresco tras importar: `48b3372`; consultas viejas tras importar: `a41abf6`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R36 — Permiso perdido
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R36 al acceder por URL sin rol y revocar la asignación con un detalle abierto.
-- [x] (2) Implementación mínima para aplicar guardas, dar salida y limpiar caché y archivos.
+- [x] (2) Implementación mínima para aplicar guardas, dar salida y limpiar caché y archivos. (Limpieza sin permiso: `48b3372` y `a41abf6`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R37 — Contenido largo
 
 - [x] (1) — sin constancia de rojo previo en el historial: la prueba y el código entraron en el mismo commit; quedan los nombres con su R-id. Escribir test que falla para R37 al usar títulos y rutas extensos en móvil y filas que cruzan una página del PDF.
-- [x] (2) Implementación mínima para partir texto y contener el desplazamiento y los saltos.
+- [x] (2) Implementación mínima para partir texto y contener el desplazamiento y los saltos. (Encabezados sin partir: `ddf1515`; horas enteras y borde de tarjetas: `6e427d5`.)
 - [x] (3) Refactor con tests verdes.
 
 ## R38 — Antigüedad del GPS

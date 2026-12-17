@@ -81,10 +81,13 @@ publicado se afirma en `lectura_openapi.rs` (R41).
   nuevos»), usada por todos los textos con contador de Importar.
 - **Fuentes y dependencias nuevas**: `@fontsource-variable/inter` ya
   estaba en el sistema de diseño; de esta feature son `calamine`
-  0.40.0 (lectura XLSX), `krilla` 0.8.2 + `skrifa` 0.42.1 y `sha1` 0.11
-  (etiqueta de la firma de ruta), con `BSD-2-Clause` agregada a
-  `api/deny.toml` por `arrayref`. La Inter estática 4.1 quedó versionada
-  en `api/assets/` con su licencia OFL.
+  0.40.0 (lectura XLSX), `zip` 9.9.0 y `quick-xml` 0.42.0 (el paquete y
+  el XML del libro, en las mismas versiones que trae calamine),
+  `krilla` 0.8.2 + `skrifa` 0.42.1 y `sha1` 0.11 (etiqueta de la firma
+  de ruta), con `BSD-2-Clause` agregada a `api/deny.toml` por
+  `arrayref`, y los rasgos `multipart` de axum y `process` de tokio.
+  La Inter estática 4.1 quedó versionada en `api/assets/` con su
+  licencia OFL. Detalle y alternativas descartadas: `docs/stack.md` §5.
 
 ## Seguridad del lector
 
@@ -106,10 +109,34 @@ saliente. Los diagnósticos nunca repiten el valor de la celda.
   enteros con el lector en proceso aparte y la plaza común): pendiente
   de la integración de R14/R15. Las suites parciales corrieron por vuelta.
   **Hueco.**
-- **Error de consulta en Informes con el vacío visible**: defecto
-  encontrado en la revisión visual, con su prueba roja en
-  `InformesPeriodoError.test.tsx` (la corrección es de tracker-oc, que
-  tiene `InformesPeriodo.tsx` en esta vuelta). **Hueco.**
+- El defecto «error de consulta en Informes con el vacío visible»
+  quedó corregido en `ddf1515` (la prueba de
+  `InformesPeriodoError.test.tsx` está verde desde entonces).
 - La paridad de la importación (R40) está roja a propósito
   (`d95dba7`) hasta que la vista previa exista sobre el libro versionado
   `preview-rows.xlsx`.
+
+## Arreglos posteriores a `d916a6c`
+
+Commits de código y pruebas entre `d916a6c` y el cierre de documentos
+(2026-12-17), ya reflejados en la trazabilidad:
+
+- `0c51832` (R31, R32): solo lectura al guardar o retirar, y salida en
+  los vacíos.
+- `48b3372` (R33, R35, R36): espera con su espacio, «Ver viajes» con
+  el periodo, reintento del refresco y limpieza sin permiso.
+- `c230801` (R8): acepta nombres de hoja rotos y constantes del libro,
+  sin abrir vínculos externos.
+- `ddf1515` (R30, R31, R32, R37): sin etiquetas repetidas en
+  escritorio, vacíos ciertos, «Volver» por rol y solo lectura que se
+  quita.
+- `a41abf6` (R35, R36): marca como viejas las consultas afectadas al
+  importar y limpia la caché sin permiso.
+- `8c05299` (R17, R18, R21, R22, R25, R26): barreras por separado,
+  cancelados, heredados y topes del PDF.
+- `6e427d5` (R30, R37): ninguna hora se parte a la mitad y todas las
+  tarjetas llevan borde.
+
+Siguen abiertas R10–R16 (la vista previa R14 y la confirmación R15
+sin commit) y la paridad de la importación (R40, roja en `d95dba7`
+hasta la vista previa): no se marcan como cerradas.
