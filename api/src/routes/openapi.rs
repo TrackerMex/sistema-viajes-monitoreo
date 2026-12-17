@@ -21,8 +21,9 @@ use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{AppState, solicitudes};
 use crate::routes::{
-    auth, contactos, despachos, empalmes, fase, kpis, monitoreo, numeros_emergencia, operadores,
-    origen_destino, programacion, rutas_frecuentes, salud, seguimiento, unidades, viajes,
+    auth, contactos, despachos, empalmes, enlaces, fase, kpis, monitoreo, numeros_emergencia,
+    operadores, origen_destino, programacion, rutas_frecuentes, salud, seguimiento,
+    seguimiento_publico, unidades, viajes,
 };
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.
@@ -34,7 +35,7 @@ const SEGURIDAD: &str = "clerk";
         title = "API de Tracker",
         version = "2",
         description = "Bitácora y planificador de flotas unificados. Toda ruta salvo \
-            `/api/v2/salud` pide el token de sesión de Clerk en `Authorization: Bearer`. \
+            `/api/v2/salud` y `/api/v2/s/{token}` pide el token de sesión de Clerk en `Authorization: Bearer`. \
             Los instantes van en RFC 3339 con el desfase de America/Mexico_City."
     ),
     paths(
@@ -98,6 +99,11 @@ const SEGURIDAD: &str = "clerk";
         administracion::editar_usuario,
         administracion::asignar_clientes,
         administracion::crear_cliente_usuario,
+        enlaces::crear,
+        enlaces::ver,
+        enlaces::actualizar,
+        enlaces::revocar,
+        seguimiento_publico::ver,
         documento,
     ),
     components(schemas(
@@ -110,7 +116,10 @@ const SEGURIDAD: &str = "clerk";
 )]
 pub struct ApiDoc;
 
-/// Agrega el esquema `clerk` (Bearer) y lo pide en toda ruta menos la salud.
+/// Rutas sin sesión: la salud y el enlace público de un viaje.
+const SIN_SESION: [&str; 2] = ["/api/v2/salud", "/api/v2/s/{token}"];
+
+/// Agrega el esquema `clerk` (Bearer) y lo pide en toda ruta menos `SIN_SESION`.
 struct SesionDeClerk;
 
 impl Modify for SesionDeClerk {
@@ -131,13 +140,15 @@ impl Modify for SesionDeClerk {
             SEGURIDAD,
             Vec::<String>::new(),
         )]);
-        if let Some(salud) = openapi
-            .paths
-            .paths
-            .get_mut("/api/v2/salud")
-            .and_then(|ruta| ruta.get.as_mut())
-        {
-            salud.security = Some(Vec::new());
+        for ruta in SIN_SESION {
+            if let Some(publica) = openapi
+                .paths
+                .paths
+                .get_mut(ruta)
+                .and_then(|ruta| ruta.get.as_mut())
+            {
+                publica.security = Some(Vec::new());
+            }
         }
     }
 }

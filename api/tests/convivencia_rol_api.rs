@@ -183,6 +183,42 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
     );
     ensayo.rollback().await.unwrap();
 
+    // El enlace público (0016): su función lee como el dueño de las tablas,
+    // que tampoco es superusuario, y la llama el login de la API.
+    let mut ensayo = tx.begin().await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(propio(
+        "INSERT INTO usuarios (id, email, password_hash, nombre, role)
+              VALUES (1, 'editor@example.com', 'x', 'Editor', 'editor');
+         INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por)
+              VALUES (1, 'cliente_editor', 'editor', 'prueba');
+         INSERT INTO clientes (id, nombre, slug) VALUES (1, 'Uno', 'uno');
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (1, 1);
+         INSERT INTO unidades (id, cliente_id, economico) VALUES (1, 1, 'U-1');
+         INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio)
+              VALUES (1, 1, 1, 'F-1', '2026-12-16');
+         INSERT INTO viaje_tramos (viaje_id, tramo_numero, ruta) VALUES (1, 1, 'A-B');
+         UPDATE capacidad_escritura SET encendida = true, cambiada_at = now(), cambiada_por = 'prueba';
+         SET LOCAL ROLE tracker_app;
+         SET LOCAL tracker.usuario_id = '1';
+         INSERT INTO enlaces (viaje_id, token_hash, token, mostrar_mapa, mostrar_horarios,
+                              mostrar_operador, vence_el, creado_por)
+              VALUES (1, encode(sha256(convert_to(repeat('A', 43), 'UTF8')), 'hex'), repeat('A', 43),
+                      true, true, false, now() + interval '1 hour', 1);
+         SET LOCAL ROLE tracker_api;
+         SET LOCAL ROLE tracker_servicio;",
+    )))
+    .execute(&mut *ensayo)
+    .await
+    .unwrap();
+    let vista: (String, i64) = sqlx::query_as(
+        "SELECT folio, jsonb_array_length(tramos)::bigint FROM tracker_enlace_publico(
+            encode(sha256(convert_to(repeat('A', 43), 'UTF8')), 'hex'))",
+    )
+    .fetch_one(&mut *ensayo)
+    .await
+    .unwrap();
+    assert_eq!(vista, ("F-1".to_owned(), 1));
+    ensayo.rollback().await.unwrap();
     for (cambio, script) in [
         (
             "GRANT tracker_administracion TO tracker_owner WITH SET TRUE, INHERIT FALSE",

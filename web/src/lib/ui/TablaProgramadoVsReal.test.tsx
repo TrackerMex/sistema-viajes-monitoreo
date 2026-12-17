@@ -166,6 +166,12 @@ describe("TablaProgramadoVsReal", () => {
     render(<TablaProgramadoVsReal {...props} />);
     const tabla = screen.getByRole("table");
     expect(tabla.parentElement?.classList.contains("overflow-x-auto")).toBe(true);
+    // detalles-4/1: un solo desplazamiento (el de shadcn/table por dentro);
+    // el contenedor de la tarjeta regresa a overflow-hidden, sin segunda
+    // barra ni foco de más en ninguna pantalla que usa esta tabla.
+    const contenedor = tabla.parentElement?.parentElement;
+    expect(contenedor?.classList.contains("overflow-hidden")).toBe(true);
+    expect(contenedor?.classList.contains("overflow-x-auto")).toBe(false);
     for (const th of screen.getAllByRole("columnheader"))
       expect(th.getAttribute("scope")).toBe("col");
     for (const th of screen.getAllByRole("rowheader")) expect(th.getAttribute("scope")).toBe("row");

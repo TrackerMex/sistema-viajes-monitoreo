@@ -8,19 +8,19 @@
 ## Sesión en curso
 
 ```
-feature: migracion-portal-cliente
-id: 15
-inicio: 2026-12-16 14:25 (America/Mexico_City)
+feature: mensajes-viaje
+id: 23
+inicio: 2026-12-16 21:30 (America/Mexico_City)
 plan:
-  - contrato de la API primero, para que la web avance a la vez
-  - API, web y pruebas por partes (progress/migracion-portal-cliente/)
-  - integración, ./init.sh completo y revisión independiente
+  - API, migración 0018 y contrato primero
+  - conversación y aviso al operador; campana de mensajes
+  - integración con ./init.sh completo y revisión independiente
+base: la unión de la 14, la 24, la 12, la 15 y la 19; las correcciones de la 15 y la 19 se traen al terminar
 estado: in_progress
 bloqueos: ninguno
 spec_author: done
-implementer: entregado (API en 6e79fd6, web en 8ec3f39, trazabilidad en d98b46a)
-reviewer: en curso; init.sh y Playwright completos sobre la unión con la 14, la 24 y la 12
-  (rama integracion/portal)
+implementer: en curso
+reviewer: pendiente
 ```
 
 ## Plantilla (sesión sin iniciar)

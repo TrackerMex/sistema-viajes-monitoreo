@@ -95,6 +95,36 @@ describe("R8: formato legible de eventos de bitácora", () => {
     }
   });
 
+  it("union-19/R12: los eventos del enlace se leen con etiquetas del dominio y sin token ni URL", () => {
+    expect(etiquetaDeAccion("enlace_creado")).toBe("Enlace creado");
+    expect(etiquetaDeAccion("enlace_actualizado")).toBe("Enlace actualizado");
+    expect(etiquetaDeAccion("enlace_revocado")).toBe("Enlace revocado");
+
+    const lineas = cambiosDeEvento({
+      accion: "enlace_actualizado",
+      antes: { mostrar_horarios: true, mostrar_operador: false, token: "secreto-uno" },
+      despues: {
+        mostrar_horarios: false,
+        mostrar_operador: true,
+        mostrar_mapa: true,
+        vence_el: "2026-12-23T12:00:00-06:00",
+        token: "secreto-dos",
+        token_hash: "huella-secreta",
+        url: "/s/secreto-dos",
+      },
+      motivo: null,
+    });
+    expect(lineas).toContain("Horarios programados y reales: Sí → No");
+    expect(lineas).toContain("Nombre del operador: No → Sí");
+    expect(lineas).toContain("Mapa de la ruta: — → Sí");
+    expect(lineas.join("\n")).toContain("Vencimiento: — → 23/12/2026 12:00");
+    const texto = lineas.join("\n");
+    expect(texto).not.toContain("secreto");
+    expect(texto).not.toContain("huella-secreta");
+    expect(texto).not.toContain("/s/");
+    expect(texto).not.toMatch(/_/);
+  });
+
   it("R8: muestra una acción desconocida de forma legible sin lanzar errores", () => {
     expect(etiquetaDeAccion("seguimiento_guardado")).toBe("Seguimiento guardado");
     expect(etiquetaDeAccion("evento_futuro_raro")).toBe("Evento futuro raro");
@@ -236,6 +266,75 @@ describe("R8: formato legible de eventos de bitácora", () => {
         motivo: null,
       }),
     ).toEqual(["Estado: Completado → En curso"]);
+  });
+
+  it("B6/R8: los estados de una incidencia se leen con su etiqueta, no con el código interno", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "estado_incidencia",
+        antes: { estado: "abierta" },
+        despues: { estado: "en_seguimiento" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: Abierta → En seguimiento"]);
+    expect(
+      cambiosDeEvento({
+        accion: "estado_incidencia",
+        antes: { estado: "en_seguimiento" },
+        despues: { estado: "resuelta" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: En seguimiento → Resuelta"]);
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: { estado: null },
+        despues: { estado: "abierta" },
+        motivo: null,
+      }),
+    ).toEqual(["Estado: — → Abierta"]);
+  });
+
+  it("B6/R8: todo valor de estado de las migraciones tiene etiqueta legible", () => {
+    // Valores de las columnas `estado` en db/migrations/*.sql: los enums
+    // viajes_estado y viaje_tramos_estado y solicitudes_edicion_tramo_estado
+    // de 0001, y el CHECK de estados_incidencia de 0009.
+    const valores: Array<[string, string]> = [
+      ["planificado", "Programado"],
+      ["en_curso", "En curso"],
+      ["completado", "Completado"],
+      ["cancelado", "Cancelado"],
+      ["pendiente", "Pendiente"],
+      ["en_revision", "En revisión"],
+      ["aplicada", "Aplicada"],
+      ["rechazada", "Rechazada"],
+      ["cancelada", "Cancelada"],
+      ["abierta", "Abierta"],
+      ["en_seguimiento", "En seguimiento"],
+      ["resuelta", "Resuelta"],
+    ];
+    for (const [valor, etiqueta] of valores) {
+      expect(
+        cambiosDeEvento({
+          accion: "estado_incidencia",
+          antes: { estado: null },
+          despues: { estado: valor },
+          motivo: null,
+        }),
+        valor,
+      ).toEqual([`Estado: — → ${etiqueta}`]);
+    }
+  });
+
+  it("B6/R8: el origen viaje y seguimiento conservan su etiqueta", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "seguimiento",
+        antes: { origen: "viaje" },
+        despues: { origen: "seguimiento" },
+        motivo: null,
+      }),
+    ).toEqual(["Origen: Viaje → Seguimiento"]);
   });
 
   it("N2-web2/R8: dos objetos anidados con el mismo campo muestran las dos líneas", () => {

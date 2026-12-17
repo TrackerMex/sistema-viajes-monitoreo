@@ -5,8 +5,8 @@
 // useOperacionAdmin. El correo solo se captura en el alta y
 // nunca hay campos de contraseña. Las cuentas admin y la propia solo editan
 // el nombre; el resto lo hace el operador.
-import { Ban, Check, Hourglass, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { Ban, Check, CircleAlert, Hourglass, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 
 import {
   estadoDeAcceso,
@@ -31,6 +31,7 @@ import { Casilla } from "../Casilla";
 import { ChipEstado, type TonoChip } from "../ChipEstado";
 import { Dialogo } from "../Dialogo";
 import { Esqueleto } from "../Esqueleto";
+import { FieldError } from "../shadcn/field";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../shadcn/table";
 import { Vacio } from "../Vacio";
 
@@ -98,6 +99,11 @@ export function Usuarios({
   aviso,
 }: PropsDeUsuarios) {
   const disparador = useRef<HTMLElement | null>(null);
+  // Como en `Campo`: el error del grupo se anuncia asociándolo al control
+  // (aquí, el `fieldset`) con `aria-describedby`, no con un `role="alert"`.
+  const idBase = useId();
+  const idErrorClientesAlta = `${idBase}error-clientes-alta`;
+  const idErrorClientesAsignar = `${idBase}error-clientes-asignar`;
   const [dialogo, setDialogo] = useState<DialogoAbierto | null>(null);
   // El hook de la operación impide el envío doble y expone `guardando`; aquí
   // no se replica ese bloqueo porque, con la red caída, su promesa queda
@@ -572,7 +578,11 @@ export function Usuarios({
             ))}
           </Campo>
           {rolAlta === "cliente_editor" || rolAlta === "cliente_lector" ? (
-            <fieldset className="flex min-w-0 flex-col gap-1">
+            <fieldset
+              className="flex min-w-0 flex-col gap-1"
+              aria-describedby={erroresAlta.clientes ? idErrorClientesAlta : undefined}
+              aria-invalid={erroresAlta.clientes ? true : undefined}
+            >
               <legend className="font-medium text-texto">Clientes asignados</legend>
               {avisoCatalogoClientes}
               {!clientesCargando && !errorCatalogoClientes && clientes.length === 0 ? (
@@ -594,9 +604,10 @@ export function Usuarios({
                     />
                   ))}
               {erroresAlta.clientes ? (
-                <p className="text-cuerpo-chico text-retraso wrap-break-word">
+                <FieldError id={idErrorClientesAlta}>
+                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
                   {erroresAlta.clientes}
-                </p>
+                </FieldError>
               ) : null}
             </fieldset>
           ) : null}
@@ -684,7 +695,11 @@ export function Usuarios({
                 un rol de cliente.
               </Aviso>
             ) : null}
-            <fieldset className="flex min-w-0 flex-col gap-1">
+            <fieldset
+              className="flex min-w-0 flex-col gap-1"
+              aria-describedby={errorClientes ? idErrorClientesAsignar : undefined}
+              aria-invalid={errorClientes ? true : undefined}
+            >
               <legend className="font-medium text-texto">Clientes asignados</legend>
               <p className="text-cuerpo-chico text-texto-tenue wrap-break-word">
                 Se guardará el conjunto completo de clientes marcados.
@@ -704,7 +719,10 @@ export function Usuarios({
                 />
               ))}
               {errorClientes ? (
-                <p className="text-cuerpo-chico text-retraso wrap-break-word">{errorClientes}</p>
+                <FieldError id={idErrorClientesAsignar}>
+                  <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+                  {errorClientes}
+                </FieldError>
               ) : null}
             </fieldset>
             {botonesFormulario()}

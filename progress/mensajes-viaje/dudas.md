@@ -69,22 +69,16 @@ implementar, sin cambiar reglas de negocio.
    que ya trae TanStack Query. Si se prefiere otro valor, que lo fije la parte
    2 en su informe, no el código compartido.
 
-8. **D8 — Número de migración `0018` frente a las ramas vivas.** Verificado con
-   `git ls-tree <rama> db/migrations/`: la 14 usa `0012`, la 24 trae `0013`, la
-   12 trae `0014`, la 15 trae `0015`; la 19 prevé `0016`, la 16 prevé `0017` y
-   la 18 prevé `0019` (enmienda de esa feature), así que `0018` está libre
-   entre las conocidas. *Recomendación:* la parte 1 comprueba el árbol al
-   empezar y, si otro número se ocupó antes, renombra la suya y actualiza la
-   cita de `design.md:53`; el número viaja con la rama, no al revés.
+8. **D8 — Número de migración `0018` (resuelta por el leader, 2026-12-16).**
+   Reserva fija en `progress/orden-api.md`: 0013 = 24, 0014 = 12, 0015 = 15,
+   0016 = 19, 0017 = 16, **0018 = esta feature**, 0019 = 18, 0020 = 17,
+   0021 = 20, 0022 = 21. Nadie toma el número de otra aunque llegue primero;
+   la parte 1 no renumera.
 
-9. **D9 — Base de implementación: 12 y 14 deben ir fusionadas antes.** El
-   reparto asume el orden de `progress/orden-api.md` (14 → 12 → … → 19 → 23).
-   Si al implementar la 23 alguna no está en la base, las consecuencias ya
-   están repartidas: sin 14, la parte 1 copia `envio.rs` literal desde su
-   rama (precedente del modelo de la 19); sin 12, la parte 3 entrega solo la
-   campana de cliente y deja la sección de monitoreo anotada. *Recomendación:*
-   fusionar 14 y 12 antes de abrir el worktree de la 23; es lo que el orden
-   ya manda y evita las dos copias condicionales.
+9. **D9 — Base de implementación (resuelta por el leader, 2026-12-16).** La 23
+   arranca sobre `main` con la 14, la 24 y la 12 ya fusionadas (así están en la
+   rama de la 12, verificadas ahí). La 19 puede entrar antes o después. No hay
+   copias condicionales de piezas de la 12 ni de la 14.
 
 10. **D10 — Campos de cada conversación en la respuesta de R7.** R7 enumera la
     respuesta envolvente y el criterio, pero no los campos de cada elemento de

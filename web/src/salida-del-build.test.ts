@@ -222,6 +222,24 @@ export function revisarPresupuesto(lista: Trozo[]): string[] {
   ];
 }
 
+describe("R18 (19, correccion-4/H1): el HTML de entrada no pide el paquete de Clerk", () => {
+  it("correccion-4/H1: index.html (el que sirve /s/<token>) no referencia el chunk de Clerk", async () => {
+    const html = await readFile(join(salida, "index.html"), "utf8");
+    const deClerk = trozos.filter((t) => t.modulos.some((m) => m.includes("/@clerk/")));
+    expect(deClerk.length).toBeGreaterThan(0);
+    for (const trozo of deClerk) {
+      expect(html).not.toContain(trozo.archivo);
+    }
+    expect(html).not.toContain("@clerk");
+    // Y el chunk de entrada no lo importa de forma estática: Clerk solo
+    // llega si la ruta no es la pública (carga perezosa en Aplicacion).
+    const principal = bundlePrincipal(trozos);
+    for (const trozo of principal) {
+      expect(trozo.modulos.some((m) => m.includes("/@clerk/"))).toBe(false);
+    }
+  });
+});
+
 describe("R32: presupuesto del bundle principal", () => {
   it("R32: el bundle principal pesa 500 000 bytes como máximo, sin Clerk, y Clerk va en otro chunk", () => {
     expect(bundlePrincipal(trozos).length).toBeGreaterThan(0);

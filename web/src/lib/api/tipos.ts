@@ -576,6 +576,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/s/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v2/s/{token}` (R7–R9): sin sesión, con límite por IP. Los
+         *     cuatro casos de R8 responden el mismo 404.
+         */
+        get: operations["ver_seguimiento_publico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/salud": {
         parameters: {
             query?: never;
@@ -750,6 +770,30 @@ export interface paths {
          *     (R25–R27). Solo `cliente_editor`.
          */
         patch: operations["corregir_programacion"];
+        trace?: never;
+    };
+    "/api/v2/viajes/{id}/enlaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** El enlace activo del viaje. Funciona también en modo de solo lectura. */
+        get: operations["ver_enlace"];
+        put?: never;
+        /**
+         * Crea el enlace del viaje. Si ya había uno activo, lo reemplaza: el anterior
+         *     deja de funcionar. Repetir la misma clave devuelve el mismo enlace; si ese
+         *     enlace ya se revocó o venció, 409.
+         */
+        post: operations["crear_enlace"];
+        /** Desactiva el enlace activo: la URL deja de funcionar al momento. Sin cuerpo. */
+        delete: operations["revocar_enlace"];
+        options?: never;
+        head?: never;
+        /** Cambia los permisos o la vigencia del enlace activo. La URL no cambia. */
+        patch: operations["actualizar_enlace"];
         trace?: never;
     };
     "/api/v2/viajes/{id}/estado": {
@@ -1008,6 +1052,17 @@ export interface components {
             nombre?: string;
             rol?: components["schemas"]["RolAsignable"];
         };
+        /**
+         * @description Lo que cambia en el enlace activo, al menos un campo. Lo omitido conserva su
+         *     valor. `vigencia` cuenta desde la creación del enlace, no desde el cambio:
+         *     envíala solo si la persona la cambió.
+         */
+        CambioDeEnlace: {
+            mostrar_horarios?: boolean;
+            mostrar_mapa?: boolean;
+            mostrar_operador?: boolean;
+            vigencia?: components["schemas"]["VigenciaDeEnlace"];
+        };
         /** @description Cuerpo de `PATCH /api/v2/operadores/{id}`: solo lo que cambia. */
         CambioDeOperador: {
             nombre?: string;
@@ -1090,7 +1145,7 @@ export interface components {
          * @description `code` estable de un error (docs/conventions.md, «Manejo de errores»).
          * @enum {string}
          */
-        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
+        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "limite" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
         /** @enum {string} */
         Comprobacion: "ok" | "pending" | "na";
         ConceptosGps: {
@@ -1304,6 +1359,30 @@ export interface components {
             /** Format: int64 */
             viaje_id: number;
         };
+        /** @description El enlace activo de un viaje. */
+        EnlaceDelViaje: {
+            mostrar_horarios: boolean;
+            mostrar_mapa: boolean;
+            mostrar_operador: boolean;
+            /**
+             * @description Ruta relativa `/s/<token>`; la web la completa con su origen.
+             * @example /s/<token>
+             */
+            url: string;
+            /** Format: date-time */
+            vence_el: string;
+        };
+        /** @description Un enlace nuevo. Lo omitido toma su valor por defecto; `{}` es válido. */
+        EnlaceNuevo: {
+            /** @description Por defecto, `true`. */
+            mostrar_horarios?: boolean;
+            /** @description Por defecto, `true`. */
+            mostrar_mapa?: boolean;
+            /** @description Por defecto, `false`. */
+            mostrar_operador?: boolean;
+            /** @description Por defecto, `24h`. */
+            vigencia?: components["schemas"]["VigenciaDeEnlace"];
+        };
         /** @description El cuerpo de todo error: `{ "error": { "code", "message" } }`. */
         ErrorDeLaApi: {
             error: components["schemas"]["DetalleDelError"];
@@ -1407,6 +1486,28 @@ export interface components {
         };
         /** @enum {string} */
         FiltroIncidencias: "activas" | "abiertas" | "en_seguimiento" | "resueltas" | "todas";
+        /**
+         * @description Horarios de un tramo: solo con `mostrar_horarios` (R7). Sin el permiso el
+         *     campo `horarios` ni siquiera se serializa.
+         */
+        HorariosDelEnlace: {
+            cita_carga?: string | null;
+            cita_carga_real?: string | null;
+            descarga_programada?: string | null;
+            descarga_real?: string | null;
+            /**
+             * Format: int64
+             * @description Descarga real menos programada, en minutos, si están ambas.
+             */
+            diferencia_descarga_minutos?: number | null;
+            regreso_origen_programado?: string | null;
+            regreso_origen_real?: string | null;
+            requiere_regreso_origen: boolean;
+            salida_carga?: string | null;
+            salida_carga_real?: string | null;
+            salida_patio?: string | null;
+            salida_patio_real?: string | null;
+        };
         /** @description Una incidencia de un tramo (R12). */
         Incidencia: {
             /** Format: date-time */
@@ -1752,6 +1853,9 @@ export interface components {
             motivo: string;
             tramos: number[];
         };
+        RespuestaDeEnlace: {
+            enlace: components["schemas"]["EnlaceDelViaje"];
+        };
         Restauracion: {
             /** @description Operación devuelta por la lista y confirmada en su totalidad. */
             operacion: string;
@@ -2076,6 +2180,16 @@ export interface components {
             /** Format: date-time */
             salida_patio?: string;
         };
+        /** @description Un tramo de la vista pública. */
+        TramoDelEnlace: {
+            destino?: string | null;
+            horarios?: components["schemas"]["HorariosDelEnlace"] | null;
+            lugar_carga?: string | null;
+            origen?: string | null;
+            ruta?: string | null;
+            /** Format: int64 */
+            tramo_numero: number;
+        };
         /**
          * @description Un tramo que programa el cliente (R11). Los textos se recortan a los
          *     lados; un opcional vacío equivale a nulo. Los horarios van en RFC 3339
@@ -2213,6 +2327,26 @@ export interface components {
             tramos: components["schemas"]["TramoNuevo"][];
             /** Format: int64 */
             unidad_id: number;
+        };
+        /**
+         * @description Cuánto vale el enlace desde que se creó.
+         * @enum {string}
+         */
+        VigenciaDeEnlace: "24h" | "7d" | "30d";
+        /**
+         * @description La vista pública: folio y económico, estado y ruta por tramo; el operador
+         *     solo con su permiso. Nunca ids internos, placas ni teléfonos (R7).
+         */
+        VistaDelEnlace: {
+            con_retraso: boolean;
+            economico: string;
+            estado: string;
+            folio: string;
+            mostrar_mapa: boolean;
+            operador?: string | null;
+            /** Format: int64 */
+            tramo_en_curso?: number | null;
+            tramos: components["schemas"]["TramoDelEnlace"][];
         };
         Yo: {
             usuario: components["schemas"]["UsuarioDeSesion"];
@@ -5975,6 +6109,47 @@ export interface operations {
             };
         };
     };
+    ver_seguimiento_publico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Token del enlace (43 caracteres base64url) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El viaje filtrado por los permisos del enlace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaDelEnlace"];
+                };
+            };
+            /** @description El mismo cuerpo para token malo, inexistente, revocado o vencido */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite`: 120 peticiones por minuto desde la misma IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     salud: {
         parameters: {
             query?: never;
@@ -7274,6 +7449,412 @@ export interface operations {
             /**
              * @description `solo_lectura` (la escritura nativa está apagada),
              *     `base_no_disponible` o `autenticacion_no_disponible`.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    ver_enlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enlace activo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDeEnlace"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin enlace activo, o un viaje que no se puede ver */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    crear_enlace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnlaceNuevo"];
+            };
+        };
+        responses: {
+            /** @description Enlace creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDeEnlace"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El viaje no existe, está en la papelera o es de otro cliente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la clave ya se usó con otros datos o su enlace dejó de estar activo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    revocar_enlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enlace desactivado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin enlace activo, o un viaje que no se puede ver */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    actualizar_enlace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioDeEnlace"];
+            };
+        };
+        responses: {
+            /** @description Enlace vigente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDeEnlace"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin enlace activo, o un viaje que no se puede ver */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la clave ya se usó con otros datos o su enlace dejó de estar activo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
             503: {
                 headers: {
