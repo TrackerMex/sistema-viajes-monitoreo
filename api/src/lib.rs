@@ -15,6 +15,7 @@ pub mod config;
 pub mod db;
 pub mod domain;
 pub mod error;
+pub mod gps;
 pub mod importador;
 pub mod limite;
 pub mod routes;

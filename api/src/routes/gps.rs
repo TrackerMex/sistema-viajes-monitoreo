@@ -1,17 +1,28 @@
 //! `POST /api/v2/gps/ingesta` (specs/mapa-en-vivo, R2): donde el proveedor de
 //! GPS deja sus reportes. Sin sesión de Clerk: lo protege un secreto
-//! compartido. Por ahora solo el contrato: el receptor está apagado.
+//! compartido comparado en tiempo constante. Funciona también durante la
+//! convivencia. Ni el secreto ni el identificador completo van al registro.
 
+use std::net::SocketAddr;
+
+use axum::body::to_bytes;
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::header;
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::domain::gps::{ReporteGps, ReporteGpsCrudo};
 use crate::error::AppError;
+use crate::gps::ingesta;
 use crate::routes::AppState;
 use crate::routes::respuestas::ErrorDeLaApi;
 
 pub const CABECERA_DEL_SECRETO: &str = "X-Tracker-Gps-Token";
+
+/// El cuerpo del reporte no pasa de 64 KiB.
+const MAX_BYTES_CUERPO: usize = 64 * 1024;
 
 /// Un reporte de posición.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -61,8 +72,98 @@ pub struct ReporteAceptado {
         (status = 503, description = "`base_no_disponible`", body = ErrorDeLaApi),
     ),
 )]
-pub async fn recibir() -> Result<Json<ReporteAceptado>, AppError> {
-    Err(AppError::GpsNoAutorizado)
+pub async fn recibir(
+    State(estado): State<AppState>,
+    peticion: Request,
+) -> Result<(axum::http::StatusCode, Json<ReporteAceptado>), AppError> {
+    // 1. Límite de peticiones por origen, antes de mirar el secreto: los
+    //    intentos sin secreto también gastan ventana.
+    let origen = peticion
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|direccion| direccion.0.ip().to_string())
+        .unwrap_or_else(|| "sin-ip".to_owned());
+    if !estado.gps.intentarlo(&origen) {
+        return Err(AppError::LimiteDeGps {
+            reintentar_en_segundos: 60,
+        });
+    }
+    // 2. Secreto en tiempo constante (cabecera propia o Bearer).
+    let recibido = peticion
+        .headers()
+        .get(CABECERA_DEL_SECRETO)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+        .or_else(|| {
+            peticion
+                .headers()
+                .get(header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("Bearer "))
+                .map(str::to_owned)
+        });
+    if !estado.gps.autorizado(recibido.as_deref()) {
+        // Sin el secreto ni el identificador en la traza.
+        tracing::warn!(
+            codigo = "gps_no_autorizado",
+            "reporte GPS sin secreto válido"
+        );
+        return Err(AppError::GpsNoAutorizado);
+    }
+    // 3. JSON y cuerpo acotado.
+    exigir_json(&peticion)?;
+    let bytes = to_bytes(peticion.into_body(), MAX_BYTES_CUERPO)
+        .await
+        .map_err(|_| AppError::CuerpoGrande)?;
+    let cuerpo: ReporteDePosicion = serde_json::from_slice(&bytes).map_err(|_| {
+        AppError::datos(
+            "cuerpo",
+            "el cuerpo debe ser JSON válido con economico_o_equipo, lat, lng, velocidad, rumbo y ts",
+        )
+    })?;
+    // 4. Validación de dominio contra el reloj del servidor.
+    let ahora = estado
+        .reloj
+        .ahora()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let reporte = ReporteGps::validar(
+        ReporteGpsCrudo {
+            economico_o_equipo: cuerpo.economico_o_equipo,
+            lat: cuerpo.lat,
+            lng: cuerpo.lng,
+            velocidad: cuerpo.velocidad,
+            rumbo: cuerpo.rumbo,
+            ts: cuerpo.ts,
+        },
+        ahora,
+    )
+    .map_err(|error| {
+        let (parametro, regla) = error.parametro_y_regla();
+        AppError::invalido(parametro, regla)
+    })?;
+    // 5. Registro idempotente como servicio. Reutilizar: 202 también si ya
+    //    existía (la función devuelve repetida y aquí también es aceptado).
+    ingesta::registrar(&estado.pool, &reporte).await?;
+    Ok((
+        axum::http::StatusCode::ACCEPTED,
+        Json(ReporteAceptado { aceptado: true }),
+    ))
+}
+
+fn exigir_json(peticion: &Request) -> Result<(), AppError> {
+    let h = peticion.headers();
+    if h.get_all(header::CONTENT_TYPE).iter().count() != 1
+        || !h
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"))
+    {
+        return Err(AppError::TipoNoAdmitido);
+    }
+    Ok(())
 }
 
 pub fn rutas() -> Router<AppState> {

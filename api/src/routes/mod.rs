@@ -48,6 +48,8 @@ pub struct AppState {
     /// «Ahora» de las rutas de lectura (retrasos y hoy): el del sistema en
     /// producción, uno fijo en las pruebas (migracion-lectura-viajes, R10).
     pub reloj: Arc<dyn Reloj>,
+    /// El receptor de GPS: modo, secreto y límite (mapa-en-vivo, R2).
+    pub gps: Arc<crate::gps::ConfigGpsRuntime>,
 }
 
 /// Todas las rutas de la API, bajo `/api/v2`.

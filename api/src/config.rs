@@ -24,6 +24,57 @@ pub struct Config {
     pub direccion: SocketAddr,
     /// La instancia de Clerk que emite los tokens (migracion-auth-roles, R5).
     pub clerk: ConfigClerk,
+    /// El receptor de GPS: proveedor y secreto compartido (mapa-en-vivo, R2).
+    pub gps: ConfigGps,
+}
+
+/// De dónde vienen las posiciones GPS (mapa-en-vivo, R2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ModoProveedorGps {
+    /// Sin receptor: la ingesta responde 401 siempre. Por omisión.
+    #[default]
+    Apagado,
+    /// Receptor HTTP listo para el proveedor real (webhook).
+    Http,
+    /// Proveedor falso para pruebas. No arranca en el servidor.
+    Falso,
+}
+
+/// La configuración del receptor de GPS: de `GPS_PROVEEDOR` y
+/// `GPS_INGESTA_SECRETO` (secreta, nunca a un log).
+#[derive(Clone, PartialEq, Eq)]
+pub struct ConfigGps {
+    pub modo: ModoProveedorGps,
+    pub secreto: Option<String>,
+}
+
+impl fmt::Debug for ConfigGps {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConfigGps")
+            .field("modo", &self.modo)
+            .field("secreto", &self.secreto.as_ref().map(|_| "[secreto]"))
+            .finish()
+    }
+}
+
+impl ConfigGps {
+    pub fn desde(leer: impl Fn(&str) -> Option<String>) -> Result<Self, ErrorConfig> {
+        let modo = match valor(&leer, "GPS_PROVEEDOR").as_deref() {
+            None | Some("apagado") => ModoProveedorGps::Apagado,
+            Some("http") => ModoProveedorGps::Http,
+            Some("falso") => ModoProveedorGps::Falso,
+            Some(_) => {
+                return Err(ErrorConfig::Invalida {
+                    variable: "GPS_PROVEEDOR",
+                    motivo: "debe ser apagado, http o falso".to_owned(),
+                });
+            }
+        };
+        Ok(Self {
+            modo,
+            secreto: valor(&leer, "GPS_INGESTA_SECRETO"),
+        })
+    }
 }
 
 // A mano para que la contraseña de DATABASE_URL nunca llegue a un log.
@@ -32,6 +83,7 @@ impl fmt::Debug for Config {
         f.debug_struct("Config")
             .field("direccion", &self.direccion)
             .field("clerk", &self.clerk)
+            .field("gps", &self.gps)
             .finish_non_exhaustive()
     }
 }
@@ -166,11 +218,13 @@ impl Config {
         };
 
         let clerk = ConfigClerk::desde(&leer)?;
+        let gps = ConfigGps::desde(&leer)?;
 
         Ok(Self {
             base,
             direccion,
             clerk,
+            gps,
         })
     }
 }

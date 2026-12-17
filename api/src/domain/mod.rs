@@ -7,6 +7,7 @@ pub mod enlaces;
 pub mod estados;
 pub mod eta;
 pub mod fechas;
+pub mod gps;
 pub mod horarios;
 pub mod incidencias;
 pub mod mapa;

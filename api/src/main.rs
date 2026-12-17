@@ -209,6 +209,11 @@ async fn servidor() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // El proveedor falso `.falso` es solo para pruebas: nunca en producción.
+    if config.gps.modo == tracker_api::config::ModoProveedorGps::Falso {
+        eprintln!("tracker-api no arrancó: GPS_PROVEEDOR=falso solo sirve en pruebas");
+        return ExitCode::FAILURE;
+    }
 
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -282,10 +287,15 @@ async fn servidor() -> ExitCode {
             }
         }
     });
+    // Retención de posiciones GPS (R3): corre siempre, también en convivencia.
+    let retencion = tracker_api::gps::retencion::lanzar(pool.clone());
     let app = router(AppState {
         pool,
         verificador,
         reloj: Arc::new(RelojDelSistema),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::desde_config(
+            &config.gps,
+        )),
     });
     let app = tracker_api::routes::web::montar(app, web);
     let app = alertas::proteger(app, guardia.emisor.clone());
@@ -296,6 +306,7 @@ async fn servidor() -> ExitCode {
     )
     .with_graceful_shutdown(senal_de_apagado())
     .await;
+    retencion.abort();
     detector.abort();
 
     vigia.abort();

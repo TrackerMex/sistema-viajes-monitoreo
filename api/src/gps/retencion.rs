@@ -1,0 +1,90 @@
+//! APPLICATION: retención de posiciones GPS (mapa-en-vivo, R3): purga por
+//! lotes lo anterior a 90 días como `tracker_servicio`, sin bloquear las
+//! lecturas en vivo y sin dos pasadas a la vez (llave advisory de sesión).
+//! Corre siempre, también en convivencia: no usa la capacidad de escritura.
+
+use std::time::{Duration, SystemTime};
+
+use sqlx::{Acquire, PgPool};
+
+use crate::error::AppError;
+
+/// Llave de la pasada: una sola purga a la vez aunque haya dos procesos.
+pub const LLAVE_ADVISORY: i64 = 742_001;
+
+/// Filas por lote en la tarea periódica.
+pub const LOTE_POR_DEFECTO: i64 = 1_000;
+
+/// Una pasada: toma la llave advisory sin esperar; si otra pasada la tiene,
+/// no borra nada y devuelve 0. Si la toma, purga lote a lote hasta vaciar
+/// lo anterior a 90 días y devuelve el total borrado.
+pub async fn pasada(pool: &PgPool, ahora_seg: i64, lote: i64) -> Result<i64, AppError> {
+    let mut conn = pool.acquire().await?;
+    let tomada: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+        .bind(LLAVE_ADVISORY)
+        .fetch_one(&mut *conn)
+        .await?;
+    if !tomada {
+        return Ok(0);
+    }
+    let resultado = purgar_lotes(&mut conn, ahora_seg, lote).await;
+    let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(LLAVE_ADVISORY)
+        .execute(&mut *conn)
+        .await;
+    resultado
+}
+
+async fn purgar_lotes(
+    conn: &mut sqlx::pool::PoolConnection<sqlx::Postgres>,
+    ahora_seg: i64,
+    lote: i64,
+) -> Result<i64, AppError> {
+    let lote = lote.max(1);
+    let mut total: i64 = 0;
+    loop {
+        let mut tx = conn.begin().await?;
+        sqlx::query("SET LOCAL ROLE tracker_servicio")
+            .execute(&mut *tx)
+            .await?;
+        let borradas: i64 =
+            sqlx::query_scalar("SELECT tracker_purgar_posiciones(to_timestamp($1), $2)")
+                .bind(ahora_seg)
+                .bind(i32::try_from(lote).unwrap_or(i32::MAX))
+                .fetch_one(&mut *tx)
+                .await?;
+        tx.commit().await?;
+        total += borradas;
+        if borradas < lote {
+            return Ok(total);
+        }
+    }
+}
+
+/// La tarea periódica que arranca el servidor: una pasada por hora, sin
+/// ejecutar dos a la vez (el intervalo salta las marcas perdidas).
+pub fn lanzar(pool: PgPool) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut intervalo = tokio::time::interval(Duration::from_secs(3_600));
+        intervalo.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            intervalo.tick().await;
+            let ahora = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            match pasada(&pool, ahora, LOTE_POR_DEFECTO).await {
+                Ok(borradas) if borradas > 0 => {
+                    tracing::info!(borradas, "retención de posiciones GPS");
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(
+                        codigo = error.codigo(),
+                        "falló la retención de posiciones GPS"
+                    );
+                }
+            }
+        }
+    })
+}
