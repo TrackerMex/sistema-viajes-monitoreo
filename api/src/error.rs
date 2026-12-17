@@ -68,6 +68,9 @@ pub enum AppError {
     /// formato válido, no existe, está revocado o venció. Mismo cuerpo en
     /// los cuatro casos, sin decir cuál pasó.
     EnlaceNoDisponible,
+    /// Enlace público (R1, R3): se repite un envío cuyo enlace ya se
+    /// desactivó, se reemplazó o venció.
+    EnlaceInactivo,
     /// Límite de peticiones de la ruta pública (R9): lleva los segundos de
     /// `Retry-After`.
     Limite {
@@ -115,7 +118,8 @@ impl AppError {
             | Self::ReservadoAlOperador
             | Self::UltimoAdmin
             | Self::CuentaInactiva
-            | Self::EnvioConOtrosDatos => StatusCode::CONFLICT,
+            | Self::EnvioConOtrosDatos
+            | Self::EnlaceInactivo => StatusCode::CONFLICT,
             Self::VersionRequerida => StatusCode::PRECONDITION_REQUIRED,
             Self::FichaActualizada => StatusCode::PRECONDITION_FAILED,
             Self::CuerpoGrande => StatusCode::PAYLOAD_TOO_LARGE,
@@ -139,7 +143,10 @@ impl AppError {
                 "no_encontrado"
             }
             Self::Limite { .. } => "limite",
-            Self::Conflicto | Self::CuentaInactiva | Self::EnvioConOtrosDatos => "conflicto",
+            Self::Conflicto
+            | Self::CuentaInactiva
+            | Self::EnvioConOtrosDatos
+            | Self::EnlaceInactivo => "conflicto",
             Self::VersionRequerida => "version_requerida",
             Self::FichaActualizada => "ficha_actualizada",
             Self::ClienteYaExiste => "cliente_ya_existe",
@@ -177,6 +184,7 @@ impl AppError {
                  Las marcas de lectura se habilitarán tras el corte."
             }
             Self::NoEncontrado => "No encontramos ese viaje.",
+            Self::EnlaceInactivo => "Ese enlace ya no está activo. Crea uno nuevo.",
             Self::EnlaceNoDisponible => "Este enlace venció o no está disponible.",
             Self::Limite { .. } => "Espera un minuto y vuelve a intentarlo.",
             Self::Conflicto => "El viaje cambió. Revisa los datos antes de guardar.",

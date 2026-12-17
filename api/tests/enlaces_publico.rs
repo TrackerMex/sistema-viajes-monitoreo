@@ -1,10 +1,6 @@
 //! Vista pública del enlace (specs/enlace-publico-seguimiento, R7–R9):
 //! filtrada por permisos, el mismo 404 para los cuatro casos de R8 y las
-//! cabeceras de siempre. La parte 1 aún no publica la migración `0016`: este
-//! archivo levanta en su base de prueba la tabla `enlaces` y la función
-//! `tracker_enlace_publico` con la forma que consume
-//! `db::seguimiento_publico` (si la 0016 ya existe, la respeta y solo crea lo
-//! que falte).
+//! cabeceras de siempre, contra la tabla y la función de `0016_enlaces.sql`.
 
 #![allow(clippy::unwrap_used)]
 
@@ -23,96 +19,8 @@ use tower::ServiceExt;
 
 const TOKEN: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-async fn asegurar_esquema(pool: &PgPool) {
-    sqlx::raw_sql(
-        "CREATE TABLE IF NOT EXISTS enlaces (
-            id bigserial PRIMARY KEY,
-            viaje_id bigint NOT NULL,
-            token_hash text NOT NULL UNIQUE,
-            token text,
-            mostrar_mapa boolean NOT NULL DEFAULT true,
-            mostrar_horarios boolean NOT NULL DEFAULT true,
-            mostrar_operador boolean NOT NULL DEFAULT false,
-            vence_el timestamptz NOT NULL,
-            creado_por bigint,
-            creado_en timestamptz NOT NULL DEFAULT now(),
-            revocado_en timestamptz NULL
-        )",
-    )
-    .execute(pool)
-    .await
-    .unwrap();
-    // La función solo si no existe todavía (la de la 0016 manda al integrarse).
-    let existe: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM pg_proc WHERE proname = 'tracker_enlace_publico')",
-    )
-    .fetch_one(pool)
-    .await
-    .unwrap();
-    if !existe {
-        sqlx::raw_sql(
-            "CREATE FUNCTION tracker_enlace_publico(p_huella text)
-             RETURNS TABLE(
-                 folio text, economico text, estado text, con_retraso boolean,
-                 mostrar_operador boolean, mostrar_horarios boolean,
-                 operador_nombre text, tramos jsonb)
-             LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-             SELECT v.folio::text, u.economico, v.estado::text,
-                    EXISTS (
-                        SELECT 1 FROM viaje_tramos tr
-                        WHERE tr.viaje_id = v.id AND tr.eliminado_at IS NULL
-                          AND tr.estado <> 'cancelado' AND (
-                            (tr.estado IN ('pendiente', 'en_curso') AND tr.salida_patio IS NOT NULL
-                              AND COALESCE(tr.salida_patio_real, now()) > tr.salida_patio)
-                         OR (tr.estado = 'en_curso' AND tr.cita_carga IS NOT NULL
-                              AND COALESCE(tr.cita_carga_real, now()) > tr.cita_carga)
-                         OR (tr.descarga_programada IS NOT NULL
-                              AND COALESCE(tr.descarga_real, now()) > tr.descarga_programada)
-                         OR (tr.requiere_regreso_origen AND tr.regreso_origen_programado IS NOT NULL
-                              AND COALESCE(tr.regreso_origen_real, now()) > tr.regreso_origen_programado))),
-                    e.mostrar_operador, e.mostrar_horarios,
-                    (SELECT o.nombre FROM unidades uu
-                     LEFT JOIN operadores o ON o.id = uu.operador_id
-                     WHERE uu.id = v.unidad_id),
-                    COALESCE((
-                        SELECT jsonb_agg(jsonb_build_object(
-                            'tramo_numero', t.tramo_numero,
-                            'ruta', t.ruta, 'origen', t.origen,
-                            'lugar_carga', t.lugar_carga, 'destino', t.destino,
-                            'salida_patio', to_char(t.salida_patio, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'cita_carga', to_char(t.cita_carga, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'salida_carga', to_char(t.salida_carga, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'descarga_programada', to_char(t.descarga_programada, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'salida_patio_real', to_char(t.salida_patio_real, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'cita_carga_real', to_char(t.cita_carga_real, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'salida_carga_real', to_char(t.salida_carga_real, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'descarga_real', to_char(t.descarga_real, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'),
-                            'requiere_regreso_origen', t.requiere_regreso_origen,
-                            'regreso_origen_programado', to_char(t.regreso_origen_programado, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM'))
-                        ORDER BY t.tramo_numero)
-                        FROM viaje_tramos t
-                        WHERE t.viaje_id = v.id AND t.eliminado_at IS NULL),
-                    '[]'::jsonb)
-             FROM enlaces e
-             JOIN viajes v ON v.id = e.viaje_id AND v.eliminado_at IS NULL
-             JOIN unidades u ON u.id = v.unidad_id
-             WHERE e.token_hash = p_huella
-               AND e.revocado_en IS NULL AND e.vence_el > now()
-             $$",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query("GRANT EXECUTE ON FUNCTION tracker_enlace_publico(text) TO tracker_servicio")
-            .execute(pool)
-            .await
-            .unwrap();
-    }
-}
-
 async fn preparar(pool: &PgPool) -> Api {
     escenario(pool).await;
-    asegurar_esquema(pool).await;
     Api::nueva(pool.clone()).await
 }
 
@@ -300,7 +208,8 @@ async fn r8_los_cuatro_casos_dan_el_mismo_404(pool: PgPool) {
     }
     // 3) Revocado.
     sqlx::query(
-        "UPDATE enlaces SET revocado_en = now() WHERE token_hash = encode(sha256($1::bytea),'hex')",
+        "UPDATE enlaces SET revocado_en = now(), token = NULL \
+          WHERE token_hash = encode(sha256($1::bytea),'hex')",
     )
     .bind(TOKEN)
     .execute(&pool)
@@ -313,13 +222,28 @@ async fn r8_los_cuatro_casos_dan_el_mismo_404(pool: PgPool) {
     );
     // 4) Vencido.
     sqlx::query(
-        "UPDATE enlaces SET revocado_en = NULL, vence_el = now() - interval '1 hour' \
-                 WHERE token_hash = encode(sha256($1::bytea),'hex')",
+        "UPDATE enlaces SET revocado_en = NULL, token = $1, \
+                creado_en = now() - interval '2 hours', vence_el = now() - interval '1 hour' \
+          WHERE token_hash = encode(sha256($1::bytea),'hex')",
     )
     .bind(TOKEN)
     .execute(&pool)
     .await
     .unwrap();
+    let respuesta = pedir(&api, TOKEN).await;
+    assert_eq!(
+        (respuesta.estado, respuesta.texto.as_str()),
+        (404, esperado)
+    );
+    // Vigente otra vez: abre, así que los 404 que siguen no son del enlace.
+    let viaje = sembrar(&pool, true, true).await;
+    assert_eq!(pedir(&api, TOKEN).await.estado, 200);
+    // 5) El viaje está en la papelera, aunque nadie haya revocado el enlace.
+    sqlx::query("UPDATE viajes SET eliminado_at = now() WHERE id = $1")
+        .bind(viaje)
+        .execute(&pool)
+        .await
+        .unwrap();
     let respuesta = pedir(&api, TOKEN).await;
     assert_eq!(
         (respuesta.estado, respuesta.texto.as_str()),

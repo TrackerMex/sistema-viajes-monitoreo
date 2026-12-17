@@ -5,6 +5,7 @@ pub mod administracion;
 pub mod clientes;
 pub mod comando;
 pub mod despachos;
+pub mod enlaces;
 pub mod estado_copia;
 pub mod eventos;
 pub mod fase;

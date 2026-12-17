@@ -5,21 +5,29 @@
 
 use axum::{
     Json, Router,
-    extract::{FromRequestParts, Path, State, rejection::PathRejection},
+    extract::{FromRequestParts, Path, RawQuery, State, rejection::PathRejection},
     http::{StatusCode, header, request::Parts},
     middleware,
     response::IntoResponse,
     routing::get,
 };
 use serde::Serialize;
+use serde_json::{Map, Value};
 use utoipa::ToSchema;
 
 use super::{
     AppState,
     envio::EnvioDeAlta,
     escritura::EscrituraNativa,
+    parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache},
 };
+use crate::casos::enlaces::{
+    actualizar_enlace::actualizar_enlace, crear_enlace::crear_enlace,
+    revocar_enlace::revocar_enlace, ver_enlace::ver_enlace,
+};
+use crate::db::enlaces::Enlace;
+use crate::domain::enlaces::{self as dominio, Vigencia};
 use crate::domain::roles::{Rol, Usuario};
 use crate::error::AppError;
 
@@ -123,7 +131,88 @@ pub struct RespuestaDeEnlace {
     pub enlace: EnlaceDelViaje,
 }
 
+impl From<Enlace> for RespuestaDeEnlace {
+    fn from(e: Enlace) -> Self {
+        Self {
+            enlace: EnlaceDelViaje {
+                url: e.url(),
+                mostrar_mapa: e.mostrar_mapa,
+                mostrar_horarios: e.mostrar_horarios,
+                mostrar_operador: e.mostrar_operador,
+                vence_el: e.vence_el,
+            },
+        }
+    }
+}
+
+// ── Entrada (R5) ────────────────────────────────────────────────────────
+
 type Id = Result<Path<i64>, PathRejection>;
+
+fn id_de_ruta(ruta: Id) -> Result<i64, AppError> {
+    ruta.ok()
+        .map(|Path(id)| id)
+        .filter(|id| *id > 0)
+        .ok_or_else(|| AppError::datos("id", "debe ser un entero positivo"))
+}
+
+/// Los campos de un enlace, con solo los que llegaron. Uno desconocido, nulo o
+/// de otro tipo es un 400 que nombra el campo y su regla, nunca lo que llegó.
+fn leer_cambio(cuerpo: Value) -> Result<dominio::CambioDeEnlace, AppError> {
+    const CAMPOS: [&str; 4] = [
+        "mostrar_mapa",
+        "mostrar_horarios",
+        "mostrar_operador",
+        "vigencia",
+    ];
+    let campos = match cuerpo {
+        Value::Object(campos) if campos.keys().all(|k| CAMPOS.contains(&k.as_str())) => campos,
+        _ => {
+            return Err(AppError::datos(
+                "cuerpo",
+                "hay un campo que no corresponde a esta operación",
+            ));
+        }
+    };
+    Ok(dominio::CambioDeEnlace {
+        mostrar_mapa: permiso(&campos, "mostrar_mapa")?,
+        mostrar_horarios: permiso(&campos, "mostrar_horarios")?,
+        mostrar_operador: permiso(&campos, "mostrar_operador")?,
+        vigencia: campos
+            .get("vigencia")
+            .map(|valor| {
+                valor
+                    .as_str()
+                    .and_then(Vigencia::leer)
+                    .ok_or_else(|| AppError::datos("vigencia", "usa 24h, 7d o 30d"))
+            })
+            .transpose()?,
+    })
+}
+
+fn permiso(campos: &Map<String, Value>, campo: &str) -> Result<Option<bool>, AppError> {
+    campos
+        .get(campo)
+        .map(|valor| {
+            valor
+                .as_bool()
+                .ok_or_else(|| AppError::datos(campo, "indica true o false"))
+        })
+        .transpose()
+}
+
+fn leer_nuevo(cuerpo: Value) -> Result<dominio::EnlaceNuevo, AppError> {
+    let pedido = leer_cambio(cuerpo)?;
+    let defecto = dominio::EnlaceNuevo::default();
+    Ok(dominio::EnlaceNuevo {
+        mostrar_mapa: pedido.mostrar_mapa.unwrap_or(defecto.mostrar_mapa),
+        mostrar_horarios: pedido.mostrar_horarios.unwrap_or(defecto.mostrar_horarios),
+        mostrar_operador: pedido.mostrar_operador.unwrap_or(defecto.mostrar_operador),
+        vigencia: pedido.vigencia.unwrap_or(defecto.vigencia),
+    })
+}
+
+// ── Rutas ───────────────────────────────────────────────────────────────
 
 /// Crea el enlace del viaje. Si ya había uno activo, lo reemplaza: el anterior
 /// deja de funcionar. Repetir la misma clave devuelve el mismo enlace; si ese
@@ -142,13 +231,16 @@ type Id = Result<Path<i64>, PathRejection>;
         (status = 413, description = "Más de 64 KiB", body = ErrorDeLaApi),
         (status = 415, description = "Se requiere JSON", body = ErrorDeLaApi)))]
 pub async fn crear(
-    State(_): State<AppState>,
-    QuienComparte(_): QuienComparte,
+    State(estado): State<AppState>,
+    QuienComparte(usuario): QuienComparte,
     _fase: EscrituraNativa,
-    _ruta: Id,
-    _envio: EnvioDeAlta,
+    ruta: Id,
+    envio: EnvioDeAlta,
 ) -> Result<(StatusCode, Json<RespuestaDeEnlace>), AppError> {
-    Err(AppError::NoEncontrado)
+    let viaje = id_de_ruta(ruta)?;
+    let nuevo = leer_nuevo(envio.cuerpo)?;
+    let enlace = crear_enlace(&estado.pool, &usuario, viaje, envio.clave, nuevo).await?;
+    Ok((StatusCode::CREATED, Json(enlace.into())))
 }
 
 /// El enlace activo del viaje. Funciona también en modo de solo lectura.
@@ -160,11 +252,15 @@ pub async fn crear(
         (status = 404, description = "Sin enlace activo, o un viaje que no se puede ver",
             body = ErrorDeLaApi)))]
 pub async fn ver(
-    State(_): State<AppState>,
-    QuienComparte(_): QuienComparte,
-    _ruta: Id,
+    State(estado): State<AppState>,
+    QuienComparte(usuario): QuienComparte,
+    ruta: Id,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Json<RespuestaDeEnlace>, AppError> {
-    Err(AppError::NoEncontrado)
+    let viaje = id_de_ruta(ruta)?;
+    parametros::leer(consulta.as_deref(), &[])?;
+    let enlace = ver_enlace(&estado.pool, &usuario, viaje).await?;
+    Ok(Json(enlace.into()))
 }
 
 /// Cambia los permisos o la vigencia del enlace activo. La URL no cambia.
@@ -182,13 +278,16 @@ pub async fn ver(
         (status = 413, description = "Más de 64 KiB", body = ErrorDeLaApi),
         (status = 415, description = "Se requiere JSON", body = ErrorDeLaApi)))]
 pub async fn actualizar(
-    State(_): State<AppState>,
-    QuienComparte(_): QuienComparte,
+    State(estado): State<AppState>,
+    QuienComparte(usuario): QuienComparte,
     _fase: EscrituraNativa,
-    _ruta: Id,
-    _envio: EnvioDeAlta,
+    ruta: Id,
+    envio: EnvioDeAlta,
 ) -> Result<Json<RespuestaDeEnlace>, AppError> {
-    Err(AppError::NoEncontrado)
+    let viaje = id_de_ruta(ruta)?;
+    let cambio = leer_cambio(envio.cuerpo)?;
+    let enlace = actualizar_enlace(&estado.pool, &usuario, viaje, envio.clave, cambio).await?;
+    Ok(Json(enlace.into()))
 }
 
 /// Desactiva el enlace activo: la URL deja de funcionar al momento. Sin cuerpo.
@@ -200,10 +299,14 @@ pub async fn actualizar(
         (status = 404, description = "Sin enlace activo, o un viaje que no se puede ver",
             body = ErrorDeLaApi)))]
 pub async fn revocar(
-    State(_): State<AppState>,
-    QuienComparte(_): QuienComparte,
+    State(estado): State<AppState>,
+    QuienComparte(usuario): QuienComparte,
     _fase: EscrituraNativa,
-    _ruta: Id,
+    ruta: Id,
+    RawQuery(consulta): RawQuery,
 ) -> Result<StatusCode, AppError> {
-    Err(AppError::NoEncontrado)
+    let viaje = id_de_ruta(ruta)?;
+    parametros::leer(consulta.as_deref(), &[])?;
+    revocar_enlace(&estado.pool, &usuario, viaje).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

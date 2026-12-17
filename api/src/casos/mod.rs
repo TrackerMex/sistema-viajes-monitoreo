@@ -7,6 +7,7 @@ pub mod auth;
 pub mod clerk;
 pub mod consultar_fase;
 pub mod despachos;
+pub mod enlaces;
 pub mod guardar_viaje;
 pub mod incidencias;
 pub mod kpis;

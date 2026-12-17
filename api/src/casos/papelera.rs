@@ -159,6 +159,10 @@ async fn eliminar(
     seleccion
         .registrar(tx, &operacion, previo.como_texto(), &instante, motivo)
         .await?;
+    // enlace-publico-seguimiento, R19: restaurar el viaje no lo revive.
+    if incluye_viaje {
+        super::enlaces::apagar(tx, &operacion, viaje).await?;
+    }
     verificar(tx, &seleccion, true).await?;
     let efectos = aplicar(tx, &seleccion, &vinculos, previo, &operacion, Some(motivo)).await?;
     let fila = papelera::fila(tx, &operacion)

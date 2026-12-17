@@ -45,6 +45,7 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "/api/v2/admin/resumen",
         "/api/v2/admin/clientes",
         "/api/v2/admin/usuarios",
+        "/api/v2/viajes/{id}/enlaces",
         "/api/v2/openapi.json",
     ] {
         let operacion = &rutas[ruta]["get"];
@@ -87,6 +88,7 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "doble_factor_requerido",
         "sin_permiso",
         "no_encontrado",
+        "limite",
         "metodo_no_permitido",
         "autenticacion_no_disponible",
         "base_no_disponible",
@@ -274,4 +276,52 @@ fn r15_administracion_publica_cada_mutacion_con_su_cabecera_y_sus_errores() {
     ] {
         assert!(codigos.contains(&json!(codigo)), "{codigo}");
     }
+}
+
+/// enlace-publico-seguimiento, R1–R8: las cuatro rutas con sesión, sin
+/// `If-Match`, y la pública sin sesión.
+#[test]
+fn r1_r8_el_enlace_publica_sus_cinco_rutas_y_solo_la_publica_va_sin_sesion() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    let rutas = &contrato["paths"];
+    for (metodo, id, exito, con_clave) in [
+        ("post", "crear_enlace", "201", true),
+        ("get", "ver_enlace", "200", false),
+        ("patch", "actualizar_enlace", "200", true),
+        ("delete", "revocar_enlace", "204", false),
+    ] {
+        let op = &rutas["/api/v2/viajes/{id}/enlaces"][metodo];
+        assert_eq!(op["operationId"], id);
+        assert!(op.get("security").is_none(), "{metodo} hereda la sesión");
+        let parametros = op["parameters"].as_array().unwrap();
+        let tiene = |nombre: &str| parametros.iter().any(|p| p["name"] == nombre);
+        assert_eq!(tiene("Idempotency-Key"), con_clave, "{metodo}");
+        assert!(!tiene("If-Match"), "{metodo}");
+        assert_eq!(op["requestBody"].is_object(), con_clave, "{metodo}");
+        for estado in [exito, "400", "401", "403", "404", "500", "503"] {
+            assert!(op["responses"][estado].is_object(), "{metodo} {estado}");
+        }
+        for estado in ["409", "413", "415"] {
+            assert_eq!(
+                op["responses"][estado].is_object(),
+                con_clave,
+                "{metodo} {estado}"
+            );
+        }
+    }
+    // Las dos únicas rutas sin sesión.
+    let mut sin_sesion = Vec::new();
+    for (ruta, metodos) in rutas.as_object().unwrap() {
+        for (metodo, op) in metodos.as_object().unwrap() {
+            if op.get("security") == Some(&json!([])) {
+                sin_sesion.push(format!("{metodo} {ruta}"));
+            }
+        }
+    }
+    sin_sesion.sort();
+    assert_eq!(sin_sesion, ["get /api/v2/s/{token}", "get /api/v2/salud"]);
+    // Ningún esquema del enlace público pisa uno del detalle.
+    let esquemas = &contrato["components"]["schemas"];
+    assert!(esquemas["Tramo"]["properties"]["id"].is_object());
+    assert!(esquemas["TramoDelEnlace"]["properties"]["id"].is_null());
 }
