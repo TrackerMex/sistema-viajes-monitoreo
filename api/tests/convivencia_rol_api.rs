@@ -66,6 +66,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             "solicitudes",
             "administracion",
             "programacion",
+            "importacion",
         ]
         .into_iter()
         .fold(sql.to_owned(), |texto, rol| {
@@ -104,13 +105,14 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         .await
         .unwrap();
 
-    // R25–R28, y las funciones del portal del cliente (0015) y de la
-    // administración (0012). La cesión de funciones no debe dejar SET,
+    // R25–R28, y las funciones del portal del cliente (0015), de la
+    // administración (0012) y de importar e informes (0017). La cesión de funciones no debe dejar SET,
     // herencia ni capacidad de crear objetos al dueño de las operaciones.
     for (rol, funciones) in [
         ("tracker_solicitudes", 3),
         ("tracker_programacion", 9),
         ("tracker_administracion", 8),
+        ("tracker_importacion", 11),
     ] {
         let permisos = propio(&format!(
             "SELECT pg_has_role('tracker_owner','{rol}','SET')

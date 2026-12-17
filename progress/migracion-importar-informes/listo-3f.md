@@ -1,0 +1,1 @@
+3f de oc2 hecho: las 9 rojas de la suite web cerradas en el código (destinos de la spec, medidas con nombre, sin-partir, motion-reduce); contrato regenerado, 1018/1018 unitarias y 442 e2e en verde; detalle en informe-3f.md.

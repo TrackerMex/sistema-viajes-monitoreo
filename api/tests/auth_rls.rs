@@ -79,6 +79,21 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "estados_incidencia",
     "papelera_operaciones",
     "enlaces",
+    "importacion_lotes",
+    "importacion_diagnosticos",
+    "informes_control",
+    "informes_proyeccion",
+];
+
+/// Las tablas importadas que desde la 0017 solo lee `admin`, y las copias
+/// nativas de informes su autor (specs/migracion-importar-informes, R2 y R21).
+/// El escenario no tiene copias nativas: ni un monitorista ni un cliente ve una
+/// fila. Lo que ve `admin` está en `importaciones_plantillas.rs`.
+const TABLAS_DE_ADMIN: &[&str] = &[
+    "import_plantillas_excel",
+    "import_lotes",
+    "import_lote_errores",
+    "informes_guardados",
 ];
 
 /// Tablas con `INSERT` a nivel de tabla para `tracker_app` (sin restricciones por columna).
@@ -195,6 +210,17 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
         "notificacion_lecturas",
         &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
     ),
+    // migracion-importar-informes (0017): las plantillas, que escribe admin.
+    (
+        "import_plantillas_excel",
+        &[
+            "cliente_id",
+            "nombre",
+            "mapeo_json",
+            "encabezados_json",
+            "created_by_usuario_id",
+        ],
+    ),
 ];
 
 /// Tablas con `UPDATE` acotado por columnas para `tracker_app` de monitoreo.
@@ -248,6 +274,15 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("tramos_catalogo", &["veces_usada", "ultima_vez_usada"]),
+    (
+        "import_plantillas_excel",
+        &[
+            "mapeo_json",
+            "encabezados_json",
+            "activo",
+            "created_by_usuario_id",
+        ],
+    ),
     // migracion-portal-cliente (0015): lo que el cliente_editor cambia en sus
     // catálogos. Una baja es `activo` en falso; nadie tiene DELETE.
     (
@@ -813,6 +848,11 @@ async fn lo_esperado(
     clientes: Option<&[i64]>,
     usuario_id: i64,
 ) -> Vec<String> {
+    // El cálculo con usuario 0 es el de las filas de un cliente, no el de
+    // quién las ve.
+    if TABLAS_DE_ADMIN.contains(&tabla) && usuario_id != 0 {
+        return Vec::new();
+    }
     let ident = if tabla == "usuarios" {
         "id::text"
     } else {
@@ -925,7 +965,9 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     let politicas_insert: &[(&str, i64)] = &[
         // La quinta es `evento_portal` de migracion-portal-cliente (0015) y la
         // sexta `evento_enlace` del enlace público (0016): en la unión van las dos.
-        ("bitacora_eventos", 6),
+        // La 0017 agrega `evento_importacion` y `evento_informe`.
+        ("bitacora_eventos", 8),
+        ("import_plantillas_excel", 1),
         ("unidades", 1),
         ("operadores", 1),
         ("directorio_monitoreo", 1),
@@ -965,6 +1007,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "directorio_monitoreo",
         "enlaces",
         "notificacion_lecturas",
+        "import_plantillas_excel",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \
@@ -1096,7 +1139,7 @@ async fn r16_una_fila_sin_cliente_solo_la_ve_monitoreo(pool: PgPool) {
     preparar_usuarios(&pool).await;
     // Seguimiento: sin cliente ni despacho. Desde migracion-lectura-viajes
     // (R21), una fila sin cliente con un despacho visible sí la ve el cliente.
-    for tabla in ["contactos", "seguimiento_despacho", "informes_guardados"] {
+    for tabla in ["contactos", "seguimiento_despacho"] {
         let sin_despacho = if tabla == "seguimiento_despacho" {
             " AND despacho_id IS NULL"
         } else {

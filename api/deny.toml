@@ -37,9 +37,11 @@ ignore = []
 #   2026-12-15 (respuestas de specs/migracion-auth-roles/requirements.md).
 # - Unicode-3.0: icu_* (los usa url) y unicode-ident.
 # - Zlib: foldhash (lo usa hashbrown).
+# - BSD-2-Clause: arrayref (lo usa tiny-skia-path, que trae krilla para el
+#   PDF de informes, migracion-importar-informes; sonda-pdf.md).
 # Una dependencia nueva con otra licencia hace fallar el CI: se decide y, si
 # se acepta, se añade aquí.
-allow = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.93
 
 [licenses.private]

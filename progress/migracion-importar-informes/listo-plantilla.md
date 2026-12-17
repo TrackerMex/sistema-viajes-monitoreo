@@ -1,0 +1,1 @@
+Plantillas incompletas de oc2: guardar acepta parciales con ≥1 correspondencia válida y la vista previa sigue exigiendo obligatorios (400 con el destino que falta); paridad completa en verde, web sin cambios con su prueba; detalle en informe-plantilla.md.

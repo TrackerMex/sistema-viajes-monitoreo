@@ -220,7 +220,7 @@ fn unica<'a>(h: &'a HeaderMap, nombre: &str) -> Result<&'a str, AppError> {
         .ok_or_else(|| AppError::datos(nombre, "se requiere una sola cabecera"))
 }
 
-fn clave(h: &HeaderMap) -> Result<String, AppError> {
+pub(super) fn clave(h: &HeaderMap) -> Result<String, AppError> {
     let clave = unica(h, "idempotency-key")?;
     if clave.len() != 36
         || !clave.bytes().enumerate().all(|(i, b)| {
@@ -236,7 +236,7 @@ fn clave(h: &HeaderMap) -> Result<String, AppError> {
     Ok(clave.to_ascii_lowercase())
 }
 
-fn version(h: &HeaderMap) -> Result<String, AppError> {
+pub(super) fn version(h: &HeaderMap) -> Result<String, AppError> {
     unica(h, "if-match")?
         .strip_prefix('"')
         .and_then(|s| s.strip_suffix('"'))
@@ -300,7 +300,7 @@ impl<'de> Visitor<'de> for Lector {
         Ok(Campo(n.into()))
     }
 }
-fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
+pub(super) fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
     match serde_json::from_slice::<Campo>(datos) {
         Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Ok(Value::Object(m)),
         _ => Err(decimal(datos).unwrap_or_else(|| {

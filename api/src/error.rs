@@ -110,6 +110,23 @@ pub enum AppError {
     OperadorRequerido,
     /// `unidad_repetida` (R35 y R37).
     UnidadRepetida,
+
+    // ── Importar e informes (migracion-importar-informes) ──
+    /// `limite_excedido`: un archivo, una selección o una copia de informe pasa
+    /// de su tope. Lleva el mensaje completo, que dice cuál y qué hacer.
+    LimiteExcedido(&'static str),
+    /// `archivo_invalido`: el archivo se recibió, pero no se puede procesar o
+    /// generar. Lleva el mensaje completo, sin valores de las celdas.
+    ArchivoInvalido(String),
+    /// `tipo_no_admitido` de las rutas que reciben un libro de Excel.
+    ArchivoNoAdmitido,
+    /// `conflicto` al guardar un informe cuya identidad ya tiene copia
+    /// vigente del mismo autor (R22, cruce 10): el cuerpo lleva además
+    /// `informe_id` y `version` de esa copia para poder reemplazarla.
+    InformeDuplicado {
+        id: i64,
+        version: String,
+    },
 }
 
 /// Lo que nombra un 404 del portal (migracion-portal-cliente, R3).
@@ -120,6 +137,10 @@ pub enum Recurso {
     Contacto,
     Cliente,
     Tramo,
+    /// Importar e informes (migracion-importar-informes).
+    Plantilla,
+    VistaPrevia,
+    Informe,
 }
 
 /// Qué ya está ocupado en ese horario y por cuál viaje (R17).
@@ -186,6 +207,7 @@ impl AppError {
             // Portal del cliente.
             Self::NoEncontradoDe(_) => StatusCode::NOT_FOUND,
             Self::ConflictoDelPortal
+            | Self::InformeDuplicado { .. }
             | Self::Empalme(_)
             | Self::FolioRepetido(_)
             | Self::ViajeCerrado
@@ -196,6 +218,10 @@ impl AppError {
             | Self::OperadorAsignado(_)
             | Self::OperadorRequerido
             | Self::UnidadRepetida => StatusCode::CONFLICT,
+            // Importar e informes.
+            Self::LimiteExcedido(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::ArchivoInvalido(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::ArchivoNoAdmitido => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         }
     }
 
@@ -231,7 +257,7 @@ impl AppError {
             Self::Interno => "error_interno",
             // Portal del cliente.
             Self::NoEncontradoDe(_) => "no_encontrado",
-            Self::ConflictoDelPortal => "conflicto",
+            Self::ConflictoDelPortal | Self::InformeDuplicado { .. } => "conflicto",
             Self::Empalme(_) => "empalme",
             Self::FolioRepetido(_) => "folio_repetido",
             Self::ViajeCerrado | Self::TramoCerrado => "estado_no_permite",
@@ -241,6 +267,10 @@ impl AppError {
             Self::OperadorAsignado(_) => "operador_asignado",
             Self::OperadorRequerido => "operador_requerido",
             Self::UnidadRepetida => "unidad_repetida",
+            // Importar e informes.
+            Self::LimiteExcedido(_) => "limite_excedido",
+            Self::ArchivoInvalido(_) => "archivo_invalido",
+            Self::ArchivoNoAdmitido => "tipo_no_admitido",
         }
     }
 
@@ -299,6 +329,9 @@ impl AppError {
                 "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa \
                  tus cambios."
             }
+            Self::InformeDuplicado { .. } => {
+                "Ya guardaste una copia de este informe. Reemplázala para actualizarla."
+            }
             Self::Empalme(con) => {
                 let recurso = if con.por_unidad {
                     "La unidad"
@@ -336,6 +369,13 @@ impl AppError {
                 "La unidad tiene viajes activos: asígnale otro operador en vez de quitarlo."
             }
             Self::UnidadRepetida => "Ya hay una unidad con ese económico.",
+            // Importar e informes.
+            Self::NoEncontradoDe(Recurso::Plantilla) => "No encontramos esa plantilla.",
+            Self::NoEncontradoDe(Recurso::VistaPrevia) => "No encontramos esa vista previa.",
+            Self::NoEncontradoDe(Recurso::Informe) => "No encontramos ese informe.",
+            Self::LimiteExcedido(mensaje) => mensaje,
+            Self::ArchivoInvalido(mensaje) => return Cow::Owned(mensaje.clone()),
+            Self::ArchivoNoAdmitido => "Sube un libro de Excel con extensión .xlsx.",
         };
         Cow::Borrowed(texto)
     }
@@ -363,6 +403,11 @@ struct Cuerpo {
 struct Detalle {
     code: &'static str,
     message: Cow<'static, str>,
+    /// Solo en el 409 de copia duplicada (cruce 10): la copia vigente.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    informe_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
 }
 
 impl IntoResponse for AppError {
@@ -373,10 +418,16 @@ impl IntoResponse for AppError {
             } => Some(reintentar_en_segundos),
             _ => None,
         };
+        let (informe_id, version) = match &self {
+            Self::InformeDuplicado { id, version } => (Some(*id), Some(version.clone())),
+            _ => (None, None),
+        };
         let cuerpo = Cuerpo {
             error: Detalle {
                 code: self.codigo(),
                 message: self.mensaje(),
+                informe_id,
+                version,
             },
         };
         let mut respuesta = (self.estado(), Json(cuerpo)).into_response();

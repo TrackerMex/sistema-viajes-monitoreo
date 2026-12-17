@@ -293,10 +293,12 @@ api/                 Rust (crate binario); capas en docs/architecture.md
   src/domain/        reglas de negocio puras (sin SQL): roles, estados, horarios, motor de reglas
   src/casos/         casos de uso, uno por archivo
   src/db/            consultas SQLx por recurso
-  src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico, mensajes, bitacora
+  src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico, mensajes, bitacora, importaciones, informes
   src/clerk/         verificador del token de Clerk (JWKS) y cliente de su Backend API
   src/cli/           argumentos y salida de los comandos de operador (accesos, clerk)
   src/importador/    MariaDB → Postgres (se retira en migracion-limpieza)
+  src/excel/         proceso lector del libro XLSX, aparte del servidor (paquete, proceso e hijo vigilante)
+  src/pdf.rs, src/plaza.rs   PDF/CSV de los informes y la plaza común de archivos (Excel, PDF y CSV)
   tests/             integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
 web/                 React + Vite
   src/routes/_monitoreo/   inicio, despacho, seguimiento, viajes.$viajeId, incidencias, bitacora, kpis, informes, importar, papelera, admin

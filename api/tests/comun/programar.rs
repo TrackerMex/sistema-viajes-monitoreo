@@ -64,6 +64,7 @@ pub async fn montar(pool: &PgPool) -> Api {
 
 /// Otra API sobre la misma base con el reloj fijo en ese instante.
 pub async fn api_a_las(pool: &PgPool, instante: &str) -> Api {
+    super::importar::usar_el_lector();
     let segundos = segundos_de(instante).expect("el instante no es válido");
     let jwks = JwksLocal::con_la_principal().await;
     let reloj_de_tokens = RelojDePrueba::nuevo();

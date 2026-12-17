@@ -959,6 +959,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Sentry
 - **Lo llama:** `bitacora/src/index.html:9713`
 - **Notas:** Solo `admin`: `require_admin_user` (`bitacora/src/admin/admin_common.php:73`) se llama en `bitacora/src/importaciones/importar_viajes.php:776`, antes de leer la acción, y responde 401 (`bitacora/src/admin/admin_common.php:76`, `bitacora/src/admin/admin_common.php:97`) o 403 (`bitacora/src/admin/admin_common.php:100`); el rol sale de `usuarios` por el correo del token. Las cinco acciones comparten ese enrutador. El selector va en la URL en el frontend; el código también lo acepta en el cuerpo JSON si falta en la URL (`bitacora/src/importaciones/importar_viajes.php:781`), es decir, `#action=plantillas_listar` hace lo mismo. Con `GET`, todos los parámetros se leen de la URL (`bitacora/src/importaciones/importar_viajes.php:780`). `import_ensure_tables` corre en cada petición autenticada (`bitacora/src/importaciones/importar_viajes.php:777`); con `01_schema.sql` las tres tablas ya existen y no cambia nada. `Access-Control-Allow-Origin: *` lo envían el propio archivo (`bitacora/src/importaciones/importar_viajes.php:9`) y `bitacora/src/admin/admin_common.php:9`. `OPTIONS` responde 200 vacío antes de autenticar (`bitacora/src/importaciones/importar_viajes.php:31`).
+  - Ruta nueva: `GET /api/v2/importaciones/plantillas`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
 
 ### `POST bitacora:src/importaciones/importar_viajes.php?action=plantilla_guardar`
 
@@ -988,6 +989,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Sentry
 - **Lo llama:** `bitacora/src/index.html:10188`
 - **Notas:** Upsert por la llave única `(cliente_id, nombre)`: guardar con el mismo nombre reemplaza el mapeo, reactiva la plantilla y sobrescribe `created_by_usuario_id` con quien guardó último (`bitacora/src/importaciones/importar_viajes.php:826`). El frontend siempre manda `nombre` = `Plantilla principal` (`bitacora/src/index.html:10196`), así que en la práctica hay una plantilla por cliente. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
+  - Ruta nueva: `PUT /api/v2/importaciones/plantillas`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
 
 ### `POST bitacora:src/importaciones/importar_viajes.php?action=sheet_descargar`
 
@@ -1024,6 +1026,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Sentry
 - **Lo llama:** `bitacora/src/index.html:9845`
 - **Notas:** Arma la URL de exportación `https://docs.google.com/spreadsheets/d/<id>/export?format=xlsx` (`bitacora/src/importaciones/importar_viajes.php:851`) y la descarga con cURL siguiendo a mano las redirecciones, solo hacia hosts `https` de Google (`bitacora/src/importaciones/importar_viajes.php:286`, `bitacora/src/importaciones/importar_viajes.php:304`). No manda credenciales: solo funciona con Sheets compartidos como «Cualquier persona con el enlace». El frontend interpreta el `.xlsx` en el navegador y luego llama a `preview`. Sin fotografías: la respuesta depende de Google. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
+  - Sin ruta propia. Sustitución: el archivo entra solo como `.xlsx` local (`POST /api/v2/importaciones/hojas`), sin peticiones salientes ni credenciales ajenas. Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 28); hasta entonces no está retirado.
 
 ### `POST bitacora:src/importaciones/importar_viajes.php?action=preview`
 
@@ -1069,6 +1072,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Sentry
 - **Lo llama:** `bitacora/src/index.html:10365`
 - **Notas:** Es `lectura-con-escritura`: sirve para consultar (valida las filas contra la base y detecta las ya importadas) pero cada llamada guarda un lote con estado `preview` y sus errores y avisos (`bitacora/src/importaciones/importar_viajes.php:888`, `bitacora/src/importaciones/importar_viajes.php:889`). Si se prefiere tratarlo como `escritura`, Fotografías pasa a `—` y el Ejemplo se arma desde `bitacora/src/importaciones/importar_viajes.php:891`. Una fila cuenta como ya importada si coincide cliente, folio, económico, `fecha_inicio` y `tramo_numero`, también si el viaje está en la papelera (`bitacora/src/importaciones/importar_viajes.php:495`). Consulta `INFORMATION_SCHEMA.COLUMNS` para saber si existe `viajes.eliminado_at` (`bitacora/src/importaciones/importar_viajes.php:96`). Las fechas y horas se interpretan con el reloj y la zona de PHP (UTC en la imagen sin `php.ini`) solo cuando llegan como serial de Excel o texto libre. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
+  - Ruta nueva: `POST /api/v2/importaciones/vistas-previas` (con el libro real en multipart; la inspección de hojas es `POST /api/v2/importaciones/hojas`); mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
 
 ### `POST bitacora:src/importaciones/importar_viajes.php?action=commit`
 
@@ -1114,6 +1118,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Sentry
 - **Lo llama:** `bitacora/src/index.html:10424`
 - **Notas:** Vuelve a validar las filas (no reutiliza el lote de `preview`), omite las ya importadas (`bitacora/src/importaciones/importar_viajes.php:894`) y en una transacción busca o crea la unidad, busca o crea el viaje (estado `planificado`, notas `Importado desde Excel`) y crea el tramo (estado `pendiente`); por cada tramo creado actualiza o agrega la ruta en `tramos_catalogo` (`bitacora/src/importaciones/importar_viajes.php:738`). Solo escribe columnas programadas de `viaje_tramos`, ninguna de monitoreo. Si la unidad ya existe, sobrescribe `placas`, `operador`, `telefonos` y `equipos` con los valores no vacíos del archivo y la reactiva (`activo = 1`) aunque se hubiera dado de baja (`bitacora/src/importaciones/importar_viajes.php:593`, `bitacora/src/importaciones/importar_viajes.php:600`). `plantilla_id` no se valida contra el cliente. Consulta `INFORMATION_SCHEMA.COLUMNS` y `INFORMATION_SCHEMA.TABLES` para decidir qué columnas escribe (`bitacora/src/importaciones/importar_viajes.php:96`, `bitacora/src/importaciones/importar_viajes.php:122`); con el esquema del escenario existen todas. Mismo enrutador y autenticación (solo `admin`) que `plantillas_listar`.
+  - Ruta nueva: `POST /api/v2/importaciones/vistas-previas/{id}/confirmaciones`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
 
 ### `POST bitacora:src/informe/eliminar_informe.php`
 
@@ -1135,6 +1140,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:18130`
 - **Notas:**
+  - Ruta nueva: `DELETE /api/v2/informes/{id}`, como retiro lógico con versión (no borrado físico); mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
   - No revisa el rol: usa `informes_get_auth_user` (`bitacora/src/informe/eliminar_informe.php:22`) y no `informes_get_write_user`, que responde 403 a `lector` (`bitacora/src/informe/informe_auth.php:71`). Un `lector` borra informes.
   - El filtro es por creador: un no admin solo borra los que creó (`bitacora/src/informe/eliminar_informe.php:41`). La rama que filtraría por `usuario_clientes` solo corre si falta la columna `created_by_usuario_id`, y en el esquema existe.
   - Consulta `INFORMATION_SCHEMA.COLUMNS` (`bitacora/src/informe/informe_auth.php:14`).
@@ -1170,6 +1176,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:16281`
 - **Notas:**
+  - Ruta nueva: `POST /api/v2/informes` y `PUT /api/v2/informes/{id}`; el servidor recalcula la copia y compara la versión. Mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
   - Filtro `ninguno`: el upsert solo busca y pisa informes del mismo `fecha_despacho`, `cliente_id` y `created_by_usuario_id` del usuario (`bitacora/src/informe/guardar_informe.php:74`), así que no pisa informes ajenos. Pero `cliente_id` sale del cuerpo (`bitacora/src/informe/guardar_informe.php:62`) sin revisar que sea un cliente del usuario: un usuario de un cliente guarda informes a nombre de otro.
   - No revisa el rol: usa `informes_get_auth_user` (`bitacora/src/informe/guardar_informe.php:22`), no `informes_get_write_user`. Un `lector` guarda informes.
   - `informes_guardados.operador_monitoreo` no es una columna de monitoreo según la regla de oro (solo cuentan las de `viaje_tramos` y `seguimiento_despacho`), pero un `lector` puede poner ahí el nombre que quiera.
@@ -1189,6 +1196,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17868`
 - **Notas:**
+  - Ruta nueva: `GET /api/v2/informes/{id}`; el cliente solo ve la proyección cerrada. Mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
   - Filtro `parcial`. Sesión opcional: `informes_get_auth_user($conn, false)` (`bitacora/src/informe/obtener_informe_detalle.php:34`).
   - **Sin token no filtra**: cualquiera lee cualquier informe de cualquier cliente con solo su `id`. Es la falla Alta de `docs/security.md`.
   - Con token de un no admin filtra por creador, `created_by_usuario_id` (`bitacora/src/informe/obtener_informe_detalle.php:40`), no por `usuario_clientes`: un `lector` no ve los informes de su cliente que creó monitoreo.
@@ -1209,6 +1217,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Efectos laterales:** Sentry
 - **Lo llama:** `bitacora/src/index.html:17650`
 - **Notas:**
+  - Ruta nueva: `GET /api/v2/informes`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md).
   - Filtro `parcial`. Sesión opcional: `informes_get_auth_user($conn, false)` (`bitacora/src/informe/obtener_informes.php:62`).
   - **Sin token no filtra**: devuelve los informes de todos los clientes, salvo que quien llama mande `cliente_ids` por su cuenta (`bitacora/src/informe/obtener_informes.php:85`). Es la falla Alta de `docs/security.md`.
   - Con token de un no admin filtra por creador, `created_by_usuario_id` (`bitacora/src/informe/obtener_informes.php:69`), e ignora `cliente_ids`. El frontend manda `cliente_ids` para los no admin, sin efecto.

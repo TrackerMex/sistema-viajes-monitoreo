@@ -124,7 +124,7 @@ describe("R27 y R28: revisar, rechazar y aplicar", () => {
     const contrato = montar();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Revisar" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
     await usuario.type(screen.getByLabelText("Comentario"), "Lo estoy revisando con el cliente.");
     await usuario.click(screen.getByRole("button", { name: "Confirmar revisión" }));
     expect(contrato.alRevisar).toHaveBeenCalledWith(
@@ -292,7 +292,7 @@ describe("R42: el foco vuelve al botón exacto que abrió el diálogo", () => {
     const usuario = userEvent.setup();
     const rechazarPrimero = screen.getAllByRole("button", { name: "Rechazar" })[0] as HTMLElement;
     await usuario.click(rechazarPrimero);
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
     await usuario.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(rechazarPrimero);
@@ -365,7 +365,7 @@ describe("R37: el diálogo abierto revalida la fila tras actualizar", () => {
     const { rerender } = render(<RevisarSolicitudes {...contrato} />);
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
 
     rerender(<RevisarSolicitudes {...contrato} datos={abierta({ estado: "aplicada" })} />);
 
@@ -381,7 +381,7 @@ describe("R37: el diálogo abierto revalida la fila tras actualizar", () => {
     const { rerender } = render(<RevisarSolicitudes {...contrato} />);
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
 
     rerender(
       <RevisarSolicitudes

@@ -11,7 +11,7 @@ export type EventoBitacora = components["schemas"]["EventoBitacora"];
 export type FacetasBitacora = components["schemas"]["FacetasBitacora"];
 export type PaginaBitacora = components["schemas"]["PaginaBitacora"];
 
-const ETIQUETAS_ACCION: Record<string, string> = {
+export const ETIQUETAS_ACCION: Record<string, string> = {
   // Operación de viajes y monitoreo
   nota_agregada: "Nota agregada",
   seguimiento: "Seguimiento",
@@ -71,6 +71,15 @@ const ETIQUETAS_ACCION: Record<string, string> = {
   usuario_reactivado: "Usuario reactivado",
   usuario_vinculado: "Usuario vinculado",
   correo_cambiado: "Correo cambiado",
+  // Importar e informes (migracion-importar-informes, 0017 y sus casos)
+  plantilla_creada: "Plantilla creada",
+  plantilla_cambiada: "Plantilla cambiada",
+  plantilla_reactivada: "Plantilla reactivada",
+  lote_validado: "Lote validado",
+  lote_importado: "Lote importado",
+  informe_guardado: "Informe guardado",
+  informe_reemplazado: "Informe reemplazado",
+  informe_retirado: "Informe retirado",
 };
 
 const ETIQUETAS_CAMPO: Record<string, string> = {

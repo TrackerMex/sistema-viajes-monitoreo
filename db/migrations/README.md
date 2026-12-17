@@ -521,3 +521,26 @@ importador no la conoce y no tiene FK hacia `viajes` ni `usuarios`, como las dem
   `search_path` fijo. Solo la ejecuta `tracker_servicio`. Aplica la visibilidad y el retraso de
   `api/src/db/viajes.rs`: si cambian ahí, cambian aquí. Lo comprueba
   `r7_el_retraso_y_el_operador_son_los_del_detalle`.
+
+## 0017_importar_informes.sql
+
+Importación desde Excel y copias guardadas de informes (`migracion-importar-informes`).
+
+- **Rol `tracker_importacion`:** dueño de las funciones, como `tracker_programacion` (0015): sin
+  login, sin tablas y con RLS. Sin permiso sobre columnas reales, GPS, `estado`,
+  `operador_monitoreo` ni de la papelera, y sin `DELETE`. `db/produccion/arranque.sql` lo admite.
+- **Tablas nativas:** `importacion_lotes`, `importacion_diagnosticos`, `informes_control` e
+  `informes_proyeccion`. El importador no las conoce y no tienen FK hacia tablas que él recarga.
+  `import_lote_errores` no guarda los diagnósticos porque el importador la vacía.
+- **Lectura más estrecha que en 0004:** plantillas solo `admin`; lotes solo el `admin` que los
+  creó; informes, `admin` todos y `monitorista` sus copias nativas, sin los retirados. Los roles
+  de cliente ya no leen `informes_guardados`: solo `informes_proyeccion`, que rechaza claves
+  internas con `ck_informes_proyeccion_detalle`.
+- **`tracker_imp_*`:** toda alta recibe el lote y empieza con `tracker_imp_exigir_lote`, que da
+  `42501` si no es una vista previa propia, sin errores y sin confirmar. `tracker_imp_cerrar_lote`
+  va al final; `vista_id` es único, así que una vista previa se confirma una sola vez.
+- **`tracker_informe_*`:** guardan, reemplazan y retiran la copia, su control y su proyección
+  juntos. Un informe heredado se retira con una fila en `informes_control`, sin tocar su registro.
+- **Despachos importados:** `source_system = 'importacion'` y sin `planificador_creado_at`.
+- **Eventos:** `ck_bitacora_eventos_importar_informes` cierra las acciones y los campos de
+  `plantilla`, `lote` e `informe`. No caben el nombre del archivo, el título ni los encabezados.

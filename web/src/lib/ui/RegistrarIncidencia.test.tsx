@@ -105,7 +105,7 @@ describe("R31: RegistrarIncidencia", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Registrar incidencia" }));
 
-    const dialogo = screen.getByRole("dialog");
+    const dialogo = await screen.findByRole("dialog");
     expect(within(dialogo).getByText(/TN-48291/)).toBeTruthy();
     expect(within(dialogo).getByText(/León → Querétaro/)).toBeTruthy();
     expect(within(dialogo).getByText(/Tramo 2/)).toBeTruthy();

@@ -1,6 +1,6 @@
 // R7, R34–R38. La copia serializada permite repetir el envío confirmado
 // por el usuario aun si modificó los campos mientras esperaba respuesta.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
 import { useConfirmacion } from "../ui/Toast";
@@ -14,6 +14,28 @@ interface Operacion {
   exito: string;
   resolver?: (confirmada: boolean) => void;
 }
+/**
+ * Marca como viejas las consultas operativas (viajes, inicio, despachos,
+ * kpis, unidades, etc.) sin tocar `fase` ni `sesion`, y sin pedir las que no
+ * están montadas en pantalla.
+ */
+export async function invalidarConsultasOperativas(
+  cliente: QueryClient,
+  retirado?: number,
+): Promise<void> {
+  // Una baja se confirma antes de volver al listado. Invalidar su detalle
+  // sin pedir una URL que ya quedó fuera de las lecturas operativas.
+  if (retirado !== undefined) {
+    await cliente.invalidateQueries({ queryKey: ["viaje", retirado], refetchType: "none" });
+  }
+  await cliente.invalidateQueries({
+    predicate: ({ queryKey: k }) =>
+      k[0] !== "fase" &&
+      k[0] !== "sesion" &&
+      !(retirado !== undefined && k[0] === "viaje" && k[1] === retirado),
+  });
+}
+
 export function useOperacion(api: ClienteApi) {
   const anunciar = useConfirmacion();
   const fase = useFase(api);
@@ -25,17 +47,8 @@ export function useOperacion(api: ClienteApi) {
   const [exito, confirmar] = useState<string | null>(null);
   const [conflicto, revisar] = useState(false);
   const deshabilitado = fase.soloLectura || guardando || !!pendiente || conflicto;
-  async function refrescar(retirado?: number) {
-    // Una baja se confirma antes de volver al listado. Invalidar su detalle
-    // sin pedir una URL que ya quedó fuera de las lecturas operativas.
-    if (retirado !== undefined)
-      await cliente.invalidateQueries({ queryKey: ["viaje", retirado], refetchType: "none" });
-    await cliente.invalidateQueries({
-      predicate: ({ queryKey: k }) =>
-        k[0] !== "fase" &&
-        k[0] !== "sesion" &&
-        !(retirado !== undefined && k[0] === "viaje" && k[1] === retirado),
-    });
+  function refrescar(retirado?: number) {
+    return invalidarConsultasOperativas(cliente, retirado);
   }
   async function procesar(op: Operacion) {
     if (ocupado.current || fase.soloLectura) return false;

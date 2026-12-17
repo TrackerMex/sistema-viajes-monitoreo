@@ -21,9 +21,9 @@ use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{AppState, solicitudes};
 use crate::routes::{
-    auth, contactos, despachos, empalmes, enlaces, fase, kpis, monitoreo, numeros_emergencia,
-    operadores, origen_destino, programacion, rutas_frecuentes, salud, seguimiento,
-    seguimiento_publico, unidades, viajes,
+    auth, contactos, despachos, empalmes, enlaces, fase, importaciones, informes, kpis, monitoreo,
+    numeros_emergencia, operadores, origen_destino, programacion, rutas_frecuentes, salud,
+    seguimiento, seguimiento_publico, unidades, viajes,
 };
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.
@@ -104,6 +104,19 @@ const SEGURIDAD: &str = "clerk";
         enlaces::actualizar,
         enlaces::revocar,
         seguimiento_publico::ver,
+        importaciones::plantillas,
+        importaciones::guardar_plantilla,
+        importaciones::inspeccionar,
+        importaciones::validar,
+        importaciones::confirmar,
+        importaciones::errores_csv,
+        informes::listar,
+        informes::guardar,
+        informes::obtener,
+        informes::reemplazar,
+        informes::retirar,
+        informes::pdf,
+        informes::csv,
         documento,
     ),
     components(schemas(
@@ -111,6 +124,8 @@ const SEGURIDAD: &str = "clerk";
         incidencias::FiltroIncidencias,
         incidencias::OrigenIncidencia,
         incidencias::EstadoIncidencia,
+        importaciones::DestinoDeImportacion,
+        informes::InformeDePeriodo,
     )),
     modifiers(&SesionDeClerk)
 )]

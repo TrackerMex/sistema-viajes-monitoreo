@@ -19,7 +19,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 256m
+    # 1g (migracion-importar-informes, mediciones 2026-12-17): los topes
+    # deben sumar. API en reposo ~37 MiB de pico + dos envíos de 26 MiB +
+    # dos lectores con tope de 384 MiB cada uno (pico repetido ~128 MiB,
+    # con una lectura aislada de 312 MiB) + un PDF (~25 MiB) ≈ 882 MiB;
+    # 1g deja que el tope del código corte antes que el cgroup. Con 256m
+    # el grupo moría por OOM. El refresco no lee libros y va en 256m.
+    mem_limit: 1g
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "/app/tracker-api", "salud"]

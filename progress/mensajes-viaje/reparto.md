@@ -1,6 +1,6 @@
 # Reparto de mensajes-viaje (23)
 
-Worktree: `.claude/worktrees/mensajes-23`. Base: `postgres://tracker:tracker@localhost:5438/tracker_dev_23` (PostgreSQL propio, puerto 5438). Manda la [spec](../../specs/mensajes-viaje/requirements.md); la comprobación previa está en `../../progress/preparacion/16-y-23.md` (parte 23) y las enmiendas aplicadas, en `../../progress/preparacion/enmiendas-16-23.md`. Base de implementación: la unión de la 14, la 24, la 12, la 15 y la 19 (`integracion/todo`), para no volver a resolver los mismos choques (decisión del leader, 2026-12-16). Los montajes de la 15 y la 19 en el detalle y en Mis viajes se conservan. La migración de esta feature es la `0018` por reserva fija de `orden-api.md`.
+Worktree: `.claude/worktrees/mensajes-23`. Base: `postgres://tracker:tracker@localhost:5434/tracker_dev_23` (PostgreSQL propio, puerto 5434). Manda la [spec](../../specs/mensajes-viaje/requirements.md); la comprobación previa está en `../../progress/preparacion/16-y-23.md` (parte 23) y las enmiendas aplicadas, en `../../progress/preparacion/enmiendas-16-23.md`. Base de implementación: la unión de la 14, la 24, la 12, la 15 y la 19 (`integracion/todo`), para no volver a resolver los mismos choques (decisión del leader, 2026-12-16). Los montajes de la 15 y la 19 en el detalle y en Mis viajes se conservan. La migración de esta feature es la `0018` por reserva fija de `orden-api.md`.
 
 | Parte | Requisitos | Archivos |
 |---|---|---|

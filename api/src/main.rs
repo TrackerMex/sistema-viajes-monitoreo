@@ -23,8 +23,17 @@ use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::openapi::documento_en_json;
 use tracker_api::routes::{AppState, router};
 
+/// El lector de libros (migracion-importar-informes, R9) es este mismo programa
+/// en otro proceso: empieza antes que todo lo demás y no lee el entorno.
+fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some(tracker_api::excel::hijo::MODO) {
+        return tracker_api::excel::hijo::ejecutar();
+    }
+    iniciar()
+}
+
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn iniciar() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
     match argumentos.split_first() {
         None => servidor().await,

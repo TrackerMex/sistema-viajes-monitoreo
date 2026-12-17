@@ -120,6 +120,7 @@ pub struct Api {
 
 impl Api {
     pub async fn nueva(pool: PgPool) -> Self {
+        super::importar::usar_el_lector();
         let jwks = JwksLocal::con_la_principal().await;
         let reloj_de_tokens = RelojDePrueba::nuevo();
         let app = router(estado(pool, jwks.verificador(reloj_de_tokens.clone())));

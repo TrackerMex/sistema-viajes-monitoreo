@@ -1,0 +1,1 @@
+Cobertura de R1–R13 y R16–R28 entregada en `cobertura-api.md`: obligaciones por requisito con su prueba y veredicto, discrepancias de `traceability.md`, y diez mutaciones hechas en una copia de `$TMPDIR` con `tracker_dev_16_sq2`. Seis detectadas; tres sobreviven por una segunda barrera y una (el tope de 500 páginas del PDF) es un hueco real de prueba.

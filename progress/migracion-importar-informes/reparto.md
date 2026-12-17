@@ -1,6 +1,6 @@
 # Reparto de importar e informes (16)
 
-Worktree: `.claude/worktrees/specs-16-23`. Base: `postgres://tracker:tracker@localhost:5439/tracker_dev_16` (PostgreSQL propio, puerto 5439), sobre `main` con la 14, la 24, la 12 y la 15 ya fusionadas. La 19 puede entrar antes o después de esta feature. Manda la [spec](../../specs/migracion-importar-informes/requirements.md); lo comprobado contra el código está en `../preparacion/16-y-23.md` y las decisiones aplicadas, en `../preparacion/enmiendas-16-23.md`. Las dudas abiertas están en `dudas.md`.
+Worktree: `.claude/worktrees/importar-16`. Base: `postgres://tracker:tracker@localhost:5433/tracker_dev_16` (PostgreSQL propio, puerto 5433), sobre la unión de la 14, la 24, la 12, la 15 y la 19. Manda la [spec](../../specs/migracion-importar-informes/requirements.md); lo comprobado contra el código está en `../preparacion/16-y-23.md` y las decisiones aplicadas, en `../preparacion/enmiendas-16-23.md`. Las dudas abiertas están en `dudas.md`.
 
 | Parte | Requisitos | Archivos |
 |---|---|---|

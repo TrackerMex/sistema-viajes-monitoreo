@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# generar-libro-preview — Genera el libro .xlsx de prueba de la importación
+# (migracion-importar-informes, R40) desde las filas sintéticas versionadas
+# en api/tests/fixtures/importaciones/filas.json, sin servicios externos.
+#
+# Uso: scripts/generar-libro-preview [salida.xlsx]
+#   Por omisión escribe api/tests/fixtures/importaciones/preview-rows.xlsx.
+#
+# Determinista: mismos bytes en cada corrida sobre las mismas filas (zip con
+# fechas fijas y entradas en orden fijo). Las filas son las mismas que manda
+# la fotografía PHP de `preview`, para que el libro ejercite el lector real
+# con exactamente los datos ya fotografiados.
+set -euo pipefail
+
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+salida="${1:-$raiz/api/tests/fixtures/importaciones/preview-rows.xlsx}"
+entradas="$raiz/api/tests/fixtures/importaciones/filas.json"
+
+python3 - "$entradas" "$salida" <<'PY'
+import json
+import sys
+import zipfile
+from xml.sax.saxutils import escape
+
+fuente, salida = sys.argv[1], sys.argv[2]
+with open(fuente, encoding="utf-8") as fh:
+    datos = json.load(fh)
+
+encabezados = datos["encabezados"]
+filas = datos["filas"]
+hoja = datos.get("hoja_nombre") or "Hoja1"
+
+# Todo string va a la tabla compartida, en orden de primera aparición.
+compartidos = []
+indices = {}
+total_celdas = 0
+
+def indice_de(texto):
+    global total_celdas
+    total_celdas += 1
+    if texto not in indices:
+        indices[texto] = len(compartidos)
+        compartidos.append(texto)
+    return indices[texto]
+
+def columna(numero):
+    letras = ""
+    while numero > 0:
+        numero, resto = divmod(numero - 1, 26)
+        letras = chr(ord("A") + resto) + letras
+    return letras
+
+def celda(columna_idx, fila_idx, valor):
+    ref = f"{columna(columna_idx)}{fila_idx}"
+    if isinstance(valor, bool):
+        return f'<c r="{ref}" t="b"><v>{1 if valor else 0}</v></c>'
+    if isinstance(valor, (int, float)):
+        return f'<c r="{ref}"><v>{valor}</v></c>'
+    return f'<c r="{ref}" t="s"><v>{indice_de(str(valor))}</v></c>'
+
+encabezado_xml = "".join(
+    celda(i + 1, 1, encabezado) for i, encabezado in enumerate(encabezados)
+)
+filas_xml = [f'<row r="1">{encabezado_xml}</row>']
+for n, fila in enumerate(filas, start=2):
+    celdas = []
+    for i, encabezado in enumerate(encabezados):
+        if encabezado in fila and fila[encabezado] is not None:
+            celdas.append(celda(i + 1, n, fila[encabezado]))
+    filas_xml.append(f'<row r="{n}">{"".join(celdas)}</row>')
+
+hoja_xml = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    f'<dimension ref="A1:{columna(len(encabezados))}{len(filas) + 1}"/>'
+    f'<sheetData>{"".join(filas_xml)}</sheetData>'
+    "</worksheet>"
+)
+compartidos_xml = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    f'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    f' count="{total_celdas}" uniqueCount="{len(compartidos)}">'
+    + "".join(f"<si><t>{escape(s)}</t></si>" for s in compartidos)
+    + "</sst>"
+)
+libro_xml = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    f'<sheets><sheet name="{escape(hoja)}" sheetId="1" r:id="rId1"/></sheets>'
+    "</workbook>"
+)
+contenidos_xml = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+    "</Types>"
+)
+raiz_rels = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    "</Relationships>"
+)
+libro_rels = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+    "</Relationships>"
+)
+
+partes = [
+    ("[Content_Types].xml", contenidos_xml),
+    ("_rels/.rels", raiz_rels),
+    ("xl/workbook.xml", libro_xml),
+    ("xl/_rels/workbook.xml.rels", libro_rels),
+    ("xl/worksheets/sheet1.xml", hoja_xml),
+    ("xl/sharedStrings.xml", compartidos_xml),
+]
+
+# Zip determinista: fecha fija, orden fijo, mismo nivel de compresión.
+with zipfile.ZipFile(salida, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for nombre, contenido in partes:
+        info = zipfile.ZipInfo(nombre, date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o600 << 16
+        z.writestr(info, contenido.encode("utf-8"))
+
+print(f"{salida}: {len(filas)} filas, {len(encabezados)} columnas")
+PY

@@ -274,4 +274,18 @@ describe("R32: presupuesto del bundle principal", () => {
       ]),
     ).toEqual([]);
   });
+
+  it("X2: el bundle principal no contiene DialogoInterno ni shadcn/dialog, y van en un chunk aparte", () => {
+    const principal = bundlePrincipal(trozos);
+    expect(principal.length).toBeGreaterThan(0);
+    for (const trozo of principal) {
+      expect(trozo.modulos.some((m) => m.includes("DialogoInterno"))).toBe(false);
+      expect(trozo.modulos.some((m) => m.includes("shadcn/dialog"))).toBe(false);
+    }
+    const chunkDialogo = trozos.find(
+      (t) => !principal.includes(t) && t.modulos.some((m) => m.includes("DialogoInterno")),
+    );
+    expect(chunkDialogo).toBeDefined();
+    expect(chunkDialogo?.modulos.some((m) => m.includes("shadcn/dialog"))).toBe(true);
+  });
 });

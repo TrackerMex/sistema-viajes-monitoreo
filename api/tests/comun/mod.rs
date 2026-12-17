@@ -7,6 +7,7 @@ pub mod administracion;
 pub mod clerk;
 pub mod enlaces;
 pub mod importador;
+pub mod importar;
 pub mod inventario;
 pub mod lectura;
 pub mod legacy;
@@ -54,6 +55,22 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
     (
         "enlaces",
         "enlace público de un viaje, de la app nueva (0016). No se importa del PHP",
+    ),
+    (
+        "importacion_lotes",
+        "huellas y versiones de los lotes de la app nueva (0017)",
+    ),
+    (
+        "importacion_diagnosticos",
+        "errores y avisos de una vista previa (0017). El importador vacía import_lote_errores",
+    ),
+    (
+        "informes_control",
+        "autor, versión y retiro de cada copia de informe (0017)",
+    ),
+    (
+        "informes_proyeccion",
+        "lo que ven los clientes de una copia de informe (0017)",
     ),
     (
         "vinculos_clerk",

@@ -4,9 +4,12 @@
 import {
   BookOpen,
   CalendarPlus,
+  ChartColumn,
   CircleAlert,
   ClipboardList,
   Contact,
+  FileSpreadsheet,
+  FileText,
   LayoutGrid,
   Package,
   Send,
@@ -25,6 +28,8 @@ export const DESTINOS_DE_MONITOREO: Destino[][] = [
     { nombre: "Despacho", a: "/despacho", icono: Send },
     { nombre: "Incidencias", a: "/incidencias", icono: CircleAlert },
     { nombre: "Bitácora", a: "/bitacora", icono: BookOpen },
+    { nombre: "KPIs", a: "/kpis", icono: ChartColumn },
+    { nombre: "Informes", a: "/informes", icono: FileText },
     { nombre: "Papelera", a: "/papelera", icono: Trash2 },
   ],
 ];
@@ -33,6 +38,7 @@ export const DESTINOS_DE_ADMIN: Destino[][] = [
   ...DESTINOS_DE_MONITOREO,
   [
     { nombre: "Solicitudes de edición", a: "/solicitudes-edicion", icono: ClipboardList },
+    { nombre: "Importar", a: "/importar", icono: FileSpreadsheet },
     { nombre: "Administración", a: "/admin", icono: ShieldCheck },
   ],
 ];
@@ -58,6 +64,7 @@ export function destinosDeCliente(esEditor: boolean): Destino[][] {
       { nombre: "Mis solicitudes", a: "/mis-solicitudes", icono: ClipboardList },
       { nombre: "Unidades", a: "/unidades", icono: Truck },
       { nombre: "Contactos", a: "/contactos", icono: Contact },
+      { nombre: "Mis informes", a: "/mis-informes", icono: FileText },
     ],
   ];
 }

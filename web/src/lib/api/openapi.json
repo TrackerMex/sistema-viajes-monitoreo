@@ -2303,6 +2303,819 @@
         }
       }
     },
+    "/api/v2/importaciones/hojas": {
+      "post": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Las hojas, encabezados y columnas de un libro, sin guardar nada (R8–R10).\nSolo `admin`.",
+        "operationId": "inspeccionar_archivo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivoPorInspeccionar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Las hojas del libro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HojasDelArchivo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera, parte, opción o campo que no cumple su\nregla, o un archivo sin filas por importar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el cliente no está activo, o la plantilla o la vista\nprevia no existe o es de otra persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o\n100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la\nruta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: está dañado, protegido, trae macros, vínculos\nexternos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué\ncorregir y, si es una fórmula, en qué celda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/importaciones/lotes/{id}/errores.csv": {
+      "get": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Los errores y avisos de una vista previa propia, o los avisos de su lote\nimportado (R27). Columnas: hoja, fila, campo, gravedad, mensaje y\ncorrección. Solo `admin`.",
+        "operationId": "descargar_errores_de_importacion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV UTF-8",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El lote no existe o es de otra persona",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/importaciones/plantillas": {
+      "get": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Las plantillas activas de un cliente (R7). Solo `admin`.",
+        "operationId": "listar_plantillas_de_importacion",
+        "parameters": [
+          {
+            "name": "cliente",
+            "in": "query",
+            "description": "Obligatorio.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Las plantillas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDePlantillas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El cliente no existe o está inactivo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Guarda las correspondencias de un cliente con un nombre (R7). Sin\n`If-Match` crea o reactiva; para cambiar una activa, `If-Match` con su\nversión. Solo `admin`.",
+        "operationId": "guardar_plantilla_de_importacion",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión entrecomillada de la plantilla activa con ese nombre",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlantillaNueva"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "La plantilla cambió",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantillaDeImportacion"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "La plantilla se creó o se reactivó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantillaDeImportacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera, parte, opción o campo que no cumple su\nregla, o un archivo sin filas por importar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el cliente no está activo, o la plantilla o la vista\nprevia no existe o es de otra persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: ya hay una activa con ese nombre, cambió desde que se leyó o la clave ya se usó con otros datos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o\n100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la\nruta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: está dañado, protegido, trae macros, vínculos\nexternos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué\ncorregir y, si es una fórmula, en qué celda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/importaciones/vistas-previas": {
+      "post": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Revisa las filas elegidas sin crear viajes (R10–R14). Con errores también\nresponde 200, pero esa vista previa no se puede confirmar. Solo `admin`.",
+        "operationId": "crear_vista_previa",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivoPorImportar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El resultado por fila",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaDeImportacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera, parte, opción o campo que no cumple su\nregla, o un archivo sin filas por importar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el cliente no está activo, o la plantilla o la vista\nprevia no existe o es de otra persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la plantilla cambió o la clave ya se usó con otros datos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o\n100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la\nruta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: está dañado, protegido, trae macros, vínculos\nexternos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué\ncorregir y, si es una fórmula, en qué celda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/importaciones/vistas-previas/{id}/confirmaciones": {
+      "post": {
+        "tags": [
+          "importaciones"
+        ],
+        "summary": "Programa los viajes de una vista previa sin errores, todos o ninguno (R15,\nR16). Lleva otra vez el mismo archivo y las mismas opciones. Solo `admin`.",
+        "operationId": "confirmar_vista_previa",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión entrecomillada de la vista previa",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivoPorImportar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Los viajes quedaron programados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacionConfirmada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera, parte, opción o campo que no cumple su\nregla, o un archivo sin filas por importar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso` (no es admin), `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el cliente no está activo, o la plantilla o la vista\nprevia no existe o es de otra persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la vista previa ya se confirmó, el archivo o las opciones son otros, o los datos cambiaron y hay que validar de nuevo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 25 MB, 2 000 filas, 20 hojas, 10 000 filas o\n100 columnas por hoja. `cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: no es un `.xlsx`, o el cuerpo no es del tipo de la\nruta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: está dañado, protegido, trae macros, vínculos\nexternos o fórmulas, o tardó demasiado en leerse. El mensaje dice qué\ncorregir y, si es una fórmula, en qué celda.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/incidencias": {
       "get": {
         "tags": [
@@ -2701,6 +3514,940 @@
           },
           "415": {
             "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/informes": {
+      "get": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "Los informes guardados que puede ver el usuario (R21, R23).",
+        "operationId": "listar_informes",
+        "parameters": [
+          {
+            "name": "clientes",
+            "in": "query",
+            "description": "Ids separados por comas.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "description": "Primer día del periodo; incluye las copias que lo cruzan.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "unidad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Título, fecha o económico; para monitoreo, también el autor.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "con_incidencias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de informes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeInformes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "Guarda el informe ejecutivo de una consulta (R22). Solo monitoreo.",
+        "operationId": "guardar_informe",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformeNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "La copia guardada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenDeInforme"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera o campo que no cumple su regla, o una\nconsulta sin tramos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso`, `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el informe o el cliente no existe, está retirado o no\nlo puede ver quien lo pide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: el resultado o la copia cambió, ya hay una copia con ese\ncliente, periodo y filtros, o la clave ya se usó con otros datos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 10 000 tramos o 16 MiB.\n`cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: el cuerpo no es `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/informes/{id}": {
+      "get": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "Un informe guardado con una página de su detalle (R23, R24).",
+        "operationId": "obtener_informe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pagina_detalle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite_detalle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El informe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformeGuardado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, está retirado o no lo puede ver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "Vuelve a calcular una copia propia (R22). Cliente, periodo y filtros tienen\nque ser los suyos. Solo su autor.",
+        "operationId": "reemplazar_informe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión entrecomillada de la copia",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformeNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "La copia reemplazada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenDeInforme"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera o campo que no cumple su regla, o una\nconsulta sin tramos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso`, `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el informe o el cliente no existe, está retirado o no\nlo puede ver quien lo pide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: el resultado o la copia cambió, ya hay una copia con ese\ncliente, periodo y filtros, o la clave ya se usó con otros datos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 10 000 tramos o 16 MiB.\n`cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: el cuerpo no es `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "Retira un informe de la lista, sin borrarlo (R25). Su autor o `admin`. No\nlleva cuerpo.",
+        "operationId": "retirar_informe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión entrecomillada de la copia",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quedó retirado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InformeRetirado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: cabecera o campo que no cumple su regla, o una\nconsulta sin tramos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_permiso`, `sin_acceso` o `doble_factor_requerido`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`: el informe o el cliente no existe, está retirado o no\nlo puede ver quien lo pide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: el resultado o la copia cambió, ya hay una copia con ese\ncliente, periodo y filtros, o la clave ya se usó con otros datos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 10 000 tramos o 16 MiB.\n`cuerpo_demasiado_grande`: más de 64 KiB de JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`tipo_no_admitido`: el cuerpo no es `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`solo_lectura`, `base_no_disponible` o `autenticacion_no_disponible`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/informes/{id}/csv": {
+      "get": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "El detalle del informe guardado en CSV (R28).",
+        "operationId": "descargar_informe_csv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV UTF-8",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 10 000 filas, 500 páginas o 25 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: no hay detalle o un texto no se puede representar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/informes/{id}/pdf": {
+      "get": {
+        "tags": [
+          "informes"
+        ],
+        "summary": "El informe guardado en PDF (R26).",
+        "operationId": "descargar_informe_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivoPdf"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`no_encontrado`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`limite_excedido`: más de 10 000 filas, 500 páginas o 25 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`archivo_invalido`: no hay detalle o un texto no se puede representar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`limite`: hay otro archivo en proceso. Lleva `Retry-After`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5628,6 +7375,59 @@
             }
           },
           {
+            "name": "vista_informe",
+            "in": "query",
+            "description": "`kpis` o `ejecutivo`: agrega `informe` y `facetas.clientes` (16, R17–R19).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "description": "`pdf` o `csv`: descarga el periodo consultado en vez del listado\n(16, R26–R27; csv solo en ejecutivo). Solo monitoreo.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Categoría de tramo del detalle (`a_tiempo`, `con_retraso`, `en_ruta`,\n`programados`, `cancelados`); solo con `vista_informe`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina_detalle",
+            "in": "query",
+            "description": "Página del detalle del informe (con `vista_informe`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite_detalle",
+            "in": "query",
+            "description": "Filas del detalle del informe por página (con `vista_informe`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
             "name": "orden",
             "in": "query",
             "required": false,
@@ -5655,6 +7455,18 @@
               "format": "int64",
               "maximum": 10000,
               "minimum": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "`version_consulta` que vio la persona; obligatoria con `formato`, opcional en el listado normal (16, R26)",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -8224,6 +10036,49 @@
         },
         "additionalProperties": false
       },
+      "ArchivoPdf": {
+        "type": "string",
+        "format": "binary",
+        "description": "Los bytes de un PDF."
+      },
+      "ArchivoPorImportar": {
+        "type": "object",
+        "description": "`multipart/form-data` de la vista previa y de su confirmación.",
+        "required": [
+          "archivo",
+          "opciones"
+        ],
+        "properties": {
+          "archivo": {
+            "type": "string",
+            "format": "binary",
+            "description": "Libro `.xlsx` de hasta 25 MB."
+          },
+          "opciones": {
+            "$ref": "#/components/schemas/OpcionesDeImportacion",
+            "description": "JSON de hasta 64 KiB."
+          }
+        }
+      },
+      "ArchivoPorInspeccionar": {
+        "type": "object",
+        "description": "`multipart/form-data` de `POST /importaciones/hojas`.",
+        "required": [
+          "archivo",
+          "opciones"
+        ],
+        "properties": {
+          "archivo": {
+            "type": "string",
+            "format": "binary",
+            "description": "Libro `.xlsx` de hasta 25 MB."
+          },
+          "opciones": {
+            "$ref": "#/components/schemas/OpcionesDeInspeccion",
+            "description": "JSON de hasta 64 KiB."
+          }
+        }
+      },
       "AsignacionDeClientes": {
         "type": "object",
         "required": [
@@ -8702,11 +10557,41 @@
           "reservado_al_operador",
           "ultimo_admin",
           "cuerpo_demasiado_grande",
+          "limite_excedido",
           "tipo_no_admitido",
+          "archivo_invalido",
           "autenticacion_no_disponible",
           "base_no_disponible",
           "error_interno"
         ]
+      },
+      "ColumnaDetectada": {
+        "type": "object",
+        "required": [
+          "columna",
+          "encabezado"
+        ],
+        "properties": {
+          "columna": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Desde 1, como en Excel."
+          },
+          "destino": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DestinoDeImportacion",
+                "description": "Dato que le corresponde por su encabezado, si está claro."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encabezado": {
+            "type": "string"
+          }
+        }
       },
       "Comprobacion": {
         "type": "string",
@@ -9249,6 +11134,61 @@
         ],
         "description": "Un despacho fuera de la papelera."
       },
+      "DestinoDeImportacion": {
+        "type": "string",
+        "description": "Los 20 datos que puede llenar una columna del archivo.",
+        "enum": [
+          "folio",
+          "unidad",
+          "placas",
+          "id_equipos",
+          "operador",
+          "telefono",
+          "fecha_inicio",
+          "fecha_fin",
+          "tramo_numero",
+          "ruta",
+          "origen",
+          "lugar_carga",
+          "destino",
+          "salida_patio",
+          "cita_carga",
+          "salida_carga",
+          "descarga_programada",
+          "requiere_regreso_origen",
+          "regreso_origen_programado",
+          "instrucciones"
+        ]
+      },
+      "DetalleDeInforme": {
+        "type": "object",
+        "required": [
+          "pagina",
+          "limite",
+          "total",
+          "filas"
+        ],
+        "properties": {
+          "filas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilaDeInforme"
+            }
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DetalleDeViaje": {
         "type": "object",
         "description": "`GET /api/v2/viajes/{id}` (R13).",
@@ -9272,9 +11212,76 @@
           "code": {
             "$ref": "#/components/schemas/CodigoDeError"
           },
+          "informe_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Solo en el 409 de copia de informe duplicada (R22): el id de la\ncopia vigente para poder reemplazarla.",
+            "minimum": 1
+          },
           "message": {
             "type": "string",
             "description": "Texto para el usuario, en español; nunca trae detalles internos."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Versión vigente de esa copia, para el `If-Match` del reemplazo."
+          }
+        }
+      },
+      "DiagnosticoDeFila": {
+        "type": "object",
+        "required": [
+          "hoja",
+          "fila",
+          "gravedad",
+          "codigo",
+          "mensaje",
+          "correccion"
+        ],
+        "properties": {
+          "campo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`DestinoDeImportacion`; nulo si es de toda la fila."
+          },
+          "codigo": {
+            "type": "string",
+            "description": "Código estable, p. ej. `orden_horarios`."
+          },
+          "columna": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Número de columna desde 1; nulo si no es de una sola celda."
+          },
+          "correccion": {
+            "type": "string",
+            "description": "Qué hacer."
+          },
+          "fila": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Número de fila de Excel."
+          },
+          "gravedad": {
+            "$ref": "#/components/schemas/GravedadDeDiagnostico"
+          },
+          "hoja": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Qué pasa, sin repetir el valor de la celda."
           }
         }
       },
@@ -9572,6 +11579,14 @@
           }
         }
       },
+      "EstadoDeFila": {
+        "type": "string",
+        "enum": [
+          "nueva",
+          "omitida",
+          "con_errores"
+        ]
+      },
       "EstadoDeTramo": {
         "type": "string",
         "description": "Estado de un tramo.",
@@ -9849,6 +11864,28 @@
           }
         }
       },
+      "FacetaDeCliente": {
+        "type": "object",
+        "description": "Un cliente con viajes, para el filtro de informes (16, R17).",
+        "required": [
+          "cliente_id",
+          "nombre",
+          "viajes"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "viajes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "FacetaDeUnidad": {
         "type": "object",
         "description": "Una unidad con viajes, para el filtro de unidad (R11).",
@@ -9914,10 +11951,219 @@
           "unidades"
         ],
         "properties": {
+          "clientes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FacetaDeCliente"
+            },
+            "description": "Solo con `vista_informe` (16, R17): clientes con viajes en la selección."
+          },
           "unidades": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FacetaDeUnidad"
+            }
+          }
+        }
+      },
+      "FilaDeInforme": {
+        "type": "object",
+        "description": "Un tramo del informe. Nunca trae contactos, monitorista, notas,\ninstrucciones ni descripción de incidencias.",
+        "required": [
+          "folio",
+          "economico"
+        ],
+        "properties": {
+          "categoria": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`a_tiempo`, `con_retraso`, `en_ruta`, `programados` o `cancelados`."
+          },
+          "cita_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cita_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cliente": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descarga_programada": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "descarga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "destino": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "economico": {
+            "type": "string"
+          },
+          "estado": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folio": {
+            "type": "string"
+          },
+          "incidencias": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "origen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regreso_origen_programado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "regreso_origen_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requiere_regreso_origen": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "ruta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salida_carga": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_carga_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_patio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "salida_patio_real": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "validacion_gps": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ValidacionGpsDeInforme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Nulo para los roles de cliente: su proyección no lleva el\nidentificador interno del viaje (cruce 5, 2k)."
+          }
+        }
+      },
+      "FilaDeVistaPrevia": {
+        "type": "object",
+        "required": [
+          "numero",
+          "estado",
+          "valores",
+          "diagnosticos"
+        ],
+        "properties": {
+          "diagnosticos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticoDeFila"
+            }
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeFila"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Número de fila de Excel."
+          },
+          "valores": {
+            "type": "object",
+            "description": "`DestinoDeImportacion` → valor ya leído: fechas `AAAA-MM-DD`, horarios\n`AAAA-MM-DD HH:MM`, regreso `sí` o `no`. Lo ilegible va tal cual.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
             }
           }
         }
@@ -9931,6 +12177,81 @@
           "resueltas",
           "todas"
         ]
+      },
+      "GravedadDeDiagnostico": {
+        "type": "string",
+        "enum": [
+          "error",
+          "aviso"
+        ]
+      },
+      "HojaDetectada": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "oculta",
+          "fila_encabezado",
+          "encabezados",
+          "columnas",
+          "ejemplo",
+          "filas"
+        ],
+        "properties": {
+          "columnas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnaDetectada"
+            }
+          },
+          "ejemplo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Los valores de la primera fila de datos, en el orden de `encabezados`."
+          },
+          "encabezados": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fila_encabezado": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fila de Excel con los encabezados. `0`: no se encontraron y las\ncolumnas van en el orden fijo."
+          },
+          "filas": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Filas con datos debajo de los encabezados."
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "oculta": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HojasDelArchivo": {
+        "type": "object",
+        "required": [
+          "hojas",
+          "solo_lectura"
+        ],
+        "properties": {
+          "hojas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HojaDetectada"
+            },
+            "description": "En el orden del libro, también las ocultas."
+          },
+          "solo_lectura": {
+            "type": "boolean"
+          }
+        }
       },
       "HorariosDelEnlace": {
         "type": "object",
@@ -10009,6 +12330,46 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "ImportacionConfirmada": {
+        "type": "object",
+        "required": [
+          "lote_id",
+          "viajes_creados",
+          "viajes_afectados",
+          "tramos_creados",
+          "desde",
+          "hasta"
+        ],
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "description": "Primera y última fecha de los viajes afectados."
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date"
+          },
+          "lote_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "El lote importado; no es el de la vista previa."
+          },
+          "tramos_creados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viajes_afectados": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Creados y ampliados."
+          },
+          "viajes_creados": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -10286,6 +12647,218 @@
           }
         }
       },
+      "IncidenciasPorTipo": {
+        "type": "object",
+        "required": [
+          "tipo",
+          "cantidad"
+        ],
+        "properties": {
+          "cantidad": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
+          }
+        }
+      },
+      "IndicadoresDeInforme": {
+        "type": "object",
+        "description": "`total_tramos` es la suma de los cinco conteos que le siguen.",
+        "required": [
+          "total_tramos",
+          "a_tiempo",
+          "con_retraso",
+          "en_ruta",
+          "programados",
+          "cancelados",
+          "total_incidencias"
+        ],
+        "properties": {
+          "a_tiempo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cancelados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "con_retraso": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "en_ruta": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "programados": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_incidencias": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_tramos": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "InformeDePeriodo": {
+        "type": "object",
+        "description": "`informe` de `GET /api/v2/viajes?vista_informe=kpis|ejecutivo` (R17–R20).",
+        "required": [
+          "hora_calculo",
+          "version_consulta",
+          "indicadores",
+          "tipos_incidencia",
+          "detalle"
+        ],
+        "properties": {
+          "detalle": {
+            "$ref": "#/components/schemas/DetalleDeInforme"
+          },
+          "hora_calculo": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "indicadores": {
+            "$ref": "#/components/schemas/IndicadoresDeInforme"
+          },
+          "tipos_incidencia": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidenciasPorTipo"
+            }
+          },
+          "version_consulta": {
+            "type": "string",
+            "description": "Versión opaca del resultado completo, para guardar o descargar."
+          }
+        }
+      },
+      "InformeGuardado": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ResumenDeInforme"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tipos_incidencia"
+            ],
+            "properties": {
+              "calculado_en": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Nula en un informe heredado."
+              },
+              "detalle": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DetalleDeInforme",
+                    "description": "Nulo si `detalle_disponible` es falso."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "estado": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tipos_incidencia": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IncidenciasPorTipo"
+                }
+              },
+              "unidad": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "InformeNuevo": {
+        "type": "object",
+        "description": "La copia la calcula el servidor: el cuerpo solo dice qué consulta se vio.",
+        "required": [
+          "titulo",
+          "cliente_id",
+          "desde",
+          "hasta",
+          "version_consulta"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "desde": {
+            "type": "string",
+            "format": "date"
+          },
+          "estado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Estado del viaje."
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date"
+          },
+          "titulo": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1
+          },
+          "unidad": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 1
+          },
+          "version_consulta": {
+            "type": "string",
+            "description": "`version_consulta` del informe ejecutivo en pantalla."
+          }
+        },
+        "additionalProperties": false
+      },
+      "InformeRetirado": {
+        "type": "object",
+        "required": [
+          "id",
+          "retirado_en"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "retirado_en": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "KpisDeHoy": {
         "type": "object",
         "description": "`GET /api/v2/kpis/hoy`.",
@@ -10350,6 +12923,59 @@
             "items": {
               "$ref": "#/components/schemas/CuentaAdmin"
             }
+          }
+        }
+      },
+      "ListaDeInformes": {
+        "type": "object",
+        "required": [
+          "informes",
+          "total",
+          "pagina",
+          "limite",
+          "solo_lectura"
+        ],
+        "properties": {
+          "informes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResumenDeInforme"
+            },
+            "description": "Del más reciente al más antiguo."
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solo_lectura": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ListaDePlantillas": {
+        "type": "object",
+        "required": [
+          "plantillas",
+          "solo_lectura"
+        ],
+        "properties": {
+          "plantillas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantillaDeImportacion"
+            },
+            "description": "Activas, de la más reciente a la más antigua."
+          },
+          "solo_lectura": {
+            "type": "boolean"
           }
         }
       },
@@ -10619,6 +13245,17 @@
               }
             ]
           },
+          "informe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InformeDePeriodo",
+                "description": "Solo con `vista_informe=kpis|ejecutivo` (16, R17–R19)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limite": {
             "type": "integer",
             "format": "int64"
@@ -10821,6 +13458,105 @@
           }
         }
       },
+      "OpcionesDeImportacion": {
+        "type": "object",
+        "description": "La parte `opciones` de la vista previa y de su confirmación. Para confirmar\nse mandan otra vez las mismas opciones y el mismo archivo.",
+        "required": [
+          "cliente_id",
+          "hoja",
+          "mapeo"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "columnas": {
+            "type": "object",
+            "description": "`DestinoDeImportacion` → número de columna desde 1. Solo hace falta para\nun encabezado que se repite en la hoja.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "fila_encabezado": {
+            "type": "integer",
+            "format": "int64",
+            "description": "La que devolvió la inspección. Sin ella, la detectada. `0` es una hoja\nsin encabezados, con las columnas en el orden fijo.",
+            "maximum": 10000,
+            "minimum": 0
+          },
+          "filtro_fecha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Solo las filas con esta fecha de inicio. Nulo u omitido: todas."
+          },
+          "hoja": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "mapeo": {
+            "type": "object",
+            "description": "`DestinoDeImportacion` → encabezado de la hoja.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "plantilla_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Con `version_plantilla`, si las correspondencias salieron de una.",
+            "minimum": 1
+          },
+          "version_plantilla": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "OpcionesDeInspeccion": {
+        "type": "object",
+        "description": "La parte `opciones` de `POST /importaciones/hojas`.",
+        "required": [
+          "cliente_id"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "fila_encabezado": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Corrige la fila de encabezados detectada; pide `hoja`. `0` es una hoja\nsin encabezados.",
+            "maximum": 10000,
+            "minimum": 0
+          },
+          "hoja": {
+            "type": "string",
+            "description": "Solo esta hoja. Sin ella, todas."
+          }
+        },
+        "additionalProperties": false
+      },
       "Operador": {
         "type": "object",
         "description": "Un operador activo.",
@@ -10907,6 +13643,13 @@
           "salida_desc",
           "estado",
           "incidencias"
+        ]
+      },
+      "OrigenDeInforme": {
+        "type": "string",
+        "enum": [
+          "nativo",
+          "heredado"
         ]
       },
       "OrigenDeRol": {
@@ -11057,6 +13800,98 @@
             "format": "int64"
           }
         }
+      },
+      "PlantillaDeImportacion": {
+        "type": "object",
+        "description": "Las correspondencias guardadas de un cliente.",
+        "required": [
+          "id",
+          "cliente_id",
+          "nombre",
+          "encabezados",
+          "mapeo",
+          "version",
+          "actualizado_en"
+        ],
+        "properties": {
+          "actualizado_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "encabezados": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Encabezados del archivo con el que se guardó, en orden."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mapeo": {
+            "type": "object",
+            "description": "`DestinoDeImportacion` → encabezado del archivo.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión opaca para `If-Match` y para `opciones.version_plantilla`."
+          }
+        }
+      },
+      "PlantillaNueva": {
+        "type": "object",
+        "description": "Con el nombre de una plantilla dada de baja, la vuelve a activar.",
+        "required": [
+          "cliente_id",
+          "encabezados",
+          "mapeo"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "encabezados": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "De 1 a 100 textos de hasta 255 caracteres.",
+            "maxItems": 100,
+            "minItems": 1
+          },
+          "mapeo": {
+            "type": "object",
+            "description": "`DestinoDeImportacion` → encabezado. No puede repetir un encabezado ni\ndejar sin asignar un dato obligatorio.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "ProgramaSolicitado": {
         "type": "object",
@@ -11292,6 +14127,90 @@
               "$ref": "#/components/schemas/CuentaReciente"
             },
             "description": "Hasta cinco, también inactivos."
+          }
+        }
+      },
+      "ResumenDeInforme": {
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "desde",
+          "hasta",
+          "creado_en",
+          "detalle_disponible",
+          "version",
+          "totales",
+          "puede_reemplazar",
+          "puede_retirar"
+        ],
+        "properties": {
+          "autor_nombre": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Solo para monitoreo."
+          },
+          "cliente": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cliente_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date"
+          },
+          "detalle_disponible": {
+            "type": "boolean"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "origen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrigenDeInforme",
+                "description": "Solo para monitoreo."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "puede_reemplazar": {
+            "type": "boolean"
+          },
+          "puede_retirar": {
+            "type": "boolean"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Para los roles de cliente, siempre «Informe ejecutivo»."
+          },
+          "totales": {
+            "$ref": "#/components/schemas/IndicadoresDeInforme"
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión opaca para `If-Match`."
           }
         }
       },
@@ -11861,6 +14780,52 @@
           }
         ]
       },
+      "TotalesDeVistaPrevia": {
+        "type": "object",
+        "description": "`seleccionadas = nuevas + omitidas + con_errores`.",
+        "required": [
+          "seleccionadas",
+          "nuevas",
+          "omitidas",
+          "con_errores",
+          "avisos",
+          "fuera_de_fecha",
+          "viajes"
+        ],
+        "properties": {
+          "avisos": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Diagnósticos de gravedad `aviso`, no filas."
+          },
+          "con_errores": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fuera_de_fecha": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Filas con datos que el filtro de fecha dejó fuera."
+          },
+          "nuevas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "omitidas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seleccionadas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viajes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Viajes que se van a crear o ampliar."
+          }
+        }
+      },
       "Tramo": {
         "type": "object",
         "description": "Un tramo (R12). Los instantes van en RFC 3339 con el desfase de\n`America/Mexico_City` (R4).",
@@ -12418,6 +15383,32 @@
         },
         "additionalProperties": false
       },
+      "ValidacionGpsDeInforme": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "antiguedad_minutos": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "estado": {
+            "type": "string",
+            "description": "«Validado», «Validación parcial», «No aplica» o «Pendiente de\nvalidación»."
+          },
+          "fecha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "Viaje": {
         "type": "object",
         "description": "Un viaje (R5).",
@@ -12674,6 +15665,52 @@
             "items": {
               "$ref": "#/components/schemas/TramoDelEnlace"
             }
+          }
+        }
+      },
+      "VistaPreviaDeImportacion": {
+        "type": "object",
+        "required": [
+          "lote_id",
+          "version",
+          "hoja",
+          "fila_encabezado",
+          "filas",
+          "diagnosticos",
+          "totales"
+        ],
+        "properties": {
+          "diagnosticos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticoDeFila"
+            },
+            "description": "Los de todas las filas, por hoja, fila, columna y código."
+          },
+          "fila_encabezado": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilaDeVistaPrevia"
+            },
+            "description": "En el orden del archivo."
+          },
+          "hoja": {
+            "type": "string"
+          },
+          "lote_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDeVistaPrevia"
+          },
+          "version": {
+            "type": "string",
+            "description": "Versión opaca para el `If-Match` de la confirmación."
           }
         }
       },

@@ -28,7 +28,7 @@ Migración `0018_mensajes_viaje.sql` entera y contrato completo de las seis ruta
 - Tus políticas y restricciones sobre `bitacora_eventos` van acotadas a tus acciones/entidad (patrón aditivo); al terminar la migración corre también `bitacora_global` y las pruebas de administración, que ya rompieron una vez por una restricción nueva ajena.
 - El escritor con regla fija `search_path = pg_catalog, public, pg_temp` (con `pg_temp` al último) y se prueba con una tabla temporal puesta a propósito en la sesión del servicio.
 - Teléfono, URL y textos fuera del evento y de la huella del recibo; si el evento falla, el mensaje o el aviso se revierte con él en la misma transacción.
-- Corre tus pruebas de Rust contra el PostgreSQL propio (puerto 5438) y no en paralelo con otros worktrees sobre el mismo servidor sin coordinar: las bases temporales de `sqlx::test` colisionan entre worktrees.
+- Corre tus pruebas de Rust contra el PostgreSQL propio (puerto 5434) y no en paralelo con otros worktrees sobre el mismo servidor sin coordinar: las bases temporales de `sqlx::test` colisionan entre worktrees.
 
 ## Requisitos y su prueba
 

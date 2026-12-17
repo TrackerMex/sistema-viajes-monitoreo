@@ -34,6 +34,18 @@ function recortes(archivo: string, texto: string): string[] {
 }
 
 describe("R25: el texto largo se parte", () => {
+  it("R25: ninguna utilidad de tokens.css recorta el texto", () => {
+    const tokens = readFileSync(join(import.meta.dirname, "../../styles/tokens.css"), "utf8");
+    const hallazgos = tokens
+      .split("\n")
+      .flatMap((linea, i) =>
+        [...linea.matchAll(/white-space:\s*nowrap|text-overflow|line-clamp/g)].map(
+          () => `${i + 1}: ${linea.trim()}`,
+        ),
+      );
+    expect(hallazgos).toEqual([]);
+  });
+
   it("R25: ningún archivo de lib/ui trunca ni impide el salto de línea", () => {
     const UI = import.meta.dirname;
     const archivos = readdirSync(UI, { recursive: true, withFileTypes: true })
