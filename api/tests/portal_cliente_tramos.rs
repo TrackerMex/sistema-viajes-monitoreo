@@ -5,10 +5,10 @@
 mod comun;
 
 use comun::lectura::{Api, EDITOR_BAJIO, MONITORISTA};
-use comun::portal::{Envio, esperar, eventos, rechazo, version};
+use comun::portal::{Envio, esperar, eventos, mandar_texto, rechazo, version};
 use comun::programar::{
-    ANA, HOY, JUAN, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, api_a_las, con, ejecutar, filas, foto,
-    heredado, jornada, montar, tramo, viaje,
+    ANA, HOY, JUAN, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, al_tope, api_a_las, con, ejecutar, escapado,
+    filas, foto, heredado, jornada, montar, relleno, tramo, tramo_al_tope, viaje,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -77,6 +77,107 @@ const CONFLICTO: (&str, &str) = (
     "conflicto",
     "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa tus cambios.",
 );
+
+// ── Agregar y corregir ──────────────────────────────────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_r16_un_horario_fuera_del_calendario_es_400_al_agregar_y_al_corregir(pool: PgPool) {
+    const REGLA: &str = "debe ser de un año entre el 1 y el 9999 en hora de Ciudad de México";
+    let api = montar(&pool).await;
+    programar(&api, viaje("F-1", UNIDAD, JUAN, vec![jornada(HOY)])).await;
+    let antes = foto(&pool).await;
+    let antiguo = json!({
+        "salida_patio": "0001-01-01T01:00:00+14:00", "cita_carga": "0001-01-01T02:00:00+14:00",
+        "salida_carga": "0001-01-01T03:00:00+14:00",
+        "descarga_programada": "0001-01-01T04:00:00+14:00",
+    });
+    let lejano = json!({
+        "salida_patio": "9999-12-31T20:00:00-15:00", "cita_carga": "9999-12-31T21:00:00-15:00",
+        "salida_carga": "9999-12-31T22:00:00-15:00",
+        "descarga_programada": "9999-12-31T23:00:00-15:00",
+    });
+    let regreso = json!({
+        "requiere_regreso_origen": true,
+        "regreso_origen_programado": "9999-12-31T23:00:00-15:00",
+    });
+    for (cambios, campo) in [
+        (&antiguo, "salida_patio"),
+        (&lejano, "salida_patio"),
+        (&regreso, "regreso_origen_programado"),
+    ] {
+        let tramo = con(json!({ "id": 2000 }), cambios.clone());
+        let cuerpo = corregir(&api, 1000, json!({ "tramos": [tramo] }), 400).await;
+        let esperado = invalido(&format!("tramos[1].{campo}"), REGLA);
+        assert_eq!(error(&cuerpo), ("datos_invalidos", esperado.as_str()));
+    }
+    for (cambios, campo) in [
+        (&lejano, "salida_patio"),
+        (&regreso, "regreso_origen_programado"),
+    ] {
+        let tramo = con(jornada(MANANA), cambios.clone());
+        let cuerpo = agregar(&api, 1000, tramo, 400).await;
+        let esperado = invalido(campo, REGLA);
+        assert_eq!(error(&cuerpo), ("datos_invalidos", esperado.as_str()));
+    }
+    // Uno del año 0 ya no puede ir después del tramo que existe.
+    let cuerpo = agregar(&api, 1000, con(jornada(MANANA), antiguo), 400).await;
+    assert_eq!(error(&cuerpo).0, "datos_invalidos");
+    assert_eq!(foto(&pool).await, antes);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_r25_la_correccion_valida_mas_grande_se_guarda_y_un_byte_mas_es_413(pool: PgPool) {
+    const LIMITE: usize = 1024 * 1024;
+    let api = montar(&pool).await;
+    let dia = |tramo: i64| format!("2027-01-{:02}", tramo + 1);
+    let tramos = (0..20).map(|tramo| jornada(&dia(tramo))).collect();
+    programar(&api, viaje("F-1", UNIDAD, JUAN, tramos)).await;
+    let tramos: Vec<Value> = (0..20)
+        .map(|tramo| {
+            let base = con(jornada(&dia(tramo)), json!({ "id": 2000 + tramo }));
+            tramo_al_tope(base, &dia(tramo))
+        })
+        .collect();
+    let cuerpo = json!({ "folio": al_tope(100), "tramos": tramos });
+    let texto = escapado(&cuerpo);
+    assert!(
+        (LIMITE / 2..=LIMITE).contains(&texto.len()),
+        "{}",
+        texto.len()
+    );
+    let vigente = version(&leer(&api, 1000).await);
+    let envio = || Envio::cambio("viajes/1000", &vigente, Value::Null);
+    let antes = foto(&pool).await;
+    let respuesta = mandar_texto(&api, envio(), Some(relleno(&texto, LIMITE + 1))).await;
+    assert_eq!(respuesta.estado, 413);
+    assert_eq!(respuesta.error().0, "cuerpo_demasiado_grande");
+    assert_eq!(foto(&pool).await, antes);
+    let respuesta = mandar_texto(&api, envio(), Some(relleno(&texto, LIMITE))).await;
+    assert_eq!(respuesta.estado, 200);
+    let guardado = respuesta.json();
+    assert_eq!(guardado["viaje"]["folio"], cuerpo["folio"]);
+    assert_eq!(
+        guardado["viaje"]["tramos"][19]["instrucciones"],
+        cuerpo["tramos"][19]["instrucciones"]
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_r23_el_tramo_valido_mas_grande_cabe_en_64_kib(pool: PgPool) {
+    const LIMITE: usize = 64 * 1024;
+    let api = montar(&pool).await;
+    programar(&api, viaje("F-1", UNIDAD, JUAN, vec![jornada(HOY)])).await;
+    let vigente = version(&leer(&api, 1000).await);
+    let envio = || Envio {
+        version: Some(&vigente),
+        ..Envio::alta("viajes/1000/tramos", Value::Null)
+    };
+    let texto = escapado(&tramo_al_tope(jornada(MANANA), MANANA));
+    let respuesta = mandar_texto(&api, envio(), Some(relleno(&texto, LIMITE + 1))).await;
+    assert_eq!(respuesta.estado, 413);
+    let respuesta = mandar_texto(&api, envio(), Some(relleno(&texto, LIMITE))).await;
+    assert_eq!(respuesta.estado, 201, "{}", respuesta.texto);
+}
 
 // ── Agregar ─────────────────────────────────────────────────────────────
 

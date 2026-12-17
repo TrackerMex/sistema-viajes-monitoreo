@@ -152,7 +152,8 @@ pub enum ErroresDelPortal {
     /// de baja o en la papelera, o no es de los clientes del usuario.
     #[response(status = 404)]
     NoEncontrado(ErrorDeLaApi),
-    /// `cuerpo_demasiado_grande`: más de 64 KiB.
+    /// `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+    /// viaje, o de 64 KiB en las demás rutas.
     #[response(status = 413)]
     CuerpoGrande(ErrorDeLaApi),
     /// `tipo_no_admitido`: el cuerpo no es `application/json`.

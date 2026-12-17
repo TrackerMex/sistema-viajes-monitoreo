@@ -165,6 +165,50 @@ pub fn viaje(folio: &str, unidad: i64, operador: i64, tramos: Vec<Value>) -> Val
     })
 }
 
+/// `cuantos` caracteres que ocupan lo más posible en JSON: fuera del plano
+/// básico, un cliente que escapa los escribe como `\ud83d\ude9a`, 12 bytes.
+pub fn al_tope(cuantos: usize) -> String {
+    "🚚".repeat(cuantos)
+}
+
+/// `base` con cada texto en el máximo que admite el contrato y un regreso a
+/// origen a las 20:00 de ese día.
+pub fn tramo_al_tope(base: Value, dia: &str) -> Value {
+    con(
+        base,
+        json!({
+            "ruta": al_tope(100),
+            "origen": al_tope(255),
+            "lugar_carga": al_tope(255),
+            "destino": al_tope(255),
+            "instrucciones": al_tope(2_000),
+            "requiere_regreso_origen": true,
+            "regreso_origen_programado": format!("{dia}T20:00:00-06:00"),
+        }),
+    )
+}
+
+/// El mismo JSON con todo lo que no es ASCII escapado como `\uXXXX`.
+pub fn escapado(valor: &Value) -> String {
+    let mut texto = String::new();
+    for caracter in valor.to_string().chars() {
+        if caracter.is_ascii() {
+            texto.push(caracter);
+        } else {
+            for unidad in caracter.encode_utf16(&mut [0; 2]) {
+                texto.push_str(&format!("\\u{unidad:04x}"));
+            }
+        }
+    }
+    texto
+}
+
+/// `texto` con espacios al final hasta medir `bytes`.
+pub fn relleno(texto: &str, bytes: usize) -> String {
+    assert!(texto.len() <= bytes, "ya mide {} bytes", texto.len());
+    format!("{texto}{}", " ".repeat(bytes - texto.len()))
+}
+
 /// Un viaje guardado por el PHP: sin pasar por la API, con el despacho de
 /// cada tramo capturado en `capturado`. Da los ids de sus tramos.
 pub async fn heredado(

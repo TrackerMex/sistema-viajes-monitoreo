@@ -22,6 +22,8 @@ const TRAMO_ANTERIOR: &str = "debe ser posterior a la descarga del tramo anterio
 const REGRESO_ANTES: &str = "debe ser posterior a la descarga del tramo";
 const REGRESO_SIN_PEDIR: &str = "solo se captura si el tramo requiere regreso a origen";
 const FECHA_PASADA: &str = "no puede ser de un día anterior a hoy";
+const FUERA_DEL_CALENDARIO: &str =
+    "debe ser de un año entre el 1 y el 9999 en hora de Ciudad de México";
 
 /// Lo que el cliente programa de un tramo, ya recortado: un texto vacío es
 /// `None`.
@@ -136,11 +138,15 @@ pub fn revisar_tramo(
             previo(|t| t.regreso),
         ),
     ] {
-        let fecha = horario
-            .filter(|_| horario != previo)
-            .and_then(fecha_local_cdmx);
-        if fecha.is_some_and(|fecha| fecha < hoy) {
-            return falla(campo, FECHA_PASADA);
+        let Some(instante) = horario.filter(|_| horario != previo) else {
+            continue;
+        };
+        // Otro desfase puede llevar un horario bien escrito al año 0 o al
+        // 10000 de Ciudad de México, que no tienen fecha.
+        match fecha_local_cdmx(instante) {
+            None => return falla(campo, FUERA_DEL_CALENDARIO),
+            Some(fecha) if fecha < hoy => return falla(campo, FECHA_PASADA),
+            Some(_) => {}
         }
     }
     Ok(())

@@ -6,10 +6,10 @@ mod comun;
 
 use axum::http::{StatusCode, header};
 use comun::lectura::{Api, EDITOR_BAJIO, LECTOR_BAJIO};
-use comun::portal::{Envio, esperar, eventos, mandar, rechazo};
+use comun::portal::{Envio, esperar, eventos, mandar, mandar_texto, rechazo};
 use comun::programar::{
-    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, api_a_las, con, ejecutar, filas, foto,
-    heredado, jornada, montar, tramo, viaje,
+    ANA, HOY, JUAN, LUIS, OTRA_UNIDAD, SIN_OPERADOR, UNIDAD, al_tope, api_a_las, con, ejecutar,
+    escapado, filas, foto, heredado, jornada, montar, relleno, tramo, tramo_al_tope, viaje,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -33,6 +33,9 @@ async fn sin_cambios(pool: &PgPool, api: &Api, envio: Envio<'_>, estado: u16) ->
 fn error(codigo: &str, mensaje: &str) -> (String, String) {
     (codigo.to_owned(), mensaje.to_owned())
 }
+
+const FUERA_DEL_CALENDARIO: &str =
+    "debe ser de un año entre el 1 y el 9999 en hora de Ciudad de México";
 
 fn invalido(campo: &str, regla: &str) -> (String, String) {
     error("datos_invalidos", &format!("Revisa «{campo}»: {regla}."))
@@ -726,6 +729,125 @@ async fn r11_un_viaje_admite_veinte_tramos_y_no_veintiuno(pool: PgPool) {
     assert_eq!(v["total_tramos"], 20);
     assert_eq!(v["tramos"][19]["tramo_numero"], 20);
     assert_eq!(v["fecha_fin"], "2027-01-20");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_r11_el_viaje_valido_mas_grande_se_guarda_y_un_byte_mas_es_413(pool: PgPool) {
+    const LIMITE: usize = 1024 * 1024;
+    let api = montar(&pool).await;
+    let tramos = (1..=20)
+        .map(|dia| {
+            let dia = format!("2027-01-{dia:02}");
+            tramo_al_tope(jornada(&dia), &dia)
+        })
+        .collect();
+    let cuerpo = viaje(&al_tope(100), UNIDAD, JUAN, tramos);
+    // El límite es la potencia de 2 que sigue al cuerpo más grande.
+    let texto = escapado(&cuerpo);
+    assert!(
+        (LIMITE / 2..=LIMITE).contains(&texto.len()),
+        "{}",
+        texto.len()
+    );
+    let antes = foto(&pool).await;
+    let de_mas = relleno(&texto, LIMITE + 1);
+    let respuesta = mandar_texto(&api, alta(Value::Null), Some(de_mas)).await;
+    assert_eq!(respuesta.estado, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(
+        respuesta.error(),
+        error(
+            "cuerpo_demasiado_grande",
+            "La petición supera el tamaño permitido."
+        )
+    );
+    assert_eq!(foto(&pool).await, antes);
+    let justo = relleno(&texto, LIMITE);
+    let respuesta = mandar_texto(&api, alta(Value::Null), Some(justo)).await;
+    assert_eq!(respuesta.estado, StatusCode::CREATED);
+    let guardado = respuesta.json();
+    assert_eq!(guardado["viaje"]["folio"], cuerpo["folio"]);
+    assert_eq!(
+        guardado["viaje"]["tramos"][19]["instrucciones"],
+        cuerpo["tramos"][19]["instrucciones"]
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_r16_un_horario_fuera_del_calendario_es_400_y_no_guarda_nada(pool: PgPool) {
+    let api = montar(&pool).await;
+    // RFC 3339 bien escrito cuyo día en Ciudad de México es del año 0 o del
+    // 10000.
+    let antiguo = json!({
+        "salida_patio": "0001-01-01T01:00:00+14:00", "cita_carga": "0001-01-01T02:00:00+14:00",
+        "salida_carga": "0001-01-01T03:00:00+14:00",
+        "descarga_programada": "0001-01-01T04:00:00+14:00",
+    });
+    let lejano = json!({
+        "salida_patio": "9999-12-31T20:00:00-15:00", "cita_carga": "9999-12-31T21:00:00-15:00",
+        "salida_carga": "9999-12-31T22:00:00-15:00",
+        "descarga_programada": "9999-12-31T23:00:00-15:00",
+    });
+    let solo_el_regreso = json!({
+        "requiere_regreso_origen": true,
+        "regreso_origen_programado": "9999-12-31T23:00:00-15:00",
+    });
+    for (cambios, campo) in [
+        (antiguo, "salida_patio"),
+        (lejano, "salida_patio"),
+        (solo_el_regreso, "regreso_origen_programado"),
+    ] {
+        let tramo = con(jornada("2026-12-17"), cambios);
+        for (tramos, numero) in [(vec![tramo.clone()], 1), (vec![jornada(HOY), tramo], 2)] {
+            // Un tramo del año 0 tampoco puede ir después de otro.
+            if numero == 2 && tramos[1]["salida_patio"].as_str().unwrap() < "2026" {
+                continue;
+            }
+            assert_eq!(
+                sin_cambios(&pool, &api, alta(viaje("F-1", UNIDAD, JUAN, tramos)), 400).await,
+                invalido(&format!("tramos[{numero}].{campo}"), FUERA_DEL_CALENDARIO)
+            );
+        }
+    }
+    // El último día del calendario sí es válido.
+    let ultimo = tramo("9999-12-31", ["20:00", "21:00", "22:00", "23:59"]);
+    let v = programar(&api, viaje("F-1", UNIDAD, JUAN, vec![ultimo])).await;
+    assert_eq!(
+        (&v["fecha_inicio"], &v["fecha_fin"]),
+        (&json!("9999-12-31"), &json!("9999-12-31"))
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r21_r30_una_firma_de_mas_de_700_caracteres_no_entra_al_catalogo(pool: PgPool) {
+    let api = montar(&pool).await;
+    // Dos lugares de 255 y dos separadores: faltan 188 para 700.
+    let lugares = |destino: usize| {
+        json!({
+            "origen": "a".repeat(255), "lugar_carga": "b".repeat(255),
+            "destino": "c".repeat(destino),
+        })
+    };
+    let tramos = vec![
+        con(jornada(HOY), lugares(189)),
+        con(jornada("2026-12-17"), lugares(188)),
+    ];
+    let v = programar(&api, viaje("F-1", UNIDAD, JUAN, tramos)).await;
+    assert_eq!(v["tramos"][0]["destino"], "c".repeat(189));
+    let catalogo = "SELECT length(firma_ruta) AS firma, activo FROM tramos_catalogo";
+    let rutas = filas(&pool, catalogo).await;
+    assert_eq!(rutas, [json!({ "firma": 700, "activo": true })]);
+    // Ocultarla responde igual que una ya oculta: 204, sin fila ni evento.
+    let antes = foto(&pool).await;
+    let larga = con(lugares(189), json!({ "cliente_id": 2 }));
+    let envio = Envio::alta("rutas-frecuentes/ocultar", larga);
+    let respuesta = mandar(&api, envio).await;
+    assert_eq!(respuesta.estado, StatusCode::NO_CONTENT);
+    let sin_recibo = |foto: Vec<Value>| -> Vec<Value> {
+        foto.into_iter()
+            .filter(|fila| fila["tabla"] != "recibos_escritura")
+            .collect()
+    };
+    assert_eq!(sin_recibo(foto(&pool).await), sin_recibo(antes));
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

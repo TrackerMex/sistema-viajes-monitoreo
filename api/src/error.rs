@@ -203,7 +203,7 @@ impl AppError {
             }
             Self::NoEncontrado => "No encontramos ese viaje.",
             Self::Conflicto => "El viaje cambió. Revisa los datos antes de guardar.",
-            Self::CuerpoGrande => "La petición supera los 64 KiB.",
+            Self::CuerpoGrande => "La petición supera el tamaño permitido.",
             Self::TipoNoAdmitido => "Envía el contenido como JSON.",
             Self::MetodoNoPermitido => "El método solicitado no está permitido.",
             Self::Invalido { parametro, regla } => {

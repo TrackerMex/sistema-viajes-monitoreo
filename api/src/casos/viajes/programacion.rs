@@ -202,18 +202,20 @@ impl Eventos<'_> {
         Ok(())
     }
 
-    /// R22: las fechas que dan los tramos, si cambian. Un viaje heredado sin
-    /// los horarios de sus extremos conserva las que tiene.
+    /// R22: las fechas que dan los tramos, si cambian. `nuevas` siempre
+    /// existe: el tramo nuevo o cambiado ya pasó `revisar_tramo`, así que
+    /// tiene sus horarios y están en el calendario. Si faltara, se revierte
+    /// todo en vez de conservar fechas que no son las de sus tramos.
     pub async fn fechas(
         &self,
         tx: &mut TransaccionDeUsuario,
         (inicio, fin): (Fecha, Option<Fecha>),
         nuevas: Option<(Fecha, Fecha)>,
     ) -> Result<(), AppError> {
-        let Some(nuevas) = nuevas.filter(|nuevas| *nuevas != (inicio, fin.unwrap_or(inicio)))
-        else {
+        let nuevas = nuevas.ok_or(AppError::Interno)?;
+        if nuevas == (inicio, fin.unwrap_or(inicio)) {
             return Ok(());
-        };
+        }
         if !db::viajes_del_portal::actualizar_fechas(tx, self.viaje, nuevas).await? {
             return Err(AppError::ConflictoDelPortal);
         }

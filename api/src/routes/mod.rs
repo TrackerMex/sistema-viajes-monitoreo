@@ -31,11 +31,12 @@ pub mod web;
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::middleware;
 use axum::routing::{get, patch, post};
+use axum::{Extension, Router};
 use sqlx::PgPool;
 
+use self::envio::LimiteDelCuerpo;
 use self::respuestas::solo;
 use crate::clerk::verificador::{Reloj, Verificador};
 
@@ -92,14 +93,16 @@ fn portal() -> Router<AppState> {
             solo(
                 "GET, POST",
                 get(viajes::listar).post(programacion::programar),
-            ),
+            )
+            .layer(Extension(LimiteDelCuerpo::VIAJE_COMPLETO)),
         )
         .route(
             "/api/v2/viajes/{id}",
             solo(
                 "GET, PATCH",
                 get(viajes::obtener).patch(programacion::corregir),
-            ),
+            )
+            .layer(Extension(LimiteDelCuerpo::VIAJE_COMPLETO)),
         )
         .route(
             "/api/v2/viajes/{id}/tramos",

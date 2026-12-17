@@ -1998,7 +1998,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -2117,7 +2120,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -2242,7 +2248,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -3366,7 +3375,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -3485,7 +3497,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -3610,7 +3625,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4089,7 +4107,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4813,7 +4834,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -4938,7 +4962,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5171,7 +5198,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -5387,7 +5417,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -6019,7 +6052,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description `cuerpo_demasiado_grande`: más de 64 KiB. */
+            /**
+             * @description `cuerpo_demasiado_grande`: más de 1 MiB al programar o corregir un
+             *     viaje, o de 64 KiB en las demás rutas.
+             */
             413: {
                 headers: {
                     [name: string]: unknown;

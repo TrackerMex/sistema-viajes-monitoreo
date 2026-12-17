@@ -105,8 +105,27 @@ fn exigir_json(req: &Request) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Bytes que admite el cuerpo de una ruta. La que no lo declara con
+/// `Extension` admite [`LimiteDelCuerpo::COMUN`].
+#[derive(Clone, Copy)]
+pub struct LimiteDelCuerpo(usize);
+
+impl LimiteDelCuerpo {
+    const COMUN: Self = Self(64 * 1024);
+
+    /// Un viaje con sus 20 tramos y todos los textos al tope no puede ser un
+    /// 413. Escrito con escapes `\uXXXX`, un carácter llega a 12 bytes y el
+    /// cuerpo entero a unos 700 000; la potencia de 2 que sigue es 1 MiB.
+    pub const VIAJE_COMPLETO: Self = Self(1024 * 1024);
+}
+
 async fn contenido(req: Request) -> Result<Bytes, AppError> {
-    to_bytes(req.into_body(), 65536)
+    let LimiteDelCuerpo(limite) = req
+        .extensions()
+        .get()
+        .copied()
+        .unwrap_or(LimiteDelCuerpo::COMUN);
+    to_bytes(req.into_body(), limite)
         .await
         .map_err(|_| AppError::CuerpoGrande)
 }

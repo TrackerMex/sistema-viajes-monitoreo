@@ -83,6 +83,12 @@ impl<'a> Envio<'a> {
 }
 
 pub async fn mandar(api: &Api, envio: Envio<'_>) -> Respuesta {
+    let cuerpo = envio.cuerpo.as_ref().map(Value::to_string);
+    mandar_texto(api, envio, cuerpo).await
+}
+
+/// Como [`mandar`], con el cuerpo escrito tal cual en vez del de `envio`.
+pub async fn mandar_texto(api: &Api, envio: Envio<'_>, cuerpo: Option<String>) -> Respuesta {
     let mut peticion = Request::builder()
         .method(envio.metodo)
         .uri(format!("/api/v2/{}", envio.ruta))
@@ -94,10 +100,10 @@ pub async fn mandar(api: &Api, envio: Envio<'_>) -> Respuesta {
     if let Some(version) = envio.version {
         peticion = peticion.header(header::IF_MATCH, format!("\"{version}\""));
     }
-    let cuerpo = match envio.cuerpo {
+    let cuerpo = match cuerpo {
         Some(cuerpo) => {
             peticion = peticion.header(header::CONTENT_TYPE, "application/json");
-            Body::from(cuerpo.to_string())
+            Body::from(cuerpo)
         }
         None => Body::empty(),
     };
