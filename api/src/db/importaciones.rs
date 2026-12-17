@@ -35,14 +35,14 @@ const ECONOMICO: Dato = |fila| fila.economico.as_ref();
 const OPERADOR: Dato = |fila| fila.operador.as_ref();
 
 /// Los textos distintos de una columna del libro.
-fn textos(filas: &[Fila], dato: Dato) -> Vec<String> {
-    let distintos: BTreeSet<&String> = filas.iter().filter_map(dato).collect();
-    distintos.into_iter().cloned().collect()
+fn textos(filas: &[Fila], dato: Dato) -> Vec<&str> {
+    let distintos: BTreeSet<&str> = filas.iter().filter_map(dato).map(String::as_str).collect();
+    distintos.into_iter().collect()
 }
 
 async fn claves(
     tx: &mut TransaccionDeUsuario,
-    textos: &[String],
+    textos: &[&str],
 ) -> Result<HashMap<String, Clave>, sqlx::Error> {
     let mut sql = QueryBuilder::new(format!("SELECT texto, {} FROM unnest(", clave("texto")));
     sql.push_bind(textos);
@@ -244,7 +244,7 @@ pub async fn contexto(
     let [folios, economicos, nombres] = por_columna.map(|textos| -> Vec<Clave> {
         textos
             .iter()
-            .filter_map(|t| claves.get(t))
+            .filter_map(|t| claves.get(*t))
             .copied()
             .collect()
     });

@@ -14,8 +14,10 @@ use crate::casos::catalogos;
 use crate::casos::viajes::programacion::INTENTOS;
 use crate::clerk::verificador::Reloj;
 use crate::db::importaciones::{VistaGuardada, vista};
+use crate::db::programacion::bloquear_asesor;
 use crate::db::recibos::Recibo;
 use crate::db::sesion::{TransaccionDeUsuario, transaccion_de_lectura};
+use crate::domain::roles::Usuario;
 use crate::error::{AppError, Recurso};
 
 /// Lo que el recibo recuerda de una confirmación ya aplicada.
@@ -30,7 +32,7 @@ pub struct Confirmacion {
 
 pub async fn confirmar(
     pool: &PgPool,
-    usuario: &crate::domain::roles::Usuario,
+    usuario: &Usuario,
     reloj: &dyn Reloj,
     pedida: Confirmacion,
     importacion: Importacion,
@@ -81,8 +83,10 @@ pub async fn confirmar(
     // transacción si el conjunto cambió mientras esperaba.
     for _ in 0..INTENTOS {
         let mut tx = catalogos::abrir(pool, usuario).await?;
-        exigir_admin(&mut tx).await?;
         recibo.reservar(&mut tx).await?;
+        bloquear_asesor(&mut tx, &format!("lote:{lote_id}")).await?;
+        // Después de esperar: el rol se pudo perder entre tanto.
+        exigir_admin(&mut tx).await?;
         if let Some((_, texto)) = recibo
             .anterior(&mut tx)
             .await
@@ -91,10 +95,6 @@ pub async fn confirmar(
             tx.commit().await?;
             return serde_json::from_str(&texto).map_err(|_| AppError::Interno);
         }
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('lote:' || $1::text, 0))")
-            .bind(lote_id)
-            .execute(tx.conexion())
-            .await?;
         let guardada = vista_de(
             &mut tx,
             lote_id,
@@ -159,6 +159,8 @@ async fn vista_de(
     let vista = vista(tx, lote_id)
         .await?
         .ok_or(AppError::NoEncontradoDe(Recurso::VistaPrevia))?;
+    // `confirmada` es una segunda barrera: lo importado ya cambia la huella del
+    // resultado, y la base tampoco deja aplicar dos veces el mismo lote.
     if vista.confirmada || vista.version != version || vista.huella_archivo != huella_archivo {
         return Err(AppError::ConflictoDelPortal);
     }

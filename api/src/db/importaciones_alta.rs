@@ -36,7 +36,7 @@ pub struct ResumenDeLote {
 /// Si el rol efectivo en la base es admin (el token pudo quedarse atrás
 /// si el rol cambió a media petición).
 pub async fn rol_actual_es_admin(tx: &mut TransaccionDeUsuario) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar("SELECT tracker_rol_actual() = 'admin'")
+    sqlx::query_scalar("SELECT tracker_rol_actual() IS NOT DISTINCT FROM 'admin'")
         .fetch_one(tx.conexion())
         .await
 }

@@ -17,6 +17,7 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 use tracker_api::casos::importaciones::plantillas::{self as caso_plantillas, EntradaPlantilla};
 use tracker_api::domain::roles::{Rol, Usuario};
+use tracker_api::error::AppError;
 
 fn encabezados_validos() -> Vec<String> {
     vec![
@@ -84,6 +85,14 @@ async fn r7_solo_admin_401_403_mfa_403_otros_roles_y_perdida_de_rol(pool: PgPool
     escenario(&pool).await;
 
     // Pérdida de rol a media petición: el token decía admin, pero el usuario en DB es monitorista.
+    let fase = async |encendida: bool| {
+        sqlx::query("SELECT tracker_cambiar_fase($1, 'pruebas')")
+            .bind(encendida)
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    fase(true).await;
     let admin_falso = Usuario {
         id: MONITORISTA,
         rol: Rol::Admin,
@@ -97,17 +106,13 @@ async fn r7_solo_admin_401_403_mfa_403_otros_roles_y_perdida_de_rol(pool: PgPool
         EntradaPlantilla {
             cliente_id: BAJIO,
             nombre: "Intento RLS".into(),
-            encabezados: vec![
-                "Unidad".into(),
-                "Fecha".into(),
-                "Origen".into(),
-                "Destino".into(),
-            ],
+            encabezados: encabezados_validos(),
             mapeo: mapeo_valido(),
         },
     )
     .await;
-    assert!(err_rls.is_err());
+    assert!(matches!(err_rls, Err(AppError::SinPermiso)));
+    fase(false).await;
 
     let api = Api::nueva(pool).await;
 
@@ -232,6 +237,8 @@ async fn r7_plantillas_activas_ordenadas_crear_actualizar_version_y_evento(pool:
     .await;
     assert_eq!(st_409, StatusCode::CONFLICT);
     assert_eq!(b_409["error"]["code"], "conflicto");
+    let mensaje = b_409["error"]["message"].as_str().unwrap();
+    assert!(!mensaje.contains("viaje"), "{mensaje}");
 
     // 4. Actualizar con If-Match correcto -> 200 + evento plantilla_cambiada
     let (st2, _, p2) = put_plantilla(

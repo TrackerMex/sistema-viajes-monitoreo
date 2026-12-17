@@ -21,7 +21,7 @@ use super::{
     archivo::{Archivo, EnvioArchivo, EnvioArchivoConVersion, MAXIMO_DEL_ENVIO},
     auth::UsuarioAdmin,
     captura::{Objeto, Texto},
-    envio::EnvioDeAlta,
+    envio::{self, EnvioDeAlta},
     escritura::EscrituraNativa,
     parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
@@ -348,26 +348,14 @@ pub async fn guardar_plantilla(
     UsuarioAdmin(usuario): UsuarioAdmin,
     _fase: EscrituraNativa,
     cabeceras: HeaderMap,
-    envio: EnvioDeAlta,
+    enviada: EnvioDeAlta,
 ) -> Result<(StatusCode, Json<PlantillaDeImportacion>), AppError> {
     let if_match = cabeceras
-        .get(header::IF_MATCH)
-        .map(|v| {
-            v.to_str()
-                .ok()
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                .map(|s| {
-                    s.strip_prefix('"')
-                        .and_then(|r| r.strip_suffix('"'))
-                        .unwrap_or(s)
-                        .to_owned()
-                })
-                .ok_or_else(|| AppError::datos("If-Match", "indica la versión vigente"))
-        })
+        .contains_key(header::IF_MATCH)
+        .then(|| envio::version(&cabeceras))
         .transpose()?;
 
-    let peticion: PlantillaNueva = serde_json::from_value(envio.cuerpo).map_err(|_| {
+    let peticion: PlantillaNueva = serde_json::from_value(enviada.cuerpo).map_err(|_| {
         AppError::datos(
             "cuerpo",
             "revisa cliente_id, nombre, encabezados y mapeo de la plantilla",
@@ -377,7 +365,7 @@ pub async fn guardar_plantilla(
     let (status, plantilla) = caso_plantillas::guardar(
         &estado.pool,
         &usuario,
-        envio.clave,
+        enviada.clave,
         if_match,
         EntradaPlantilla {
             cliente_id: peticion.cliente_id,

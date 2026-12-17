@@ -200,21 +200,18 @@ async fn claves_de_texto(
     conexion: &mut sqlx::PgConnection,
     recurso: &str,
     cliente: i64,
-    actual: &str,
-    nuevo: Option<&str>,
+    textos: &[&str],
 ) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT DISTINCT hashtextextended(
              ($1::text || ':' || $2::bigint::text || ':' || btrim(valor)) COLLATE ci_ai, 0
          ) AS clave
-         FROM (VALUES ($3::text), ($4::text)) AS recursos(valor)
-         WHERE valor IS NOT NULL
+         FROM unnest($3::text[]) AS valor
          ORDER BY clave",
     )
     .bind(recurso)
     .bind(cliente)
-    .bind(actual)
-    .bind(nuevo)
+    .bind(textos)
     .fetch_all(conexion)
     .await
 }
@@ -226,35 +223,19 @@ pub(crate) async fn bloquear_texto(
     actual: &str,
     nuevo: Option<&str>,
 ) -> Result<(), AppError> {
-    let claves = claves_de_texto(tx.conexion(), recurso, cliente, actual, nuevo).await?;
-    for clave in claves {
-        sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(clave)
-            .execute(tx.conexion())
-            .await?;
-    }
-    Ok(())
+    let textos: Vec<&str> = [actual].into_iter().chain(nuevo).collect();
+    bloquear_textos(tx, recurso, cliente, &textos).await
 }
 
-/// Como `bloquear_texto`, para muchos textos de una vez. La lista ya va
-/// ordenada: `unnest` la entrega en su orden.
+/// Un libro bloquea muchos folios y Planificar uno o dos, por el mismo camino:
+/// [`claves_de_texto`] decide el orden, no la lista que llega.
 pub(crate) async fn bloquear_textos(
     tx: &mut TransaccionDeUsuario,
     recurso: &str,
     cliente: i64,
-    textos: &[String],
+    textos: &[&str],
 ) -> Result<(), AppError> {
-    let claves: Vec<i64> = sqlx::query_scalar(
-        "SELECT DISTINCT hashtextextended(
-             ($1::text || ':' || $2::bigint::text || ':' || btrim(valor)) COLLATE ci_ai, 0
-         ) AS clave
-         FROM unnest($3::text[]) AS valor ORDER BY clave",
-    )
-    .bind(recurso)
-    .bind(cliente)
-    .bind(textos)
-    .fetch_all(tx.conexion())
-    .await?;
+    let claves = claves_de_texto(tx.conexion(), recurso, cliente, textos).await?;
     sqlx::query("SELECT pg_advisory_xact_lock(clave) FROM unnest($1::bigint[]) AS clave")
         .bind(claves)
         .execute(tx.conexion())
@@ -802,18 +783,18 @@ mod pruebas {
         pool: sqlx::PgPool,
     ) -> Result<(), sqlx::Error> {
         let mut conn = pool.acquire().await?;
-        let claves = claves_de_texto(&mut conn, "folio", 7, " Z-2 ", Some("Á-1")).await?;
+        let claves = claves_de_texto(&mut conn, "folio", 7, &[" Z-2 ", "Á-1"]).await?;
         assert_eq!(claves.len(), 2);
         assert!(claves[0] < claves[1]);
         assert_eq!(
             claves,
-            claves_de_texto(&mut conn, "folio", 7, "a-1", Some("z-2")).await?
+            claves_de_texto(&mut conn, "folio", 7, &["a-1", "z-2"]).await?
         );
-        let unica = claves_de_texto(&mut conn, "folio", 7, " Á-1 ", Some("a\u{301}-1")).await?;
+        let unica = claves_de_texto(&mut conn, "folio", 7, &[" Á-1 ", "a\u{301}-1"]).await?;
         assert_eq!(unica.len(), 1);
         assert_eq!(
             unica,
-            claves_de_texto(&mut conn, "folio", 7, "A-1", None).await?
+            claves_de_texto(&mut conn, "folio", 7, &["A-1"]).await?
         );
         Ok(())
     }
@@ -923,22 +904,22 @@ mod pruebas {
         pool: sqlx::PgPool,
     ) -> Result<(), sqlx::Error> {
         let mut conn = pool.acquire().await?;
-        let base = claves_de_texto(&mut conn, "folio", 1, "José Ñúñez", None).await?;
+        let base = claves_de_texto(&mut conn, "folio", 1, &["José Ñúñez"]).await?;
         assert_eq!(
             base,
-            claves_de_texto(&mut conn, "folio", 1, "  JOSE NUNEZ ", None).await?
+            claves_de_texto(&mut conn, "folio", 1, &["  JOSE NUNEZ "]).await?
         );
         assert_ne!(
             base,
-            claves_de_texto(&mut conn, "folio", 2, "José Ñúñez", None).await?
+            claves_de_texto(&mut conn, "folio", 2, &["José Ñúñez"]).await?
         );
         assert_ne!(
             base,
-            claves_de_texto(&mut conn, "economico", 1, "José Ñúñez", None).await?
+            claves_de_texto(&mut conn, "economico", 1, &["José Ñúñez"]).await?
         );
         assert_ne!(
             base,
-            claves_de_texto(&mut conn, "folio", 1, "José  Ñúñez", None).await?
+            claves_de_texto(&mut conn, "folio", 1, &["José  Ñúñez"]).await?
         );
         Ok(())
     }

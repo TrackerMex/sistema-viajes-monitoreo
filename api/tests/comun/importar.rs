@@ -5,9 +5,10 @@ use std::io::{Cursor, Write};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 use tower::ServiceExt;
 use tracker_api::domain::horarios::segundos_de;
+use tracker_api::domain::importaciones::Destino;
 use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 
@@ -360,4 +361,130 @@ impl Api {
         })
         .await
     }
+}
+
+// ── Un libro de viajes y sus opciones ───────────────────────────────────
+
+/// Una fila de los 20 datos, en el orden de [`Destino::todos`]: la de un viaje
+/// que se puede importar, con estos cambios.
+pub fn fila(cambios: &[(&str, &str)]) -> Vec<C> {
+    let cambios: Vec<(&str, C)> = cambios.iter().map(|(c, v)| (*c, C::from(*v))).collect();
+    fila_con(&cambios)
+}
+
+pub fn fila_con(cambios: &[(&str, C)]) -> Vec<C> {
+    let base = [
+        ("folio", "IMP-1"),
+        ("unidad", "B-201"),
+        ("operador", "Juan Pérez"),
+        ("fecha_inicio", "2026-12-17"),
+        ("origen", "Patio León"),
+        ("destino", "Querétaro"),
+        ("salida_patio", "06:00"),
+        ("cita_carga", "07:00"),
+        ("salida_carga", "08:00"),
+        ("descarga_programada", "12:00"),
+    ];
+    for (clave, _) in cambios {
+        assert!(Destino::desde_clave(clave).is_some(), "{clave}");
+    }
+    Destino::todos()
+        .map(|destino| {
+            let clave = destino.clave();
+            let cambio = cambios.iter().rev().find(|(c, _)| *c == clave);
+            let propio = base.iter().find(|(c, _)| *c == clave);
+            match (cambio, propio) {
+                (Some((_, celda)), _) => celda.clone(),
+                (None, Some((_, texto))) => C::from(*texto),
+                (None, None) => C::Nada,
+            }
+        })
+        .collect()
+}
+
+/// Otro viaje que no choca con los demás: su folio, B-202 y Ana Ruiz.
+pub fn de_ana(folio: &str) -> [(&str, &str); 3] {
+    [
+        ("folio", folio),
+        ("unidad", "B-202"),
+        ("operador", "Ana Ruiz"),
+    ]
+}
+
+pub fn encabezados() -> Vec<C> {
+    Destino::todos().map(|d| C::from(d.nombre())).collect()
+}
+
+/// La hoja «Viajes» con los encabezados y estas filas desde la 2; una vacía no
+/// se escribe, pero conserva su número.
+pub fn libro(filas: &[Vec<C>]) -> Vec<u8> {
+    let encabezados = encabezados();
+    let mut numeradas = vec![(1, &encabezados)];
+    numeradas.extend((2..).zip(filas).filter(|(_, fila)| !fila.is_empty()));
+    Libro::nuevo(&[("Viajes", hoja_numerada(&numeradas, ""))]).bytes()
+}
+
+pub fn opciones(cambios: Value) -> Value {
+    let mapeo: Map<String, Value> = Destino::todos()
+        .map(|d| (d.clave().to_owned(), d.nombre().into()))
+        .collect();
+    super::programar::con(
+        json!({ "cliente_id": 2, "hoja": "Viajes", "mapeo": mapeo }),
+        cambios,
+    )
+}
+
+pub fn clave(numero: u32) -> String {
+    format!("6f0dc550-2379-48db-8b8c-{numero:012}")
+}
+
+pub async fn previsualizar(api: &Api, clave: &str, libro: &[u8], opciones: &Value) -> Respuesta {
+    previsualizar_como(api, 1, clave, libro, opciones).await
+}
+
+pub async fn previsualizar_como(
+    api: &Api,
+    usuario: i64,
+    clave: &str,
+    libro: &[u8],
+    opciones: &Value,
+) -> Respuesta {
+    api.multipart(Peticion {
+        ruta: "/api/v2/importaciones/vistas-previas",
+        token: Some(api.token_de(usuario, true)),
+        clave: Some(clave),
+        version: None,
+        cuerpo: cuerpo_multipart(&partes(libro, opciones.to_string().as_bytes())),
+    })
+    .await
+}
+
+/// Confirma la vista previa que respondió la API.
+pub async fn confirmar(
+    api: &Api,
+    vista: &Value,
+    clave: &str,
+    libro: &[u8],
+    opciones: &Value,
+) -> Respuesta {
+    confirmar_como(api, 1, vista, clave, libro, opciones).await
+}
+
+pub async fn confirmar_como(
+    api: &Api,
+    usuario: i64,
+    vista: &Value,
+    clave: &str,
+    libro: &[u8],
+    opciones: &Value,
+) -> Respuesta {
+    let lote = &vista["lote_id"];
+    api.multipart(Peticion {
+        ruta: &format!("/api/v2/importaciones/vistas-previas/{lote}/confirmaciones"),
+        token: Some(api.token_de(usuario, true)),
+        clave: Some(clave),
+        version: vista["version"].as_str(),
+        cuerpo: cuerpo_multipart(&partes(libro, opciones.to_string().as_bytes())),
+    })
+    .await
 }

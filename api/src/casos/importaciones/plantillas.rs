@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
+use super::{cliente_activo, exigir_admin};
 use crate::db::eventos::{self, EventoDeCatalogo};
 use crate::db::fase::confirmar_escritura;
 use crate::db::importaciones_plantillas::{self as db, Plantilla};
@@ -13,7 +14,7 @@ use crate::db::recibos::{self, Recibo};
 use crate::db::sesion::{transaccion_de_lectura, transaccion_de_usuario};
 use crate::domain::importaciones::columnas::revisar_correspondencias;
 use crate::domain::roles::{Rol, Usuario};
-use crate::error::AppError;
+use crate::error::{AppError, Recurso};
 
 pub const NOMBRE_POR_DEFECTO: &str = "Plantilla principal";
 
@@ -32,14 +33,8 @@ pub async fn listar(
     if usuario.rol != Rol::Admin {
         return Err(AppError::SinPermiso);
     }
-    if cliente_id <= 0 {
-        return Err(AppError::NoEncontrado);
-    }
-
     let mut tx = transaccion_de_lectura(pool, usuario).await?;
-    if !db::cliente_activo(&mut tx, cliente_id).await? {
-        return Err(AppError::NoEncontrado);
-    }
+    cliente_activo(&mut tx, cliente_id).await?;
     let solo_lectura = db::solo_lectura(&mut tx).await?;
     let plantillas = db::listar_activas(&mut tx, cliente_id).await?;
     tx.commit().await?;
@@ -76,23 +71,26 @@ pub async fn guardar(
     )
     .solo_admin();
     recibo.reservar(&mut tx).await?;
+    exigir_admin(&mut tx).await?;
 
-    if let Some((estado, previo)) = recibo.anterior(&mut tx).await? {
+    if let Some((estado, previo)) = recibo
+        .anterior(&mut tx)
+        .await
+        .map_err(AppError::para_portal)?
+    {
         let plantilla: Plantilla = serde_json::from_str(&previo).map_err(|_| AppError::Interno)?;
         let status = StatusCode::from_u16(estado as u16).unwrap_or(StatusCode::OK);
         tx.commit().await?;
         return Ok((status, plantilla));
     }
 
-    if !db::cliente_activo(&mut tx, entrada.cliente_id).await? {
-        return Err(AppError::NoEncontrado);
-    }
+    cliente_activo(&mut tx, entrada.cliente_id).await?;
 
     let existente = db::buscar_por_nombre(&mut tx, entrada.cliente_id, &entrada.nombre).await?;
     let (status, plantilla, accion, antes) = match existente {
         Some(prev) if prev.activo => {
             if if_match.as_deref() != Some(prev.version.as_str()) {
-                return Err(AppError::Conflicto);
+                return Err(AppError::ConflictoDelPortal);
             }
             let actualizada = db::actualizar(
                 &mut tx,
@@ -102,7 +100,7 @@ pub async fn guardar(
                 usuario.id,
             )
             .await?
-            .ok_or(AppError::NoEncontrado)?;
+            .ok_or(AppError::NoEncontradoDe(Recurso::Plantilla))?;
             (
                 StatusCode::OK,
                 actualizada,
@@ -119,7 +117,7 @@ pub async fn guardar(
                 usuario.id,
             )
             .await?
-            .ok_or(AppError::NoEncontrado)?;
+            .ok_or(AppError::NoEncontradoDe(Recurso::Plantilla))?;
             (
                 StatusCode::CREATED,
                 reactivada,
@@ -129,7 +127,7 @@ pub async fn guardar(
         }
         None => {
             if if_match.is_some() {
-                return Err(AppError::Conflicto);
+                return Err(AppError::ConflictoDelPortal);
             }
             let creada = db::crear(
                 &mut tx,
@@ -162,7 +160,8 @@ pub async fn guardar(
     let serializada = serde_json::to_string(&plantilla).map_err(|_| AppError::Interno)?;
     recibo
         .confirmar(&mut tx, status.as_u16() as i16, &serializada)
-        .await?;
+        .await
+        .map_err(AppError::para_portal)?;
     tx.commit().await?;
     Ok((status, plantilla))
 }

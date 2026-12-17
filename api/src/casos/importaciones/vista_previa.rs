@@ -65,8 +65,8 @@ pub async fn validar(
     let analisis = analizar(&importacion, archivo, &libro).await?;
 
     let mut tx = catalogos::abrir(pool, usuario).await?;
-    exigir_admin(&mut tx).await?;
     recibo.reservar(&mut tx).await?;
+    exigir_admin(&mut tx).await?;
     let anterior = recibo
         .anterior(&mut tx)
         .await
