@@ -41,6 +41,8 @@ pub enum CodigoDeError {
     SinPermiso,
     NoEncontrado,
     Limite,
+    LimiteExcedido,
+    GpsNoAutorizado,
     MetodoNoPermitido,
     SoloLectura,
     Conflicto,

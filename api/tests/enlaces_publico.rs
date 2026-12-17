@@ -6,7 +6,7 @@
 
 mod comun;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, SocketAddr};
 
 use axum::body::{Body, to_bytes};
@@ -24,28 +24,48 @@ async fn preparar(pool: &PgPool) -> Api {
     Api::nueva(pool.clone()).await
 }
 
+/// Lo que enseña un enlace.
+#[derive(Clone, Copy, Default)]
+struct Permisos {
+    operador: bool,
+    horarios: bool,
+    mapa: bool,
+}
+
 /// Siembra un enlace activo para el primer viaje del escenario.
 async fn sembrar(pool: &PgPool, mostrar_operador: bool, mostrar_horarios: bool) -> i64 {
     let viaje: i64 = sqlx::query_scalar("SELECT id FROM viajes ORDER BY id LIMIT 1")
         .fetch_one(pool)
         .await
         .unwrap();
+    let permisos = Permisos {
+        operador: mostrar_operador,
+        horarios: mostrar_horarios,
+        mapa: true,
+    };
+    sembrar_en(pool, viaje, permisos).await;
+    viaje
+}
+
+/// El enlace activo de `TOKEN`, para `viaje` y con esos permisos.
+async fn sembrar_en(pool: &PgPool, viaje: i64, permisos: Permisos) {
     sqlx::query(
         "INSERT INTO enlaces (viaje_id, token_hash, token, mostrar_mapa, mostrar_horarios, \
          mostrar_operador, vence_el, creado_por) \
-         VALUES ($1, encode(sha256($2::bytea), 'hex'), $2, true, $3, $4, now() + interval '1 day', 1) \
-         ON CONFLICT (token_hash) DO UPDATE SET mostrar_operador = EXCLUDED.mostrar_operador, \
+         VALUES ($1, encode(sha256($2::bytea), 'hex'), $2, $3, $4, $5, now() + interval '1 day', 1) \
+         ON CONFLICT (token_hash) DO UPDATE SET viaje_id = EXCLUDED.viaje_id, \
+         mostrar_mapa = EXCLUDED.mostrar_mapa, mostrar_operador = EXCLUDED.mostrar_operador, \
          mostrar_horarios = EXCLUDED.mostrar_horarios, revocado_en = NULL, \
          vence_el = now() + interval '1 day'",
     )
     .bind(viaje)
     .bind(TOKEN)
-    .bind(mostrar_horarios)
-    .bind(mostrar_operador)
+    .bind(permisos.mapa)
+    .bind(permisos.horarios)
+    .bind(permisos.operador)
     .execute(pool)
     .await
     .unwrap();
-    viaje
 }
 
 struct RespuestaPublica {
@@ -92,26 +112,36 @@ async fn pedir_desde(
     }
 }
 
-fn claves(valor: &Value, salida: &mut BTreeSet<String>) {
+/// Las claves de cada nivel: `""` es la raíz, `tramos[].horarios` los horarios
+/// de los tramos. Por nivel, una clave que se cuele donde no toca se ve aunque
+/// exista en otro.
+type Niveles = BTreeMap<String, BTreeSet<String>>;
+
+fn claves(valor: &Value, nivel: &str, salida: &mut Niveles) {
     match valor {
         Value::Object(mapa) => {
+            let vistas = salida.entry(nivel.to_owned()).or_default();
+            vistas.extend(mapa.keys().cloned());
             for (clave, hijo) in mapa {
-                salida.insert(clave.clone());
-                claves(hijo, salida);
+                let hijo_en = match nivel {
+                    "" => clave.clone(),
+                    _ => format!("{nivel}.{clave}"),
+                };
+                claves(hijo, &hijo_en, salida);
             }
         }
         Value::Array(elementos) => {
             for elemento in elementos {
-                claves(elemento, salida);
+                claves(elemento, &format!("{nivel}[]"), salida);
             }
         }
         _ => {}
     }
 }
 
-/// Las claves de la vista sin permisos (R7). La lista es cerrada: nada de ids,
-/// placas, teléfonos, monitorista, incidencias, horarios, mapa ni token.
-const CLAVES_SIN_PERMISOS: [&str; 13] = [
+/// Lista cerrada de la vista (R7 y R12 del mapa): nada de ids, placas,
+/// teléfonos, cliente, monitorista, incidencias ni token.
+const RAIZ: &[&str] = &[
     "folio",
     "economico",
     "estado",
@@ -120,16 +150,18 @@ const CLAVES_SIN_PERMISOS: [&str; 13] = [
     "mostrar_mapa",
     "tramo_en_curso",
     "tramos",
+    "mapa",
+];
+const TRAMO: &[&str] = &["tramo_numero", "ruta", "origen", "lugar_carga", "destino"];
+const TRAMO_CON_HORARIOS: &[&str] = &[
     "tramo_numero",
     "ruta",
     "origen",
     "lugar_carga",
     "destino",
-];
-
-/// Lo que añade `mostrar_horarios`.
-const CLAVES_DE_HORARIOS: [&str; 13] = [
     "horarios",
+];
+const HORARIOS: &[&str] = &[
     "salida_patio",
     "cita_carga",
     "salida_carga",
@@ -143,19 +175,24 @@ const CLAVES_DE_HORARIOS: [&str; 13] = [
     "regreso_origen_real",
     "diferencia_descarga_minutos",
 ];
-
-/// La vista del enlace y todas sus claves, a cualquier nivel.
-async fn vista(api: &Api) -> (Value, BTreeSet<String>) {
+/// La vista del enlace y sus claves por nivel.
+async fn vista(api: &Api) -> (Value, Niveles) {
     let respuesta = pedir(api, TOKEN).await;
     assert_eq!(respuesta.estado, 200, "{}", respuesta.texto);
     let cuerpo: Value = serde_json::from_str(&respuesta.texto).unwrap();
-    let mut todas = BTreeSet::new();
-    claves(&cuerpo, &mut todas);
-    (cuerpo, todas)
+    let mut niveles = Niveles::new();
+    claves(&cuerpo, "", &mut niveles);
+    (cuerpo, niveles)
 }
 
-fn conjunto(listas: &[&[&str]]) -> BTreeSet<String> {
-    listas.concat().into_iter().map(str::to_owned).collect()
+fn niveles(listas: &[(&str, &[&str])]) -> Niveles {
+    listas
+        .iter()
+        .map(|(nivel, claves)| {
+            let claves = claves.iter().map(|clave| (*clave).to_owned()).collect();
+            ((*nivel).to_owned(), claves)
+        })
+        .collect()
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -163,18 +200,22 @@ async fn r7_vista_filtrada_por_permisos_y_lista_cerrada(pool: PgPool) {
     let api = preparar(&pool).await;
     // Sin operador y sin horarios: ni el nombre ni ningún horario sale.
     sembrar(&pool, false, false).await;
-    let (cuerpo, todas) = vista(&api).await;
+    let (cuerpo, vistas) = vista(&api).await;
     assert_eq!(cuerpo["operador"], Value::Null);
     assert!(cuerpo["tramos"][0]["origen"].is_string());
-    assert_eq!(todas, conjunto(&[&CLAVES_SIN_PERMISOS]));
+    assert_eq!(vistas, niveles(&[("", RAIZ), ("tramos[]", TRAMO)]));
 
     // Con ambos permisos: operador y horarios presentes, y nada de más.
     sembrar(&pool, true, true).await;
-    let (cuerpo, todas) = vista(&api).await;
+    let (cuerpo, vistas) = vista(&api).await;
     assert!(cuerpo["operador"].is_string(), "{cuerpo}");
     assert_eq!(
-        todas,
-        conjunto(&[&CLAVES_SIN_PERMISOS, &CLAVES_DE_HORARIOS])
+        vistas,
+        niveles(&[
+            ("", RAIZ),
+            ("tramos[]", TRAMO_CON_HORARIOS),
+            ("tramos[].horarios", HORARIOS),
+        ])
     );
 }
 
@@ -201,8 +242,33 @@ async fn r7_el_regreso_real_sale_solo_con_horarios(pool: PgPool) {
     assert_eq!(horarios["regreso_origen_real"], "2026-12-11T20:25:00-06:00");
 
     sembrar(&pool, false, false).await;
-    let (_, todas) = vista(&api).await;
-    assert_eq!(todas, conjunto(&[&CLAVES_SIN_PERMISOS]));
+    let (_, vistas) = vista(&api).await;
+    assert_eq!(vistas, niveles(&[("", RAIZ), ("tramos[]", TRAMO)]));
+}
+
+/// Detalle C de la revisión de la 19: el permiso del mapa se respeta en la
+/// función SQL y en la API, cada uno por su lado.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_el_permiso_del_mapa_sale_como_se_guardo(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let viaje = sembrar(&pool, false, false).await;
+    for mapa in [false, true] {
+        let permisos = Permisos {
+            mapa,
+            ..Permisos::default()
+        };
+        sembrar_en(&pool, viaje, permisos).await;
+        let en_sql: bool = sqlx::query_scalar(
+            "SELECT mostrar_mapa FROM tracker_enlace_publico(encode(sha256($1::bytea), 'hex'))",
+        )
+        .bind(TOKEN)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(en_sql, mapa, "la función SQL");
+        let (cuerpo, _) = vista(&api).await;
+        assert_eq!(cuerpo["mostrar_mapa"], mapa, "la API");
+    }
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

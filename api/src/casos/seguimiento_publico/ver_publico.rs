@@ -6,6 +6,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::db::seguimiento_publico::{self, FilaPublica};
+use crate::domain::mapa::{LugaresDelTramo, Recorrido};
 use crate::error::AppError;
 
 /// Horarios de un tramo: solo salen con `mostrar_horarios` (R7).
@@ -40,6 +41,14 @@ pub struct TramoPublico {
     pub horarios: Option<HorariosPublicos>,
 }
 
+/// El mapa del viaje en curso (mapa-en-vivo, R12).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapaPublico {
+    pub lugares: LugaresDelTramo,
+    pub recorrido: Recorrido,
+    pub eta: Option<String>,
+}
+
 /// La vista pública completa (R7): nada más que estos campos.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VistaPublica {
@@ -55,6 +64,8 @@ pub struct VistaPublica {
     /// último. `None` si no hay tramos visibles.
     pub tramo_en_curso: Option<i64>,
     pub tramos: Vec<TramoPublico>,
+    /// `None` sin `mostrar_mapa` o si el viaje no está en curso.
+    pub mapa: Option<MapaPublico>,
 }
 
 fn texto(tramo: &Value, campo: &str) -> Option<String> {
@@ -178,6 +189,7 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
         mostrar_mapa: fila.mostrar_mapa,
         tramo_en_curso,
         tramos,
+        mapa: None,
     })
 }
 
@@ -227,6 +239,15 @@ mod pruebas {
         assert_eq!(vista.operador, None);
         assert_eq!(vista.tramos[0].horarios, None);
         assert_eq!(vista.tramos[0].origen.as_deref(), Some("Patio León"));
+    }
+
+    #[test]
+    fn r12_el_permiso_del_mapa_no_cambia_al_armar_la_vista() {
+        for mapa in [false, true] {
+            let mut fila = fila(true, true);
+            fila.mostrar_mapa = mapa;
+            assert_eq!(armar(fila).unwrap().mostrar_mapa, mapa);
+        }
     }
 
     #[test]

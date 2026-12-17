@@ -24,6 +24,7 @@ pub mod seguimiento;
 pub mod seguimiento_publico;
 pub mod sesion;
 pub mod solicitudes;
+pub mod ubicaciones;
 pub mod unidades;
 pub mod usuarios;
 pub mod version;

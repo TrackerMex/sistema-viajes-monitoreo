@@ -610,7 +610,7 @@ pub async fn listar(
 
 /// El id de la ruta: solo dígitos, de 1 a `i64::MAX`. Si no, el viaje no
 /// existe (R13).
-fn id_de_la_ruta(texto: &str) -> Option<i64> {
+pub(super) fn id_de_la_ruta(texto: &str) -> Option<i64> {
     if texto.is_empty() || !texto.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }

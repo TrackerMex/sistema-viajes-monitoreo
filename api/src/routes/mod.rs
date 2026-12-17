@@ -10,8 +10,10 @@ pub mod enlaces;
 mod envio;
 pub mod escritura;
 pub mod fase;
+pub mod gps;
 pub mod incidencias;
 pub mod kpis;
+pub mod mapa;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod openapi;
@@ -23,6 +25,7 @@ pub mod salud;
 pub mod seguimiento;
 pub mod seguimiento_publico;
 pub mod solicitudes;
+pub mod ubicaciones;
 pub mod unidades;
 pub mod viajes;
 pub mod web;
@@ -56,6 +59,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/incidencias", get(incidencias::listar))
         .route("/api/v2/viajes", get(viajes::listar))
         .route("/api/v2/viajes/{id}", get(viajes::obtener))
+        .route("/api/v2/viajes/{id}/mapa", get(mapa::del_viaje))
+        .route("/api/v2/seguimiento-vivo", get(mapa::en_vivo))
         .route("/api/v2/unidades", get(unidades::listar))
         .route("/api/v2/kpis/hoy", get(kpis::de_hoy))
         .route("/api/v2/fase", get(fase::fase))
@@ -76,6 +81,8 @@ pub fn router(state: AppState) -> Router {
         .merge(incidencias::rutas())
         .merge(administracion::rutas())
         .merge(enlaces::rutas())
+        .merge(ubicaciones::rutas())
         .merge(seguimiento_publico::rutas())
+        .merge(gps::rutas())
         .with_state(state)
 }

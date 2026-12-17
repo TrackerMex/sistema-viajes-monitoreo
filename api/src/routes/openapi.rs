@@ -6,7 +6,9 @@
 use axum::extract::{RawQuery, State};
 use axum::http::header;
 use axum::response::IntoResponse;
-use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityRequirement, SecurityScheme};
+use utoipa::openapi::security::{
+    ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityRequirement, SecurityScheme,
+};
 use utoipa::{Modify, OpenApi};
 
 use crate::clerk::verificador::SesionClerk;
@@ -21,12 +23,14 @@ use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{AppState, solicitudes};
 use crate::routes::{
-    auth, despachos, enlaces, fase, kpis, monitoreo, origen_destino, salud, seguimiento,
-    seguimiento_publico, unidades, viajes,
+    auth, despachos, enlaces, fase, gps, kpis, mapa, monitoreo, origen_destino, salud, seguimiento,
+    seguimiento_publico, ubicaciones, unidades, viajes,
 };
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.
 const SEGURIDAD: &str = "clerk";
+/// El secreto del proveedor de GPS, en su cabecera (mapa-en-vivo, R2).
+const SEGURIDAD_GPS: &str = "gps";
 
 #[derive(OpenApi)]
 #[openapi(
@@ -85,7 +89,12 @@ const SEGURIDAD: &str = "clerk";
         enlaces::ver,
         enlaces::actualizar,
         enlaces::revocar,
+        ubicaciones::listar,
+        ubicaciones::actualizar,
+        mapa::en_vivo,
+        mapa::del_viaje,
         seguimiento_publico::ver,
+        gps::recibir,
         documento,
     ),
     components(schemas(
@@ -116,6 +125,13 @@ impl Modify for SesionDeClerk {
                     .description(Some("Token de sesión de Clerk"))
                     .build(),
             ),
+        );
+        componentes.add_security_scheme(
+            SEGURIDAD_GPS,
+            SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::with_description(
+                gps::CABECERA_DEL_SECRETO,
+                "Secreto compartido con el proveedor de GPS",
+            ))),
         );
         // La seguridad global cubre también las futuras operaciones de escritura.
         openapi.security = Some(vec![SecurityRequirement::new(

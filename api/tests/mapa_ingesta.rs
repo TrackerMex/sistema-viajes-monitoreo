@@ -1,7 +1,7 @@
 //! Datos del mapa en vivo (specs/mapa-en-vivo, R1–R3): tablas, índices y RLS
 //! de `0021_mapa_en_vivo.sql`, el receptor de posiciones y la purga.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod comun;
 
@@ -87,6 +87,11 @@ async fn r1_columnas_geograficas_indices_y_clave_de_deduplicacion(pool: PgPool) 
         ("ubicaciones", "gist punto", false),
         ("ubicaciones", "gist geocerca", false),
         ("posiciones_gps", "btree unidad_id, ts DESC", true),
+        (
+            "posiciones_gps",
+            "btree unidad_id, cliente_id, ts DESC",
+            false,
+        ),
         ("posiciones_gps", "btree ts", false),
         ("posiciones_gps", "gist punto", false),
     ] {

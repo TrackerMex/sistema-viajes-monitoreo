@@ -16,6 +16,8 @@ tags: [harness, spec]
   - `ubicaciones`: `id`, `texto_normalizado` (único), `etiqueta`, `punto geography(Point, 4326) NOT NULL`, `geocerca geography(Polygon, 4326) NULL`, `fuente`, `verificado`, `created_at`, `updated_at`; índices GIST en `punto` y `geocerca`.
   - `posiciones_gps`: `id`, `unidad_id`, `cliente_id`, `ts`, `punto geography(Point, 4326) NOT NULL`, `velocidad`, `rumbo`, `created_at`; `UNIQUE (unidad_id, ts)`, índice `(unidad_id, ts DESC)`, índice GIST en `punto` e índice `(ts)` para purga por retención.
   - RLS: `posiciones_gps` con `SELECT` filtrado por `tracker_es_monitoreo()` o `cliente_id` en `usuario_clientes`; `ubicaciones` solo accesible para monitoreo (`tracker_es_monitoreo()`).
+  - La posición guarda el `cliente_id` que la unidad tenía al recibirla: si la unidad se reasigna a otro cliente, cada cliente conserva solo el historial de cuando fue suya y las posiciones nuevas nacen con el cliente nuevo (enmienda técnica del leader, 2026-12-17).
+  - Un viaje cuyos tramos están todos cancelados no tiene tramo en curso y, por tanto, no tiene mapa en el enlace público aunque el viaje siga en curso y el enlace permita el mapa (enmienda técnica del leader, 2026-12-17).
 - **Adaptador `ProveedorGps` y pruebas sin proveedor real (R2):**
   - En `api/src/domain/gps.rs`: trait `ProveedorGps` y tipo validado `ReporteGps` (`lat`, `lng`, `velocidad`, `rumbo`, `ts`, `economico_o_equipo`).
   - En `api/src/gps/`: `ProveedorGpsFalso` para pruebas unitarias y de integración, más el receptor HTTP/tarea preparada para conectar las credenciales del proveedor cuando se confirmen.

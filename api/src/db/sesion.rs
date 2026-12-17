@@ -67,6 +67,16 @@ pub async fn transaccion_de_usuario(
     Ok(TransaccionDeUsuario { tx })
 }
 
+/// El rol que tiene ahora el usuario de la transacción. Puede haber cambiado
+/// desde que se comprobó la sesión: la RLS ya lo aplica, pero una lista vacía
+/// o una fila que falta no dicen que el motivo es el rol. `None` sin acceso.
+pub async fn rol_vigente(tx: &mut TransaccionDeUsuario) -> Result<Option<Rol>, sqlx::Error> {
+    let rol: Option<String> = sqlx::query_scalar("SELECT tracker_rol_actual()::text")
+        .fetch_one(tx.conexion())
+        .await?;
+    Ok(rol.and_then(|rol| rol.parse().ok()))
+}
+
 /// Zona horaria de las rutas de lectura: los instantes salen con su desfase
 /// (specs/migracion-lectura-viajes, R4).
 pub const ZONA_HORARIA: &str = "America/Mexico_City";

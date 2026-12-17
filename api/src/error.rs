@@ -76,6 +76,13 @@ pub enum AppError {
     Limite {
         reintentar_en_segundos: u32,
     },
+    /// Receptor de GPS (mapa-en-vivo, R2): sin el secreto del proveedor, o
+    /// con el receptor apagado. El mismo error, sin decir cuál de los dos.
+    GpsNoAutorizado,
+    /// Receptor de GPS: demasiados reportes o demasiados intentos sin secreto.
+    LimiteDeGps {
+        reintentar_en_segundos: u32,
+    },
     /// Un parámetro de la URL no cumple su regla (migracion-lectura-viajes,
     /// R2). El mensaje nombra el parámetro y la regla, nunca el valor.
     Invalido {
@@ -102,14 +109,14 @@ impl AppError {
             | Self::AutenticacionNoDisponible
             | Self::SoloLectura
             | Self::SoloLecturaNotificaciones => StatusCode::SERVICE_UNAVAILABLE,
-            Self::SinSesion => StatusCode::UNAUTHORIZED,
+            Self::SinSesion | Self::GpsNoAutorizado => StatusCode::UNAUTHORIZED,
             Self::SinAcceso | Self::DobleFactorRequerido | Self::SinPermiso => {
                 StatusCode::FORBIDDEN
             }
             Self::NoEncontrado | Self::FichaNoEncontrada | Self::EnlaceNoDisponible => {
                 StatusCode::NOT_FOUND
             }
-            Self::Limite { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::Limite { .. } | Self::LimiteDeGps { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Conflicto
             | Self::ClienteYaExiste
             | Self::CorreoYaRegistrado
@@ -143,6 +150,8 @@ impl AppError {
                 "no_encontrado"
             }
             Self::Limite { .. } => "limite",
+            Self::LimiteDeGps { .. } => "limite_excedido",
+            Self::GpsNoAutorizado => "gps_no_autorizado",
             Self::Conflicto
             | Self::CuentaInactiva
             | Self::EnvioConOtrosDatos
@@ -186,7 +195,10 @@ impl AppError {
             Self::NoEncontrado => "No encontramos ese viaje.",
             Self::EnlaceInactivo => "Ese enlace ya no está activo. Crea uno nuevo.",
             Self::EnlaceNoDisponible => "Este enlace venció o no está disponible.",
-            Self::Limite { .. } => "Espera un minuto y vuelve a intentarlo.",
+            Self::Limite { .. } | Self::LimiteDeGps { .. } => {
+                "Espera un minuto y vuelve a intentarlo."
+            }
+            Self::GpsNoAutorizado => "El secreto del receptor de GPS falta o no es correcto.",
             Self::Conflicto => "El viaje cambió. Revisa los datos antes de guardar.",
             Self::FichaNoEncontrada => "No encontramos esa ficha.",
             Self::VersionRequerida => "Falta la versión de la ficha. Vuelve a cargarla.",
@@ -241,6 +253,9 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let reintentar = match self {
             Self::Limite {
+                reintentar_en_segundos,
+            }
+            | Self::LimiteDeGps {
                 reintentar_en_segundos,
             } => Some(reintentar_en_segundos),
             _ => None,

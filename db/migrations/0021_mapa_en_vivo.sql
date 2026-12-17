@@ -185,14 +185,29 @@ DECLARE
     unidades_halladas bigint[];
     clientes_hallados bigint[];
     filas bigint;
+    v_identificador text := btrim(p_identificador);
 BEGIN
+    -- Sin identificador no hay unidad que buscar: uno vacío casaría con unos equipos vacíos.
+    IF v_identificador IS NULL OR v_identificador = '' THEN
+        RETURN 'sin_unidad';
+    END IF;
+    -- geography no rechaza una latitud de 91: la convierte en 89. NaN es mayor
+    -- que cualquier número, así que abs() > 90 también lo detiene.
+    IF p_lat IS NULL OR p_lng IS NULL OR abs(p_lat) > 90 OR abs(p_lng) > 180 THEN
+        RAISE EXCEPTION 'coordenadas fuera de rango' USING ERRCODE = '22023';
+    END IF;
+    -- Una posición del futuro taparía a todas las siguientes como la última.
+    IF p_ts IS NULL OR p_ts > now() + interval '5 minutes'
+       OR p_ts < now() - interval '30 days' THEN
+        RAISE EXCEPTION 'instante fuera de ventana' USING ERRCODE = '22023';
+    END IF;
     SELECT array_agg(u.id), array_agg(u.cliente_id)
       INTO unidades_halladas, clientes_hallados
       FROM unidades u JOIN clientes c ON c.id = u.cliente_id AND c.activo
      WHERE u.activo
-       AND (u.economico = p_identificador COLLATE ci_ai
+       AND (u.economico = v_identificador COLLATE ci_ai
             OR EXISTS (SELECT FROM regexp_split_to_table(u.equipos, '\s*[,;/|\n]\s*') e
-                        WHERE lower(btrim(e)) = lower(p_identificador)));
+                        WHERE btrim(e) <> '' AND lower(btrim(e)) = lower(v_identificador)));
     IF unidades_halladas IS NULL THEN
         RETURN 'sin_unidad';
     ELSIF cardinality(unidades_halladas) > 1 THEN
@@ -265,6 +280,7 @@ AS $$
           SELECT g.punto, g.ts, g.velocidad, g.rumbo
             FROM posiciones_gps g
            WHERE g.unidad_id = u.id AND g.cliente_id = u.cliente_id AND g.ts >= w.inicio
+             AND g.ts <= now() + interval '5 minutes'
            ORDER BY g.ts DESC LIMIT 1
       ) p ON true
      WHERE e.token_hash = p_huella AND e.mostrar_mapa
