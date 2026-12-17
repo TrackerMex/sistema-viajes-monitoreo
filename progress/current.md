@@ -192,3 +192,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - Unión 20: dos corridas previas de oc2 pasaron todas las pruebas (cargo 1173, Vitest 1283) y cayeron solo en el paso de formato sobre los mod.rs/README resueltos; ya corregidos y relanzada la corrida completa (único init vivo). Ojo al fusionar: verificar que los fixes de formato queden commiteados en integracion-20 antes del merge.
 - 18: oc4 sigue con la web (notificaciones/SSE) sin commits nuevos desde 8e23584.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #3)
+- Unión 20: tercera corrida de init corriendo (~12 min). Los fixes de formato están sin commitear en integracion-20; se le dejó a oc2 la instrucción de commitearlos con el informe al terminar (requisito antes de fusionar).
+- 18: oc4 commiteó la web SSE (7dabc05) y sigue con pruebas web; el review-motor-api.md de oc3 sigue sin commitear en motor-18 (entrará con el cierre).
