@@ -58,13 +58,13 @@ hoy en el árbol (incluye «escrita pero sin implementar»).
 | R7 | SSE de motor-reglas acelera cuando esté disponible | — | Sin prueba (no implementado en esta feature) |
 | R8 | MapLibre + tiles OpenFreeMap positron sin API key | `MapaTracker.test.tsx::R8: usa estilo OpenFreeMap positron…`; `e2e/seguimiento.spec.ts::dibuja MapLibre…` (petición al estilo) | Cubierta |
 | R8 | Estilo en grises sin colores de estado | `MapaTracker.test.tsx::R8: desatura capas vectoriales…`; `grisesDelEstiloMapa.test.ts` | Cubierta |
-| R8 | Marcadores y capas fuera del estado de React (`useRef` imperativo) | `MapaTracker.test.tsx::R7 (4d/6): con 200 unidades… no reescribe marcadores` (indirecta) | Débil: ninguna prueba afirma la ausencia de marcadores en estado |
+| R8 | Marcadores y capas fuera del estado de React (`useRef` imperativo) | `MapaTrackerLineas.test.tsx::R8: 50 actualizaciones…` (sin recrear marcadores, sin quitarlos, mismos nodos DOM) | Cubierta (encargo 11) |
 | R9 | Marcador 44×44, tono de estado, aro blanco 2 px, ícono por estado, nombre accesible | `MapaTracker.test.tsx::R8/R9: dibuja marcadores 44×44 con aria-label…`; `e2e/seguimiento.spec.ts` (caja del marcador) | Cubierta (aro e ícono: `R9: el círculo del marcador…` y desaturación; el aro de 2 px solo se ve en la captura) |
-| R9 | Recorrido en `texto`, retraso en `retraso`, programado punteado en `acento` | `MapaTracker.test.tsx::R5 (4b/3)` afirma paradas y leyenda pedida, no los colores de las líneas | Débil: falta afirmar el color/punteado de cada capa |
+| R9 | Recorrido en `texto`, retraso en `retraso`, programado punteado en `acento` | `MapaTrackerLineas.test.tsx::R9: recorrido en texto continuo…` y `R9: con retraso…` (leen `addLayer`) | Cubierta en color/trazo; **roja en orden**: `tramo-programado-capa` se agrega sobre `traza-real-capa` y tapa el recorrido (defecto en informe-11) |
 | R9 | Botones Acercar/Alejar/Centrar 44×44 en `fondo` con `flotante` | `R8/R9: dibuja marcadores… controles 44×44…` | Cubierta en tamaño/nombres; la sombra no se afirma |
 | R9 | Leyenda siempre visible con ícono y texto por estado | La misma + e2e (leyenda dentro del lienzo) | Cubierta |
 | R9 | Sin coordenadas: `Vacio` + texto de ruta personalizada | `MapaTracker.test.tsx::R9: sin coordenadas muestra…` | Cubierta |
-| R10 | Ficha flotante (`shadow-flotante`) en Mapa y fija en Mixta | `FichaUnidad.test.tsx` recibe `variante="flotante"` pero no afirma la clase `shadow-flotante` | Débil: falta afirmar la clase/sombra y el modo fija |
+| R10 | Ficha flotante (`shadow-flotante`) en Mapa y fija en Mixta | `FichaUnidadSombra.test.tsx::R10: flotante lleva shadow-flotante y la fija no` y por omisión | Cubierta (encargo 11) |
 | R10 | Contenido: folio, último GPS y antigüedad, económico, chip, imagen `alt=""`, avatar+operador, chips, % en texto | `FichaUnidad.test.tsx::muestra datos, chips, porcentaje en texto, enlaces…` (folio, TN-101, operador, 72 km/h, 64 %, ETA 17:10, `alt=""`) | Cubierta |
 | R10 | «Ver viaje» negro y «Compartir seguimiento» de la 19 | La misma (`href` con 420; botón Compartir presente) | Cubierta |
 | R10 | Esc/cerrar 44×44 cierra y devuelve foco; al abrir, foco al título; si hay diálogo, Esc no cierra | `FichaUnidad.test.tsx` (tres pruebas: cierre con foco, `R10: Esc no cierra…`, `R10 (4d/2): al abrir…`), `-seguimiento.test.tsx::R10/R13 (4d/2)` | Cubierta |
@@ -72,14 +72,14 @@ hoy en el árbol (incluye «escrita pero sin implementar»).
 | R11 | Segmentado Mapa·Mixta·Lista + «Compartir seguimiento» | e2e (modo Lista por Segmentado) | Cubierta en modo Lista; Mixta solo aparece en la prueba de foco |
 | R11 | Lista lateral con Filtros, mapa y lista equivalente accesible | e2e (`complementary` «Lista de unidades», filtro Alertas) | Cubierta |
 | R11 | Modo Lista: tabla propia de unidades (`shadcn/table`) | e2e (`table` «Unidades en seguimiento») | Cubierta |
-| R11 | En móvil el destino va bajo «Más» si no cabe | `MarcoApp.test.tsx::R40: «Más» en la barra inferior` (genérica, con siete destinos, no con este) | Débil: no afirma que este destino caiga en «Más» |
+| R11 | En móvil el destino va bajo «Más» si no cabe | `MarcoSeguimiento.test.tsx::R11: monitoreo lo tiene visible…` y `R11: administración también…` (listas reales de `destinosDeMonitoreo`; cabe entre los primeros cuatro y no va a «Más») | Cubierta (encargo 11) |
 | R12 | Inicio: mini «Red en vivo», leyenda, ETA/velocidad/km/detenido | `inicio.test.tsx::R12: Inicio muestra «Red en vivo»…` + `(4b/3)` Sin GPS; e2e integración Inicio | Cubierta (web, API simulada) |
 | R12 | Despacho con mapa y Viajes con columna ETA | `e2e/seguimiento-integracion.spec.ts` (Despacho, Viajes) | Cubierta (web) |
 | R12 | Detalle y Mis viajes: ETA y mapa del trayecto | e2e integración (Detalle, Mis viajes «solo sus viajes»); `SeccionMapaDelViaje.test.tsx` | Cubierta (web) |
 | R12 | Público: mapa+ETA con `mostrar_mapa`, sin operador si `mostrar_operador=false`, mínimos del enlace | `mapa_funciones.rs::r12_enlace_mapa_matriz…` (SQL: permiso, vencido, revocado, no en curso, fuera de ventana); e2e integración Público (con y sin permiso) | Cubierta en SQL y web; la ruta pública completa sigue en curso (R5) |
-| R13 | Esqueleto cargando / vacío / error con «Reintentar» | `MapaTracker.test.tsx::R8/R13: si falla el mapa/red muestra la lista equivalente…`; `-seguimiento.test.tsx::R7 (4d/7)` conserva unidades con aviso ante respuesta fallida | Débil: ningún test afirma el `Aviso` con su botón «Reintentar» |
+| R13 | Esqueleto cargando / vacío / error con «Reintentar» | `-seguimiento-error.test.tsx::R13: con datos viejos…` (aviso con fecha, un solo reintento, ficha conservada) y `R13: sin datos…`; `MapaTracker.test.tsx::R8/R13` (lista equivalente sin mapa) | Cubierta (encargo 11) |
 | R13 | Textos largos parten sin truncar; 390 px apila y desplaza la tabla en su contenedor | `e2e/seguimiento-integracion.spec.ts::390 px: económico de 20 caracteres…` | Cubierta |
-| R13 | Objetivos 44×44, contraste AA, axe a 1440 y 390, capturas comparadas con la referencia | `e2e/seguimiento.spec.ts::accesibilidad axe AA, objetivos táctiles 44×44…` (guarda capturas, no las compara píxel a píxel) | Débil en la comparación con la referencia visual |
+| R13 | Objetivos 44×44, contraste AA, axe a 1440 y 390, capturas comparadas con la referencia | `e2e/seguimiento.spec.ts::accesibilidad axe AA, objetivos táctiles 44×44…`; comparación manual en `comparacion-visual.md` (sin comparar píxeles en la suite, por encargo) | Débil en la suite; cubierta a mano en comparacion-visual.md |
 
 ## Mutaciones ejecutadas (10, en la copia, una numeración)
 
