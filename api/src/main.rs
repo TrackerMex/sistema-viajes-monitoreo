@@ -291,10 +291,25 @@ async fn servidor() -> ExitCode {
             }
         }
     });
+    // Motor de reglas (motor-reglas, R4): pasada cada minuto como el
+    // detector de planificaciones; el canal SSE vive en el estado.
+    let motor = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            let mut intervalo = tokio::time::interval(Duration::from_secs(60));
+            intervalo.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                intervalo.tick().await;
+                tracker_api::casos::reglas::pasada_periodica(&pool, SystemTime::now()).await;
+            }
+        }
+    });
+    let (canal_eventos, _receptor_inicial) = tokio::sync::broadcast::channel(256);
     let app = router(AppState {
         pool,
         verificador,
         reloj: Arc::new(RelojDelSistema),
+        eventos: canal_eventos,
     });
     let app = tracker_api::routes::web::montar(app, web);
     let app = alertas::proteger(app, guardia.emisor.clone());
@@ -306,6 +321,7 @@ async fn servidor() -> ExitCode {
     .with_graceful_shutdown(senal_de_apagado())
     .await;
     detector.abort();
+    motor.abort();
 
     vigia.abort();
     guardia.cerrar().await;

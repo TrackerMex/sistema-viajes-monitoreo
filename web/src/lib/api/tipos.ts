@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v2/acciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_acciones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/acciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["editar_accion"];
+        trace?: never;
+    };
+    "/api/v2/acciones/{id}/aprobar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["aprobar_accion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/acciones/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["descartar_accion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/cliente-usuario": {
         parameters: {
             query?: never;
@@ -118,6 +182,38 @@ export interface paths {
         get?: never;
         /** Reemplaza el conjunto de clientes asignados de una cuenta. */
         put: operations["admin_asignar_clientes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/alertas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_alertas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/alertas/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resumen_alertas"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -247,6 +343,22 @@ export interface paths {
          *     intervalo. Es orientativa: cada escritura vuelve a comprobar (R28).
          */
         get: operations["consultar_empalmes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eventos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -776,6 +888,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/reglas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_reglas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/reglas/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["actualizar_regla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/rutas-frecuentes": {
         parameters: {
             query?: never;
@@ -1278,6 +1422,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Accion: {
+            /** Format: int64 */
+            alerta_id: number;
+            /** Format: date-time */
+            creada_en: string;
+            /** Format: date-time */
+            decidido_en: string | null;
+            /** Format: int64 */
+            decidido_por: number | null;
+            estado: string;
+            folio: string | null;
+            /** Format: int64 */
+            id: number;
+            motivo_descarte: string | null;
+            parametros: unknown;
+            regla: string;
+            tipo: string;
+            /** Format: int64 */
+            tramo_numero: number | null;
+            /** Format: int64 */
+            version: number;
+        };
+        Alerta: {
+            alcance: string;
+            /** Format: date-time */
+            creada_en: string;
+            datos: unknown;
+            estado: string;
+            folio: string | null;
+            /** Format: int64 */
+            id: number;
+            regla: string;
+            /** Format: date-time */
+            resuelta_en: string | null;
+            resuelta_por: string | null;
+            /** Format: int64 */
+            tramo_id: number | null;
+            /** Format: int64 */
+            viaje_id: number | null;
+        };
         /** @description Los dos ids del alta combinada (R10). */
         AltaClienteUsuario: {
             /** Format: int64 */
@@ -1613,6 +1797,9 @@ export interface components {
             comentario?: string | null;
             estado: string;
         };
+        DescartarAccion: {
+            motivo: string | null;
+        };
         /** @description Un despacho fuera de la papelera. */
         Despacho: (components["schemas"]["EdicionDisponible"] | null) & {
             /** Format: date-time */
@@ -1711,6 +1898,14 @@ export interface components {
             motivo_no_disponible?: string | null;
             puede_solicitar_edicion?: boolean;
             version?: string;
+        };
+        EditarAccion: {
+            parametros: unknown;
+        };
+        EditarRegla: {
+            activa?: boolean | null;
+            /** Format: int64 */
+            umbral?: number | null;
         };
         Efecto: {
             accion: string;
@@ -1852,6 +2047,17 @@ export interface components {
             regla_proponente: string | null;
             /** Format: int32 */
             tramo_numero: number | null;
+            /** Format: int64 */
+            viaje_id: number | null;
+        };
+        EventoMotor: {
+            /** Format: int64 */
+            accion_id: number | null;
+            /** Format: int64 */
+            alerta_id: number | null;
+            /** Format: int64 */
+            lote_id: number | null;
+            tipo: string;
             /** Format: int64 */
             viaje_id: number | null;
         };
@@ -2201,6 +2407,16 @@ export interface components {
             /** @description El `resumen` de `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>`. */
             viajes: components["schemas"]["ResumenDeViajes"];
         };
+        ListaAcciones: {
+            acciones: components["schemas"]["Accion"][];
+            /** Format: int64 */
+            total: number;
+        };
+        ListaAlertas: {
+            alertas: components["schemas"]["Alerta"][];
+            /** Format: int64 */
+            total: number;
+        };
         ListaClientesAdmin: {
             clientes: components["schemas"]["ClienteAdmin"][];
             /** @description Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`). */
@@ -2246,6 +2462,9 @@ export interface components {
             no_leidas: number;
             notificaciones: components["schemas"]["LotePlanificacion"][];
             solo_lectura: boolean;
+        };
+        ListaReglas: {
+            reglas: components["schemas"]["Regla"][];
         };
         ListadoDeContactos: {
             /** @description Por nombre e id. */
@@ -2607,6 +2826,17 @@ export interface components {
             motivo: string;
             tramos: number[];
         };
+        Regla: {
+            activa: boolean;
+            clave: string;
+            condicion: string;
+            descripcion: string;
+            nombre: string;
+            severidad: string;
+            /** Format: int64 */
+            umbral: number;
+            unidad: string;
+        };
         RespuestaDeAviso: {
             aviso: components["schemas"]["AvisoAlOperador"];
             /**
@@ -2704,6 +2934,11 @@ export interface components {
             planificados: number;
             /** Format: int64 */
             total: number;
+        };
+        ResumenPorViaje: {
+            /** Format: int64 */
+            activas: number;
+            en_riesgo: boolean;
         };
         ResumenSolicitudes: {
             /** Format: int64 */
@@ -3207,6 +3442,373 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listar_acciones: {
+        parameters: {
+            query?: {
+                /** @description pendiente (primero en el orden), aprobada o descartada */
+                estado?: string;
+                /** @description Clave de la regla */
+                regla?: string;
+                /** @description Id del viaje */
+                viaje?: number;
+                limite?: number;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description conflicto (versión desactualizada o acción no pendiente) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al escribir) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    editar_accion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versión de la acción, entre comillas */
+                "If-Match": string;
+            };
+            path: {
+                /** @description Id de la acción */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarAccion"];
+            };
+        };
+        responses: {
+            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description conflicto (versión desactualizada o acción no pendiente) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al escribir) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    aprobar_accion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de la aprobación */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Id de la acción */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description conflicto (versión desactualizada o acción no pendiente) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al escribir) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    descartar_accion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versión de la acción, entre comillas */
+                "If-Match": string;
+            };
+            path: {
+                /** @description Id de la acción */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescartarAccion"];
+            };
+        };
+        responses: {
+            /** @description Acciones (o la acción decidida/editada) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description conflicto (versión desactualizada o acción no pendiente) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al escribir) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     admin_crear_cliente_usuario: {
         parameters: {
             query?: never;
@@ -4164,6 +4766,130 @@ export interface operations {
             };
         };
     };
+    listar_alertas: {
+        parameters: {
+            query?: {
+                /** @description activa (por omisión) o resuelta */
+                estado?: string;
+                /** @description Clave de la regla */
+                regla?: string;
+                /** @description Id del viaje */
+                viaje?: number;
+                limite?: number;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alertas (o el resumen por viaje) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    resumen_alertas: {
+        parameters: {
+            query: {
+                /** @description Ids de viaje separados por coma (1–100) */
+                viajes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alertas (o el resumen por viaje) según la ruta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     yo: {
         parameters: {
             query?: never;
@@ -5071,6 +5797,62 @@ export interface operations {
              *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    eventos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Flujo SSE de eventos del motor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["EventoMotor"];
+                };
+            };
+            /** @description datos_invalidos (credenciales en la URL) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8520,6 +9302,161 @@ export interface operations {
              * @description `base_no_disponible` (PostgreSQL no responde) o
              *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_reglas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Las reglas con su umbral vigente. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaReglas"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado (la clave no existe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al editar) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    actualizar_regla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clave de la regla */
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarRegla"];
+            };
+        };
+        responses: {
+            /** @description Las reglas con su umbral vigente. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaReglas"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description no_encontrado (la clave no existe) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno (provisional de la parte 1) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description solo_lectura durante la convivencia (al editar) */
             503: {
                 headers: {
                     [name: string]: unknown;

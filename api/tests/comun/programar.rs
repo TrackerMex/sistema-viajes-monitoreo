@@ -74,6 +74,7 @@ pub async fn api_a_las(pool: &PgPool, instante: &str) -> Api {
         reloj: Arc::new(RelojFijo(
             UNIX_EPOCH + Duration::from_secs(segundos.unsigned_abs()),
         )),
+        eventos: tokio::sync::broadcast::channel(16).0,
     });
     Api {
         app,

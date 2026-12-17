@@ -497,6 +497,7 @@ async fn api_con_reloj(pool: &PgPool, instante: &str) -> (Api, Arc<RelojDePrueba
         pool: pool.clone(),
         verificador: jwks.verificador(reloj_de_tokens.clone()),
         reloj: reloj.clone(),
+        eventos: tokio::sync::broadcast::channel(16).0,
     });
     let api = Api {
         app,

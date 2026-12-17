@@ -305,6 +305,8 @@ pub fn estado(pool: PgPool, verificador: Arc<Verificador>) -> AppState {
         pool,
         verificador,
         reloj: reloj_en_fecha_ancla(),
+        // Canal del motor vacío en las pruebas (motor-reglas, R17).
+        eventos: tokio::sync::broadcast::channel(16).0,
     }
 }
 

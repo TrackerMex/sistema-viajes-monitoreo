@@ -683,3 +683,27 @@ Cada diferencia va por id, con su motivo; ninguna es aceptación general.
 El contrato publicado (`web/src/lib/api/openapi.json`) incluye estas operaciones
 con los errores nuevos `limite_excedido` (413), `archivo_invalido` (422) y el
 429 `limite` de la variante `Limite`.
+
+## Motor de reglas (18): operaciones v2
+
+Reglas con umbral editable, alertas del job (cada minuto) y acciones
+propuestas que una persona aprueba, edita o descarta; ninguna acción se
+aplica sola. La parte 1 publica el contrato con manejadores provisionales
+(guardas 401/403 ya efectivas; el contenido llega con la parte 2):
+
+| Operación | Rol | Respuesta |
+|---|---|---|
+| `GET /api/v2/reglas` | solo `admin` (R1) | `200 {reglas[]}` con `Cache-Control: no-store` |
+| `PUT /api/v2/reglas/{clave}` | solo `admin` (R2/R3) | `EditarRegla {umbral?, activa?}` → `200 Regla`; fuera de rango o cuerpo vacío, `400 datos_invalidos`; clave desconocida, `404 no_encontrado`; en convivencia, `503 solo_lectura` |
+| `GET /api/v2/alertas` | monitoreo (R10) | `200 {alertas[], total}`; filtros `estado` (activa por omisión), `regla`, `viaje`, `limite`, `pagina` |
+| `GET /api/v2/alertas/resumen?viajes=` | monitoreo (R11) | `200 {"<viaje_id>": {activas, en_riesgo}}` solo para viajes visibles no cancelados; sin `viajes`, `400` |
+| `GET /api/v2/acciones` | monitoreo (R9) | `200 {acciones[], total}`; pendientes primero por `creada_en` asc (desempate `id`); filtros `estado`, `regla`, `viaje`, `limite`, `pagina` |
+| `PATCH /api/v2/acciones/{id}` | monitoreo (R13) | `EditarAccion {parametros}` + `If-Match` con la `version` → `200 Accion` (sigue pendiente, versión +1); inválido, `400`; versión vieja o no pendiente, `409 conflicto` |
+| `POST /api/v2/acciones/{id}/aprobar` | monitoreo (R12) | `Idempotency-Key` UUID → `200 Accion` aprobada y alerta resuelta por decisión; no pendiente o caducada, `409`; en convivencia, `503 solo_lectura` |
+| `POST /api/v2/acciones/{id}/descartar` | monitoreo (R14) | `DescartarAccion {motivo?}` (≤500) + `If-Match` → `200 Accion` descartada y alerta cerrada; motivo largo, `400`; versión vieja, `409` |
+| `GET /api/v2/eventos` | monitoreo (R17) | SSE `text/event-stream` con `no-store`: `alerta`, `accion`, `planificacion` y latido `ping` cada 15 s, solo invalidación mínima (`EventoMotor {tipo, alerta_id?, accion_id?, viaje_id?, lote_id?}`); sin sesión, `401` antes de abrir; cliente, `403`; credenciales en la URL, `400` |
+
+El parámetro `en_riesgo` de `GET /api/v2/viajes` y el contenido de estas
+rutas llegan con la parte 2. Los esquemas del contrato son `Regla`,
+`ListaReglas`, `EditarRegla`, `Alerta`, `ListaAlertas`, `ResumenPorViaje`,
+`Accion`, `ListaAcciones`, `EditarAccion`, `DescartarAccion` y `EventoMotor`.

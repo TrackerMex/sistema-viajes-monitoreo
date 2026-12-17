@@ -9,6 +9,489 @@
     "version": "2"
   },
   "paths": {
+    "/api/v2/acciones": {
+      "get": {
+        "tags": [
+          "acciones"
+        ],
+        "operationId": "listar_acciones",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "pendiente (primero en el orden), aprobada o descartada",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regla",
+            "in": "query",
+            "description": "Clave de la regla",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "viaje",
+            "in": "query",
+            "description": "Id del viaje",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto (versión desactualizada o acción no pendiente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al escribir)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/acciones/{id}": {
+      "patch": {
+        "tags": [
+          "acciones"
+        ],
+        "operationId": "editar_accion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la acción",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la acción, entre comillas",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditarAccion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto (versión desactualizada o acción no pendiente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al escribir)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/acciones/{id}/aprobar": {
+      "post": {
+        "tags": [
+          "acciones"
+        ],
+        "operationId": "aprobar_accion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la acción",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de la aprobación",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto (versión desactualizada o acción no pendiente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al escribir)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/acciones/{id}/descartar": {
+      "post": {
+        "tags": [
+          "acciones"
+        ],
+        "operationId": "descartar_accion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la acción",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Versión de la acción, entre comillas",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescartarAccion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Acciones (o la acción decidida/editada) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto (versión desactualizada o acción no pendiente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al escribir)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/admin/cliente-usuario": {
       "post": {
         "tags": [
@@ -1059,6 +1542,181 @@
           },
           "503": {
             "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/alertas": {
+      "get": {
+        "tags": [
+          "alertas"
+        ],
+        "operationId": "listar_alertas",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "description": "activa (por omisión) o resuelta",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regla",
+            "in": "query",
+            "description": "Clave de la regla",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "viaje",
+            "in": "query",
+            "description": "Id del viaje",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alertas (o el resumen por viaje) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/alertas/resumen": {
+      "get": {
+        "tags": [
+          "alertas"
+        ],
+        "operationId": "resumen_alertas",
+        "parameters": [
+          {
+            "name": "viajes",
+            "in": "query",
+            "description": "Ids de viaje separados por coma (1–100)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alertas (o el resumen por viaje) según la ruta.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2222,6 +2880,66 @@
           },
           "503": {
             "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/eventos": {
+      "get": {
+        "tags": [
+          "eventos"
+        ],
+        "operationId": "eventos",
+        "responses": {
+          "200": {
+            "description": "Flujo SSE de eventos del motor",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventoMotor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos (credenciales en la URL)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6174,6 +6892,187 @@
           },
           "503": {
             "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/reglas": {
+      "get": {
+        "tags": [
+          "reglas"
+        ],
+        "operationId": "listar_reglas",
+        "responses": {
+          "200": {
+            "description": "Las reglas con su umbral vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaReglas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado (la clave no existe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al editar)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/reglas/{clave}": {
+      "put": {
+        "tags": [
+          "reglas"
+        ],
+        "operationId": "actualizar_regla",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "description": "Clave de la regla",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditarRegla"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Las reglas con su umbral vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaReglas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "datos_invalidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sin_sesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso, sin_acceso o doble_factor_requerido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado (la clave no existe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "error_interno (provisional de la parte 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "solo_lectura durante la convivencia (al editar)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10672,6 +11571,154 @@
   },
   "components": {
     "schemas": {
+      "Accion": {
+        "type": "object",
+        "required": [
+          "id",
+          "alerta_id",
+          "regla",
+          "folio",
+          "tramo_numero",
+          "tipo",
+          "parametros",
+          "estado",
+          "decidido_por",
+          "decidido_en",
+          "motivo_descarte",
+          "version",
+          "creada_en"
+        ],
+        "properties": {
+          "alerta_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidido_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decidido_por": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "estado": {
+            "type": "string"
+          },
+          "folio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "motivo_descarte": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parametros": {},
+          "regla": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "tramo_numero": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Alerta": {
+        "type": "object",
+        "required": [
+          "id",
+          "regla",
+          "alcance",
+          "viaje_id",
+          "folio",
+          "tramo_id",
+          "datos",
+          "estado",
+          "resuelta_por",
+          "creada_en",
+          "resuelta_en"
+        ],
+        "properties": {
+          "alcance": {
+            "type": "string"
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "datos": {},
+          "estado": {
+            "type": "string"
+          },
+          "folio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "regla": {
+            "type": "string"
+          },
+          "resuelta_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resuelta_por": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tramo_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "AltaClienteUsuario": {
         "type": "object",
         "description": "Los dos ids del alta combinada (R10).",
@@ -11792,6 +12839,22 @@
         },
         "additionalProperties": false
       },
+      "DescartarAccion": {
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "properties": {
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
       "Despacho": {
         "allOf": [
           {
@@ -12115,6 +13178,36 @@
             "type": "string"
           }
         }
+      },
+      "EditarAccion": {
+        "type": "object",
+        "required": [
+          "parametros"
+        ],
+        "properties": {
+          "parametros": {}
+        },
+        "additionalProperties": false
+      },
+      "EditarRegla": {
+        "type": "object",
+        "properties": {
+          "activa": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "umbral": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
       "Efecto": {
         "type": "object",
@@ -12585,6 +13678,49 @@
               "null"
             ],
             "format": "int32"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "EventoMotor": {
+        "type": "object",
+        "required": [
+          "tipo",
+          "alerta_id",
+          "accion_id",
+          "viaje_id",
+          "lote_id"
+        ],
+        "properties": {
+          "accion_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "alerta_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "lote_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
           },
           "viaje_id": {
             "type": [
@@ -13695,6 +14831,44 @@
           }
         }
       },
+      "ListaAcciones": {
+        "type": "object",
+        "required": [
+          "acciones",
+          "total"
+        ],
+        "properties": {
+          "acciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Accion"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ListaAlertas": {
+        "type": "object",
+        "required": [
+          "alertas",
+          "total"
+        ],
+        "properties": {
+          "alertas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alerta"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ListaClientesAdmin": {
         "type": "object",
         "required": [
@@ -13841,6 +15015,20 @@
           },
           "solo_lectura": {
             "type": "boolean"
+          }
+        }
+      },
+      "ListaReglas": {
+        "type": "object",
+        "required": [
+          "reglas"
+        ],
+        "properties": {
+          "reglas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Regla"
+            }
           }
         }
       },
@@ -14935,6 +16123,46 @@
         },
         "additionalProperties": false
       },
+      "Regla": {
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "descripcion",
+          "condicion",
+          "umbral",
+          "unidad",
+          "activa",
+          "severidad"
+        ],
+        "properties": {
+          "activa": {
+            "type": "boolean"
+          },
+          "clave": {
+            "type": "string"
+          },
+          "condicion": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "severidad": {
+            "type": "string"
+          },
+          "umbral": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidad": {
+            "type": "string"
+          }
+        }
+      },
       "RespuestaDeAviso": {
         "type": "object",
         "required": [
@@ -15218,6 +16446,22 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ResumenPorViaje": {
+        "type": "object",
+        "required": [
+          "activas",
+          "en_riesgo"
+        ],
+        "properties": {
+          "activas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "en_riesgo": {
+            "type": "boolean"
           }
         }
       },

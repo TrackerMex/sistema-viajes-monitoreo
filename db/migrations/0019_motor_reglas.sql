@@ -327,6 +327,7 @@ ALTER TABLE bitacora_eventos
 
 -- Los eventos de sesión (admin/monitoreo) con actor y regla; los del job los
 -- escriben las funciones de arriba como dueño, fuera de estas políticas.
+GRANT INSERT (regla_proponente) ON bitacora_eventos TO tracker_app;
 CREATE POLICY evento_regla ON bitacora_eventos FOR INSERT TO tracker_app
     WITH CHECK (
         (SELECT encendida FROM capacidad_escritura WHERE unica)

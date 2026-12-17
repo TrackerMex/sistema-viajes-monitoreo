@@ -36,6 +36,7 @@ fn estado(pool: PgPool) -> AppState {
         pool,
         verificador: Arc::new(verificador),
         reloj: Arc::new(RelojDelSistema),
+        eventos: tokio::sync::broadcast::channel(16).0,
     }
 }
 
