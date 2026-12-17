@@ -13,8 +13,9 @@ mod comun;
 use std::collections::{BTreeMap, BTreeSet};
 
 use comun::{
-    ColumnaMaria, ColumnaPg, columnas_maria, columnas_pg, foraneas_maria, foraneas_pg,
-    indices_maria, indices_pg, legacy, primarias_maria, primarias_pg, tablas_maria, tablas_pg,
+    ColumnaMaria, ColumnaPg, TABLAS_SOLO_DE_POSTGRES, columnas_maria, columnas_pg, foraneas_maria,
+    foraneas_pg, indices_maria, indices_pg, legacy, primarias_maria, primarias_pg, tablas_maria,
+    tablas_pg,
 };
 use sqlx::{AssertSqlSafe, MySqlConnection, PgPool, Row};
 
@@ -677,7 +678,14 @@ async fn r3_cada_updated_at_con_on_update_en_mariadb_tiene_su_trigger(pool: PgPo
     let pg: BTreeSet<String> = tablas_con_tocar_updated_at(&pool)
         .await
         .into_iter()
-        .filter(|tabla| !TABLAS_EXTRA.contains(&tabla.as_str()))
+        // Las tablas nativas (p. ej. ubicaciones, 0021) no tienen contraparte
+        // con ON UPDATE en MariaDB: su trigger no cuenta en esta paridad.
+        .filter(|tabla| {
+            !TABLAS_EXTRA.contains(&tabla.as_str())
+                && !TABLAS_SOLO_DE_POSTGRES
+                    .iter()
+                    .any(|(solo, _)| *solo == tabla.as_str())
+        })
         .collect();
     assert_eq!(pg, maria);
 }
