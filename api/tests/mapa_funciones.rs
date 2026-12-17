@@ -46,6 +46,8 @@ async fn sembrar(pool: &PgPool) {
            (911,901,'REV-1','EQ-1, EQ-2',true),(912,902,'REV-1',NULL,true),\
            (913,902,'REV-3',NULL,true),(914,901,'REV-4','',true),\
            (915,901,'REV-5',NULL,false),(916,903,'REV-6',NULL,true); \
+         INSERT INTO gps_equipos (identificador, unidad_id, confirmado_por, confirmado_at) VALUES \
+           ('eq-1',911,'prueba',now() - interval '1 day'),('eq-2',911,'prueba',now() - interval '1 day'); \
          INSERT INTO ubicaciones (id, texto_normalizado, etiqueta, punto, fuente, verificado) \
            OVERRIDING SYSTEM VALUE VALUES \
            (951,'patio leon','Patio León',ST_SetSRID(ST_MakePoint(-101.6833,21.1167),4326)::geography,'manual',true),\

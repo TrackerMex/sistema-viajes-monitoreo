@@ -34,7 +34,9 @@ async fn sembrar(pool: &PgPool) {
            (901,'Cliente Rev A','rev a',true),(902,'Cliente Rev B','rev b',true); \
          INSERT INTO unidades (id, cliente_id, economico, equipos, activo) OVERRIDING SYSTEM VALUE VALUES \
            (911,901,'REV-1','EQ-1, EQ-2',true),(912,902,'REV-1',NULL,true),\
-           (913,902,'REV-3',NULL,true);",
+           (913,902,'REV-3',NULL,true); \
+         INSERT INTO gps_equipos (identificador, unidad_id, confirmado_por, confirmado_at) VALUES \
+           ('eq-1',911,'prueba',now() - interval '1 day'),('eq-2',911,'prueba',now() - interval '1 day');",
     )
     .execute(pool)
     .await
@@ -872,4 +874,155 @@ async fn r3_dos_pasadas_a_la_vez_borran_cada_fila_una_vez(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(quedan, 0);
+}
+
+// ── Equipos confirmados (enmienda del 2026-12-17) ───────────────────────
+
+/// Deja el equipo en esa unidad, confirmado hace tantos minutos.
+async fn confirmar(pool: &PgPool, equipo: &str, unidad: i64, hace_minutos: i32) {
+    sqlx::query(
+        "INSERT INTO gps_equipos (identificador, unidad_id, confirmado_por, confirmado_at) \
+         VALUES ($1, $2, 'prueba', now() - make_interval(mins => $3)) \
+         ON CONFLICT (identificador) DO UPDATE \
+            SET unidad_id = EXCLUDED.unidad_id, confirmado_at = EXCLUDED.confirmado_at",
+    )
+    .bind(equipo)
+    .bind(unidad)
+    .bind(hace_minutos)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// El instante de hace tantos minutos, como lo mandaría el proveedor.
+async fn hace(pool: &PgPool, minutos: i32) -> String {
+    sqlx::query_scalar(
+        "SELECT to_char((now() - make_interval(mins => $1)) AT TIME ZONE 'UTC', \
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+    )
+    .bind(minutos)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// (unidad, cliente) de cada posición guardada, en orden.
+async fn guardadas(pool: &PgPool) -> Vec<(i64, i64)> {
+    sqlx::query_as("SELECT unidad_id, cliente_id FROM posiciones_gps ORDER BY ts")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+fn receptor(pool: &PgPool) -> axum::Router {
+    router(estado(
+        pool.clone(),
+        ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some(SECRETO), 600),
+    ))
+}
+
+/// Lo que un cliente edita en el portal (R35 y R37 de la 15).
+async fn el_cliente_b_declara(pool: &PgPool, equipo: &str) {
+    sqlx::query("UPDATE unidades SET economico = $1, equipos = $1 WHERE id = 913")
+        .bind(equipo)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_un_cliente_que_declara_un_equipo_ajeno_no_corta_ni_recibe_sus_posiciones(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = receptor(&pool);
+    confirmar(&pool, "eq-7", 911, 60).await;
+    el_cliente_b_declara(&pool, "EQ-7").await;
+    let ts = hace(&pool, 1).await;
+    let (estado, _, cuerpo) = post_gps(&app, reporte("EQ-7", &ts), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::ACCEPTED, "{cuerpo}");
+    assert_eq!(guardadas(&pool).await, [(911, 901)]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_un_equipo_sin_confirmar_no_guarda_nada_aunque_un_cliente_lo_declare(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = receptor(&pool);
+    el_cliente_b_declara(&pool, "EQ-8").await;
+    let ts = hace(&pool, 1).await;
+    let (estado, _, cuerpo) = post_gps(&app, reporte("EQ-8", &ts), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::BAD_REQUEST, "{cuerpo}");
+    let (_, _, desconocido) = post_gps(&app, reporte("EQ-9", &ts), Some(SECRETO)).await;
+    assert_eq!(cuerpo, desconocido, "no se distingue de uno desconocido");
+    assert_eq!(guardadas(&pool).await, []);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_mover_un_equipo_no_arrastra_posiciones_ni_acepta_reportes_de_antes(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = receptor(&pool);
+    confirmar(&pool, "eq-7", 911, 60).await;
+    let antes = hace(&pool, 30).await;
+    let (estado, _, _) = post_gps(&app, reporte("EQ-7", &antes), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::ACCEPTED);
+
+    // Hace 10 minutos pasó a una unidad de otro cliente.
+    confirmar(&pool, "eq-7", 913, 10).await;
+    assert_eq!(guardadas(&pool).await, [(911, 901)], "la vieja se queda");
+    // Un reporte atrasado es de cuando lo llevaba la otra unidad.
+    let atrasado = hace(&pool, 20).await;
+    let (estado, _, cuerpo) = post_gps(&app, reporte("EQ-7", &atrasado), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::BAD_REQUEST, "{cuerpo}");
+    let despues = hace(&pool, 5).await;
+    let (estado, _, _) = post_gps(&app, reporte("EQ-7", &despues), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::ACCEPTED);
+    assert_eq!(guardadas(&pool).await, [(911, 901), (913, 902)]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_un_equipo_de_una_unidad_o_un_cliente_de_baja_no_guarda_nada(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = receptor(&pool);
+    confirmar(&pool, "eq-7", 913, 60).await;
+    let ts = hace(&pool, 1).await;
+    for (baja, alta) in [
+        (
+            "UPDATE unidades SET activo = false WHERE id = 913",
+            "UPDATE unidades SET activo = true WHERE id = 913",
+        ),
+        (
+            "UPDATE clientes SET activo = false WHERE id = 902",
+            "UPDATE clientes SET activo = true WHERE id = 902",
+        ),
+    ] {
+        sqlx::raw_sql(baja).execute(&pool).await.unwrap();
+        let (estado, _, cuerpo) = post_gps(&app, reporte("EQ-7", &ts), Some(SECRETO)).await;
+        assert_eq!(estado, StatusCode::BAD_REQUEST, "{baja}: {cuerpo}");
+        assert_eq!(guardadas(&pool).await, [], "{baja}");
+        sqlx::raw_sql(alta).execute(&pool).await.unwrap();
+    }
+    let (estado, _, _) = post_gps(&app, reporte("EQ-7", &ts), Some(SECRETO)).await;
+    assert_eq!(estado, StatusCode::ACCEPTED, "de alta otra vez, sí");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_la_posicion_cero_cero_es_un_dato_invalido(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = receptor(&pool);
+    confirmar(&pool, "eq-7", 911, 60).await;
+    let ts = hace(&pool, 1).await;
+    for (lat, lng, esperado) in [
+        (0.0, 0.0, StatusCode::BAD_REQUEST),
+        (-0.0, 0.0, StatusCode::BAD_REQUEST),
+        // El ecuador y el meridiano por separado son lugares reales.
+        (0.0, -78.5, StatusCode::ACCEPTED),
+    ] {
+        let mut cuerpo = reporte("EQ-7", &ts);
+        cuerpo["lat"] = json!(lat);
+        cuerpo["lng"] = json!(lng);
+        let (estado, _, respuesta) = post_gps(&app, cuerpo, Some(SECRETO)).await;
+        assert_eq!(estado, esperado, "({lat}, {lng}): {respuesta}");
+        if esperado == StatusCode::BAD_REQUEST {
+            assert_eq!(respuesta["error"]["code"], "datos_invalidos");
+        }
+    }
+    assert_eq!(guardadas(&pool).await.len(), 1);
 }

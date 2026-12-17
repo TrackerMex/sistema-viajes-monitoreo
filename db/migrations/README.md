@@ -544,5 +544,12 @@ importador no las conoce, no tienen FK y se escriben también durante la convive
 - **`tracker_registrar_posicion`, `tracker_purgar_posiciones` y `tracker_enlace_mapa`** corren sin
   sesión: son `SECURITY DEFINER` y solo las ejecuta `tracker_servicio`, que sigue sin permisos sobre
   las tablas. Los 90 días de la purga están en la función y nunca cuentan desde una hora futura.
+- **`gps_equipos` (0022).** Qué unidad lleva cada equipo GPS, confirmado por un operador con
+  `tracker-api gps`. Sin RLS abierta para ningún rol de sesión: solo el comando de operador (rol
+  dueño) y la ingesta la leen. `tracker_registrar_posicion` empareja primero el equipo confirmado
+  (y solo desde su confirmación); lo declarado en `unidades.equipos` sin confirmar no empareja
+  nada, ni siquiera como económico. Sus eventos (`gps_equipo_vinculado`/`desvinculado`) los cierra
+  `ck_bitacora_eventos_gps_equipo`: sin cliente, viaje ni folio, solo
+  `{"equipo", "economico"}` antes/después.
 - **Eventos.** `ck_bitacora_eventos_ubicacion` cierra los campos del evento de una ubicación, que no
   tiene cliente, viaje ni folio. `evento_ubicacion` no mira la fase.

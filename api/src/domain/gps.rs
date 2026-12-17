@@ -75,6 +75,11 @@ impl ReporteGps {
         if !crudo.lng.is_finite() || !(-180.0..=180.0).contains(&crudo.lng) {
             return Err(ErrorReporteGps::Longitud);
         }
+        // (0, 0) es el centinela de «sin lectura» de muchos equipos GPS:
+        // el ecuador o el meridiano por separado sí son lugares reales.
+        if crudo.lat == 0.0 && crudo.lng == 0.0 {
+            return Err(ErrorReporteGps::Latitud);
+        }
         if !crudo.velocidad.is_finite() || crudo.velocidad < 0.0 {
             return Err(ErrorReporteGps::Velocidad);
         }
