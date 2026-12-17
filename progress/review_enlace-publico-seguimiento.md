@@ -1,5 +1,84 @@
 # review: enlace-publico-seguimiento
 
+# Segunda revisión
+
+Fecha: 2026-12-16 23:02 CST
+Versión revisada: `bd8dae4`, con la 14, la 24 y la 12 cerradas (`main` es ancestro)
+Veredicto: **APROBADO**
+
+Los dos hallazgos que bloqueaban (1 y 2) y el medio (3) están corregidos: repetí cada reproducción y ya no ocurre. `./init.sh` y Playwright completos pasan. Quedan seis puntos bajos (A a F) que no bloquean.
+
+## Los hallazgos de la primera revisión, repetidos
+
+| # | Resultado en `bd8dae4` |
+|---|---|
+| 1 | Corregido. `%FF`, `%C0%AF` y `%zz` dan el 404 único; de 300 seguidas, 120 dan 404 y 180 dan 429 |
+| 2 | Corregido. En Chromium contra el servidor completo, ninguna de las 18 peticiones de la página lleva el token en el `Referer`, con 200, 404, 429 y 503 |
+| 3 | Corregido. Con 404 o 409, al guardar o desactivar, dice «Ese enlace ya no está activo.», vuelve a consultar y retira la URL y «Copiar enlace» |
+| 4 | Corregido. De 2 a 6 Enter, Enter sostenido y triple clic: ningún `DELETE` (ver A) |
+| 5 | Corregido. Tras «Reintentar», el foco queda en el encabezado del viaje |
+| 6 | Corregido. Pasada la espera anunciada, la petición entra (probado en cuatro instantes) |
+| 7 | Límite aceptado en R4. Se comporta como dice: 404 con la unidad inactiva, y el enlace vuelve a abrir al reactivarla |
+| 8 | Corregido; su prueba falla si el hook vuelve a su lugar anterior |
+| 9 | Corregido. Sin el permiso, la página no habla del mapa |
+| 10 | Corregido. A 390 px se leen programado, real y diferencia, sin desborde |
+| 11 | Corregido. Las dos pruebas fallan ahora al romper el código |
+| 14 | Corregido. «Sin cambio (vence el 23/12/2027 12:07)» |
+| 15 | Corregido. El conteo tiene prueba; el aviso en la traza, que no muestra los valores, solo lo leí |
+| 16 | Corregido (leído): «Compartir ETA» volvió al patrón prohibido |
+
+También quedaron resueltos el 12 (encabezado según `tramo_en_curso`), el 13 («En curso» en vez de «Sin GPS») y el 17 (documentos en `approved`, casillas marcadas).
+
+## Lo nuevo, buscando cómo abusarlo
+
+- **Respuesta pública.** Con las cuatro combinaciones de permisos que probé solo se agregan `mostrar_mapa` y `tramo_en_curso`. El estado de cada tramo no sale. Un tramo cancelado de un viaje vivo no aparece ni cuenta como tramo en curso. Sin ids, placas, teléfonos ni cliente.
+- **Cabeceras de `/s/*` y `/api/v2/s/*`.** `no-referrer` y `noindex, nofollow` con 200, 404, 405, 429 y 503, también con `HEAD`, barra final o parámetros.
+- **Las demás rutas conservan las suyas.** Inicio, Mis viajes, `/assets/*`, `salud`, `fase`, `viajes`, `openapi.json` y rutas desconocidas siguen con `strict-origin-when-cross-origin` y sin `X-Robots-Tag`; `/assets/*` conserva su caché.
+- **Sin cruces con la 12 y la 24.** La página pública solo pide `/api/v2/s/<token>`: ni avisos ni fase, sin `Authorization` ni cookie. La Bitácora muestra los eventos del enlace con su etiqueta.
+
+## Hallazgos nuevos (todos bajos, ninguno bloquea)
+
+- **A. Enter sostenido abre muchas pestañas (R12, R15).** `DialogoCompartir.tsx`: al cancelar la confirmación, el foco cae en «Vista previa». Un tercer Enter abre una pestaña, y mantener la tecla 1.5 s abrió 30 en Chromium automatizado; un navegador normal puede frenar parte. No desactiva nada. Corrección: devolver el foco a «Desactivar enlace» al cancelar.
+- **B. El foco se pierde al guardar (R15).** Tras «Guardar cambios», salga bien o con 404/409, queda en `<body>`. `docs/visual-direction.md` pide «cargando sin perder el foco».
+- **C. Dos huecos de prueba en la API (R7).** Si `mostrar_mapa` saliera siempre en `true`, desde la función SQL o desde Rust, ninguna prueba fallaría: conviene afirmar su valor con el permiso apagado antes de la 20, que pondrá el mapa detrás de él. Además, la lista cerrada de claves de `enlaces_publico.rs` junta los nombres de todos los niveles, así que un `estado` por tramo pasa inadvertido ahí, aunque `enlaces_acceso.rs` diga que esa lista lo prueba; solo lo detecta la comparación del contrato (`lectura_openapi.rs::r27_el_contrato_de_la_web_esta_al_dia`). El código actual está bien en los dos casos.
+- **D. La tabla pública puede dejar de abrir en el tramo en curso sin que falle una prueba (R10).** Quitar `viaje.tramo_en_curso` de `VistaPublica.tsx` (propiedad `tramo`) deja todo en verde. El código está bien.
+- **E. El encabezado enfocado usa el contorno del navegador** (1 px negro) y no el de 2 px en `acento` (R15).
+- **F. Las páginas de 404, 429 y 503 no tienen encabezado de nivel 1.** axe lo marca como buena práctica (`page-has-heading-one`) al revisar la página completa; las pruebas solo revisan `main`.
+
+`traceability.md` declara dos faltantes: una prueba propia del `DELETE` con unidad inactiva (límite aceptado en R4) y el mapa con ETA, que llega con la 20. Los acepto.
+
+## Las pruebas, rompiendo los arreglos
+
+33 cambios en una copia, cada uno revertido: 30 detectados y 3 que sobreviven (C y D). Sin cambios, las pruebas usadas pasan.
+
+| Arreglo | Cambios | Detectados |
+|---|---|---|
+| Token no UTF-8: límite y 404 único (R8, R9) | 2 | 2 |
+| `no-referrer` y `noindex`, en la API, el HTML y las demás rutas (R9) | 6 | 6 |
+| `Retry-After`, aviso de proxies y `search_path` (R8, R9) | 3 | 3 |
+| `mostrar_mapa` y `tramo_en_curso` en la respuesta (R7) | 5 | 3 |
+| Doble Enter (R12, R15), también en navegador | 1 | 1 |
+| URL exacta al copiar (R12) | 2 | 2 |
+| Enlace que ya no está activo, foco, hora y hook (R11, R15, R16) | 7 | 7 |
+| Vista pública: mapa, tramo, estado, foco y celular (R7, R10, R15) | 7 | 6 |
+
+## Verificación completa
+
+- `./init.sh` con `tracker_rev19` y `CARGO_BUILD_JOBS=4`: salida 0. API 684 pasan, 0 fallan, 6 ignoradas; web 800 pasan en 86 archivos. Build, lint, formato, tipos, secretos y auditoría en verde. Queda el aviso de que el grafo del código está desactualizado.
+- Playwright completo con `E2E_PUERTO=4180`: salida 0. 375 pasan y 5 se omiten a propósito (capturas y versión apilada, que solo se miden en su ancho).
+- Trazabilidad: las 132 pruebas citadas existen, cada requisito tiene al menos una que lo nombra, los hashes están en la rama y no hay filas pendientes.
+- C2 a C11: sin puntos abiertos que bloqueen. Los dos de C8 que fallaban (token no UTF-8 y `no-referrer`) quedan cumplidos.
+
+## Para el leader
+
+- Playwright reescribió 17 capturas versionadas (`progress/enlace-publico-seguimiento/enlace-dialogo-1440.png`, 12 de `migracion-administracion`, 2 de `migracion-notificaciones` y 2 de `pantalla-bitacora`). No las restauré porque mi encargo no permite `checkout`: descártalas antes de confirmar cambios.
+- `progress/current.md` todavía dice `implementer: en curso` y `reviewer: pendiente`.
+- La copia usó su propio `node_modules`; el del worktree no se tocó. Copia, scripts y `api/target/rev19` borrados.
+
+---
+
+# Primera revisión (paso 1)
+
 Fecha: 2026-12-16 21:10 CST
 Versión revisada: `f295256` (base `eb0d435`), rama `feat/enlace-publico-seguimiento`
 Veredicto del paso 1 (código): **CAMBIOS**
