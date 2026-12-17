@@ -283,6 +283,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notificaciones/planificaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["planificaciones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-leida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_leida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-leidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_leidas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-todas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_todas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/openapi.json": {
         parameters: {
             query?: never;
@@ -1159,6 +1223,15 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ListaPlanificaciones: {
+            /**
+             * Format: int64
+             * @description Lotes sin leer en los últimos 14 días, incluidos los que exceden el límite de 30.
+             */
+            no_leidas: number;
+            notificaciones: components["schemas"]["LotePlanificacion"][];
+            solo_lectura: boolean;
+        };
         ListadoDeDespachos: {
             despachos: components["schemas"]["Despacho"][];
             /** Format: int64 */
@@ -1208,6 +1281,35 @@ export interface components {
              */
             total: number;
             viajes: components["schemas"]["Viaje"][];
+        };
+        LotePlanificacion: {
+            cliente: string;
+            /** Format: int64 */
+            cliente_id: number;
+            creador: string | null;
+            /** Format: date */
+            fecha_viaje_desde: string | null;
+            /** Format: date */
+            fecha_viaje_hasta: string | null;
+            /** Format: int64 */
+            id: number;
+            leida: boolean;
+            /** Format: date */
+            lote_fecha: string;
+            /** Format: date-time */
+            registrado_at: string;
+            /** Format: int64 */
+            total_viajes: number;
+            /** Format: int64 */
+            viajes_nuevos: number;
+        };
+        MarcaPlanificacion: {
+            /** Format: int64 */
+            id: number;
+        };
+        MarcasPlanificaciones: {
+            /** @description Se toman los primeros 100 enteros positivos. */
+            ids: number[];
         };
         /**
          * @description Por qué una cuenta activa no tiene rol efectivo.
@@ -3425,6 +3527,328 @@ export interface operations {
              * @description `base_no_disponible` (PostgreSQL no responde) o
              *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    planificaciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_leida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcaPlanificacion"];
+            };
+        };
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_leidas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcasPlanificaciones"];
+            };
+        };
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_todas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
             503: {
                 headers: {
                     [name: string]: unknown;

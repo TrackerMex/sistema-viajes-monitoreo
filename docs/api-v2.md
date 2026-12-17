@@ -382,3 +382,44 @@ Las fotografías están en `api/tests/fixtures/paridad/bitacora/src/admin/` y
 | `POST usuarios.php` alta | `POST /admin/usuarios` | Con un correo existente el PHP sobrescribía la cuenta: ahora es 409. Un cliente inexistente se descartaba: ahora es 400. Sin contraseña temporal |
 | `POST usuarios.php` cambio | `PATCH /admin/usuarios/{id}` y `PUT …/clientes` | Por id, no por correo. Las asignaciones se reemplazan: el PHP solo las añadía. El correo lo cambia el operador |
 | `POST cliente_usuario.php` | `POST /admin/cliente-usuario` | Reactivaba el cliente por su nombre y sobrescribía la cuenta: ahora los dos casos son 409 y no queda nada a medias |
+
+## Planificaciones registradas por clientes
+
+Las cuatro rutas de `/notificaciones/planificaciones` requieren una sesión de
+`admin` o `monitorista` con segundo factor. No admiten parámetros de consulta.
+Responden con `Cache-Control: no-store`. Las marcas son por usuario y no requieren
+`If-Match` ni `Idempotency-Key`.
+
+| Método y sufijo | Cuerpo y efecto |
+|---|---|
+| GET sin sufijo | Devuelve los lotes de los últimos 14 días. Nunca detecta viajes ni modifica lecturas. |
+| POST `/marcar-leida` | `{"id":42}` marca un lote. Si el id positivo no existe, devuelve 200 sin insertar una lectura. |
+| POST `/marcar-leidas` | `{"ids":[42,43]}` toma los primeros 100 enteros positivos. Un id repetido se marca una sola vez. |
+| POST `/marcar-todas` | Sin cuerpo o con `{}` marca todos los lotes de la ventana, incluidos los que no aparecen en la lista. |
+
+Cada respuesta 200 contiene `notificaciones`, `no_leidas` y `solo_lectura`.
+Las marcas devuelven el listado actualizado. Se muestran hasta 30 lotes de
+`planificacion_registrada`, del más reciente al más antiguo por `registrado_at`,
+con desempate por id descendente. El contador incluye todos los lotes sin leer
+desde hace 14 días, con el instante inicial incluido.
+
+Cada lote lleva `id`, `cliente_id`, `cliente`, `creador` (nombre, correo o
+`null`), `lote_fecha`, `total_viajes`, `viajes_nuevos`, `leida`,
+`fecha_viaje_desde`, `fecha_viaje_hasta` y `registrado_at`. Los extremos del
+intervalo pueden ser `null` en datos importados. Al marcar se guarda el total
+del momento. Si crece, la diferencia vuelve a aparecer como viajes nuevos
+y el lote queda sin leer para quien aún no conoce esos viajes.
+
+La API responde 401 `sin_sesion` o 403 `sin_acceso`, `sin_permiso` (roles
+cliente) o `doble_factor_requerido` antes de comprobar la fase. En convivencia
+o ante una fase desconocida el listado indica `solo_lectura: true`. Las tres
+marcas devuelven 503 `solo_lectura` antes de leer el cuerpo. Con escritura activa,
+un id ausente o inválido, una lista sin enteros positivos o un cuerpo incorrecto
+producen 400 `datos_invalidos`. Se acepta JSON de hasta 64 KiB (413 al excederlo,
+415 para otro tipo de contenido).
+
+En la paridad con `src/notificaciones/planificaciones.php`, `data` pasa a
+`notificaciones`, `registrado_at` usa RFC 3339 en Ciudad de México y la fase
+se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografías.
+El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
+`marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.

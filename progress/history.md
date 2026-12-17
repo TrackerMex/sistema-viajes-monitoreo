@@ -338,3 +338,14 @@ Hicieron falta cinco revisiones. La primera encontró que el filtro de fecha no 
 Cada evento muestra a quién o a qué afecta (`entidad_nombre`), nunca el correo. Admin y monitorista ven lo mismo (N5).
 
 Verificación final: 591 pruebas de Rust y 697 de la web por el revisor, y 264 casos de navegador. [Entrega](impl_pantalla-bitacora.md) y [revisión](review_pantalla-bitacora.md). Quedan cuatro detalles menores (M8, M9, M10 y M13).
+
+
+## 2026-12-16 · migracion-notificaciones (12)
+
+API y detector por una parte, campana por otra, en su propio worktree.
+
+La base y la API pasaron la primera revisión sin bloqueos; la campana necesitó cuatro. Varios arreglos seguidos tapaban un caso y abrían otro (B7 a B9) hasta que se quitó la causa: el error de una marca vive en un solo estado y lo visible se calcula de él.
+
+El margen del detector pasó de 500 a 10 000 ids, porque un alta de cientos de viajes que confirmaba tarde perdía avisos.
+
+Verificación final sobre la unión con la 14 y la 24: 616 pruebas de Rust, 749 de la web y 280 casos de navegador. [Entrega](impl_migracion-notificaciones.md) y [revisión](review_migracion-notificaciones.md). Quedan tres detalles menores (N16 a N18), que resuelve la 23. Sin comprobar: el aviso de escritorio en un navegador real y la web con Clerk real.

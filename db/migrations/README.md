@@ -422,3 +422,29 @@ WHERE folio IS NOT NULL AND folio COLLATE ci_ai LIKE '%mexico-12%' ESCAPE '\'
 ORDER BY instante DESC, id DESC LIMIT 50;
 ROLLBACK;
 ```
+
+## 0014_notificaciones.sql
+
+Las cuatro tablas ya existen en 0001. La migración conserva la lectura con RLS
+de 0004 y usa la capacidad de 0006. No necesita las migraciones 0012 ni 0013.
+
+Después de la carga final, con la escritura nativa encendida y antes de admitir
+altas, la primera pasada de `tracker_detectar_planificaciones(timestamptz)`
+conserva la referencia importada. Si falta, la fija en el mayor id de viaje
+(o cero si la tabla está vacía). Así el histórico queda fuera de los avisos.
+
+La función tiene `SECURITY DEFINER`, ruta de búsqueda fija y permiso de ejecución
+para `tracker_servicio`. Usa el bloqueo compartido de fase y un bloqueo exclusivo
+de transacción sin espera para el detector. Las marcas toman esta última clave
+en modo compartido para mantener estables los totales hasta devolver la lista.
+Una pasada toma hasta 2,000 viajes
+en orden de id, revisa un margen de 10,000 y excluye los ya vinculados. Agrupa por
+cliente, creador y día de Ciudad de México. La suma del lote y sus vínculos se
+confirman juntos. Un conflicto en un vínculo revierte todo. En medición sobre
+100,000 viajes y 100,000 vínculos sin viajes nuevos (`EXPLAIN (ANALYZE, BUFFERS)`,
+2.ª ejecución tras `VACUUM ANALYZE`), la consulta de candidatos tardó 49.480 ms
+(`shared hit=30149`).
+
+`tracker_app` puede insertar y actualizar en `notificacion_lecturas` con la fase
+encendida, rol de monitoreo e id de usuario propio. La carga del importador
+conserva sus marcas originales.

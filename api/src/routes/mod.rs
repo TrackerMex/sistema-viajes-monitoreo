@@ -12,6 +12,7 @@ pub mod fase;
 pub mod incidencias;
 pub mod kpis;
 pub mod monitoreo;
+pub mod notificaciones;
 pub mod openapi;
 pub mod origen_destino;
 pub mod papelera;
@@ -67,6 +68,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/auth/yo", get(auth::yo))
         .merge(lectura)
         .merge(monitoreo::rutas())
+        .merge(notificaciones::rutas())
         .merge(solicitudes::rutas())
         .merge(papelera::rutas())
         .merge(incidencias::rutas())

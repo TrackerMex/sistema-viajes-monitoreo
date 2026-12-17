@@ -12,6 +12,7 @@ pub mod guardar_viaje;
 pub mod incidencias;
 pub mod kpis;
 pub mod monitoreo;
+pub mod notificaciones;
 pub mod origen_destino;
 pub mod papelera;
 pub mod refrescar;
