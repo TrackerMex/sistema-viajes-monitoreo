@@ -19,7 +19,7 @@ pub struct ResultadoPasada {
     pub resueltas: i64,
 }
 
-const CLAVE_MOTOR: i64 = 0x6d6f_746f_72; // «motor», sin colisión con trackfas
+const CLAVE_MOTOR: i64 = 0x006d_6f74_6f72; // «motor», sin colisión con trackfas
 
 pub async fn evaluar_reglas(pool: &PgPool, ahora: SystemTime) -> Result<ResultadoPasada, AppError> {
     let mut tx = pool.begin().await?;

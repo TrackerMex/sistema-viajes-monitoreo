@@ -52,6 +52,8 @@ pub fn evaluar_salida_tarde(
 
 #[cfg(test)]
 mod pruebas {
+    #![allow(clippy::unwrap_used)]
+
     use serde_json::json;
 
     use super::super::apoyo::{AHORA, hito, tramo};

@@ -218,7 +218,7 @@ async fn r4_sin_el_lock_la_pasada_omite_sin_error(pool: PgPool) {
     // Otra réplica con el lock del motor tomado a media pasada.
     let mut retenida = pool.begin().await.unwrap();
     let tomado: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
-        .bind(0x6d6f_746f_72_i64) // CLAVE_MOTOR de casos/reglas/evaluar_reglas
+        .bind(0x006d_6f74_6f72_i64) // CLAVE_MOTOR de casos/reglas/evaluar_reglas
         .fetch_one(&mut *retenida)
         .await
         .unwrap();

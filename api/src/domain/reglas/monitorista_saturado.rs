@@ -73,6 +73,8 @@ pub fn evaluar_monitorista_saturado(
 
 #[cfg(test)]
 mod pruebas {
+    #![allow(clippy::unwrap_used)]
+
     use serde_json::json;
 
     use super::super::apoyo::{AHORA, tramo};

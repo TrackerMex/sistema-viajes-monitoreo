@@ -163,6 +163,8 @@ pub(crate) mod apoyo {
 
 #[cfg(test)]
 mod pruebas {
+    #![allow(clippy::unwrap_used)]
+
     use super::*;
 
     #[test]

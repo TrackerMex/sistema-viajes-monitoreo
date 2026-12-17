@@ -23,46 +23,45 @@ pub fn evaluar_citas_empalmadas(
     tramos: &[TramoParaEvaluar],
     _ahora: i64,
 ) -> Vec<Disparo> {
-    let candidatos: Vec<&TramoParaEvaluar> = tramos
+    // Candidatos con su cita ya resuelta: el filtro garantiza lugar y día.
+    let candidatos: Vec<(&TramoParaEvaluar, i64)> = tramos
         .iter()
         .filter(|t| {
             t.viaje_vigente()
                 && matches!(t.tramo_estado.as_str(), "pendiente" | "en_curso")
-                && t.cita_carga.is_some()
                 && t.dia_cita.is_some()
                 && t.lugar_carga
                     .as_deref()
                     .is_some_and(|lugar| !lugar.trim().is_empty())
         })
+        .filter_map(|t| t.cita_carga.map(|cita| (t, cita)))
         .collect();
 
     // Por viaje: el par implicado con la menor diferencia (desempate estable
     // por la cita del otro viaje).
     let mut por_viaje: BTreeMap<i64, (i64, i64, i64, String, Option<String>)> = BTreeMap::new();
-    for (i, a) in candidatos.iter().enumerate() {
-        for b in &candidatos[i + 1..] {
-            if a.viaje_id == b.viaje_id {
+    for (i, (a, cita_a)) in candidatos.iter().enumerate() {
+        for (b, cita_b) in &candidatos[i + 1..] {
+            if a.viaje_id == b.viaje_id || a.dia_cita != b.dia_cita {
                 continue;
             }
-            if a.dia_cita != b.dia_cita {
-                continue;
-            }
-            if lugar_normalizado(a.lugar_carga.as_deref().unwrap())
-                != lugar_normalizado(b.lugar_carga.as_deref().unwrap())
+            if lugar_normalizado(a.lugar_carga.as_deref().unwrap_or_default())
+                != lugar_normalizado(b.lugar_carga.as_deref().unwrap_or_default())
             {
                 continue;
             }
-            let (cita_a, cita_b) = (a.cita_carga.unwrap(), b.cita_carga.unwrap());
             let diferencia = (cita_a - cita_b).abs();
             if diferencia >= config.umbral * 60 {
                 continue;
             }
-            for (propio, otro) in [(a, b), (b, a)] {
-                let clave = (diferencia, otro.cita_carga.unwrap(), otro.viaje_id);
+            for (propio, cita_propia, otro, cita_otra) in
+                [(a, *cita_a, b, *cita_b), (b, *cita_b, a, *cita_a)]
+            {
+                let clave = (diferencia, cita_otra, otro.viaje_id);
                 let entrada = por_viaje.entry(propio.viaje_id).or_insert_with(|| {
                     (
-                        propio.cita_carga.unwrap(),
-                        otro.cita_carga.unwrap(),
+                        cita_propia,
+                        cita_otra,
                         otro.viaje_id,
                         propio.lugar_carga.clone().unwrap_or_default(),
                         propio.cita_hora.clone(),
@@ -70,8 +69,8 @@ pub fn evaluar_citas_empalmadas(
                 });
                 if clave < ((entrada.0 - entrada.1).abs(), entrada.1, entrada.2) {
                     *entrada = (
-                        propio.cita_carga.unwrap(),
-                        otro.cita_carga.unwrap(),
+                        cita_propia,
+                        cita_otra,
                         otro.viaje_id,
                         propio.lugar_carga.clone().unwrap_or_default(),
                         propio.cita_hora.clone(),
@@ -115,6 +114,8 @@ pub fn evaluar_citas_empalmadas(
 
 #[cfg(test)]
 mod pruebas {
+    #![allow(clippy::unwrap_used)]
+
     use serde_json::json;
 
     use super::super::apoyo::{AHORA, tramo};

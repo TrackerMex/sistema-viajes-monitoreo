@@ -76,6 +76,8 @@ pub fn evaluar_retraso_acumulado(
 
 #[cfg(test)]
 mod pruebas {
+    #![allow(clippy::unwrap_used)]
+
     use serde_json::json;
 
     use super::super::apoyo::{AHORA, hito, tramo};
