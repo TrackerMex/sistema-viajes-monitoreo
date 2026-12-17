@@ -18,8 +18,9 @@ plan:
 estado: in_progress
 bloqueos: ninguno
 spec_author: done
-implementer: en curso: dos Claude (API) y dos opencode (web)
-reviewer: pendiente
+implementer: entregado (API en 6e79fd6, web en 8ec3f39, trazabilidad en d98b46a)
+reviewer: en curso; init.sh y Playwright completos sobre la unión con la 14, la 24 y la 12
+  (rama integracion/portal)
 ```
 
 ## Plantilla (sesión sin iniciar)

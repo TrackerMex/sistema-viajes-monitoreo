@@ -18,3 +18,17 @@ El detalle de cada parte está en `progress/migracion-portal-cliente/`:
 
 Los cambios de `GET /api/v2/unidades` (R36) están en los commits de la parte de
 catálogos.
+
+## Entrega
+
+| Qué | Dónde |
+|---|---|
+| Contrato y migración `0015` | `833d711`; corregida en `6e79fd6` (R21, R30) |
+| Programar, agregar tramos y corregir | `6535b43`, `3e9b6c8`, `fc955a2` |
+| Catálogos, empalmes y números de emergencia | `5f9ab39`, `dfb3736` |
+| Planificar viaje, Unidades y Contactos | `f0b5a48`, `cb2d831`, `24968d1` |
+| Pruebas que faltaban y trazabilidad | `8ec3f39`, `6e79fd6`, `d98b46a` |
+
+Resultado en el PostgreSQL propio (5435), sobre `6e79fd6`: `cargo test` completo, 630 pasan, 0 fallan y 6 ignoradas. `./init.sh` y Playwright completos se corren sobre la versión unida con la 14, la 24 y la 12, porque esta rama se separó antes de que entrara la 14.
+
+Los viajes en curso muestran «Sin GPS» hasta que exista la 20.
