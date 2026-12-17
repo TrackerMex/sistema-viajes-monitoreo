@@ -2,7 +2,7 @@
 // sin Clerk y sin consultar la fase. Vive fuera de la ruta para que el
 // code-splitting deje su grafo en el chunk de la ruta y no en el principal.
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { components } from "../api/tipos";
 import {
@@ -12,7 +12,7 @@ import {
   type TramoPublico,
 } from "../api/publico";
 import { estadoViaje } from "../dominio/estados";
-import { hora } from "../dominio/fechas";
+import { hora, textoEta } from "../dominio/fechas";
 import { tramoEnCurso } from "../dominio/viajes";
 import { Avatar } from "./Avatar";
 import { Aviso } from "./Aviso";
@@ -23,6 +23,26 @@ import { Empty } from "./shadcn/empty";
 import { PantallaDePaso } from "./PantallaDePaso";
 import { TablaProgramadoVsReal, type TramoDeTabla } from "./TablaProgramadoVsReal";
 import { Vacio } from "./Vacio";
+import { kilometros } from "../dominio/kilometros";
+
+const MapaTracker = lazy(() => import("./MapaTracker"));
+
+/**
+ * Lo mínimo del mapa público (contrato-previo §4): sin velocidad, rumbo,
+ * detenido ni trayecto. Llega como `mapa` en la respuesta de la 19 cuando
+ * la parte 2 lo publique; hasta entonces este tipo local lo describe.
+ */
+interface MapaPublico {
+  geocodificado: boolean;
+  aviso_ruta: string | null;
+  gps: { lat: number; lng: number; ts: string } | null;
+  eta: string | null;
+  km_restantes: number | null;
+  avance_pct: number | null;
+  paradas: { tipo: "origen" | "destino" | "parada"; etiqueta: string; lat: number; lng: number }[];
+}
+
+type ViajeConMapa = SeguimientoPublico & { mapa?: MapaPublico | null };
 
 type EstadoDeViaje = components["schemas"]["EstadoDeViaje"];
 type EstadoDeTramo = components["schemas"]["EstadoDeTramo"];
@@ -147,8 +167,9 @@ export function VistaPublica({ token }: { token: string }) {
   const estadoChip = viaje
     ? viaje.estado === "en_curso" && !viaje.con_retraso
       ? // R10 enmendado: quien recibe el enlace no puede hacer nada con el dato
-        // de GPS; un viaje en curso sin retraso dice «En curso», nunca «Sin GPS».
-        { tono: "ok" as const, icono: Check, texto: "En curso" }
+        // de GPS; un viaje en curso sin retraso dice lo mismo que su
+        // marcador en el mapa («En tiempo», 4c/3), nunca «Sin GPS».
+        { tono: "ok" as const, icono: Check, texto: "En tiempo" }
       : estadoViaje(
           {
             estado: (["planificado", "en_curso", "completado", "cancelado"].includes(viaje.estado)
@@ -243,7 +264,55 @@ export function VistaPublica({ token }: { token: string }) {
               ) : null}
             </div>
 
-            {viaje.mostrar_mapa ? <Vacio>El mapa en vivo todavía no está disponible.</Vacio> : null}
+            {(() => {
+              const mapa = (viaje as ViajeConMapa).mapa ?? null;
+              // Privacidad (R12): el mapa solo existe con permiso y el viaje
+              // en curso; sin el dato del contrato queda el estado vacío.
+              if (!viaje.mostrar_mapa || viaje.estado !== "en_curso") return null;
+              if (!mapa) return <Vacio>El mapa en vivo todavía no está disponible.</Vacio>;
+              const etaTexto = mapa.eta ? `ETA ${textoEta(mapa.eta, new Date())}` : null;
+              const kmTexto =
+                mapa.km_restantes != null ? `${kilometros(mapa.km_restantes)} km restantes` : null;
+              return (
+                <div>
+                  <section aria-label="Mapa del viaje" className="flex min-w-0 flex-col gap-3">
+                    <Suspense
+                      fallback={
+                        <Esqueleto etiqueta="Cargando el mapa del viaje" className="min-h-72" />
+                      }
+                    >
+                      <MapaTracker
+                        etiqueta="Mapa interactivo"
+                        altura="320px"
+                        marcadores={
+                          mapa.gps
+                            ? [
+                                {
+                                  id: viaje.folio,
+                                  economico: viaje.economico,
+                                  estadoTexto: viaje.con_retraso ? "Con retraso" : "En tiempo",
+                                  tono: viaje.con_retraso ? "retraso" : "ok",
+                                  lat: mapa.gps.lat,
+                                  lng: mapa.gps.lng,
+                                },
+                              ]
+                            : []
+                        }
+                        paradas={mapa.paradas}
+                        geocodificado={mapa.geocodificado}
+                        conRetraso={viaje.con_retraso}
+                        sinEstadoSinGps
+                      />
+                    </Suspense>
+                    {etaTexto || kmTexto ? (
+                      <p className="text-cuerpo-chico text-texto-2 tabular-nums">
+                        {[etaTexto, kmTexto].filter(Boolean).join(" · ")}
+                      </p>
+                    ) : null}
+                  </section>
+                </div>
+              );
+            })()}
 
             {conHorarios ? (
               <TablaProgramadoVsReal

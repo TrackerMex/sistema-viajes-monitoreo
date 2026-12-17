@@ -23,6 +23,7 @@ import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despa
 import { Route as MonitoreoIncidenciasRouteImport } from './routes/_monitoreo/incidencias'
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
 import { Route as MonitoreoPapeleraRouteImport } from './routes/_monitoreo/papelera'
+import { Route as MonitoreoSeguimientoRouteImport } from './routes/_monitoreo/seguimiento'
 import { Route as MonitoreoSolicitudesEdicionRouteImport } from './routes/_monitoreo/solicitudes-edicion'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as MonitoreoAdminIndexRouteImport } from './routes/_monitoreo/admin/index'
@@ -99,6 +100,11 @@ const MonitoreoPapeleraRoute = MonitoreoPapeleraRouteImport.update({
   path: '/papelera',
   getParentRoute: () => MonitoreoRoute,
 } as any)
+const MonitoreoSeguimientoRoute = MonitoreoSeguimientoRouteImport.update({
+  id: '/seguimiento',
+  path: '/seguimiento',
+  getParentRoute: () => MonitoreoRoute,
+} as any)
 const MonitoreoSolicitudesEdicionRoute =
   MonitoreoSolicitudesEdicionRouteImport.update({
     id: '/solicitudes-edicion',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
   '/papelera': typeof MonitoreoPapeleraRoute
+  '/seguimiento': typeof MonitoreoSeguimientoRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/incidencias': typeof MonitoreoIncidenciasRoute
   '/inicio': typeof MonitoreoInicioRoute
   '/papelera': typeof MonitoreoPapeleraRoute
+  '/seguimiento': typeof MonitoreoSeguimientoRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/_monitoreo/incidencias': typeof MonitoreoIncidenciasRoute
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
   '/_monitoreo/papelera': typeof MonitoreoPapeleraRoute
+  '/_monitoreo/seguimiento': typeof MonitoreoSeguimientoRoute
   '/_monitoreo/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/_monitoreo/admin/clientes': typeof MonitoreoAdminClientesRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/incidencias'
     | '/inicio'
     | '/papelera'
+    | '/seguimiento'
     | '/solicitudes-edicion'
     | '/s/$token'
     | '/admin/clientes'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/incidencias'
     | '/inicio'
     | '/papelera'
+    | '/seguimiento'
     | '/solicitudes-edicion'
     | '/s/$token'
     | '/admin/clientes'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/_monitoreo/incidencias'
     | '/_monitoreo/inicio'
     | '/_monitoreo/papelera'
+    | '/_monitoreo/seguimiento'
     | '/_monitoreo/solicitudes-edicion'
     | '/s/$token'
     | '/_monitoreo/admin/clientes'
@@ -378,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoPapeleraRouteImport
       parentRoute: typeof MonitoreoRoute
     }
+    '/_monitoreo/seguimiento': {
+      id: '/_monitoreo/seguimiento'
+      path: '/seguimiento'
+      fullPath: '/seguimiento'
+      preLoaderRoute: typeof MonitoreoSeguimientoRouteImport
+      parentRoute: typeof MonitoreoRoute
+    }
     '/_monitoreo/solicitudes-edicion': {
       id: '/_monitoreo/solicitudes-edicion'
       path: '/solicitudes-edicion'
@@ -466,6 +485,7 @@ interface MonitoreoRouteChildren {
   MonitoreoIncidenciasRoute: typeof MonitoreoIncidenciasRoute
   MonitoreoInicioRoute: typeof MonitoreoInicioRoute
   MonitoreoPapeleraRoute: typeof MonitoreoPapeleraRoute
+  MonitoreoSeguimientoRoute: typeof MonitoreoSeguimientoRoute
   MonitoreoSolicitudesEdicionRoute: typeof MonitoreoSolicitudesEdicionRoute
   MonitoreoViajesViajeIdRoute: typeof MonitoreoViajesViajeIdRoute
   MonitoreoViajesIndexRoute: typeof MonitoreoViajesIndexRoute
@@ -478,6 +498,7 @@ const MonitoreoRouteChildren: MonitoreoRouteChildren = {
   MonitoreoIncidenciasRoute: MonitoreoIncidenciasRoute,
   MonitoreoInicioRoute: MonitoreoInicioRoute,
   MonitoreoPapeleraRoute: MonitoreoPapeleraRoute,
+  MonitoreoSeguimientoRoute: MonitoreoSeguimientoRoute,
   MonitoreoSolicitudesEdicionRoute: MonitoreoSolicitudesEdicionRoute,
   MonitoreoViajesViajeIdRoute: MonitoreoViajesViajeIdRoute,
   MonitoreoViajesIndexRoute: MonitoreoViajesIndexRoute,

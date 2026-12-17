@@ -8,6 +8,43 @@ import type { Tramo, Viaje } from "../lib/dominio/viajes";
 import { ResumenMisViajes } from "../lib/ui/ResumenMisViajes";
 import { VistaPublica } from "../lib/ui/VistaPublica";
 
+vi.mock("../lib/ui/MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  interface MarcadorStub {
+    id: string | number;
+    economico: string;
+    estadoTexto: string;
+  }
+  const Mapa = (props: {
+    marcadores?: MarcadorStub[] | undefined;
+    etiqueta?: string | undefined;
+    sinEstadoSinGps?: boolean | undefined;
+  }) =>
+    h(
+      "section",
+      { "aria-label": props.etiqueta ?? "Mapa" },
+      h(
+        "ul",
+        { "aria-label": "Leyenda del mapa" },
+        [
+          "En tiempo",
+          "En riesgo",
+          "Con retraso",
+          "Detenido",
+          ...(props.sinEstadoSinGps ? [] : ["Sin GPS"]),
+        ].map((texto) => h("li", { key: texto }, texto)),
+      ),
+      h(
+        "ul",
+        null,
+        (props.marcadores ?? []).map((m) =>
+          h("li", { key: String(m.id) }, `${m.economico} · ${m.estadoTexto}`),
+        ),
+      ),
+    );
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [] };
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -46,6 +83,19 @@ const VIAJE = {
         diferencia_descarga_minutos: null,
       },
     },
+  ],
+};
+
+const MAPA_PUBLICO = {
+  geocodificado: true,
+  aviso_ruta: null,
+  gps: { lat: 21.1236, lng: -101.6821, ts: "2026-12-16T14:28:00-06:00" },
+  eta: "2026-12-16T17:10:00-06:00",
+  km_restantes: 184.2,
+  avance_pct: 64,
+  paradas: [
+    { tipo: "origen", etiqueta: "Patio León", lat: 21.1167, lng: -101.6833 },
+    { tipo: "destino", etiqueta: "Patio Querétaro", lat: 20.5888, lng: -100.3899 },
   ],
 };
 
@@ -313,7 +363,42 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(pedir).not.toHaveBeenCalled();
   });
 
-  it("R10 (enmienda tras la revisión): el mismo viaje en curso y sin retraso dice «Sin GPS» en Mis viajes y «En curso» en la vista pública, que nunca dice «Sin GPS»", async () => {
+  it("R12: con mostrar_mapa y viaje en curso el mapa se ve con leyenda y ETA, sin «Sin GPS» visible", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mapa: MAPA_PUBLICO })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    const mapa = await screen.findByRole("region", { name: "Mapa del viaje" });
+    expect(await within(mapa).findByText("En tiempo")).toBeTruthy();
+    expect(mapa.textContent).toContain("101");
+    expect(screen.getByText(/ETA/)).toBeTruthy();
+    expect(document.body.textContent).toContain("184.2 km restantes");
+    // La leyenda pública no enseña «Sin GPS» (prop sinEstadoSinGps).
+    expect(screen.queryByText("Sin GPS")).toBeNull();
+    expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+  });
+
+  it("R12: sin mostrar_mapa o sin viaje en curso el mapa no se dibuja aunque venga el dato", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mostrar_mapa: false, mapa: MAPA_PUBLICO })),
+    );
+    const vista = render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText(/TN-48340/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Mapa del viaje" })).toBeNull();
+    expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+    vista.unmount();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, estado: "completado", mapa: MAPA_PUBLICO })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText(/TN-48340/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Mapa del viaje" })).toBeNull();
+  });
+
+  it("R10 (enmienda tras la revisión): el mismo viaje en curso y sin retraso dice «Sin GPS» en Mis viajes y «En tiempo» en la vista pública, que nunca dice «Sin GPS»", async () => {
     // El mismo viaje: en_curso, sin retraso, tramo con salida de patio real
     // y sin descarga real, sin ningún último reporte GPS en ninguno de los
     // dos lados (ninguna pantalla lo pasa a estadoViaje).
@@ -379,10 +464,10 @@ describe("R7–R10: vista pública del enlace", () => {
     );
     render(<VistaPublica token={TOKEN} />);
     // R10 enmendado tras la revisión (hallazgo 13): quien recibe el enlace no
-    // puede hacer nada con el dato de GPS; el chip dice «En curso». Mis viajes
+    // puede hacer nada con el dato de GPS; el chip dice «En tiempo», como el marcador. Mis viajes
     // (arriba) conserva «Sin GPS» para monitoreo/cliente con sesión.
-    const textoPublica = (await screen.findByText("En curso")).textContent?.trim();
-    expect(textoPublica).toBe("En curso");
+    const textoPublica = (await screen.findByText("En tiempo")).textContent?.trim();
+    expect(textoPublica).toBe("En tiempo");
     expect(screen.queryByText("Sin GPS")).toBeNull();
   });
 

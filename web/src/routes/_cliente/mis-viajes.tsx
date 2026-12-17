@@ -13,6 +13,7 @@ import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { Filtros } from "../../lib/ui/Filtros";
 import { ListaViajesPaginada } from "../../lib/ui/ListaViajesPaginada";
 import { AvisoIncidenciasCliente, ResumenMisViajes } from "../../lib/ui/ResumenMisViajes";
+import { SeccionMapaDelViaje } from "../../lib/ui/SeccionMapaDelViaje";
 import { TablaProgramadoVsReal } from "../../lib/ui/TablaProgramadoVsReal";
 import { useAhora } from "../../lib/useAhora";
 
@@ -129,6 +130,7 @@ function MisViajes() {
                   ) : undefined
                 }
               />
+              <SeccionMapaDelViaje api={api} viajeId={viaje.id} />
               <TablaProgramadoVsReal
                 tramos={tramos}
                 tramo={busqueda.tramo}

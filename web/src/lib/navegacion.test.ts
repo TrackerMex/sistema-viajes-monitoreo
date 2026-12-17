@@ -28,3 +28,14 @@ describe("R19: destino Administración", () => {
     );
   });
 });
+
+describe("R9: destino Seguimiento en vivo", () => {
+  it("está en DESTINOS_DE_MONITOREO y no en DESTINOS_DE_CLIENTE", () => {
+    expect(DESTINOS_DE_MONITOREO.flat()).toContainEqual(
+      expect.objectContaining({ nombre: "Seguimiento en vivo", a: "/seguimiento" }),
+    );
+    expect(DESTINOS_DE_CLIENTE.flat()).not.toContainEqual(
+      expect.objectContaining({ nombre: "Seguimiento en vivo" }),
+    );
+  });
+});

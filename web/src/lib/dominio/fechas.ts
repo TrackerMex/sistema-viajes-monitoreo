@@ -130,6 +130,18 @@ export function saludo(ahora: Date) {
   return h < 12 ? "Buenos días" : "Buenas tardes";
 }
 
+/**
+ * La ETA de hoy en Ciudad de México lleva solo la hora; la de otro día lleva
+ * también la fecha, para que «09:15» no engañe si es mañana (4b/4).
+ */
+export function textoEta(eta: string, ahora: Date): string {
+  const fecha = aFecha(eta);
+  const soloHora = hora(fecha);
+  return hoyEnCdmx(fecha) === hoyEnCdmx(ahora)
+    ? soloHora
+    : `${fechaDeInicio(hoyEnCdmx(fecha))} ${soloHora}`;
+}
+
 export function antiguedad(valor: string | undefined | null, ahora: Date) {
   if (!valor) return null;
   const minutos = Math.floor((ahora.getTime() - Date.parse(valor)) / 60000);

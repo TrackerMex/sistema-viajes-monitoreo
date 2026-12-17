@@ -1,7 +1,7 @@
 // pantalla-despacho, R8, R13–R15: tabla compartida de viajes sobre shadcn/table.
 // Solo presenta las filas; sin título, filtros ni paginación.
 import { estadoViaje } from "../dominio/estados";
-import { fechaDeInicio, hora } from "../dominio/fechas";
+import { fechaDeInicio, hora, textoEta } from "../dominio/fechas";
 import { rutaDeTramo, tramoEnCurso, type Viaje } from "../dominio/viajes";
 import { Avatar } from "./Avatar";
 import { ChipEstado } from "./ChipEstado";
@@ -10,9 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 
 export interface PropsDeTabla {
   viajes: readonly Viaje[];
+  /**
+   * ETA por viaje (`viaje_id` → instante RFC 3339 o `null`). La columna ETA
+   * está siempre (4b/6): sin este dato o mientras carga se pinta «—».
+   */
+  etas?: Readonly<Record<number, string | null>> | undefined;
 }
 
-export function Tabla({ viajes }: PropsDeTabla) {
+export function Tabla({ viajes, etas }: PropsDeTabla) {
   const ahora = new Date();
 
   return (
@@ -25,6 +30,7 @@ export function Tabla({ viajes }: PropsDeTabla) {
             <TableHead>Operador</TableHead>
             <TableHead>Unidad</TableHead>
             <TableHead className="text-right tabular-nums">Cita</TableHead>
+            <TableHead>ETA</TableHead>
             <TableHead>Estado</TableHead>
           </TableRow>
         </TableHeader>
@@ -73,6 +79,9 @@ export function Tabla({ viajes }: PropsDeTabla) {
                 </TableCell>
                 <TableCell className="text-right text-texto tabular-nums">
                   {cita ? hora(cita) : "—"}
+                </TableCell>
+                <TableCell className="text-texto tabular-nums">
+                  {etas?.[viaje.id] ? textoEta(etas[viaje.id] as string, ahora) : "—"}
                 </TableCell>
                 <TableCell>
                   <ChipEstado tono={estado.tono} icono={estado.icono}>

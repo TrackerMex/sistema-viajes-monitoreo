@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { WifiOff } from "lucide-react";
+import { PauseCircle, WifiOff } from "lucide-react";
+import type { UnidadSeguimientoVivo } from "../api/mapa";
+import { estadoEnVivo } from "../dominio/estadoEnVivo";
+import { textoEta } from "../dominio/fechas";
+import { kilometros } from "../dominio/kilometros";
 import { estadoViaje } from "../dominio/estados";
 import { antiguedad, formatearFechaHora, hora } from "../dominio/fechas";
 import { rutaDeTramo, tramoEnCurso, type Tramo, type Viaje } from "../dominio/viajes";
@@ -59,10 +63,13 @@ export function TarjetaViajeDestacado({
   viaje,
   ahora,
   folioComoEnlace,
+  enVivo,
 }: {
   viaje: Viaje;
   ahora: Date;
   folioComoEnlace: boolean;
+  /** Posición y ETA en vivo de este viaje (R12); sin ella manda lo manual. */
+  enVivo?: UnidadSeguimientoVivo | null | undefined;
 }) {
   const tramo = tramoEnCurso(viaje.tramos);
   // El agregado puede excluir cancelados y la papelera deja huecos en la numeración.
@@ -111,10 +118,42 @@ export function TarjetaViajeDestacado({
           <span className="min-w-0">{viaje.operador || "Sin operador asignado"}</span>
         </div>
         <div className="flex min-w-0 flex-col gap-1 text-cuerpo-chico text-neutro sm:items-end">
-          <span className="flex w-fit items-center gap-2 rounded-chip bg-fondo p-2 shadow-flotante">
-            <WifiOff aria-hidden="true" className="size-4 shrink-0" />
-            Sin GPS
-          </span>
+          {enVivo?.gps &&
+          estadoEnVivo(enVivo.gps, enVivo.con_retraso, ahora).texto !== "Sin GPS" ? (
+            <>
+              <span className="flex w-fit items-center gap-2 rounded-chip bg-fondo p-2 shadow-flotante tabular-nums">
+                <span>{Math.round(enVivo.gps.velocidad)} km/h</span>
+                {enVivo.gps.detenido ? (
+                  <span className="flex items-center gap-1">
+                    <PauseCircle aria-hidden="true" className="size-4 shrink-0" />
+                    Detenido
+                  </span>
+                ) : null}
+              </span>
+              {enVivo.eta || enVivo.km_restantes != null ? (
+                <span className="wrap-anywhere tabular-nums">
+                  {enVivo.eta ? `ETA ${textoEta(enVivo.eta, ahora)}` : null}
+                  {enVivo.eta && enVivo.km_restantes != null ? " · " : null}
+                  {enVivo.km_restantes != null
+                    ? `${kilometros(enVivo.km_restantes)} km restantes`
+                    : null}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <span className="flex w-fit items-center gap-2 rounded-chip bg-fondo p-2 shadow-flotante">
+                <WifiOff aria-hidden="true" className="size-4 shrink-0" />
+                Sin GPS
+              </span>
+              {enVivo?.gps ? (
+                <span className="wrap-anywhere">
+                  Último reporte {formatearFechaHora(enVivo.gps.ts)}
+                  {antiguedad(enVivo.gps.ts, ahora) ? ` (${antiguedad(enVivo.gps.ts, ahora)})` : ""}
+                </span>
+              ) : null}
+            </>
+          )}
           <span className="wrap-anywhere">{validacionManual(tramo, ahora)}</span>
         </div>
       </div>

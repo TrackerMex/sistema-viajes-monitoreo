@@ -24,6 +24,38 @@ import {
 } from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
+vi.mock("./MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  interface MarcadorStub {
+    id: string | number;
+    economico: string;
+    estadoTexto: string;
+  }
+  const Mapa = (props: {
+    marcadores?: MarcadorStub[] | undefined;
+    etiqueta?: string | undefined;
+  }) =>
+    h(
+      "section",
+      { "aria-label": props.etiqueta ?? "Mapa" },
+      h(
+        "ul",
+        { "aria-label": "Leyenda del mapa" },
+        ["En tiempo", "En riesgo", "Con retraso", "Detenido", "Sin GPS"].map((texto) =>
+          h("li", { key: texto }, texto),
+        ),
+      ),
+      h(
+        "ul",
+        null,
+        (props.marcadores ?? []).map((m) =>
+          h("li", { key: String(m.id) }, `${m.economico} · ${m.estadoTexto}`),
+        ),
+      ),
+    );
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [] };
+});
+
 usarEntornoDePrueba();
 
 const fecha = "2026-12-15";
@@ -33,6 +65,34 @@ const lista = "/api/v2/viajes?desde=" + fecha + "&hasta=" + fecha + "&";
 const retraso = lista + "con_retraso=true&orden=salida_asc&limite=1&con_tramos=true";
 const activo = retraso.replace("con_retraso", "solo_activos");
 const cronograma = lista + "orden=salida_asc&limite=3&con_tramos=true";
+const vivo = "/api/v2/seguimiento-vivo";
+const cuerpoVivo = {
+  unidades: [
+    {
+      unidad_id: 2,
+      economico: "TN-104",
+      viaje_id: 7,
+      folio: "F-123",
+      cliente_id: 10,
+      cliente: "Transportes Uno",
+      operador: "Luis Ríos",
+      estado_viaje: "en_curso",
+      con_retraso: true,
+      gps: {
+        lat: 21.1236,
+        lng: -101.6821,
+        velocidad: 72.5,
+        rumbo: 135,
+        detenido: true,
+        ts: "2026-12-15T17:55:00Z",
+      },
+      eta: "2026-12-15T19:10:00Z",
+      km_restantes: 184.2,
+      avance_pct: 64,
+    },
+  ],
+  actualizado_at: "2026-12-15T17:58:00Z",
+};
 const resumen: KpisDeHoy = {
   fecha,
   tramos_en_curso: 4,
@@ -104,6 +164,7 @@ beforeEach(() => {
     cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco: null, atrasado: false },
   });
   responderPlanificacionesVacias();
+  respuestas.set(vivo, { estado: 200, cuerpo: cuerpoVivo });
   respuestas.set(kpis, { estado: 200, cuerpo: resumen });
   respuestas.set(retraso, listado(viaje));
   respuestas.set(
@@ -146,13 +207,48 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
     "/despacho",
   );
   expect(document.body.textContent).not.toMatch(
-    /ETA|km restantes|km\/h|En riesgo|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
+    /En riesgo|Nuevo viaje|Planificar viaje|Desvío sugerido|vs\./,
   );
   expect(rutasPedidas().sort()).toEqual(
-    [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, retraso, kpis, cronograma].sort(),
+    [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, retraso, kpis, cronograma, vivo].sort(),
   );
   for (const [, init] of fetchFalso.mock.calls)
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
+});
+
+it("R12: Inicio muestra «Red en vivo» con leyenda y ETA/velocidad/km/detenido en destacado y cronograma", async () => {
+  montar("/inicio");
+  const red = within(await screen.findByRole("region", { name: "Red en vivo" }, { timeout: 4000 }));
+  expect(await red.findByText("En tiempo")).toBeTruthy();
+  expect(red.getByText(/TN-104/)).toBeTruthy();
+  const destacado = within(await region("Viaje destacado"));
+  expect(await destacado.findByText(/ETA/)).toBeTruthy();
+  expect(await destacado.findByText(/73 km\/h/)).toBeTruthy();
+  expect(await destacado.findByText(/184.2 km restantes/)).toBeTruthy();
+  expect(await destacado.findByText("Detenido")).toBeTruthy();
+  const turnos = within(await region("Cronograma de viajes"));
+  expect(await turnos.findByText(/ETA/)).toBeTruthy();
+});
+
+it("R12 (4b/3): con la posición de hace más de 30 minutos el destacado dice «Sin GPS» y el último reporte, sin ETA ni velocidad", async () => {
+  respuestas.set(vivo, {
+    estado: 200,
+    cuerpo: {
+      ...cuerpoVivo,
+      unidades: [
+        {
+          ...cuerpoVivo.unidades[0]!,
+          gps: { ...cuerpoVivo.unidades[0]!.gps, ts: "2026-12-15T15:00:00Z", detenido: true },
+        },
+      ],
+    },
+  });
+  montar("/inicio");
+  const destacado = within(await region("Viaje destacado"));
+  expect(await destacado.findByText("Sin GPS")).toBeTruthy();
+  expect(await destacado.findByText(/Último reporte/)).toBeTruthy();
+  expect(destacado.queryByText(/km\/h/)).toBeNull();
+  expect(screen.getByText(/Sin GPS · Último reporte/)).toBeTruthy();
 });
 
 it.each([
@@ -401,7 +497,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
     await region("Viaje destacado");
     await region("Cronograma de viajes");
     expect(rutasPedidas().sort()).toEqual(
-      [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, kpis, retraso, cronograma].sort(),
+      [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, kpis, retraso, cronograma, vivo].sort(),
     );
   },
 );

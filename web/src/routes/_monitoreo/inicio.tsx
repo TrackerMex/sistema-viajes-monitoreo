@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useSeguimientoVivo } from "../../lib/api/mapa";
 import { useAhora } from "../../lib/useAhora";
+import { RedEnVivo } from "../../lib/ui/RedEnVivo";
 import { clientesValidos } from "../../lib/dominio/filtrosViajes";
 import type { ClienteApi } from "../../lib/auth/api";
 import { encabezadoDeHoy, hoyEnCdmx, saludo } from "../../lib/dominio/fechas";
@@ -93,6 +95,7 @@ function Inicio() {
       return activos.viajes[0] ?? null;
     },
   });
+  const vivo = useSeguimientoVivo(api);
   const cronograma = useQuery({
     queryKey: ["viajes", "cronograma", hoy, clientes],
     retry: false,
@@ -128,7 +131,12 @@ function Inicio() {
               reintentar={() => void destacado.refetch()}
             />
           ) : destacado.data ? (
-            <TarjetaViajeDestacado viaje={destacado.data} ahora={ahora} folioComoEnlace />
+            <TarjetaViajeDestacado
+              viaje={destacado.data}
+              ahora={ahora}
+              folioComoEnlace
+              enVivo={vivo.data?.unidades.find((u) => u.viaje_id === destacado.data?.id) ?? null}
+            />
           ) : (
             <SinViajes sinProgramados={cronograma.data?.total === 0} />
           )}
@@ -139,6 +147,7 @@ function Inicio() {
           <PanelOperativo datos={kpis.data} recibido={new Date(kpis.dataUpdatedAt)} />
         ) : null}
       </div>
+      <RedEnVivo api={api} />
       {cronograma.isPending ? (
         <Esqueleto etiqueta="Cargando cronograma" className="min-h-148 md:min-h-100" />
       ) : cronograma.isError ? (
@@ -153,6 +162,7 @@ function Inicio() {
           enlace={{ a: "/despacho", texto: "Abrir despacho" }}
           viajes={cronograma.data.viajes}
           ahora={ahora}
+          unidades={vivo.data?.unidades}
         />
       ) : destacado.data === null ? null : (
         <SinViajes sinProgramados />

@@ -23,6 +23,38 @@ import {
 } from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
+vi.mock("./MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  interface MarcadorStub {
+    id: string | number;
+    economico: string;
+    estadoTexto: string;
+  }
+  const Mapa = (props: {
+    marcadores?: MarcadorStub[] | undefined;
+    etiqueta?: string | undefined;
+  }) =>
+    h(
+      "section",
+      { "aria-label": props.etiqueta ?? "Mapa" },
+      h(
+        "ul",
+        { "aria-label": "Leyenda del mapa" },
+        ["En tiempo", "En riesgo", "Con retraso", "Detenido", "Sin GPS"].map((texto) =>
+          h("li", { key: texto }, texto),
+        ),
+      ),
+      h(
+        "ul",
+        null,
+        (props.marcadores ?? []).map((m) =>
+          h("li", { key: String(m.id) }, `${m.economico} · ${m.estadoTexto}`),
+        ),
+      ),
+    );
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [] };
+});
+
 usarEntornoDePrueba();
 
 // En CDMX todavía es 31 de diciembre. «Próximos» también cambia de año.
@@ -90,6 +122,32 @@ const datos = (viajes: Viaje[], total = viajes.length) => ({
   cuerpo: { viajes, total },
 });
 const cola = "Viajes de la empresa";
+const mapaDe = (id: number) => "/api/v2/viajes/" + id + "/mapa";
+function cuerpoMapa(id: number, folio: string) {
+  return {
+    viaje_id: id,
+    folio,
+    economico: "E-70",
+    estado_viaje: "en_curso",
+    con_retraso: true,
+    geocodificado: true,
+    aviso_ruta: null,
+    gps: {
+      lat: 25.6866,
+      lng: -100.3161,
+      velocidad: 60,
+      rumbo: 90,
+      detenido: false,
+      ts: "2027-01-01T04:28:00Z",
+    },
+    eta: "2027-01-01T06:10:00Z",
+    km_restantes: 92.5,
+    avance_pct: 40,
+    paradas: [],
+    traza_real: [],
+    tramo_programado: [],
+  };
+}
 const resumen = "Resumen del viaje";
 const tabla = "Programado vs. real";
 const region = (name: string) => screen.findByRole("region", { name }, { timeout: 4000 });
@@ -104,6 +162,14 @@ beforeEach(() => {
   respuestas.set(YO, yo("cliente_lector"));
   respuestas.set(fase, copia("2027-01-01T04:27:00Z"));
   respuestas.set(lista(), datos([primero, segundo]));
+  respuestas.set(mapaDe(primero.id), {
+    estado: 200,
+    cuerpo: cuerpoMapa(primero.id, primero.folio),
+  });
+  respuestas.set(mapaDe(segundo.id), {
+    estado: 200,
+    cuerpo: cuerpoMapa(segundo.id, segundo.folio),
+  });
 });
 
 it("R1 R2 R6 un viaje ajeno no selecciona el primero ni permite consultar fuera de la lista del cliente", async () => {
@@ -117,7 +183,16 @@ it("R1 R2 R6 un viaje ajeno no selecciona el primero ni permite consultar fuera 
   fireEvent.click(tarjeta);
   expect((await region(resumen)).textContent).toContain(primero.folio);
   expect((await region(tabla)).textContent).toContain("Monterrey");
-  expect(peticionesPortal()).toEqual([YO, lista()]);
+  expect(peticionesPortal()).toEqual([YO, lista(), mapaDe(primero.id)]);
+});
+
+it("R12: Mis viajes muestra el mapa del trayecto con leyenda y la ETA", async () => {
+  montar("/mis-viajes");
+  await screen.findByRole("region", { name: "Mapa del viaje" }, { timeout: 4000 });
+  expect(await screen.findByText("En tiempo", {}, { timeout: 4000 })).toBeTruthy();
+  expect(await screen.findByText(/ETA/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(await screen.findByText(/92.5 km restantes/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(rutasPedidas()).toContain(mapaDe(primero.id));
 });
 
 it("R1 sin sesión espera el acceso de Clerk y vuelve al viaje solicitado", async () => {
@@ -131,7 +206,7 @@ it("R1 sin sesión espera el acceso de Clerk y vuelve al viaje solicitado", asyn
   act(() => falso.poner({ isSignedIn: true, sessionId: "sess_prueba_2" }));
   expect((await region(resumen)).textContent).toContain(segundo.folio);
   expect(router.state.location.href).toBe(ruta);
-  expect(peticionesPortal()).toEqual([YO, lista()]);
+  expect(peticionesPortal()).toEqual([YO, lista(), mapaDe(segundo.id)]);
 });
 
 it.each(["monitorista", "admin"] as const)(
@@ -159,7 +234,7 @@ it.each(["cliente_editor", "cliente_lector"] as const)(
     expect(document.body.textContent).not.toMatch(
       /Vista cliente|Ir a monitoreo|Planificar viaje|732801|842902/,
     );
-    expect(peticionesPortal()).toEqual([YO, lista()]);
+    expect(peticionesPortal()).toEqual([YO, lista(), mapaDe(primero.id)]);
     const peticion = fetchFalso.mock.calls.find(([url]) => url === lista())?.[1];
     expect(peticion?.method).toBe("GET");
     expect(new Headers(peticion?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
@@ -242,7 +317,12 @@ it("R4 R5 R6 R16 la cola precede al detalle, admite teclado y actualiza las dos 
   );
   expect((await region(resumen)).textContent).toContain(segundo.folio);
   expect((await region(tabla)).textContent).toContain("Torreón");
-  expect(peticionesPortal()).toEqual([YO, lista(hoy + "&q=TN")]);
+  expect(peticionesPortal()).toEqual([
+    YO,
+    lista(hoy + "&q=TN"),
+    mapaDe(primero.id),
+    mapaDe(segundo.id),
+  ]);
 });
 
 const buscar = () => screen.getByLabelText("Buscar por folio, unidad, operador o ruta");
@@ -280,7 +360,7 @@ it("R2 R4 R5 el enlace conserva q numérico sin copiar parámetros de monitoreo 
   expect(screen.getByDisplayValue("200")).toBe(buscar());
   expect(boton("Próximos").getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByText(primero.folio)).toBeNull();
-  expect(peticionesPortal()).toEqual([YO, ruta]);
+  expect(peticionesPortal()).toEqual([YO, ruta, mapaDe(segundo.id)]);
 });
 
 it("R2 R6 R7 un viaje de otra página solo aparece al cargarlo con los mismos filtros", async () => {
@@ -297,7 +377,7 @@ it("R2 R6 R7 un viaje de otra página solo aparece al cargarlo con los mismos fi
   expect((await region(tabla)).textContent).toContain("Torreón");
   expect(boton(/TN-200/).getAttribute("aria-current")).toBe("true");
   expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
-  expect(peticionesPortal()).toEqual([YO, lista(params), lista(params, 2)]);
+  expect(peticionesPortal()).toEqual([YO, lista(params), lista(params, 2), mapaDe(segundo.id)]);
 });
 
 const mensajeError = "No pudimos cargar tus viajes. Revisa tu conexión o vuelve a intentarlo.";
@@ -317,7 +397,7 @@ it("R7 R14 conserva selección y filas al reintentar la segunda página y agrega
   expect(boton(/TN-100/).getAttribute("aria-current")).toBe("true");
   expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(peticionesPortal()).toEqual([YO, lista(), pagina2, pagina2]);
+  expect(peticionesPortal()).toEqual([YO, lista(), mapaDe(primero.id), pagina2, pagina2]);
 });
 
 it("R12 reserva por separado cola y detalle mientras llega la primera página", async () => {
@@ -372,7 +452,7 @@ it.each(["red", "500"] as const)(
     fireEvent.click(boton("Reintentar"));
     expect((await region(resumen)).textContent).toContain(segundo.folio);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(peticionesPortal()).toEqual([YO, ruta, ruta]);
+    expect(peticionesPortal()).toEqual([YO, ruta, ruta, mapaDe(segundo.id)]);
   },
 );
 
@@ -399,7 +479,9 @@ it("R22 R24 R2 una copia nueva retira el viaje que ya no pertenece al cliente si
   sinDetalle();
   expect(document.body.textContent).not.toContain(segundo.folio);
   expect(router.state.location.search.viaje).toBe(segundo.id);
-  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, lista(), lista()].sort());
+  expect(rutasPedidas().sort()).toEqual(
+    [YO, YO, fase, fase, lista(), lista(), mapaDe(segundo.id)].sort(),
+  );
 });
 
 it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir viajes", async () => {
@@ -419,7 +501,15 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
       .filter((url) => url !== fase)
       .sort(),
   ).toEqual(
-    [YO, lista(), RUTA_CONTADOR_INCIDENCIAS, RUTA_PLANIFICACIONES, RUTA_PLANIFICACIONES, YO].sort(),
+    [
+      YO,
+      lista(),
+      RUTA_CONTADOR_INCIDENCIAS,
+      RUTA_PLANIFICACIONES,
+      RUTA_PLANIFICACIONES,
+      YO,
+      mapaDe(primero.id),
+    ].sort(),
   );
   await act(() => router.navigate({ to: "/viajes" }));
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
@@ -435,7 +525,12 @@ it("R24 oculta la copia anterior mientras el servidor verifica la sesión", asyn
   fireEvent.focus(window);
   await screen.findByText("Cargando tu sesión…");
   expect(document.body.textContent).not.toContain(primero.folio);
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([
+    YO,
+    lista(),
+    mapaDe(primero.id),
+    YO,
+  ]);
 });
 
 it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", async () => {
@@ -461,7 +556,14 @@ it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", a
     expect(screen.getByRole("region", { name: resumen }).textContent).toContain(segundo.folio),
   );
   expect(document.body.textContent).not.toContain("Transportes Uno");
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO, lista()]);
+  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([
+    YO,
+    lista(),
+    mapaDe(primero.id),
+    YO,
+    lista(),
+    mapaDe(segundo.id),
+  ]);
 });
 
 it.each([YO, fase, lista()])(

@@ -5,7 +5,7 @@
 // comparación por píxeles: el prototipo trae datos de ejemplo. La API es
 // sintética (api-sintetica.ts) y Clerk un stub local (clerk-stub.tsx).
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { RESUMEN_HOY, instalarApiSintetica } from "./api-sintetica";
 
@@ -16,8 +16,93 @@ const REGIONES = [
   "Cronograma de viajes",
 ] as const;
 
+const ESTILO_MINIMO = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+};
+
+async function instalarMapa(page: Page) {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(ESTILO_MINIMO),
+    });
+  });
+  await page.route(/\/api\/v2\/viajes\/\d+\/mapa$/, async (route) => {
+    const ruta = new URL(route.request().url()).pathname;
+    const id = Number(/(\d+)\/mapa$/.exec(ruta)?.[1] ?? 0);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viaje_id: id,
+        folio: "TN-48291",
+        economico: "TN-101",
+        estado_viaje: "en_curso",
+        con_retraso: true,
+        geocodificado: true,
+        aviso_ruta: null,
+        gps: {
+          lat: 21.1236,
+          lng: -101.6821,
+          velocidad: 72.5,
+          rumbo: 135,
+          detenido: false,
+          ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+        },
+        eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        km_restantes: 184.2,
+        avance_pct: 64,
+        paradas: [],
+        traza_real: [],
+        tramo_programado: [],
+      }),
+    });
+  });
+}
+
+async function instalarSeguimientoVivo(page: Page) {
+  await page.route("**/api/v2/seguimiento-vivo", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        unidades: [
+          {
+            unidad_id: 11,
+            economico: "TN-101",
+            viaje_id: 101,
+            folio: "TN-48291",
+            cliente_id: 1,
+            cliente: "Transportes del Norte",
+            operador: "Juan Pérez",
+            estado_viaje: "en_curso",
+            con_retraso: true,
+            gps: {
+              lat: 21.1236,
+              lng: -101.6821,
+              velocidad: 72.5,
+              rumbo: 135,
+              detenido: true,
+              ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+            },
+            eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+            km_restantes: 184.2,
+            avance_pct: 64,
+          },
+        ],
+        actualizado_at: new Date().toISOString(),
+      }),
+    });
+  });
+}
+
 test.beforeEach(async ({ page }) => {
   await instalarApiSintetica(page);
+  await instalarMapa(page);
+  await instalarSeguimientoVivo(page);
 });
 
 test.describe("R20: estructura del Inicio", () => {
@@ -66,14 +151,16 @@ test.describe("R20: estructura del Inicio", () => {
     await expect(destacado).not.toContainText("Planta Silao");
 
     // Diferencias intencionales de la spec: nada de lo que el prototipo inventa.
+    // «Red en vivo» y la ETA llegan con mapa-en-vivo (R12 de la 20).
     const cuerpo = page.locator("body");
     await expect(cuerpo).not.toContainText("Nuevo viaje");
     await expect(cuerpo).not.toContainText("Desvío sugerido");
-    await expect(cuerpo).not.toContainText("Red en vivo");
-    await expect(destacado).not.toContainText("ETA");
-    await expect(destacado).not.toContainText("km/h");
+    await expect(page.getByRole("region", { name: "Red en vivo", exact: true })).toBeVisible();
+    await expect(destacado).toContainText("ETA");
+    await expect(destacado).toContainText("km/h");
+    await expect(destacado).toContainText("Detenido");
     await expect(cuerpo).not.toContainText(
-      /km restantes|kilómetros restantes|tiempo restante|causas? del motor|causa probable/i,
+      /kilómetros restantes|tiempo restante|causas? del motor|causa probable/i,
     );
 
     // Las capturas de 1440 y 390 quedan como artefacto para el reviewer (C11).

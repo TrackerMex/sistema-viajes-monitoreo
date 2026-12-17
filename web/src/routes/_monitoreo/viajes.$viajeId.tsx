@@ -18,6 +18,7 @@ import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { ErrorDeConsulta } from "../../lib/ui/ErrorDeConsulta";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
+import { SeccionMapaDelViaje } from "../../lib/ui/SeccionMapaDelViaje";
 import { TablaProgramadoVsReal } from "../../lib/ui/TablaProgramadoVsReal";
 import { TarjetaViajeDestacado } from "../../lib/ui/TarjetaViajeDestacado";
 import { Vacio } from "../../lib/ui/Vacio";
@@ -187,6 +188,7 @@ function Consulta({ id }: { id: number }) {
         principal={
           <>
             <TarjetaViajeDestacado viaje={viaje} ahora={ahora} folioComoEnlace={false} />
+            <SeccionMapaDelViaje api={api} viajeId={viaje.id} />
             <TablaProgramadoVsReal
               tramos={tramos}
               tramo={tramo}
