@@ -466,3 +466,26 @@ test("R14: en la papelera no se dibuja el botón de compartir", async ({ page })
   await expect(page.getByText(/TN-99999/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Compartir seguimiento" })).toHaveCount(0);
 });
+
+test("R12/R15: dos Enter seguidos en «Desactivar enlace» no lo desactivan (foco a Cancelar)", async ({
+  page,
+}) => {
+  const peticiones = await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  await page.getByRole("button", { name: "Compartir seguimiento" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByRole("button", { name: "Crear enlace" }).click();
+  await expect(dialogo.getByLabel(/Enlace público/)).toBeVisible();
+
+  const disparador = dialogo.getByRole("button", { name: "Desactivar enlace" });
+  await disparador.focus();
+  await page.keyboard.press("Enter");
+  // La confirmación se muestra y el foco queda en su «Cancelar».
+  await expect(dialogo.getByText(/dejará de funcionar de inmediato/)).toBeVisible();
+  await expect(dialogo.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  // Un segundo Enter pulsa ese Cancelar: no sale ningún DELETE.
+  await page.keyboard.press("Enter");
+  await expect(dialogo.getByText(/dejará de funcionar de inmediato/)).toBeHidden();
+  expect(peticiones.some((p) => p.metodo === "DELETE")).toBe(false);
+  await expect(dialogo.getByLabel(/Enlace público/)).toBeVisible();
+});

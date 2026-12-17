@@ -466,8 +466,9 @@ depende de 0012 a 0014, que son de otras ramas.
   `tracker_prog_insertar_despacho` copia los datos del tramo guardado: quien
   llama no elige cliente, unidad, folio ni horarios.
   `tracker_prog_actualizar_despacho` se llama antes de cambiar el tramo, mientras
-  `tracker_destino_edicion` (0011) todavía los vincula; a un tramo `cancelado` solo
-  le cambia el folio. `tracker_prog_actualizar_fechas` recibe las fechas que
+  `tracker_destino_edicion` (0011) todavía los vincula; solo escribe las columnas
+  que recibe en `cambian`, porque un despacho puede diferir de su tramo, y a un
+  tramo `cancelado` solo le cambia el folio. `tracker_prog_actualizar_fechas` recibe las fechas que
   calcula `domain/horarios.rs` (R22).
 - **Rutas (R21, R30):** `tracker_prog_registrar_ruta` agrega o completa y
   `tracker_prog_ocultar_ruta` oculta; las dos devuelven lo que cambió para el
@@ -485,6 +486,16 @@ depende de 0012 a 0014, que son de otras ramas.
   recibe lectura de `bitacora_eventos`: sus `INSERT` no pueden usar `RETURNING`.
 - **`idx_viajes_cliente_folio_normalizado` (R19):** la búsqueda del folio por
   cliente, sin espacios a los lados, mayúsculas ni acentos, fuera de la papelera.
+- **Tablas temporales (R48):** pone `pg_temp` al final del `search_path` de
+  `tracker_usuario_actual`, `tracker_rol_actual`, `tracker_acceso_por_clerk`,
+  `tracker_es_monitoreo` y `tracker_clientes_del_usuario` (0004),
+  `tracker_origen_visible` (0005) y `tracker_huella_papelera` (0010), y retira
+  `TEMPORARY` a `PUBLIC` en la base en que corre. Solo lo conserva el dueño, que es
+  quien importa. Falla si quien migra no puede retirarlo. Ese permiso es de la base
+  y no de un objeto: al restaurar un volcado en otra base hay que volver a retirarlo
+  (`REVOKE TEMPORARY ON DATABASE … FROM PUBLIC`). Toda función nueva con
+  `SECURITY DEFINER` o de guarda termina su `search_path` en `pg_temp`:
+  `portal_cliente_permisos.rs` recorre `pg_proc` y falla si no.
 
 El rol lo crea la propia migración, también con el migrador de producción
 (`tracker_owner`), que administra el rol sin heredarlo: `db/produccion/arranque.sql`

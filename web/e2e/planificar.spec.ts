@@ -417,3 +417,232 @@ for (const [rol, destinos] of DESTINOS_POR_ROL) {
     ).toBeLessThanOrEqual(1);
   });
 }
+
+test("R63/C11: buscador de rutas con lista abierta pasa axe con resultados y sin resultados", async ({
+  page,
+}) => {
+  await instalarPlanificar(page, "cliente_editor");
+  await page.goto("/planificar");
+  const buscador = page.getByLabel("Ruta frecuente");
+  await buscador.click();
+  await expect(page.getByRole("list", { name: "Rutas guardadas" })).toBeVisible();
+
+  const axeConResultados = await new AxeBuilder({ page }).analyze();
+  const propiasCon = axeConResultados.violations.filter(
+    (v) =>
+      !(
+        v.id === "label-content-name-mismatch" &&
+        v.nodes.every((n) => n.html.includes("Menú de la cuenta"))
+      ),
+  );
+  expect(propiasCon).toEqual([]);
+
+  await page.route("**/api/v2/rutas-frecuentes**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ rutas: [] }),
+    });
+  });
+  await buscador.fill("zzz-sin-coincidencias");
+  await expect(
+    page.getByText("No hay rutas guardadas que coincidan. Escribe la ruta a mano."),
+  ).toBeVisible();
+
+  const axeSinResultados = await new AxeBuilder({ page }).analyze();
+  const propiasSin = axeSinResultados.violations.filter(
+    (v) =>
+      !(
+        v.id === "label-content-name-mismatch" &&
+        v.nodes.every((n) => n.html.includes("Menú de la cuenta"))
+      ),
+  );
+  expect(propiasSin).toEqual([]);
+});
+
+/** `AAAA-MM-DD` de hoy en la operación más los días indicados. */
+function diaDentroDe(dias: number): string {
+  const dia = new Date(`${hoyEnCdmx()}T12:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() + dias);
+  return dia.toISOString().slice(0, 10);
+}
+
+test("R53 R56 R57: con otra fecha de inicio el viaje sale para ese día sin tocar los horarios", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el flujo completo se prueba a 1440 px");
+  const { cuerpoDelEnvio } = await instalarPlanificar(page);
+  await page.goto("/planificar");
+  const fecha = diaDentroDe(2);
+  await page.getByLabel(/Folio/).fill("TN-1");
+  await page.getByRole("combobox", { name: /Unidad/ }).selectOption("11");
+  await page.getByLabel(/Fecha de inicio/).fill(fecha);
+  await page.getByLabel(/Origen/).fill("Patio León");
+  await page.getByLabel(/Destino/).fill("Patio Querétaro");
+  await page.getByLabel(/Salida de patio \(hora\)/).fill("08:40");
+  await page.getByLabel(/Cita de carga \(hora\)/).fill("09:00");
+  await page.getByLabel(/Salida de carga \(hora\)/).fill("10:00");
+  await page.getByLabel(/Descarga \(hora\)/).fill("18:00");
+  await expect(page.getByLabel(/Descarga \(fecha\)/)).toHaveValue(fecha);
+  await page.getByRole("button", { name: "Enviar a monitoreo" }).click();
+  await expect(page).toHaveURL(/\/mis-viajes\?viaje=301/);
+  const cuerpo = cuerpoDelEnvio() as { tramos: Array<Record<string, string>> };
+  expect(cuerpo.tramos[0]).toMatchObject({
+    salida_patio: `${fecha}T08:40:00-06:00`,
+    descarga_programada: `${fecha}T18:00:00-06:00`,
+  });
+});
+
+test("R58: el aviso del envío fallido queda a la vista y con el foco", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    !["1440", "390"].includes(testInfo.project.name),
+    "la posición se mide a 1440×900 y 390×844",
+  );
+  await instalarPlanificar(page);
+  await page.route("**/api/v2/viajes", (route) =>
+    route.request().method() === "POST" ? route.abort("failed") : route.fallback(),
+  );
+  await page.goto("/planificar");
+  await llenarFormulario(page);
+  const enviar = page.getByRole("button", { name: "Enviar a monitoreo" });
+  await enviar.scrollIntoViewIfNeeded();
+  // El caso que se reportó: el botón está a la vista y el inicio del formulario no.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await enviar.click();
+
+  const mensaje = page.getByText("No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.");
+  await expect(mensaje).toBeVisible();
+  for (const [nombre, parte] of [
+    ["mensaje", mensaje],
+    ["Reintentar", page.getByRole("button", { name: "Reintentar" })],
+  ] as const) {
+    await expect(parte, `${nombre} completo en la ventana`).toBeInViewport({ ratio: 1 });
+    // Y sin nada encima: ni el encabezado ni la barra inferior lo tapan.
+    const descubierto = await parte.evaluate((el) => {
+      const caja = el.getBoundingClientRect();
+      const x = caja.x + caja.width / 2;
+      return [caja.top + 2, caja.bottom - 2].every((y) => {
+        const encima = document.elementFromPoint(x, y);
+        return encima !== null && (el.contains(encima) || encima.contains(el));
+      });
+    });
+    expect(descubierto, `${nombre} descubierto`).toBe(true);
+  }
+  expect(
+    await mensaje.evaluate((el) => document.activeElement?.contains(el) && document.activeElement),
+  ).toBeTruthy();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIV");
+  await expect(page.getByLabel(/Folio/)).toHaveValue("TN-1");
+});
+
+test("R60: recargar la página solo pregunta si hay cambios sin enviar", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el aviso del navegador se prueba a 1440 px");
+  await instalarPlanificar(page);
+  const avisos: string[] = [];
+  page.on("dialog", (dialogo) => {
+    avisos.push(dialogo.type());
+    void dialogo.accept();
+  });
+  await page.goto("/planificar");
+  // Sin una acción de la persona, el navegador no muestra el aviso nunca.
+  await page.getByLabel(/Folio/).click();
+  await page.reload();
+  expect(avisos).toEqual([]);
+
+  await page.getByLabel(/Folio/).click();
+  await page.getByLabel(/Folio/).fill("TN-1");
+  await page.reload();
+  expect(avisos).toEqual(["beforeunload"]);
+});
+
+test("R53 R63: al quitar un tramo, el foco va al encabezado del anterior", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el foco real se prueba a 1440 px");
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await page.getByRole("button", { name: "Agregar tramo" }).click();
+  await expect(page.getByRole("heading", { name: "Tramo 2" })).toBeVisible();
+  await page
+    .getByRole("button", { name: /Quitar/ })
+    .last()
+    .click();
+  await expect(page.getByRole("heading", { name: "Tramo 2" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tramo 1" })).toBeFocused();
+});
+
+test("R52 R53 R63: los campos de una misma línea quedan alineados y con etiqueta visible", async ({
+  page,
+}, testInfo) => {
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await page.getByText("Requiere regreso a origen").click();
+  await expect(page.getByLabel(/Regreso a origen \(hora\)/)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+
+  const cajaDe = async (parte: Locator, nombre: string) => {
+    const caja = await parte.boundingBox();
+    expect(caja, `${nombre} visible`).not.toBeNull();
+    return caja!;
+  };
+  const enDosColumnas = Number(testInfo.project.name) >= 768;
+  const parejas = [
+    ["Folio", "Fecha de inicio"],
+    ...["Salida de patio", "Cita de carga", "Salida de carga", "Descarga", "Regreso a origen"].map(
+      (horario) => [`${horario} (fecha)`, `${horario} (hora)`],
+    ),
+  ] as Array<[string, string]>;
+  for (const [izquierda, derecha] of parejas) {
+    const campos = [izquierda, derecha].map((etiqueta) => page.getByLabel(etiqueta));
+    const [a, b] = [await cajaDe(campos[0]!, izquierda), await cajaDe(campos[1]!, derecha)];
+    if (enDosColumnas) {
+      expect(Math.abs(a.y - b.y), `${izquierda} y ${derecha}: mismo borde superior`).toBeLessThan(
+        1,
+      );
+      expect(b.x, `${derecha} a la derecha`).toBeGreaterThan(a.x + a.width);
+    } else {
+      // R63: en celular, cada campo ocupa el ancho completo, uno bajo el otro.
+      expect(Math.abs(a.x - b.x), `${izquierda} y ${derecha}: mismo borde izquierdo`).toBeLessThan(
+        1,
+      );
+      expect(Math.abs(a.width - b.width), `${izquierda} y ${derecha}: mismo ancho`).toBeLessThan(1);
+      expect(b.y, `${derecha} debajo`).toBeGreaterThan(a.y + a.height);
+    }
+    for (const [etiqueta, campo] of [
+      [izquierda, a],
+      [derecha, b],
+    ] as const) {
+      const texto = await cajaDe(page.locator("label", { hasText: etiqueta }), etiqueta);
+      expect(texto.height, `etiqueta «${etiqueta}» visible`).toBeGreaterThan(12);
+      expect(texto.y + texto.height, `«${etiqueta}» sobre su campo`).toBeLessThanOrEqual(campo.y);
+    }
+  }
+
+  // El título del grupo se separa de la primera etiqueta.
+  const titulo = await cajaDe(page.getByText("Horarios programados"), "Horarios programados");
+  const primera = await cajaDe(
+    page.locator("label", { hasText: "Salida de patio (fecha)" }),
+    "primera etiqueta",
+  );
+  expect(primera.y - (titulo.y + titulo.height)).toBeGreaterThanOrEqual(12);
+
+  if (!enDosColumnas) return;
+  // Con la barra de desplazamiento clásica la columna se angosta y una etiqueta
+  // puede partirse sola; y al enviar vacío, el error sale solo bajo la hora.
+  await page.getByRole("button", { name: "Enviar a monitoreo" }).click();
+  await expect(page.getByLabel(/Salida de carga \(hora\)/)).toHaveAttribute("aria-invalid", "true");
+  for (const barra of [0, 15, 20, 25, 40]) {
+    await page.evaluate((px) => {
+      document.body.style.paddingRight = `${px}px`;
+    }, barra);
+    for (const [izquierda, derecha] of parejas.slice(1)) {
+      const a = await cajaDe(page.getByLabel(izquierda), izquierda);
+      const b = await cajaDe(page.getByLabel(derecha), derecha);
+      expect(Math.abs(a.y - b.y), `${izquierda} con ${barra} px menos`).toBeLessThan(1);
+    }
+  }
+});

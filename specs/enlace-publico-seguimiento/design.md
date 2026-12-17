@@ -1,6 +1,6 @@
 ---
 feature: "enlace-publico-seguimiento"
-status: draft        # draft | approved
+status: approved        # draft | approved
 tags: [harness, spec]
 ---
 
@@ -58,7 +58,11 @@ el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
 - **Permisos y visibilidad (R5, R7, R10):** `domain/enlaces.rs` decide qué sale por
   permiso; la ruta pública arma el DTO con los datos que devuelve la función `SECURITY DEFINER`, que aplica las mismas reglas de visibilidad que `db/viajes.rs` de lectura, y recorta: sin
   `mostrar_horarios` no hay programados ni reales; sin `mostrar_operador` no hay
-  nombre del operador; placas, teléfonos, equipos, `operador_monitoreo`, correos,
+  nombre del operador. La respuesta trae además, siempre, `mostrar_mapa` (el permiso
+  del enlace, para que la página sepa si dibuja el espacio del mapa) y
+  `tramo_en_curso` (el número del tramo en curso según su estado real, con la regla
+  de Mis viajes, calculado en el servidor aunque `mostrar_horarios` esté apagado)
+  (enmienda técnica del leader tras la revisión, 2026-12-16); placas, teléfonos, equipos, `operador_monitoreo`, correos,
   incidencias internas e IDs internos no salen nunca. El viaje en papelera o sin
   tramos visibles responde 404 igual que un token malo. Sirve a R5, R7 y R10.
 - **Límite público (R9):** ventana deslizante en memoria por IP (120/min) en
@@ -67,13 +71,21 @@ el importador nunca las toca. Se reutiliza la capacidad de escritura nativa y
   descartadas). Las lecturas anónimas no tocan la bitácora. Sirve a R9.
 - **Sin índice ni rastro (R9):** `X-Robots-Tag: noindex, nofollow` en la API pública
   y `<meta name="robots" content="noindex, nofollow">` en `s.$token.tsx`; la ruta
-  no entra al mapa del sitio ni a ningún listado. Sirve a R9.
+  no entra al mapa del sitio ni a ningún listado. Además, `Referrer-Policy:
+  no-referrer` (con el `X-Robots-Tag`) viaja en la API pública y en el HTML de
+  `/s/*` desde la primera respuesta —también en 404, 429 y 503—, fijada dentro de
+  la capa global de cabeceras para que nada la pise; las demás rutas conservan su
+  cabecera de siempre (enmienda técnica del leader tras la revisión, 2026-12-16).
+  Sirve a R9.
 - **Interino sin mapa (R7, R10):** la vista pública reusa `estados.ts`, `viajes.ts`
   (diferencia en minutos) y el `Vacio` de la 7, y `TablaProgramadoVsReal` de `pantalla-detalle-viaje` (9), que recibe un tipo mínimo con los hitos y vuelve opcionales `instrucciones` y `operador_monitoreo` para que la vista pública no los mande (Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16). Muestra Cita en lugar de ETA y el
-  `Vacio` «El mapa en vivo todavía no está disponible.» donde irá el mapa. Con
-  `mapa-en-vivo` (20): mapa con leyenda siempre visible + lista equivalente y ETA
-  por viaje cuando `mostrar_mapa` está activo; sin el permiso, la sección no se
-  dibuja. Sirve a R7 y R10.
+  `Vacio` «El mapa en vivo todavía no está disponible.» donde irá el mapa, y solo
+  con el permiso `mostrar_mapa` activo (enmienda técnica del leader tras la revisión,
+  2026-12-16): sin el permiso la página no dibuja ese espacio ni habla del mapa. Con
+  `mapa-en-vivo` (20): esa feature sustituirá el `Vacio` por el mapa con leyenda
+  siempre visible + lista equivalente y la ETA por viaje cuando `mostrar_mapa`
+  está activo, usando este mismo campo de la respuesta sin cambiar el contrato;
+  sin el permiso, la sección seguirá sin dibujarse. Sirve a R7 y R10.
 - **Diálogo y componentes (R11–R14):** `DialogoCompartir` sobre el `Dialogo` de la
   7 (`Dialogo` no cambia; el subtítulo va como contenido; Enmienda técnica del 2026-12-16, aprobada por el leader con la aprobación general del humano del 2026-12-16); `Campo` selección de la 6 para
   la vigencia; `Interruptor` nuevo sobre el `switch` de Base UI, como `Casilla` sobre `checkbox` (sin `shadcn/switch.tsx`; lo reusa la 18);

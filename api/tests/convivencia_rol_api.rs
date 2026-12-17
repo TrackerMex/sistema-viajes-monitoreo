@@ -126,6 +126,19 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             "{rol}"
         );
     }
+    // El dueño importa con tablas temporales (importador/destino.rs), también
+    // sin ser superusuario. Nadie más las crea (0015, R48 del portal).
+    let temporales: Vec<String> = sqlx::query_scalar(AssertSqlSafe(propio(
+        "SELECT rolname::text FROM pg_roles
+          WHERE rolname IN ('tracker_owner', 'tracker_api', 'tracker_servicio', 'tracker_app',
+                'tracker_importador', 'tracker_solicitudes', 'tracker_administracion',
+                'tracker_programacion', 'tracker_ajeno')
+            AND has_database_privilege(oid, current_database(), 'TEMPORARY')",
+    )))
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(temporales, [propio("tracker_owner")]);
     // Con un dueño que no es superusuario, sus permisos bastan y no sobran.
     let mut ensayo = tx.begin().await.unwrap();
     sqlx::raw_sql(AssertSqlSafe(propio(

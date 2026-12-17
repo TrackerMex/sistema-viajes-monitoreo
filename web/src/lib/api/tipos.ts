@@ -2551,7 +2551,10 @@ export interface components {
             economico: string;
             estado: string;
             folio: string;
+            mostrar_mapa: boolean;
             operador?: string | null;
+            /** Format: int64 */
+            tramo_en_curso?: number | null;
             tramos: components["schemas"]["TramoDelEnlace"][];
         };
         Yo: {

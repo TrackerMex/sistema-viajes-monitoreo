@@ -4,6 +4,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
+  RouterContextProvider,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -1125,26 +1126,33 @@ describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–2
         );
       return undefined;
     });
-    const alRecargarViaje = vi.fn();
+    const alRecargarViaje = vi.fn(async () => null);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const viajeV1 = viajePrecargado();
     viajeV1.tramos = (viajeV1.tramos ?? []).map((tramo) => ({
       ...tramo,
       estado: "pendiente" as const,
     }));
-    const arbol = (viaje: ViajeDetalle) => (
-      <QueryClientProvider client={queryClient}>
-        <FormularioViajeInterno
-          api={api}
-          clientes={[{ id: 2, nombre: "Logística Bajío" }]}
-          hoy={HOY}
-          modo="corregir"
-          escrituraHabilitada
-          viajePrecargado={viaje}
-          alTerminar={vi.fn()}
-          alRecargarViaje={alRecargarViaje}
-        />
-      </QueryClientProvider>
+    // El aviso de «Capturado otro día» enlaza a Mis solicitudes: necesita un router.
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    const arbol = (viaje: ViajeDetalle, hoy = HOY) => (
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={queryClient}>
+          <FormularioViajeInterno
+            api={api}
+            clientes={[{ id: 2, nombre: "Logística Bajío" }]}
+            hoy={hoy}
+            modo="corregir"
+            escrituraHabilitada
+            viajePrecargado={viaje}
+            alTerminar={vi.fn()}
+            alRecargarViaje={alRecargarViaje}
+          />
+        </QueryClientProvider>
+      </RouterContextProvider>
     );
     const { rerender } = render(arbol(viajeV1));
     const citas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
@@ -1160,17 +1168,19 @@ describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–2
     await usuario.click(recargar);
     expect(alRecargarViaje).toHaveBeenCalled();
 
-    // La pantalla recarga el viaje (nueva versión): lo capturado local se pierde a la vista.
+    // La pantalla recarga el viaje ya en el día siguiente: el tramo no se puede
+    // corregir, así que se ve como está guardado y se dice qué no se enviará (R58).
     const viajeV2 = {
       ...viajeV1,
       version: "v8",
       tramos: (viajeV1.tramos ?? []).map((tramo) => ({ ...tramo })),
     };
-    rerender(arbol(viajeV2));
+    rerender(arbol(viajeV2, "2026-12-17"));
     await waitFor(() => {
       const restauradas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
       expect(restauradas[0]?.value).toBe("07:00");
     });
+    expect(screen.getByText(/Tramo 1: cita de carga 16 dic\. 07:30/)).toBeTruthy();
   });
 
   it("R56: el empalme en vivo por operador nombra al operador y a su viaje", async () => {
@@ -1410,7 +1420,8 @@ describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–2
     expect(
       (screen.getByRole("button", { name: "Agregar tramo" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-  });
+    // Dibujar 20 tramos tarda unos 2 s a solas; con el equipo cargado pasa de 5.
+  }, 20_000);
 
   it("R63: textos largos de ruta e instrucciones se conservan completos en el resumen", async () => {
     const largo = "Parque Industrial Querétaro Norte, acceso de unidades de carga, andén veinte";
@@ -1486,4 +1497,79 @@ describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–2
       vi.useRealTimers();
     }
   });
+});
+
+describe("Tope del envío (hallazgo 17 de la revisión)", () => {
+  it.each(["crear", "agregar-tramo", "corregir"] as const)(
+    "R58: %s sin respuesta a los 20 s es un error de red: conserva lo capturado y reintenta con la misma clave",
+    async (modo) => {
+      vi.useFakeTimers();
+      try {
+        const { api } = apiFalsa();
+        const envios: Array<{ clave: string | undefined; signal: AbortSignal }> = [];
+        const enviar = vi.fn(
+          (
+            _ruta: string,
+            opciones: { params: { header: Record<string, string> }; signal: AbortSignal },
+          ) => {
+            envios.push({
+              clave: opciones.params.header["Idempotency-Key"],
+              signal: opciones.signal,
+            });
+            return envios.length === 1
+              ? new Promise<never>(() => {})
+              : Promise.resolve({ data: { viaje: { id: 201, folio: "TN-48340" } } });
+          },
+        );
+        Object.assign(api, { POST: enviar, PATCH: enviar });
+        const { alTerminar } = montar(
+          api,
+          modo === "crear" ? {} : { modo, viajePrecargado: viajePrecargado() },
+        );
+        // Con el reloj simulado no hay findBy: se vacían las promesas a mano.
+        const asentar = async () => {
+          for (let i = 0; i < 10; i++) await act(async () => {});
+        };
+        await asentar();
+        if (modo === "crear") {
+          cambiar(/Folio/, "TN-1");
+          cambiar("Unidad", "11");
+        }
+        if (modo !== "corregir") {
+          cambiarUltimo("Origen", "Querétaro");
+          cambiarUltimo("Destino", "Patio León");
+          cambiarUltimo("Salida de patio (hora)", "20:00");
+          cambiarUltimo("Cita de carga (hora)", "21:00");
+          cambiarUltimo("Salida de carga (hora)", "22:00");
+        }
+        cambiarUltimo("Descarga (hora)", "23:00");
+        const boton = modo === "corregir" ? "Guardar correcciones" : "Enviar a monitoreo";
+        fireEvent.click(screen.getByRole("button", { name: boton }));
+        await asentar();
+        expect(envios).toHaveLength(1);
+
+        await act(async () => void (await vi.advanceTimersByTimeAsync(19_999)));
+        expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+        expect(envios[0]!.signal.aborted).toBe(false);
+
+        await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+        expect(
+          screen.getByText("No se envió el viaje. Revisa tu conexión y vuelve a intentarlo."),
+        ).toBeTruthy();
+        expect(envios[0]!.signal.aborted).toBe(true);
+        expect(
+          (screen.getAllByLabelText(/Descarga \(hora\)/).at(-1) as HTMLInputElement).value,
+        ).toBe("23:00");
+
+        fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+        await asentar();
+        expect(envios).toHaveLength(2);
+        expect(envios[0]!.clave).toBeTruthy();
+        expect(envios[1]!.clave).toBe(envios[0]!.clave);
+        expect(alTerminar).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });

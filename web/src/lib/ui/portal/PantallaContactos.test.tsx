@@ -368,6 +368,48 @@ describe("R65/R67: faltantes de trazabilidad (Esqueleto, vacío, recarga, client
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("cell", { name: "María Salas" })).toBeTruthy();
   });
+
+  it("R67: tras un 409, «Recargar datos» conserva lo escrito y refresca solo lo que no se tocó", async () => {
+    const baseLimpia: ContactoCatalogo = {
+      ...CONTACTO,
+      telefonos: ["477 123 4567"],
+      correos: ["maria@ejemplo.com"],
+    };
+    const escenario: Escenario = {
+      contactosPorCliente: { 1: [baseLimpia] },
+      alMutar: async () => {
+        throw new ErrorDeApi(409, "conflicto", "Alguien cambió estos datos mientras los editabas.");
+      },
+    };
+    const { mutaciones } = montar("cliente_editor", escenario);
+    await pulsar(await screen.findByRole("button", { name: "Editar contacto María Salas" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const cargo = dialogo.getByLabelText(/Cargo/) as HTMLInputElement;
+    fireEvent.change(cargo, { target: { value: "Directora de Tráfico" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar contacto" }));
+    expect(await dialogo.findByText(/Alguien cambió estos datos/)).toBeTruthy();
+
+    escenario.contactosPorCliente = {
+      1: [{ ...baseLimpia, observaciones: "Turno nocturno", version: "v-c9" }],
+    };
+    fireEvent.click(dialogo.getByRole("button", { name: "Recargar datos" }));
+    await waitFor(() => expect(dialogo.queryByText(/Alguien cambió estos datos/)).toBeNull());
+    expect((dialogo.getByLabelText(/Cargo/) as HTMLInputElement).value).toBe(
+      "Directora de Tráfico",
+    );
+    expect((dialogo.getByLabelText(/Observaciones/) as HTMLTextAreaElement).value).toBe(
+      "Turno nocturno",
+    );
+
+    escenario.alMutar = async () => ({});
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar contacto" }));
+    await waitFor(() => expect(mutaciones.length).toBe(2));
+    const cabeceras = mutaciones[1]?.init.headers as Record<string, string>;
+    expect(cabeceras["If-Match"]).toBe('"v-c9"');
+    expect(JSON.parse(String(mutaciones[1]?.init.body))).toEqual({
+      cargo: "Directora de Tráfico",
+    });
+  });
 });
 
 describe("R39: validación de teléfonos y correos de contacto", () => {

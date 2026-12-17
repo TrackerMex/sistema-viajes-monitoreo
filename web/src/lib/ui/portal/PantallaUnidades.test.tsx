@@ -382,8 +382,13 @@ describe("R66: diálogos de unidad y operador", () => {
     fireEvent.click(dialogo.getByRole("button", { name: "Seguir editando" }));
     expect(await dialogo.findByText(/Alguien cambió estos datos/)).toBeTruthy();
     expect((dialogo.getByLabelText(/Placas/) as HTMLInputElement).value).toBe("PRIMERO");
+    escenario.unidades = [
+      { ...UNIDAD, placas: "DE-OTRO", telefonos: "477 888 9999", version: "v-u7b" },
+    ];
     fireEvent.click(dialogo.getByRole("button", { name: "Recargar datos" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(dialogo.queryByText(/Alguien cambió estos datos/)).toBeNull());
+    expect((dialogo.getByLabelText(/Placas/) as HTMLInputElement).value).toBe("PRIMERO");
+    expect((dialogo.getByLabelText(/Teléfonos/) as HTMLInputElement).value).toBe("477 888 9999");
   });
 
   it("N2/R66: el operador adopta su fila recargada tras «Seguir editando»", async () => {
@@ -437,8 +442,13 @@ describe("R66: diálogos de unidad y operador", () => {
     expect((dialogo.getByLabelText(/Placas/) as HTMLInputElement).value).toBe("CAPTURADO");
 
     escenario.agentes = { unidadesFallan: false };
+    escenario.unidades = [{ ...UNIDAD, telefonos: "477 000 1111", version: "v-u9" }];
     fireEvent.click(dialogo.getByRole("button", { name: "Recargar datos" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => {
+      expect(dialogo.queryByText(/Alguien cambió estos datos/)).toBeNull();
+      expect((dialogo.getByLabelText(/Placas/) as HTMLInputElement).value).toBe("CAPTURADO");
+      expect((dialogo.getByLabelText(/Teléfonos/) as HTMLInputElement).value).toBe("477 000 1111");
+    });
   });
 
   it("dar de baja un operador asignado muestra el 409 y no cierra el diálogo", async () => {

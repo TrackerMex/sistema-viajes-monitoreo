@@ -196,13 +196,18 @@ en la ruta, así que hay que ajustar dos cosas antes de compartir el primero:
    qué IP tiene. Si otro proxy (una CDN) queda delante de Traefik, Traefik
    también debe confiar en él, o el límite contará a la CDN.
 2. **Que el proxy no registre el token.** La API no lo escribe en sus trazas,
-   pero un registro de accesos guarda la ruta completa, y con ella un enlace
-   que funciona. Deja apagado el registro de accesos de Traefik (viene
-   apagado; Dokploy lo puede encender desde su panel). Si hace falta
-   encenderlo, excluye antes `/s/` y `/api/v2/s/`, y compruébalo abriendo un
-   enlace de prueba y buscando su token en el registro. Lo mismo vale para
-   una CDN o cualquier otro proxy. Si un token quedó registrado, desactiva
-   ese enlace y crea otro.
+   y el servidor responde `Referrer-Policy: no-referrer` en `/s/*` y en
+   `/api/v2/s/*` desde la primera respuesta (también en los 404, 429 y 503):
+   el token ya no viaja en el `Referer` de los CSS, JS o imágenes que pide
+   la página, ni en la llamada a la API. Eso cubre el `Referer`, no el
+   registro de accesos: un registro guarda la ruta completa pedida
+   (`/s/<token>` y `/api/v2/s/<token>`), y con ella un enlace que funciona.
+   Deja apagado el registro de accesos de Traefik (viene apagado; Dokploy
+   lo puede encender desde su panel). Si hace falta encenderlo, excluye
+   antes `/s/` y `/api/v2/s/`, y compruébalo abriendo un enlace de prueba y
+   buscando su token en el registro. Lo mismo vale para una CDN o
+   cualquier otro proxy. Si un token quedó registrado, desactiva ese
+   enlace y crea otro.
 
 ## Primeros pasos
 

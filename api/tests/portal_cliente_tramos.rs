@@ -494,6 +494,12 @@ async fn r25_corrige_el_viaje_sus_tramos_y_sus_despachos_en_una_operacion(pool: 
             }),
         ]
     );
+    // Las cuatro horas de cada despacho son las de su tramo: el primero no
+    // cambió ninguna y el segundo, las cuatro.
+    assert_eq!(
+        filas(&pool, HORARIOS_IGUALES).await,
+        vec![json!({ "iguales": true }); 2]
+    );
     let nuevos = eventos(&pool).await.split_off(previos);
     let resumen: Vec<Value> = nuevos
         .iter()
@@ -555,6 +561,145 @@ async fn r25_corrige_el_viaje_sus_tramos_y_sus_despachos_en_una_operacion(pool: 
         ]
     );
     assert_eq!(nuevos[5]["despues"]["destino"], "Patio Silao");
+}
+
+/// Por despacho, si sus cuatro horas son las de su tramo.
+const HORARIOS_IGUALES: &str = "
+    SELECT (d.salida_patio_programada, d.cita_carga, d.salida_carga_programada,
+            d.descarga_programada)
+           = (t.salida_patio, t.cita_carga, t.salida_carga, t.descarga_programada) AS iguales
+      FROM despachos d JOIN viajes v ON v.folio = d.folio
+      JOIN viaje_tramos t ON t.viaje_id = v.id AND t.tramo_numero = d.tramo_numero ORDER BY d.id";
+
+/// Lo que esta corrección puede cambiar del despacho 3000.
+async fn despacho(pool: &PgPool) -> Value {
+    filas(
+        pool,
+        "SELECT folio, fecha_programada, ruta, origen, lugar_carga, destino, instrucciones, \
+            to_char(salida_patio_programada AT TIME ZONE 'America/Mexico_City', \
+                'DD HH24:MI:SS.MS') AS salida_patio, \
+            to_char(cita_carga AT TIME ZONE 'America/Mexico_City', 'DD HH24:MI:SS.MS') AS cita, \
+            to_char(salida_carga_programada AT TIME ZONE 'America/Mexico_City', \
+                'DD HH24:MI:SS.MS') AS salida_carga, \
+            to_char(descarga_programada AT TIME ZONE 'America/Mexico_City', \
+                'DD HH24:MI:SS.MS') AS descarga, \
+            planificador_campos_editados::json AS campos FROM despachos WHERE id = 3000",
+    )
+    .await
+    .remove(0)
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_r25_el_despacho_conserva_lo_que_la_peticion_no_cambia(pool: PgPool) {
+    let api = montar(&pool).await;
+    heredado(
+        &pool,
+        900,
+        ("H-1", UNIDAD),
+        (HOY, Some(HOY)),
+        &[jornada(HOY)],
+        Some("2026-12-16T08:00:00-06:00"),
+    )
+    .await;
+    // Monitoreo o el PHP cambiaron el despacho sin tocar el tramo.
+    ejecutar(
+        &pool,
+        "UPDATE despachos SET lugar_carga = 'Andén 4', instrucciones = 'Llamar antes',
+            cita_carga = cita_carga + interval '15 minutes 250 milliseconds'",
+    )
+    .await;
+    let mut esperado = despacho(&pool).await;
+    assert_eq!(esperado["cita"], "16 09:15:00.250");
+    let mut anterior = eventos(&pool).await.len();
+    // Un PATCH, lo que cambia del despacho y el evento que deja, si deja uno.
+    let mut paso = async |cuerpo: Value, cambios: Value, evento: Option<[Value; 2]>| {
+        corregir(&api, 900, cuerpo.clone(), 200).await;
+        esperado = con(esperado.take(), cambios);
+        assert_eq!(despacho(&pool).await, esperado, "{cuerpo}");
+        let nuevos = eventos(&pool).await.split_off(anterior);
+        anterior += nuevos.len();
+        let del_despacho: Vec<[Value; 2]> = nuevos
+            .iter()
+            .filter(|e| e["accion"] == "despacho_corregido")
+            .map(|e| [e["antes"].clone(), e["despues"].clone()])
+            .collect();
+        assert_eq!(del_despacho, Vec::from_iter(evento), "{cuerpo}");
+    };
+    let tramo = |cambios: Value| json!({ "tramos": [con(json!({ "id": 2000 }), cambios)] });
+
+    paso(
+        json!({ "folio": "F-2" }),
+        json!({ "folio": "F-2", "campos": ["folio"] }),
+        Some([json!({ "folio": "H-1" }), json!({ "folio": "F-2" })]),
+    )
+    .await;
+    // Lo que cambia sale del despacho, no del tramo: su cita era otra.
+    paso(
+        tramo(json!({ "destino": "Patio Silao", "cita_carga": "2026-12-16T09:30:00-06:00" })),
+        json!({
+            "destino": "Patio Silao", "cita": "16 09:30:00.000",
+            "campos": ["folio", "destino", "cita_carga"]
+        }),
+        Some([
+            json!({ "destino": "Patio Querétaro", "cita_carga": "2026-12-16T09:15:00-06:00" }),
+            json!({ "destino": "Patio Silao", "cita_carga": "2026-12-16T09:30:00-06:00" }),
+        ]),
+    )
+    .await;
+    // El despacho ya decía eso: el tramo se pone igual y él no se toca.
+    paso(tramo(json!({ "lugar_carga": "Andén 4" })), json!({}), None).await;
+    // Con otra salida de patio cambia además de día (R20).
+    paso(
+        tramo(json!({
+            "salida_patio": "2026-12-17T01:00:00-06:00",
+            "cita_carga": "2026-12-17T02:00:00-06:00",
+            "salida_carga": "2026-12-17T03:00:00-06:00",
+            "descarga_programada": "2026-12-17T04:00:00-06:00",
+        })),
+        json!({
+            "fecha_programada": MANANA, "salida_patio": "17 01:00:00.000",
+            "cita": "17 02:00:00.000", "salida_carga": "17 03:00:00.000",
+            "descarga": "17 04:00:00.000",
+            // `fecha_programada` no es un campo que se capture: el PHP tampoco
+            // lo apunta aquí.
+            "campos": ["folio", "destino", "cita_carga", "salida_patio_programada",
+                       "salida_carga_programada", "descarga_programada"]
+        }),
+        Some([
+            json!({
+                "fecha_programada": HOY,
+                "salida_patio_programada": "2026-12-16T08:00:00-06:00",
+                "cita_carga": "2026-12-16T09:30:00-06:00",
+                "salida_carga_programada": "2026-12-16T10:00:00-06:00",
+                "descarga_programada": "2026-12-16T18:00:00-06:00"
+            }),
+            json!({
+                "fecha_programada": MANANA,
+                "salida_patio_programada": "2026-12-17T01:00:00-06:00",
+                "cita_carga": "2026-12-17T02:00:00-06:00",
+                "salida_carga_programada": "2026-12-17T03:00:00-06:00",
+                "descarga_programada": "2026-12-17T04:00:00-06:00"
+            }),
+        ]),
+    )
+    .await;
+    // Aunque el despacho ya tuviera esa salida, su día se mueve con el tramo:
+    // si no, dejarían de estar vinculados (R27).
+    ejecutar(
+        &pool,
+        "UPDATE despachos SET salida_patio_programada = '2026-12-16T13:00:00-06:00'",
+    )
+    .await;
+    paso(
+        tramo(json!({ "salida_patio": "2026-12-16T13:00:00-06:00" })),
+        json!({ "fecha_programada": HOY, "salida_patio": "16 13:00:00.000" }),
+        Some([
+            json!({ "fecha_programada": MANANA }),
+            json!({ "fecha_programada": HOY }),
+        ]),
+    )
+    .await;
+    assert_eq!(esperado["instrucciones"], "Llamar antes");
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

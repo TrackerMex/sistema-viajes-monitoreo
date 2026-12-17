@@ -8,11 +8,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } 
 
 import { entreComillas } from "../../../lib/api/portal";
 import { ErrorDeApi, type ClienteApi } from "../../../lib/auth/api";
+import { consultaDeSesion } from "../../../lib/auth/sesion";
 import { aRfc3339, diferenciaDias, esFechaValida } from "../../../lib/dominio/fechas";
 import {
   CAMPOS_DE_HORARIO,
   esquemaProgramacion,
-  moverTramoDias,
   tramoVacio,
   validarProgramacion,
   type DatosDeProgramacion,
@@ -32,11 +32,12 @@ import {
   ocultarRuta,
   type RutaFrecuente,
 } from "./apiPlanificar";
+import { claveDelFormulario, type ModoPlanificar } from "./busqueda";
+import { datosDelViaje, moverFechasPropuestas, refrescarCaptura, tramosOrdenados } from "./captura";
 import { DatosGenerales } from "./DatosGenerales";
 import {
   cuerpoCorregir,
   cuerpoCrear,
-  datosDesdeViaje,
   matrizDeCorreccion,
   tramoAPayload,
   type ViajeDetalle,
@@ -44,8 +45,6 @@ import {
 import { BuscadorRutaFrecuente } from "./BuscadorRutaFrecuente";
 import { ListaValidaciones, ResumenViaje, type EstadoDisponibilidad } from "./ResumenViaje";
 import { TarjetaTramo, type CampoDeTramo } from "./TarjetaTramo";
-
-export type ModoPlanificar = "crear" | "duplicar" | "agregar-tramo" | "corregir";
 
 export interface TerminoDeEnvio {
   viajeId: number;
@@ -61,7 +60,8 @@ interface Props {
   escrituraHabilitada: boolean;
   viajePrecargado?: ViajeDetalle | null;
   alTerminar: (termino: TerminoDeEnvio) => void;
-  alRecargarViaje?: () => void;
+  /** Vuelve a pedir el viaje; resuelve con el error si la recarga falla. */
+  alRecargarViaje?: () => Promise<Error | null>;
   alResponderSoloLectura?: () => void;
 }
 
@@ -75,65 +75,98 @@ interface PropsInternas extends Props {
 const TEXTO_SOLO_LECTURA =
   "No se pueden guardar cambios: la aplicación está en modo de solo lectura.";
 
+const TEXTO_SOLO_CONSULTA =
+  "Tu usuario solo puede consultar viajes. Pide a un usuario editor de tu empresa que programe el viaje. Lo que capturaste sigue aquí.";
+
+const TEXTO_SIN_CONEXION = "No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.";
+
+// Un envío sin respuesta tiene el mismo tope que los catálogos del portal:
+// vencido, el resultado es incierto y se reintenta con la misma clave.
+const TOPE_DEL_ENVIO_MS = 20_000;
+
+async function conTope<T>(enviar: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controlador = new AbortController();
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const vencido = new Promise<never>((_, rechazar) => {
+    temporizador = setTimeout(() => {
+      controlador.abort();
+      rechazar(new ErrorDeApi(0, "sin_conexion", "La API no respondió a tiempo."));
+    }, TOPE_DEL_ENVIO_MS);
+  });
+  try {
+    return await Promise.race([enviar(controlador.signal), vencido]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+const versionDe = (viaje: ViajeDetalle) => `${viaje.id}:${viaje.version ?? ""}`;
+
+/** Identifica cada tramo guardado aunque cambie de posición. */
+const clavesDelViaje = (viaje: ViajeDetalle) => tramosOrdenados(viaje).map(({ id }) => `t${id}`);
+
+interface AvisoDeEnvio {
+  mensaje: string;
+  accion?: "reintentar" | "recargar";
+}
+
 function instanteDe(horario: HorarioCapturado): string | null {
   return aRfc3339(horario.fecha, horario.hora);
 }
 
 export function FormularioViajeInterno(props: PropsInternas) {
   const { api, clientes, hoy, modo, escrituraHabilitada } = props;
-  const viaje = props.viajePrecargado ?? null;
+  // El viaje con el que se está capturando. Solo cambia junto con los valores
+  // del formulario (ver «Otra versión del viaje»), para que los dos digan lo mismo.
+  const [viaje, setViaje] = useState(props.viajePrecargado ?? null);
   const anunciar = useConfirmacion();
   const queryClient = useQueryClient();
 
-  const valoresIniciales = useMemo<DatosDeProgramacion>(() => {
-    if (viaje && modo !== "crear") {
-      const desdeViaje = datosDesdeViaje(viaje, {
-        folio: modo === "duplicar" ? "" : viaje.folio,
-      });
-      if (modo === "agregar-tramo") {
-        const ultimaFecha =
-          desdeViaje.tramos.at(-1)?.descarga.fecha || desdeViaje.fecha_inicio || hoy;
-        return { ...desdeViaje, tramos: [...desdeViaje.tramos, tramoVacio(ultimaFecha)] };
-      }
-      return desdeViaje;
-    }
-    return {
-      cliente_id: clientes[0]?.id ?? "",
-      folio: "",
-      fecha_inicio: hoy,
-      unidad_id: "",
-      operador_id: "",
-      tramos: [tramoVacio(hoy)],
-    };
-    // Solo al montar: la precarga llega antes de montar (la ruta espera).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [valoresIniciales] = useState<DatosDeProgramacion>(() =>
+    viaje && modo !== "crear"
+      ? datosDelViaje(modo, viaje, hoy)
+      : {
+          cliente_id: clientes[0]?.id ?? "",
+          folio: "",
+          fecha_inicio: hoy,
+          unidad_id: "",
+          operador_id: "",
+          tramos: [tramoVacio(hoy)],
+        },
+  );
+  // Una clave por tramo: los errores, los campos tocados y las fechas cambiadas
+  // a mano siguen a su tramo aunque se quite uno anterior.
+  const [claves, setClaves] = useState<string[]>(() => [
+    ...(viaje && modo !== "crear" ? clavesDelViaje(viaje) : []),
+    ...(modo === "crear" || modo === "agregar-tramo" ? ["nuevo"] : []),
+  ]);
+  const claveDe = (indice: number) => claves[indice] ?? `sin-clave-${indice}`;
+  const tramosAgregadosRef = useRef(0);
 
   const inicialesRef = useRef(valoresIniciales);
-  const datosRef = useRef(valoresIniciales);
   const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
   const [intento, setIntento] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [recargando, setRecargando] = useState(false);
   const [erroresServidor, setErroresServidor] = useState<Record<string, string>>({});
-  const [avisoEnvio, setAvisoEnvio] = useState<{
-    mensaje: string;
-    reintentar: boolean;
-    recargar?: boolean;
-  } | null>(null);
+  const [avisoEnvio, setAvisoEnvio] = useState<AvisoDeEnvio | null>(null);
+  const [avisoRecarga, setAvisoRecarga] = useState<string | null>(null);
+  const [perdidos, setPerdidos] = useState<string[]>([]);
   const [avisoErrores, setAvisoErrores] = useState<string | null>(null);
-  const [empalmeDelEnvio, setEmpalmeDelEnvio] = useState<string | null>(null);
+  const [empalmeDelEnvio, setEmpalmeDelEnvio] = useState<{
+    campo: "unidad_id" | "operador_id";
+    mensaje: string;
+    parametros: string | null;
+  } | null>(null);
   const claveRef = useRef<{ huella: string; clave: string } | null>(null);
   const permitirPropioRef = useRef(false);
   const permitirSalirRef = props.referenciaSalida?.permitir ?? permitirPropioRef;
   const sucioExternoRef = props.referenciaSalida?.sucio;
 
-  const indiceNuevo = modo === "agregar-tramo" && viaje ? valoresIniciales.tramos.length - 1 : -1;
   // Los tramos precargados se ordenan igual que en `datosDesdeViaje`, para que
   // índices, matrices e instantes guardados coincidan con los del formulario.
-  const tramosDelViaje = useMemo(
-    () => (viaje ? [...(viaje.tramos ?? [])].sort((a, b) => a.tramo_numero - b.tramo_numero) : []),
-    [viaje],
-  );
+  const tramosDelViaje = useMemo(() => tramosOrdenados(viaje), [viaje]);
+  const indiceNuevo = modo === "agregar-tramo" && viaje ? tramosDelViaje.length : -1;
   const matrices = useMemo(
     () => tramosDelViaje.map((tramo) => matrizDeCorreccion(tramo, hoy)),
     [tramosDelViaje, hoy],
@@ -206,7 +239,6 @@ export function FormularioViajeInterno(props: PropsInternas) {
     errores: estado.errors,
   }));
   const valores = instantanea.valores;
-  datosRef.current = valores;
 
   const clienteId = Number(valores.cliente_id) || 0;
   const catalogosActivos = (modo === "crear" || modo === "duplicar") && clienteId > 0;
@@ -214,14 +246,18 @@ export function FormularioViajeInterno(props: PropsInternas) {
     queryKey: ["planificar", "unidades", clienteId],
     enabled: catalogosActivos,
     queryFn: async ({ signal }) => (await listarUnidades(api, clienteId, signal)).unidades,
+    retry: 1,
   });
   const operadoresConsulta = useQuery({
     queryKey: ["planificar", "operadores", clienteId],
     enabled: catalogosActivos,
     queryFn: async ({ signal }) => (await listarOperadores(api, clienteId, signal)).operadores,
+    retry: 1,
   });
   const unidades = unidadesConsulta.data ?? [];
   const operadores = operadoresConsulta.data ?? [];
+  const fallaronUnidades = unidadesConsulta.isError && unidades.length === 0;
+  const fallaronOperadores = operadoresConsulta.isError && operadores.length === 0;
 
   // Al duplicar, el operador se resuelve desde la unidad precargada (R61).
   const operadorResueltoRef = useRef(false);
@@ -234,6 +270,8 @@ export function FormularioViajeInterno(props: PropsInternas) {
     const resuelto = porUnidad ?? porNombre;
     if (resuelto) {
       operadorResueltoRef.current = true;
+      // Lo completa la pantalla, no la persona: no cuenta como cambio sin enviar.
+      inicialesRef.current = { ...inicialesRef.current, operador_id: resuelto };
       fijar("operador_id", resuelto);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,7 +332,6 @@ export function FormularioViajeInterno(props: PropsInternas) {
     }
     const temporizador = setTimeout(() => {
       setParametrosConfirmados(parametrosEmpalme);
-      setEmpalmeDelEnvio(null);
     }, 400);
     return () => clearTimeout(temporizador);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,6 +344,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
       claveParametros && parametrosConfirmados ? JSON.stringify(parametrosConfirmados) : "",
     ],
     enabled: parametrosConfirmados !== null,
+    retry: 1,
     queryFn: async ({ signal }) => {
       const parametros = parametrosConfirmados!;
       return (
@@ -353,17 +391,23 @@ export function FormularioViajeInterno(props: PropsInternas) {
   })();
 
   const claveConfirmada = parametrosConfirmados ? JSON.stringify(parametrosConfirmados) : null;
-  const disponibilidad: EstadoDisponibilidad = empalmeDelEnvio
+  // El empalme que respondió el envío vale para esa unidad, ese operador y esos
+  // horarios: si algo de eso cambia, deja de mostrarse (R58).
+  const empalmeVigente =
+    empalmeDelEnvio && empalmeDelEnvio.parametros === claveParametros ? empalmeDelEnvio : null;
+  const disponibilidad: EstadoDisponibilidad = empalmeVigente
     ? { estado: "comprobando" }
     : parametrosEmpalme === null
       ? { estado: "sin_datos", falta: textoFaltaParaEmpalmes }
-      : claveConfirmada !== claveParametros ||
-          empalmesConsulta.isFetching ||
-          empalmesConsulta.data === undefined
+      : claveConfirmada !== claveParametros || empalmesConsulta.isFetching
         ? { estado: "comprobando" }
-        : empalmesConsulta.data.length > 0
-          ? { estado: "empalme", empalme: empalmesConsulta.data[0]! }
-          : { estado: "disponible" };
+        : empalmesConsulta.isError
+          ? { estado: "error" }
+          : empalmesConsulta.data === undefined
+            ? { estado: "comprobando" }
+            : empalmesConsulta.data.length > 0
+              ? { estado: "empalme", empalme: empalmesConsulta.data[0]! }
+              : { estado: "disponible" };
 
   // ---- Errores visibles: del servidor, o de la única validación al salir del campo.
   const erroresPuros = useMemo(
@@ -373,6 +417,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
 
   function errorVisible(clave: string, campo: string, tramo?: number): string | undefined {
     if (erroresServidor[clave]) return erroresServidor[clave];
+    if (empalmeVigente?.campo === clave) return empalmeVigente.mensaje;
     const visible = intento || tocados.has(clave);
     if (!visible) return undefined;
     const puro = erroresPuros.find(
@@ -405,24 +450,28 @@ export function FormularioViajeInterno(props: PropsInternas) {
     (form.setFieldValue as (f: string, v: unknown) => void)(campo, valor);
   }
 
+  // R53: la última fecha de inicio válida, de la que parten las propuestas, y
+  // las fechas que la persona cambió a mano, que no se mueven con ella.
+  const inicioDeHorariosRef = useRef(valoresIniciales.fecha_inicio);
+  const fechasAManoRef = useRef<Set<string>>(new Set());
+
   const alCambiarFechaInicio = (valor: string) => {
     quitarErrorServidor("fecha_inicio");
-    const anteriores = form.state.values;
-    const previa = anteriores.fecha_inicio;
     fijar("fecha_inicio", valor);
-    if (modo === "duplicar" && esFechaValida(previa) && esFechaValida(valor)) {
-      const dias = diferenciaDias(previa, valor);
-      if (dias !== 0)
-        fijar(
-          "tramos",
-          anteriores.tramos.map((tramo) => moverTramoDias(tramo, dias)),
-        );
-      return;
-    }
-    if ((modo === "crear" || modo === "duplicar") && anteriores.tramos[0]) {
-      if (anteriores.tramos[0].salida_patio.fecha === "")
-        fijar("tramos[0].salida_patio.fecha", valor);
-    }
+    // Al teclear el año pasan fechas como 0202-12-18: no mueven los horarios.
+    if (!esFechaValida(valor) || valor < hoy) return;
+    const previa = inicioDeHorariosRef.current;
+    inicioDeHorariosRef.current = valor;
+    const dias = esFechaValida(previa) ? diferenciaDias(previa, valor) : 0;
+    if (dias !== 0)
+      fijar(
+        "tramos",
+        moverFechasPropuestas(form.state.values.tramos, dias, (indice, campo) =>
+          fechasAManoRef.current.has(`${claveDe(indice)}:${campo}`),
+        ),
+      );
+    if (form.state.values.tramos[0]?.salida_patio.fecha === "")
+      fijar("tramos[0].salida_patio.fecha", valor);
   };
 
   const alCambiarHorario = (
@@ -431,9 +480,15 @@ export function FormularioViajeInterno(props: PropsInternas) {
     subcampo: "fecha" | "hora",
     valor: string,
   ) => {
-    quitarErrorServidor(`${indice}:${campo}`);
+    quitarErrorServidor(`${claveDe(indice)}:${campo}`);
     fijar(`tramos[${indice}].${campo}.${subcampo}`, valor);
-    if (subcampo !== "fecha" || valor === "") return;
+    if (subcampo !== "fecha") return;
+    const claveDeFecha = `${claveDe(indice)}:${campo}`;
+    // Una fecha borrada vuelve a aceptar propuestas.
+    if (valor === "") fechasAManoRef.current.delete(claveDeFecha);
+    else fechasAManoRef.current.add(claveDeFecha);
+    // Igual que en la fecha de inicio: un año a medio teclear no se propone.
+    if (!esFechaValida(valor) || valor < hoy) return;
     const actuales = form.state.values;
     const tramo = actuales.tramos[indice];
     if (!tramo) return;
@@ -446,15 +501,17 @@ export function FormularioViajeInterno(props: PropsInternas) {
     if (campo === "descarga" && actuales.tramos[indice + 1]?.salida_patio.fecha === "")
       fijar(`tramos[${indice + 1}].salida_patio.fecha`, valor);
     if (campo === "salida_patio" && indice === 0 && actuales.fecha_inicio === "")
-      fijar("fecha_inicio", valor);
+      alCambiarFechaInicio(valor);
   };
 
   const alCambiarRegreso = (indice: number, marcada: boolean) => {
     fijar(`tramos[${indice}].requiere_regreso_origen`, marcada);
     const tramo = form.state.values.tramos[indice];
     if (!tramo) return;
-    if (!marcada) fijar(`tramos[${indice}].regreso_origen`, { fecha: "", hora: "" });
-    else if (tramo.regreso_origen.fecha === "")
+    if (!marcada) {
+      fijar(`tramos[${indice}].regreso_origen`, { fecha: "", hora: "" });
+      fechasAManoRef.current.delete(`${claveDe(indice)}:regreso_origen`);
+    } else if (tramo.regreso_origen.fecha === "")
       fijar(`tramos[${indice}].regreso_origen.fecha`, tramo.descarga.fecha);
   };
 
@@ -462,7 +519,9 @@ export function FormularioViajeInterno(props: PropsInternas) {
     quitarErrorServidor("unidad_id");
     fijar("unidad_id", valor === "" ? "" : Number(valor));
     const unidad = unidades.find((u) => String(u.id) === valor);
-    if (unidad) fijar("operador_id", unidad.operador_id ?? "");
+    if (!unidad) return;
+    quitarErrorServidor("operador_id");
+    fijar("operador_id", unidad.operador_id ?? "");
   };
 
   const alAgregarTramo = () => {
@@ -470,7 +529,19 @@ export function FormularioViajeInterno(props: PropsInternas) {
     if (actuales.tramos.length >= 20) return;
     const fecha = actuales.tramos.at(-1)?.descarga.fecha || actuales.fecha_inicio || hoy;
     fijar("tramos", [...actuales.tramos, tramoVacio(fecha)]);
+    tramosAgregadosRef.current += 1;
+    const clave = `agregado-${tramosAgregadosRef.current}`;
+    setClaves((previas) => [...previas, clave]);
   };
+
+  // R63: al quitar un tramo, el foco va al anterior, o al que queda primero.
+  const titulosRef = useRef(new Map<string, HTMLHeadingElement>());
+  const tituloPorEnfocarRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (tituloPorEnfocarRef.current === null) return;
+    titulosRef.current.get(tituloPorEnfocarRef.current)?.focus();
+    tituloPorEnfocarRef.current = null;
+  }, [claves]);
 
   const alQuitarTramo = (indice: number) => {
     const actuales = form.state.values;
@@ -479,9 +550,14 @@ export function FormularioViajeInterno(props: PropsInternas) {
       "tramos",
       actuales.tramos.filter((_, i) => i !== indice),
     );
+    tituloPorEnfocarRef.current = claveDe(indice === 0 ? 1 : indice - 1);
+    const quitada = claveDe(indice);
+    setClaves((previas) => previas.filter((clave) => clave !== quitada));
   };
 
   const alElegirRuta = (indice: number, ruta: RutaFrecuente) => {
+    for (const campo of ["ruta", "origen", "lugar_carga", "destino", "instrucciones"])
+      quitarErrorServidor(`${claveDe(indice)}:${campo}`);
     fijar(`tramos[${indice}].ruta`, ruta.ruta ?? "");
     fijar(`tramos[${indice}].origen`, ruta.origen ?? "");
     fijar(`tramos[${indice}].lugar_carga`, ruta.lugar_carga ?? "");
@@ -500,8 +576,19 @@ export function FormularioViajeInterno(props: PropsInternas) {
   /** El foco va al primer campo con error, en el orden del documento. */
   function enfocarPrimerCampoConError() {
     requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      document.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
     });
+  }
+
+  const deCaptura = modo === "crear" || modo === "duplicar";
+
+  /**
+   * Lleva a la persona al campo que nombra la API (R58). Si ese campo no se
+   * puede editar en este modo no recibe el foco: el mensaje va también arriba.
+   */
+  function llevarAlCampo(editable: boolean, mensaje: string) {
+    if (editable) enfocarPrimerCampoConError();
+    else setAvisoEnvio({ mensaje });
   }
 
   /** Portón único de envío (REV 1/3): con errores visibles no sale nada. */
@@ -513,7 +600,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
   }
 
   async function procesar(datos: DatosDeProgramacion): Promise<boolean> {
-    if (!escrituraHabilitada || enviando) return false;
+    if (!escrituraHabilitada || enviando || recargando) return false;
     const errores = validarProgramacion(datos, hoy, opcionesValidacion);
     if (errores.length > 0) {
       bloquearPorErrores(errores.length);
@@ -522,13 +609,14 @@ export function FormularioViajeInterno(props: PropsInternas) {
     if ((modo === "agregar-tramo" || modo === "corregir") && !viaje?.version) {
       setAvisoEnvio({
         mensaje: "No se pudo cargar la versión del viaje. Vuelve a cargarlo.",
-        reintentar: false,
-        recargar: true,
+        accion: "recargar",
       });
       return false;
     }
     setEnviando(true);
     setAvisoEnvio(null);
+    setAvisoRecarga(null);
+    setPerdidos([]);
     setEmpalmeDelEnvio(null);
     try {
       const version = viaje?.version ?? null;
@@ -538,34 +626,43 @@ export function FormularioViajeInterno(props: PropsInternas) {
         const clave = clavePara(
           JSON.stringify({ ruta: "agregar-tramo", id: viaje!.id, cuerpo, version }),
         );
-        const { data } = await api.POST("/api/v2/viajes/{id}/tramos", {
-          params: {
-            header: { "Idempotency-Key": clave, "If-Match": entreComillas(version!) },
-            path: { id: viaje!.id },
-          },
-          body: cuerpo,
-        });
+        const { data } = await conTope((signal) =>
+          api.POST("/api/v2/viajes/{id}/tramos", {
+            params: {
+              header: { "Idempotency-Key": clave, "If-Match": entreComillas(version!) },
+              path: { id: viaje!.id },
+            },
+            body: cuerpo,
+            signal,
+          }),
+        );
         viajeRespuesta = data?.viaje;
       } else if (modo === "corregir") {
         const cuerpo = cuerpoCorregir(datos, viaje!);
         const clave = clavePara(
           JSON.stringify({ ruta: "corregir", id: viaje!.id, cuerpo, version }),
         );
-        const { data } = await api.PATCH("/api/v2/viajes/{id}", {
-          params: {
-            header: { "Idempotency-Key": clave, "If-Match": entreComillas(version!) },
-            path: { id: viaje!.id },
-          },
-          body: cuerpo,
-        });
+        const { data } = await conTope((signal) =>
+          api.PATCH("/api/v2/viajes/{id}", {
+            params: {
+              header: { "Idempotency-Key": clave, "If-Match": entreComillas(version!) },
+              path: { id: viaje!.id },
+            },
+            body: cuerpo,
+            signal,
+          }),
+        );
         viajeRespuesta = data?.viaje;
       } else {
         const cuerpo = cuerpoCrear(datos);
         const clave = clavePara(JSON.stringify({ ruta: "crear", cuerpo }));
-        const { data } = await api.POST("/api/v2/viajes", {
-          params: { header: { "Idempotency-Key": clave } },
-          body: cuerpo,
-        });
+        const { data } = await conTope((signal) =>
+          api.POST("/api/v2/viajes", {
+            params: { header: { "Idempotency-Key": clave } },
+            body: cuerpo,
+            signal,
+          }),
+        );
         viajeRespuesta = data?.viaje;
       }
       const folio = viajeRespuesta?.folio ?? datos.folio.trim();
@@ -593,7 +690,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
       });
       return true;
     } catch (error) {
-      tratarErrorDeEnvio(error);
+      await tratarErrorDeEnvio(error);
       return false;
     } finally {
       setEnviando(false);
@@ -601,51 +698,59 @@ export function FormularioViajeInterno(props: PropsInternas) {
   }
   procesarRef.current = procesar;
 
-  function tratarErrorDeEnvio(error: unknown) {
+  /**
+   * R50/R58: con un 403 el rol pudo cambiar con el formulario abierto. Se vuelve
+   * a consultar la sesión para decir qué pasó, sin tocar la captura; el resto
+   * del portal toma el rol nuevo al navegar.
+   */
+  async function avisarSinPermiso(mensaje: string) {
+    const sesion = await conTope(() =>
+      queryClient.fetchQuery({ ...consultaDeSesion(api), staleTime: 0 }),
+    ).catch(() => null);
+    const soloConsulta = sesion !== null && sesion.rol !== "cliente_editor";
+    setAvisoEnvio({ mensaje: soloConsulta ? TEXTO_SOLO_CONSULTA : mensaje });
+  }
+
+  async function tratarErrorDeEnvio(error: unknown) {
     if (!(error instanceof ErrorDeApi)) {
       // No vino de la API (el cliente ya envuelve la red en ErrorDeApi):
       // es un error al preparar el envío en la propia web, no la conexión.
       setAvisoEnvio({
         mensaje: "No se pudo preparar el envío. Revisa los datos capturados e inténtalo de nuevo.",
-        reintentar: false,
       });
       return;
     }
     const { codigo, estado, message } = error;
     if (codigo === "solo_lectura") {
       props.alResponderSoloLectura?.();
-      void queryClient.invalidateQueries({
-        predicate: (consulta) => consulta.queryKey[0] === "planificar",
-      });
-      setAvisoEnvio({ mensaje: message || TEXTO_SOLO_LECTURA, reintentar: false });
+      setAvisoEnvio({ mensaje: message || TEXTO_SOLO_LECTURA });
       return;
     }
     if (codigo === "empalme") {
-      const enOperador = /^el operador/i.test(message);
-      setErroresServidor((previos) => ({
-        ...previos,
-        [enOperador ? "operador_id" : "unidad_id"]: message,
-      }));
-      setEmpalmeDelEnvio(message);
-      enfocarPrimerCampoConError();
+      setEmpalmeDelEnvio({
+        campo: /^el operador/i.test(message) ? "operador_id" : "unidad_id",
+        mensaje: message,
+        parametros: claveParametros,
+      });
+      llevarAlCampo(deCaptura, message);
       return;
     }
     if (codigo === "folio_repetido") {
       setErroresServidor((previos) => ({ ...previos, folio: message }));
-      enfocarPrimerCampoConError();
+      llevarAlCampo(folioEditable, message);
       return;
     }
     if (estado === 400 && codigo === "datos_invalidos") {
       const campoApi = /«([^»]+)»/.exec(message)?.[1];
       if (campoApi) {
-        const clave = claveDesdeCampoApi(campoApi);
-        if (clave) {
-          setErroresServidor((previos) => ({ ...previos, [clave]: message }));
-          enfocarPrimerCampoConError();
+        const campo = campoDesdeApi(campoApi);
+        if (campo) {
+          setErroresServidor((previos) => ({ ...previos, [campo.clave]: message }));
+          llevarAlCampo(campo.editable, message);
           return;
         }
       }
-      setAvisoEnvio({ mensaje: message, reintentar: false });
+      setAvisoEnvio({ mensaje: message });
       return;
     }
     if (
@@ -655,28 +760,32 @@ export function FormularioViajeInterno(props: PropsInternas) {
       codigo === "fuera_de_ventana" ||
       estado === 404
     ) {
-      setAvisoEnvio({ mensaje: message, reintentar: false, recargar: true });
+      setAvisoEnvio({ mensaje: message, accion: "recargar" });
       return;
     }
     if (estado === 403) {
-      setAvisoEnvio({ mensaje: message, reintentar: false });
+      // Sin acceso a Tracker, el cliente de la API ya lleva a «Sin acceso».
+      if (codigo === "sin_permiso") await avisarSinPermiso(message);
+      else setAvisoEnvio({ mensaje: message });
       return;
     }
-    setAvisoEnvio({
-      mensaje: "No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.",
-      reintentar: true,
-    });
+    setAvisoEnvio({ mensaje: TEXTO_SIN_CONEXION, accion: "reintentar" });
   }
 
   /**
-   * Campo del contrato → clave de error visible en el formulario. La API
-   * identifica cada tramo por su número en el viaje en las tres escrituras
-   * (crear enumera 1..n al programar; corregir usa `tramo_numero` también
-   * para errores de formato, ver `routes/programacion.rs`); si ese número no
-   * está en el formulario, no hay campo al que pegarlo y el mensaje va arriba.
+   * Campo del contrato → clave de error visible en el formulario, y si se
+   * puede editar en este modo. La API identifica cada tramo por su número en el
+   * viaje en las tres escrituras (crear enumera 1..n al programar; corregir usa
+   * `tramo_numero` también para errores de formato, ver
+   * `routes/programacion.rs`); si ese número no está en el formulario, no hay
+   * campo al que pegarlo y el mensaje va arriba.
    * En agregar-tramo el campo viene sin prefijo y es del tramo nuevo.
    */
-  function claveDesdeCampoApi(campoApi: string): string | null {
+  function campoDesdeApi(campoApi: string): { clave: string; editable: boolean } | null {
+    const enTramo = (indice: number, campo: string) => ({
+      clave: `${claveDe(indice)}:${campo}`,
+      editable: indicesEditables?.includes(indice) ?? true,
+    });
     const normalizar = (campo: string) =>
       campo === "descarga_programada"
         ? "descarga"
@@ -692,7 +801,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
           ? tramosDelViaje.map((tramo) => tramo.tramo_numero)
           : valores.tramos.map((_, i) => i + 1);
       const indice = numeros.indexOf(numero);
-      return indice >= 0 ? `${indice}:${campo}` : null;
+      return indice >= 0 ? enTramo(indice, campo) : null;
     }
     if (modo === "agregar-tramo") {
       const camposDelTramo = [
@@ -708,10 +817,11 @@ export function FormularioViajeInterno(props: PropsInternas) {
         "regreso_origen_programado",
         "requiere_regreso_origen",
       ];
-      if (camposDelTramo.includes(campoApi)) return `${indiceNuevo}:${normalizar(campoApi)}`;
+      if (camposDelTramo.includes(campoApi)) return enTramo(indiceNuevo, normalizar(campoApi));
     }
-    if (["folio", "unidad_id", "operador_id", "cliente_id", "fecha_inicio"].includes(campoApi))
-      return campoApi;
+    if (campoApi === "folio") return { clave: campoApi, editable: folioEditable };
+    if (["unidad_id", "operador_id", "cliente_id", "fecha_inicio"].includes(campoApi))
+      return { clave: campoApi, editable: deCaptura };
     return null;
   }
 
@@ -736,27 +846,89 @@ export function FormularioViajeInterno(props: PropsInternas) {
     sucioRef.current = JSON.stringify(valores) !== JSON.stringify(inicialesRef.current);
   }, [valores, sucioRef]);
 
-  // Recargar el viaje tras un 409 (R62): si cambia la versión, se reinicia.
-  const huellaPrecarga = viaje ? `${viaje.id}:${viaje.version ?? ""}` : null;
-  const huellaPreviaRef = useRef(huellaPrecarga);
+  // ---- Otra versión del viaje (R58, R62). Llega con «Volver a cargar», por un
+  // 503 o porque la consulta se refresca sola. Nunca reinicia el formulario:
+  // toma lo nuevo donde la persona no cambió nada y conserva lo demás. La copia
+  // de un viaje no depende de su versión y no cambia. Con un envío incierto se
+  // espera: «Reintentar» tiene que repetir la misma petición.
+  const envioPendiente = enviando || avisoEnvio?.accion === "reintentar";
+  const viajeRecibido = props.viajePrecargado ?? null;
+  const diaDeLaCapturaRef = useRef(hoy);
   useEffect(() => {
-    if (!huellaPrecarga || !viaje || huellaPreviaRef.current === huellaPrecarga) return;
-    huellaPreviaRef.current = huellaPrecarga;
-    const nuevos = datosDesdeViaje(viaje, {
-      folio: modo === "duplicar" ? "" : viaje.folio,
+    if (modo !== "agregar-tramo" && modo !== "corregir") return;
+    if (!viaje || !viajeRecibido || envioPendiente) return;
+    if (versionDe(viajeRecibido) === versionDe(viaje) && diaDeLaCapturaRef.current === hoy) return;
+    diaDeLaCapturaRef.current = hoy;
+    const refrescada = refrescarCaptura({
+      modo,
+      hoy,
+      anterior: viaje,
+      nuevo: viajeRecibido,
+      capturado: form.state.values,
     });
-    if (modo === "agregar-tramo") {
-      const ultimaFecha = nuevos.tramos.at(-1)?.descarga.fecha || nuevos.fecha_inicio || hoy;
-      nuevos.tramos = [...nuevos.tramos, tramoVacio(ultimaFecha)];
-    }
-    inicialesRef.current = nuevos;
-    form.reset(nuevos);
-    setErroresServidor({});
-    setIntento(false);
-    setTocados(new Set());
-    setAvisoEnvio(null);
+    inicialesRef.current = refrescada.iniciales;
+    for (const [campo, valor] of Object.entries(refrescada.datos)) fijar(campo, valor);
+    setViaje(viajeRecibido);
+    setClaves((previas) => [
+      ...clavesDelViaje(viajeRecibido),
+      ...(modo === "agregar-tramo" ? previas.slice(-1) : []),
+    ]);
+    setPerdidos((previos) => [...previos, ...refrescada.perdidos]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [huellaPrecarga]);
+  }, [viajeRecibido, hoy, envioPendiente]);
+
+  /** Al crear y al duplicar, lo que pudo cambiar son los catálogos (R58). */
+  async function recargarCatalogos(): Promise<Error | null> {
+    const [nuevasUnidades, nuevosOperadores] = await Promise.all([
+      unidadesConsulta.refetch(),
+      operadoresConsulta.refetch(),
+    ]);
+    const error = nuevasUnidades.error ?? nuevosOperadores.error;
+    if (error) return error;
+    const { unidad_id, operador_id } = form.state.values;
+    // Lo elegido que ya no está en el catálogo se tiene que elegir otra vez.
+    for (const [campo, elegido, opciones] of [
+      ["unidad_id", unidad_id, nuevasUnidades.data],
+      ["operador_id", operador_id, nuevosOperadores.data],
+    ] as const)
+      if (elegido && !opciones?.some(({ id }) => String(id) === String(elegido))) {
+        fijar(campo, "");
+        marcarTocado(campo);
+      }
+    return null;
+  }
+
+  async function volverACargar() {
+    if (recargando) return;
+    setRecargando(true);
+    const error = deCaptura ? await recargarCatalogos() : await props.alRecargarViaje?.();
+    setRecargando(false);
+    if (error) {
+      const causa = deCaptura
+        ? "No se pudieron volver a cargar las unidades y los operadores."
+        : error instanceof ErrorDeApi && error.estado === 404
+          ? error.message
+          : "No se pudo volver a cargar el viaje.";
+      setAvisoEnvio({
+        mensaje: `${causa} Lo que capturaste sigue aquí: revisa tu conexión y vuelve a intentarlo.`,
+        accion: "recargar",
+      });
+      return;
+    }
+    setErroresServidor({});
+    setAvisoEnvio(null);
+    setAvisoRecarga(
+      `${deCaptura ? "Unidades y operadores actualizados" : "Viaje actualizado"}. Lo que capturaste sigue aquí: revísalo y vuelve a enviarlo.`,
+    );
+  }
+
+  // R58: el aviso de un envío o de una recarga recibe el foco, y con él queda a
+  // la vista: el botón de enviar está al final de un formulario alto.
+  const avisosRef = useRef<HTMLDivElement>(null);
+  const botonEnviarRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (avisoEnvio || avisoRecarga) avisosRef.current?.focus();
+  }, [avisoEnvio, avisoRecarga]);
 
   const unidadTexto =
     unidades.find((u) => String(u.id) === String(valores.unidad_id))?.economico ??
@@ -800,6 +972,16 @@ export function FormularioViajeInterno(props: PropsInternas) {
     });
   });
   const primerTramoFueraDeOrden = horariosInvalidos.find((error) => error.tramo)?.tramo;
+  // R56: la primera salida es la del primer tramo que cuenta en el viaje.
+  const primeraSalida =
+    valores.tramos.find((_, indice) => deCaptura || tramosDelViaje[indice]?.estado !== "cancelado")
+      ?.salida_patio.fecha ?? "";
+  const salidaFueraDeInicio =
+    esFechaValida(primeraSalida) &&
+    esFechaValida(valores.fecha_inicio) &&
+    primeraSalida !== valores.fecha_inicio
+      ? { salida: primeraSalida, inicio: valores.fecha_inicio }
+      : undefined;
 
   const textoBoton = modo === "corregir" ? "Guardar correcciones" : "Enviar a monitoreo";
 
@@ -817,29 +999,54 @@ export function FormularioViajeInterno(props: PropsInternas) {
             </Aviso>
           ) : null}
           {avisoErrores ? <Aviso tono="error">{avisoErrores}</Aviso> : null}
-          {avisoEnvio ? (
-            <Aviso
-              tono="error"
-              acciones={
-                avisoEnvio.recargar ? (
-                  <Boton
-                    variante="borde"
-                    onClick={() => {
-                      setAvisoEnvio(null);
-                      props.alRecargarViaje?.();
-                    }}
-                  >
-                    Volver a cargar
-                  </Boton>
-                ) : avisoEnvio.reintentar ? (
-                  <Boton variante="borde" onClick={() => void procesar(form.state.values)}>
-                    Reintentar
-                  </Boton>
-                ) : undefined
-              }
+          {avisoEnvio || avisoRecarga || perdidos.length > 0 ? (
+            <div
+              ref={avisosRef}
+              tabIndex={-1}
+              className="flex min-w-0 flex-col gap-3 rounded-chip outline-none focus-visible:foco"
             >
-              {avisoEnvio.mensaje}
-            </Aviso>
+              {avisoEnvio ? (
+                <Aviso
+                  tono="error"
+                  acciones={
+                    avisoEnvio.accion === "recargar" ? (
+                      <Boton
+                        variante="borde"
+                        cargando={recargando}
+                        onClick={() => void volverACargar()}
+                      >
+                        Volver a cargar
+                      </Boton>
+                    ) : avisoEnvio.accion === "reintentar" ? (
+                      <Boton
+                        variante="borde"
+                        onClick={() => {
+                          // El aviso se quita al reenviar: el foco va al botón que espera.
+                          botonEnviarRef.current?.focus();
+                          void procesar(form.state.values);
+                        }}
+                      >
+                        Reintentar
+                      </Boton>
+                    ) : undefined
+                  }
+                >
+                  {avisoEnvio.mensaje}
+                </Aviso>
+              ) : null}
+              {perdidos.length > 0 ? (
+                <Aviso tono="error">
+                  <p>El viaje cambió y esto ya no se puede corregir. No se enviará:</p>
+                  <ul className="list-disc pl-5">
+                    {perdidos.map((perdido) => (
+                      <li key={perdido}>{perdido}</li>
+                    ))}
+                  </ul>
+                </Aviso>
+              ) : avisoRecarga ? (
+                <Aviso tono="info">{avisoRecarga}</Aviso>
+              ) : null}
+            </div>
           ) : null}
 
           <Tarjeta tono="hoja" como="div" className="flex min-w-0 flex-col gap-6">
@@ -856,13 +1063,20 @@ export function FormularioViajeInterno(props: PropsInternas) {
               unidades={unidades}
               operadores={operadores}
               cargandoCatalogos={unidadesConsulta.isPending || operadoresConsulta.isPending}
+              fallaronUnidades={fallaronUnidades}
+              fallaronOperadores={fallaronOperadores}
+              alReintentarCatalogos={() => {
+                if (fallaronUnidades) void unidadesConsulta.refetch();
+                if (fallaronOperadores) void operadoresConsulta.refetch();
+              }}
               deshabilitado={enviando}
-              soloLectura={modo === "agregar-tramo" || modo === "corregir"}
+              soloLectura={!deCaptura}
               folioEditable={folioEditable}
               errores={erroresGenerales}
               clientes={clientes}
               alCambiarCliente={(valor) => {
-                quitarErrorServidor("cliente_id");
+                for (const campo of ["cliente_id", "unidad_id", "operador_id"])
+                  quitarErrorServidor(campo);
                 fijar("cliente_id", valor === "" ? "" : Number(valor));
                 fijar("unidad_id", "");
                 fijar("operador_id", "");
@@ -881,6 +1095,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
             />
 
             {valores.tramos.map((tramo, indice) => {
+              const clave = claveDe(indice);
               const esNuevo = modo === "agregar-tramo" && indice === indiceNuevo;
               const matriz = modo === "corregir" ? matrices[indice] : undefined;
               const soloLecturaTramo =
@@ -900,13 +1115,17 @@ export function FormularioViajeInterno(props: PropsInternas) {
                     "descarga",
                     "regreso_origen",
                   ] as CampoDeTramo[]
-                ).map((campo) => [campo, errorVisible(`${indice}:${campo}`, campo, indice + 1)]),
+                ).map((campo) => [campo, errorVisible(`${clave}:${campo}`, campo, indice + 1)]),
               ) as Partial<Record<CampoDeTramo, string>>;
               const clienteRuta = Number(valores.cliente_id) || (viaje?.cliente_id ?? 0);
               return (
                 <TarjetaTramo
-                  key={indice}
+                  key={clave}
                   numero={indice + 1}
+                  tituloRef={(titulo) => {
+                    if (titulo) titulosRef.current.set(clave, titulo);
+                    else titulosRef.current.delete(clave);
+                  }}
                   tramo={tramo}
                   deshabilitado={enviando}
                   soloLectura={soloLecturaTramo}
@@ -945,14 +1164,14 @@ export function FormularioViajeInterno(props: PropsInternas) {
                     )
                   }
                   alCambiarTexto={(campo, valor) => {
-                    quitarErrorServidor(`${indice}:${campo}`);
+                    quitarErrorServidor(`${clave}:${campo}`);
                     fijar(`tramos[${indice}].${campo}`, valor);
                   }}
                   alCambiarHorario={(campo, subcampo, valor) =>
                     alCambiarHorario(indice, campo, subcampo, valor)
                   }
                   alCambiarRegreso={(marcada) => alCambiarRegreso(indice, marcada)}
-                  alSalir={(campo) => marcarTocado(`${indice}:${campo}`)}
+                  alSalir={(campo) => marcarTocado(`${clave}:${campo}`)}
                   alQuitar={() => alQuitarTramo(indice)}
                 />
               );
@@ -973,8 +1192,9 @@ export function FormularioViajeInterno(props: PropsInternas) {
               ) : null}
               <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <Boton
+                  ref={botonEnviarRef}
                   type="submit"
-                  disabled={!escrituraHabilitada || enviando}
+                  disabled={!escrituraHabilitada || enviando || recargando}
                   cargando={enviando}
                 >
                   {textoBoton}
@@ -996,13 +1216,22 @@ export function FormularioViajeInterno(props: PropsInternas) {
           horariosEnOrden={primerTramoFueraDeOrden === undefined}
           tramoFueraDeOrden={primerTramoFueraDeOrden}
           tramoIncompleto={tramoIncompleto >= 0 ? tramoIncompleto + 1 : undefined}
+          salidaFueraDeInicio={salidaFueraDeInicio}
           disponibilidad={disponibilidad}
-          mensajeEmpalmeDelEnvio={empalmeDelEnvio}
+          mensajeEmpalmeDelEnvio={empalmeVigente?.mensaje}
+          alReintentarDisponibilidad={() => void empalmesConsulta.refetch()}
         />
       </aside>
     </div>
   );
 }
+
+/** A dónde lleva la aplicación, no la persona, al perder la sesión o el acceso. */
+const SALIDAS_DE_LA_SESION: ReadonlySet<string> = new Set([
+  "/entrar",
+  "/sin-acceso",
+  "/doble-factor",
+]);
 
 /** R60: pregunta antes de salir con cambios sin enviar; Esc equivale a seguir. */
 export function FormularioViaje(props: Props) {
@@ -1010,9 +1239,19 @@ export function FormularioViaje(props: Props) {
   const permitirRef = useRef(false);
   const focoSeguirRef = useRef<HTMLElement | null>(null);
   const devolverFocoRef = useRef<HTMLElement | null>(null);
+  const hayCambios = () => sucioRef.current && !permitirRef.current;
   const blocker = useBlocker({
     withResolver: true,
-    shouldBlockFn: () => sucioRef.current && !permitirRef.current,
+    // Solo pregunta si al navegar se pierde el formulario: quedarse en el mismo
+    // («Planificar viaje» en el riel, «Ir al contenido») no borra nada. Tampoco
+    // frena a la aplicación cuando retira la pantalla porque la sesión ya no vale.
+    shouldBlockFn: ({ current, next }) =>
+      hayCambios() &&
+      !SALIDAS_DE_LA_SESION.has(next.pathname) &&
+      (current.pathname !== next.pathname ||
+        claveDelFormulario(current.search) !== claveDelFormulario(next.search)),
+    // Al recargar o cerrar la pestaña, el navegador frena solo si hay cambios.
+    enableBeforeUnload: hayCambios,
   });
 
   return (

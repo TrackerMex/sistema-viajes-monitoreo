@@ -42,7 +42,7 @@ use axum::routing::{get, patch, post};
 use axum::{Extension, Router};
 use sqlx::PgPool;
 
-use self::envio::LimiteDelCuerpo;
+use self::envio::{LimiteDelCuerpo, SinCamposDeMonitoreo};
 use self::respuestas::solo;
 use crate::clerk::verificador::{Reloj, Verificador};
 
@@ -96,8 +96,8 @@ pub fn router(state: AppState) -> Router {
 }
 
 /// Viajes y catálogos del portal del cliente (migracion-portal-cliente): 405
-/// con `Allow` a todo método que la ruta no declara, y todas las respuestas
-/// llevan `Cache-Control: no-store`.
+/// con `Allow` a todo método que la ruta no declara, ningún cuerpo admite
+/// campos de monitoreo y todas las respuestas llevan `Cache-Control: no-store`.
 fn portal() -> Router<AppState> {
     Router::new()
         .route(
@@ -154,5 +154,6 @@ fn portal() -> Router<AppState> {
             "/api/v2/rutas-frecuentes/ocultar",
             solo("POST", post(rutas_frecuentes::ocultar)),
         )
+        .layer(Extension(SinCamposDeMonitoreo))
         .layer(middleware::map_response(respuestas::sin_cache))
 }

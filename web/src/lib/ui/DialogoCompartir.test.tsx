@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 // R11–R16 (diálogo): con la API simulada por el cliente de la sesión; los
-// tipos locales copian las formas de R1/R2 hasta que la parte 1 publique el
-// contrato generado.
+// tipos salen del contrato generado (tipos.ts).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorDeApi, type ClienteApi } from "../auth/api";
+import { formatearFechaHora } from "../dominio/fechas";
 import { Confirmaciones } from "./Toast";
 import { DialogoCompartir } from "./DialogoCompartir";
 
@@ -40,6 +40,7 @@ interface Escenario {
   };
   alMutar?: (ruta: string, init: RequestInit) => Promise<unknown>;
   fallarCarga?: boolean;
+  puedeCompartir?: boolean;
 }
 
 function rutaConId(ruta: string, path?: Record<string, unknown>): string {
@@ -60,7 +61,7 @@ function montar(escenario: Escenario = {}) {
     if (ruta.includes("/enlaces")) {
       if (escenario.fallarCarga) throw new ErrorDeApi(500, "error_interno", "Fallo");
       const actual = "enlace" in escenario ? escenario.enlace : ENLACE;
-      if (!actual) throw new ErrorDeApi(404, "no_encontrado", "No encontramos ese enlace.");
+      if (!actual) throw new ErrorDeApi(404, "no_encontrado", "No encontramos ese viaje.");
       return { enlace: actual };
     }
     throw new Error(`Ruta no simulada: ${ruta}`);
@@ -114,7 +115,7 @@ function montar(escenario: Escenario = {}) {
     }),
   }) as unknown as ClienteApi;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const arbol = (puedeCompartir: boolean) => (
     <QueryClientProvider client={queryClient}>
       <Confirmaciones>
         <DialogoCompartir
@@ -122,12 +123,17 @@ function montar(escenario: Escenario = {}) {
           viajeId={201}
           folio="TN-48340"
           subtitulo="TN-48340 · Patio León → Patio Querétaro"
-          puedeCompartir
+          puedeCompartir={puedeCompartir}
         />
       </Confirmaciones>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { mutaciones, queryClient };
+  const { rerender } = render(arbol(escenario.puedeCompartir ?? true));
+  return {
+    mutaciones,
+    queryClient,
+    conPermiso: () => rerender(arbol(true)),
+  };
 }
 
 async function abrirDialogo() {
@@ -213,8 +219,9 @@ describe("R12: copiar y desactivar", () => {
     await dialogo.findByLabelText(/Enlace público/);
     fireEvent.click(dialogo.getByRole("button", { name: "Copiar enlace" }));
     expect(await screen.findByText("Enlace copiado.")).toBeTruthy();
+    // R12: se copia la URL completa con su dominio, no la ruta relativa.
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      expect.stringContaining("/s/token-secreto-123"),
+      `${window.location.origin}/s/token-secreto-123`,
     );
   });
 
@@ -425,16 +432,17 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
   const venceEn25Dias = () => new Date(Date.now() + 25 * 24 * 3_600_000).toISOString();
 
   it("R3: con un enlace de 30 días creado hace 25, prender un permiso manda solo ese permiso, sin vigencia", async () => {
+    const venceEl = venceEn25Dias();
     const { mutaciones } = montar({
-      enlace: { ...ENLACE, vence_el: venceEn25Dias() },
+      enlace: { ...ENLACE, vence_el: venceEl },
       alMutar: async () => ({ enlace: { ...ENLACE, mostrar_operador: true } }),
     });
     const dialogo = await abrirDialogo();
     const vigencia = (await dialogo.findByLabelText(/Vigencia del enlace/)) as HTMLSelectElement;
-    // Sin cambio: el plazo que falta (25 días) no es ninguna opción y el
-    // selector lo dice sin inducir un cambio.
+    // Sin cambio: dice fecha y hora en que vence (hora de Ciudad de México,
+    // R11); el plazo que falta no es ninguna opción y no induce un cambio.
     expect(vigencia.value).toBe("");
-    expect(vigencia.textContent).toContain("Sin cambio");
+    expect(vigencia.textContent).toContain(`Sin cambio (vence el ${formatearFechaHora(venceEl)})`);
 
     const usuario = userEvent.setup();
     await usuario.click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
@@ -475,12 +483,7 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
   it.each([
     [400, "datos_invalidos", "Revisa «vigencia»: usa 24h, 7d o 30d."],
     [403, "sin_permiso", "Sin permiso para cambiar el enlace."],
-    [404, "no_encontrado", "No encontramos ese enlace."],
-    [
-      409,
-      "conflicto",
-      "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa tus cambios.",
-    ],
+    // El 404 y el 409 al guardar tienen su propio manejo (R16, abajo).
     [413, "cuerpo_demasiado_grande", "El cuerpo es demasiado grande."],
     [415, "tipo_no_admitido", "El tipo de contenido no es JSON."],
     [503, "solo_lectura", "La aplicación está en modo de solo lectura."],
@@ -506,4 +509,87 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
       expect(dialogo.getByRole("button", { name: "Guardar cambios" })).toBeTruthy();
     },
   );
+
+  it.each([
+    [404, "no_encontrado", "No encontramos ese viaje."],
+    [409, "conflicto", "El enlace de ese envío ya no está activo."],
+  ] as const)(
+    "R16: un %i al guardar dice «Ese enlace ya no está activo.», vuelve a consultar y deja de ofrecer la URL",
+    async (estado, codigo, mensajeApi) => {
+      const escenario: Escenario = {
+        enlace: ENLACE,
+        alMutar: async () => {
+          // Otra sesión ya desactivó el enlace: la consulta siguiente da 404.
+          escenario.enlace = null;
+          throw new ErrorDeApi(estado, codigo, mensajeApi);
+        },
+      };
+      montar(escenario);
+      const dialogo = await abrirDialogo();
+      expect(await dialogo.findByLabelText(/Enlace público/)).toBeTruthy();
+      const usuario = userEvent.setup();
+      await usuario.click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
+      fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
+
+      expect(await dialogo.findByText("Ese enlace ya no está activo.")).toBeTruthy();
+      // La consulta posterior confirma que ya no hay enlace: ni el campo ni
+      // «Copiar enlace» se siguen ofreciendo.
+      await waitFor(() => expect(dialogo.queryByLabelText(/Enlace público/)).toBeNull());
+      expect(dialogo.queryByRole("button", { name: "Copiar enlace" })).toBeNull();
+      expect(dialogo.queryByText(mensajeApi)).toBeNull();
+    },
+  );
+
+  it("R15/R16: un 404 al desactivar cierra la confirmación tras reconsultar, avisa que el enlace ya no está activo y el foco va al aviso, no a body", async () => {
+    const escenario: Escenario = {
+      enlace: ENLACE,
+      alMutar: async () => {
+        escenario.enlace = null;
+        throw new ErrorDeApi(404, "no_encontrado", "No encontramos ese viaje.");
+      },
+    };
+    montar(escenario);
+    const dialogo = await abrirDialogo();
+    expect(await dialogo.findByLabelText(/Enlace público/)).toBeTruthy();
+    fireEvent.click(dialogo.getByRole("button", { name: "Desactivar enlace" }));
+    fireEvent.click(dialogo.getByRole("button", { name: "Desactivar enlace" }));
+
+    expect(await dialogo.findByText("Ese enlace ya no está activo.")).toBeTruthy();
+    await waitFor(() => expect(dialogo.queryByLabelText(/Enlace público/)).toBeNull());
+    expect(dialogo.queryByRole("button", { name: "Copiar enlace" })).toBeNull();
+    // El panel de confirmación se cierra solo cuando la nueva consulta
+    // confirma que el enlace ya no existe (R15/R16, remate): el aviso sigue
+    // a la vista y el foco queda en él, no en body.
+    await waitFor(() =>
+      expect(dialogo.queryByText(/El enlace dejará de funcionar de inmediato/)).toBeNull(),
+    );
+    expect(dialogo.getByText("Ese enlace ya no está activo.")).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.textContent).toContain("Ese enlace ya no está activo.");
+  });
+
+  it("R12/R15: dos Enter seguidos en «Desactivar enlace» no lo desactivan y el foco va a Cancelar", async () => {
+    const { mutaciones } = montar({ enlace: ENLACE });
+    const dialogo = await abrirDialogo();
+    await dialogo.findByLabelText(/Enlace público/);
+    const disparador = dialogo.getByRole("button", { name: "Desactivar enlace" });
+    disparador.focus();
+    const usuario = userEvent.setup();
+    await usuario.keyboard("{Enter}");
+    // Al mostrarse la confirmación, el foco queda en su «Cancelar»…
+    await dialogo.findByRole("button", { name: "Cancelar" });
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("Cancelar"));
+    // …y un segundo Enter pulsa ese Cancelar, no el destructivo.
+    await usuario.keyboard("{Enter}");
+    await waitFor(() => expect(dialogo.queryByText(/dejará de funcionar de inmediato/)).toBeNull());
+    expect(mutaciones.some((m) => m.init.method === "DELETE")).toBe(false);
+    expect(await dialogo.findByLabelText(/Enlace público/)).toBeTruthy();
+  });
+
+  it("R15: pasar puedeCompartir de falso a verdadero no truena por un hook tras el return", async () => {
+    const { conPermiso } = montar({ enlace: ENLACE, puedeCompartir: false });
+    expect(screen.queryByRole("button", { name: "Compartir seguimiento" })).toBeNull();
+    conPermiso();
+    expect(await screen.findByRole("button", { name: "Compartir seguimiento" })).toBeTruthy();
+  });
 });

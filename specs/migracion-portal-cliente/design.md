@@ -1,6 +1,6 @@
 ---
 feature: "migracion-portal-cliente"
-status: draft # draft | approved
+status: approved # draft | approved
 tags: [harness, spec]
 ---
 
@@ -105,7 +105,17 @@ API de R42; esta feature la consume con `useFase()`.
   (R8) → caso de uso en la transacción de usuario, que empieza con
   `confirmar_escritura`. Las claves repetidas en el
   JSON se rechazan con un deserializador propio (serde_json se queda con la última
-  sin avisar).
+  sin avisar). Los campos reservados se buscan en el texto recibido, antes de
+  leerlo: un decimal o una clave repetida, que no se pueden leer, también dan 403
+  si el cuerpo trae uno. Solo en las rutas del portal (`SinCamposDeMonitoreo` en
+  `routes/mod.rs`): monitoreo usa los mismos extractores y sí escribe esos campos.
+- **Acceso que cambia a media petición (R1, R3, R6):** si la escritura falla con un
+  500 o con el 409 de un cambio que no tocó filas, `catalogos::del_editor` vuelve a
+  leer el rol y los clientes en otra transacción. Sin rol responde 403
+  `sin_acceso`; con otro rol, 403 `sin_permiso`; sin uno de sus clientes, el 404
+  de R3. Con el mismo acceso, el error se queda como estaba. El `42501` de
+  PostgreSQL no sirve para decidirlo: es el mismo si el usuario perdió su rol que
+  si a una migración le faltó un permiso, y ese segundo caso es un 500 nuestro.
 
 ### 2. Contrato de escritura (R5, R8, R9, R11, R25, R35, R39)
 
@@ -257,11 +267,13 @@ API de R42; esta feature la consume con `useFase()`.
   `SECURITY DEFINER` pequeñas, una por operación de fila, que son de esta feature:
   `tracker_prog_insertar_viaje`, `tracker_prog_insertar_tramo`,
   `tracker_prog_actualizar_tramo`, `tracker_prog_actualizar_folio`,
-  `tracker_prog_insertar_despacho`, `tracker_prog_actualizar_despacho`,
+  `tracker_prog_actualizar_fechas`, `tracker_prog_insertar_despacho`,
+  `tracker_prog_actualizar_despacho`,
   `tracker_prog_registrar_ruta` y `tracker_prog_ocultar_ruta`. Su dueño es un rol
   `NOLOGIN` sin `BYPASSRLS` ni propiedad de tablas, con los privilegios de columna
-  justos; `search_path` fijo (`pg_catalog, public`), nombres calificados y
-  `EXECUTE` solo para `tracker_app`. Cada una comprueba
+  justos; `search_path` fijo (`pg_catalog, public, pg_temp`, con `pg_temp` al
+  final para que una tabla temporal no reemplace a una real) y `EXECUTE` solo para
+  `tracker_app`. Cada una comprueba
   `tracker_rol_actual() = 'cliente_editor'`, que el cliente esté en
   `tracker_clientes_del_usuario()`, que el viaje o tramo no esté en la papelera y
   su estado, y solo recibe columnas programadas y de ruta: la regla de oro queda
@@ -283,7 +295,8 @@ API de R42; esta feature la consume con `useFase()`.
   `cliente_id`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo`
   y `regla_proponente`). La migración de esta feature solo habilita, para el
   origen sesión de un `cliente_editor` como actor y de sus clientes, las acciones
-  del portal: `viaje_creado`, `tramo_creado`, `tramo_corregido`,
+  del portal: `viaje_creado`, `viaje_corregido` (las fechas del viaje, si un
+  tramo agregado o corregido las mueve: R22), `tramo_creado`, `tramo_corregido`,
   `folio_corregido`, `despacho_creado`, `despacho_corregido`, `unidad_creada`,
   `unidad_reactivada`, `unidad_cambiada`, `operador_creado`, `operador_cambiado`,
   `operador_baja`, `contacto_creado`, `contacto_cambiado`, `contacto_baja`,
@@ -297,6 +310,14 @@ API de R42; esta feature la consume con `useFase()`.
   petición con sesión (R25 de la 11). Las lecturas nuevas se prueban también con
   el rol de la API, como pide esa R25. Las pruebas de permisos y políticas de `migracion-auth-roles` (R14–R17
   de esa spec) se actualizan con cada permiso nuevo y su motivo.
+- **Tablas temporales (R48):** si `search_path` no nombra `pg_temp`, PostgreSQL lo
+  busca antes que nada, así que con SQL directo una tabla temporal
+  `accesos_efectivos` daba otro rol y otros clientes a la sesión. Se cierra dos
+  veces: la migración pone `pg_temp` al final en las guardas de las migraciones
+  anteriores que no lo tenían (las cinco de la 0004, `tracker_origen_visible` de la
+  0005 y `tracker_huella_papelera` de la 0010) y retira `TEMPORARY` a `PUBLIC` en la
+  base en que corre. Solo el importador usa tablas temporales, y corre como el
+  dueño de la base, que conserva el permiso.
 - **R48 por rol:** la prueba entra con SQL directo en la transacción de usuario
   de cada rol y comprueba que cada uno falla fuera de su camino: `monitorista` y
   `admin` reciben `42501` al llamar a `tracker_prog_*`; `cliente_lector`, `42501`
@@ -318,6 +339,13 @@ API de R42; esta feature la consume con `useFase()`.
   `planificador_campos_editados` (la lista de campos, como el PHP); si cambia la
   fecha de la salida de patio, cambia `fecha_programada` con la revisión de R20 y
   se vuelve a resolver el vínculo (R27).
+- **Un despacho que difiere de su tramo (R25):** monitoreo y el PHP también cambian
+  el despacho. `tracker_prog_actualizar_despacho` recibe los nombres de las
+  columnas que la petición cambia y solo escribe esas. El evento y
+  `planificador_campos_editados` salen de comparar el despacho consigo mismo, no
+  con el tramo; si el despacho ya tenía esos valores, no se toca ni deja evento.
+  `fecha_programada` va en el evento si cambia, pero no en
+  `planificador_campos_editados`, que solo lista lo que se captura (como el PHP).
 - **Catálogo:** la etiqueta es «<origen> → <destino>» recortada a 100 caracteres,
   como el PHP; si otra firma del cliente ya la tiene (es `UNIQUE` por cliente), se
   le agrega « · <lugar de carga>» y después « (2)», « (3)»…, siempre dentro de

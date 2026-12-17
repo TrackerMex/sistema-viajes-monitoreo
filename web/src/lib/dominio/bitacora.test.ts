@@ -78,6 +78,30 @@ describe("R8: formato legible de eventos de bitácora", () => {
     ).toEqual(["Destino: Patio Querétaro → Patio Silao"]);
   });
 
+  it("unión 15: lo que escribe una persona se muestra tal cual (corchetes y guiones bajos incluidos)", () => {
+    const lineas = cambiosDeEvento({
+      accion: "ruta_agregada",
+      antes: null,
+      despues: {
+        etiqueta: "[Norte] SA → PATIO_NORTE",
+        ruta: "RUTA_SUR",
+        origen: "PATIO_NORTE",
+        lugar_carga: "[Norte] SA",
+        destino: "PATIO_SUR",
+        instrucciones: "Entregar en [familia_Norte]",
+      },
+    });
+    expect(lineas.join("\n")).toContain("[Norte] SA");
+    expect(lineas.join("\n")).toContain("PATIO_NORTE");
+    expect(lineas.join("\n")).toContain("PATIO_SUR");
+    expect(lineas.join("\n")).toContain("familia_Norte");
+    expect(lineas.join("\n")).not.toContain("Formato no reconocido");
+    for (const linea of lineas) {
+      expect(linea, linea).not.toMatch(/[{}]/);
+      expect(linea, linea).not.toContain("— → —");
+    }
+  });
+
   it("union-19/R12: los eventos del enlace se leen con etiquetas del dominio y sin token ni URL", () => {
     expect(etiquetaDeAccion("enlace_creado")).toBe("Enlace creado");
     expect(etiquetaDeAccion("enlace_actualizado")).toBe("Enlace actualizado");
@@ -106,30 +130,6 @@ describe("R8: formato legible de eventos de bitácora", () => {
     expect(texto).not.toContain("huella-secreta");
     expect(texto).not.toContain("/s/");
     expect(texto).not.toMatch(/_/);
-  });
-
-  it("unión 15: lo que escribe una persona se muestra tal cual (corchetes y guiones bajos incluidos)", () => {
-    const lineas = cambiosDeEvento({
-      accion: "ruta_agregada",
-      antes: null,
-      despues: {
-        etiqueta: "[Norte] SA → PATIO_NORTE",
-        ruta: "RUTA_SUR",
-        origen: "PATIO_NORTE",
-        lugar_carga: "[Norte] SA",
-        destino: "PATIO_SUR",
-        instrucciones: "Entregar en [familia_Norte]",
-      },
-    });
-    expect(lineas.join("\n")).toContain("[Norte] SA");
-    expect(lineas.join("\n")).toContain("PATIO_NORTE");
-    expect(lineas.join("\n")).toContain("PATIO_SUR");
-    expect(lineas.join("\n")).toContain("familia_Norte");
-    expect(lineas.join("\n")).not.toContain("Formato no reconocido");
-    for (const linea of lineas) {
-      expect(linea, linea).not.toMatch(/[{}]/);
-      expect(linea, linea).not.toContain("— → —");
-    }
   });
 
   it("R8: muestra una acción desconocida de forma legible sin lanzar errores", () => {

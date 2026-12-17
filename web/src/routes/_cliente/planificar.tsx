@@ -3,6 +3,7 @@
 // nada: se muestra el estado sin permiso (R50).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { useFase } from "../../lib/api/fase";
 import type { ClienteApi } from "../../lib/auth/api";
@@ -13,31 +14,13 @@ import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { obtenerViaje } from "./-planificar/apiPlanificar";
+import {
+  claveDelFormulario,
+  formularioPedido,
+  validarBusqueda,
+  type FormularioPedido,
+} from "./-planificar/busqueda";
 import { FormularioViaje, type TerminoDeEnvio } from "./-planificar/FormularioViaje";
-import type { ModoPlanificar } from "./-planificar/FormularioViaje";
-
-interface BusquedaDePlanificar {
-  duplicar?: number | undefined;
-  viaje?: number | undefined;
-  modo?: ModoPlanificar | undefined;
-}
-
-function numeroPositivo(valor: unknown): number | undefined {
-  const numero = typeof valor === "string" ? Number(valor) : (valor as number);
-  return Number.isSafeInteger(numero) && numero > 0 ? numero : undefined;
-}
-
-function validarBusqueda(entrada: Record<string, unknown>): BusquedaDePlanificar {
-  const modo = entrada.modo;
-  return {
-    duplicar: numeroPositivo(entrada.duplicar),
-    viaje: numeroPositivo(entrada.viaje),
-    modo:
-      modo === "agregar-tramo" || modo === "corregir" || modo === "duplicar" || modo === "crear"
-        ? modo
-        : undefined,
-  };
-}
 
 export const Route = createFileRoute("/_cliente/planificar")({
   component: Planificar,
@@ -80,7 +63,13 @@ function Planificar() {
           programe el viaje.
         </Aviso>
       ) : (
-        <Editor api={api} clientes={sesion.clientes} busqueda={busqueda} />
+        // Otro modo u otro viaje es otro formulario: empieza limpio (R51, R60).
+        <Editor
+          key={claveDelFormulario(busqueda)}
+          api={api}
+          clientes={sesion.clientes}
+          pedido={formularioPedido(busqueda)}
+        />
       )}
     </div>
   );
@@ -89,33 +78,34 @@ function Planificar() {
 function Editor({
   api,
   clientes,
-  busqueda,
+  pedido: { modo, viajeId },
 }: {
   api: ClienteApi;
   clientes: Array<{ id: number; nombre: string }>;
-  busqueda: BusquedaDePlanificar;
+  pedido: FormularioPedido;
 }) {
   const navegar = Route.useNavigate();
   const queryClient = useQueryClient();
   const fase = useFase(api);
-  const modo: ModoPlanificar = busqueda.modo ?? (busqueda.duplicar ? "duplicar" : "crear");
-  const idPrecarga =
-    busqueda.duplicar ??
-    (modo === "agregar-tramo" || modo === "corregir" ? busqueda.viaje : undefined);
 
   const viajeConsulta = useQuery({
-    queryKey: ["planificar", "viaje", idPrecarga ?? "ninguno"],
-    enabled: idPrecarga !== undefined,
-    queryFn: async ({ signal }) => (await obtenerViaje(api, idPrecarga!, signal)).viaje,
+    queryKey: ["planificar", "viaje", viajeId ?? "ninguno"],
+    enabled: viajeId !== undefined,
+    queryFn: async ({ signal }) => (await obtenerViaje(api, viajeId!, signal)).viaje,
+    retry: 1,
   });
+  // El día con el que se ve qué tramos se pueden corregir cambia solo al volver
+  // a cargar (R62): a medianoche no se retira una corrección a medio escribir.
+  const [diaDeCarga, setDiaDeCarga] = useState(() => hoyEnCdmx(new Date()));
 
   const alTerminar = (termino: TerminoDeEnvio) => {
     void navegar({ to: "/mis-viajes", search: { viaje: termino.viajeId } });
   };
 
-  if (idPrecarga !== undefined && viajeConsulta.isPending)
-    return <Esqueleto etiqueta="Cargando viaje" className="min-h-96" />;
-  if (idPrecarga !== undefined && viajeConsulta.isError)
+  // Con el viaje ya cargado el formulario no se desmonta: si una recarga falla,
+  // lo dice el propio formulario y lo capturado sigue ahí (R58).
+  if (viajeId !== undefined && viajeConsulta.data === undefined) {
+    if (!viajeConsulta.isError) return <Esqueleto etiqueta="Cargando viaje" className="min-h-96" />;
     return (
       <Aviso
         tono="error"
@@ -133,17 +123,22 @@ function Editor({
         No se pudo cargar el viaje. Revisa tu conexión o vuelve a intentarlo.
       </Aviso>
     );
+  }
 
   return (
     <FormularioViaje
       api={api}
       clientes={clientes}
-      hoy={hoyEnCdmx(new Date())}
+      hoy={modo === "corregir" ? diaDeCarga : hoyEnCdmx(new Date())}
       modo={modo}
       escrituraHabilitada={fase.escrituraNativa}
       viajePrecargado={viajeConsulta.data ?? null}
       alTerminar={alTerminar}
-      alRecargarViaje={() => void viajeConsulta.refetch()}
+      alRecargarViaje={async () => {
+        const { error } = await viajeConsulta.refetch();
+        if (!error) setDiaDeCarga(hoyEnCdmx(new Date()));
+        return error;
+      }}
       alResponderSoloLectura={() => {
         fase.reintentar();
         void queryClient.invalidateQueries({

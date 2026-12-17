@@ -4,6 +4,7 @@
 // 300 ms entre teclas con su texto sin resultados (encargo de faltantes).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RutaFrecuente } from "./apiPlanificar";
@@ -121,5 +122,62 @@ describe("R54: espera de 300 ms y sin resultados", () => {
     expect(
       await screen.findByText("No hay rutas guardadas que coincidan. Escribe la ruta a mano."),
     ).toBeTruthy();
+  });
+
+  it("R63/C11: la lista no contiene <p> dentro de <ul> y anuncia los resultados con y sin coincidencias", async () => {
+    const alBuscar = vi.fn(async (q: string) =>
+      q.includes("inexistente")
+        ? []
+        : [
+            {
+              origen: "CDMX",
+              lugar_carga: "Cedis Norte",
+              destino: "Monterrey",
+              veces_usada: 5,
+              es_favorito: false,
+              es_ruta_frecuente: true,
+              etiqueta: "CDMX - Monterrey",
+            },
+          ],
+    );
+    const usuario = userEvent.setup();
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <BuscadorRutaFrecuente
+          etiqueta="Ruta frecuente"
+          clienteId={1}
+          alBuscar={alBuscar}
+          alElegir={vi.fn()}
+          alOcultar={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    const estadoInicial = screen.getAllByRole("status");
+    expect(estadoInicial).toHaveLength(1);
+
+    const campo = screen.getByLabelText("Ruta frecuente");
+    await usuario.click(campo);
+
+    const lista = await screen.findByRole("list", { name: "Rutas guardadas" });
+    expect(lista.querySelector("p")).toBeNull();
+    expect(lista.closest("[aria-live]")).toBeNull();
+    expect(lista.closest("output")).toBeNull();
+    const estadosConLista = screen.getAllByRole("status");
+    expect(estadosConLista).toHaveLength(1);
+    expect(estadosConLista[0]).toBe(estadoInicial[0]);
+    expect(estadosConLista[0]?.textContent).toMatch(/1 ruta guardada/i);
+
+    await usuario.type(campo, "inexistente");
+    expect(
+      await screen.findByText("No hay rutas guardadas que coincidan. Escribe la ruta a mano."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Rutas guardadas" })).toBeNull();
+    const estadosSinLista = screen.getAllByRole("status");
+    expect(estadosSinLista).toHaveLength(1);
+    expect(estadosSinLista[0]).toBe(estadoInicial[0]);
+    expect(estadosSinLista[0]?.textContent).toMatch(/Sin coincidencias/i);
   });
 });

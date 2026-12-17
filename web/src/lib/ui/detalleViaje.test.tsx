@@ -107,7 +107,7 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   expect(document.body.textContent).toContain("MX-115");
   expect(document.body.textContent).toContain("GEO-04");
   expect(document.body.textContent).not.toMatch(
-    /812345|Registrar|Ver en mapa|Añadir nota|Avisar al cliente|Revisar propuesta/,
+    /812345|Registrar|Ver en mapa|Añadir nota|Avisar al cliente|Revisar propuesta|Compartir ETA/,
   );
   // La conversación del viaje (23) sí está en el detalle, con su vacío.
   expect(screen.getByRole("region", { name: "Mensajes del viaje" })).toBeTruthy();

@@ -3,6 +3,10 @@
 //! error nombra el campo como el contrato (`tramos[2].cita_carga`) y su
 //! regla, y nunca repite el valor recibido.
 
+use std::fmt;
+
+use serde::Deserializer;
+use serde::de::{Deserialize, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
 use crate::domain::estados::instante_valido;
@@ -56,17 +60,87 @@ pub const HASTA_500: Texto = Texto::hasta(500, "debe tener como máximo 500 cara
 pub const HASTA_2000: Texto = Texto::hasta(2_000, "debe tener como máximo 2000 caracteres");
 
 /// `true` si la raíz o algún tramo trae un campo reservado a monitoreo (R4).
-fn trae_campos_reservados(cuerpo: &Value) -> bool {
-    let reservado = |valor: &Value| {
-        valor
-            .as_object()
-            .is_some_and(|campos| campos.keys().any(|c| campo_reservado_a_monitoreo(c)))
-    };
-    reservado(cuerpo)
-        || cuerpo
-            .get("tramos")
-            .and_then(Value::as_array)
-            .is_some_and(|tramos| tramos.iter().any(reservado))
+///
+/// Mira el texto y no el valor ya leído: un decimal o una clave repetida no
+/// dejan leerlo, y aun así el 403 va antes que ese 400. Si no es JSON, es
+/// `false` y lo dice quien lo lee.
+pub fn trae_campos_reservados(datos: &[u8]) -> bool {
+    let mut json = serde_json::Deserializer::from_slice(datos);
+    Nivel::Cuerpo
+        .deserialize(&mut json)
+        .and_then(|reservado| json.end().map(|()| reservado))
+        .unwrap_or(false)
+}
+
+/// En qué parte del cuerpo se buscan los campos reservados.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Nivel {
+    Cuerpo,
+    /// El valor de `tramos`.
+    Tramos,
+    Tramo,
+    /// Cualquier otro valor: ahí dentro no se buscan.
+    Otro,
+}
+
+impl<'de> DeserializeSeed<'de> for Nivel {
+    type Value = bool;
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<bool, D::Error> {
+        if self == Self::Otro {
+            return IgnoredAny::deserialize(d).map(|_| false);
+        }
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Nivel {
+    type Value = bool;
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("JSON")
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut campos: A) -> Result<bool, A::Error> {
+        let mut reservado = false;
+        while let Some(campo) = campos.next_key::<String>()? {
+            reservado |= self != Self::Tramos && campo_reservado_a_monitoreo(&campo);
+            let dentro = if self == Self::Cuerpo && campo == "tramos" {
+                Self::Tramos
+            } else {
+                Self::Otro
+            };
+            reservado |= campos.next_value_seed(dentro)?;
+        }
+        Ok(reservado)
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut lista: A) -> Result<bool, A::Error> {
+        let dentro = if self == Self::Tramos {
+            Self::Tramo
+        } else {
+            Self::Otro
+        };
+        let mut reservado = false;
+        while let Some(elemento) = lista.next_element_seed(dentro)? {
+            reservado |= elemento;
+        }
+        Ok(reservado)
+    }
+    fn visit_str<E>(self, _: &str) -> Result<bool, E> {
+        Ok(false)
+    }
+    fn visit_unit<E>(self) -> Result<bool, E> {
+        Ok(false)
+    }
+    fn visit_bool<E>(self, _: bool) -> Result<bool, E> {
+        Ok(false)
+    }
+    fn visit_i64<E>(self, _: i64) -> Result<bool, E> {
+        Ok(false)
+    }
+    fn visit_u64<E>(self, _: u64) -> Result<bool, E> {
+        Ok(false)
+    }
+    fn visit_f64<E>(self, _: f64) -> Result<bool, E> {
+        Ok(false)
+    }
 }
 
 /// Un objeto del cuerpo con sus campos ya comprobados contra los que conoce
@@ -77,12 +151,8 @@ pub struct Objeto<'a> {
 }
 
 impl<'a> Objeto<'a> {
-    /// El cuerpo entero. Un campo reservado a monitoreo, en la raíz o en un
-    /// tramo, es 403 `sin_permiso` antes que cualquier 400 (R4).
+    /// El cuerpo entero.
     pub fn raiz(cuerpo: &'a Value, conocidos: &[&str]) -> Result<Self, AppError> {
-        if trae_campos_reservados(cuerpo) {
-            return Err(AppError::SinPermiso);
-        }
         Self::leer(String::new(), "cuerpo", cuerpo, conocidos)
     }
 
@@ -249,12 +319,26 @@ mod pruebas {
 
     #[test]
     fn r4_busca_campos_de_monitoreo_en_la_raiz_y_en_cada_tramo() {
-        assert!(trae_campos_reservados(&json!({"estado": "completado"})));
-        assert!(trae_campos_reservados(
-            &json!({"tramos": [{"origen": "A"}, {"descarga_real": null}]})
-        ));
-        assert!(!trae_campos_reservados(
-            &json!({"folio": "F", "tramos": [{"origen": "A"}], "observaciones": "x"})
-        ));
+        for reservado in [
+            r#"{"estado":"completado"}"#,
+            r#" {"tramos":[{"origen":"A"},{"descarga_real":null}]} "#,
+            r#"{"gps_latitud":19.43}"#,
+            r#"{"folio":"A","folio":"B","notas":null}"#,
+            r#"{"tramos":[{"estado":1}],"tramos":[]}"#,
+        ] {
+            assert!(trae_campos_reservados(reservado.as_bytes()), "{reservado}");
+        }
+        for permitido in [
+            r#"{"folio":"F","tramos":[{"origen":"A"}],"observaciones":"x"}"#,
+            r#"{"tramos":{"estado":1},"origen":[{"estado":1}]}"#,
+            r#"[{"estado":1}]"#,
+            r#""estado""#,
+            // Lo que no es JSON no se juzga: será un 400.
+            r#"{"estado":1"#,
+            r#"{"estado":1}{}"#,
+            "",
+        ] {
+            assert!(!trae_campos_reservados(permitido.as_bytes()), "{permitido}");
+        }
     }
 }

@@ -18,10 +18,12 @@ use crate::db;
 use crate::db::programacion::bloquear_para_solicitud;
 use crate::db::sesion::TransaccionDeUsuario;
 use crate::db::viajes::{FilaViaje, Vinculado};
-use crate::db::viajes_del_portal::TramoGuardado;
+use crate::db::viajes_del_portal::{CambioDeDespacho, TramoGuardado};
 use crate::domain::estados::EstadoTramo;
 use crate::domain::fechas::Fecha;
-use crate::domain::horarios::{Instante, TramoProgramado, fechas_del_viaje, ocupacion_estimada};
+use crate::domain::horarios::{
+    Instante, TramoProgramado, fecha_local_cdmx, fechas_del_viaje, ocupacion_estimada,
+};
 use crate::domain::programacion::{
     self as reglas, Correccion as Causa, DatosDeTramo, limite_anterior, revisar_enlace,
     revisar_tramo,
@@ -377,26 +379,64 @@ async fn guardar(
         let Some(vinculado) = &p.vinculado else {
             continue;
         };
+        // Se escribe lo que la petición cambia del tramo, pero el antes y el
+        // después son los del despacho, que podía diferir de él.
+        let cambian: Vec<&'static str> = folio
+            .map(|_| "folio")
+            .into_iter()
+            .chain(
+                del_despacho(diferencias(&p.tramo.datos, &p.datos))
+                    .into_iter()
+                    .map(|(campo, ..)| campo),
+            )
+            .collect();
+        if cambian.is_empty() {
+            continue;
+        }
+        let antes = db::viajes_del_portal::despacho_guardado(tx, vinculado.despacho_id)
+            .await?
+            .ok_or(AppError::SinDespacho)?;
         let mut cambios: Vec<Diferencia> = folio
-            .map(|folio| ("folio", json!(viaje.folio), json!(folio)))
+            .filter(|folio| *folio != antes.folio)
+            .map(|folio| ("folio", json!(antes.folio), json!(folio)))
             .into_iter()
             .collect();
-        cambios.extend(del_despacho(diferencias(&p.tramo.datos, &p.datos)));
+        cambios.extend(
+            del_despacho(diferencias(&antes.datos, &p.datos))
+                .into_iter()
+                .filter(|(campo, ..)| cambian.contains(campo)),
+        );
+        let campos_editados = campos_editados(vinculado.campos_editados.as_deref(), &cambios);
+        // El día va con la salida de patio: no es un campo que se capture.
+        if cambian.contains(&"salida_patio_programada")
+            && let Some(dia) = p.datos.salida_patio.and_then(fecha_local_cdmx)
+            && dia.to_string() != antes.fecha_programada
+        {
+            cambios.push((
+                "fecha_programada",
+                json!(antes.fecha_programada),
+                json!(dia.to_string()),
+            ));
+        }
         if cambios.is_empty() {
             continue;
         }
-        let cambio = db::viajes_del_portal::actualizar_despacho(
+        let cambio = CambioDeDespacho {
+            cambian,
+            folio: folio_vigente,
+            datos: &p.datos,
+            campos_editados,
+        };
+        let vigente = db::viajes_del_portal::actualizar_despacho(
             tx,
             vinculado.despacho_id,
             p.tramo.id,
-            folio_vigente,
-            &p.datos,
-            &campos_editados(vinculado.campos_editados.as_deref(), &cambios),
+            &cambio,
             ahora,
         )
         .await
         .map_err(|error| clave_repetida(error, folio_vigente))?;
-        if !cambio {
+        if !vigente {
             return Err(AppError::SinDespacho);
         }
         despachos.push((vinculado.despacho_id, p.tramo.numero, cambios));

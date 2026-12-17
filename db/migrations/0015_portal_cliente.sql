@@ -241,13 +241,16 @@ $$;
 
 -- R25–R27. Se llama antes de cambiar el tramo o el folio del viaje: así el
 -- resolvedor de la 13 comprueba que el despacho es el vinculado del tramo y
--- que los dos siguen abiertos. Falso si no lo es. El despacho de un tramo
+-- que los dos siguen abiertos. Falso si no lo es.
+-- Solo escribe las columnas que nombra `cambian`: un despacho puede diferir
+-- de su tramo, y lo que la petición no cambia se conserva. El día va con la
+-- salida de patio, porque es parte del vínculo. El despacho de un tramo
 -- cancelado solo recibe el folio, para seguir vinculado a su viaje.
-CREATE FUNCTION tracker_prog_actualizar_despacho(despacho bigint, tramo bigint, folio_nuevo text,
-    ruta_nueva text, origen_nuevo text, lugar_carga_nuevo text, destino_nuevo text,
-    instrucciones_nuevas text, salida_patio_nueva timestamptz, cita_carga_nueva timestamptz,
-    salida_carga_nueva timestamptz, descarga_nueva timestamptz, campos text, editado timestamptz)
-    RETURNS boolean
+CREATE FUNCTION tracker_prog_actualizar_despacho(despacho bigint, tramo bigint, cambian text[],
+    folio_nuevo text, ruta_nueva text, origen_nuevo text, lugar_carga_nuevo text,
+    destino_nuevo text, instrucciones_nuevas text, salida_patio_nueva timestamptz,
+    cita_carga_nueva timestamptz, salida_carga_nueva timestamptz, descarga_nueva timestamptz,
+    campos text, editado timestamptz) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     d despachos;
@@ -263,19 +266,28 @@ BEGIN
         RETURN false;
     END IF;
     IF NOT destino.abierto THEN
-        UPDATE despachos x SET folio = folio_nuevo, planificador_editado_at = editado,
-            planificador_editado_por_usuario_id = tracker_usuario_actual(),
-            planificador_campos_editados = campos
-        WHERE x.id = despacho;
-        RETURN FOUND;
+        cambian := ARRAY(SELECT c FROM unnest(cambian) c WHERE c = 'folio');
     END IF;
-    UPDATE despachos x SET folio = folio_nuevo, ruta = left(ruta_nueva, 100), origen = origen_nuevo,
-        lugar_carga = lugar_carga_nuevo, destino = destino_nuevo,
-        instrucciones = instrucciones_nuevas, salida_patio_programada = salida_patio_nueva,
-        cita_carga = cita_carga_nueva, salida_carga_programada = salida_carga_nueva,
-        descarga_programada = descarga_nueva,
-        fecha_programada = coalesce((salida_patio_nueva AT TIME ZONE 'America/Mexico_City')::date,
-                                    x.fecha_programada),
+    UPDATE despachos x SET
+        folio = CASE WHEN 'folio' = ANY (cambian) THEN folio_nuevo ELSE x.folio END,
+        ruta = CASE WHEN 'ruta' = ANY (cambian) THEN left(ruta_nueva, 100) ELSE x.ruta END,
+        origen = CASE WHEN 'origen' = ANY (cambian) THEN origen_nuevo ELSE x.origen END,
+        lugar_carga = CASE WHEN 'lugar_carga' = ANY (cambian)
+            THEN lugar_carga_nuevo ELSE x.lugar_carga END,
+        destino = CASE WHEN 'destino' = ANY (cambian) THEN destino_nuevo ELSE x.destino END,
+        instrucciones = CASE WHEN 'instrucciones' = ANY (cambian)
+            THEN instrucciones_nuevas ELSE x.instrucciones END,
+        salida_patio_programada = CASE WHEN 'salida_patio_programada' = ANY (cambian)
+            THEN salida_patio_nueva ELSE x.salida_patio_programada END,
+        fecha_programada = CASE WHEN 'salida_patio_programada' = ANY (cambian)
+            THEN (salida_patio_nueva AT TIME ZONE 'America/Mexico_City')::date
+            ELSE x.fecha_programada END,
+        cita_carga = CASE WHEN 'cita_carga' = ANY (cambian)
+            THEN cita_carga_nueva ELSE x.cita_carga END,
+        salida_carga_programada = CASE WHEN 'salida_carga_programada' = ANY (cambian)
+            THEN salida_carga_nueva ELSE x.salida_carga_programada END,
+        descarga_programada = CASE WHEN 'descarga_programada' = ANY (cambian)
+            THEN descarga_nueva ELSE x.descarga_programada END,
         planificador_editado_at = editado,
         planificador_editado_por_usuario_id = tracker_usuario_actual(),
         planificador_campos_editados = campos
@@ -510,8 +522,8 @@ REVOKE ALL ON FUNCTION tracker_prog_exigir(bigint), tracker_prog_exigir_viaje(bi
     tracker_prog_actualizar_folio(bigint,text),
     tracker_prog_actualizar_fechas(bigint,date,date),
     tracker_prog_insertar_despacho(bigint,timestamptz),
-    tracker_prog_actualizar_despacho(bigint,bigint,text,text,text,text,text,text,timestamptz,
-        timestamptz,timestamptz,timestamptz,text,timestamptz),
+    tracker_prog_actualizar_despacho(bigint,bigint,text[],text,text,text,text,text,text,
+        timestamptz,timestamptz,timestamptz,timestamptz,text,timestamptz),
     tracker_prog_registrar_ruta(bigint,text,text,text,text,text),
     tracker_prog_ocultar_ruta(bigint,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION tracker_prog_exigir(bigint), tracker_prog_exigir_viaje(bigint),
@@ -526,8 +538,8 @@ GRANT EXECUTE ON FUNCTION
     tracker_prog_actualizar_folio(bigint,text),
     tracker_prog_actualizar_fechas(bigint,date,date),
     tracker_prog_insertar_despacho(bigint,timestamptz),
-    tracker_prog_actualizar_despacho(bigint,bigint,text,text,text,text,text,text,timestamptz,
-        timestamptz,timestamptz,timestamptz,text,timestamptz),
+    tracker_prog_actualizar_despacho(bigint,bigint,text[],text,text,text,text,text,text,
+        timestamptz,timestamptz,timestamptz,timestamptz,text,timestamptz),
     tracker_prog_registrar_ruta(bigint,text,text,text,text,text),
     tracker_prog_ocultar_ruta(bigint,text,text,text) TO tracker_app;
 
@@ -550,6 +562,35 @@ BEGIN
     REVOKE CREATE ON SCHEMA public FROM tracker_programacion;
     IF temporal THEN
         EXECUTE format('REVOKE tracker_programacion FROM %I GRANTED BY %I',current_user,current_user);
+    END IF;
+END
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 7. Tablas temporales (R48)
+-- ----------------------------------------------------------------------------
+-- Sin nombrar pg_temp en search_path, PostgreSQL lo busca antes que nada: con
+-- SQL directo, una tabla temporal accesos_efectivos daba otro rol y otros
+-- clientes a la sesión. Se cierra dos veces: las guardas de las migraciones
+-- anteriores la buscan al final y la API no puede crearla.
+ALTER FUNCTION tracker_usuario_actual() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_rol_actual() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_acceso_por_clerk(text) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_es_monitoreo() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_clientes_del_usuario() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_origen_visible(bigint, bigint[]) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION tracker_huella_papelera(bigint, boolean, bigint[], bigint[])
+    SET search_path = pg_catalog, public, pg_temp;
+
+-- Solo el importador usa una tabla temporal (importador/destino.rs) y corre
+-- como el dueño de la base, que conserva el permiso. Quien no es dueño no
+-- puede retirarlo y PostgreSQL solo avisa: aquí es un error.
+DO $$
+BEGIN
+    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+    IF has_database_privilege('tracker_app', current_database(), 'TEMPORARY')
+       OR has_database_privilege('tracker_servicio', current_database(), 'TEMPORARY') THEN
+        RAISE EXCEPTION 'La API todavía puede crear tablas temporales';
     END IF;
 END
 $$;
