@@ -3,7 +3,7 @@
 // React, marcadores y controles de 44×44, leyenda siempre visible, sin
 // coordenadas y respaldo en lista accesible sin WebGL/red.
 import { Check, Clock3, PauseCircle, TriangleAlert, WifiOff } from "lucide-react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ICONO_ESTADO_MAPA, MapaTracker, type MarcadorMapa } from "./MapaTracker";
@@ -124,6 +124,11 @@ const MARCADORES: MarcadorMapa[] = [
 ];
 
 beforeEach(() => {
+  // Sin CSS cargado en happy-dom, los tokens del proyecto se siembran a mano:
+  // leerTokenColor exige el token y falla visible si falta (4e/2).
+  document.documentElement.style.setProperty("--color-texto", "#141417");
+  document.documentElement.style.setProperty("--color-retraso", "#b42318");
+  document.documentElement.style.setProperty("--color-acento", "#5b41f2");
   simularFalloMapa = false;
   capasEstiloMock = [];
   propiedadesPinturaMock = {};
@@ -235,18 +240,71 @@ describe("R8–R9: MapaTracker", () => {
     simularErrorMosaico = false;
   });
 
-  it("R5/R9: dibuja paradas con etiqueta visible y nombre accesible, y oculta Sin GPS con sinEstadoSinGps", async () => {
+  it("R5/R9 (4b/3): dibuja paradas y la leyenda solo trae los estados pedidos", async () => {
     render(
       <MapaTracker
         marcadores={MARCADORES}
         paradas={[{ tipo: "origen", etiqueta: "León", lat: 21.12, lng: -101.68 }]}
-        sinEstadoSinGps
+        estados={["ok", "retraso"]}
       />,
     );
     const parada = await screen.findByLabelText("origen: León");
     expect(parada.textContent).toContain("León");
     const leyenda = screen.getByRole("list", { name: "Leyenda del mapa" });
+    expect(leyenda.textContent).toContain("En tiempo");
+    expect(leyenda.textContent).toContain("Con retraso");
     expect(leyenda.textContent).not.toContain("Sin GPS");
+    expect(leyenda.textContent).not.toContain("Detenido");
+    expect(leyenda.textContent).not.toContain("En riesgo");
+  });
+
+  it("R9 (4d/3): por omisión la leyenda no nombra «En riesgo» (llega con la 18)", async () => {
+    render(<MapaTracker marcadores={MARCADORES} />);
+    const leyenda = screen.getByRole("list", { name: "Leyenda del mapa" });
+    expect(leyenda.textContent).toContain("Sin GPS");
+    expect(leyenda.textContent).toContain("Detenido");
+    expect(leyenda.textContent).not.toContain("En riesgo");
+  });
+
+  it("R13 (4d/5): sin puntos el mapa base lleva el aviso de vacío encima", async () => {
+    render(<MapaTracker marcadores={[]} />);
+    expect(await screen.findByText("Ninguna unidad tiene posición ahora.")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Leyenda del mapa" })).toBeTruthy();
+  });
+
+  it("R13 (4d/5): el mensaje de vacío de un viaje es configurable", async () => {
+    render(
+      <MapaTracker marcadores={[]} mensajeSinPuntos="Este viaje todavía no tiene posición." />,
+    );
+    expect(await screen.findByText("Este viaje todavía no tiene posición.")).toBeTruthy();
+  });
+
+  it("R7 (4d/6): con 200 unidades y la misma respuesta no reescribe marcadores ni paradas", async () => {
+    const muchos: MarcadorMapa[] = Array.from({ length: 200 }, (_, i) => ({
+      id: i + 1,
+      economico: `TN-${100 + i}`,
+      estadoTexto: "En tiempo",
+      tono: "ok" as const,
+      lat: 21 + i * 0.001,
+      lng: -101 - i * 0.001,
+    }));
+    const paradas = [{ tipo: "origen" as const, etiqueta: "León", lat: 21.12, lng: -101.68 }];
+    const { rerender } = render(<MapaTracker marcadores={muchos} paradas={paradas} />);
+    await screen.findByRole("button", { name: /TN-100, En tiempo/ });
+    const posicionesTrasPrimera = setLngLatMock.mock.calls.length;
+    const remocionesParadas = markerRemoveMock.mock.calls.length;
+    rerender(
+      <MapaTracker
+        marcadores={muchos.map((m) => ({ ...m }))}
+        paradas={paradas.map((parada) => ({ ...parada }))}
+      />,
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    // Segundo ciclo con valores idénticos: ni un setLngLat ni una parada recreada.
+    expect(setLngLatMock.mock.calls.length).toBe(posicionesTrasPrimera);
+    expect(markerRemoveMock.mock.calls.length).toBe(remocionesParadas);
   });
 
   it("R8: desatura capas vectoriales fill/line/symbol al cargar y unifica íconos de estado", async () => {

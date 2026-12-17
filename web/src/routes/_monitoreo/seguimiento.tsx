@@ -1,6 +1,5 @@
 // Pantalla Seguimiento en vivo (mapa-en-vivo, R4, R7–R11, N40).
 import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSeguimientoVivo, type UnidadSeguimientoVivo } from "../../lib/api/mapa";
@@ -20,7 +19,7 @@ import { ICONO_ESTADO_MAPA, type MarcadorMapa } from "../../lib/ui/MapaTracker";
 import { Segmentado, type OpcionDeSegmentado } from "../../lib/ui/Segmentado";
 import { TablaUnidades, type FilaUnidadTabla } from "../../lib/ui/TablaUnidades";
 import { Vacio } from "../../lib/ui/Vacio";
-import { Input } from "../../lib/ui/shadcn/input";
+import { Campo } from "../../lib/ui/Campo";
 import { useAhora } from "../../lib/useAhora";
 import { cn } from "../../lib/utils";
 
@@ -56,20 +55,20 @@ function describirGps(unidad: UnidadSeguimientoVivo, ahora: Date): string {
 function aUnidadFicha(unidad: UnidadSeguimientoVivo, ahora: Date): UnidadFicha {
   const estado = estadoEnVivo(unidad.gps, unidad.con_retraso, ahora);
   const kmTexto =
-    unidad.km_restantes !== null ? ` · ${kilometros(unidad.km_restantes)} km rest.` : "";
+    unidad.km_restantes != null ? ` · ${kilometros(unidad.km_restantes)} km rest.` : "";
   return {
     unidadId: unidad.unidad_id,
     economico: unidad.economico,
-    viajeId: unidad.viaje_id,
-    folio: unidad.folio,
-    operador: unidad.operador,
+    viajeId: unidad.viaje_id ?? null,
+    folio: unidad.folio ?? null,
+    operador: unidad.operador ?? null,
     ruta: `${unidad.cliente}${kmTexto}`,
     estadoTexto: estado.texto,
     tono: estado.tono,
     velocidad: unidad.gps ? unidad.gps.velocidad : null,
     detenido: unidad.gps ? unidad.gps.detenido : false,
     ultimoGpsTexto: describirGps(unidad, ahora),
-    avancePct: unidad.avance_pct,
+    avancePct: unidad.avance_pct ?? null,
     etaTexto: unidad.eta ? hora(unidad.eta) : "—",
   };
 }
@@ -90,6 +89,10 @@ function SeguimientoEnVivo() {
   const [seleccionadaId, setSeleccionadaId] = useState<number | null>(null);
   const devolverFocoRef = useRef<HTMLElement | null>(null);
   const buscadorRef = useRef<HTMLInputElement | null>(null);
+  const encabezadoUnidadesRef = useRef<HTMLHeadingElement | null>(null);
+  const [avisoFicha, setAvisoFicha] = useState<string | null>(null);
+  const fichaVisibleRef = useRef<{ id: number; economico: string } | null>(null);
+  const cierreManualRef = useRef(false);
 
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
@@ -163,6 +166,33 @@ function SeguimientoEnVivo() {
     return unidadesFiltradas.find((u) => u.unidad_id === seleccionadaId) ?? null;
   }, [unidadesFiltradas, seleccionadaId]);
 
+  // Si la ficha estaba abierta y su unidad sale de la lista filtrada (o de la
+  // respuesta), se anuncia y el foco va al encabezado «Unidades» (4d/1).
+  useEffect(() => {
+    if (unidadSeleccionada) {
+      fichaVisibleRef.current = {
+        id: unidadSeleccionada.unidad_id,
+        economico: unidadSeleccionada.economico,
+      };
+      return;
+    }
+    const previa = fichaVisibleRef.current;
+    if (!previa) return;
+    fichaVisibleRef.current = null;
+    if (!cierreManualRef.current) {
+      setAvisoFicha(`${previa.economico} ya no está en la lista.`);
+    }
+    cierreManualRef.current = false;
+    if (document.activeElement === document.body) {
+      encabezadoUnidadesRef.current?.focus();
+    }
+  }, [unidadSeleccionada]);
+
+  const cerrarFicha = () => {
+    cierreManualRef.current = true;
+    setSeleccionadaId(null);
+  };
+
   const seleccionarUnidad = (id: number | string) => {
     const numerico = Number(id);
     if (!Number.isFinite(numerico)) return;
@@ -174,23 +204,20 @@ function SeguimientoEnVivo() {
 
   const herramientasEncabezado = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <div className="relative min-w-[220px] sm:w-72">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-texto-tenue"
-        />
-        <Input
+      <div className="relative min-w-ancho-buscador sm:w-72">
+        <Campo
           ref={buscadorRef}
-          type="search"
+          tipo="busqueda"
+          etiqueta="Buscar unidad, folio u operador"
+          etiquetaOculta
           value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          onChange={(e) => setBusqueda(e.currentTarget.value)}
           placeholder="Buscar unidad o folio…"
-          aria-label="Buscar unidad, folio u operador"
-          className="min-h-11 pl-9 sm:pr-14"
+          autoComplete="off"
         />
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-chip border border-borde bg-control px-1.5 py-0.5 text-etiqueta text-texto-2 sm:inline-flex"
+          className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded-chip border border-borde bg-control px-2 py-1 text-etiqueta text-texto-2 sm:inline-flex"
         >
           Ctrl K
         </kbd>
@@ -222,10 +249,14 @@ function SeguimientoEnVivo() {
   const columnaUnidades = (
     <aside
       aria-label="Lista de unidades"
-      className="flex min-w-0 flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-3"
+      className="flex min-w-0 flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-3 lg:w-columna-unidades lg:shrink-0"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-titulo-tarjeta text-texto">
+        <h2
+          ref={encabezadoUnidadesRef}
+          tabIndex={-1}
+          className="text-titulo-tarjeta text-texto focus-visible:foco"
+        >
           Unidades{" "}
           <span className="font-normal text-texto-2 tabular-nums">{unidadesFiltradas.length}</span>
         </h2>
@@ -262,11 +293,11 @@ function SeguimientoEnVivo() {
           Sin unidades que coincidan con los filtros.
         </Vacio>
       ) : (
-        <ul className="flex max-h-[460px] flex-col gap-2 overflow-y-auto pr-0.5">
+        <ul className="flex max-h-altura-lista flex-col gap-2 overflow-y-auto pr-1">
           {unidadesFiltradas.map((u) => {
             const estado = estadoEnVivo(u.gps, u.con_retraso, ahora);
             const seleccionada = u.unidad_id === seleccionadaId;
-            const avance = u.avance_pct !== null ? Math.max(0, Math.min(100, u.avance_pct)) : null;
+            const avance = u.avance_pct != null ? Math.max(0, Math.min(100, u.avance_pct)) : null;
             return (
               <li key={u.unidad_id}>
                 <button
@@ -294,7 +325,7 @@ function SeguimientoEnVivo() {
 
                   <p className="truncate text-etiqueta text-texto-2 tabular-nums whitespace-nowrap">
                     {u.folio ? `${u.economico} · ${u.folio}` : u.economico}
-                    {u.km_restantes !== null ? ` · ${kilometros(u.km_restantes)} km` : ""}
+                    {u.km_restantes != null ? ` · ${kilometros(u.km_restantes)} km` : ""}
                   </p>
 
                   <div className="flex min-w-0 items-center justify-between gap-2">
@@ -334,6 +365,9 @@ function SeguimientoEnVivo() {
         herramientas={herramientasEncabezado}
       />
 
+      <p aria-live="polite" className="sr-only">
+        {avisoFicha ?? ""}
+      </p>
       {consulta.error && consulta.data ? (
         <Aviso
           tono="error"
@@ -352,7 +386,7 @@ function SeguimientoEnVivo() {
         <div className="flex flex-col gap-4" aria-busy="true">
           <Esqueleto
             etiqueta="Cargando seguimiento en vivo"
-            className="h-[520px] w-full rounded-tarjeta"
+            className="h-altura-mapa w-full rounded-tarjeta"
           />
         </div>
       ) : consulta.error && !consulta.data ? (
@@ -371,7 +405,11 @@ function SeguimientoEnVivo() {
       ) : vista === "lista" ? (
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-titulo-tarjeta text-texto">
+            <h2
+              ref={encabezadoUnidadesRef}
+              tabIndex={-1}
+              className="text-titulo-tarjeta text-texto focus-visible:foco"
+            >
               Unidades{" "}
               <span className="font-normal text-texto-2 tabular-nums">
                 {unidadesFiltradas.length}
@@ -404,24 +442,22 @@ function SeguimientoEnVivo() {
             </Vacio>
           ) : (
             <div
-              className={
-                unidadSeleccionada
-                  ? "grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]"
-                  : "min-w-0"
-              }
+              className={unidadSeleccionada ? "flex min-w-0 flex-col gap-4 lg:flex-row" : "min-w-0"}
             >
-              <TablaUnidades
-                filas={filasTabla}
-                alSeleccionar={(u) => seleccionarUnidad(u.unidad_id)}
-              />
+              <div className={unidadSeleccionada ? "min-w-0 flex-1" : "min-w-0"}>
+                <TablaUnidades
+                  filas={filasTabla}
+                  alSeleccionar={(u) => seleccionarUnidad(u.unidad_id)}
+                />
+              </div>
               {unidadSeleccionada ? (
-                <div className="w-full">
+                <div className="w-full lg:w-columna-ficha-lista lg:shrink-0">
                   <FichaUnidad
                     unidad={aUnidadFicha(unidadSeleccionada, ahora)}
                     api={api}
                     variante="fija"
                     devolverFoco={devolverFocoRef}
-                    alCerrar={() => setSeleccionadaId(null)}
+                    alCerrar={cerrarFicha}
                   />
                 </div>
               ) : null}
@@ -429,30 +465,35 @@ function SeguimientoEnVivo() {
           )}
         </div>
       ) : (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
           {columnaUnidades}
 
           <div
             className={cn(
-              "min-w-0",
+              "min-w-0 flex-1",
               vista === "mixta" && unidadSeleccionada
-                ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]"
+                ? "flex flex-col gap-4 xl:flex-row"
                 : "relative",
             )}
           >
-            <Suspense
-              fallback={
-                <Esqueleto etiqueta="Cargando mapa" className="h-[520px] w-full rounded-tarjeta" />
-              }
-            >
-              <MapaTracker
-                marcadores={marcadores}
-                alSeleccionar={(m) => seleccionarUnidad(m.unidadId ?? m.id)}
-                altura="520px"
-                etiqueta="Mapa de seguimiento en vivo"
-                controlesIzquierda={vista === "mapa" && Boolean(unidadSeleccionada)}
-              />
-            </Suspense>
+            <div className="min-w-0 flex-1">
+              <Suspense
+                fallback={
+                  <Esqueleto
+                    etiqueta="Cargando mapa"
+                    className="h-altura-mapa w-full rounded-tarjeta"
+                  />
+                }
+              >
+                <MapaTracker
+                  marcadores={marcadores}
+                  alSeleccionar={(m) => seleccionarUnidad(m.unidadId ?? m.id)}
+                  altura="520px"
+                  etiqueta="Mapa de seguimiento en vivo"
+                  controlesIzquierda={vista === "mapa" && Boolean(unidadSeleccionada)}
+                />
+              </Suspense>
+            </div>
 
             {unidadSeleccionada ? (
               vista === "mapa" ? (
@@ -462,17 +503,17 @@ function SeguimientoEnVivo() {
                     api={api}
                     variante="flotante"
                     devolverFoco={devolverFocoRef}
-                    alCerrar={() => setSeleccionadaId(null)}
+                    alCerrar={cerrarFicha}
                   />
                 </div>
               ) : (
-                <div className="min-w-0">
+                <div className="min-w-0 xl:w-columna-ficha xl:shrink-0">
                   <FichaUnidad
                     unidad={aUnidadFicha(unidadSeleccionada, ahora)}
                     api={api}
                     variante="fija"
                     devolverFoco={devolverFocoRef}
-                    alCerrar={() => setSeleccionadaId(null)}
+                    alCerrar={cerrarFicha}
                   />
                 </div>
               )

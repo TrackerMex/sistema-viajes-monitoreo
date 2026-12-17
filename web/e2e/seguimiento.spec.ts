@@ -266,3 +266,49 @@ test.describe("R7–R11: Seguimiento en vivo", () => {
     expect(resultadosAxe.violations).toEqual([]);
   });
 });
+
+test("R12 (4f/2): a 1440 el mapa ocupa al menos el 40 % útil y lista, mapa y ficha llenan el renglón sin encimarse; a 1024 nunca baja de 320 px", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "1440" && testInfo.project.name !== "1024",
+    "solo 1440 y 1024",
+  );
+  await prepararRutasMapa(page);
+  await page.goto("/seguimiento");
+
+  const lista = page.getByRole("complementary", { name: "Lista de unidades" });
+  await expect(lista).toBeVisible();
+  await page.getByRole("button", { name: /Juan Pérez/ }).click();
+  await expect(page.getByRole("region", { name: "Ficha de unidad TN-101" })).toBeVisible();
+
+  const lienzo = page.getByTestId("lienzo-mapa");
+  await expect(lienzo).toBeVisible();
+  const cajaLista = await lista.boundingBox();
+  const cajaLienzo = await lienzo.boundingBox();
+  const cajaFicha = await page
+    .getByRole("region", { name: "Ficha de unidad TN-101" })
+    .boundingBox();
+  expect(cajaLista).toBeTruthy();
+  expect(cajaLienzo).toBeTruthy();
+  expect(cajaFicha).toBeTruthy();
+
+  const anchoUtil = cajaFicha!.x + cajaFicha!.width - cajaLista!.x;
+  if (testInfo.project.name === "1440") {
+    expect(cajaLienzo!.width).toBeGreaterThanOrEqual(anchoUtil * 0.4);
+  } else {
+    expect(cajaLienzo!.width).toBeGreaterThanOrEqual(320);
+  }
+  // A 1440: lista → mapa → ficha en el mismo renglón, sin encimarse. A 1024 la
+  // ficha va debajo del mapa y solo se cuida el ancho mínimo (arriba).
+  if (testInfo.project.name === "1440") {
+    const cajaMapa = await page
+      .getByRole("region", { name: "Mapa de seguimiento en vivo" })
+      .boundingBox();
+    expect(cajaMapa).toBeTruthy();
+    expect(cajaLista!.x + cajaLista!.width).toBeLessThanOrEqual(cajaMapa!.x + 1);
+    expect(cajaMapa!.x + cajaMapa!.width).toBeLessThanOrEqual(cajaFicha!.x + 1);
+    expect(Math.abs(cajaLista!.y - cajaMapa!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(cajaMapa!.y - cajaFicha!.y)).toBeLessThanOrEqual(2);
+  }
+});

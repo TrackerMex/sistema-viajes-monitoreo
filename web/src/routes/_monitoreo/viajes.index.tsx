@@ -26,11 +26,11 @@ function Viajes() {
   const ahora = useAhora();
   const lista = useViajesPaginados(api, busqueda);
   const vivo = useSeguimientoVivo(api);
-  const etas = vivo.data
+  const etas: Record<number, string | null> | undefined = vivo.data
     ? Object.fromEntries(
         vivo.data.unidades
-          .filter((u) => u.viaje_id !== null)
-          .map((u) => [u.viaje_id as number, u.eta]),
+          .filter((u) => u.viaje_id != null)
+          .map((u) => [u.viaje_id as number, u.eta ?? null]),
       )
     : undefined;
   return (

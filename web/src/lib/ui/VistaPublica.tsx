@@ -27,23 +27,6 @@ import { kilometros } from "../dominio/kilometros";
 
 const MapaTracker = lazy(() => import("./MapaTracker"));
 
-/**
- * Lo mínimo del mapa público (contrato-previo §4): sin velocidad, rumbo,
- * detenido ni trayecto. Llega como `mapa` en la respuesta de la 19 cuando
- * la parte 2 lo publique; hasta entonces este tipo local lo describe.
- */
-interface MapaPublico {
-  geocodificado: boolean;
-  aviso_ruta: string | null;
-  gps: { lat: number; lng: number; ts: string } | null;
-  eta: string | null;
-  km_restantes: number | null;
-  avance_pct: number | null;
-  paradas: { tipo: "origen" | "destino" | "parada"; etiqueta: string; lat: number; lng: number }[];
-}
-
-type ViajeConMapa = SeguimientoPublico & { mapa?: MapaPublico | null };
-
 type EstadoDeViaje = components["schemas"]["EstadoDeViaje"];
 type EstadoDeTramo = components["schemas"]["EstadoDeTramo"];
 
@@ -265,7 +248,7 @@ export function VistaPublica({ token }: { token: string }) {
             </div>
 
             {(() => {
-              const mapa = (viaje as ViajeConMapa).mapa ?? null;
+              const mapa = viaje.mapa ?? null;
               // Privacidad (R12): el mapa solo existe con permiso y el viaje
               // en curso; sin el dato del contrato queda el estado vacío.
               if (!viaje.mostrar_mapa || viaje.estado !== "en_curso") return null;
@@ -276,6 +259,7 @@ export function VistaPublica({ token }: { token: string }) {
               return (
                 <div>
                   <section aria-label="Mapa del viaje" className="flex min-w-0 flex-col gap-3">
+                    {mapa.aviso_ruta ? <Aviso tono="info">{mapa.aviso_ruta}</Aviso> : null}
                     <Suspense
                       fallback={
                         <Esqueleto etiqueta="Cargando el mapa del viaje" className="min-h-72" />
@@ -301,7 +285,8 @@ export function VistaPublica({ token }: { token: string }) {
                         paradas={mapa.paradas}
                         geocodificado={mapa.geocodificado}
                         conRetraso={viaje.con_retraso}
-                        sinEstadoSinGps
+                        estados={["ok", "retraso"]}
+                        mensajeSinPuntos="Este viaje todavía no tiene posición."
                       />
                     </Suspense>
                     {etaTexto || kmTexto ? (

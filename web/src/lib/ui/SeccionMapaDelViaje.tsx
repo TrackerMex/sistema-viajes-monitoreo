@@ -89,6 +89,7 @@ export function SeccionMapaDelViaje({
           tramoProgramado={datos.tramo_programado}
           geocodificado={datos.geocodificado}
           conRetraso={datos.con_retraso}
+          mensajeSinPuntos="Este viaje todavía no tiene posición."
         />
       </Suspense>
       {etaTexto || kmTexto ? (

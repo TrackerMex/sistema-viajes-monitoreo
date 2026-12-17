@@ -17,6 +17,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "../utils";
+import { grisesDeCapas } from "./grisesDelEstiloMapa";
+import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 import { Vacio } from "./Vacio";
 
@@ -51,7 +53,13 @@ export interface PropsDeMapaTracker {
   altura?: string | undefined;
   etiqueta?: string | undefined;
   controlesIzquierda?: boolean | undefined;
-  sinEstadoSinGps?: boolean | undefined;
+  /**
+   * Tonos que este mapa puede mostrar en su leyenda (4d/3). Por omisión, los
+   * que la web produce hoy; «riesgo» llegará con la 18.
+   */
+  estados?: readonly EstadoTonoMapa[] | undefined;
+  /** Aviso sobre el mapa base cuando no hay ningún punto que dibujar (4d/5). */
+  mensajeSinPuntos?: string | undefined;
 }
 
 export const ESTILO_OPENFREEMAP = "https://tiles.openfreemap.org/styles/positron";
@@ -70,19 +78,39 @@ export const LEYENDA_MAPA: ReadonlyArray<{
   fondo: string;
   Icono: LucideIcon;
 }> = [
-  { tono: "ok", texto: "En tiempo", fondo: "bg-ok", Icono: ICONO_ESTADO_MAPA.ok },
-  { tono: "riesgo", texto: "En riesgo", fondo: "bg-riesgo", Icono: ICONO_ESTADO_MAPA.riesgo },
-  { tono: "retraso", texto: "Con retraso", fondo: "bg-retraso", Icono: ICONO_ESTADO_MAPA.retraso },
-  { tono: "detenido", texto: "Detenido", fondo: "bg-texto-2", Icono: ICONO_ESTADO_MAPA.detenido },
-  { tono: "neutro", texto: "Sin GPS", fondo: "bg-texto-tenue", Icono: ICONO_ESTADO_MAPA.neutro },
+  { tono: "ok", texto: "En tiempo", fondo: "bg-ok text-blanco", Icono: ICONO_ESTADO_MAPA.ok },
+  {
+    tono: "riesgo",
+    texto: "En riesgo",
+    fondo: "bg-riesgo text-blanco",
+    Icono: ICONO_ESTADO_MAPA.riesgo,
+  },
+  {
+    tono: "retraso",
+    texto: "Con retraso",
+    fondo: "bg-retraso text-blanco",
+    Icono: ICONO_ESTADO_MAPA.retraso,
+  },
+  {
+    tono: "detenido",
+    texto: "Detenido",
+    fondo: "bg-texto-2 text-blanco",
+    Icono: ICONO_ESTADO_MAPA.detenido,
+  },
+  {
+    tono: "neutro",
+    texto: "Sin GPS",
+    fondo: "bg-texto-tenue text-blanco",
+    Icono: ICONO_ESTADO_MAPA.neutro,
+  },
 ];
 
 const COLOR_CIRCULO: Record<EstadoTonoMapa, string> = {
-  ok: "bg-ok",
-  riesgo: "bg-riesgo",
-  retraso: "bg-retraso",
-  detenido: "bg-texto-2",
-  neutro: "bg-texto-tenue",
+  ok: "bg-ok text-blanco",
+  riesgo: "bg-riesgo text-blanco",
+  retraso: "bg-retraso text-blanco",
+  detenido: "bg-texto-2 text-blanco",
+  neutro: "bg-texto-tenue text-blanco",
 };
 
 const ICONO_SVG: Record<EstadoTonoMapa, string> = {
@@ -111,69 +139,16 @@ function resolverAlturaCss(altura: string): string {
   return altura;
 }
 
-function leerTokenColor(variable: string, respaldo: string): string {
-  if (typeof window === "undefined" || typeof getComputedStyle !== "function") return respaldo;
-  const valor = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
-  return valor || respaldo;
-}
-
-function aGrisRgb(r: number, g: number, b: number): number {
-  return Math.max(0, Math.min(255, Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)));
-}
-
-function hexAGris(texto: string): string | null {
-  const m3 = /^#([0-9a-f]{3})$/i.exec(texto);
-  if (m3) {
-    const [r, g, b] = Array.from(m3[1]!).map((c) => parseInt(c + c, 16));
-    const l = aGrisRgb(r!, g!, b!).toString(16).padStart(2, "0");
-    return `#${l}${l}${l}`;
-  }
-  const m6 = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(texto);
-  if (m6) {
-    const h = m6[1]!;
-    const r = parseInt(h.slice(0, 2), 16);
-    const g = parseInt(h.slice(2, 4), 16);
-    const b = parseInt(h.slice(4, 6), 16);
-    if (r === g && g === b) return null;
-    const l = aGrisRgb(r, g, b).toString(16).padStart(2, "0");
-    return `#${l}${l}${l}${m6[2] ?? ""}`;
-  }
-  return null;
-}
-
-function desaturarColor(valor: unknown): unknown {
-  if (typeof valor === "string") {
-    const limpio = valor.trim();
-    const grisHex = hexAGris(limpio);
-    if (grisHex) return grisHex;
-    const mRgb =
-      /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(limpio);
-    if (mRgb) {
-      const r = Number(mRgb[1]);
-      const g = Number(mRgb[2]);
-      const b = Number(mRgb[3]);
-      if (r === g && g === b) return valor;
-      const l = aGrisRgb(r, g, b);
-      return mRgb[4] !== undefined ? `rgba(${l}, ${l}, ${l}, ${mRgb[4]})` : `rgb(${l}, ${l}, ${l})`;
-    }
-    const mHsl =
-      /^hsla?\(\s*[\d.]+\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(limpio);
-    if (mHsl && Number(mHsl[1]) > 0) {
-      return mHsl[3] !== undefined
-        ? `hsla(0, 0%, ${mHsl[2]}%, ${mHsl[3]})`
-        : `hsl(0, 0%, ${mHsl[2]}%)`;
-    }
-    return valor;
-  }
-  if (Array.isArray(valor)) {
-    let cambio = false;
-    const siguiente = valor.map((item) => {
-      const convertido = desaturarColor(item);
-      if (convertido !== item) cambio = true;
-      return convertido;
-    });
-    return cambio ? siguiente : valor;
-  }
+/**
+ * Color de una línea desde su token de `tokens.css`, sin respaldo escrito:
+ * si el token falta, es un error visible (la prueba de tokens lo cubre).
+ */
+function leerTokenColor(variable: string): string {
+  const valor =
+    typeof window !== "undefined" && typeof getComputedStyle === "function"
+      ? getComputedStyle(document.documentElement).getPropertyValue(variable).trim()
+      : "";
+  if (!valor) throw new Error(`Falta el token ${variable} en tokens.css.`);
   return valor;
 }
 
@@ -215,7 +190,21 @@ type RegistroMarcador = {
   boton: HTMLButtonElement;
   circulo: HTMLSpanElement;
   tono: EstadoTonoMapa;
+  lat: number;
+  lng: number;
+  economico: string;
+  estadoTexto: string;
+  claseCirculo: string;
 };
+
+type RegistroParada = {
+  marker: InstanciaMarcador;
+  clave: string;
+};
+
+function claveParada(parada: ParadaMapa): string {
+  return `${parada.tipo}|${parada.etiqueta}|${parada.lat}|${parada.lng}`;
+}
 
 export function MapaTracker({
   marcadores = [],
@@ -228,12 +217,13 @@ export function MapaTracker({
   altura = "460px",
   etiqueta = "Mapa de seguimiento en vivo",
   controlesIzquierda = false,
-  sinEstadoSinGps = false,
+  estados,
+  mensajeSinPuntos,
 }: PropsDeMapaTracker) {
   const contenedorRef = useRef<HTMLDivElement | null>(null);
   const mapaRef = useRef<InstanciaMapa | null>(null);
   const marcadoresRef = useRef<Map<string, RegistroMarcador>>(new Map());
-  const paradasRef = useRef<InstanciaMarcador[]>([]);
+  const paradasRef = useRef<Map<string, RegistroParada>>(new Map());
   const alSeleccionarRef = useRef(alSeleccionar);
   alSeleccionarRef.current = alSeleccionar;
 
@@ -316,29 +306,19 @@ export function MapaTracker({
         mapa.on("load", () => {
           if (cancelado) return;
           const capas = mapa.getStyle?.()?.layers ?? [];
-          const propsPorTipo: Record<string, readonly string[]> = {
-            background: ["background-color"],
-            fill: ["fill-color", "fill-outline-color"],
-            line: ["line-color"],
-            symbol: ["text-color", "icon-color", "text-halo-color"],
-          };
           for (const capa of capas) {
-            if (capa.id === "traza-real-capa" || capa.id === "tramo-programado-capa") continue;
             if (capa.type === "raster") {
               mapa.setPaintProperty?.(capa.id, "raster-saturation", -1);
-            } else if (capa.type && capa.type in propsPorTipo) {
-              for (const prop of propsPorTipo[capa.type]!) {
-                try {
-                  const actual = mapa.getPaintProperty?.(capa.id, prop);
-                  if (actual !== undefined) {
-                    const gris = desaturarColor(actual);
-                    if (gris !== actual) mapa.setPaintProperty?.(capa.id, prop, gris);
-                  }
-                } catch {
-                  // Propiedad no definida en esta capa del estilo
-                }
-              }
             }
+          }
+          for (const cambio of grisesDeCapas(capas, (capaId, propiedad) => {
+            try {
+              return mapa.getPaintProperty?.(capaId, propiedad);
+            } catch {
+              return undefined;
+            }
+          })) {
+            mapa.setPaintProperty?.(cambio.capaId, cambio.propiedad, cambio.valor);
           }
           listoRef.current = true;
           setListo(true);
@@ -359,8 +339,8 @@ export function MapaTracker({
       cancelado = true;
       for (const reg of marcadoresRef.current.values()) reg.marker.remove();
       marcadoresRef.current.clear();
-      for (const p of paradasRef.current) p.remove();
-      paradasRef.current = [];
+      for (const p of paradasRef.current.values()) p.marker.remove();
+      paradasRef.current = new Map();
       mapaRef.current?.remove();
       mapaRef.current = null;
       listoRef.current = false;
@@ -389,9 +369,9 @@ export function MapaTracker({
       const MarkerConstructor = modulo.default?.Marker ?? modulo.Marker;
       if (!MarkerConstructor) return;
 
-      const colorTexto = leerTokenColor("--color-texto", "#18181b");
-      const colorRetraso = leerTokenColor("--color-retraso", "#b91c1c");
-      const colorAcento = leerTokenColor("--color-acento", "#4f46e5");
+      const colorTexto = leerTokenColor("--color-texto");
+      const colorRetraso = leerTokenColor("--color-retraso");
+      const colorAcento = leerTokenColor("--color-acento");
 
       const actualizarLinea = (
         id: string,
@@ -426,25 +406,32 @@ export function MapaTracker({
       actualizarLinea("traza-real", trazaReal, conRetraso ? colorRetraso : colorTexto, false);
       actualizarLinea("tramo-programado", tramoProgramado, colorAcento, true);
 
-      for (const previo of paradasRef.current) previo.remove();
-      paradasRef.current = [];
+      const clavesParadas = new Set(paradas.map(claveParada));
+      for (const [claveParadaActual, previo] of paradasRef.current.entries()) {
+        if (!clavesParadas.has(claveParadaActual)) {
+          previo.marker.remove();
+          paradasRef.current.delete(claveParadaActual);
+        }
+      }
       for (const parada of paradas) {
+        const clave = claveParada(parada);
+        if (paradasRef.current.has(clave)) continue;
         const nodo = document.createElement("div");
         nodo.setAttribute("aria-label", `${parada.tipo}: ${parada.etiqueta}`);
-        nodo.className = "pointer-events-none z-0 flex items-center gap-1.5";
+        nodo.className = "pointer-events-none z-0 flex items-center gap-2";
         const punto = document.createElement("span");
         punto.setAttribute("aria-hidden", "true");
         punto.className = "size-3 shrink-0 rounded-pildora border-2 border-texto bg-fondo";
         const texto = document.createElement("span");
         texto.className =
-          "rounded-chip bg-fondo/95 px-1.5 py-0.5 text-etiqueta font-medium text-texto shadow-flotante whitespace-nowrap";
+          "rounded-chip bg-fondo px-2 py-1 text-etiqueta font-medium text-texto shadow-flotante wrap-anywhere max-w-48";
         texto.textContent = parada.etiqueta;
         nodo.appendChild(punto);
         nodo.appendChild(texto);
         const instancia = new MarkerConstructor({ element: nodo })
           .setLngLat([parada.lng, parada.lat])
           .addTo(mapa);
-        paradasRef.current.push(instancia);
+        paradasRef.current.set(clave, { marker: instancia, clave });
       }
 
       const idsVigentes = new Set(marcadores.map((m) => String(m.id)));
@@ -461,15 +448,34 @@ export function MapaTracker({
         const clave = String(item.id);
         const previo = marcadoresRef.current.get(clave);
         const claseCirculo = cn(
-          "flex size-8 items-center justify-center rounded-pildora text-blanco ring-2 ring-blanco shadow-flotante transition-transform",
+          "flex size-8 items-center justify-center rounded-pildora ring-2 ring-blanco shadow-flotante transition-transform motion-reduce:transition-none",
           COLOR_CIRCULO[item.tono],
           item.seleccionado && "scale-110 ring-acento",
         );
 
         if (previo) {
-          previo.marker.setLngLat([item.lng, item.lat]);
-          previo.boton.setAttribute("aria-label", `${item.economico}, ${item.estadoTexto}`);
-          previo.circulo.className = claseCirculo;
+          // Solo se escribe lo que cambió: un sondeo idéntico no toca nada (4d/6).
+          const cambio =
+            previo.lat !== item.lat ||
+            previo.lng !== item.lng ||
+            previo.economico !== item.economico ||
+            previo.estadoTexto !== item.estadoTexto ||
+            previo.claseCirculo !== claseCirculo;
+          if (!cambio) continue;
+          if (previo.lat !== item.lat || previo.lng !== item.lng) {
+            previo.marker.setLngLat([item.lng, item.lat]);
+            previo.lat = item.lat;
+            previo.lng = item.lng;
+          }
+          if (previo.economico !== item.economico || previo.estadoTexto !== item.estadoTexto) {
+            previo.boton.setAttribute("aria-label", `${item.economico}, ${item.estadoTexto}`);
+            previo.economico = item.economico;
+            previo.estadoTexto = item.estadoTexto;
+          }
+          if (previo.claseCirculo !== claseCirculo) {
+            previo.circulo.className = claseCirculo;
+            previo.claseCirculo = claseCirculo;
+          }
           if (previo.tono !== item.tono) {
             previo.circulo.innerHTML = crearSvgIcono(item.tono);
             previo.tono = item.tono;
@@ -495,6 +501,11 @@ export function MapaTracker({
             boton,
             circulo,
             tono: item.tono,
+            lat: item.lat,
+            lng: item.lng,
+            economico: item.economico,
+            estadoTexto: item.estadoTexto,
+            claseCirculo,
           });
         }
       }
@@ -550,28 +561,30 @@ export function MapaTracker({
     else mapa.zoomOut({ animate: !reducido });
   };
 
-  const elementosLeyenda = sinEstadoSinGps
-    ? LEYENDA_MAPA.filter((item) => item.tono !== "neutro")
-    : LEYENDA_MAPA;
+  const elementosLeyenda = LEYENDA_MAPA.filter((item) =>
+    estados ? estados.includes(item.tono) : item.tono !== "riesgo",
+  );
+  const sinPuntos =
+    marcadores.length === 0 &&
+    paradas.length === 0 &&
+    trazaReal.length === 0 &&
+    tramoProgramado.length === 0;
 
   const leyendaLista = (
     <ul
       aria-label="Leyenda del mapa"
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-etiqueta text-texto-2",
+        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-etiqueta text-texto-2",
         geocodificado && !sinMapa
-          ? "pointer-events-auto absolute right-3 bottom-12 left-3 z-10 rounded-chip bg-fondo/95 px-3 py-1.5 shadow-flotante xl:right-auto xl:bottom-3 xl:max-w-[calc(100%-16rem)]"
+          ? "pointer-events-auto absolute right-3 bottom-12 left-3 z-10 rounded-chip bg-fondo px-3 py-2 shadow-flotante xl:right-auto xl:bottom-3 xl:max-w-leyenda-mapa"
           : "border-t border-borde pt-2",
       )}
     >
       {elementosLeyenda.map(({ tono, texto, fondo, Icono }) => (
-        <li key={tono} className="flex items-center gap-1.5 whitespace-nowrap">
+        <li key={tono} className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={cn(
-              "inline-flex size-5 items-center justify-center rounded-pildora text-blanco",
-              fondo,
-            )}
+            className={cn("inline-flex size-5 items-center justify-center rounded-pildora", fondo)}
           >
             <Icono className="size-3" />
           </span>
@@ -618,8 +631,8 @@ export function MapaTracker({
                     onClick={() => alSeleccionar?.(item)}
                     className="flex min-h-11 w-full items-center justify-between gap-2 rounded-chip border border-borde bg-fondo px-3 py-2 text-left text-cuerpo-chico text-texto hover:bg-control focus-visible:foco"
                   >
-                    <span className="font-semibold whitespace-nowrap">{item.economico}</span>
-                    <span className="text-texto-2 whitespace-nowrap">{item.estadoTexto}</span>
+                    <span className="min-w-0 font-semibold wrap-anywhere">{item.economico}</span>
+                    <span className="min-w-0 text-texto-2 wrap-anywhere">{item.estadoTexto}</span>
                   </button>
                 </li>
               ))}
@@ -662,10 +675,17 @@ export function MapaTracker({
               onClick={() => mapaRef.current && encuadrar(mapaRef.current)}
             />
           </div>
+          {sinPuntos ? (
+            <div className="absolute inset-x-3 top-3 z-10 sm:right-16">
+              <Aviso tono="info">
+                {mensajeSinPuntos ?? "Ninguna unidad tiene posición ahora."}
+              </Aviso>
+            </div>
+          ) : null}
           {leyendaLista}
           <div
             aria-label="Atribución del mapa"
-            className="pointer-events-auto absolute right-3 bottom-3 z-10 rounded-chip bg-fondo/95 px-2.5 py-1 text-etiqueta text-texto-2 shadow-flotante"
+            className="pointer-events-auto absolute right-3 bottom-3 z-10 rounded-chip bg-fondo px-2 py-1 text-etiqueta text-texto-2 shadow-flotante"
           >
             © OpenStreetMap · OpenFreeMap
           </div>

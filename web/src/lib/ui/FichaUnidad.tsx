@@ -1,6 +1,6 @@
 // Ficha de unidad seleccionada en Seguimiento en vivo (mapa-en-vivo, R10).
 import { X } from "lucide-react";
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 import type { ClienteApi } from "../auth/api";
 import { cn } from "../utils";
@@ -51,9 +51,21 @@ export function FichaUnidad({
   devolverFoco,
   alCerrar,
 }: PropsDeFichaUnidad) {
+  const tituloRef = useRef<HTMLSpanElement | null>(null);
+  // Al abrir, el foco va al título (4d/2); solo al montar, para que un sondeo
+  // posterior no lo robe.
+  useEffect(() => {
+    tituloRef.current?.focus();
+  }, []);
+  const volverFoco = () => {
+    // Si el disparador ya no existe (salió del filtro), no se enfoca nada
+    // desprendido: la pantalla manda el foco a un lugar vivo (4d/1).
+    const destino = devolverFoco?.current;
+    if (destino?.isConnected) destino.focus();
+  };
   const cerrar = () => {
     alCerrar();
-    devolverFoco?.current?.focus();
+    volverFoco();
   };
 
   useEffect(() => {
@@ -61,11 +73,12 @@ export function FichaUnidad({
       if (evento.key === "Escape") {
         if (document.querySelector('[role="dialog"]')) return;
         alCerrar();
-        devolverFoco?.current?.focus();
+        volverFoco();
       }
     };
     document.addEventListener("keydown", alPulsar);
     return () => document.removeEventListener("keydown", alPulsar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alCerrar, devolverFoco]);
 
   const avance = unidad.avancePct !== null ? Math.max(0, Math.min(100, unidad.avancePct)) : null;
@@ -80,20 +93,24 @@ export function FichaUnidad({
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="text-etiqueta text-texto-2 tabular-nums whitespace-nowrap">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-etiqueta text-texto-2 tabular-nums wrap-anywhere">
             {unidad.folio
               ? `${unidad.folio} · GPS ${unidad.ultimoGpsTexto}`
               : `GPS ${unidad.ultimoGpsTexto}`}
           </p>
           <div className="flex min-w-0 items-center gap-2">
-            <span className="text-titulo-tarjeta text-texto whitespace-nowrap">
+            <span
+              ref={tituloRef}
+              tabIndex={-1}
+              className="text-titulo-tarjeta text-texto wrap-anywhere focus-visible:foco"
+            >
               {unidad.economico}
             </span>
             <ChipEstado
               tono={TONO_CHIP[unidad.tono]}
               icono={ICONO_ESTADO_MAPA[unidad.tono]}
-              className="shrink-0 whitespace-nowrap"
+              className="shrink-0"
             >
               {unidad.estadoTexto}
             </ChipEstado>
@@ -112,7 +129,7 @@ export function FichaUnidad({
         <div className="flex items-center justify-center rounded-chip bg-control p-2">
           <img src="/tracto.webp" alt="" className="h-24 w-full object-contain" />
         </div>
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <Avatar nombre={unidad.operador ?? ""} decorativo />
           <span className="min-w-0 text-cuerpo-chico font-medium text-texto wrap-anywhere">
             {unidad.operador ?? "Sin operador asignado"}
@@ -138,7 +155,7 @@ export function FichaUnidad({
         <div className="rounded-chip bg-control px-3 py-2">
           <dt className="text-etiqueta text-texto-tenue">Avance</dt>
           <dd className="font-medium text-texto tabular-nums">
-            {avance !== null ? `${avance} %` : "—"}
+            {avance !== null ? `${avance} %` : "—"}
           </dd>
         </div>
         <div className="rounded-chip bg-control px-3 py-2">
@@ -148,12 +165,14 @@ export function FichaUnidad({
       </dl>
 
       {avance !== null || unidad.ruta ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-cuerpo-chico">
-            <span className="font-medium text-texto wrap-anywhere">{unidad.ruta ?? "Avance"}</span>
+            <span className="min-w-0 flex-1 font-medium text-texto wrap-anywhere">
+              {unidad.ruta ?? "Avance"}
+            </span>
             {avance !== null ? (
-              <span className="font-medium text-texto-2 tabular-nums whitespace-nowrap">
-                {avance} %
+              <span className="shrink-0 font-medium text-texto-2 tabular-nums">
+                {`${avance} %`}
               </span>
             ) : null}
           </div>
@@ -166,7 +185,7 @@ export function FichaUnidad({
       ) : null}
 
       {unidad.viajeId ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:flex-1 [&>*]:whitespace-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:shrink-0">
           <EnlaceBoton
             variante="negro"
             to="/viajes/$viajeId"

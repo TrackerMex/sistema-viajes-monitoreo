@@ -93,7 +93,14 @@
   --spacing: 0.25rem;
   --spacing-riel: 5rem;
   --spacing-barra-inferior: 4rem;
+  --spacing-altura-mapa: 32.5rem;
+  --spacing-altura-lista: 28.75rem;
+  --spacing-ancho-buscador: 13.75rem;
+  --spacing-columna-unidades: 20rem;
+  --spacing-columna-ficha: 22rem;
+  --spacing-columna-ficha-lista: 24rem;
   --container-pagina: 110rem;
+  --container-leyenda-mapa: calc(100% - 16rem);
 
   /* Radios y sombras: solo los de visual-direction §3. */
   --radius-*: initial;

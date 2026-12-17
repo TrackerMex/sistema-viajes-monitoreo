@@ -41,21 +41,15 @@ export function TablaUnidades({ filas, alSeleccionar }: PropsDeTablaUnidades) {
           <TableBody>
             {filas.map(({ unidad, estadoTexto, tono, iconoTono, ultimoGpsTexto }) => (
               <TableRow key={unidad.unidad_id}>
-                <TableCell className="font-medium text-texto whitespace-nowrap">
+                <TableCell className="font-medium text-texto wrap-anywhere">
                   {unidad.economico}
                 </TableCell>
-                <TableCell className="text-texto-2 whitespace-nowrap">
-                  {unidad.folio ?? "—"}
-                </TableCell>
+                <TableCell className="text-texto-2 wrap-anywhere">{unidad.folio ?? "—"}</TableCell>
                 <TableCell className="text-texto-2 wrap-anywhere">
                   {unidad.operador ?? "—"}
                 </TableCell>
                 <TableCell>
-                  <ChipEstado
-                    tono={tono}
-                    icono={ICONO_ESTADO_MAPA[iconoTono]}
-                    className="shrink-0 whitespace-nowrap"
-                  >
+                  <ChipEstado tono={tono} icono={ICONO_ESTADO_MAPA[iconoTono]} className="shrink-0">
                     {estadoTexto}
                   </ChipEstado>
                 </TableCell>

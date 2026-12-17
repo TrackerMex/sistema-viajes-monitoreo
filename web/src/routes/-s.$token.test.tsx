@@ -18,7 +18,7 @@ vi.mock("../lib/ui/MapaTracker", async () => {
   const Mapa = (props: {
     marcadores?: MarcadorStub[] | undefined;
     etiqueta?: string | undefined;
-    sinEstadoSinGps?: boolean | undefined;
+    estados?: readonly string[] | undefined;
   }) =>
     h(
       "section",
@@ -26,13 +26,17 @@ vi.mock("../lib/ui/MapaTracker", async () => {
       h(
         "ul",
         { "aria-label": "Leyenda del mapa" },
-        [
-          "En tiempo",
-          "En riesgo",
-          "Con retraso",
-          "Detenido",
-          ...(props.sinEstadoSinGps ? [] : ["Sin GPS"]),
-        ].map((texto) => h("li", { key: texto }, texto)),
+        (
+          [
+            ["ok", "En tiempo"],
+            ["riesgo", "En riesgo"],
+            ["retraso", "Con retraso"],
+            ["detenido", "Detenido"],
+            ["neutro", "Sin GPS"],
+          ] as readonly (readonly [string, string])[]
+        )
+          .filter(([tono]) => !props.estados || props.estados.includes(tono))
+          .map(([, texto]) => h("li", { key: texto }, texto)),
       ),
       h(
         "ul",
@@ -377,6 +381,46 @@ describe("R7–R10: vista pública del enlace", () => {
     // La leyenda pública no enseña «Sin GPS» (prop sinEstadoSinGps).
     expect(screen.queryByText("Sin GPS")).toBeNull();
     expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+  });
+
+  it("R12 (4d/4): el aviso_ruta del contrato público se muestra y el mapa sigue con la posición", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        respuesta(200, {
+          ...VIAJE,
+          mapa: {
+            ...MAPA_PUBLICO,
+            geocodificado: false,
+            aviso_ruta: "Falta georreferenciar esta ruta personalizada.",
+          },
+        }),
+      ),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Falta georreferenciar esta ruta personalizada.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Mapa del viaje" })).toBeTruthy();
+  });
+
+  it("R12 (4d/7): aunque la respuesta trajera velocidad o detenido, la pantalla pública no los usa", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        respuesta(200, {
+          ...VIAJE,
+          mapa: {
+            ...MAPA_PUBLICO,
+            gps: { ...MAPA_PUBLICO.gps, velocidad: 88, rumbo: 200, detenido: true },
+          },
+        }),
+      ),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    await screen.findByRole("region", { name: "Mapa del viaje" });
+    expect(await screen.findByText(/101 · Con retraso/)).toBeTruthy();
+    expect(screen.queryByText(/km\/h/)).toBeNull();
+    expect(screen.queryByText("Detenido")).toBeNull();
+    expect(screen.queryByText("88")).toBeNull();
   });
 
   it("R12: sin mostrar_mapa o sin viaje en curso el mapa no se dibuja aunque venga el dato", async () => {

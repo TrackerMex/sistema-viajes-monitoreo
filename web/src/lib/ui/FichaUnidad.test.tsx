@@ -130,4 +130,22 @@ describe("R10: FichaUnidad", () => {
     expect(alCerrar).not.toHaveBeenCalled();
     dialogo.remove();
   });
+  it("R10 (4d/2): al abrir, el foco va al título de la ficha", () => {
+    const origen = document.createElement("button");
+    origen.textContent = "Marcador TN-101";
+    document.body.appendChild(origen);
+    origen.focus();
+    render(
+      <FichaUnidad
+        unidad={UNIDAD}
+        api={{} as ClienteApi}
+        variante="flotante"
+        devolverFoco={{ current: origen }}
+        alCerrar={vi.fn()}
+      />,
+    );
+    expect(document.activeElement?.textContent).toContain("TN-101");
+    expect(document.activeElement).not.toBe(origen);
+    origen.remove();
+  });
 });

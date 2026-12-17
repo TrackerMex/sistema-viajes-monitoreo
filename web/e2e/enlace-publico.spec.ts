@@ -489,3 +489,70 @@ test("E: el encabezado enfocado tras reintentar lleva el contorno de 2 px en ace
     )
     .toBe(estilo.acento);
 });
+
+test("R12 (20, 4d/7): con `mapa` el enlace dibuja el mapa sin velocidad, rumbo ni detenido aunque la respuesta los trajera", async ({
+  page,
+}) => {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        version: 8,
+        sources: {},
+        layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+      }),
+    });
+  });
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...VIAJE_PUBLICO,
+        mapa: {
+          geocodificado: true,
+          aviso_ruta: null,
+          gps: {
+            lat: 21.1236,
+            lng: -101.6821,
+            ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+            velocidad: 88,
+            rumbo: 200,
+            detenido: true,
+          },
+          eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+          km_restantes: 184.2,
+          avance_pct: 64,
+          paradas: [{ tipo: "destino", etiqueta: "Patio Querétaro", lat: 20.5888, lng: -100.3899 }],
+        },
+      }),
+    });
+  });
+
+  await page.goto(`/s/${TOKEN}`);
+
+  const mapa = page.getByRole("region", { name: "Mapa del viaje" });
+  await expect(mapa).toBeVisible();
+  await expect(mapa).toContainText("ETA");
+  const lienzo = page.locator("canvas.maplibregl-canvas").first();
+  await expect(lienzo).toBeVisible();
+  const marcador = page.getByRole("button", { name: "101, Con retraso" });
+  await expect(marcador).toBeVisible();
+  const cajaLienzo = await lienzo.boundingBox();
+  const cajaMarcador = await marcador.boundingBox();
+  expect(cajaLienzo).toBeTruthy();
+  expect(cajaMarcador).toBeTruthy();
+  expect(cajaMarcador!.x).toBeGreaterThanOrEqual(cajaLienzo!.x);
+  expect(cajaMarcador!.x + cajaMarcador!.width).toBeLessThanOrEqual(
+    cajaLienzo!.x + cajaLienzo!.width,
+  );
+  const leyenda = mapa.getByRole("list", { name: "Leyenda del mapa" });
+  await expect(leyenda).toContainText("En tiempo");
+  await expect(leyenda).toContainText("Con retraso");
+  await expect(leyenda).not.toContainText("Sin GPS");
+  await expect(leyenda).not.toContainText("Detenido");
+  await expect(leyenda).not.toContainText("En riesgo");
+  await expect(page.locator("body")).not.toContainText(/km\/h|88 km|Sin GPS/);
+  await expect(page.getByText("Detenido", { exact: true })).toHaveCount(0);
+});

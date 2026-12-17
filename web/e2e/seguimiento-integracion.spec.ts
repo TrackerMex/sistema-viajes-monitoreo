@@ -128,18 +128,22 @@ async function paradaDentroDelLienzo(page: Page, etiqueta: string) {
   const lienzo = page.locator("canvas.maplibregl-canvas").first();
   const parada = page.locator(`[aria-label="${etiqueta}"]`);
   await expect(parada).toBeVisible();
+  const punto = parada.locator("span").first();
   await expect
     .poll(async () => {
       const [cajaLienzo, cajaParada] = await Promise.all([
         lienzo.boundingBox(),
-        parada.boundingBox(),
+        punto.boundingBox(),
       ]);
       if (!cajaLienzo || !cajaParada) return false;
+      // La etiqueta puede salir por el borde; el punto de la parada va dentro.
+      const centroX = cajaParada.x + cajaParada.width / 2;
+      const centroY = cajaParada.y + cajaParada.height / 2;
       return (
-        cajaParada.x >= cajaLienzo.x &&
-        cajaParada.y >= cajaLienzo.y &&
-        cajaParada.x + cajaParada.width <= cajaLienzo.x + cajaLienzo.width &&
-        cajaParada.y + cajaParada.height <= cajaLienzo.y + cajaLienzo.height
+        centroX >= cajaLienzo.x &&
+        centroY >= cajaLienzo.y &&
+        centroX <= cajaLienzo.x + cajaLienzo.width &&
+        centroY <= cajaLienzo.y + cajaLienzo.height
       );
     })
     .toBeTruthy();
@@ -258,8 +262,12 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
           mapa: {
             geocodificado: true,
             aviso_ruta: null,
-            gps: { lat: 21.1236, lng: -101.6821, ts: "2026-12-16T17:55:00-06:00" },
-            eta: "2026-12-16T19:10:00-06:00",
+            gps: {
+              lat: 21.1236,
+              lng: -101.6821,
+              ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+            },
+            eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
             km_restantes: 184.2,
             avance_pct: 64,
             paradas: [
@@ -282,6 +290,39 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
       await capturar(page, "publico", testInfo.project.name);
   });
 
+  test("390 px: económico de 20 caracteres y parada de 80 se parten sin desbordar", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "390", "solo a 390 px");
+    await instalarApiSintetica(page, { viajes: viajesDeOperacion() });
+    await instalarMapa(page);
+    await page.route(/\/api\/v2\/viajes\/\d+\/mapa$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...cuerpoMapa(101),
+          economico: "TN-1012345678901234",
+          paradas: [
+            {
+              tipo: "destino",
+              etiqueta: "Patio de maniobras y bodega de distribución regional del Bajío interior",
+              lat: 20.5888,
+              lng: -100.3899,
+            },
+          ],
+        }),
+      });
+    });
+    await page.goto("/viajes/101");
+    await expect(page.getByRole("region", { name: "Mapa del viaje" })).toBeVisible();
+    await expect(page.getByLabel(/destino: Patio de maniobras/)).toBeVisible();
+    const desborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(desborde).toBeLessThanOrEqual(1);
+  });
+
   test("Público: sin permiso el mapa no se dibuja aunque venga el dato", async ({ page }) => {
     await instalarMapa(page);
     await page.route("**/api/v2/s/**", async (route) => {
@@ -300,8 +341,12 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
           mapa: {
             geocodificado: true,
             aviso_ruta: null,
-            gps: { lat: 21.1236, lng: -101.6821, ts: "2026-12-16T17:55:00-06:00" },
-            eta: "2026-12-16T19:10:00-06:00",
+            gps: {
+              lat: 21.1236,
+              lng: -101.6821,
+              ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+            },
+            eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
             km_restantes: 184.2,
             avance_pct: 64,
             paradas: [],

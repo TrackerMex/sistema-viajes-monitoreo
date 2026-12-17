@@ -67,7 +67,7 @@ function EnlaceDestino({
           render={<Link to={destino.a} aria-label={nombreDe(destino)} className={CLASES_DESTINO} />}
         >
           <Icono aria-hidden="true" className="size-5" />
-          {destino.contador ? (
+          {destino.contador && destino.contador.valor > 0 ? (
             <Badge
               variant="contador"
               aria-hidden="true"
@@ -104,7 +104,7 @@ function MenuMas({ destinos }: { destinos: Destino[] }) {
             >
               <Icono aria-hidden="true" className="size-4" />
               <span className="min-w-0 flex-1">{destino.nombre}</span>
-              {destino.contador ? (
+              {destino.contador && destino.contador.valor > 0 ? (
                 <span className="text-texto-tenue">{destino.contador.texto}</span>
               ) : null}
             </DropdownMenuLinkItem>
