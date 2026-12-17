@@ -296,7 +296,7 @@ async fn verificar_indice(respuesta: Response) -> (String, String) {
     assert_eq!(
         csp,
         format!(
-            "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data: https://img.clerk.com; font-src 'self'; connect-src 'self' {EMISOR}; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; style-src 'self' 'nonce-{nonce}'; img-src 'self' data: blob: https://img.clerk.com https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' {EMISOR} https://tiles.openfreemap.org; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         )
     );
     let html = String::from_utf8(cuerpo(respuesta).await).unwrap();
@@ -422,13 +422,91 @@ async fn r8_cabeceras_para_web_api_errores_y_rutas_desconocidas() {
         ] {
             assert_eq!(cabeceras[nombre], valor, "{ruta}");
         }
-        if ruta != "/" {
+        if ruta != "/" && !ruta.starts_with("/s/") {
             assert_eq!(
                 cabeceras[header::CONTENT_SECURITY_POLICY],
                 "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
             );
         }
     }
+}
+
+#[tokio::test]
+async fn r8_csp_del_mapa_permite_solo_openfreemap_y_enlace_publico_conserva_no_referrer() {
+    let sitio = Sitio::nuevo();
+    let app = sitio.app().await;
+
+    // Página con mapa (/seguimiento) y enlace público (/s/token_prueba)
+    for ruta in [
+        "/seguimiento",
+        "/s/token_prueba_de_43_caracteres_xxxxxxxxxxxxx",
+    ] {
+        let resp = obtener(&app, ruta).await;
+        assert_eq!(resp.status(), 200);
+        let csp = resp.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert!(!csp.contains("unsafe-eval"));
+        assert!(!csp.contains('*'));
+        assert!(!csp.contains("tiles.openfreemap.org.ejemplo.com"));
+
+        let directivas: std::collections::HashMap<&str, Vec<&str>> = csp
+            .split(';')
+            .filter_map(|parte| {
+                let mut tokens = parte.split_whitespace();
+                let nombre = tokens.next()?;
+                Some((nombre, tokens.collect()))
+            })
+            .collect();
+
+        assert!(directivas["connect-src"].contains(&"https://tiles.openfreemap.org"));
+        assert!(!directivas["connect-src"].contains(&"https:"));
+        assert!(directivas["img-src"].contains(&"https://tiles.openfreemap.org"));
+        assert!(!directivas["font-src"].contains(&"https://tiles.openfreemap.org"));
+
+        if ruta.starts_with("/s/") {
+            assert_eq!(resp.headers()[header::REFERRER_POLICY], "no-referrer");
+            assert_eq!(resp.headers()["x-robots-tag"], "noindex, nofollow");
+        }
+    }
+}
+
+#[tokio::test]
+async fn r8_worker_del_mapa_permite_conectar_con_openfreemap() {
+    let sitio = Sitio::nuevo();
+    std::fs::write(
+        sitio.dist().join("assets/maplibre-gl-worker-test.mjs"),
+        "self.onmessage = () => {};",
+    )
+    .unwrap();
+    let app = sitio.app().await;
+
+    let resp = obtener(&app, "/assets/maplibre-gl-worker-test.mjs").await;
+    assert_eq!(resp.status(), 200);
+    let csp = resp.headers()[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap()
+        .to_owned();
+    assert!(!csp.contains('*'));
+    assert!(!csp.contains("unsafe-eval"));
+
+    let directivas: std::collections::HashMap<&str, Vec<&str>> = csp
+        .split(';')
+        .filter_map(|parte| {
+            let mut tokens = parte.split_whitespace();
+            let nombre = tokens.next()?;
+            Some((nombre, tokens.collect()))
+        })
+        .collect();
+
+    assert!(
+        directivas
+            .get("connect-src")
+            .is_some_and(|v| v.contains(&"https://tiles.openfreemap.org")),
+        "El worker debe permitir connect-src a OpenFreeMap; CSP recibida: {csp}"
+    );
+    assert!(!directivas["connect-src"].contains(&"https:"));
 }
 
 #[tokio::test]
