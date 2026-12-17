@@ -35,9 +35,9 @@ tags: [harness, spec]
 
 ## R5 — Endpoints `GET /api/v2/seguimiento-vivo` y `GET /api/v2/viajes/{id}/mapa` con aislamiento
 
-- [ ] (1) Escribir test que falla para R5
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (1) Escribir test que falla para R5
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R6 — Gestión de `ubicaciones` (solo monitoreo, 403 cliente)
 
@@ -78,8 +78,8 @@ tags: [harness, spec]
 ## R12 — Activación de mapas y ETA en Inicio, Despacho, Detalle, Mis viajes y `/s/$token`
 
 - [x] (1) Escribir test que falla para R12, incluido el mapa en el enlace público sobre `s.$token.tsx` de la 19 y su permiso `mostrar_mapa` (enmienda técnica del leader, 2026-12-16)
-- [ ] (2) Implementación mínima que lo pasa
-- [ ] (3) Refactor con tests verdes
+- [x] (2) Implementación mínima que lo pasa
+- [x] (3) Refactor con tests verdes
 
 ## R13 — Estados cargando, vacío, error, 44×44 y Playwright + axe (1440 y 390 px)
 

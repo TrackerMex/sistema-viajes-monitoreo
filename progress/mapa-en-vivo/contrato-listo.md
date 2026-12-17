@@ -1,8 +1,8 @@
 # Contrato listo — `mapa-en-vivo` (20)
 
-`web/src/lib/api/openapi.json` y `web/src/lib/api/tipos.ts` ya traen las rutas. Las formas están firmes: lo que
-falta en la API es lógica y pruebas, no nombres ni tipos. Hasta que se publique la lógica, las dos lecturas
-responden 500 y el receptor 401.
+`web/src/lib/api/openapi.json` y `web/src/lib/api/tipos.ts` ya traen las rutas. La lógica ya
+está publicada y las formas no cambiaron desde `5a229d8`. El receptor responde 401 mientras `GPS_PROVEEDOR` esté
+apagado, que es lo que pasa por omisión.
 
 | Tipo local de `web/src/lib/api/mapa.ts` | Esquema generado |
 |---|---|
@@ -21,7 +21,7 @@ pantalla compara `ts` con `actualizado_at` y muestra «Sin GPS» con el lugar do
 - la unidad nunca ha reportado desde que es de su cliente actual;
 - en `GET /viajes/{id}/mapa`, además, si el viaje no está en curso;
 - en el enlace público, además, si la unidad no ha reportado **durante este viaje**. Una posición anterior puede ser
-  de otro viaje y no sale.
+  de otro viaje y no sale. Antes del primer horario real no sale ninguna, aunque monitoreo sí la vea.
 
 Con una posición de más de 30 minutos:
 

@@ -1,0 +1,4 @@
+Listo cruce-api (`mapa-20`, `tracker-agy`, solo lectura en worktree):
+- Revisados los commits `eea54a6` y `df1ae06` (contrato web, aislamiento por rol/cliente/RLS, coherencia entre Seguimiento/Detalle/Enlace, rendimiento e índices como `tracker_app` con 300 unidades, y 5 roturas en copia limpia `/home/pakotako/.cache/tracker-copias/agy-20`).
+- Informe detallado en `progress/mapa-en-vivo/cruce-api.md`: 4 hallazgos (H1 reloj `now()` y `g.ts >= w.inicio` en `tracker_enlace_mapa`, H2 `403` intermitente en corrida paralela de `r5_el_mapa_de_un_viaje_que_no_se_ve_es_404`, H3 mutación en `domain/mapa.rs:60` sin prueba de `inicio_segundos: None`, H4 `new Date()` en `VistaPublica.tsx:256`) y resultado de las 5 roturas (3 caídas, 2 sobrevivientes explicadas).
+- Copia temporal y base `tracker_dev_20_agy` limpiadas al terminar.
