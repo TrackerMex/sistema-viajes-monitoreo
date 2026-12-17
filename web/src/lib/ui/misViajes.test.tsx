@@ -43,7 +43,12 @@ function peticionesPortal() {
   const rutas = rutasPedidas();
   expect(rutas.filter((r) => r === fase)).toHaveLength(1);
   expect(rutas.filter((r) => r === RUTA_PLANIFICACIONES)).toHaveLength(0);
-  return rutas.filter((r) => r !== fase && r !== RUTA_MENSAJES && !esConversacion(r));
+  // El viaje pedido por id (R12: fuera de la primera página) tampoco cuenta
+  // como petición de la lista del portal.
+  const esViajeSuelto = (ruta: string) => /^\/api\/v2\/viajes\/\d+$/.test(ruta);
+  return rutas.filter(
+    (r) => r !== fase && r !== RUTA_MENSAJES && !esConversacion(r) && !esViajeSuelto(r),
+  );
 }
 const hoy = "desde=2026-12-31&hasta=2026-12-31";
 const proximos = "desde=2027-01-01";
@@ -130,6 +135,21 @@ it("R1 R2 R6 un viaje ajeno no selecciona el primero ni permite consultar fuera 
   expect((await region(resumen)).textContent).toContain(primero.folio);
   expect((await region(tabla)).textContent).toContain("Monterrey");
   expect(peticionesPortal()).toEqual([YO, lista()]);
+});
+
+it("R12: un viaje fuera de la primera página se pide por su id y se muestra su resumen y su conversación", async () => {
+  // La primera página solo trae a `primero` (hay un segundo viaje); el
+  // aviso de la campana enlaza al segundo con ?viaje=…: debe verse aunque
+  // no esté entre los cargados, sin pedir «Mostrar más».
+  respuestas.set(lista(), datos([primero], 2));
+  respuestas.set(`/api/v2/viajes/${segundo.id}`, { estado: 200, cuerpo: { viaje: segundo } });
+  montar("/mis-viajes?viaje=" + segundo.id);
+  expect((await region(resumen)).textContent).toContain(segundo.folio);
+  expect((await region(tabla)).textContent).toContain("Torreón");
+  expect(rutasPedidas()).toContain(`/api/v2/viajes/${segundo.id}`);
+  expect(screen.getByRole("region", { name: "Mensajes del viaje" })).toBeTruthy();
+  expect(peticionesPortal()).toEqual([YO, lista()]);
+  expect(document.body.textContent).not.toContain("Usa «Mostrar más»");
 });
 
 it("R1 sin sesión espera el acceso de Clerk y vuelve al viaje solicitado", async () => {

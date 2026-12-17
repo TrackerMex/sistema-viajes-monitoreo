@@ -23,6 +23,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ErrorDeApi, type ClienteApi } from "../auth/api";
 import { SesionActiva } from "../auth/estado";
 import { useFase } from "../api/fase";
+import { claveMensajes, marcarMensajeLeido } from "../api/notificaciones-mensajes";
 import type { components } from "../api/tipos";
 import { formatearFechaHora } from "../dominio/fechas";
 import { Aviso } from "./Aviso";
@@ -130,6 +131,10 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
   // Ancla de lectura al agregar anteriores: primer mensaje visible y su
   // posición respecto al contenedor, para restaurarla tras el agregado.
   const anclaRef = useRef<{ id: number; relativo: number } | null>(null);
+  // R12: hasta dónde ya se pidió marcar leída esta conversación en esta
+  // instancia. Solo se avanza con la lista al final (todo lo mostrado se
+  // lee); si la marca falla se retrocede para reintentar en el sondeo.
+  const ultimoMarcadoRef = useRef(0);
 
   useEffect(() => {
     vivoRef.current = true;
@@ -171,6 +176,25 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     conocidosRef.current = fusion;
     setConocidos(fusion);
     return fusion;
+  }
+
+  // R12: marca leída esta conversación solo hasta `elUltimoId` —el último
+  // mensaje mostrado— y solo si se está al final de la lista. La respuesta
+  // reemplaza la caché de la campana (misma clave con la sesión), así el
+  // aviso desaparece sin esperar al sondeo. Si no se puede mostrar la
+  // conversación, este código nunca corre y el aviso sigue.
+  async function marcarVistosHasta(elUltimoId: number | undefined) {
+    if (!elUltimoId || fase.soloLectura) return;
+    if (elUltimoId <= ultimoMarcadoRef.current) return;
+    const anterior = ultimoMarcadoRef.current;
+    ultimoMarcadoRef.current = elUltimoId;
+    try {
+      const respuesta = await marcarMensajeLeido(api, viajeId, elUltimoId);
+      if (!vivoRef.current) return;
+      queryClient.setQueryData(claveMensajes(idSesion), respuesta);
+    } catch {
+      if (ultimoMarcadoRef.current === elUltimoId) ultimoMarcadoRef.current = anterior;
+    }
   }
 
   // Si entre sondeos llegó más de una página, pide lo que falta con
@@ -240,16 +264,21 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
 
     const antes = conocidosRef.current;
     const masNuevoConocido = antes.length > 0 ? antes[antes.length - 1]!.id : null;
-    acumular(pagina);
+    const fusion = acumular(pagina);
     if (masNuevoConocido !== null && pagina.length > 0 && pagina[0]!.id > masNuevoConocido + 1) {
       huecoRef.current = { antesDe: pagina[0]!.id, enlazarConId: masNuevoConocido };
     }
     if (huecoRef.current) void rellenarHueco();
+    // R12: con la lista al final, todo lo acumulado quedó en pantalla (al
+    // abrir se baja al final; si la persona subió a leer atrás, no se marca
+    // lo nuevo hasta volver abajo). `fase.soloLectura` va en las
+    // dependencias: al saberse la fase se marca lo ya mostrado.
+    if (alFinalRef.current) void marcarVistosHasta(fusion.at(-1)?.id);
     // Se depende de `dataUpdatedAt`, no de `data`: un sondeo puede traer
     // exactamente lo mismo (TanStack conserva la referencia), pero el
     // reintento del hueco debe correr en cada sondeo aunque nada cambie.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [consulta.dataUpdatedAt]);
+  }, [consulta.dataUpdatedAt, fase.soloLectura]);
 
   const mensajes = fusionar(conocidos, paginaActual);
   const ultimoId = mensajes[mensajes.length - 1]?.id;
@@ -292,7 +321,11 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     if (!el) return;
     const alFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
     alFinalRef.current = alFinal;
-    if (alFinal) setSinLeer(0);
+    if (alFinal) {
+      setSinLeer(0);
+      // R12: al volver al final se marca hasta el último mensaje mostrado.
+      void marcarVistosHasta(ultimoId);
+    }
   }
 
   function irAlFinal() {
@@ -301,6 +334,7 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     el.scrollTop = el.scrollHeight;
     alFinalRef.current = true;
     setSinLeer(0);
+    void marcarVistosHasta(ultimoId);
   }
 
   function validar(valor: string): string | null {

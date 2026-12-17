@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 // R12/R13 (campana de mensajes del cliente): solo mensajes con su conteo,
-// abrir un aviso navega al viaje y marca leída, solo lectura deshabilita
-// las marcas con su aviso, y los estados cargando/vacío/error se leen sin
-// perder lo ya mostrado.
+// abrir un aviso solo navega al viaje (la marca espera a ver la
+// conversación y manda `hasta`, R8), «Marcar todas» manda el `hasta` del
+// panel, solo lectura deshabilita las marcas con su aviso, y los estados
+// cargando/vacío/error se leen sin perder lo ya mostrado.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,7 +143,7 @@ describe("R12/R13: CampanaMensajes — panel y estados", () => {
     expect(within(panelError).getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
-  it("R12: abrir un aviso navega al viaje y marca esa conversación como leída", async () => {
+  it("R12: abrir un aviso solo navega al viaje; la marca espera a que la conversación se vea en pantalla", async () => {
     const posts: Array<{ ruta: string; cuerpo: unknown }> = [];
     const { router } = await montarCampana(async (ruta, init) => {
       if (init?.method === "POST") {
@@ -157,10 +158,35 @@ describe("R12/R13: CampanaMensajes — panel y estados", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/mis-viajes"));
     expect(router.state.location.search).toEqual({ viaje: 42 });
+    // Sin marca al abrir: la conversación aún no se ha visto en Mis viajes
+    // (allí `ConversacionViaje` marca hasta el último mensaje mostrado).
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(posts).toEqual([]);
+  });
+
+  it("R12/R8: «Marcar todas» manda hasta el último mensaje mostrado en el panel", async () => {
+    const posts: Array<{ ruta: string; cuerpo: unknown }> = [];
+    const otra = conversacion({
+      viaje_id: 43,
+      folio: "TN-99999",
+      ultimo_mensaje: { ...conversacion().ultimo_mensaje, id: 25, cuerpo: "Llegamos." },
+      no_leidos: 1,
+    });
+    await montarCampana(async (ruta, init) => {
+      if (init?.method === "POST") {
+        posts.push({ ruta, cuerpo: JSON.parse(String(init.body ?? "{}")) });
+        return respuesta([conversacion({ no_leidos: 0 }), otra]);
+      }
+      return respuesta([conversacion(), otra]);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Mensajes: 3 sin leer/ }));
+    const panel = await screen.findByRole("dialog", { name: /Mensajes/i });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Marcar todas" }));
+
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({
-      ruta: "/api/v2/notificaciones/mensajes/marcar-leida",
-      cuerpo: { viaje_id: 42 },
+      ruta: "/api/v2/notificaciones/mensajes/marcar-todas",
+      cuerpo: { hasta: 25 },
     });
   });
 

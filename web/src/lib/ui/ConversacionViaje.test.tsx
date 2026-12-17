@@ -100,6 +100,9 @@ function apiFalsa(opciones: OpcionesFake = {}) {
         limite,
       };
     }
+    if (ruta === "/api/v2/notificaciones/mensajes/marcar-leida") {
+      return { conversaciones: [], no_leidos: 0, solo_lectura: false };
+    }
     throw new Error(`Ruta sin respuesta en la prueba: ${ruta}`);
   };
   // El cliente tipado pide rutas con plantilla (`{id}`) y `params`: se
@@ -798,5 +801,57 @@ describe("Cruce web: identidad, clave, contrato nuevo, anuncio y sondeo", () => 
     const segunda = textos.lastIndexOf("1 mensaje nuevo");
     expect(textos.slice(primera + 1, segunda)).toContain("");
     observador.disconnect();
+  });
+
+  it("R12/R8: al mostrarse la conversación marca leída hasta el último mensaje mostrado", async () => {
+    const { api, llamadas } = apiFalsa({
+      mensajes: [mensaje({ id: 4 }), mensaje({ id: 7, cuerpo: "Último visto." })],
+    });
+    const { queryClient } = montar(api, { idSesion: "ses-1" });
+    expect(await screen.findByText("Último visto.")).toBeTruthy();
+    await waitFor(() =>
+      expect(llamadas.some((l) => l.ruta === "/api/v2/notificaciones/mensajes/marcar-leida")).toBe(
+        true,
+      ),
+    );
+    const marca = llamadas.find((l) => l.ruta === "/api/v2/notificaciones/mensajes/marcar-leida")!;
+    expect(JSON.parse(String(marca.init?.body))).toEqual({ viaje_id: 102, hasta: 7 });
+    // La respuesta reemplaza la caché de la campana (clave con la sesión),
+    // así el aviso desaparece sin esperar al sondeo de 30 s.
+    await waitFor(() =>
+      expect(queryClient.getQueryData(["notificaciones", "mensajes", "ses-1"])).toEqual({
+        conversaciones: [],
+        no_leidos: 0,
+        solo_lectura: false,
+      }),
+    );
+  });
+
+  it("R12: si la conversación no se puede mostrar no se marca", async () => {
+    const { api, llamadas } = apiFalsa({
+      mensajes: [mensaje({ id: 4 })],
+      alCargar: async () => {
+        throw new Error("500 al cargar");
+      },
+    });
+    montar(api, { idSesion: "ses-1" });
+    expect(await screen.findByText(/No se pudieron cargar los mensajes/)).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(llamadas.some((l) => l.ruta === "/api/v2/notificaciones/mensajes/marcar-leida")).toBe(
+      false,
+    );
+  });
+
+  it("R12: en solo lectura no se marca aunque la conversación se muestre", async () => {
+    const { api, llamadas } = apiFalsa({
+      mensajes: [mensaje({ id: 4 })],
+      escrituraNativa: false,
+    });
+    montar(api, { idSesion: "ses-1" });
+    expect(await screen.findByText("Salió de patio a las 09:00.")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(llamadas.some((l) => l.ruta === "/api/v2/notificaciones/mensajes/marcar-leida")).toBe(
+      false,
+    );
   });
 });

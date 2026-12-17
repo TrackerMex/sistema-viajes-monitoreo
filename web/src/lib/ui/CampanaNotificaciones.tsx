@@ -122,9 +122,9 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
   }
 
   async function alAbrirConversacion(conversacion: ConversacionMensaje) {
-    const sesionAlPulsar = idSesionRef.current;
-    // Primero se navega al detalle del viaje; la marca va después, sin
-    // bloquear la navegación (si falla, sigue visible como no leída).
+    // R12: abrir el aviso solo navega al detalle. La conversación se marca
+    // leída cuando se ve en pantalla (`ConversacionViaje` marca hasta el
+    // último mensaje mostrado); si no se puede mostrar, no se marca.
     abiertoRef.current = false;
     setAbierto(false);
     try {
@@ -133,20 +133,19 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
         params: { viajeId: String(conversacion.viaje_id) },
       });
     } catch {
-      return;
-    }
-    if (!montadoRef.current || idSesionRef.current !== sesionAlPulsar) return;
-    if (mensajes.soloLectura) return;
-    try {
-      await mensajes.marcarLeida(conversacion.viaje_id);
-    } catch {
-      // El error de la marca queda en el gancho y se ve al reabrir el panel.
+      // La navegación falló: el aviso sigue en el panel.
     }
   }
 
   async function alMarcarTodosMensajes() {
+    // R12: hasta el último mensaje que esta sección alcanzó a mostrar.
+    const hasta = Math.max(
+      0,
+      ...mensajes.conversaciones.map((conversacion) => conversacion.ultimo_mensaje.id),
+    );
+    if (hasta < 1) return;
     try {
-      await mensajes.marcarTodas();
+      await mensajes.marcarTodas(hasta);
     } catch {
       // El estado de error se muestra en la sección conservando lo mostrado.
     }

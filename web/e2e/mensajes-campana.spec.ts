@@ -1,7 +1,7 @@
 // mensajes-viaje (23, parte 3, R12/R13): la campana de mensajes del cliente
-// (solo mensajes, sondeo, al abrir navega y marca) y la sección «Mensajes»
-// dentro del panel de monitoreo de la 12. Respuestas propias con
-// `page.route`, sin tocar la API sintética compartida.
+// (solo mensajes, sondeo, al abrir navega y la conversación marca al verse)
+// y la sección «Mensajes» dentro del panel de monitoreo de la 12.
+// Respuestas propias con `page.route`, sin tocar la API sintética compartida.
 // Playwright: E2E_PUERTO=4182, a 1440/1024/768/390 px con axe y capturas.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -49,6 +49,59 @@ async function instalarMensajes(
     rol: opciones.rol ?? "cliente_editor",
     viajes: [...viajesDeOperacion()],
   });
+  // La fase sintética compartida es de solo lectura y la conversación no
+  // marca en solo lectura (R12): aquí las marcas de mensajes sí proceden,
+  // como ya dicen las respuestas de notificaciones de abajo.
+  await page.route("**/api/v2/fase", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: new Date().toISOString(),
+        atrasado: false,
+      }),
+    });
+  });
+  // R12: el viaje del aviso (42) no está entre los viajes de la operación
+  // sintética: Mis viajes lo pide por su id y su conversación marca leída
+  // al mostrarse, hasta su último mensaje (id 10, el del aviso).
+  await page.route("**/api/v2/viajes/42", async (route) => {
+    const base = viajesDeOperacion()[0]!;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viaje: { ...base, id: 42, folio: "TN-48340", tramos: base.tramos ?? [] },
+      }),
+    });
+  });
+  await page.route("**/api/v2/viajes/*/mensajes**", async (route) => {
+    const ruta = new URL(route.request().url()).pathname;
+    const viajeId = Number(/^\/api\/v2\/viajes\/(\d+)\/mensajes$/.exec(ruta)?.[1] ?? 0);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        mensajes: [
+          {
+            id: 10,
+            viaje_id: viajeId,
+            autor_nombre: "Ana Ruiz",
+            origen: "monitoreo",
+            cuerpo: "Salimos a las ocho desde el patio.",
+            regla_proponente: null,
+            created_at: "2026-12-16T10:00:00-06:00",
+          },
+        ],
+        total: 1,
+        hay_anteriores: false,
+        pagina: 1,
+        limite: 50,
+      }),
+    });
+  });
   await page.route("**/api/v2/notificaciones/mensajes**", async (route) => {
     const peticion = route.request();
     peticiones.push({
@@ -81,7 +134,7 @@ async function instalarMensajes(
   return { peticiones, peticionesApi };
 }
 
-test("R12: la campana del cliente muestra solo mensajes, abre el aviso navegando al viaje y lo marca leído", async ({
+test("R12: la campana del cliente muestra solo mensajes, abre el aviso navegando al viaje y la conversación al verse lo marca leído", async ({
   page,
 }) => {
   const { peticiones, peticionesApi } = await instalarMensajes(page);
@@ -98,10 +151,26 @@ test("R12: la campana del cliente muestra solo mensajes, abre el aviso navegando
 
   await panel.getByRole("button", { name: /TN-48340/ }).click();
   await expect(page).toHaveURL(/viaje=42/);
-  await expect.poll(() => peticiones.some((p) => p.metodo === "POST")).toBe(true);
-  const marca = peticiones.find((p) => p.metodo === "POST");
-  expect(marca?.ruta).toBe("/api/v2/notificaciones/mensajes/marcar-leida");
-  expect(JSON.parse(marca?.cuerpo ?? "{}")).toEqual({ viaje_id: 42 });
+  // El viaje 42 no venía en la lista cargada: Mis viajes lo pidió por su id
+  // y la conversación, al mostrarse, marcó hasta el último mensaje visto.
+  await expect(page.getByRole("region", { name: "Mensajes del viaje" })).toBeVisible();
+  await expect
+    .poll(() =>
+      peticiones.some(
+        (p) =>
+          p.metodo === "POST" &&
+          p.ruta === "/api/v2/notificaciones/mensajes/marcar-leida" &&
+          JSON.parse(p.cuerpo || "{}").viaje_id === 42,
+      ),
+    )
+    .toBe(true);
+  const marca = peticiones.find(
+    (p) =>
+      p.metodo === "POST" &&
+      p.ruta === "/api/v2/notificaciones/mensajes/marcar-leida" &&
+      JSON.parse(p.cuerpo || "{}").viaje_id === 42,
+  );
+  expect(JSON.parse(marca?.cuerpo ?? "{}")).toEqual({ viaje_id: 42, hasta: 10 });
 
   // El cliente nunca pide las planificaciones de monitoreo.
   expect(peticionesApi.some((r) => r.includes("/notificaciones/planificaciones"))).toBe(false);

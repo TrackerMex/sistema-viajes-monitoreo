@@ -37,21 +37,39 @@ export async function obtenerMensajes(
   return data;
 }
 
+/** R8/R12: `hasta` es el id del último mensaje mostrado de la conversación;
+ * la marca nunca pasa de ahí, así que un mensaje que llegó después del
+ * sondeo (y aún no se vio) sigue sin leer. */
 export async function marcarMensajeLeido(
   api: ClienteApi,
   viajeId: number,
+  hasta: number,
 ): Promise<RespuestaMensajes> {
   const { data } = await api.POST("/api/v2/notificaciones/mensajes/marcar-leida", {
-    body: { viaje_id: viajeId },
+    body: { viaje_id: viajeId, hasta },
   });
   if (!data) throw new Error("Respuesta de marcado incompleta.");
   return data;
 }
 
-export async function marcarTodosMensajesLeidos(api: ClienteApi): Promise<RespuestaMensajes> {
-  const { data } = await api.POST("/api/v2/notificaciones/mensajes/marcar-todas", {});
+/** R8/R12: `hasta` es el último mensaje mostrado en el panel (el mayor
+ * `ultimo_mensaje.id` de las conversaciones visibles); ninguna conversación
+ * se marca más allá de lo que el panel alcanzó a mostrar. */
+export async function marcarTodosMensajesLeidos(
+  api: ClienteApi,
+  hasta: number,
+): Promise<RespuestaMensajes> {
+  const { data } = await api.POST("/api/v2/notificaciones/mensajes/marcar-todas", {
+    body: { hasta },
+  });
   if (!data) throw new Error("Respuesta de marcado incompleta.");
   return data;
+}
+
+/** Lo que pide `marcarLeida`: el viaje y hasta dónde se vio (R12). */
+export interface MarcaDeConversacion {
+  viajeId: number;
+  hasta: number;
 }
 
 function resumenDeNuevas(nuevas: ConversacionMensaje[]): string {
@@ -84,8 +102,8 @@ function entradaVistos(queryClient: object, idSesion: string | null): VistosDeSe
 }
 
 type AccionFallida =
-  | { accion: "una"; viajeId: number; en: number }
-  | { accion: "todas"; en: number };
+  | { accion: "una"; viajeId: number; hasta: number; en: number }
+  | { accion: "todas"; hasta: number; en: number };
 
 export interface OpcionesMensajes {
   api: ClienteApi;
@@ -165,13 +183,13 @@ export function useNotificacionesMensajes({
   }, [habilitado, sincronizarPermisoEscritorio]);
 
   const marcarLeidaMutation = useMutation({
-    mutationFn: (viajeId: number) => marcarMensajeLeido(api, viajeId),
+    mutationFn: (marca: MarcaDeConversacion) => marcarMensajeLeido(api, marca.viajeId, marca.hasta),
     onMutate: async () => {
       if (activoRef.current) setAccionFallida(null);
       await queryClient.cancelQueries({ queryKey, exact: true });
       return { idSesion };
     },
-    onSuccess: async (respuesta, viajeId, contexto) => {
+    onSuccess: async (respuesta, marca, contexto) => {
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
       setAccionFallida(null);
@@ -183,7 +201,7 @@ export function useNotificacionesMensajes({
           ? []
           : respuesta.conversaciones.filter(
               (c) =>
-                c.viaje_id !== viajeId &&
+                c.viaje_id !== marca.viajeId &&
                 c.no_leidos > 0 &&
                 c.ultimo_mensaje.id > (previos.get(c.viaje_id) ?? -1),
             );
@@ -191,7 +209,7 @@ export function useNotificacionesMensajes({
       queryClient.setQueryData(queryKey, respuesta);
       avisarDeNuevas(nuevas);
     },
-    onError: async (_err, viajeId, contexto) => {
+    onError: async (_err, marca, contexto) => {
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
       // N16: también aquí se cancela el sondeo en curso, para que su
@@ -199,12 +217,17 @@ export function useNotificacionesMensajes({
       await queryClient.cancelQueries({ queryKey, exact: true });
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
-      setAccionFallida({ accion: "una", viajeId, en: Date.now() });
+      setAccionFallida({
+        accion: "una",
+        viajeId: marca.viajeId,
+        hasta: marca.hasta,
+        en: Date.now(),
+      });
     },
   });
 
   const marcarTodasMutation = useMutation({
-    mutationFn: () => marcarTodosMensajesLeidos(api),
+    mutationFn: (hasta: number) => marcarTodosMensajesLeidos(api, hasta),
     onMutate: async () => {
       if (activoRef.current) setAccionFallida(null);
       await queryClient.cancelQueries({ queryKey, exact: true });
@@ -219,13 +242,13 @@ export function useNotificacionesMensajes({
       queryClient.setQueryData(queryKey, respuesta);
       avisar?.("Mensajes marcados como leídos.");
     },
-    onError: async (_err, _variables, contexto) => {
+    onError: async (_err, hasta, contexto) => {
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
       await queryClient.cancelQueries({ queryKey, exact: true });
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
-      setAccionFallida({ accion: "todas", en: Date.now() });
+      setAccionFallida({ accion: "todas", hasta, en: Date.now() });
     },
   });
 
@@ -292,11 +315,14 @@ export function useNotificacionesMensajes({
 
   const reintentar = useCallback(async () => {
     if (errorDeAccionVisible && accionFallida?.accion === "una") {
-      await ejecutarMarcarLeida(accionFallida.viajeId).catch(() => undefined);
+      await ejecutarMarcarLeida({
+        viajeId: accionFallida.viajeId,
+        hasta: accionFallida.hasta,
+      }).catch(() => undefined);
       return;
     }
     if (errorDeAccionVisible && accionFallida?.accion === "todas") {
-      await ejecutarMarcarTodas().catch(() => undefined);
+      await ejecutarMarcarTodas(accionFallida.hasta).catch(() => undefined);
       return;
     }
     await refetch();

@@ -1328,7 +1328,7 @@ describe("R12 (mensajes-viaje): sección «Mensajes» de monitoreo", () => {
     solo_lectura: false,
   });
 
-  it("R12: el panel muestra Planificaciones y Mensajes, y abrir un aviso navega al detalle y marca solo esa conversación", async () => {
+  it("R12: el panel muestra Planificaciones y Mensajes, y abrir un aviso solo navega al detalle (la marca espera a ver la conversación)", async () => {
     const posts: Array<{ ruta: string; cuerpo: unknown }> = [];
     const { router } = await montarCampana(
       async () => respuesta([lote()]),
@@ -1354,11 +1354,10 @@ describe("R12 (mensajes-viaje): sección «Mensajes» de monitoreo", () => {
 
     await usuario.click(await within(panel).findByRole("button", { name: /TN-48340/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/viajes/42"));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({
-      ruta: "/api/v2/notificaciones/mensajes/marcar-leida",
-      cuerpo: { viaje_id: 42 },
-    });
+    // Sin marca al abrir (R12): `ConversacionViaje` marca cuando la
+    // conversación se ve en el detalle, hasta el último mensaje mostrado.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(posts).toEqual([]);
   });
 
   it("R12/R13: sin mensajes la sección lo dice y las planificaciones no se vacían si la de mensajes falla", async () => {

@@ -6,7 +6,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, BellRing } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { useAhora } from "../api/fase";
 import {
@@ -112,17 +112,6 @@ function textoContador(noLeidos: number): string {
 export function CampanaMensajes({ api, idSesion }: PropsDeCampanaMensajes) {
   const [abierto, setAbierto] = useState(false);
   const abiertoRef = useRef(false);
-  const idSesionRef = useRef(idSesion);
-  idSesionRef.current = idSesion;
-  // Si la campana se desmonta (cambio de cuenta o cierre de sesión), una
-  // marca que responde después ya no navega ni repinta nada.
-  const montadoRef = useRef(false);
-  useEffect(() => {
-    montadoRef.current = true;
-    return () => {
-      montadoRef.current = false;
-    };
-  }, []);
   const botonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const tituloId = useId();
@@ -137,7 +126,6 @@ export function CampanaMensajes({ api, idSesion }: PropsDeCampanaMensajes) {
     error,
     marcandoLeida,
     marcandoTodas,
-    marcarLeida,
     marcarTodas,
     reintentar,
     permisoEscritorio,
@@ -146,29 +134,30 @@ export function CampanaMensajes({ api, idSesion }: PropsDeCampanaMensajes) {
   } = useNotificacionesMensajes({ api, idSesion, habilitado: idSesion !== null });
 
   async function alAbrirConversacion(conversacion: ConversacionMensaje) {
-    const sesionAlPulsar = idSesionRef.current;
-    // Primero se navega al viaje; la marca va después, sin bloquearla. Si
-    // falla (p. ej. solo lectura), la conversación sigue visible como no
-    // leída en el siguiente sondeo y la navegación no se rompe.
+    // R12: abrir el aviso solo navega. La conversación se marca leída
+    // cuando se ve en pantalla en Mis viajes (`ConversacionViaje` marca
+    // hasta el último mensaje mostrado); si no se puede mostrar, no se
+    // marca y el aviso sigue en la campana.
     abiertoRef.current = false;
     setAbierto(false);
     try {
       await navigate({ to: "/mis-viajes", search: { viaje: conversacion.viaje_id } });
     } catch {
-      return;
-    }
-    if (!montadoRef.current || idSesionRef.current !== sesionAlPulsar) return;
-    if (soloLectura) return;
-    try {
-      await marcarLeida(conversacion.viaje_id);
-    } catch {
-      // El error de la marca queda en el gancho y se ve al reabrir la campana.
+      // La navegación falló: la campana queda cerrada y el aviso sigue ahí.
     }
   }
 
   async function alMarcarTodas() {
+    // R12: hasta el último mensaje que este panel alcanzó a mostrar: el
+    // mayor `ultimo_mensaje.id` de las conversaciones visibles. Lo que
+    // llegue después (id mayor) sigue sin leer.
+    const hasta = Math.max(
+      0,
+      ...conversaciones.map((conversacion) => conversacion.ultimo_mensaje.id),
+    );
+    if (hasta < 1) return;
     try {
-      await marcarTodas();
+      await marcarTodas(hasta);
     } catch {
       // El estado de error se muestra en el panel conservando lo ya mostrado.
     }

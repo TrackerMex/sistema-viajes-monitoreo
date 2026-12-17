@@ -140,12 +140,15 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
     expect(gets).toBeGreaterThanOrEqual(3);
   });
 
-  it("R12: marcar una conversación manda {viaje_id} y la respuesta reemplaza la caché", async () => {
+  it("R12/R8: marcar una conversación manda {viaje_id, hasta} y la respuesta reemplaza la caché", async () => {
     const cuerpos: unknown[] = [];
     const api = crearApiFalsa(async (ruta, init) => {
       if (init?.method === "POST") {
         cuerpos.push(ruta);
-        expect(JSON.parse(String((init as RequestInit).body))).toEqual({ viaje_id: 101 });
+        expect(JSON.parse(String((init as RequestInit).body))).toEqual({
+          viaje_id: 101,
+          hasta: 10,
+        });
         return respuesta([conversacion({ no_leidos: 0 })]);
       }
       return respuesta([conversacion()]);
@@ -157,7 +160,7 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
     );
     await avanzarYVaciar(0);
     await act(async () => {
-      await result.current.marcarLeida(101);
+      await result.current.marcarLeida({ viajeId: 101, hasta: 10 });
     });
     expect(cuerpos).toEqual(["/api/v2/notificaciones/mensajes/marcar-leida"]);
     expect(result.current.noLeidos).toBe(0);
@@ -183,7 +186,7 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
     await avanzarYVaciar(0);
 
     await act(async () => {
-      await result.current.marcarLeida(101).catch(() => undefined);
+      await result.current.marcarLeida({ viajeId: 101, hasta: 10 }).catch(() => undefined);
     });
     expect(result.current.error).toBe(true);
 
@@ -194,7 +197,7 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
 
     // Otra acción distinta que falla: el segundo error se ve.
     await act(async () => {
-      await result.current.marcarTodas().catch(() => undefined);
+      await result.current.marcarTodas(10).catch(() => undefined);
     });
     expect(result.current.error).toBe(true);
 
@@ -247,7 +250,7 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
     // La marca queda pendiente…
     let promesaMarca!: Promise<unknown>;
     await act(async () => {
-      promesaMarca = result.current.marcarLeida(101).catch(() => undefined);
+      promesaMarca = result.current.marcarLeida({ viajeId: 101, hasta: 10 }).catch(() => undefined);
     });
     // …y con ella en curso, un foco arranca un sondeo que queda pendiente
     // (el intervalo está pausado mientras la marca está en curso).
@@ -311,7 +314,7 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
 
     let promesaMarca!: Promise<unknown>;
     await act(async () => {
-      promesaMarca = result.current.marcarTodas().catch(() => undefined);
+      promesaMarca = result.current.marcarTodas(10).catch(() => undefined);
     });
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
