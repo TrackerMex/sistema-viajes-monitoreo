@@ -11577,6 +11577,7 @@
           "id",
           "alerta_id",
           "regla",
+          "viaje_id",
           "folio",
           "tramo_numero",
           "tipo",
@@ -11646,6 +11647,13 @@
           },
           "version": {
             "type": "integer",
+            "format": "int64"
+          },
+          "viaje_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64"
           }
         }

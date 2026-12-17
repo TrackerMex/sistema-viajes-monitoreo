@@ -1443,6 +1443,8 @@ export interface components {
             tramo_numero: number | null;
             /** Format: int64 */
             version: number;
+            /** Format: int64 */
+            viaje_id: number | null;
         };
         Alerta: {
             alcance: string;

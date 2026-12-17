@@ -33,6 +33,8 @@ pub struct Accion {
     pub alerta_id: i64,
     pub regla: String,
     #[schema(required)]
+    pub viaje_id: Option<i64>,
+    #[schema(required)]
     pub folio: Option<String>,
     #[schema(required)]
     pub tramo_numero: Option<i64>,
