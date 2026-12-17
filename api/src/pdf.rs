@@ -425,21 +425,52 @@ pub const MAX_PAGINAS_PDF: usize = 500;
 /// Tope de bytes de un archivo de salida (design §9).
 pub const MAX_BYTES_ARCHIVO: usize = 25 * 1024 * 1024;
 
+/// Tope de tiempo de generación de un archivo (design §9).
+pub const MAX_TIEMPO_ARCHIVO: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Los topes de un archivo de salida (design §9), juntos para poder probarlos
+/// con valores chicos sin tocar los de producción.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitesDeArchivo {
+    pub max_paginas: usize,
+    pub max_bytes: usize,
+    pub max_tiempo: std::time::Duration,
+}
+
+/// Los de producción: los que fija la spec.
+pub const LIMITES_DE_ARCHIVO: LimitesDeArchivo = LimitesDeArchivo {
+    max_paginas: MAX_PAGINAS_PDF,
+    max_bytes: MAX_BYTES_ARCHIVO,
+    max_tiempo: MAX_TIEMPO_ARCHIVO,
+};
+
 /// Lo que puede impedir terminar el archivo (design §9): demasiadas
 /// páginas se cuentan en el generador, antes de terminar el documento.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorPdf {
     DemasiadasPaginas,
+    DemasiadoGrande,
+    TiempoAgotado,
 }
 
-/// Genera el PDF completo del informe. Determinista para el mismo modelo y
-/// la misma fecha de generación (la sonda lo verificó byte a byte). Falla
-/// con `DemasiadasPaginas` si el modelo supera el tope, antes de terminar
-/// el documento.
-#[allow(clippy::expect_used, clippy::unwrap_used)]
+/// Genera el PDF completo del informe con los topes de producción.
+/// Determinista para el mismo modelo y la misma fecha de generación (la
+/// sonda lo verificó byte a byte).
 pub fn generar_pdf(
     informe: &InformeArchivo,
     generado: &FechaHoraInforme,
+) -> Result<Vec<u8>, ErrorPdf> {
+    generar_pdf_con_limites(informe, generado, &LIMITES_DE_ARCHIVO)
+}
+
+/// Como [`generar_pdf`], con topes explícitos: falla con `DemasiadasPaginas`
+/// antes de terminar el documento y con `DemasiadoGrande` si el archivo
+/// termina por encima del tope de bytes (nunca se devuelve a medias).
+#[allow(clippy::expect_used, clippy::unwrap_used)]
+pub fn generar_pdf_con_limites(
+    informe: &InformeArchivo,
+    generado: &FechaHoraInforme,
+    limites: &LimitesDeArchivo,
 ) -> Result<Vec<u8>, ErrorPdf> {
     let bytes_fuente: Arc<Vec<u8>> = Arc::new(FUENTE_INTER.to_vec());
     let font_ref =
@@ -550,7 +581,7 @@ pub fn generar_pdf(
     let aviso_cabe_en_ultima = y_mm + 6.0 + lineas_aviso.len() as f32 * ALTO_LINEA_MM
         <= ALTO_PAGINA_MM - MARGEN_INFERIOR_MM;
     let paginas_efectivas = paginas.len() + usize::from(con_sustituciones && !aviso_cabe_en_ultima);
-    if paginas_efectivas > MAX_PAGINAS_PDF {
+    if paginas_efectivas > limites.max_paginas {
         return Err(ErrorPdf::DemasiadasPaginas);
     }
     let total_paginas = paginas.len();
@@ -823,9 +854,13 @@ pub fn generar_pdf(
         pagina.finish();
     }
 
-    Ok(documento
+    let bytes = documento
         .finish()
-        .expect("krilla debe terminar el documento"))
+        .expect("krilla debe terminar el documento");
+    if bytes.len() > limites.max_bytes {
+        return Err(ErrorPdf::DemasiadoGrande);
+    }
+    Ok(bytes)
 }
 
 /// Genera el PDF fuera del ejecutor async: con miles de filas el dibujo por
@@ -836,7 +871,22 @@ pub async fn generar_pdf_async(
     informe: InformeArchivo,
     generado: FechaHoraInforme,
 ) -> Result<Result<Vec<u8>, ErrorPdf>, tokio::task::JoinError> {
-    tokio::task::spawn_blocking(move || generar_pdf(&informe, &generado)).await
+    generar_pdf_async_con_limites(informe, generado, &LIMITES_DE_ARCHIVO).await
+}
+
+/// Como [`generar_pdf_async`], con topes explícitos, también el de tiempo.
+pub async fn generar_pdf_async_con_limites(
+    informe: InformeArchivo,
+    generado: FechaHoraInforme,
+    limites: &LimitesDeArchivo,
+) -> Result<Result<Vec<u8>, ErrorPdf>, tokio::task::JoinError> {
+    let topes = *limites;
+    let tarea =
+        tokio::task::spawn_blocking(move || generar_pdf_con_limites(&informe, &generado, &topes));
+    match tokio::time::timeout(topes.max_tiempo, tarea).await {
+        Ok(resultado) => resultado,
+        Err(_) => Ok(Err(ErrorPdf::TiempoAgotado)),
+    }
 }
 
 #[cfg(test)]

@@ -823,6 +823,14 @@ pub async fn listar(
                         "El archivo supera las 500 páginas; acota los filtros antes de descargar.",
                     ));
                 }
+                Ok(Ok(Err(crate::pdf::ErrorPdf::DemasiadoGrande))) => {
+                    return Err(AppError::LimiteExcedido(
+                        "El archivo supera los 25 MiB; acota los filtros antes de descargar.",
+                    ));
+                }
+                Ok(Ok(Err(crate::pdf::ErrorPdf::TiempoAgotado))) => {
+                    return Err(AppError::BaseNoDisponible);
+                }
                 Ok(Err(_)) => return Err(AppError::Interno),
                 Err(_) => return Err(AppError::BaseNoDisponible),
             };
