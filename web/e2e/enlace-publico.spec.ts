@@ -213,6 +213,7 @@ test("R8/R16: el 404 muestra el Vacio de enlace vencido", async ({ page }) => {
   });
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText("Este enlace venció o no está disponible.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("R9/R16: el 429 dice cuánto esperar y «Reintentar» se habilita al terminar la espera", async ({
@@ -232,6 +233,7 @@ test("R9/R16: el 429 dice cuánto esperar y «Reintentar» se habilita al termin
   });
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText(/Espera un minuto y vuelve a intentarlo\./)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const boton = page.getByRole("button", { name: /Reintentar en \d+ s/ });
   await expect(boton).toBeVisible();
   await expect(boton).toBeDisabled();
@@ -266,6 +268,7 @@ test("R16: la caída de red ofrece reintentar", async ({ page }) => {
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText(/No se pudo cargar el seguimiento/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("detalles-4/3: con diagonal final también abre la vista pública sin sesión ni Clerk", async ({
@@ -441,4 +444,48 @@ test("R18: la lista de peticiones a la API es exactamente la de la vista públic
   // Sin fase, sin sesión y sin ninguna otra ruta: el conjunto exacto de
   // rutas pedidas es solo la pública (en desarrollo puede repetirse).
   expect([...new Set(rutas)]).toEqual([`GET /api/v2/s/${TOKEN}`]);
+});
+
+test("E: el encabezado enfocado tras reintentar lleva el contorno de 2 px en acento", async ({
+  page,
+}) => {
+  let caida = true;
+  await page.route("**/api/v2/s/**", async (route) => {
+    if (caida) {
+      await route.abort("failed");
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_PUBLICO),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText(/No se pudo cargar el seguimiento/)).toBeVisible();
+  caida = false;
+  const reintentar = page.getByRole("button", { name: "Reintentar" });
+  await reintentar.focus();
+  // Por teclado: el foco programático del encabezado solo se pinta con :focus-visible.
+  await page.keyboard.press("Enter");
+  const encabezado = page.getByRole("heading", { level: 1 });
+  await expect(encabezado).toBeFocused();
+  const estilo = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const e = getComputedStyle(el);
+    const sonda = document.createElement("span");
+    sonda.style.color = "var(--color-acento)";
+    document.body.appendChild(sonda);
+    const acento = getComputedStyle(sonda).color;
+    sonda.remove();
+    return { ancho: e.outlineWidth, estilo: e.outlineStyle, color: e.outlineColor, acento };
+  });
+  expect(estilo.ancho).toBe("2px");
+  expect(estilo.estilo).toBe("solid");
+  // El color del contorno puede venir animándose al recibir el foco.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => getComputedStyle(document.activeElement as HTMLElement).outlineColor),
+    )
+    .toBe(estilo.acento);
 });

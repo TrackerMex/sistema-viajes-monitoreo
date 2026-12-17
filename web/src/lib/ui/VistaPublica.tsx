@@ -19,6 +19,7 @@ import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 import { ChipEstado } from "./ChipEstado";
 import { Esqueleto } from "./Esqueleto";
+import { Empty } from "./shadcn/empty";
 import { PantallaDePaso } from "./PantallaDePaso";
 import { TablaProgramadoVsReal, type TramoDeTabla } from "./TablaProgramadoVsReal";
 import { Vacio } from "./Vacio";
@@ -171,29 +172,43 @@ export function VistaPublica({ token }: { token: string }) {
         {resultado.estado === "cargando" ? (
           <Esqueleto etiqueta="Cargando el seguimiento" className="min-h-64" />
         ) : resultado.estado === "no_encontrado" ? (
-          <Vacio>Este enlace venció o no está disponible.</Vacio>
+          <Empty>
+            <h1 className="text-titulo-pagina font-medium text-texto">
+              Este enlace venció o no está disponible.
+            </h1>
+          </Empty>
         ) : resultado.estado === "limite" ? (
-          <Aviso
-            tono="error"
-            acciones={
-              <Boton variante="borde" disabled={restante > 0} onClick={reintentar}>
-                {restante > 0 ? `Reintentar en ${restante} s` : "Reintentar"}
-              </Boton>
-            }
-          >
-            Espera un minuto y vuelve a intentarlo.
-          </Aviso>
+          <div className="flex min-w-0 flex-col gap-4">
+            <h1 className="text-titulo-pagina font-medium text-texto wrap-anywhere">
+              Demasiadas solicitudes
+            </h1>
+            <Aviso
+              tono="error"
+              acciones={
+                <Boton variante="borde" disabled={restante > 0} onClick={reintentar}>
+                  {restante > 0 ? `Reintentar en ${restante} s` : "Reintentar"}
+                </Boton>
+              }
+            >
+              Espera un minuto y vuelve a intentarlo.
+            </Aviso>
+          </div>
         ) : resultado.estado === "error" ? (
-          <Aviso
-            tono="error"
-            acciones={
-              <Boton variante="borde" onClick={reintentar}>
-                Reintentar
-              </Boton>
-            }
-          >
-            No se pudo cargar el seguimiento. Revisa tu conexión y vuelve a intentarlo.
-          </Aviso>
+          <div className="flex min-w-0 flex-col gap-4">
+            <h1 className="text-titulo-pagina font-medium text-texto wrap-anywhere">
+              No se pudo cargar el seguimiento
+            </h1>
+            <Aviso
+              tono="error"
+              acciones={
+                <Boton variante="borde" onClick={reintentar}>
+                  Reintentar
+                </Boton>
+              }
+            >
+              Revisa tu conexión y vuelve a intentarlo.
+            </Aviso>
+          </div>
         ) : viaje && estadoChip ? (
           <div className="flex min-w-0 flex-col gap-5">
             <div className="flex min-w-0 flex-col gap-2">
@@ -201,7 +216,7 @@ export function VistaPublica({ token }: { token: string }) {
                 <h1
                   ref={encabezadoRef}
                   tabIndex={-1}
-                  className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere"
+                  className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere focus-visible:foco"
                 >
                   {rutaDe(tramoEnCursoPublico ?? { tramo_numero: 1 })}
                 </h1>

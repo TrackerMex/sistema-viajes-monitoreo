@@ -472,3 +472,76 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(apilada.textContent).toContain("Diferencia");
   });
 });
+
+describe("detalles D y F: tramo en curso y encabezado de nivel 1", () => {
+  it("D: la tabla pública abre en el tramo en curso del contrato, no en el inferido de los horarios", async () => {
+    const dosTramos = {
+      ...VIAJE,
+      tramo_en_curso: 2,
+      tramos: [
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 1,
+          origen: "Patio León",
+          destino: "Patio Querétaro",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            salida_patio_real: "2026-12-16T06:10:00-06:00",
+            descarga_real: null,
+          },
+        },
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 2,
+          origen: "Patio Querétaro",
+          destino: "Bodega Toluca",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            salida_patio_real: null,
+            cita_carga: "2026-12-16T15:30:00-06:00",
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, dosTramos)),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Programado vs. real")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tramo 2" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Tramo 1" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+
+  it("F: las páginas de 404, 429 y 503 tienen encabezado de nivel 1", async () => {
+    const casos = [
+      [
+        404,
+        { error: { code: "no_encontrado", message: "Este enlace venció o no está disponible." } },
+        {},
+      ],
+      [
+        429,
+        { error: { code: "limite", message: "Espera un minuto y vuelve a intentarlo." } },
+        { "Retry-After": "30" },
+      ],
+      [503, { error: { code: "base_no_disponible", message: "La base no respondió." } }, {}],
+    ] as const;
+    for (const [estado, cuerpo, cabeceras] of casos) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => respuesta(estado, cuerpo, { ...cabeceras })),
+      );
+      const { unmount } = render(<VistaPublica token={TOKEN} />);
+      expect(
+        await screen.findByRole("heading", { level: 1 }),
+        `el estado ${estado} no tiene encabezado de nivel 1`,
+      ).toBeTruthy();
+      unmount();
+    }
+  });
+});

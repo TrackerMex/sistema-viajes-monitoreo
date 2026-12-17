@@ -73,6 +73,10 @@ export function DialogoCompartir({
   const [confirmandoBaja, setConfirmandoBaja] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
   const entradaEnlace = useRef<HTMLInputElement | null>(null);
+  const desactivarRef = useRef<HTMLButtonElement | null>(null);
+  // Al cancelar la confirmación se devuelve el foco a «Desactivar enlace» (A):
+  // si cayera en «Vista previa», un Enter sostenido abriría pestañas.
+  const devolverFocoAlDesactivar = useRef(false);
   const bloqueadoPrevio = useRef(reintentoPendiente);
 
   // Al cargar (o recargar tras descartar un reintento) el enlace manda en los
@@ -103,6 +107,14 @@ export function DialogoCompartir({
     if (confirmandoBaja) cancelarBajaRef.current?.focus();
   }, [confirmandoBaja]);
 
+  // A: al cancelar (no al desactivar) el foco vuelve al botón que abrió la
+  // confirmación, ya de vuelta en la vista normal.
+  useEffect(() => {
+    if (confirmandoBaja || !devolverFocoAlDesactivar.current) return;
+    devolverFocoAlDesactivar.current = false;
+    desactivarRef.current?.focus();
+  }, [confirmandoBaja]);
+
   // El panel de confirmación se cierra solo cuando el enlace deja de existir
   // (tras un 404/409 y la nueva consulta, R15/R16): el aviso «Ese enlace ya no
   // está activo.» sigue a la vista y el foco va a él, no a body.
@@ -116,6 +128,19 @@ export function DialogoCompartir({
       avisoFalloRef.current?.focus();
     }
   }, [enlace, confirmandoBaja]);
+
+  // B: tras guardar o crear, el foco no queda en body. Se espera al cuadro en
+  // que el enlace recargado (o el aviso del fallo) ya está en el DOM: la
+  // consulta puede desmontar el campo un instante mientras recarga.
+  const [focoTrasGuardar, setFocoTrasGuardar] = useState<"campo" | "aviso" | null>(null);
+  const textoFallo = fallo?.mensaje ?? null;
+  useEffect(() => {
+    if (!focoTrasGuardar) return;
+    if (focoTrasGuardar === "campo" && !entradaEnlace.current) return;
+    setFocoTrasGuardar(null);
+    if (focoTrasGuardar === "aviso") (avisoFalloRef.current ?? entradaEnlace.current)?.focus();
+    else entradaEnlace.current?.focus();
+  }, [focoTrasGuardar, enlace, textoFallo, guardando]);
 
   if (!puedeCompartir) return null;
   const vigente = enlace && Date.parse(enlace.vence_el) > ahora.getTime() ? enlace : null;
@@ -168,7 +193,6 @@ export function DialogoCompartir({
 
   // Un 401 no llega aquí: el cliente de sesión cierra la sesión y lleva a
   // /entrar (flujo global de la 4); este aviso es para los demás errores.
-  const textoFallo = fallo?.mensaje ?? null;
 
   return (
     <>
@@ -333,7 +357,10 @@ export function DialogoCompartir({
                     <Boton
                       ref={cancelarBajaRef}
                       variante="borde"
-                      onClick={() => setConfirmandoBaja(false)}
+                      onClick={() => {
+                        devolverFocoAlDesactivar.current = true;
+                        setConfirmandoBaja(false);
+                      }}
                     >
                       Cancelar
                     </Boton>
@@ -366,6 +393,7 @@ export function DialogoCompartir({
                     </Boton>
                     {vigente && !soloLectura ? (
                       <Boton
+                        ref={desactivarRef}
                         variante="destructivo"
                         disabled={deshabilitado}
                         onClick={() => setConfirmandoBaja(true)}
@@ -380,8 +408,10 @@ export function DialogoCompartir({
                         disabled={deshabilitado || (vigente !== null && sinCambios)}
                         onClick={() => {
                           void (async () => {
-                            if (vigente) await gancho.guardar(cambioParaGuardar());
-                            else await gancho.crear(cuerpoCrear());
+                            const salioBien = vigente
+                              ? await gancho.guardar(cambioParaGuardar())
+                              : await gancho.crear(cuerpoCrear());
+                            setFocoTrasGuardar(salioBien ? "campo" : "aviso");
                           })();
                         }}
                       >
