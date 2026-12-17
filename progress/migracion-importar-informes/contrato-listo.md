@@ -1,6 +1,6 @@
 # Contrato listo (16)
 
-2026-12-16. Publicado: `db/migrations/0017_importar_informes.sql` (aplicada en `tracker_dev_16`), las rutas y los tipos de `web/src/lib/api/{openapi.json,tipos.ts}`. Las formas no deberían cambiar; si alguna cambia, se anota al final de este archivo. Hoy todas las rutas comprueban sesión, rol y fase, y después responden `error_interno` hasta que cada parte las termine. Ninguna se entrega así.
+2026-12-16. Publicado: `db/migrations/0017_importar_informes.sql` (aplicada en `tracker_dev_16`), las rutas y los tipos de `web/src/lib/api/{openapi.json,tipos.ts}`. Las formas no deberían cambiar; si alguna cambia, se anota al final de este archivo. Al publicarse, las rutas eran provisionales; desde el 2026-12-17 todas las de importación están terminadas (v4, al final).
 
 ## Reparto de archivos desde ahora
 
@@ -98,3 +98,13 @@ Diferencias con los tipos locales de la web:
   vuelta corrió contra `tracker_dev_16g`.
 - `openapi.json` y `tipos.ts` regenerados con estas formas
   (`pnpm --dir web generar:api`).
+
+### v4 (cierre de la parte 1, 2026-12-17)
+
+- Las rutas de importación están completas. Las formas no cambiaron.
+- `PUT plantillas` exige `If-Match` entre comillas, como las demás rutas. Sin
+  comillas responde 400 (antes lo aceptaba). La web ya las manda.
+- Los 404 y 409 de plantillas dicen «plantilla» o «cliente», no «viaje».
+- Confirmar con una `Idempotency-Key` ya usada en otra vista previa responde
+  409, aunque el libro y las opciones sean iguales.
+- Quien pierde el rol o queda desactivado a media petición recibe 403.

@@ -645,3 +645,40 @@ async fn r5_r16_si_falla_lo_último_la_confirmación_no_deja_nada(pool: PgPool) 
     assert_eq!(confirmada.estado.as_u16(), 201, "{}", confirmada.texto);
     assert_eq!(cuantos(&pool, "unidades").await, 5 + 1);
 }
+
+/// El recibo se mira antes que lo demás: retirar la plantilla o el cliente no
+/// cambia la respuesta de algo que ya se aplicó.
+#[sqlx::test(migrations = "../db/migrations")]
+async fn r6_repetir_lo_ya_confirmado_responde_igual_aunque_se_retire_lo_que_usó(pool: PgPool) {
+    let api = montar(&pool).await;
+    let version: String = sqlx::query_scalar(
+        "INSERT INTO import_plantillas_excel AS p (cliente_id, nombre, encabezados_json, mapeo_json) \
+         VALUES (2, 'Semanal', '[]', '{}') RETURNING encode(sha256(record_send(p)), 'hex')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let plantilla: i64 = sqlx::query_scalar("SELECT max(id) FROM import_plantillas_excel")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let opciones = opciones(json!({ "plantilla_id": plantilla, "version_plantilla": version }));
+    let hoja = libro(&[fila(&[])]);
+    let vista = previsualizar(&api, &clave(1), &hoja, &opciones).await;
+    assert_eq!(vista.estado.as_u16(), 200, "{}", vista.texto);
+    let vista = vista.json();
+    let confirmada = confirmar(&api, &vista, &clave(2), &hoja, &opciones).await;
+    assert_eq!(confirmada.estado.as_u16(), 201, "{}", confirmada.texto);
+    let antes = foto(&pool).await;
+
+    ejecutar(
+        &pool,
+        "UPDATE import_plantillas_excel SET activo = false; \
+         UPDATE clientes SET activo = false WHERE id = 2",
+    )
+    .await;
+    let repetida = confirmar(&api, &vista, &clave(2), &hoja, &opciones).await;
+    assert_eq!(repetida.estado.as_u16(), 201, "{}", repetida.texto);
+    assert_eq!(repetida.json(), confirmada.json());
+    assert_eq!(foto(&pool).await, antes);
+}

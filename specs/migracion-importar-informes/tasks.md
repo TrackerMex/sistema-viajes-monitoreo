@@ -93,15 +93,15 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R14 — Vista previa y diagnósticos
 
-- [ ] (1) Escribir test que falla para R14 al validar 0, 1, 2 000 y 2 001 filas, varias causas en una fila y avisos junto con errores.
-- [ ] (2) Implementación mínima para guardar lote y diagnósticos en la tabla auxiliar nativa que el importador no toca, devolver conteos disjuntos y respetar el orden. (enmienda técnica del leader, 2026-12-16).
-- [ ] (3) Refactor con tests verdes.
+- [x] (1) — sin constancia de rojo previo en el historial; cada prueba se comprobó rompiendo el código en una copia. Escribir test que falla para R14 al validar 0, 1, 2 000 y 2 001 filas, varias causas en una fila y avisos junto con errores.
+- [x] (2) Implementación mínima para guardar lote y diagnósticos en la tabla auxiliar nativa que el importador no toca, devolver conteos disjuntos y respetar el orden. (enmienda técnica del leader, 2026-12-16).
+- [x] (3) Refactor con tests verdes.
 
 ## R15 — Confirmación concurrente
 
-- [ ] (1) Escribir test que falla para R15 al alterar bytes, mapeo o plantilla, competir con el portal y repetir dos envíos simultáneos con la misma clave. Incluir reasignación de operador, competencia por económico nuevo, alta contra restauración y versiones de unidad y viaje.
-- [ ] (2) Implementación mínima para bloquear, revalidar y comparar huellas, versiones y recibos. Aplicar el orden de 13 §5 y reautorizar antes de repetir el resultado.
-- [ ] (3) Refactor con tests verdes.
+- [x] (1) — sin constancia de rojo previo en el historial; cada prueba se comprobó rompiendo el código en una copia. Escribir test que falla para R15 al alterar bytes, mapeo o plantilla, competir con el portal y repetir dos envíos simultáneos con la misma clave. Incluir reasignación de operador, competencia por económico nuevo, alta contra restauración y versiones de unidad y viaje.
+- [x] (2) Implementación mínima para bloquear, revalidar y comparar huellas, versiones y recibos. Aplicar el orden de 13 §5 y reautorizar antes de repetir el resultado.
+- [x] (3) Refactor con tests verdes.
 
 ## R16 — Alta atómica de programación
 

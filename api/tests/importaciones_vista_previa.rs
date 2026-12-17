@@ -497,6 +497,13 @@ async fn r11_operador_y_unidad_identificables(pool: PgPool) {
     )
     .await;
 
+    // Otro cliente tiene una unidad con el mismo económico: no cuenta.
+    ejecutar(
+        &pool,
+        "INSERT INTO unidades (id, cliente_id, economico, operador_id, operador, placas) \
+         VALUES (102, 1, 'B-300', 11, 'Omar Norte', 'ZZZ-9')",
+    )
+    .await;
     let con_unidad = |folio: &str, unidad, operador| {
         // Cada una en su día: Luis Mora no se empalma consigo.
         let dia = format!("2026-12-2{}", &folio[4..]);
@@ -909,6 +916,28 @@ async fn r12_empalmes_con_la_base_y_dentro_del_archivo(pool: PgPool) {
         assert_eq!(mensaje(&vista, posicion), *texto);
     }
     assert_eq!(totales(&vista)[..4], [11, 2, 0, 9]);
+
+    // La unidad del viaje guardado no viene en el libro: solo el operador los
+    // une. Uno se encima y el otro sale justo cuando aquel descarga.
+    let hoja = [
+        de(
+            "B-203",
+            "Juan Pérez",
+            en("IMP-7", "2026-12-20", ["13:00", "14:00", "15:00", "17:00"]),
+        ),
+        de(
+            "B-203",
+            "Juan Pérez",
+            en("IMP-12", "2026-12-20", ["18:00", "19:00", "20:00", "22:00"]),
+        ),
+    ];
+    let vista = ver(&api, &pool, &hoja, json!({})).await;
+    assert_eq!(dichos(&vista), ["2 operador error empalme_operador"]);
+    assert_eq!(
+        mensaje(&vista, 0),
+        "El operador ya está en otro viaje en ese horario."
+    );
+    assert_eq!(vista["filas"][1]["estado"], "nueva");
 }
 
 /// Tramos de media hora de `folio`, uno cada hora desde `desde`.
