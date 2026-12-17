@@ -56,7 +56,7 @@ impl FromRequest<AppState> for EnvioDeAlta {
                 .extensions()
                 .get::<axum::extract::MatchedPath>()
                 .is_some_and(|p| p.as_str() == "/api/v2/viajes/{id}/enlaces");
-        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
+        let cuerpo = cuerpo(req, admite_vacio).await?;
         Ok(Self { clave, cuerpo })
     }
 }
