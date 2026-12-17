@@ -574,6 +574,46 @@ test("R22/R33: el 409 de copia repetida ofrece reemplazarla con su versión", as
   await expect(page.getByText("Informe guardado en Informes.").first()).toBeVisible();
 });
 
+test("R37: un folio de 40 caracteres se lee completo sin estirar la página", async ({
+  page,
+}, testInfo) => {
+  await instalarFeature(page, "monitorista");
+  const folioLargo = `TN-${"A".repeat(37)}`;
+  await page.route("**/api/v2/viajes*", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "GET" && url.searchParams.has("vista_informe")) {
+      const copia = JSON.parse(JSON.stringify(PERIODO_OK)) as typeof PERIODO_OK;
+      copia.informe.detalle.filas[0]!.folio = folioLargo;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(copia),
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/informes");
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  const folio = page.getByText(folioLargo, { exact: true });
+  await expect(folio).toBeVisible();
+  expect(await folio.textContent()).toBe(folioLargo);
+  const caja = await folio.boundingBox();
+  expect(caja).not.toBeNull();
+  expect(caja!.x).toBeGreaterThanOrEqual(0);
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 2);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+  if (testInfo.project.name === "390") {
+    const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
+    mkdirSync(carpeta, { recursive: true });
+    await page.screenshot({ path: join(carpeta, "folio-largo-390.png"), fullPage: true });
+  }
+});
+
 test("R30/R39: KPIs consulta el periodo y se captura", async ({ page }, testInfo) => {
   await instalarFeature(page, "monitorista");
   await page.goto("/kpis");

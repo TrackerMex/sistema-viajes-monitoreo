@@ -192,6 +192,24 @@
   );
 }
 
+/* Fila de plantilla al importar: plantilla, nombre y el botón de guardar. */
+@utility rejilla-plantilla {
+  grid-template-columns: 1fr 1fr auto;
+}
+
+/* Ancho mínimo de la tabla de informe: por debajo de ahí se desplaza en
+ * su contenedor en vez de partir las celdas. */
+@utility ancho-minimo-tabla {
+  min-width: 34rem;
+}
+
+/* Ancho mínimo de las columnas de folio y económico de la tabla de
+ * informe: un valor normal cabe en una línea sin partirse, y uno largo
+ * se parte con `wrap-anywhere` dentro de su celda. */
+@utility ancho-minimo-dato {
+  min-width: 8rem;
+}
+
 /* Trazo de 1.75 en todos los íconos de Lucide: la propiedad gana al atributo stroke-width. */
 @layer base {
   .lucide {

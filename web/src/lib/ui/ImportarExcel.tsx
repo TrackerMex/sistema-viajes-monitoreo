@@ -670,7 +670,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         className="flex min-w-0 flex-col gap-4"
       >
         <h2 className="text-titulo-tarjeta">Correspondencias y plantilla</h2>
-        <div className="grid min-w-0 grid-cols-1 items-end gap-4 lg:grid-cols-[1fr_1fr_auto]">
+        <div className="grid min-w-0 grid-cols-1 items-end gap-4 lg:rejilla-plantilla">
           <Campo
             tipo="seleccion"
             etiqueta="Plantilla"

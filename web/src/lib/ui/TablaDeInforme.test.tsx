@@ -32,19 +32,23 @@ describe("TablaDeInforme", () => {
     expect(screen.getByText("08:40").className).toContain("tabular-nums");
   });
 
-  it("R37: la columna marcada sinPartir no parte folio ni fechas", () => {
+  it("R37: el folio lleva ancho mínimo con nombre y se parte sin truncar", () => {
     render(
       <TablaDeInforme
-        titulo="Detalle sin partir"
+        titulo="Detalle con folio"
         columnas={[
-          { id: "folio", etiqueta: "Folio", sinPartir: true },
+          { id: "folio", etiqueta: "Folio", anchoMinimo: true },
           { id: "ruta", etiqueta: "Ruta" },
         ]}
         filas={[["TN-48340", "Patio León → Patio Querétaro"]]}
       />,
     );
     const folio = screen.getByText("TN-48340");
-    expect(folio.className).toContain("whitespace-nowrap");
-    expect(folio.className).not.toContain("wrap-anywhere");
+    // Sin atajos: el folio se parte con wrap-anywhere si crece y su
+    // columna tiene el ancho mínimo que mantiene uno normal en una línea.
+    expect(folio.className).toContain("ancho-minimo-dato");
+    expect(folio.className).toContain("wrap-anywhere");
+    expect(folio.className).not.toContain("sin-partir");
+    expect(folio.className).not.toContain("whitespace-nowrap");
   });
 });

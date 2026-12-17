@@ -2380,7 +2380,7 @@ export interface components {
             mapeo: {
                 [key: string]: string;
             };
-            nombre: string;
+            nombre?: string;
         };
         ProgramaSolicitado: {
             cita_carga?: string | null;

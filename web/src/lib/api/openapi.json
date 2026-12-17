@@ -13857,7 +13857,6 @@
         "description": "Con el nombre de una plantilla dada de baja, la vuelve a activar.",
         "required": [
           "cliente_id",
-          "nombre",
           "encabezados",
           "mapeo"
         ],

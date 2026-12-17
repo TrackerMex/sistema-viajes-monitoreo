@@ -17,7 +17,13 @@ const nombres = (esEditor: boolean) =>
 
 describe("R50: destinosDeCliente", () => {
   it("R50: cliente_lector ve Mis viajes, Mis solicitudes, Unidades y Contactos, sin Planificar viaje", () => {
-    expect(nombres(false)).toEqual(["Mis viajes", "Mis solicitudes", "Unidades", "Contactos"]);
+    expect(nombres(false)).toEqual([
+      "Mis viajes",
+      "Mis solicitudes",
+      "Unidades",
+      "Contactos",
+      "Mis informes",
+    ]);
     expect(nombres(false)).not.toContain("Planificar viaje");
   });
 
@@ -28,6 +34,7 @@ describe("R50: destinosDeCliente", () => {
       "Mis solicitudes",
       "Unidades",
       "Contactos",
+      "Mis informes",
     ]);
   });
 });

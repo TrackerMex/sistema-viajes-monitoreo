@@ -70,19 +70,19 @@ function periodoTexto(desde: string | null | undefined, hasta: string | null | u
 }
 
 const COLUMNAS_EJECUTIVO: ColumnaDeInforme[] = [
-  { id: "folio", etiqueta: "Folio", sinPartir: true },
-  { id: "economico", etiqueta: "Económico" },
+  { id: "folio", etiqueta: "Folio", anchoMinimo: true },
+  { id: "economico", etiqueta: "Económico", anchoMinimo: true },
   { id: "tramo", etiqueta: "Tramo" },
   { id: "ruta", etiqueta: "Ruta" },
-  { id: "salida", etiqueta: "Salida de patio", derecha: true, sinPartir: true },
-  { id: "cita", etiqueta: "Cita de carga", derecha: true, sinPartir: true },
-  { id: "salida_carga", etiqueta: "Salida de carga", derecha: true, sinPartir: true },
-  { id: "descarga", etiqueta: "Descarga", derecha: true, sinPartir: true },
+  { id: "salida", etiqueta: "Salida de patio", derecha: true },
+  { id: "cita", etiqueta: "Cita de carga", derecha: true },
+  { id: "salida_carga", etiqueta: "Salida de carga", derecha: true },
+  { id: "descarga", etiqueta: "Descarga", derecha: true },
   { id: "gps", etiqueta: "Validación GPS" },
 ];
 
 const COLUMNAS_KPIS: ColumnaDeInforme[] = [
-  { id: "folio", etiqueta: "Folio", sinPartir: true },
+  { id: "folio", etiqueta: "Folio", anchoMinimo: true },
   { id: "economico", etiqueta: "Económico" },
   { id: "cliente", etiqueta: "Cliente" },
   { id: "tramo", etiqueta: "Tramo" },
@@ -91,7 +91,9 @@ const COLUMNAS_KPIS: ColumnaDeInforme[] = [
 
 function horaCorta(valor: string | null | undefined): string {
   if (!valor) return "—";
-  return formatearFechaHora(valor);
+  // Fecha y hora van con espacio duro: no se parten entre sí y el texto
+  // se lee completo aunque la celda se parta por otro lado (3g).
+  return formatearFechaHora(valor).replace(" ", "\u00A0");
 }
 
 function textoGps(fila: FilaInforme, referencia?: string | null): string {

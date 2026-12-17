@@ -458,7 +458,7 @@ describe("InformesPeriodo", () => {
     expect(screen.getByRole("button", { name: /Cancelados \(/ })).toBeTruthy();
     // El folio no se parte: la tabla se desplaza en su contenedor.
     const folio = within(tabla).getByText("TN-48340");
-    expect(folio.className).toContain("whitespace-nowrap");
+    expect(folio.className).toContain("ancho-minimo-dato");
   });
 
   it("r34_descargar_el_periodo_muestra_el_error", async () => {

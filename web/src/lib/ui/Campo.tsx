@@ -104,7 +104,7 @@ export function Campo(props: PropsDeCampo) {
       <span className="flex min-w-0 flex-wrap items-center gap-3">
         <label
           htmlFor={idControl}
-          className="inline-flex min-h-11 cursor-pointer items-center rounded-campo border border-borde-control bg-fondo px-4 text-cuerpo font-medium text-texto transition-colors hover:bg-control focus-within:foco"
+          className="inline-flex min-h-11 cursor-pointer items-center rounded-campo border border-borde-control bg-fondo px-4 text-cuerpo font-medium text-texto transition-colors hover:bg-control focus-within:foco motion-reduce:transition-none"
         >
           Elegir archivo XLSX
         </label>

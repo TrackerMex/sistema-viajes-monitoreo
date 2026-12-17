@@ -375,9 +375,9 @@ test("R60: salir con cambios sin enviar pregunta con el diálogo", async ({ page
 const DESTINOS_POR_ROL = [
   [
     "cliente_editor",
-    ["Mis viajes", "Planificar viaje", "Mis solicitudes", "Unidades", "Contactos"],
+    ["Mis viajes", "Planificar viaje", "Mis solicitudes", "Unidades", "Contactos", "Mis informes"],
   ],
-  ["cliente_lector", ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos"]],
+  ["cliente_lector", ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos", "Mis informes"]],
 ] as const;
 
 for (const [rol, destinos] of DESTINOS_POR_ROL) {
@@ -402,10 +402,21 @@ for (const [rol, destinos] of DESTINOS_POR_ROL) {
       expect(caja!.x, `${nombre} dentro de la pantalla`).toBeGreaterThanOrEqual(0);
     };
 
-    for (const destino of destinos) {
+    // En la barra caben 5; con más, van 4 y el resto en «Más» (R40 del marco).
+    const enBarra = destinos.length > 5 ? destinos.slice(0, 4) : destinos;
+    for (const destino of enBarra) {
       const enlace = nav.getByRole("link", { name: destino });
       await expect(enlace, `destino ${destino}`).toBeVisible();
       await medir(enlace, destino);
+    }
+    if (destinos.length > 5) {
+      await nav.getByRole("button", { name: "Más" }).click();
+      for (const destino of destinos.slice(4)) {
+        const enlace = page.getByRole("menuitem", { name: destino });
+        await expect(enlace, `destino ${destino}`).toBeVisible();
+        await medir(enlace, destino);
+      }
+      await page.keyboard.press("Escape");
     }
     if (rol === "cliente_lector")
       await expect(nav.getByRole("link", { name: "Planificar viaje" })).toHaveCount(0);

@@ -13,10 +13,11 @@ export interface ColumnaDeInforme {
   /** Alineación del encabezado y las celdas (`text-right` para cifras y horas). */
   derecha?: boolean | undefined;
   /**
-   * La celda no se parte a media línea (folio y fechas): la tabla ya se
-   * desplaza dentro de su contenedor en pantallas angostas (3d/6).
+   * Ancho mínimo con nombre para datos cortos que suelen caber en una
+   * línea (folio, económico): si crecen, se parten con `wrap-anywhere`
+   * dentro de su celda, sin truncar (3g).
    */
-  sinPartir?: boolean | undefined;
+  anchoMinimo?: boolean | undefined;
 }
 
 export interface PropsDeTablaDeInforme {
@@ -58,8 +59,8 @@ export function TablaDeInforme({
                     <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
                     <dd
                       className={cn(
-                        "min-w-0 text-right",
-                        columna.sinPartir ? "whitespace-nowrap" : "wrap-anywhere",
+                        "min-w-0 wrap-anywhere text-right",
+                        columna.anchoMinimo && "ancho-minimo-dato",
                       )}
                     >
                       {fila[indiceCelda]}
@@ -72,14 +73,17 @@ export function TablaDeInforme({
         </ul>
       ) : null}
       <div className={cn("min-w-0 overflow-x-auto", apiladaEnMovil && "hidden sm:block")}>
-        <Table aria-label={titulo} className="min-w-[34rem] [&_td]:min-w-24 [&_th]:min-w-24">
+        <Table aria-label={titulo} className="ancho-minimo-tabla [&_td]:min-w-24 [&_th]:min-w-24">
           <TableHeader>
             <TableRow>
               {columnas.map((columna) => (
                 <TableHead
                   key={columna.id}
                   scope="col"
-                  className={cn("whitespace-nowrap", columna.derecha && "text-right")}
+                  className={cn(
+                    columna.anchoMinimo && "ancho-minimo-dato",
+                    columna.derecha && "text-right",
+                  )}
                 >
                   {columna.etiqueta}
                 </TableHead>
@@ -93,7 +97,8 @@ export function TablaDeInforme({
                   <TableCell
                     key={indiceCelda}
                     className={cn(
-                      columnas[indiceCelda]?.sinPartir ? "whitespace-nowrap" : "wrap-anywhere",
+                      "wrap-anywhere",
+                      columnas[indiceCelda]?.anchoMinimo && "ancho-minimo-dato",
                       columnas[indiceCelda]?.derecha && "text-right tabular-nums",
                     )}
                   >
