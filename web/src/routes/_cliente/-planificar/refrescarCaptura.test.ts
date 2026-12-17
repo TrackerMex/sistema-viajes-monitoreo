@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { tramoVacio, type DatosDeProgramacion } from "../../../lib/dominio/programacion";
 import { claveDelFormulario } from "./busqueda";
-import { datosDelViaje, moverFechasPropuestas, refrescarCaptura } from "./captura";
+import {
+  datosDelViaje,
+  describirChoques,
+  moverFechasPropuestas,
+  refrescarCaptura,
+} from "./captura";
 import type { TramoDetalle, ViajeDetalle } from "./envio";
 import { textoDeHorario } from "./textos";
 
@@ -135,6 +140,66 @@ describe("R58/R62: otra versión del viaje al corregir", () => {
       "Tramo 1: instrucciones «Con sello»",
       "Tramo 2: regreso a origen 16 dic. 23:00",
     ]);
+  });
+});
+
+describe("R9/R58: lo que cambió la persona y también cambió en el viaje", () => {
+  const conRegreso = {
+    requiere_regreso_origen: true,
+    regreso_origen_programado: `${HOY}T20:00:00-06:00`,
+  };
+  /** Cómo se le dice, con lo que queda en el formulario. */
+  const textos = (
+    { datos, choques }: ReturnType<typeof refrescarCaptura>,
+    guardado: ViajeDetalle,
+  ) => describirChoques(new Set(choques), guardado, datos);
+
+  it("R9: nombra cada dato con el valor guardado, también el que quedó en blanco o sin regreso", () => {
+    const llega = capturar(
+      viaje("v1", [tramo(1, { ...conRegreso, instrucciones: "Con sello" }), tramo(2)]),
+      (datos) => {
+        datos.folio = "TN-9";
+        datos.tramos[0]!.instrucciones = "Sin sello";
+        datos.tramos[0]!.regreso_origen.hora = "21:00";
+        datos.tramos[1]!.cita_carga.hora = "09:30";
+      },
+    );
+    const nuevo = viaje(
+      "v2",
+      [tramo(1), tramo(2, { cita_carga: `${HOY}T09:45:00-06:00` })],
+      "TN-2",
+    );
+    expect(textos(llega(nuevo), nuevo)).toEqual([
+      "Folio «TN-2»",
+      "Tramo 1: instrucciones en blanco, sin regreso a origen",
+      "Tramo 2: cita de carga 16 dic. 09:45",
+    ]);
+  });
+
+  it("R9: no es un choque si solo cambió un lado, si los dos dicen lo mismo o si solo hay espacios", () => {
+    const llega = capturar(viaje("v1", [tramo(1)]), (datos) => {
+      datos.folio = "TN-9";
+      datos.tramos[0]!.origen = "Silao ";
+      datos.tramos[0]!.destino = "Destino 1 ";
+    });
+    const nuevo = viaje("v2", [
+      tramo(1, { origen: "Silao", destino: "Celaya", lugar_carga: "Andén 4" }),
+    ]);
+    const refrescada = llega(nuevo);
+    expect(textos(refrescada, nuevo)).toEqual([]);
+    expect(refrescada.perdidos).toEqual([]);
+  });
+
+  it("R9: el tramo se reconoce por su id aunque cambie de número, y con otra versión vale el último valor", () => {
+    const llega = capturar(viaje("v1", [tramo(1), tramo(2)]), (datos) => {
+      datos.tramos[1]!.destino = "Celaya";
+    });
+    const segundo = { ...tramo(2, { destino: "Toluca" }), tramo_numero: 1 };
+    const v2 = viaje("v2", [segundo]);
+    const refrescada = llega(v2);
+    expect(textos(refrescada, v2)).toEqual(["Tramo 1: destino «Toluca»"]);
+    const v3 = viaje("v3", [{ ...segundo, destino: "Lerma" }]);
+    expect(textos(refrescada, v3)).toEqual(["Tramo 1: destino «Lerma»"]);
   });
 });
 

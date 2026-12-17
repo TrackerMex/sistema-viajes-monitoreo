@@ -4,10 +4,19 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 
 import { entreComillas } from "../../../lib/api/portal";
 import { ErrorDeApi, type ClienteApi } from "../../../lib/auth/api";
+import { SalidaDeSesion } from "../../../lib/auth/salida";
 import { consultaDeSesion } from "../../../lib/auth/sesion";
 import { aRfc3339, diferenciaDias, esFechaValida } from "../../../lib/dominio/fechas";
 import {
@@ -22,6 +31,7 @@ import {
 import { Aviso } from "../../../lib/ui/Aviso";
 import { Boton } from "../../../lib/ui/Boton";
 import { Dialogo } from "../../../lib/ui/Dialogo";
+import { EnlaceBoton } from "../../../lib/ui/EnlaceBoton";
 import { Tarjeta } from "../../../lib/ui/Tarjeta";
 import { useConfirmacion } from "../../../lib/ui/Toast";
 import {
@@ -33,7 +43,13 @@ import {
   type RutaFrecuente,
 } from "./apiPlanificar";
 import { claveDelFormulario, type ModoPlanificar } from "./busqueda";
-import { datosDelViaje, moverFechasPropuestas, refrescarCaptura, tramosOrdenados } from "./captura";
+import {
+  datosDelViaje,
+  describirChoques,
+  moverFechasPropuestas,
+  refrescarCaptura,
+  tramosOrdenados,
+} from "./captura";
 import { DatosGenerales } from "./DatosGenerales";
 import {
   cuerpoCorregir,
@@ -63,6 +79,10 @@ interface Props {
   /** Vuelve a pedir el viaje; resuelve con el error si la recarga falla. */
   alRecargarViaje?: () => Promise<Error | null>;
   alResponderSoloLectura?: () => void;
+  /** El usuario dejó de ser editor: el formulario se quita, y antes pregunta. */
+  permisoPerdido?: boolean;
+  /** Sin permiso, ya no hay nada capturado o la persona aceptó perderlo. */
+  alQuitar?: () => void;
 }
 
 interface PropsInternas extends Props {
@@ -77,6 +97,9 @@ const TEXTO_SOLO_LECTURA =
 
 const TEXTO_SOLO_CONSULTA =
   "Tu usuario solo puede consultar viajes. Pide a un usuario editor de tu empresa que programe el viaje. Lo que capturaste sigue aquí.";
+
+const TEXTO_SIN_CAMBIOS =
+  "No hay cambios que guardar: el viaje ya está como lo ves aquí. Corrige algo y vuelve a guardar.";
 
 const TEXTO_SIN_CONEXION = "No se envió el viaje. Revisa tu conexión y vuelve a intentarlo.";
 
@@ -107,7 +130,9 @@ const clavesDelViaje = (viaje: ViajeDetalle) => tramosOrdenados(viaje).map(({ id
 
 interface AvisoDeEnvio {
   mensaje: string;
-  accion?: "reintentar" | "recargar";
+  /** Sin tono es un error. */
+  tono?: "info";
+  accion?: "reintentar" | "recargar" | "mis-viajes";
 }
 
 function instanteDe(horario: HorarioCapturado): string | null {
@@ -152,6 +177,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
   const [avisoEnvio, setAvisoEnvio] = useState<AvisoDeEnvio | null>(null);
   const [avisoRecarga, setAvisoRecarga] = useState<string | null>(null);
   const [perdidos, setPerdidos] = useState<string[]>([]);
+  const [choques, setChoques] = useState<ReadonlySet<string>>(new Set());
   const [avisoErrores, setAvisoErrores] = useState<string | null>(null);
   const [empalmeDelEnvio, setEmpalmeDelEnvio] = useState<{
     campo: "unidad_id" | "operador_id";
@@ -613,10 +639,16 @@ export function FormularioViajeInterno(props: PropsInternas) {
       });
       return false;
     }
+    const correccion = modo === "corregir" ? cuerpoCorregir(datos, viaje!) : null;
+    if (correccion && Object.keys(correccion).length === 0) {
+      setAvisoEnvio({ tono: "info", mensaje: TEXTO_SIN_CAMBIOS });
+      return false;
+    }
     setEnviando(true);
     setAvisoEnvio(null);
     setAvisoRecarga(null);
     setPerdidos([]);
+    setChoques(new Set());
     setEmpalmeDelEnvio(null);
     try {
       const version = viaje?.version ?? null;
@@ -637,8 +669,8 @@ export function FormularioViajeInterno(props: PropsInternas) {
           }),
         );
         viajeRespuesta = data?.viaje;
-      } else if (modo === "corregir") {
-        const cuerpo = cuerpoCorregir(datos, viaje!);
+      } else if (correccion) {
+        const cuerpo = correccion;
         const clave = clavePara(
           JSON.stringify({ ruta: "corregir", id: viaje!.id, cuerpo, version }),
         );
@@ -835,6 +867,12 @@ export function FormularioViajeInterno(props: PropsInternas) {
       return;
     }
     setAvisoErrores(null);
+    // R9: nadie guarda encima de un cambio ajeno sin haberlo visto. Si llegó por
+    // detrás, su aviso está arriba y el botón, al final de un formulario alto.
+    if (datosEnChoque.length > 0 && !choquesVistosRef.current) {
+      avisosRef.current?.focus();
+      return;
+    }
     await form.handleSubmit();
   };
 
@@ -845,6 +883,20 @@ export function FormularioViajeInterno(props: PropsInternas) {
   useEffect(() => {
     sucioRef.current = JSON.stringify(valores) !== JSON.stringify(inicialesRef.current);
   }, [valores, sucioRef]);
+
+  // Con otro cambio, «No hay cambios que guardar» deja de ser verdad.
+  useEffect(() => {
+    setAvisoEnvio((previo) => (previo?.tono === "info" ? null : previo));
+  }, [valores]);
+
+  // ---- Lo que cambió en los dos lados se dice con su valor guardado (R9).
+  // `choquesVistosRef`: la persona ya tuvo ese aviso enfrente.
+  const avisosRef = useRef<HTMLDivElement>(null);
+  const choquesVistosRef = useRef(true);
+  const datosEnChoque = useMemo(
+    () => (viaje ? describirChoques(choques, viaje, valores) : []),
+    [choques, viaje, valores],
+  );
 
   // ---- Otra versión del viaje (R58, R62). Llega con «Volver a cargar», por un
   // 503 o porque la consulta se refresca sola. Nunca reinicia el formulario:
@@ -874,6 +926,10 @@ export function FormularioViajeInterno(props: PropsInternas) {
       ...(modo === "agregar-tramo" ? previas.slice(-1) : []),
     ]);
     setPerdidos((previos) => [...previos, ...refrescada.perdidos]);
+    if (refrescada.choques.length > 0) {
+      setChoques((previos) => new Set([...previos, ...refrescada.choques]));
+      choquesVistosRef.current = avisosRef.current?.contains(document.activeElement) ?? false;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viajeRecibido, hoy, envioPendiente]);
 
@@ -903,12 +959,18 @@ export function FormularioViajeInterno(props: PropsInternas) {
     setRecargando(true);
     const error = deCaptura ? await recargarCatalogos() : await props.alRecargarViaje?.();
     setRecargando(false);
+    if (!deCaptura && error instanceof ErrorDeApi && error.estado === 404) {
+      // Volver a pedirlo no lo va a traer: no se ofrece reintentar.
+      setAvisoEnvio({
+        mensaje: `${error.message} Lo que capturaste ya no se puede guardar; sigue aquí por si quieres copiarlo.`,
+        accion: "mis-viajes",
+      });
+      return;
+    }
     if (error) {
       const causa = deCaptura
         ? "No se pudieron volver a cargar las unidades y los operadores."
-        : error instanceof ErrorDeApi && error.estado === 404
-          ? error.message
-          : "No se pudo volver a cargar el viaje.";
+        : "No se pudo volver a cargar el viaje.";
       setAvisoEnvio({
         mensaje: `${causa} Lo que capturaste sigue aquí: revisa tu conexión y vuelve a intentarlo.`,
         accion: "recargar",
@@ -922,9 +984,15 @@ export function FormularioViajeInterno(props: PropsInternas) {
     );
   }
 
+  // R50: el rol pudo cambiar sin que fallara ningún envío. El aviso dice por qué
+  // se pregunta y, si la persona sigue, ahí vuelve el foco: el enlace que eligió
+  // ya no está en el riel.
+  useEffect(() => {
+    if (props.permisoPerdido) setAvisoEnvio({ mensaje: TEXTO_SOLO_CONSULTA });
+  }, [props.permisoPerdido]);
+
   // R58: el aviso de un envío o de una recarga recibe el foco, y con él queda a
   // la vista: el botón de enviar está al final de un formulario alto.
-  const avisosRef = useRef<HTMLDivElement>(null);
   const botonEnviarRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (avisoEnvio || avisoRecarga) avisosRef.current?.focus();
@@ -999,17 +1067,24 @@ export function FormularioViajeInterno(props: PropsInternas) {
             </Aviso>
           ) : null}
           {avisoErrores ? <Aviso tono="error">{avisoErrores}</Aviso> : null}
-          {avisoEnvio || avisoRecarga || perdidos.length > 0 ? (
+          {avisoEnvio || avisoRecarga || perdidos.length > 0 || datosEnChoque.length > 0 ? (
             <div
               ref={avisosRef}
               tabIndex={-1}
+              onFocus={() => {
+                choquesVistosRef.current = true;
+              }}
               className="flex min-w-0 flex-col gap-3 rounded-chip outline-none focus-visible:foco"
             >
               {avisoEnvio ? (
                 <Aviso
-                  tono="error"
+                  tono={avisoEnvio.tono ?? "error"}
                   acciones={
-                    avisoEnvio.accion === "recargar" ? (
+                    avisoEnvio.accion === "mis-viajes" ? (
+                      <EnlaceBoton variante="borde" to="/mis-viajes">
+                        Ir a Mis viajes
+                      </EnlaceBoton>
+                    ) : avisoEnvio.accion === "recargar" ? (
                       <Boton
                         variante="borde"
                         cargando={recargando}
@@ -1043,7 +1118,21 @@ export function FormularioViajeInterno(props: PropsInternas) {
                     ))}
                   </ul>
                 </Aviso>
-              ) : avisoRecarga ? (
+              ) : null}
+              {datosEnChoque.length > 0 ? (
+                <Aviso tono="error">
+                  <p>
+                    Alguien cambió los mismos datos que tú. Lo que capturaste sigue aquí; si lo
+                    guardas, reemplaza estos valores nuevos:
+                  </p>
+                  <ul className="list-disc pl-5">
+                    {datosEnChoque.map((dato) => (
+                      <li key={dato}>{dato}</li>
+                    ))}
+                  </ul>
+                </Aviso>
+              ) : null}
+              {avisoRecarga && perdidos.length === 0 && datosEnChoque.length === 0 ? (
                 <Aviso tono="info">{avisoRecarga}</Aviso>
               ) : null}
             </div>
@@ -1240,6 +1329,44 @@ export function FormularioViaje(props: Props) {
   const focoSeguirRef = useRef<HTMLElement | null>(null);
   const devolverFocoRef = useRef<HTMLElement | null>(null);
   const hayCambios = () => sucioRef.current && !permitirRef.current;
+  const { permisoPerdido = false, alQuitar } = props;
+
+  // La misma pregunta, cuando lo que quita el formulario no es una navegación.
+  const [responder, setResponder] = useState<((salir: boolean) => void) | null>(null);
+  const preguntar = () =>
+    hayCambios()
+      ? new Promise<boolean>((resolver) => setResponder(() => resolver))
+      : Promise.resolve(true);
+
+  // La persona elige «Cerrar sesión»: se pregunta antes, con la sesión abierta.
+  const salidaDeSesion = useContext(SalidaDeSesion);
+  useEffect(() => {
+    if (!salidaDeSesion) return;
+    salidaDeSesion.current = preguntar;
+    return () => {
+      salidaDeSesion.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salidaDeSesion]);
+
+  // Sin el permiso, elegir «Planificar viaje» lleva a la misma dirección: el
+  // router no consulta al bloqueo y solo cambia el rol (R50).
+  useEffect(() => {
+    if (!permisoPerdido) return;
+    void preguntar().then((salir) => {
+      if (salir) alQuitar?.();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permisoPerdido]);
+
+  const contestar = (salir: boolean) => {
+    if (salir) permitirRef.current = true;
+    if (responder) {
+      setResponder(null);
+      responder(salir);
+    } else if (salir) blocker.proceed?.();
+    else blocker.reset?.();
+  };
   const blocker = useBlocker({
     withResolver: true,
     // Solo pregunta si al navegar se pierde el formulario: quedarse en el mismo
@@ -1262,9 +1389,9 @@ export function FormularioViaje(props: Props) {
       />
       <Dialogo
         titulo="¿Salir sin enviar el viaje?"
-        abierto={blocker.status === "blocked"}
+        abierto={blocker.status === "blocked" || responder !== null}
         alCambiar={(abierto) => {
-          if (!abierto) blocker.reset?.();
+          if (!abierto) contestar(false);
         }}
         focoInicial={focoSeguirRef}
         devolverFoco={devolverFocoRef}
@@ -1275,17 +1402,11 @@ export function FormularioViaje(props: Props) {
             <Boton
               ref={focoSeguirRef as RefObject<never>}
               variante="borde"
-              onClick={() => blocker.reset?.()}
+              onClick={() => contestar(false)}
             >
               Seguir capturando
             </Boton>
-            <Boton
-              variante="principal"
-              onClick={() => {
-                permitirRef.current = true;
-                blocker.proceed?.();
-              }}
-            >
+            <Boton variante="principal" onClick={() => contestar(true)}>
               Salir sin enviar
             </Boton>
           </div>

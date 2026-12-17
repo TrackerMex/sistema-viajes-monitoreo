@@ -518,23 +518,205 @@ test("R58: el aviso del envío fallido queda a la vista y con el foco", async ({
     ["mensaje", mensaje],
     ["Reintentar", page.getByRole("button", { name: "Reintentar" })],
   ] as const) {
-    await expect(parte, `${nombre} completo en la ventana`).toBeInViewport({ ratio: 1 });
-    // Y sin nada encima: ni el encabezado ni la barra inferior lo tapan.
-    const descubierto = await parte.evaluate((el) => {
-      const caja = el.getBoundingClientRect();
-      const x = caja.x + caja.width / 2;
-      return [caja.top + 2, caja.bottom - 2].every((y) => {
-        const encima = document.elementFromPoint(x, y);
-        return encima !== null && (el.contains(encima) || encima.contains(el));
-      });
-    });
-    expect(descubierto, `${nombre} descubierto`).toBe(true);
+    await aLaVista(parte, nombre);
   }
   expect(
     await mensaje.evaluate((el) => document.activeElement?.contains(el) && document.activeElement),
   ).toBeTruthy();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIV");
   await expect(page.getByLabel(/Folio/)).toHaveValue("TN-1");
+});
+
+/** Completo en la ventana y sin nada encima: ni el encabezado ni la barra inferior. */
+async function aLaVista(parte: Locator, nombre: string) {
+  await expect(parte, `${nombre} completo en la ventana`).toBeInViewport({ ratio: 1 });
+  const descubierto = await parte.evaluate((el) => {
+    const caja = el.getBoundingClientRect();
+    const x = caja.x + caja.width / 2;
+    return [caja.top + 2, caja.bottom - 2].every((y) => {
+      const encima = document.elementFromPoint(x, y);
+      return encima !== null && (el.contains(encima) || encima.contains(el));
+    });
+  });
+  expect(descubierto, `${nombre} descubierto`).toBe(true);
+}
+
+test("R9 R58: lo que otra persona cambió en el mismo dato se ve antes de guardar encima", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    !["1440", "390"].includes(testInfo.project.name),
+    "la posición se mide a 1440×900 y 390×844",
+  );
+  await instalarPlanificar(page);
+  const hoy = hoyEnCdmx();
+  const viaje = (version: string, destino: string) => ({
+    id: 201,
+    folio: "TN-48340",
+    cliente_id: 1,
+    cliente_nombre: "Transportes Uno",
+    con_incidencias: false,
+    con_retraso: false,
+    created_at: `${hoy}T05:00:00-06:00`,
+    updated_at: `${hoy}T05:00:00-06:00`,
+    economico: "101",
+    es_multi_dia: false,
+    operador: "Juan Pérez",
+    version,
+    estado: "planificado",
+    fecha_inicio: hoy,
+    fecha_fin: hoy,
+    total_tramos: 1,
+    tramos_completados: 0,
+    unidad_id: 11,
+    tramos: [
+      {
+        id: 1001,
+        tramo_numero: 1,
+        viaje_id: 201,
+        estado: "pendiente",
+        dia_captura: hoy,
+        con_retraso: false,
+        created_at: `${hoy}T05:00:00-06:00`,
+        updated_at: `${hoy}T05:00:00-06:00`,
+        es_favorito: false,
+        es_ruta_frecuente: false,
+        incidencias: [],
+        veces_usada: 0,
+        ruta: "",
+        origen: "Patio León",
+        lugar_carga: "",
+        destino,
+        instrucciones: "",
+        salida_patio: `${hoy}T08:00:00-06:00`,
+        cita_carga: `${hoy}T09:00:00-06:00`,
+        salida_carga: `${hoy}T10:00:00-06:00`,
+        descarga_programada: `${hoy}T18:00:00-06:00`,
+        requiere_regreso_origen: false,
+        regreso_origen_programado: null,
+      },
+    ],
+  });
+  let guardado = viaje("v7", "Celaya");
+  const correcciones: Array<{ version: string | undefined; cuerpo: unknown }> = [];
+  await page.route("**/api/v2/viajes/201", (route) => {
+    const peticion = route.request();
+    if (peticion.method() !== "PATCH")
+      return route.fulfill({ status: 200, json: { viaje: guardado } });
+    correcciones.push({ version: peticion.headers()["if-match"], cuerpo: peticion.postDataJSON() });
+    if (correcciones.length > 1) return route.fulfill({ status: 200, json: { viaje: guardado } });
+    guardado = viaje("v8", "San Juan del Río");
+    return route.fulfill({
+      status: 409,
+      json: { error: { code: "conflicto", message: "Alguien cambió estos datos." } },
+    });
+  });
+  await page.goto("/planificar?viaje=201&modo=corregir");
+  await page.getByLabel(/Destino/).fill("Toluca");
+  const guardar = page.getByRole("button", { name: "Guardar correcciones" });
+  await guardar.click();
+  await page.getByRole("button", { name: "Volver a cargar" }).click();
+
+  const valorNuevo = page.getByText("Tramo 1: destino «San Juan del Río»");
+  await expect(valorNuevo).toBeVisible();
+  await aLaVista(valorNuevo, "el valor nuevo");
+  await expect
+    .poll(() => valorNuevo.evaluate((el) => document.activeElement?.contains(el)))
+    .toBe(true);
+  await expect(page.getByLabel(/Destino/)).toHaveValue("Toluca");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+  const axe = await new AxeBuilder({ page }).include("main").analyze();
+  expect(axe.violations.map(({ id }) => id)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("cambio-en-los-dos-lados.png") });
+
+  await guardar.click();
+  await expect(page).toHaveURL(/\/mis-viajes/);
+  const cuerpo = { tramos: [{ id: 1001, destino: "Toluca" }] };
+  expect(correcciones).toEqual([
+    { version: '"v7"', cuerpo },
+    { version: '"v8"', cuerpo },
+  ]);
+});
+
+test("R60: «Cerrar sesión» con cambios sin enviar pregunta y el foco empieza en «Seguir capturando»", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    !["1440", "390"].includes(testInfo.project.name),
+    "el menú de la cuenta cambia de lugar entre 1440 y 390 px",
+  );
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await page.getByLabel(/Folio/).fill("TN-1");
+  const cuenta = page.getByRole("button", { name: "Menú de la cuenta" });
+  for (const cerrar of ["Escape", "boton"] as const) {
+    await cuenta.click();
+    await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
+    const seguir = page.getByRole("button", { name: "Seguir capturando" });
+    await expect(seguir).toBeVisible();
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(seguir).toBeFocused();
+    if (cerrar === "Escape") await page.keyboard.press("Escape");
+    else await seguir.click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).toHaveURL(/\/planificar/);
+    await expect(page.getByLabel(/Folio/)).toHaveValue("TN-1");
+  }
+  await cuenta.click();
+  await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
+  await page.getByRole("button", { name: "Salir sin enviar" }).click();
+  await expect(page).toHaveURL(/\/entrar/);
+});
+
+test("R50 R60: si pierde el permiso, «Planificar viaje» pregunta y seguir deja el foco en el formulario", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el foco real se prueba a 1440 px");
+  await instalarPlanificar(page);
+  let rol = "cliente_editor";
+  await page.route("**/api/v2/auth/yo", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        usuario: {
+          nombre: "Ana Pérez",
+          correo: "ana@example.com",
+          rol,
+          clientes: [{ id: 2, nombre: "Logística Bajío" }],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v2/viajes", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    rol = "cliente_lector";
+    return route.fulfill({
+      status: 403,
+      json: { error: { code: "sin_permiso", message: "Tu rol no tiene permiso." } },
+    });
+  });
+  await page.goto("/planificar");
+  await llenarFormulario(page);
+  await page.getByRole("button", { name: "Enviar a monitoreo" }).click();
+  await expect(page.getByText(/Lo que capturaste sigue aquí/)).toBeVisible();
+
+  const riel = page.getByRole("navigation", { name: "Navegación principal" });
+  await riel.getByRole("link", { name: "Planificar viaje" }).click();
+  await expect(page.getByRole("button", { name: "Seguir capturando" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel(/Folio/)).toHaveValue("TN-1");
+  // El enlace que se eligió ya no existe para el rol nuevo.
+  await expect(riel.getByRole("link", { name: "Planificar viaje" })).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.activeElement === document.body ? "body" : document.activeElement?.textContent,
+      ),
+    )
+    .toContain("Lo que capturaste sigue aquí");
 });
 
 test("R60: recargar la página solo pregunta si hay cambios sin enviar", async ({
