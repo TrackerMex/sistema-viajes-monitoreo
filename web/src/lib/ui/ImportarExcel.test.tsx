@@ -293,6 +293,9 @@ describe("ImportarExcel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
     const dialogo = await screen.findByRole("dialog");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar importación" }));
+    // El aviso de la validación llega antes que el de la confirmación:
+    // se espera al texto de esta última, no a la primera aparición.
+    await screen.findByText(/Importación aplicada:/);
     const avisos = await screen.findAllByRole("status");
     expect(avisos.some((a) => a.textContent?.includes("Importación aplicada:"))).toBe(true);
     expect(avisos.some((a) => a.textContent?.includes("1 viajes creados"))).toBe(true);
@@ -728,5 +731,86 @@ describe("ImportarExcel", () => {
     await montar({}, "monitorista");
     expect(await screen.findByText(/No tienes permiso para esta acción/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Validar archivo" })).toBeNull();
+  });
+
+  it("r34_inspeccionar_el_archivo_sin_respuesta_muestra_el_error", async () => {
+    const { api } = await montar();
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(async (ruta: string) => {
+      if (ruta.endsWith("/hojas")) throw new TypeError("red caída");
+      throw new Error(`Ruta no simulada: ${ruta}`);
+    });
+    await elegirArchivo();
+    expect(await screen.findByText(/No se pudo inspeccionar/)).toBeTruthy();
+  });
+
+  it("r33_validar_dos_veces_seguido_no_duplica_la_peticion", async () => {
+    const { api } = await montar();
+    await elegirArchivo();
+    let llamadasPrevia = 0;
+    let resolver!: (valor: { data: unknown }) => void;
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(async (ruta: string) => {
+      if (ruta.endsWith("/vistas-previas")) {
+        llamadasPrevia += 1;
+        return await new Promise<{ data: unknown }>((resolve) => {
+          resolver = resolve;
+        });
+      }
+      if (ruta.endsWith("/hojas")) return { data: HOJAS };
+      throw new Error(`Ruta no simulada: ${ruta}`);
+    });
+    const formulario = document.querySelector("form")!;
+    fireEvent.submit(formulario);
+    fireEvent.submit(formulario);
+    expect(llamadasPrevia).toBe(1);
+    resolver({ data: PREVIA_OK });
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+  });
+
+  it("r29_confirmar_sin_tramos_nuevos_ni_omitidos_no_se_ofrece", async () => {
+    await montar({
+      previa: {
+        ...PREVIA_OK,
+        totales: { seleccionadas: 0, nuevas: 0, omitidas: 0, con_errores: 0, avisos: 0 },
+      },
+    });
+    await elegirArchivo();
+    fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Confirmar importación" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("r29_cambiar_de_archivo_deja_de_usar_la_plantilla_anterior", async () => {
+    const { api } = await montar({
+      plantillas: [
+        {
+          id: 5,
+          nombre: "Semanal",
+          cliente_id: 2,
+          encabezados: [],
+          mapeo: { folio: "Folio" },
+          version: "v1",
+        },
+      ],
+    });
+    await elegirArchivo();
+    fireEvent.change(screen.getByLabelText(/^Plantilla/), {
+      target: { value: "5" },
+    });
+    await elegirArchivo("otro.xlsx");
+    expect(screen.getByLabelText(/^Plantilla/)).toHaveProperty("value", "");
+    void api;
+  });
+
+  it("r33_validar_exitoso_anuncia_el_resultado", async () => {
+    await montar();
+    await elegirArchivo();
+    fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+    const avisos = await screen.findAllByRole("status");
+    expect(avisos.some((a) => a.textContent?.includes("Vista previa lista: 2 tramos nuevos"))).toBe(
+      true,
+    );
   });
 });

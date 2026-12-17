@@ -170,6 +170,12 @@ export function InformesPeriodo({
   const [detalle, setDetalle] = useState<DetalleInformeGuardado | null>(null);
   const [retirarId, setRetirarId] = useState<ResumenInformeGuardado | null>(null);
   const cancelarRetiroRef = useRef<HTMLButtonElement | null>(null);
+  // El botón que abrió el retiro y el encabezado de la sección: al cerrar,
+  // el foco vuelve a aquél; si la copia ya no está en la lista, al
+  // encabezado (R39), nunca a `body`.
+  const botonRetirarRef = useRef<HTMLButtonElement | null>(null);
+  const tituloGuardadosRef = useRef<HTMLHeadingElement | null>(null);
+  const estabaRetirandoRef = useRef(false);
   const enVuelo = useRef(false);
   const enVueloClave = useRef<string | null>(null);
   const secuencia = useRef(0);
@@ -191,7 +197,16 @@ export function InformesPeriodo({
   );
 
   useEffect(() => {
-    if (retirarId) cancelarRetiroRef.current?.focus();
+    if (retirarId) {
+      estabaRetirandoRef.current = true;
+      cancelarRetiroRef.current?.focus();
+      return;
+    }
+    if (!estabaRetirandoRef.current) return;
+    estabaRetirandoRef.current = false;
+    const abridor = botonRetirarRef.current;
+    const destino = abridor && document.contains(abridor) ? abridor : tituloGuardadosRef.current;
+    destino?.focus();
   }, [retirarId]);
 
   const sinAcceso = !puedeConsultar && modo !== "guardados";
@@ -221,7 +236,7 @@ export function InformesPeriodo({
         limiteDetalle: 25,
       });
       if (secuencia.current !== miSecuencia) return;
-      setInforme(respuesta.informe);
+      setInforme(respuesta);
       setConsultados(filtrosConsulta);
       setConflictoCopia(null);
       setFalloDescarga(null);
@@ -430,8 +445,11 @@ export function InformesPeriodo({
     setGuardando(true);
     try {
       await retirarInforme(api, retirarId.id, nuevaClave(), retirarId.version);
+      // Primero la lista recarga (la fila retirada ya no está) y después
+      // se cierra: el regreso de foco cae entonces al encabezado de la
+      // sección, nunca a `body` (R39).
+      await cargarGuardados(paginaGuardados);
       setRetirarId(null);
-      void cargarGuardados(paginaGuardados);
     } catch (error) {
       if (error instanceof ErrorDeApi) setFallo(error.message);
     } finally {
@@ -785,7 +803,13 @@ export function InformesPeriodo({
           aria-label="Informes guardados"
           className="flex min-w-0 flex-col gap-4"
         >
-          <h2 className="text-titulo-tarjeta">Informes guardados</h2>
+          <h2
+            ref={tituloGuardadosRef}
+            tabIndex={-1}
+            className="text-titulo-tarjeta outline-none focus-visible:foco"
+          >
+            Informes guardados
+          </h2>
           {guardados.length === 0 ? (
             <Vacio>No hay informes guardados.</Vacio>
           ) : (
@@ -829,7 +853,10 @@ export function InformesPeriodo({
                       <Boton
                         variante="destructivo"
                         disabled={soloLectura}
-                        onClick={() => setRetirarId(copia)}
+                        onClick={(evento) => {
+                          botonRetirarRef.current = evento.currentTarget;
+                          setRetirarId(copia);
+                        }}
                       >
                         Retirar
                       </Boton>
@@ -904,7 +931,7 @@ export function InformesPeriodo({
           if (!abierto) setRetirarId(null);
         }}
         focoInicial={cancelarRetiroRef}
-        devolverFoco={cancelarRetiroRef}
+        devolverFoco={botonRetirarRef}
       >
         {retirarId ? (
           <div className="flex min-w-0 flex-col gap-4">

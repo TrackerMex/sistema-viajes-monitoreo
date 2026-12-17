@@ -284,7 +284,7 @@ test("R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44", 
   await expect(page.getByText("programacion.xlsx", { exact: true })).toBeVisible();
   await expect(page.getByText("programacion.xlsx", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Validar archivo" }).click();
-  await expect(page.getByText("Tramos nuevos")).toBeVisible();
+  await expect(page.getByText("Tramos nuevos", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Confirmar importación" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
@@ -329,6 +329,106 @@ test("R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44", 
       fullPage: true,
     });
   }
+});
+
+test("R39: el foco vuelve al botón que abrió cada diálogo y se ve de 2 px", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el foco se prueba a 1440 px");
+  await instalarFeature(page, "admin");
+  await page.goto("/importar");
+  await expect(page.getByRole("heading", { name: "Importar" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "programacion.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from("libro de prueba"),
+  });
+  await page.getByRole("button", { name: "Validar archivo" }).click();
+  await expect(page.getByText("Tramos nuevos", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar importación" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // El foco inicial va a «Cancelar» y su anillo es el de 2 px en acento.
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ""))
+    .toContain("Cancelar");
+  await page.keyboard.press("Tab");
+  const contorno = await page.evaluate(() => {
+    const activo = document.activeElement as HTMLElement | null;
+    if (!activo) return "";
+    const estilos = getComputedStyle(activo);
+    return `${estilos.outlineWidth} ${estilos.outlineStyle}`;
+  });
+  expect(contorno).toContain("2px");
+  expect(contorno).toContain("solid");
+  // Escape cierra y el foco regresa al botón que abrió el diálogo.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ""))
+    .toContain("Confirmar importación");
+  // Cancelar también: reabrir y cerrar con el botón.
+  await page.getByRole("button", { name: "Confirmar importación" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ""))
+    .toContain("Confirmar importación");
+});
+
+test("R39: al retirar una copia el foco cae en el encabezado, nunca en body", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el foco se prueba a 1440 px");
+  await instalarFeature(page, "monitorista");
+  let retirado = false;
+  await page.route("**/api/v2/informes/9", async (route) => {
+    if (route.request().method() === "DELETE") {
+      retirado = true;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ id: 9, retirado_en: "2026-12-16T10:00:00-06:00" }),
+      });
+    }
+    return route.fallback();
+  });
+  await page.route("**/api/v2/informes*", async (route) => {
+    if (route.request().method() === "GET" && retirado) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ informes: [], total: 0, pagina: 1, limite: 25 }),
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/informes");
+  await expect(page.getByRole("heading", { name: "Informes", exact: true })).toBeVisible();
+  const retirar = page.getByRole("button", { name: "Retirar" }).first();
+  await expect(retirar).toBeVisible();
+  await retirar.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent ?? ""))
+    .toContain("Retirar");
+
+  await retirar.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Retirar informe" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  // La fila ya no está: el foco va al encabezado de la sección, no a body.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const activo = document.activeElement;
+        return activo ? `${activo.tagName}:${activo.textContent ?? ""}` : "";
+      }),
+    )
+    .toContain("H2:Informes guardados");
 });
 
 test("R29/R34: la vista previa con errores se lee por fila y se captura", async ({

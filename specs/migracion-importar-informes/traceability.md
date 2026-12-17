@@ -46,7 +46,7 @@ tags: [harness, spec]
 | R36 | `InformesPeriodo.test.tsx::r36_sin_permiso_y_pérdida_de_asignación` (+ `: un 403 al reconsultar borra los resultados`); `ImportarExcel.test.tsx::r29_sin_permiso_para_no_admin` | pendiente |
 | R37 | `InformesPeriodo.test.tsx::r37_textos_largos_y_móvil`; `pdf.rs::pruebas::r26_h5_una_palabra_ancha_tras_otra_se_parte_sin_pasar_del_ancho` | pendiente |
 | R38 | `InformesPeriodo.test.tsx::r38_antigüedad_del_gps` (+ `r38_textos_de_la_spec`) | pendiente |
-| R39 | `e2e/importar-informes.spec.ts::R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44` y `R39: con movimiento reducido no hay transiciones en importar e informes`. Nota: el foco visible de 2 px y el retorno de foco al cerrar estos diálogos no tienen aserción propia en este spec (quedan cubiertos por el sistema de diseño en otros e2e) | pendiente |
+| R39 | `e2e/importar-informes.spec.ts::R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44` y `R39: con movimiento reducido no hay transiciones en importar e informes`; `R39: el foco vuelve al botón que abrió cada diálogo y se ve de 2 px` (contorno de 2 px y regreso al abridor con Escape y con «Cancelar») y `R39: al retirar una copia el foco cae en el encabezado, nunca en body` (al desaparecer la fila, foco al encabezado «Informes guardados») | pendiente |
 | R40 | `informes_paridad.rs::r40_paridad_informes_y_calculos` (+ `r40_sheet_descargar_no_existe`) contra las fotografías de `informe-4.md`; divergencias en `docs/api-v2.md` | pendiente |
 | R41 | `lectura_openapi.rs::r41_el_contrato_publica_importacion_e_informes_con_sus_errores` (+ `r27_el_contrato_de_la_web_esta_al_dia`) | pendiente |
 

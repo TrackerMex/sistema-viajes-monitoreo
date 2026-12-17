@@ -165,6 +165,11 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   const [pendiente, setPendiente] = useState<(() => Promise<void>) | null>(null);
   const [guardando, setGuardando] = useState(false);
   const cancelarConfirmacionRef = useRef<HTMLButtonElement | null>(null);
+  // El botón que abrió la confirmación y el encabezado de la vista previa:
+  // al cerrar, el foco vuelve a aquél; si ya no está, al encabezado (R39).
+  const botonConfirmarRef = useRef<HTMLButtonElement | null>(null);
+  const tituloPreviaRef = useRef<HTMLHeadingElement | null>(null);
+  const estabaConfirmandoRef = useRef(false);
   const claveRef = useRef<string | null>(null);
   // Una respuesta vieja (de un cliente, archivo u opciones que ya no son los
   // vigentes) se descarta siempre: cada invalidación sube la secuencia y cada
@@ -175,7 +180,16 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   const claveConfirmacionRef = useRef<{ loteId: number; clave: string } | null>(null);
 
   useEffect(() => {
-    if (confirmando) cancelarConfirmacionRef.current?.focus();
+    if (confirmando) {
+      estabaConfirmandoRef.current = true;
+      cancelarConfirmacionRef.current?.focus();
+      return;
+    }
+    if (!estabaConfirmandoRef.current) return;
+    estabaConfirmandoRef.current = false;
+    const abridor = botonConfirmarRef.current;
+    const destino = abridor && document.contains(abridor) ? abridor : tituloPreviaRef.current;
+    destino?.focus();
   }, [confirmando]);
 
   useEffect(() => {
@@ -228,6 +242,9 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   const alElegirArchivo = async (fichero: File | null) => {
     setArchivo(fichero);
     setErrorArchivo(undefined);
+    // Otro archivo, otra plantilla: la elegida era para el archivo anterior
+    // y su mapeo ya no manda sobre la propuesta nueva.
+    setPlantillaId("");
     invalidarPrevia();
     setHojas([]);
     setHoja("");
@@ -250,7 +267,11 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       }
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
-      if (error instanceof ErrorDeApi) setFallo(error.message);
+      setFallo(
+        error instanceof ErrorDeApi
+          ? error.message
+          : "No se pudo inspeccionar el archivo. Revisa tu conexión y vuelve a elegirlo.",
+      );
     }
   };
 
@@ -311,6 +332,9 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       setErrorArchivo("Selecciona un archivo de Excel.");
       return;
     }
+    // Un segundo envío (Enter en un campo con el primero en curso) no
+    // repite la petición ni la clave (R33).
+    if (guardando) return;
     const parsed = esquemaOpciones.safeParse({ clienteId, mapeo });
     if (!parsed.success) {
       setFallo(parsed.error.issues[0]?.message ?? "Revisa las opciones.");
@@ -327,6 +351,9 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       setPrevia(resultado);
       setDiagnosticosAMostrar(10);
       setConfirmada(null);
+      anunciar?.(
+        `Vista previa lista: ${resultado.totales.nuevas} tramos nuevos y ${resultado.totales.con_errores} filas con errores.`,
+      );
     };
     try {
       await ejecutar();
@@ -784,7 +811,13 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
 
       {previa ? (
         <Tarjeta tono="hoja" aria-label="Vista previa" className="flex min-w-0 flex-col gap-4">
-          <h2 className="text-titulo-tarjeta">Vista previa</h2>
+          <h2
+            ref={tituloPreviaRef}
+            tabIndex={-1}
+            className="text-titulo-tarjeta outline-none focus-visible:foco"
+          >
+            Vista previa
+          </h2>
           {soloDuplicados ? (
             <div className="flex flex-col gap-3">
               <Vacio>No hay tramos nuevos por importar.</Vacio>
@@ -873,8 +906,17 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           <div className="flex flex-wrap justify-end gap-3">
             <Boton
               variante="principal"
-              disabled={bloqueado || guardando || previa.totales.con_errores > 0 || soloDuplicados}
-              onClick={() => setConfirmando(true)}
+              disabled={
+                bloqueado ||
+                guardando ||
+                previa.totales.con_errores > 0 ||
+                soloDuplicados ||
+                previa.totales.nuevas === 0
+              }
+              onClick={(evento) => {
+                botonConfirmarRef.current = evento.currentTarget;
+                setConfirmando(true);
+              }}
             >
               Confirmar importación
             </Boton>
@@ -914,7 +956,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           setConfirmando(abierto);
         }}
         focoInicial={cancelarConfirmacionRef}
-        devolverFoco={cancelarConfirmacionRef}
+        devolverFoco={botonConfirmarRef}
       >
         {previa ? (
           <div className="flex min-w-0 flex-col gap-4">

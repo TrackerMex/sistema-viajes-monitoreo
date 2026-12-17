@@ -1,9 +1,9 @@
 // Cliente de importar e informes (16, parte 3 web). Los tipos son los
-// generados del contrato publicado por la parte 1 (`contrato-listo.md`):
-// las pantallas reciben el `ClienteApi` de la sesión sin casts. Lo único que
-// aún no trae el contrato generado es `vista_informe` en `GET /api/v2/viajes`
-// (lo agrega la parte 2 en la v2): `consultarPeriodo` y `descargarPeriodo`
-// conservan un cast acotado y comentado hasta que esa versión se publique.
+// generados del contrato publicado por la parte 1 (`contrato-listo.md`),
+// incluida `vista_informe` en `GET /api/v2/viajes` desde la v2: las
+// pantallas reciben el `ClienteApi` de la sesión sin casts sobre las
+// respuestas. Solo quedan los de los cuerpos `FormData`, que el tipo
+// generado describe como partes y el transporte envía tal cual.
 import type { ClienteApi } from "../auth/api";
 import type { components } from "./tipos";
 
@@ -30,11 +30,8 @@ export type DetalleInformeGuardado = components["schemas"]["InformeGuardado"];
 export type RespuestaInformes = components["schemas"]["ListaDeInformes"];
 export type InformeNuevo = components["schemas"]["InformeNuevo"];
 
-/** Envoltura de `GET /viajes?vista_informe=` (la v2 la nombra en el contrato). */
-export interface RespuestaInformePeriodo {
-  informe: InformeDePeriodo;
-  solo_lectura?: boolean;
-}
+/** La respuesta de `GET /viajes` con `vista_informe` (contrato generado). */
+export type RespuestaInformePeriodo = components["schemas"]["ListadoDeViajes"];
 
 export function nuevaClave(): string {
   return globalThis.crypto.randomUUID();
@@ -72,7 +69,8 @@ export async function guardarPlantilla(
     },
     body: cuerpo,
   });
-  return data as PlantillaImportacion;
+  if (!data) throw new Error("Respuesta de plantilla incompleta.");
+  return data;
 }
 
 // `openapi-fetch` envía tal cual un cuerpo FormData (así lo resuelve su
@@ -100,7 +98,8 @@ export async function crearVistaPrevia(
     params: { header: { "Idempotency-Key": clave } },
     body: formulario as unknown as PartesParaImportar,
   });
-  return data as VistaPrevia;
+  if (!data) throw new Error("Respuesta de la vista previa incompleta.");
+  return data;
 }
 
 // La confirmación reenvía el mismo multipart (archivo y opciones): el
@@ -122,7 +121,8 @@ export async function confirmarVistaPrevia(
     },
     body: formulario as unknown as PartesParaImportar,
   });
-  return data as ConfirmacionImportacion;
+  if (!data) throw new Error("Respuesta de la confirmación incompleta.");
+  return data;
 }
 
 export async function descargarErroresCsv(api: ClienteApi, loteId: number): Promise<Blob> {
@@ -130,7 +130,8 @@ export async function descargarErroresCsv(api: ClienteApi, loteId: number): Prom
     params: { path: { id: loteId } },
     parseAs: "blob",
   });
-  return data as unknown as Blob;
+  if (!data) throw new Error("Respuesta del archivo incompleta.");
+  return data;
 }
 
 export interface FiltrosDePeriodo {
@@ -149,7 +150,7 @@ export async function consultarPeriodo(
   vista: "kpis" | "ejecutivo",
   filtros: FiltrosDePeriodo,
   signal?: AbortSignal,
-): Promise<RespuestaInformePeriodo> {
+): Promise<InformeDePeriodo> {
   const { data } = await api.GET("/api/v2/viajes", {
     params: {
       query: {
@@ -169,7 +170,7 @@ export async function consultarPeriodo(
     ...(signal ? { signal } : {}),
   });
   if (!data?.informe) throw new Error("Respuesta del periodo incompleta.");
-  return { informe: data.informe };
+  return data.informe;
 }
 
 export async function listarInformes(
@@ -199,7 +200,8 @@ export async function obtenerInforme(
     params: { path: { id } },
     ...(signal ? { signal } : {}),
   });
-  return data as DetalleInformeGuardado;
+  if (!data) throw new Error("Respuesta del informe incompleta.");
+  return data;
 }
 
 export async function guardarInforme(
@@ -211,7 +213,8 @@ export async function guardarInforme(
     params: { header: { "Idempotency-Key": clave } },
     body: cuerpo,
   });
-  return data as ResumenInformeGuardado;
+  if (!data) throw new Error("Respuesta del informe guardado incompleta.");
+  return data;
 }
 
 /** Reemplaza la copia guardada con la versión que se leyó (`If-Match`). */
@@ -232,7 +235,8 @@ export async function reemplazarInforme(
     },
     body: cuerpo,
   });
-  return data as ResumenInformeGuardado;
+  if (!data) throw new Error("Respuesta del informe guardado incompleta.");
+  return data;
 }
 
 export async function retirarInforme(
@@ -267,7 +271,8 @@ export async function descargarInforme(
           params: { path: { id } },
           parseAs: "blob",
         });
-  return data as unknown as Blob;
+  if (!data) throw new Error("Respuesta del archivo incompleta.");
+  return data;
 }
 
 export async function descargarPeriodo(
@@ -294,5 +299,6 @@ export async function descargarPeriodo(
     },
     parseAs: "blob",
   });
-  return data as unknown as Blob;
+  if (!data) throw new Error("Respuesta del archivo incompleta.");
+  return data;
 }
