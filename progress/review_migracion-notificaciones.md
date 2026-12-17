@@ -1,10 +1,84 @@
 # review: migracion-notificaciones
 
 Fecha: 2026-12-16 (America/Mexico_City)
-Versión revisada: `356563f` (tercera revisión, paso 1: solo el diff `00432a5..356563f`)
-Veredicto: **CAMBIOS** (rechazado)
+Versión revisada: `041fc960e4b4b9a57c656918673efb05144cb063` (cuarta revisión)
+Veredicto: **APROBADO**
+
+## Cuarta revisión
+
+Arreglo `51b989b` y unión `fba8008` con la versión final de la 24. **No queda nada que bloquee.** B1 a B9
+están corregidos, y `./init.sh`, Vitest y Playwright completos pasan sobre esta versión.
+
+### Resultados reales
+
+| Comando | Resultado |
+|---|---|
+| `DATABASE_URL=…/tracker_dev_12 CARGO_BUILD_JOBS=4 ./init.sh` | **código 0**, 19:38–19:48. 616 pruebas de Rust (6 ignoradas) y 739 de la web en 81 archivos. Formato, lint, tipos y auditoría en verde |
+| `E2E_PUERTO=4175 playwright test`, en una copia igual al worktree | **código 0**, 280 pasan en 6.4 min. Las 4 de B6 pasan en los cuatro anchos |
+| Contrato regenerado sin base (`SQLX_OFFLINE=true`) | `openapi.json` y `tipos.ts` idénticos a los de la rama |
+| B1, 24 momentos de llegada en cuatro combinaciones de latencia | 96 de 96 con aviso, una sola vez cada uno |
+| Mis reproducciones de B1 a B8 y mis 12 casos de desfase | pasan todos, incluidos los tres de B9 y el de N14 |
+
+### El diseño nuevo
+
+El error vive en un solo estado y lo visible se calcula al dibujar. Busqué lo que eso podía romper:
+
+| Caso | Resultado |
+|---|---|
+| Una marca buena cambia `dataUpdatedAt` con `setQueryData` | Bien: retira el error anterior y «Reintentar» solo consulta |
+| Dos marcas que se cruzan | Si «Marcar todas» sale bien y el lote falla después, el error se ve y se reintenta el lote. Si falla «Marcar todas» y el lote sale bien después, su error se pierde, pero la interfaz no lo permite: deshabilita los botones mientras hay una marca pendiente |
+| Error en el mismo milisegundo que un sondeo bueno | El error se ve. Cambiar `<=` por `<` hace fallar las pruebas |
+| `StrictMode` | Bien: la aplicación completa pasa igual y mis 5 pruebas con estado de servidor también. Nueve pruebas del hook fallan si se activa `StrictMode`, pero porque cuentan llamadas y el doble montaje añade un `GET` |
+| Cambio de sesión durante el dibujo | Ningún dibujo confirmado de la sesión 2 muestra el error de la 1, ni siquiera si la marca de la 1 falla después |
+| Reintentar una consulta con una marca pendiente | No repite la marca ni la pisa |
+| Dibujos sin fin | No hay |
+
+### Mutaciones
+
+24 intentadas en la copia: sus pruebas detectan 14, entre ellas las cuatro de N13 por separado, N14 en un
+lote y N15. Con mis pruebas caen 4 de las 10 que sobreviven. Otras 2 son las mismas en la marca de un lote,
+que mis pruebas no ejercen; las seis están en N17. Las 4 restantes no cambian nada que se pueda ver: la
+limpieza repetida en los dos `onSuccess` y `activoRef` en los dos `onError`, con el componente ya desmontado.
+
+### La unión
+
+- El árbol de `fba8008` es idéntico al que produce git al unir los dos padres: no hubo edición a mano ni se
+  perdió nada. Solo tres archivos venían cambiados de los dos lados: `docs/api-v2.md`, `openapi.json` y
+  `tipos.ts`.
+- De la 24 entran cambios en `eventos.rs`, `bitacora.rs`, la pantalla y sus pruebas. No toca migraciones.
+  `tracker_dev_12` tiene las 14 aplicadas.
+- Trazabilidad: 78 pruebas citadas, todas existen. Sin commits pendientes.
+
+### Hallazgos que no bloquean
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| N16 | `notificaciones.ts:219`, `:242` | Queda un resto de N14. Si la persona vuelve a la ventana **durante** la marca, sale un sondeo. Si responde justo después de que la marca falla, retira el error al momento. El lote sigue sin leer. Se cierra con `cancelQueries` también en `onError`. | baja |
+| N17 | pruebas | Sin prueba: `cancelQueries` al empezar «Marcar todas», quitar el error mientras se reintenta, y limpiar o descartar el error al cambiar de sesión sin desmontar (eso último no ocurre en la aplicación). El código es correcto en los cuatro. | baja |
+| N18 | `CampanaNotificaciones.test.tsx:1077-1078`, `:1158-1159`, `notificaciones.test.tsx:929`, `:966` | Restos en las pruebas: variables sin uso silenciadas con `void` y un comentario que se responde a sí mismo. | baja |
+
+N2 y N9 siguen como estaban, aceptados. N13, N14 y N15 quedaron corregidos, salvo lo que dicen N16 y N17.
+
+### Checklist
+
+- [x] C1 y C2: `./init.sh` en 0 y una sola feature `in_progress` en la rama. La 24 figura como `spec_ready` a propósito
+- [x] C4: cada requisito tiene pruebas que lo nombran, y las de B3, B4, B5, B7, B8 y B9 fallan si se rompe lo que protegen
+- [x] C5: trazabilidad sin filas pendientes
+- [x] C8, C9 y C10: auditoría, dependencias y formato sin cambios ni avisos
+- [x] C11: campana y panel revisados en los cuatro anchos y en la captura de 390
+- [x] C3, C6 y C7: sin cambios desde la primera revisión
+
+Al cerrar, conviene poner al día la cabecera de `progress/impl_migracion-notificaciones.md`, que todavía
+dice versión `a01c996`.
+
+**Sin comprobar:** el aviso nativo en un navegador real (que suene y cómo se agrupa) y la web contra la API
+con una sesión de Clerk. Las pruebas de navegador usan una API sintética.
+
+No cambié código, specs, pruebas ni capturas, y no hice commits.
 
 ## Tercera revisión
+
+Versión revisada: `356563f`. Veredicto: CAMBIOS. Los números de línea de esta sección son de esa versión.
 
 **Paso 1, el diff `00432a5..356563f` (solo `web/`): CAMBIOS.** B8, N11 y N12 quedaron corregidos. B7 se
 corrigió en los dos casos que describí, pero vuelve cuando fallan dos acciones distintas. El paso 2 (la

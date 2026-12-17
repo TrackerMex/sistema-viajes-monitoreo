@@ -1,6 +1,6 @@
 # Planificaciones registradas
 
-16 de diciembre de 2026 · `feat/migracion-notificaciones` · versión `a01c996`
+16 de diciembre de 2026 · `feat/migracion-notificaciones` · versión `041fc96`, unida con la 14 y la 24
 
 ## Qué hace
 
@@ -56,3 +56,9 @@ La segunda revisión dejó tres puntos: B6 (una prueba de la Bitácora que choca
 ## Tercera vuelta de correcciones
 
 La tercera revisión dejó B9: tras fallar dos acciones distintas con una consulta buena entre medias, el segundo error no se veía. Se corrigió la causa en `51b989b`: el error de una marca vive en un solo estado y lo visible se deriva de él. N13, N14 y N15 entraron en el mismo commit. La rama ya trae la versión final de la 24, con B6. Detalle: `progress/migracion-notificaciones/informe-b9.md`. Vitest completo: 739 pasan. Campana y Bitácora en el navegador: 40 pasan.
+
+## Verificación final
+
+El revisor independiente aprobó `041fc96`: `./init.sh` con código 0, 616 pruebas de Rust y 739 de la web, y Playwright completo con 280. [Revisión](review_migracion-notificaciones.md).
+
+Quedan tres puntos de gravedad baja (N16 a N18). Sin comprobar: el aviso de escritorio en un navegador real y la web con una sesión real de Clerk.
