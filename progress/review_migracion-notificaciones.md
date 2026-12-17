@@ -1,17 +1,144 @@
 # review: migracion-notificaciones
 
 Fecha: 2026-12-16 (America/Mexico_City)
-Versión revisada: `b11827de663aff6426f6fd8732d2b99a720c5c73`, `git diff main...HEAD`
+Versión revisada: `e01d147de1c54da9626abbf1e61c9c9ac052324a` (segunda revisión)
 Veredicto: **CAMBIOS** (rechazado)
+
+## Segunda revisión
+
+B1 a B5, N1 y N3 a N8 quedaron corregidos: repetí cada reproducción y ya no falla ninguna. La API y la
+base no tienen nada pendiente. Quedan tres puntos nuevos, los tres de cambio corto. `./init.sh` pasa,
+pero **Playwright completo termina con código 1**: 4 fallan y 272 pasan.
+
+### Hallazgos que bloquean
+
+#### B6. La unión con la 24 deja Playwright en rojo · gravedad alta, arreglo de una línea
+
+- **Dónde:** `web/e2e/bitacora.spec.ts:93`.
+- **Qué pasa:** `getByLabel("Cliente")` busca por fragmento. Con la campana en la pantalla también
+  encuentra «Planificaciones registradas por **cliente**s: 1 sin leer» y Playwright se detiene por
+  encontrar dos elementos. Falla en 1440, 1024, 768 y 390.
+- **Es la prueba, no la pantalla.** Con `getByLabel("Cliente", { exact: true })` en mi copia pasan las
+  20 pruebas de Bitácora en los cuatro anchos, incluido el resto de esa prueba, que hoy no llega a
+  ejecutarse.
+
+#### B7. «Reintentar» puede marcar todo como leído sin que nadie lo pida (R14) · gravedad media, regresión de N3
+
+- **Dónde:** `web/src/lib/api/notificaciones.ts:295-305` y `:325-326`. El arreglo de N3 oculta el error
+  de una marca cuando un sondeo posterior sale bien, pero `ultimaAccionFallidaRef` sigue guardando esa
+  marca.
+- **Cómo se reproduce**, con la aplicación completa:
+  1. «Marcar todas» falla con 500.
+  2. Un sondeo sale bien, el error desaparece y llega el lote «Recién llegado».
+  3. Más tarde falla una consulta y aparece «No se pudieron cargar las planificaciones».
+  4. La persona pulsa «Reintentar». Sale un segundo `POST /marcar-todas`, la campana queda en cero y se
+     anuncia «Planificaciones marcadas como leídas.».
+- **Consecuencia:** el lote nuevo queda leído sin que nadie lo abriera y la interfaz no permite
+  deshacerlo. Con un solo lote pasa lo mismo: se repite la marca vieja en lugar de la consulta.
+- **Cómo arreglarlo:** olvidar la acción fallida en el momento en que su error deja de mostrarse. Lo
+  ensayé en mi copia: la reproducción pasa y las pruebas de la campana siguen en verde.
+
+#### B8. Las pruebas de B5 no comprueban la parte de la caché (R15, C4) · gravedad media
+
+El código se comporta bien en la aplicación. Lo que falta es una prueba que lo proteja.
+
+- **`web/src/lib/ui/CampanaNotificaciones.test.tsx`, los dos casos «ni repinta la sesión anterior».**
+  Después de `responderMarca()` usan `waitFor` para exigir cero claves, y eso ya se cumple antes de que
+  la respuesta se procese. Al quitar `if (!activoRef.current) return;` de los dos `onSuccess`, siguen en
+  verde. Mi prueba espera 200 ms y sí falla: al cerrar sesión reaparece la lista en la caché.
+- **`web/src/lib/api/notificaciones.test.tsx`, `R15/B5 (hook)`.** Revisa la caché de la sesión 1, pero
+  la respuesta tardía cae en la de la **sesión 2**: en ese mismo escenario la lista pasa de «Cuenta Dos»
+  a «Norte». La guarda por sesión de `notificaciones.ts:187-191` no lo evita, porque al redibujar el
+  hook TanStack Query cambia el `onSuccess` pendiente por el de la sesión nueva. En la aplicación no
+  ocurre, porque el marco desmonta la campana al cambiar de cuenta (comprobado).
+- **Cómo arreglarlo:** esperar a que la respuesta se procese antes de afirmar, revisar también la lista
+  de la sesión activa y fijar la sesión al pulsar (por ejemplo, en el contexto de `onMutate`) o quitar
+  esa guarda.
+
+### Hallazgos que no bloquean
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| N10 | `notificaciones.ts:149` | El `tag` es fijo. Según el estándar, un aviso con el mismo `tag` reemplaza al anterior sin volver a sonar, así que con la pestaña oculta un segundo lote puede pasar inadvertido. Un `tag` que incluya los ids de los lotes evita el duplicado entre pestañas y conserva cada aviso. Leído, no comprobado en un navegador real. | baja |
+| N11 | pruebas | Sin prueba: `cancelQueries` al terminar «Marcar todas» y el ícono de éxito en las confirmaciones de las otras pantallas (poner la campana en todas no hace fallar las pruebas de la campana). | baja |
+| N12 | `notificaciones.ts:88-93` | El comentario dice que hay un `QueryClient` por sesión. Hay uno para toda la aplicación, y por eso la entrada guarda `idSesion`. | baja |
+
+N2 y N9 siguen como estaban. N2 lo resolvió el coordinador: R11 pide conservar esa lectura.
+
+### Hallazgos anteriores, vueltos a probar
+
+| Hallazgo | Resultado | Cómo lo comprobé |
+|---|---|---|
+| B1 | Corregido | 24 momentos de llegada con sondeos reales, en las mismas cuatro combinaciones de latencia: **96 de 96** con aviso (antes 61). Sale una sola vez y dura 6 s |
+| B2 | Corregido | El lote 2 que llega en la respuesta avisa |
+| B3 | Corregido para un lote | Su prueba ya exige el segundo `GET` y falla al quitar `cancelQueries` |
+| B4 | Corregido | `focus` solo produce un `GET`; `focus` y `visibilitychange` juntos, también uno. No pisa una marca pendiente |
+| B5 | Corregido en la aplicación | Cerrar con Escape e ir a otra pantalla, pasar a `cliente_editor`, cerrar sesión, y pasar a otra cuenta de monitoreo y volver. Pruebas incompletas: B8 |
+| N1 | Corregido | 901 de 901 notificados (antes 500). Margen 500 y 9 999 hacen fallar sus pruebas |
+| N3 | Corregido, con la regresión B7 | El error se retira con el siguiente sondeo bueno |
+| N4 a N7 | Corregidos | Lectura y capturas. N5, N6 y N7, también con mutaciones |
+| N8 | Corregido | Las seis mutaciones que antes sobrevivían ahora se detectan |
+
+**Mutaciones sobre los arreglos**, en una copia:
+
+- API: 5 de 5 detectadas. Son el margen 500, el margen 9 999, el rol en los dos casos de uso y la fase en
+  la política `INSERT`.
+- Web: 25 intentadas, 18 detectadas y 7 sobreviven. `activoRef` y la guarda de sesión del hook son B8;
+  `cancelQueries` de «Marcar todas» y el ícono de éxito son N11. Las otras tres son barreras repetidas:
+  `cancelQueries` en `onMutate`, la sesión en el componente y `cancelRefetch`.
+
+### Regresiones y unión
+
+| Punto | Resultado |
+|---|---|
+| `Toast.tsx` con segundo argumento | Los otros tres usos (`operacion.tsx:49`, `administracion.tsx:88`, `guardarMonitoreo.ts:236`) pasan solo el texto y conservan el ícono de éxito |
+| `WeakMap` con un solo `QueryClient` | Pasar a otra cuenta de monitoreo y volver no mezcla listas ni repite avisos. 20 redibujos con los mismos datos dan un solo aviso |
+| Campana en Bitácora, Administración (resumen, usuarios y clientes) y Viajes | Prueba propia en los cuatro anchos, 20 pasan: una sola campana, sin encimarse con otros controles, panel dentro de la pantalla y sin violaciones de axe, Escape devuelve el foco y una sola consulta |
+| Menú | Bitácora y Administración conservan su destino y su marca de página activa |
+| Migraciones | 0001 a 0014 aplicadas en orden sobre una base vacía propia. El esquema es igual al de `tracker_dev_12`, salvo las tablas internas de las pruebas |
+| Contrato | `openapi.json` y `tipos.ts` iguales a lo que genera la API (42 rutas) |
+| Choques de la unión | Solo suman lo de cada rama. Los archivos propios de la 12 no cambiaron desde `0bba00d` |
+| Trazabilidad | 70 pruebas citadas, todas existen. Los 5 commits están en la rama |
+
+### Checklist: lo que cambia respecto de la primera revisión
+
+- [x] C2: una sola `in_progress` en la rama. La 24 figura como `spec_ready` a propósito
+- [ ] C4: B4 ya tiene prueba y la de B3 prueba su nombre. Falta B8
+- [x] C5: sin filas pendientes
+- [x] C8, C9 y C10: auditoría, `stack-check` y formato en verde
+- [x] C11: N4 y N5 corregidos
+- [ ] Suite de navegador en verde: B6
+
+### Resultados reales
+
+| Comando | Resultado |
+|---|---|
+| `DATABASE_URL=…/tracker_dev_12 CARGO_BUILD_JOBS=4 ./init.sh` | **código 0**, 17:48–17:57. 615 pruebas de Rust (6 ignoradas) y 720 de la web en 81 archivos |
+| `E2E_PUERTO=4175 playwright test`, en una copia | **código 1**, 18:02–18:10. 272 pasan y 4 fallan (B6) |
+| Solo `e2e/bitacora.spec.ts` con el selector exacto, en la copia | código 0, 20 pasan |
+| Mis pruebas de la API | 4 pasan |
+| Mis pruebas de la web | pasan todas menos las que reproducen B7 y B8 |
+
+En la copia arranqué Vite directamente en vez de con `pnpm vite`, para que pnpm no intentara instalar
+dependencias. El resto de la configuración es la del repositorio.
+
+Sigue sin comprobarse el aviso nativo en un navegador real y la web contra la API con una sesión de Clerk.
+
+No cambié código, specs, pruebas ni capturas, y no hice commits. Creé y borré la base `rev12_union`.
+
+## Primera revisión
+
+Versión revisada: `b11827de663aff6426f6fd8732d2b99a720c5c73`, `git diff main...HEAD`. Veredicto: CAMBIOS.
+Los números de línea de esta sección son de esa versión.
 
 La base y la API cumplen: no encontré nada que corregir ahí. Lo que falta está en la web. R16 no se
 cumple en la convivencia, una prueba citada en la trazabilidad no prueba lo que dice y una marca
 pendiente puede mover a otra pantalla a quien ya no la pidió. `./init.sh` y Playwright están en verde,
 así que ninguna prueba actual detecta estos fallos.
 
-## Hallazgos que bloquean
+### Hallazgos que bloquean
 
-### B1. Con una copia nueva, los lotes que trae pueden no avisar (R16) · gravedad alta
+#### B1. Con una copia nueva, los lotes que trae pueden no avisar (R16) · gravedad alta
 
 - **Dónde:** `web/src/lib/api/notificaciones.ts:103`, `:112-115` y `:179-182`. Lo ya visto vive en el
   componente, no en la sesión. `web/src/lib/auth/marco.tsx:51` desmonta la campana mientras se revisa
@@ -34,7 +161,7 @@ así que ninguna prueba actual detecta estos fallos.
 
 - Tras el corte no ocurre, porque `ultimo_refresco` deja de cambiar.
 
-### B2. Un lote que llega en la respuesta de una marca nunca avisa (R16) · gravedad media
+#### B2. Un lote que llega en la respuesta de una marca nunca avisa (R16) · gravedad media
 
 - **Dónde:** `web/src/lib/api/notificaciones.ts:139` y `:155`. La respuesta de la marca se guarda
   completa como «ya vista» antes de compararla.
@@ -42,7 +169,7 @@ así que ninguna prueba actual detecta estos fallos.
   traído. La persona marca el 1. La respuesta trae el 2 con 5 viajes nuevos: el contador queda en 1 y,
   120 s después, no hubo ningún aviso.
 
-### B3. La prueba del sondeo que empieza durante una marca no prueba nada (R16, C4) · gravedad media
+#### B3. La prueba del sondeo que empieza durante una marca no prueba nada (R16, C4) · gravedad media
 
 - **Dónde:** `web/src/lib/api/notificaciones.test.tsx:325-388`, citada en `traceability.md` como
   «R16 (corr 1): si un sondeo empieza mientras el marcado sigue pendiente, no lo pisa».
@@ -54,7 +181,7 @@ así que ninguna prueba actual detecta estos fallos.
 - **El código sí es correcto hoy:** con una prueba que lanza `visibilitychange` y exige el segundo
   `GET`, la marca se conserva. Con la misma mutación, esa prueba falla (`expected 1 to be 0`).
 
-### B4. El refresco «al recuperar el foco de la ventana» está incompleto y sin prueba (R16, C4) · gravedad media
+#### B4. El refresco «al recuperar el foco de la ventana» está incompleto y sin prueba (R16, C4) · gravedad media
 
 - **Dónde:** `web/src/lib/api/notificaciones.ts:172`.
 - **Qué pasa:** `refetchOnWindowFocus` solo responde a `visibilitychange`. Al volver desde otra ventana
@@ -64,7 +191,7 @@ así que ninguna prueba actual detecta estos fallos.
   `refetchOnWindowFocus: false` las pruebas siguen en verde: nada cubre esa parte de R16.
 - **Alcance:** el retraso es de 30 s como máximo, porque el sondeo sigue.
 
-### B5. Una marca pendiente navega aunque la persona ya se fue o cambió de cuenta (R15) · gravedad media
+#### B5. Una marca pendiente navega aunque la persona ya se fue o cambió de cuenta (R15) · gravedad media
 
 - **Dónde:** `web/src/lib/ui/CampanaNotificaciones.tsx:73-91`. Después de `await marcarLeida` siempre
   cierra y navega.
@@ -78,7 +205,7 @@ así que ninguna prueba actual detecta estos fallos.
 - **Alcance:** la segunda cuenta no ve esa lista (la clave lleva la sesión) y la guarda le impide ver
   Despacho.
 
-## Hallazgos que no bloquean
+### Hallazgos que no bloquean
 
 | # | Dónde | Qué pasa | Gravedad |
 |---|---|---|---|
@@ -92,7 +219,7 @@ así que ninguna prueba actual detecta estos fallos.
 | N8 | pruebas | Cambios que ninguna prueba detecta: repetir avisos de lotes ya vistos, aviso de escritorio con la pestaña visible, navegar aunque falle la marca, `99+` desde 99, la condición de fase en la política `INSERT` y la comprobación de rol dentro del caso de uso. Las dos últimas son segundas barreras. | baja |
 | N9 | commits `fdf17c5`, `05d8117` | Pruebas e implementación van en el mismo commit. El orden prueba-primero no se puede comprobar en el historial. Las demás features cerradas mezclan los dos estilos. | baja |
 
-## Lo que pedía el encargo
+### Lo que pedía el encargo
 
 | Punto | Resultado | Cómo lo comprobé |
 |---|---|---|
@@ -121,36 +248,36 @@ así que ninguna prueba actual detecta estos fallos.
 - API: 17 intentadas, 13 detectadas y 3 sobreviven. La otra no compiló.
 - Web: 19 intentadas, 11 detectadas y 8 sobreviven. Entre ellas están B3 y B4.
 
-## Checklist C2 — Estado coherente
+### Checklist C2 — Estado coherente
 
 - [x] Solo 1 feature `in_progress`
 - [x] `progress/current.md` describe la sesión activa
 
-## Checklist C3 — Arquitectura
+### Checklist C3 — Arquitectura
 
 - [x] `domain/notificaciones.rs` no importa SQLx ni Axum
 - [x] Casos de uso, consultas y rutas en sus capas, igual que los demás recursos
 - [x] La agrupación vive en SQL y no en `domain` como planeaba el design §3. Está explicada en el informe: el servicio no puede elegir viajes
 
-## Checklist C4 — TDD
+### Checklist C4 — TDD
 
 - [ ] Cada requisito tiene pruebas que lo nombran, pero el foco de R16 no tiene ninguna (B4) y una prueba no comprueba su nombre (B3)
 - [ ] Orden prueba-primero no comprobable en el historial (N9)
 
-## Checklist C5 — Trazabilidad
+### Checklist C5 — Trazabilidad
 
 - [x] Sin filas pendientes. La palabra aparece solo en nombres de prueba y en la regla
 - [x] Commits con el formato del proyecto y sus R-ids
 
-## Checklist C6 — Spec aprobada
+### Checklist C6 — Spec aprobada
 
 - [x] `status: approved`, casilla marcada y enmiendas técnicas reaprobadas por delegación
 
-## Checklist C7 — Sin código huérfano
+### Checklist C7 — Sin código huérfano
 
 - [x] N/A: no reemplaza nada de la app nueva
 
-## Checklist C8 — Seguridad
+### Checklist C8 — Seguridad
 
 - [x] `audit-deps` en 0. No auditó los `composer.lock` de `legacy/` porque falta composer
 - [x] Sin secretos en el diff (búsqueda por patrones; `gitleaks` no está instalado)
@@ -158,16 +285,16 @@ así que ninguna prueba actual detecta estos fallos.
 - [x] Autorización con pruebas de acceso denegado
 - [x] Ningún control desactivado
 
-## Checklist C9 — Stack y dependencias
+### Checklist C9 — Stack y dependencias
 
 - [x] Sin cambios en manifiestos ni lockfiles. `stack-check` sin avisos
 
-## Checklist C10 — Formato
+### Checklist C10 — Formato
 
 - [x] `scripts/format --check` sobre los archivos de la feature: OK formato al día
 - [x] El SQL, sin formateador, está ordenado y legible
 
-## Checklist C11 — Producto y diseño
+### Checklist C11 — Producto y diseño
 
 - [x] Vocabulario y reglas de `docs/product.md`
 - [ ] Solo tokens del sistema: sí. Uso del verde y del ícono de éxito fuera de su significado (N4, N5)
@@ -175,7 +302,7 @@ así que ninguna prueba actual detecta estos fallos.
 - [x] 44 × 44 px, foco de vuelta al botón, Escape y axe sin violaciones en el panel
 - [x] La campana va en una fila propia sobre el encabezado. `docs/visual-direction.md` §4 la pone entre las herramientas del título, pero la enmienda del design lo decidió así
 
-## Resultados reales
+### Resultados reales
 
 | Comando | Resultado |
 |---|---|
@@ -199,13 +326,13 @@ Final de `./init.sh`:
 CODIGO_INIT=0
 ```
 
-## Lo que no pude comprobar
+### Lo que no pude comprobar
 
 - El aviso nativo de escritorio en un navegador real: en Playwright el permiso sale bloqueado.
 - La web contra la API real con una sesión de Clerk. Las pruebas e2e usan una API sintética.
 - N6 en dos pestañas reales.
 
-## Estado en que dejo el worktree
+### Estado en que dejo el worktree
 
 No cambié código, specs ni pruebas, ni hice commits. Playwright reescribió
 `campana-1440.png` y `campana-390.png`, que quedan sin commit. Borré la base que creé para el servidor.
