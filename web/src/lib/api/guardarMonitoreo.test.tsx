@@ -341,7 +341,7 @@ it("R7 R31 R37 R38: al recuperar el 201 de una nota se cierra el diálogo y no q
     </QueryClientProvider>,
   );
   await usuario.click(screen.getByRole("button", { name: "Añadir nota" }));
-  await usuario.type(screen.getByLabelText("Nota"), "Llegó al patio");
+  await usuario.type(await screen.findByLabelText("Nota"), "Llegó al patio");
   await usuario.click(screen.getByRole("button", { name: "Guardar nota" }));
   const reintento = await screen.findByRole("button", { name: "Reintentar" });
   expect(screen.getByDisplayValue("Llegó al patio")).toBeTruthy();

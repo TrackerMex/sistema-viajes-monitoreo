@@ -168,7 +168,7 @@ describe("R32: anular con motivo y confirmación", () => {
     const contrato = await montar();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Anular" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/Se anulará la incidencia/)).toBeTruthy();
     await usuario.click(screen.getByRole("button", { name: "Confirmar anulación" }));
     expect(contrato.alAnular).not.toHaveBeenCalled();
@@ -338,7 +338,7 @@ describe("R37: el diálogo abierto revalida la fila tras actualizar", () => {
     await montarConRouter(() => <Rodeo />);
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Anular" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
 
     await act(async () => {
       cambios.current?.({ incidencias: [], total: 0, activas: 0, pagina: 1, limite: 50 });

@@ -4,9 +4,10 @@
 // Sidebar de shadcn: el riel son íconos fijos con tooltip.
 import { Link } from "@tanstack/react-router";
 import { Ellipsis, type LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 
 import { cn } from "../utils";
+import { precargarDialogo } from "./Dialogo";
 import { Logo } from "./Logo";
 import { MenuCuenta } from "./MenuCuenta";
 import { Badge } from "./shadcn/badge";
@@ -128,6 +129,23 @@ export function MarcoApp({
   const conMas = todos.length > EN_LA_BARRA;
   const ocultoEnCelular = (destino: Destino) => conMas && todos.indexOf(destino) >= EN_LA_BARRA - 1;
   const primero = todos[0];
+
+  useEffect(() => {
+    const globalConIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof globalConIdle.requestIdleCallback === "function") {
+      const id = globalConIdle.requestIdleCallback(() => {
+        void precargarDialogo();
+      });
+      return () => globalConIdle.cancelIdleCallback?.(id);
+    }
+    const temporizador = setTimeout(() => {
+      void precargarDialogo();
+    }, 150);
+    return () => clearTimeout(temporizador);
+  }, []);
   return (
     <TooltipProvider>
       <div className="min-h-dvh bg-fondo text-texto">
