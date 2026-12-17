@@ -7,6 +7,7 @@
 import { CircleAlert, CircleCheck, Hourglass, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { ETIQUETAS_ESTADO_INCIDENCIA } from "../dominio/estados";
 import { formatearFechaHora } from "../dominio/fechas";
 import type { TonoChip } from "./ChipEstado";
 import { Boton } from "./Boton";
@@ -73,9 +74,13 @@ export interface PropsDeColaIncidencias {
 }
 
 const ESTADOS: Record<EstadoIncidencia, { texto: string; tono: TonoChip; icono: LucideIcon }> = {
-  abierta: { texto: "Abierta", tono: "retraso", icono: CircleAlert },
-  en_seguimiento: { texto: "En seguimiento", tono: "neutro", icono: Hourglass },
-  resuelta: { texto: "Resuelta", tono: "ok", icono: CircleCheck },
+  abierta: { texto: ETIQUETAS_ESTADO_INCIDENCIA.abierta!, tono: "retraso", icono: CircleAlert },
+  en_seguimiento: {
+    texto: ETIQUETAS_ESTADO_INCIDENCIA.en_seguimiento!,
+    tono: "neutro",
+    icono: Hourglass,
+  },
+  resuelta: { texto: ETIQUETAS_ESTADO_INCIDENCIA.resuelta!, tono: "ok", icono: CircleCheck },
 };
 
 const FILTROS_DE_ESTADO = [
