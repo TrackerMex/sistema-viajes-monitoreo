@@ -97,7 +97,7 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   expect(document.body.textContent).toContain("MX-115");
   expect(document.body.textContent).toContain("GEO-04");
   expect(document.body.textContent).not.toMatch(
-    /812345|Registrar|Ver en mapa|Añadir nota|Avisar al cliente|Revisar propuesta|Conversación/,
+    /812345|Registrar|Ver en mapa|Añadir nota|Avisar al cliente|Revisar propuesta|Conversación|Compartir ETA/,
   );
 });
 it("R2 sin sesión solo hay ingreso", async () => {

@@ -155,11 +155,19 @@ export function useEnlaceDeViaje(
           error.estado === 0 ||
           abortador.signal.aborted ||
           (error.estado >= 500 && codigo !== "solo_lectura");
+        // Al guardar o desactivar, un 404/409 dice que el enlace ya no está
+        // activo (R16): el texto de la API habla del viaje («No encontramos
+        // ese viaje.») y no sirve aquí. Se vuelve a consultar para dejar de
+        // ofrecer la URL anterior; si el viaje ya no existe, la consulta
+        // también da 404 y el enlace deja de mostrarse igual.
+        const yaNoActivo =
+          conocido && op.metodo !== "POST" && (error.estado === 404 || error.estado === 409);
         setFallo({
           estado: conocido ? error.estado : 0,
           codigo,
-          mensaje:
-            conocido && error.message && !incierto
+          mensaje: yaNoActivo
+            ? "Ese enlace ya no está activo."
+            : conocido && error.message && !incierto
               ? error.message
               : incierto
                 ? op.mensajeRed
@@ -167,7 +175,9 @@ export function useEnlaceDeViaje(
         });
         if (!incierto || codigo === "solo_lectura") {
           cerrarPendiente(false);
-          return finalizar(false);
+          const resultado = finalizar(false);
+          if (yaNoActivo) await invalidar().catch(() => undefined);
+          return resultado;
         }
         if (op.resolver) return finalizar(false);
         return new Promise<boolean>((resolver) => {
