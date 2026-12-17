@@ -11,6 +11,8 @@ pub mod operadores;
 pub mod rutas;
 pub mod unidades;
 
+use std::sync::{Arc, OnceLock};
+
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
@@ -35,6 +37,9 @@ pub struct Envio {
     pub version: String,
     /// El cuerpo normalizado, para la huella del recibo; nulo en las bajas.
     pub cuerpo: Value,
+    /// De qué cliente es lo que se escribe. En un cambio se sabe hasta leer el
+    /// recurso: lo anota [`reservar`] y lo consulta [`del_editor`].
+    pub cliente: Arc<OnceLock<i64>>,
 }
 
 /// Espera una escritura del editor. Si falló porque a media petición perdió el
@@ -46,9 +51,13 @@ pub struct Envio {
 /// que si a una migración le faltó un permiso. Por eso no se mira el código,
 /// sino el acceso vigente: si sigue siendo el de la petición, el error es
 /// nuestro y se queda como estaba (R6).
+///
+/// Solo cuenta el cliente de la petición: perder otro a la vez no vuelve un 404
+/// el 409 de este (R9).
 pub async fn del_editor<T>(
     pool: &PgPool,
     usuario: &Usuario,
+    envio: &Envio,
     escritura: impl Future<Output = Result<T, AppError>>,
 ) -> Result<T, AppError> {
     let error = match escritura.await {
@@ -62,7 +71,7 @@ pub async fn del_editor<T>(
     Err(match rol {
         None => AppError::SinAcceso,
         Some(rol) if rol != Rol::ClienteEditor => AppError::SinPermiso,
-        Some(_) if !usuario.clientes.iter().all(|c| clientes.contains(c)) => {
+        Some(_) if envio.cliente.get().is_some_and(|c| !clientes.contains(c)) => {
             AppError::NoEncontradoDe(Recurso::Cliente)
         }
         Some(_) => error,
@@ -100,6 +109,8 @@ pub(in crate::casos) async fn reservar(
     operacion: &str,
     cliente: i64,
 ) -> Result<(Recibo, Option<i64>), AppError> {
+    // Al reintentar por un cambio simultáneo ya está anotado, y es el mismo.
+    envio.cliente.get_or_init(|| cliente);
     let recibo = Recibo::nuevo(
         usuario.id,
         envio.clave,

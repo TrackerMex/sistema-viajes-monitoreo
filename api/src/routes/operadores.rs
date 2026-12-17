@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::casos::catalogos::{del_editor, operadores};
+use crate::casos::catalogos::{self, del_editor, operadores};
 use crate::clerk::verificador::SesionClerk;
 use crate::db::operadores::FilaOperador;
 use crate::error::AppError;
@@ -153,10 +153,12 @@ pub async fn crear(
         nombre: cuerpo.requerido("nombre", cuerpo.texto("nombre", HASTA_150)?)?,
         telefonos: cuerpo.texto("telefonos", HASTA_255)?.flatten(),
     };
+    let envio = catalogos::Envio::from(envio);
     let operador = del_editor(
         &estado.pool,
         &usuario,
-        operadores::crear(&estado.pool, &usuario, envio.into(), datos),
+        &envio,
+        operadores::crear(&estado.pool, &usuario, envio.clone(), datos),
     )
     .await?;
     Ok((
@@ -201,10 +203,12 @@ pub async fn cambiar(
         telefonos: cuerpo.texto("telefonos", HASTA_255)?,
     };
     let id = parametros::id_de_la_ruta(ruta).ok_or(operadores::NO_ENCONTRADO)?;
+    let envio = catalogos::Envio::from(envio);
     let operador = del_editor(
         &estado.pool,
         &usuario,
-        operadores::cambiar(&estado.pool, &usuario, id, envio.into(), cambio),
+        &envio,
+        operadores::cambiar(&estado.pool, &usuario, id, envio.clone(), cambio),
     )
     .await?;
     Ok(Json(OperadorGuardado {
@@ -238,10 +242,12 @@ pub async fn dar_de_baja(
     envio: EnvioDeBaja,
 ) -> Result<StatusCode, AppError> {
     let id = parametros::id_de_la_ruta(ruta).ok_or(operadores::NO_ENCONTRADO)?;
+    let envio = catalogos::Envio::from(envio);
     del_editor(
         &estado.pool,
         &usuario,
-        operadores::dar_de_baja(&estado.pool, &usuario, id, envio.into()),
+        &envio,
+        operadores::dar_de_baja(&estado.pool, &usuario, id, envio.clone()),
     )
     .await?;
     Ok(StatusCode::NO_CONTENT)

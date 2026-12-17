@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::casos::catalogos::{del_editor, unidades};
+use crate::casos::catalogos::{self, del_editor, unidades};
 use crate::casos::unidades::listar_unidades::listar_unidades;
 use crate::clerk::verificador::SesionClerk;
 use crate::db::unidades::FilaUnidad;
@@ -184,10 +184,12 @@ pub async fn crear(
         telefonos: cuerpo.texto("telefonos", HASTA_255)?.flatten(),
         equipos: cuerpo.texto("equipos", HASTA_255)?.flatten(),
     };
+    let envio = catalogos::Envio::from(envio);
     let unidad = del_editor(
         &estado.pool,
         &usuario,
-        unidades::crear(&estado.pool, &usuario, envio.into(), datos),
+        &envio,
+        unidades::crear(&estado.pool, &usuario, envio.clone(), datos),
     )
     .await?;
     Ok((
@@ -239,10 +241,12 @@ pub async fn cambiar(
         equipos: cuerpo.texto("equipos", HASTA_255)?,
     };
     let id = parametros::id_de_la_ruta(ruta).ok_or(unidades::NO_ENCONTRADA)?;
+    let envio = catalogos::Envio::from(envio);
     let unidad = del_editor(
         &estado.pool,
         &usuario,
-        unidades::cambiar(&estado.pool, &usuario, id, envio.into(), cambio),
+        &envio,
+        unidades::cambiar(&estado.pool, &usuario, id, envio.clone(), cambio),
     )
     .await?;
     Ok(Json(UnidadGuardada {
