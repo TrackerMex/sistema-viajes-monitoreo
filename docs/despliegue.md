@@ -128,7 +128,9 @@ marcadas **secreta** no se pegan en chats, issues ni capturas.
 | `CLERK_ISSUER` | `servidor` | no | URL de la Frontend API de Clerk (`iss` y JWKS) |
 | `CLERK_SECRET_KEY` | `refresco` | **sí** | Backend API de Clerk, solo para sincronizar usuarios y para los trámites del operador; el servidor no la tiene |
 | `LEGACY_DATABASE_URL` | `refresco` | **sí** | MariaDB de Hostinger, cuenta de solo `SELECT` con `ssl-mode` (ver «Preparar») |
-| `API_PROXIES_DE_CONFIANZA` | `servidor` | no | Red de la que llega Traefik (CIDR de `dokploy-network`), para que el límite de los enlaces públicos cuente la IP de cada visitante (ver «El enlace público detrás de Traefik»). Opcional, pero sin ella todos comparten 120 peticiones por minuto |
+| `API_PROXIES_DE_CONFIANZA` | `servidor` | no | Red de la que llega Traefik (CIDR de `dokploy-network`), para que el límite de los enlaces públicos cuente la IP de cada visitante (ver «El enlace público detrás de Traefik»). También la usa el límite del receptor de GPS. Opcional, pero sin ella todos comparten 120 peticiones por minuto |
+| `GPS_PROVEEDOR` | `servidor` | no | `http` enciende el receptor de posiciones (`POST /api/v2/gps/ingesta`); por omisión `apagado` y responde 401 |
+| `GPS_INGESTA_SECRETO` | `servidor` | **sí** | Lo manda el proveedor de GPS en la cabecera `X-Tracker-Gps-Token`. Con `GPS_PROVEEDOR=http`, 32 caracteres o más (p. ej. `openssl rand -hex 32`) o el servidor no arranca; si falta, el receptor responde 401 |
 | `SENTRY_DSN` | los dos | **sí** | Alertas a Sentry; opcional: sin ella, las alertas van a la traza |
 | `RUST_LOG` | los dos | no | Nivel de trazas; por omisión `info` |
 

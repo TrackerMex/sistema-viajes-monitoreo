@@ -202,8 +202,8 @@ mod pruebas {
     #[test]
     fn r2_el_limite_cuenta_por_origen_y_por_clase() {
         let runtime = ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some("s"), 2);
-        let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        let otra: IpAddr = "10.0.0.9".parse().unwrap();
+        let ip = IpAddr::from([127, 0, 0, 1]);
+        let otra = IpAddr::from([10, 0, 0, 9]);
         assert_eq!(runtime.registrar_autenticado(ip), Decision::Permitido);
         assert_eq!(runtime.registrar_autenticado(ip), Decision::Permitido);
         assert!(matches!(
