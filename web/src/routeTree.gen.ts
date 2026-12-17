@@ -24,6 +24,7 @@ import { Route as MonitoreoIncidenciasRouteImport } from './routes/_monitoreo/in
 import { Route as MonitoreoInicioRouteImport } from './routes/_monitoreo/inicio'
 import { Route as MonitoreoPapeleraRouteImport } from './routes/_monitoreo/papelera'
 import { Route as MonitoreoSolicitudesEdicionRouteImport } from './routes/_monitoreo/solicitudes-edicion'
+import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as MonitoreoAdminIndexRouteImport } from './routes/_monitoreo/admin/index'
 import { Route as MonitoreoAdminClientesRouteImport } from './routes/_monitoreo/admin/clientes'
 import { Route as MonitoreoAdminUsuariosRouteImport } from './routes/_monitoreo/admin/usuarios'
@@ -104,6 +105,11 @@ const MonitoreoSolicitudesEdicionRoute =
     path: '/solicitudes-edicion',
     getParentRoute: () => MonitoreoRoute,
   } as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MonitoreoAdminIndexRoute = MonitoreoAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/inicio': typeof MonitoreoInicioRoute
   '/papelera': typeof MonitoreoPapeleraRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
+  '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
   '/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/inicio': typeof MonitoreoInicioRoute
   '/papelera': typeof MonitoreoPapeleraRoute
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
+  '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
   '/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_monitoreo/inicio': typeof MonitoreoInicioRoute
   '/_monitoreo/papelera': typeof MonitoreoPapeleraRoute
   '/_monitoreo/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
+  '/s/$token': typeof STokenRoute
   '/_monitoreo/admin/clientes': typeof MonitoreoAdminClientesRoute
   '/_monitoreo/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/_monitoreo/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/papelera'
     | '/solicitudes-edicion'
+    | '/s/$token'
     | '/admin/clientes'
     | '/admin/usuarios'
     | '/viajes/$viajeId'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/papelera'
     | '/solicitudes-edicion'
+    | '/s/$token'
     | '/admin/clientes'
     | '/admin/usuarios'
     | '/viajes/$viajeId'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_monitoreo/inicio'
     | '/_monitoreo/papelera'
     | '/_monitoreo/solicitudes-edicion'
+    | '/s/$token'
     | '/_monitoreo/admin/clientes'
     | '/_monitoreo/admin/usuarios'
     | '/_monitoreo/viajes/$viajeId'
@@ -263,6 +275,7 @@ export interface RootRouteChildren {
   DobleFactorRoute: typeof DobleFactorRoute
   EntrarRoute: typeof EntrarRoute
   SinAccesoRoute: typeof SinAccesoRoute
+  STokenRoute: typeof STokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -372,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoSolicitudesEdicionRouteImport
       parentRoute: typeof MonitoreoRoute
     }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_monitoreo/admin/': {
       id: '/_monitoreo/admin/'
       path: '/'
@@ -474,6 +494,7 @@ const rootRouteChildren: RootRouteChildren = {
   DobleFactorRoute: DobleFactorRoute,
   EntrarRoute: EntrarRoute,
   SinAccesoRoute: SinAccesoRoute,
+  STokenRoute: STokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

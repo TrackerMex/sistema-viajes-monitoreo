@@ -3,6 +3,7 @@
 
 pub mod administracion;
 pub mod ciclo;
+pub mod enlaces;
 pub mod estados;
 pub mod fechas;
 pub mod horarios;

@@ -44,7 +44,6 @@ pub fn aplicar(app: Router) -> Router {
     for (nombre, valor) in [
         (header::STRICT_TRANSPORT_SECURITY, "max-age=31536000"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        (header::REFERRER_POLICY, "strict-origin-when-cross-origin"),
         (header::X_FRAME_OPTIONS, "DENY"),
         (
             HeaderName::from_static("permissions-policy"),
@@ -60,6 +59,14 @@ pub fn aplicar(app: Router) -> Router {
             HeaderValue::from_static(valor),
         ));
     }
+    // H2/R9: el referente por defecto no pisa el de una ruta. La pública
+    // (`/api/v2/s/*` y el HTML de `/s/*`) fija `no-referrer` adentro para
+    // que el token no viaje en el `Referer` de los recursos ni quede en
+    // registros del proxy; el resto conserva `strict-origin-when-cross-origin`.
+    let app = app.layer(SetResponseHeaderLayer::if_not_present(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    ));
     app.layer(SetResponseHeaderLayer::if_not_present(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'; base-uri 'none'"),

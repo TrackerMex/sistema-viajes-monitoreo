@@ -290,10 +290,14 @@ async fn servidor() -> ExitCode {
     let app = tracker_api::routes::web::montar(app, web);
     let app = alertas::proteger(app, guardia.emisor.clone());
     let app = tracker_api::routes::cabeceras::aplicar(app);
-    let resultado = axum::serve(listener, app)
-        .with_graceful_shutdown(senal_de_apagado())
-        .await;
+    let resultado = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(senal_de_apagado())
+    .await;
     detector.abort();
+
     vigia.abort();
     guardia.cerrar().await;
     if let Err(error) = resultado {

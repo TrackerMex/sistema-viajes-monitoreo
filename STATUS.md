@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-16
-**Features completadas**: 16/24 (`feature_list.json`)
-**Siguiente entrega local** — enlace público (19), portal del cliente (15), mensajes (23) e importación e informes (16), en curso. [Continuar con Claude Code](#continuar-con-claude-code)
+**Features completadas**: 17/24 (`feature_list.json`)
+**Siguiente entrega local** — portal del cliente (15), mensajes (23), importación e informes (16) y mapa en vivo (20), en curso. [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -62,7 +62,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Administración (14) aprobada para uso local: usuarios, clientes, asignaciones, bajas y trámites del operador. [Entrega](progress/impl_migracion-administracion.md) y [revisión](progress/review_migracion-administracion.md).
 - Bitácora (24) aprobada para uso local: todos los eventos en una tabla con filtros en la URL. [Entrega](progress/impl_pantalla-bitacora.md) y [revisión](progress/review_pantalla-bitacora.md).
 - Notificaciones (12) aprobada para uso local: la campana avisa a monitoreo de los viajes que capturan los clientes. [Entrega](progress/impl_migracion-notificaciones.md) y [revisión](progress/review_migracion-notificaciones.md).
-- Las 8 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Enlace público de seguimiento (19) aprobado para uso local: una persona con permiso comparte un viaje sin pedir cuenta, elige qué se ve y lo puede apagar. [Entrega](progress/impl_enlace-publico-seguimiento.md) y [revisión](progress/review_enlace-publico-seguimiento.md).
+- Las 7 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -121,24 +122,22 @@ Pendientes fuera de este repo:
 
 ## Última sesión
 
-**2026-12-16** — Se cerraron la Bitácora (24) y Notificaciones (12). La versión unida pasó 616 pruebas de Rust, 749 de la web y 280 de navegador. El enlace público (19) y el portal del cliente (15) corrigen lo que pidió su revisión. La 23 y la 16 arrancaron sobre la unión de todas, que antes de esas correcciones pasó 824 pruebas de Rust, 971 de la web y 411 de navegador.
+**2026-12-16** — Se cerraron la Bitácora (24), Notificaciones (12) y el enlace público (19). La versión unida pasó 684 pruebas de Rust, 800 de la web y 375 de navegador. El portal del cliente (15) espera su segunda revisión. La 23 y la 16 terminan su API, y arranca la 20.
 
 ### Continuar con Claude Code
 
-**Punto de reanudación, 2026-12-16 22:45 (se alcanzó el límite de uso).** Ramas en `.claude/worktrees/`; nada se ha subido a GitHub.
+**Punto de reanudación, 2026-12-16 23:20.** Ramas en `.claude/worktrees/`; nada se ha subido a GitHub.
 
-- **15** (`portal-15`): correcciones de la revisión guardadas (API 768 pruebas, web 976). Falta: horas alineadas, H1–H3 y pruebas P3, P5 y P10 de `cruce-planificar.md` (en curso, sin commit), trazabilidad, traer `main`, y el paso 2 del revisor. La 0015 cambió: recrear las bases que ya la tenían (`tracker_rev15` en 5435 trae la nueva).
-- **19** (`enlace-19`): en el paso 2 del revisor; el veredicto irá en `progress/review_enlace-publico-seguimiento.md`. Si aprueba, cerrar y unir.
-- **23** (`mensajes-23`): web completa; API repartida en `progress/mensajes-viaje/encargo-1-reparto.md` (B tracker-oc2, C tracker-agy y A, que quedó a medias en R2–R4 y R9).
-- **16** (`importar-16`): migración 0017 escrita sin commit; falta su contrato y la API de importación. Correcciones en `encargo-3c.md` (tracker-oc) y `encargo-2b.md` (tracker-oc3).
-- **20 y 18**: encargos listos en `todo-union`, `progress/mapa-en-vivo/` y `progress/motor-reglas/`.
+- **15** (`portal-15`): correcciones de la revisión guardadas (API 768 pruebas, web 989). Falta la trazabilidad de lo nuevo, traer `main` y la segunda revisión. La 0015 cambió: hay que recrear las bases que tenían la anterior.
+- **23** (`mensajes-23`): web completa; la API se integra según `progress/mensajes-viaje/encargo-1-reparto.md`.
+- **16** (`importar-16`): migración 0017 y contrato publicados. La importación sigue `contrato-listo.md`, los informes `encargo-2c.md` y la web `encargo-3c.md`, en `progress/migracion-importar-informes/`.
+- **20 y 18**: encargos listos en `todo-union`, `progress/mapa-en-vivo/` y `progress/motor-reglas/`. La 20 resuelve además los seis detalles menores de la revisión de la 19.
 - Pendiente aparte: `POST /despachos/{id}/solicitudes-edicion` (13) responde mal ante un decimal reservado, como el hallazgo 9 de la 15; visto en el código, sin probar.
-
 
 Abre la raíz de Tracker en `main`. Los commits siguen en este equipo, sin publicar. La prioridad del usuario es que todo funcione **en local con datos sintéticos**. El dominio, Dokploy, Clerk real, el proveedor GPS, los datos reales y el corte quedan para el final.
 
 1. Sigue el arranque de [AGENTS.md](AGENTS.md) y ejecuta `./init.sh --harness-only`.
-2. Mira los worktrees con `git worktree list`. Cada feature en curso tiene el suyo, su rama y su `progress/current.md`: 15 en `feat/migracion-portal-cliente`, 16 en `feat/migracion-importar-informes`, 19 en `feat/enlace-publico-seguimiento` y 23 en `feat/mensajes-viaje`. Las ramas `integracion/*` prueban la unión antes de entrar a `main`.
+2. Mira los worktrees con `git worktree list`. Cada feature en curso tiene el suyo, su rama y su `progress/current.md`: 15 en `feat/migracion-portal-cliente`, 16 en `feat/migracion-importar-informes`, 20 en `feat/mapa-en-vivo` y 23 en `feat/mensajes-viaje`. Las ramas `integracion/*` prueban la unión antes de entrar a `main`.
 3. Después van la 20, la 18 y la 17, y al final la 21. Cada carpeta `progress/<feature>/` trae `reparto.md`, los encargos y las decisiones ya tomadas.
 4. Los agentes de herdr se ven con `herdr agent list`, en el espacio `w5`.
 

@@ -78,6 +78,7 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "cierres_de_tramo",
     "estados_incidencia",
     "papelera_operaciones",
+    "enlaces",
 ];
 
 /// Tablas con `INSERT` a nivel de tabla para `tracker_app` (sin restricciones por columna).
@@ -122,6 +123,19 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
     (
         "estados_incidencia",
         &["origen", "incidencia_id", "importada"],
+    ),
+    (
+        "enlaces",
+        &[
+            "viaje_id",
+            "token_hash",
+            "token",
+            "mostrar_mapa",
+            "mostrar_horarios",
+            "mostrar_operador",
+            "vence_el",
+            "creado_por",
+        ],
     ),
     (
         "viaje_incidencias",
@@ -175,6 +189,17 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
     ("papelera_operaciones", &["restaurada_at"]),
     ("estados_incidencia", &["estado", "version", "anulada"]),
     (
+        "enlaces",
+        &[
+            "token",
+            "mostrar_mapa",
+            "mostrar_horarios",
+            "mostrar_operador",
+            "vence_el",
+            "revocado_en",
+        ],
+    ),
+    (
         "viaje_tramos",
         &[
             "salida_patio_real",
@@ -198,6 +223,21 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
         "notificacion_lecturas",
         &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
     ),
+];
+
+/// Lo único que `tracker_app` lee de `enlaces`: todo menos `token_hash`
+/// (enlace-publico-seguimiento).
+const COLUMNAS_LEGIBLES_DE_ENLACES: &[&str] = &[
+    "id",
+    "viaje_id",
+    "token",
+    "mostrar_mapa",
+    "mostrar_horarios",
+    "mostrar_operador",
+    "vence_el",
+    "creado_por",
+    "creado_en",
+    "revocado_en",
 ];
 
 /// Las 26 tablas de R16 más las tablas nativas de escritura de monitoreo.
@@ -354,6 +394,14 @@ async fn r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias(poo
             ])
         } else if TABLAS_CON_INSERT_COMPLETO.contains(&tabla.as_str()) {
             BTreeSet::from(["SELECT".to_owned(), "INSERT".to_owned()])
+        } else if tabla == "enlaces" {
+            // Por columnas: todas menos token_hash.
+            let legibles: BTreeSet<String> = COLUMNAS_LEGIBLES_DE_ENLACES
+                .iter()
+                .map(|c| (*c).to_owned())
+                .collect();
+            assert_eq!(columnas_con(&pool, &tabla, "SELECT").await, legibles);
+            BTreeSet::new()
         } else if legibles.contains(tabla.as_str()) {
             BTreeSet::from(["SELECT".to_owned()])
         } else {
@@ -652,13 +700,19 @@ async fn assert_cobertura(pool: &PgPool) {
 /// Lo que ve `usuario` en `tabla` con una consulta sin filtro, dentro de su
 /// transacción de usuario: (filas de `SELECT *`, `count(*)`, identificadores).
 /// En `usuarios`, `SELECT *` pediría `password_hash`, que `tracker_app` no
-/// puede leer (R14): se piden las demás columnas.
+/// puede leer (R14): se piden las demás columnas. Igual con `enlaces` y su
+/// `token_hash`.
 async fn lo_que_ve(pool: &PgPool, usuario: &Usuario, tabla: &str) -> (usize, i64, Vec<String>) {
     let mut tx = transaccion_de_usuario(pool, usuario).await.unwrap();
     let (todo, ident) = if tabla == "usuarios" {
         (
             "SELECT id, email, nombre, role, activo, created_at, updated_at FROM usuarios",
             "SELECT id::text FROM usuarios t",
+        )
+    } else if tabla == "enlaces" {
+        (
+            "SELECT id, viaje_id, vence_el FROM enlaces",
+            "SELECT id::text FROM enlaces t",
         )
     } else {
         ("", "")
@@ -810,7 +864,8 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     pool: PgPool,
 ) {
     let politicas_insert: &[(&str, i64)] = &[
-        ("bitacora_eventos", 4),
+        ("bitacora_eventos", 5),
+        ("enlaces", 1),
         ("viaje_incidencias", 1),
         ("estados_incidencia", 1),
         ("papelera_operaciones", 1),
@@ -841,6 +896,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "despachos",
         "estados_incidencia",
         "papelera_operaciones",
+        "enlaces",
         "notificacion_lecturas",
     ] {
         let conteo: i64 = sqlx::query_scalar(

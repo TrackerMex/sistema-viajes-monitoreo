@@ -197,7 +197,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q1 fecha
 
 ```
-                                                                              QUERY PLAN                                                                              
+                                                                              QUERY PLAN
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.29..82.22 rows=50 width=16) (actual time=0.014..0.023 rows=50.00 loops=1)
    Buffers: shared hit=5
@@ -214,7 +214,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q2 cliente
 
 ```
-                                                                             QUERY PLAN                                                                             
+                                                                             QUERY PLAN
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.42..197.26 rows=50 width=16) (actual time=0.005..0.023 rows=50.00 loops=1)
    Buffers: shared hit=54
@@ -231,7 +231,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q3 actor
 
 ```
-                                                                            QUERY PLAN                                                                             
+                                                                            QUERY PLAN
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.42..187.21 rows=50 width=16) (actual time=0.004..0.022 rows=50.00 loops=1)
    Buffers: shared hit=54
@@ -248,7 +248,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q4 accion
 
 ```
-                                                                             QUERY PLAN                                                                              
+                                                                             QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.42..148.16 rows=50 width=16) (actual time=0.008..0.023 rows=50.00 loops=1)
    Buffers: shared hit=53
@@ -265,7 +265,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q5 folio
 
 ```
-                                                                            QUERY PLAN                                                                             
+                                                                            QUERY PLAN
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.42..1407.98 rows=50 width=16) (actual time=0.165..1.552 rows=50.00 loops=1)
    Buffers: shared hit=82
@@ -285,7 +285,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q1 fecha
 
 ```
-                                                                        QUERY PLAN                                                                         
+                                                                        QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=6291.74..6291.87 rows=50 width=16) (actual time=0.298..0.302 rows=50.00 loops=1)
    Buffers: shared hit=98
@@ -309,7 +309,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q2 cliente
 
 ```
-                                                            QUERY PLAN                                                            
+                                                            QUERY PLAN
 ----------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=7146.19..7146.31 rows=50 width=16) (actual time=12.818..12.823 rows=50.00 loops=1)
    Buffers: shared hit=5883
@@ -329,7 +329,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q3 actor
 
 ```
-                                                            QUERY PLAN                                                             
+                                                            QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=7166.98..7167.11 rows=50 width=16) (actual time=9.700..9.704 rows=50.00 loops=1)
    Buffers: shared hit=5883
@@ -349,7 +349,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q4 accion
 
 ```
-                                                             QUERY PLAN                                                             
+                                                             QUERY PLAN
 ------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=7281.82..7281.95 rows=50 width=16) (actual time=11.788..11.792 rows=50.00 loops=1)
    Buffers: shared hit=5883
@@ -369,7 +369,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### Q5 folio
 
 ```
-                                                            QUERY PLAN                                                             
+                                                            QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=7151.77..7151.89 rows=50 width=16) (actual time=122.835..122.841 rows=50.00 loops=1)
    Buffers: shared hit=5883
@@ -391,7 +391,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global pagina 1 sin filtros
 
 ```
-                                                                                           QUERY PLAN                                                                                           
+                                                                                           QUERY PLAN
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=7431.42..7431.43 rows=1 width=40) (actual time=19.408..19.413 rows=1.00 loops=1)
    Buffers: shared hit=6162
@@ -458,7 +458,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global pagina 1000 sin filtros
 
 ```
-                                                                            QUERY PLAN                                                                            
+                                                                            QUERY PLAN
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=18324.88..18324.90 rows=1 width=40) (actual time=58.709..58.718 rows=1.00 loops=1)
    Buffers: shared hit=12040, temp read=319 written=320
@@ -527,7 +527,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global folio sin coincidencias pagina 1
 
 ```
-                                                                        QUERY PLAN                                                                         
+                                                                        QUERY PLAN
 -----------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=14293.20..14293.22 rows=1 width=40) (actual time=245.891..245.897 rows=1.00 loops=1)
    Buffers: shared hit=11782
@@ -594,7 +594,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas clientes
 
 ```
-                                                                                   QUERY PLAN                                                                                    
+                                                                                   QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=333.48..333.81 rows=130 width=19) (actual time=0.936..0.958 rows=251.00 loops=1)
    Buffers: shared hit=1018
@@ -631,7 +631,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas usuarios
 
 ```
-                                                                       QUERY PLAN                                                                        
+                                                                       QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=11039.84..11040.08 rows=97 width=50) (actual time=79.606..79.617 rows=97.00 loops=1)
    Buffers: shared hit=5887, temp read=612 written=613
@@ -661,7 +661,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas tipos
 
 ```
-                                                                QUERY PLAN                                                                 
+                                                                QUERY PLAN
 -------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=7009.01..7009.07 rows=23 width=9) (actual time=25.444..25.448 rows=23.00 loops=1)
    Buffers: shared hit=5887
@@ -689,7 +689,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global pagina 1 sin filtros
 
 ```
-                                                                                            QUERY PLAN                                                                                             
+                                                                                            QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=3139.24..3139.25 rows=1 width=40) (actual time=21.268..21.277 rows=1.00 loops=1)
    Buffers: shared hit=554
@@ -758,7 +758,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global pagina 1000 sin filtros
 
 ```
-                                                                                            QUERY PLAN                                                                                             
+                                                                                            QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=6188.18..6188.20 rows=1 width=40) (actual time=27.212..27.218 rows=1.00 loops=1)
    Buffers: shared hit=745
@@ -827,7 +827,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP pagina_global folio sin coincidencias pagina 1
 
 ```
-                                                                                            QUERY PLAN                                                                                             
+                                                                                            QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Aggregate  (cost=6318.17..6318.19 rows=1 width=40) (actual time=220.465..220.470 rows=1.00 loops=1)
    Buffers: shared hit=926
@@ -894,7 +894,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas clientes
 
 ```
-                                                                                   QUERY PLAN                                                                                   
+                                                                                   QUERY PLAN
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=91.17..91.49 rows=130 width=19) (actual time=1.066..1.087 rows=251.00 loops=1)
    Buffers: shared hit=768
@@ -931,7 +931,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas usuarios
 
 ```
-                                                                       QUERY PLAN                                                                        
+                                                                       QUERY PLAN
 ---------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=11039.84..11040.08 rows=97 width=50) (actual time=75.050..75.060 rows=97.00 loops=1)
    Buffers: shared hit=5887, temp read=612 written=613
@@ -961,7 +961,7 @@ encabezado de la transacción de sesión recortado en las de la app.
 #### APP facetas tipos
 
 ```
-                                                                                  QUERY PLAN                                                                                  
+                                                                                  QUERY PLAN
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Limit  (cost=0.68..4061.68 rows=23 width=9) (actual time=0.077..13.791 rows=23.00 loops=1)
    Buffers: shared hit=610

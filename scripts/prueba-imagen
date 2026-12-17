@@ -137,6 +137,10 @@ if existe "$compose"; then
   }
   comprueba "R4: servidor recibe solo sus variables (sin LEGACY ni CLERK_SECRET_KEY)" \
     servidor_variables
+  # enlace-publico-seguimiento R9: sin esta variable el límite por IP cuenta
+  # a todos con la dirección de Traefik. Es opcional: vacía por omisión.
+  comprueba "R9: servidor recibe API_PROXIES_DE_CONFIANZA (vacía por omisión)" \
+    contiene_texto "$servidor" 'API_PROXIES_DE_CONFIANZA: \$\{API_PROXIES_DE_CONFIANZA:-\}'
   refresco_variables() {
     contiene_texto "$refresco" 'REFRESCO_DATABASE_URL' &&
       contiene_texto "$refresco" 'LEGACY_DATABASE_URL' &&

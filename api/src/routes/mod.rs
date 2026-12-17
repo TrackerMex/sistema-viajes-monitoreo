@@ -6,6 +6,7 @@ pub mod auth;
 pub mod bitacora;
 pub mod cabeceras;
 pub mod despachos;
+pub mod enlaces;
 mod envio;
 pub mod escritura;
 pub mod fase;
@@ -20,6 +21,7 @@ pub mod parametros;
 pub mod respuestas;
 pub mod salud;
 pub mod seguimiento;
+pub mod seguimiento_publico;
 pub mod solicitudes;
 pub mod unidades;
 pub mod viajes;
@@ -73,5 +75,7 @@ pub fn router(state: AppState) -> Router {
         .merge(papelera::rutas())
         .merge(incidencias::rutas())
         .merge(administracion::rutas())
+        .merge(enlaces::rutas())
+        .merge(seguimiento_publico::rutas())
         .with_state(state)
 }
