@@ -79,6 +79,8 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "estados_incidencia",
     "papelera_operaciones",
     "enlaces",
+    "ubicaciones",
+    "posiciones_gps",
 ];
 
 /// Tablas con `INSERT` a nivel de tabla para `tracker_app` (sin restricciones por columna).
@@ -198,6 +200,11 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
             "vence_el",
             "revocado_en",
         ],
+    ),
+    // R6 de mapa-en-vivo: verificar y corregir un lugar.
+    (
+        "ubicaciones",
+        &["etiqueta", "punto", "fuente", "verificado"],
     ),
     (
         "viaje_tramos",
@@ -864,7 +871,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     pool: PgPool,
 ) {
     let politicas_insert: &[(&str, i64)] = &[
-        ("bitacora_eventos", 5),
+        ("bitacora_eventos", 6),
         ("enlaces", 1),
         ("viaje_incidencias", 1),
         ("estados_incidencia", 1),
@@ -898,6 +905,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "papelera_operaciones",
         "enlaces",
         "notificacion_lecturas",
+        "ubicaciones",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \

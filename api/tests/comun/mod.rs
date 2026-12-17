@@ -54,6 +54,14 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "enlace público de un viaje, de la app nueva (0016). No se importa del PHP",
     ),
     (
+        "ubicaciones",
+        "coordenadas de los lugares fijos, de la app nueva (0021). No se importa del PHP",
+    ),
+    (
+        "posiciones_gps",
+        "reportes GPS de las unidades, de la app nueva (0021). No se importa del PHP",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),

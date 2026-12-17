@@ -469,3 +469,28 @@ importador no la conoce y no tiene FK hacia `viajes` ni `usuarios`, como las dem
   `search_path` fijo. Solo la ejecuta `tracker_servicio`. Aplica la visibilidad y el retraso de
   `api/src/db/viajes.rs`: si cambian ahí, cambian aquí. Lo comprueba
   `r7_el_retraso_y_el_operador_son_los_del_detalle`.
+
+## 0021_mapa_en_vivo.sql
+
+Lugares fijos y posiciones GPS (`mapa-en-vivo`). `ubicaciones` y `posiciones_gps` son nativas: el
+importador no las conoce, no tienen FK y se escriben también durante la convivencia.
+
+- **`ubicaciones.texto_normalizado`** es el texto del tramo en minúsculas, sin acentos y con un solo
+  espacio. `tracker_normalizar_lugar` es la única que lo calcula y una restricción obliga a usarla.
+- **`posiciones_gps.cliente_id`** es el cliente de la unidad al recibir el reporte. Si la unidad
+  cambia de cliente, el nuevo no ve el historial anterior.
+- **Índices.** `uq_posiciones_gps_unidad_ts (unidad_id, ts DESC)` impide repetir un reporte y sirve
+  para leer del más nuevo al más viejo. `idx_posiciones_gps_ultima (unidad_id, cliente_id, ts DESC)`
+  da la última posición sin recorrer el historial, también de una unidad que cambió de cliente.
+- **Permisos.** Un cliente lee las posiciones de sus clientes y ninguna ubicación; monitoreo lee todo
+  y corrige ubicaciones por columnas. Nadie con sesión escribe posiciones.
+- **`tracker_tramo_en_curso` y `tracker_ventana_del_viaje`** son la única definición del tramo del que
+  sale la ETA y del intervalo en que una posición es del viaje. La comparten las rutas con sesión y
+  el enlace público.
+- **`tracker_lugares_de_tramos`** es `SECURITY DEFINER` para que un cliente tenga las coordenadas de
+  sus propios tramos sin leer `ubicaciones`. Comprueba ella misma de quién es cada tramo.
+- **`tracker_registrar_posicion`, `tracker_purgar_posiciones` y `tracker_enlace_mapa`** corren sin
+  sesión: son `SECURITY DEFINER` y solo las ejecuta `tracker_servicio`, que sigue sin permisos sobre
+  las tablas. Los 90 días de la purga están en la función y nunca cuentan desde una hora futura.
+- **Eventos.** `ck_bitacora_eventos_ubicacion` cierra los campos del evento de una ubicación, que no
+  tiene cliente, viaje ni folio. `evento_ubicacion` no mira la fase.
