@@ -219,3 +219,142 @@ test("detalles-4/3: con diagonal final también abre la vista pública sin sesi�
   await expect(page.getByText("Programado vs. real")).toBeVisible();
   expect(peticionesClerk).toEqual([]);
 });
+
+const VIAJE_DE_DOS_TRAMOS = {
+  ...VIAJE_PUBLICO,
+  tramos: [
+    VIAJE_PUBLICO.tramos[0],
+    {
+      ...VIAJE_PUBLICO.tramos[0],
+      tramo_numero: 2,
+      ruta: "Querétaro → Toluca",
+      origen: "Patio Querétaro",
+      lugar_carga: "Planta Celaya",
+      destino: "Bodega Toluca",
+      horarios: {
+        ...VIAJE_PUBLICO.tramos[0].horarios,
+        cita_carga: "2026-12-16T15:30:00-06:00",
+        salida_patio_real: null,
+      },
+    },
+  ],
+};
+
+test("R15/R17: los objetivos de la vista pública miden al menos 44 × 44, con pestañas de tramo", async ({
+  page,
+}) => {
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_DE_DOS_TRAMOS),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText("Programado vs. real")).toBeVisible();
+  for (const nombre of ["Tramo 1", "Tramo 2"]) {
+    const caja = await page.getByRole("button", { name: nombre }).boundingBox();
+    expect(caja, nombre).toBeTruthy();
+    expect(caja!.width, nombre).toBeGreaterThanOrEqual(44);
+    expect(caja!.height, nombre).toBeGreaterThanOrEqual(44);
+  }
+  // Al alternar de tramo, la pestaña sigue siendo el objetivo medido.
+  await page.getByRole("button", { name: "Tramo 2" }).click();
+  await expect(page.getByText("Bodega Toluca", { exact: true }).first()).toBeVisible();
+});
+
+test("R15: el foco con teclado se ve de 2 px en acento en la vista pública", async ({ page }) => {
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_DE_DOS_TRAMOS),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText("Programado vs. real")).toBeVisible();
+  await page.getByRole("button", { name: "Tramo 1" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  const obtenerEstilo = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const e = getComputedStyle(el);
+      const sonda = document.createElement("span");
+      sonda.style.color = "var(--color-acento)";
+      document.body.appendChild(sonda);
+      const acento = getComputedStyle(sonda).color;
+      sonda.remove();
+      return {
+        ancho: e.outlineWidth,
+        estilo: e.outlineStyle,
+        color: e.outlineColor,
+        acento,
+        rol: el.getAttribute("role"),
+        nombre: el.textContent?.trim(),
+      };
+    });
+  const estilo = await obtenerEstilo();
+  expect(estilo.nombre).toContain("Tramo 1");
+  expect(estilo.ancho).toBe("2px");
+  expect(estilo.estilo).toBe("solid");
+  // El color del contorno puede venir animándose al recibir el foco.
+  await expect.poll(async () => (await obtenerEstilo()).color).toBe(estilo.acento);
+});
+
+test("R15: con prefers-reduced-motion no hay transiciones en la vista pública", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_DE_DOS_TRAMOS),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText("Programado vs. real")).toBeVisible();
+  const duraciones = await page.evaluate(() => {
+    const els = [
+      ...document.querySelectorAll('[role="tablist"] button, [aria-pressed]'),
+      ...document.querySelectorAll("table *"),
+    ];
+    // Sin movimiento: la propiedad queda en `none` (motion-reduce) o la
+    // duración calculada es 0; la duración sola no basta, porque con la
+    // propiedad en `none` el navegador conserva el valor declarado.
+    return els.map((el) => {
+      const e = getComputedStyle(el);
+      const quieto =
+        (e.transitionProperty === "none" || e.transitionDuration === "0s") &&
+        (e.animationName === "none" || e.animationDuration === "0s");
+      return `${quieto ? "quieto" : "MOVIENDO"} ${el.tagName}[${el.getAttribute("role") ?? ""}] "${(el.textContent ?? "").trim().slice(0, 30)}" ${e.transitionProperty}/${e.animationName} ${e.transitionDuration}/${e.animationDuration}`;
+    });
+  });
+  expect(duraciones.length).toBeGreaterThan(0);
+  for (const duracion of duraciones) {
+    expect(duracion).toMatch(/^quieto /);
+  }
+});
+
+test("R18: la lista de peticiones a la API es exactamente la de la vista pública", async ({
+  page,
+}) => {
+  const rutas: string[] = [];
+  page.on("request", (peticion) => {
+    const url = new URL(peticion.url());
+    if (url.pathname.startsWith("/api/v2/")) rutas.push(`${peticion.method()} ${url.pathname}`);
+  });
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_PUBLICO),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText("Programado vs. real")).toBeVisible();
+  // Sin fase, sin sesión y sin ninguna otra ruta: el conjunto exacto de
+  // rutas pedidas es solo la pública (en desarrollo puede repetirse).
+  expect([...new Set(rutas)]).toEqual([`GET /api/v2/s/${TOKEN}`]);
+});

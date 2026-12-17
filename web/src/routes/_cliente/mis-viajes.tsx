@@ -116,7 +116,10 @@ function MisViajes() {
                 viaje={viaje}
                 ahora={ahora}
                 acciones={
-                  rol === "cliente_editor" ? (
+                  // R14: para un cliente_editor solo en viajes de sus clientes;
+                  // comparado aquí, en la pantalla, no solo en el componente.
+                  rol === "cliente_editor" &&
+                  clientes.some((cliente) => cliente.id === viaje.cliente_id) ? (
                     <DialogoCompartir
                       api={api}
                       viajeId={viaje.id}

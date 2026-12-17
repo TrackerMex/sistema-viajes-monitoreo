@@ -108,7 +108,7 @@ test("R11–R16: el diálogo crea el enlace, lo muestra para copiar y pasa axe",
   page,
 }, testInfo) => {
   const peticiones = await instalarEnlace(page);
-  await page.goto("/mis-viajes");
+  await page.goto("/mis-viajes?viaje=102");
 
   await page.getByRole("button", { name: "Compartir seguimiento" }).click();
   const dialogo = page.getByRole("dialog");
@@ -167,4 +167,270 @@ test("R11/R14: desde el detalle de monitoreo el botón abre el diálogo con el s
   await expect(dialogo.getByText("TN-48291 · Patio Querétaro → Bodega Celaya")).toBeVisible();
   await expect(dialogo.getByRole("switch", { name: "Mapa de la ruta" })).toBeVisible();
   await expect(dialogo.getByRole("button", { name: "Crear enlace" })).toBeVisible();
+});
+
+async function medir44(page: Page, nombre: string, caja: { width: number; height: number } | null) {
+  expect(caja, nombre).toBeTruthy();
+  expect(caja!.width, nombre).toBeGreaterThanOrEqual(44);
+  expect(caja!.height, nombre).toBeGreaterThanOrEqual(44);
+}
+
+test("R15/R17: los objetivos del diálogo miden al menos 44 × 44", async ({ page }) => {
+  await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  await page.getByRole("button", { name: "Compartir seguimiento" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("heading", { name: "Compartir seguimiento" })).toBeVisible();
+
+  await medir44(
+    page,
+    "Cerrar",
+    await dialogo.getByRole("button", { name: "Cerrar" }).boundingBox(),
+  );
+  await medir44(
+    page,
+    "Crear enlace",
+    await dialogo.getByRole("button", { name: "Crear enlace" }).boundingBox(),
+  );
+  await medir44(page, "Vigencia", await dialogo.getByLabel(/Vigencia del enlace/).boundingBox());
+  for (const nombre of [
+    "Mapa de la ruta",
+    "Horarios programados y reales",
+    "Nombre del operador",
+  ]) {
+    const area = dialogo.locator("label").filter({ hasText: nombre });
+    await medir44(page, nombre, await area.boundingBox());
+  }
+
+  await dialogo.getByRole("button", { name: "Crear enlace" }).click();
+  await expect(dialogo.getByLabel(/Enlace público/)).toBeVisible();
+  await medir44(
+    page,
+    "Copiar enlace",
+    await dialogo.getByRole("button", { name: "Copiar enlace" }).boundingBox(),
+  );
+  await medir44(
+    page,
+    "Vista previa",
+    await dialogo.getByRole("button", { name: "Vista previa" }).boundingBox(),
+  );
+  await medir44(
+    page,
+    "Guardar cambios",
+    await dialogo.getByRole("button", { name: "Guardar cambios" }).boundingBox(),
+  );
+});
+
+test("R15: el foco con teclado se ve de 2 px en acento y recorre el diálogo en orden del documento", async ({
+  page,
+}) => {
+  await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  await page.getByRole("button", { name: "Compartir seguimiento" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("heading", { name: "Compartir seguimiento" })).toBeVisible();
+
+  // Enfocables de verdad: fuera los ocultos de Base UI (tabindex -1) y los
+  // deshabilitados (atributo, aria-disabled o data-disabled).
+  const indiceActual = () =>
+    page.evaluate(() => {
+      const nodo = document.querySelector('[data-slot="dialog-content"]');
+      if (!nodo) return -1;
+      const els = [...nodo.querySelectorAll("button, select, input, a[href], [tabindex]")].filter(
+        (el) =>
+          el.getClientRects().length > 0 &&
+          el.getAttribute("tabindex") !== "-1" &&
+          !(el as HTMLButtonElement).disabled &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          !el.hasAttribute("data-disabled"),
+      );
+      return els.indexOf(document.activeElement as Element);
+    });
+  const total = await page.evaluate(() => {
+    const nodo = document.querySelector('[data-slot="dialog-content"]');
+    return nodo
+      ? [...nodo.querySelectorAll("button, select, input, a[href], [tabindex]")].filter(
+          (el) =>
+            el.getClientRects().length > 0 &&
+            el.getAttribute("tabindex") !== "-1" &&
+            !(el as HTMLButtonElement).disabled &&
+            el.getAttribute("aria-disabled") !== "true" &&
+            !el.hasAttribute("data-disabled"),
+        ).length
+      : 0;
+  });
+  expect(total).toBeGreaterThan(3);
+
+  let anterior = await indiceActual();
+  expect(anterior).toBeGreaterThanOrEqual(0);
+  const describir = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return `${el?.tagName ?? "null"}[${el?.getAttribute("role") ?? ""}] "${(el?.getAttribute("aria-label") ?? el?.textContent ?? "").trim().slice(0, 40)}"`;
+    });
+  for (let paso = 0; paso < total - 1; paso++) {
+    await page.keyboard.press("Tab");
+    const esperado = (anterior + 1) % total;
+    await expect
+      .poll(indiceActual, { message: `paso ${paso}: ${await describir()}` })
+      .toBe(esperado);
+    anterior = esperado;
+  }
+
+  // El interruptor con foco de teclado lleva el contorno de 2 px en acento.
+  let enfocado = await indiceActual();
+  for (let paso = 0; paso < total && enfocado !== -1; paso++) {
+    const esInterruptor = await page.evaluate(
+      () => document.activeElement?.getAttribute("role") === "switch",
+    );
+    if (esInterruptor) break;
+    await page.keyboard.press("Tab");
+    enfocado = await indiceActual();
+    if (paso === total - 1) throw new Error("El foco nunca llegó a un interruptor");
+  }
+  const obtenerEstilo = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const e = getComputedStyle(el);
+      const sonda = document.createElement("span");
+      sonda.style.color = "var(--color-acento)";
+      document.body.appendChild(sonda);
+      const acento = getComputedStyle(sonda).color;
+      sonda.remove();
+      return { ancho: e.outlineWidth, estilo: e.outlineStyle, color: e.outlineColor, acento };
+    });
+  const estilo = await obtenerEstilo();
+  expect(estilo.ancho).toBe("2px");
+  expect(estilo.estilo).toBe("solid");
+  // `transition-colors` anima el color del contorno al recibir el foco: se
+  // compara ya asentado, no a mitad de la transición.
+  await expect.poll(async () => (await obtenerEstilo()).color).toBe(estilo.acento);
+});
+
+test("R15: <Esc> cierra el diálogo y devuelve el foco al botón en Mis viajes", async ({ page }) => {
+  await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  const boton = page.getByRole("button", { name: "Compartir seguimiento" });
+  await boton.click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toBeHidden();
+  await expect(boton).toBeFocused();
+});
+
+test("R15: <Esc> cierra el diálogo y devuelve el foco al botón en el detalle de monitoreo", async ({
+  page,
+}) => {
+  await instalarEnlace(page, { rol: "monitorista" });
+  await page.goto("/viajes/101");
+  const boton = page.getByRole("button", { name: "Compartir seguimiento" });
+  await expect(boton).toBeVisible();
+  await boton.click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toBeHidden();
+  await expect(boton).toBeFocused();
+});
+
+test("R15: con prefers-reduced-motion no hay transiciones en el diálogo", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  await page.getByRole("button", { name: "Compartir seguimiento" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("heading", { name: "Compartir seguimiento" })).toBeVisible();
+  const duraciones = await dialogo.evaluate((nodo) => {
+    const els = [
+      ...nodo.querySelectorAll('[role="switch"], [role="switch"] *'),
+      ...nodo.querySelectorAll("button"),
+    ];
+    // Sin movimiento: la propiedad queda en `none` (motion-reduce) o la
+    // duración calculada es 0; la duración sola no basta, porque con la
+    // propiedad en `none` el navegador conserva el valor declarado.
+    return els.map((el) => {
+      const e = getComputedStyle(el);
+      const quieto =
+        (e.transitionProperty === "none" || e.transitionDuration === "0s") &&
+        (e.animationName === "none" || e.animationDuration === "0s");
+      return `${quieto ? "quieto" : "MOVIENDO"} ${el.tagName}[${el.getAttribute("role") ?? ""}] "${(el.textContent ?? "").trim().slice(0, 30)}" ${e.transitionProperty}/${e.animationName} ${e.transitionDuration}/${e.animationDuration}`;
+    });
+  });
+  expect(duraciones.length).toBeGreaterThan(0);
+  for (const duracion of duraciones) {
+    expect(duracion).toMatch(/^quieto /);
+  }
+});
+
+test("R14: el admin ve el botón de compartir en el detalle del viaje", async ({ page }) => {
+  await instalarEnlace(page, { rol: "admin" });
+  await page.goto("/viajes/101");
+  await expect(page.getByRole("button", { name: "Compartir seguimiento" })).toBeVisible();
+});
+
+test("R14: un cliente_editor no ve el botón en un viaje de otro cliente (Mis viajes)", async ({
+  page,
+}) => {
+  await instalarEnlace(page, { rol: "cliente_editor" });
+  // La pantalla recibe (por la ruta) un viaje de cliente 1; la sesión del
+  // editor solo trae el cliente 2 («Logística Bajío» en la API sintética).
+  const ajeno = viajesDeOperacion()[0];
+  await page.route("**/api/v2/viajes**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/v2/viajes") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          viajes: [ajeno],
+          total: 1,
+          pagina: 1,
+          limite: 50,
+          orden: "reciente",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/mis-viajes");
+  await expect(page.getByText(/TN-48291/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compartir seguimiento" })).toHaveCount(0);
+});
+
+test("R14: en la papelera no se dibuja el botón de compartir", async ({ page }) => {
+  await instalarEnlace(page, { rol: "monitorista" });
+  await page.route("**/api/v2/papelera**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        elementos: [
+          {
+            id: 9001,
+            viaje_id: 999,
+            entidad: "viaje",
+            operacion: "9001",
+            folio: "TN-99999",
+            cliente: "Transportes del Norte",
+            economico: "TN-999",
+            estado: "en_curso",
+            total_tramos: 1,
+            tramos: [9101],
+            despachos: [],
+            eliminado_at: "2026-12-16T10:00:00-06:00",
+            eliminado_por: "GEO-01",
+            eliminado_motivo: "Duplicado",
+            puede_restaurar: true,
+            version: "v1",
+          },
+        ],
+        total: 1,
+      }),
+    });
+  });
+  await page.goto("/papelera");
+  await expect(page.getByText(/TN-99999/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compartir seguimiento" })).toHaveCount(0);
 });

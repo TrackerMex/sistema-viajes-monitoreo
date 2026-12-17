@@ -445,6 +445,18 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
     expect(JSON.parse(String(mutaciones[0]?.init.body))).toEqual({ mostrar_operador: true });
   });
 
+  it("R12: guardar cambios muestra el Toast «Cambios guardados en el enlace.»", async () => {
+    montar({
+      enlace: { ...ENLACE, vence_el: venceEn25Dias() },
+      alMutar: async () => ({ enlace: { ...ENLACE, mostrar_operador: true } }),
+    });
+    const dialogo = await abrirDialogo();
+    const usuario = userEvent.setup();
+    await usuario.click(await dialogo.findByRole("switch", { name: "Nombre del operador" }));
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Cambios guardados en el enlace.")).toBeTruthy();
+  });
+
   it("R3: cambiar solo la vigencia manda solo la vigencia", async () => {
     const { mutaciones } = montar({
       enlace: { ...ENLACE, vence_el: venceEn25Dias() },
