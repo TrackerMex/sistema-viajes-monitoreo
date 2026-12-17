@@ -192,6 +192,17 @@ export function FormularioViajeInterno(props: PropsInternas) {
   // Los tramos precargados se ordenan igual que en `datosDesdeViaje`, para que
   // índices, matrices e instantes guardados coincidan con los del formulario.
   const tramosDelViaje = useMemo(() => tramosOrdenados(viaje), [viaje]);
+  // El número que se muestra es el `tramo_numero` real (hallazgo L): tras
+  // borrar un tramo en monitoreo quedan huecos (1, 3, 4) y la posición no
+  // sirve. En crear/duplicar se enumera desde 1, como al programar.
+  const numerosVisibles = useMemo<readonly number[] | undefined>(() => {
+    if (modo !== "corregir" && modo !== "agregar-tramo") return undefined;
+    const reales = tramosDelViaje.map((tramo) => tramo.tramo_numero);
+    if (modo === "agregar-tramo") {
+      reales.push(reales.reduce((maximo, numero) => Math.max(maximo, numero), 0) + 1);
+    }
+    return reales;
+  }, [modo, tramosDelViaje]);
   const indiceNuevo = modo === "agregar-tramo" && viaje ? tramosDelViaje.length : -1;
   const matrices = useMemo(
     () => tramosDelViaje.map((tramo) => matrizDeCorreccion(tramo, hoy)),
@@ -1210,7 +1221,7 @@ export function FormularioViajeInterno(props: PropsInternas) {
               return (
                 <TarjetaTramo
                   key={clave}
-                  numero={indice + 1}
+                  numero={numerosVisibles?.[indice] ?? indice + 1}
                   tituloRef={(titulo) => {
                     if (titulo) titulosRef.current.set(clave, titulo);
                     else titulosRef.current.delete(clave);
@@ -1300,7 +1311,12 @@ export function FormularioViajeInterno(props: PropsInternas) {
       </form>
 
       <aside className="flex min-w-0 flex-col gap-5" aria-label="Resumen y validaciones">
-        <ResumenViaje datos={valores} unidadTexto={unidadTexto} operadorTexto={operadorTexto} />
+        <ResumenViaje
+          datos={valores}
+          numeros={numerosVisibles}
+          unidadTexto={unidadTexto}
+          operadorTexto={operadorTexto}
+        />
         <ListaValidaciones
           horariosEnOrden={primerTramoFueraDeOrden === undefined}
           tramoFueraDeOrden={primerTramoFueraDeOrden}

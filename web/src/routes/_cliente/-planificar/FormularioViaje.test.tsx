@@ -532,6 +532,26 @@ describe("R62: agregar tramo y corregir programación", () => {
     expect(cuerpo).not.toHaveProperty("folio");
   });
 
+  it("R53: al corregir, las tarjetas y el resumen usan el número real del tramo, no la posición", async () => {
+    const { api } = apiFalsa();
+    const viaje = viajePrecargado();
+    const previos = viaje.tramos ?? [];
+    const segundo = previos[1]!;
+    viaje.tramos = [
+      previos[0]!,
+      { ...segundo, id: 1003, tramo_numero: 3 },
+      { ...segundo, id: 1004, tramo_numero: 4, ruta: "Celaya → Toluca" },
+    ];
+    montar(api, { modo: "corregir", viajePrecargado: viaje });
+    expect(await screen.findByRole("heading", { name: "Tramo 1" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tramo 3" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tramo 4" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Tramo 2" })).toBeNull();
+    expect(screen.getByText(/^Tramo 3:/)).toBeTruthy();
+    expect(screen.getByText(/^Tramo 4:/)).toBeTruthy();
+    expect(screen.queryByText(/^Tramo 2:/)).toBeNull();
+  });
+
   it("R62: al corregir, el tramo terminado se ve sin editar con su causa y se manda solo lo que cambió", async () => {
     const { api, llamadas } = apiFalsa((llamada) => {
       if (llamada.init?.method === "PATCH") return { viaje: { id: 201, folio: "TN-48340" } };

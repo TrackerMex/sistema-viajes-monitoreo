@@ -15,11 +15,13 @@ function horaCorta(hora: string): string {
 
 interface PropsDeResumen {
   datos: DatosDeProgramacion;
+  /** Número real de cada tramo (`tramo_numero`); sin él se enumera desde 1. */
+  numeros?: readonly number[] | undefined;
   unidadTexto: string;
   operadorTexto: string;
 }
 
-export function ResumenViaje({ datos, unidadTexto, operadorTexto }: PropsDeResumen) {
+export function ResumenViaje({ datos, numeros, unidadTexto, operadorTexto }: PropsDeResumen) {
   return (
     <Tarjeta
       tono="acento"
@@ -62,7 +64,7 @@ export function ResumenViaje({ datos, unidadTexto, operadorTexto }: PropsDeResum
           return (
             <li key={indice} className="flex min-w-0 flex-col gap-1">
               <p className="text-cuerpo-chico font-semibold text-texto break-words">
-                Tramo {indice + 1}: {ruta || entre}
+                Tramo {numeros?.[indice] ?? indice + 1}: {ruta || entre}
               </p>
               {ruta ? <p className="text-cuerpo-chico text-texto-2 break-words">{entre}</p> : null}
               <dl className="flex min-w-0 flex-col gap-1 text-cuerpo-chico">
