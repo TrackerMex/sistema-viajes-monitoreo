@@ -179,6 +179,27 @@ pub struct MensajesSinLeer {
 pub struct MarcaDeMensajes {
     #[schema(minimum = 1)]
     pub viaje_id: i64,
+    /// Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+    /// llega hasta ahí y nunca lo pasa (R8).
+    #[schema(minimum = 1)]
+    pub hasta: i64,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MarcaDeTodasMensajes {
+    /// Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+    /// llega hasta ahí y nunca lo pasa (R8).
+    #[schema(minimum = 1)]
+    pub hasta: i64,
+}
+
+/// `hasta` es obligatorio y mayor que cero en las dos marcas (R8).
+fn hasta_valido(hasta: i64) -> Result<i64, AppError> {
+    if hasta < 1 {
+        return Err(AppError::datos("hasta", "debe ser mayor que cero"));
+    }
+    Ok(hasta)
 }
 
 impl From<Mensaje> for MensajeDeViaje {
@@ -401,15 +422,21 @@ pub async fn marcar_leida(
     peticion: Request,
 ) -> Result<Json<MensajesSinLeer>, AppError> {
     let marca: MarcaDeMensajes = notificaciones::json(&notificaciones::cuerpo(peticion).await?)?;
-    let lista = marcar_leidos(&estado.pool, &usuario, Marca::Una(marca.viaje_id)).await?;
+    let lista = marcar_leidos(
+        &estado.pool,
+        &usuario,
+        Marca::Una(marca.viaje_id, hasta_valido(marca.hasta)?),
+    )
+    .await?;
     Ok(Json(lista.into()))
 }
 
-/// Marca como leídas todas las conversaciones. Sin cuerpo, o `{}`.
+/// Marca como leídas todas las conversaciones hasta el mensaje visto.
 #[utoipa::path(post, path = "/api/v2/notificaciones/mensajes/marcar-todas",
     operation_id = "marcar_todos_los_mensajes", tag = "mensajes",
+    request_body = MarcaDeTodasMensajes,
     responses((status = 200, description = "Lo que queda sin leer", body = MensajesSinLeer),
-        (status = 400, description = "`datos_invalidos`: el cuerpo trae un campo",
+        (status = 400, description = "`datos_invalidos`: el cuerpo trae un campo de más, o `hasta` ausente o menor que 1",
             body = ErrorDeLaApi),
         ErroresConSesion,
         (status = 413, description = "Más de 64 KiB", body = ErrorDeLaApi),
@@ -421,9 +448,12 @@ pub async fn marcar_todas(
     peticion: Request,
 ) -> Result<Json<MensajesSinLeer>, AppError> {
     let datos = notificaciones::cuerpo(peticion).await?;
-    if !datos.is_empty() {
-        notificaciones::json::<notificaciones::Todas>(&datos)?;
-    }
-    let lista = marcar_leidos(&estado.pool, &usuario, Marca::Todas).await?;
+    let marca: MarcaDeTodasMensajes = notificaciones::json(&datos)?;
+    let lista = marcar_leidos(
+        &estado.pool,
+        &usuario,
+        Marca::Todas(hasta_valido(marca.hasta)?),
+    )
+    .await?;
     Ok(Json(lista.into()))
 }

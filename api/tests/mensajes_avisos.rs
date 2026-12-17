@@ -7,6 +7,7 @@ mod comun;
 
 use axum::http::{Method, header};
 use comun::administracion::{Con, contar, enviar_crudo, rechazada, sql};
+use comun::clerk::capturar_trazas;
 use comun::enlaces::{DE_BAJIO, DEL_NORTE, OTRO_DE_BAJIO, preparar};
 use comun::lectura::{ADMIN, Api, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, Respuesta};
 use serde_json::{Value, json};
@@ -519,4 +520,115 @@ async fn r6_aviso_con_tramo_id_responde_201_y_evento_lleva_tramo_numero(pool: Pg
     )
     .await;
     rechazada(&en_papelera, 404, "no_encontrado");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn a18_el_telefono_nunca_sale_de_un_operador_de_otro_cliente(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let unidad_id: i64 = sqlx::query_scalar("SELECT unidad_id FROM viajes WHERE id = $1")
+        .bind(DE_BAJIO)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    // La unidad (del Bajío) apunta a un operador del Norte, con un teléfono
+    // inconfundible. Ese teléfono jamás puede salir en el aviso del Bajío:
+    // se usa el respaldo de la unidad.
+    sql(
+        &pool,
+        "UPDATE operadores SET telefonos = '477 000 1111' WHERE cliente_id = 1",
+    )
+    .await;
+    let ajeno: i64 = sqlx::query_scalar("SELECT id FROM operadores WHERE cliente_id = 1 LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE unidades SET operador_id = $1, telefonos = '55 1122 3344' WHERE id = $2")
+        .bind(ajeno)
+        .bind(unidad_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let resp = post_aviso(
+        &api,
+        MONITORISTA,
+        DE_BAJIO,
+        70,
+        json!({ "mensaje": "Hola" }),
+    )
+    .await;
+    assert_eq!(resp.estado, 201, "{}", resp.texto);
+    let url = resp.json()["wa_me_url"].as_str().unwrap().to_owned();
+    assert_eq!(url, "https://wa.me/525511223344?text=Hola", "{url}");
+    assert!(!url.contains("4770001111"), "{url}");
+    let guardado: String =
+        sqlx::query_scalar("SELECT telefono FROM viaje_avisos_operador WHERE viaje_id = $1")
+            .bind(DE_BAJIO)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(guardado, "525511223344");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r6_ni_el_texto_ni_el_telefono_llegan_a_las_trazas_aun_si_la_base_falla(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let unidad_id: i64 = sqlx::query_scalar("SELECT unidad_id FROM viajes WHERE id = $1")
+        .bind(DE_BAJIO)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE operadores SET telefonos = '477 555 0199' \
+                  WHERE id = (SELECT operador_id FROM unidades WHERE id = $1)",
+    )
+    .bind(unidad_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let texto = "MENSAJE-PRIVADO-XYZ-123";
+
+    let (trazas, guarda) = capturar_trazas();
+    let ok = post_aviso(&api, MONITORISTA, DE_BAJIO, 80, json!({ "mensaje": texto })).await;
+    assert_eq!(ok.estado, 201, "{}", ok.texto);
+    // La base falla al registrar el evento del segundo aviso.
+    sql(
+        &pool,
+        "CREATE OR REPLACE FUNCTION fallar_aviso() RETURNS trigger \
+           LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fallo de prueba'; END $$; \
+         CREATE TRIGGER fallar_aviso_trg BEFORE INSERT ON bitacora_eventos \
+           FOR EACH ROW WHEN (NEW.accion = 'aviso_operador_whatsapp') \
+           EXECUTE FUNCTION fallar_aviso()",
+    )
+    .await;
+    let mal = post_aviso(&api, MONITORISTA, DE_BAJIO, 81, json!({ "mensaje": texto })).await;
+    drop(guarda);
+    rechazada(&mal, 500, "error_interno");
+    // La respuesta exitosa sí lleva el texto y la URL para quien avisa; lo
+    // que nunca debe salir es la traza, y la respuesta de error tampoco.
+    for salida in [&mal.texto, &trazas.texto()] {
+        assert!(!salida.contains(texto), "el texto salió: {salida}");
+        assert!(
+            !salida.contains("4775550199"),
+            "el teléfono salió: {salida}"
+        );
+        assert!(
+            !salida.contains("524775550199"),
+            "el teléfono normalizado salió: {salida}"
+        );
+    }
+    assert!(
+        trazas.texto().contains("fallo de prueba"),
+        "el fallo sí va a la traza: {}",
+        trazas.texto()
+    );
+    assert_eq!(
+        contar(
+            &pool,
+            "SELECT count(*) FROM viaje_avisos_operador WHERE viaje_id = 5"
+        )
+        .await,
+        1,
+        "solo quedó el primer aviso"
+    );
 }

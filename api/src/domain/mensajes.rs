@@ -44,9 +44,10 @@ const PREFIJOS_VIEJOS: [&str; 3] = ["044", "045", "01"];
 ///   pega.
 /// - Uno de México queda en `52` y sus 10 dígitos, también si trae un prefijo
 ///   viejo (`044`, `045`, `01` o el `1` de `+52 1`).
-/// - Sin `+` solo se reconocen los de México y los de 11 dígitos que empiezan
-///   con 1 (Estados Unidos y Canadá; ninguno de México empieza así). Cualquier
-///   otro largo puede ser una extensión pegada y no se adivina.
+/// - Sin `+` solo se reconocen los de México. Un número de 11 dígitos que
+///   empieza con 1 sin `+` no se toma como de Estados Unidos/Canadá (R6
+///   enmendado): `1 477…` o `Cel 1: 477…` abriría el chat de otra persona.
+///   Cualquier otro largo puede ser una extensión pegada y no se adivina.
 /// - Con `+`, el número ya trae su código de país: de 10 a 15 dígitos.
 pub fn telefono_de_whatsapp(telefonos: &str) -> Option<String> {
     let numero = telefonos
@@ -81,7 +82,7 @@ pub fn telefono_de_whatsapp(telefonos: &str) -> Option<String> {
         return de_mexico(sin_prefijo);
     }
     let completo = if digitos.starts_with('1') {
-        digitos.len() == 11
+        con_codigo && digitos.len() == 11
     } else {
         con_codigo && (10..=15).contains(&digitos.len()) && !digitos.starts_with('0')
     };
@@ -146,7 +147,6 @@ mod pruebas {
             ("044 477 123 4567", "524771234567"),
             ("045 (477) 123-4567", "524771234567"),
             ("01 477 123 4567", "524771234567"),
-            ("1 956 123 4567", "19561234567"),
             // Con `+`, los 10 dígitos ya incluyen su código de país.
             ("+47 1234 5678", "4712345678"),
             ("+1 956 123 4567", "19561234567"),
@@ -187,6 +187,12 @@ mod pruebas {
             "1 956 123 4567 89",
             // Sin `+`, un número de otro país no se distingue de eso.
             "47 1234 5678 90",
+            // Once dígitos desde 1 sin `+` serían de EE. UU./Canadá (R6 enmendado):
+            // sin el código explícito abrirían el chat de otra persona.
+            "14771234567",
+            "1 477 123 4567",
+            "Cel 1: 477 123 4567",
+            "1 956 123 4567",
             "pendiente / 4771234567",
         ] {
             assert_eq!(telefono_de_whatsapp(telefonos), None, "{telefonos}");

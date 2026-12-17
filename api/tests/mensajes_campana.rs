@@ -10,6 +10,8 @@ use comun::enlaces::{DE_BAJIO, DEL_NORTE, OTRO_DE_BAJIO, preparar};
 use comun::lectura::{ADMIN, Api, LECTOR_BAJIO, LECTOR_NORTE, MONITORISTA, SIN_CLIENTES};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tracker_api::casos::mensajes::notificaciones_mensajes::{Marca, marcar_leidos};
+use tracker_api::domain::roles::{Rol, Usuario};
 
 const CAMPANA: &str = "/api/v2/notificaciones/mensajes";
 const MARCAR_LEIDA: &str = "/api/v2/notificaciones/mensajes/marcar-leida";
@@ -47,6 +49,13 @@ fn campos(valor: &Value) -> Vec<&str> {
 }
 
 async fn marcar(api: &Api, usuario: i64, ruta: &str, cuerpo: Value) -> Value {
+    // Las pruebas anteriores a la revisión (2026-12-17) marcaban sin `hasta`:
+    // se les inyecta un tope inalcanzable salvo las que lo prueban a propósito
+    // con `enviar_crudo`.
+    let mut cuerpo = cuerpo;
+    if let Some(objeto) = cuerpo.as_object_mut() {
+        objeto.entry("hasta").or_insert(json!(9_999_999_999i64));
+    }
     let respuesta = enviar_crudo(
         api,
         usuario,
@@ -296,7 +305,7 @@ async fn r7_rol_perdido_a_media_peticion_es_403_no_500(pool: PgPool) {
         Err(AppError::SinPermiso)
     ));
     assert!(matches!(
-        marcar_leidos(&pool, &cambiado, Marca::Todas).await,
+        marcar_leidos(&pool, &cambiado, Marca::Todas(9_999_999_999)).await,
         Err(AppError::SinPermiso)
     ));
     // Y sin rol efectivo en la base: sin acceso, tampoco un error interno.
@@ -410,7 +419,7 @@ async fn r8_marcar_nunca_retrocede_ni_resucita_leidos(pool: PgPool) {
             Method::POST,
             MARCAR_LEIDA,
             Con::Nada,
-            json!({"viaje_id": DE_BAJIO}).to_string(),
+            json!({"viaje_id": DE_BAJIO, "hasta": 9_999_999_999i64}).to_string(),
         ),
         enviar_crudo(
             &api,
@@ -418,7 +427,7 @@ async fn r8_marcar_nunca_retrocede_ni_resucita_leidos(pool: PgPool) {
             Method::POST,
             MARCAR_TODAS,
             Con::Nada,
-            json!({}).to_string(),
+            json!({"hasta": 9_999_999_999i64}).to_string(),
         ),
     );
     comprobar(&una, 200);
@@ -504,7 +513,9 @@ async fn r8_capacidad_apagada_da_503_de_las_marcas_antes_que_el_400(pool: PgPool
         0
     );
 
-    // Con la capacidad encendida: el campo de más sí es 400, vacío y {} no.
+    // Con la capacidad encendida: el campo de más sí es 400, y desde el contrato
+    // de `hasta` (R8, revisión 2026-12-17) también el cuerpo vacío y {} sin
+    // `hasta`.
     fase(&pool, true).await;
     let de_mas = enviar_crudo(
         &api,
@@ -525,9 +536,25 @@ async fn r8_capacidad_apagada_da_503_de_las_marcas_antes_que_el_400(pool: PgPool
         String::new(),
     )
     .await;
-    comprobar(&vacio, 200);
-    let vacio_objeto = marcar(&api, MONITORISTA, MARCAR_TODAS, json!({})).await;
-    assert_eq!(vacio_objeto["no_leidos"], 0);
+    rechazada(&vacio, 400, "datos_invalidos");
+    let vacio_objeto = enviar_crudo(
+        &api,
+        MONITORISTA,
+        Method::POST,
+        MARCAR_TODAS,
+        Con::Nada,
+        json!({}).to_string(),
+    )
+    .await;
+    rechazada(&vacio_objeto, 400, "datos_invalidos");
+    let todas = marcar(
+        &api,
+        MONITORISTA,
+        MARCAR_TODAS,
+        json!({ "hasta": 9_999_999_999i64 }),
+    )
+    .await;
+    assert_eq!(todas["no_leidos"], 0);
     // Sin clave de idempotencia y sin recibo: la petición sin cabecera funcionó.
     assert_eq!(
         contar(
@@ -557,7 +584,7 @@ async fn r8_viaje_ajeno_o_en_papelera_es_404_y_no_toca_filas(pool: PgPool) {
         Method::POST,
         MARCAR_LEIDA,
         Con::Nada,
-        json!({"viaje_id": DE_BAJIO}).to_string(),
+        json!({"viaje_id": DE_BAJIO, "hasta": 9_999_999_999i64}).to_string(),
     )
     .await;
     rechazada(&ajeno, 404, "no_encontrado");
@@ -578,7 +605,7 @@ async fn r8_viaje_ajeno_o_en_papelera_es_404_y_no_toca_filas(pool: PgPool) {
         Method::POST,
         MARCAR_LEIDA,
         Con::Nada,
-        json!({"viaje_id": DE_BAJIO}).to_string(),
+        json!({"viaje_id": DE_BAJIO, "hasta": 9_999_999_999i64}).to_string(),
     )
     .await;
     rechazada(&papelera, 404, "no_encontrado");
@@ -662,7 +689,11 @@ async fn r2_r3_r7_r8_las_consultas_filtran_por_cliente_aun_sin_rls(pool: PgPool)
     );
     for (ruta, con, cuerpo) in [
         (conversacion.as_str(), Con::Clave(1), json!({"cuerpo": "x"})),
-        (MARCAR_LEIDA, Con::Nada, json!({"viaje_id": DE_BAJIO})),
+        (
+            MARCAR_LEIDA,
+            Con::Nada,
+            json!({"viaje_id": DE_BAJIO, "hasta": 9_999_999_999i64}),
+        ),
     ] {
         let cuerpo = cuerpo.to_string();
         let respuesta = enviar_crudo(&api, LECTOR_NORTE, Method::POST, ruta, con, cuerpo).await;
@@ -677,4 +708,199 @@ async fn r2_r3_r7_r8_las_consultas_filtran_por_cliente_aun_sin_rls(pool: PgPool)
         .await
         .unwrap();
     assert_eq!(marcados, [DEL_NORTE]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn a32_si_la_fase_se_apaga_a_media_peticion_el_503_es_el_de_las_marcas(pool: PgPool) {
+    let _api = preparar(&pool).await;
+    escribir(&pool, DE_BAJIO, "cliente", "uno", "2026-12-11T17:00:00Z").await;
+    // La petición ya pasó el extractor con la capacidad encendida; al llegar
+    // al caso la fase está apagada: el 503 debe traer el texto propio de las
+    // marcas de la 12, no el genérico de solo lectura.
+    fase(&pool, false).await;
+    let usuario = Usuario {
+        id: MONITORISTA,
+        rol: Rol::Monitorista,
+        clientes: vec![],
+    };
+    let error = match marcar_leidos(&pool, &usuario, Marca::Todas(9_999_999_999)).await {
+        Ok(_) => panic!("con la fase apagada debía fallar"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        error.estado(),
+        axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        "{error:?}"
+    );
+    assert_eq!(error.codigo(), "solo_lectura", "{error:?}");
+    assert_eq!(error.mensaje(), MENSAJE_MARCAS, "{error:?}");
+    let marcas: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM viaje_mensaje_lecturas WHERE usuario_id = $1")
+            .bind(MONITORISTA)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(marcas, 0);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r8_la_marca_llega_solo_hasta_el_mensaje_visto(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let m1 = escribir(&pool, DE_BAJIO, "cliente", "uno", "2026-12-11T17:00:00Z").await;
+    let m2 = escribir(&pool, DE_BAJIO, "cliente", "dos", "2026-12-11T18:00:00Z").await;
+    let _m3 = escribir(&pool, DE_BAJIO, "cliente", "tres", "2026-12-11T19:00:00Z").await;
+    let norte = escribir(
+        &pool,
+        DEL_NORTE,
+        "cliente",
+        "del norte",
+        "2026-12-11T20:00:00Z",
+    )
+    .await;
+
+    // Hasta el segundo: el tercero, llegado después, sigue sin leer.
+    let tras = marcar(
+        &api,
+        MONITORISTA,
+        MARCAR_LEIDA,
+        json!({ "viaje_id": DE_BAJIO, "hasta": m2 }),
+    )
+    .await;
+    assert_eq!(tras["no_leidos"], 2, "{tras}");
+    // Un `hasta` viejo no hace retroceder la marca.
+    let tras_viejo = marcar(
+        &api,
+        MONITORISTA,
+        MARCAR_LEIDA,
+        json!({ "viaje_id": DE_BAJIO, "hasta": m1 }),
+    )
+    .await;
+    assert_eq!(tras_viejo["no_leidos"], 2, "{tras_viejo}");
+    // Un `hasta` mayor que todo marca hasta el último que existe hoy; el que
+    // llegue después sigue sin leer.
+    marcar(
+        &api,
+        MONITORISTA,
+        MARCAR_LEIDA,
+        json!({ "viaje_id": DE_BAJIO, "hasta": 9_999_999_999i64 }),
+    )
+    .await;
+    escribir(&pool, DE_BAJIO, "cliente", "cuatro", "2026-12-11T21:00:00Z").await;
+    let con_cuatro = api.ok(CAMPANA, MONITORISTA).await;
+    assert_eq!(con_cuatro["no_leidos"], 2, "{con_cuatro}");
+    // El `hasta` de un mensaje de otro viaje no marca lo que no le toca: con el
+    // id del primero del Bajío, el del Norte sigue entero sin leer para su lector.
+    let _ = norte;
+    marcar(
+        &api,
+        LECTOR_NORTE,
+        MARCAR_LEIDA,
+        json!({ "viaje_id": DEL_NORTE, "hasta": m1 }),
+    )
+    .await;
+    let norte_sigue = api.ok(CAMPANA, MONITORISTA).await;
+    assert_eq!(norte_sigue["no_leidos"], 2, "{norte_sigue}");
+
+    // `marcar-todas` respeta el mismo tope y el aislamiento entre clientes.
+    let tras_todas = marcar(&api, MONITORISTA, MARCAR_TODAS, json!({ "hasta": m1 })).await;
+    assert_eq!(tras_todas["no_leidos"], 2, "{tras_todas}");
+
+    // `hasta` ausente, cero, negativo o texto: 400 en las dos rutas.
+    for (ruta, cuerpo) in [
+        (MARCAR_LEIDA, json!({ "viaje_id": DE_BAJIO })),
+        (MARCAR_LEIDA, json!({ "viaje_id": DE_BAJIO, "hasta": 0 })),
+        (MARCAR_LEIDA, json!({ "viaje_id": DE_BAJIO, "hasta": -3 })),
+        (MARCAR_LEIDA, json!({ "viaje_id": DE_BAJIO, "hasta": "12" })),
+        (MARCAR_TODAS, json!({})),
+        (MARCAR_TODAS, json!({ "hasta": 0 })),
+        (MARCAR_TODAS, json!({ "hasta": -1 })),
+        (MARCAR_TODAS, json!({ "hasta": "12" })),
+    ] {
+        let respuesta = enviar_crudo(
+            &api,
+            MONITORISTA,
+            Method::POST,
+            ruta,
+            Con::Nada,
+            cuerpo.to_string(),
+        )
+        .await;
+        rechazada(&respuesta, 400, "datos_invalidos");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn a26_la_base_no_deja_leer_ni_mover_las_marcas_de_otra_persona(pool: PgPool) {
+    let api = preparar(&pool).await;
+    escribir(
+        &pool,
+        DE_BAJIO,
+        "monitoreo",
+        "para el cliente",
+        "2026-12-11T17:00:00Z",
+    )
+    .await;
+    marcar(
+        &api,
+        LECTOR_BAJIO,
+        MARCAR_TODAS,
+        json!({ "hasta": 9_999_999_999i64 }),
+    )
+    .await;
+
+    // SQL directo como cada actor: las marcas del otro no se leen ni se mueven.
+    for usuario in [MONITORISTA, LECTOR_BAJIO] {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SET LOCAL ROLE tracker_app")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query("SELECT set_config('tracker.usuario_id', $1::text, true)")
+            .bind(usuario.to_string())
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let ajenas: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM viaje_mensaje_lecturas WHERE usuario_id <> $1",
+        )
+        .bind(usuario)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(ajenas, 0, "usuario {usuario} ve marcas ajenas");
+        let propias: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM viaje_mensaje_lecturas WHERE usuario_id = $1")
+                .bind(usuario)
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap();
+        if usuario == LECTOR_BAJIO {
+            assert_eq!(propias, 1, "el lector sí ve la suya");
+        }
+        let movidas = sqlx::query(
+            "UPDATE viaje_mensaje_lecturas SET ultimo_mensaje_id = 999999999 \
+              WHERE usuario_id <> $1",
+        )
+        .bind(usuario)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(
+            movidas.rows_affected(),
+            0,
+            "usuario {usuario} movió marcas ajenas"
+        );
+        tx.rollback().await.unwrap();
+    }
+    let marca_lector: i64 = sqlx::query_scalar(
+        "SELECT ultimo_mensaje_id FROM viaje_mensaje_lecturas WHERE usuario_id = $1",
+    )
+    .bind(LECTOR_BAJIO)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        marca_lector,
+        contar(&pool, "SELECT max(id) FROM viaje_mensajes").await
+    );
 }

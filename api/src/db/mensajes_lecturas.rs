@@ -80,17 +80,21 @@ pub async fn sin_leer(
         .await
 }
 
-/// Marca como leído lo pendiente de un viaje, o de todos sin `viaje`. Dos
-/// marcas a la vez no retroceden: queda el mensaje más reciente de las dos.
+/// Marca como leído lo pendiente de un viaje hasta `hasta`, o de todos sin
+/// `viaje`. `hasta` es el id del mensaje más nuevo que la persona tenía en
+/// pantalla (R8): la marca de cada viaje llega hasta ahí y nunca retrocede;
+/// un mensaje posterior sigue sin leer. Dos marcas a la vez no retroceden:
+/// queda el mensaje más reciente de las dos.
 pub async fn marcar(
     tx: &mut TransaccionDeUsuario,
     usuario: &Usuario,
     viaje: Option<i64>,
+    hasta: i64,
 ) -> Result<(), sqlx::Error> {
     // En orden de viaje, para que dos «marcar todas» no se bloqueen entre sí.
     sqlx::query(AssertSqlSafe(format!(
         "{} INSERT INTO viaje_mensaje_lecturas AS l (usuario_id, viaje_id, ultimo_mensaje_id) \
-            SELECT tracker_usuario_actual(), p.viaje_id, p.ultimo FROM pendientes p \
+            SELECT tracker_usuario_actual(), p.viaje_id, least(p.ultimo, $3) FROM pendientes p \
              WHERE $2::bigint IS NULL OR p.viaje_id = $2 \
              ORDER BY p.viaje_id \
             ON CONFLICT (usuario_id, viaje_id) DO UPDATE \
@@ -99,6 +103,7 @@ pub async fn marcar(
     )))
     .bind(clientes(usuario))
     .bind(viaje)
+    .bind(hasta)
     .execute(tx.conexion())
     .await?;
     Ok(())

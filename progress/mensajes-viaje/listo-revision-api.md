@@ -1,0 +1,1 @@
+Revisión de API (23) lista: `hasta` obligatorio en ambas marcas con `least()` en la base, teléfono de 11 dígitos sin `+` rechazado, pruebas A18/A26/A32/trazas con sus cuatro roturas verificadas en copia, `warn` en el 42501 de recibos y contrato regenerado en tipos.ts; detalle en informe-revision-api.md.

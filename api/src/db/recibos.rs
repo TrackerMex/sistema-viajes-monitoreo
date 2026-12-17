@@ -93,8 +93,17 @@ impl Recibo {
             let base = e.as_database_error();
             if base.is_some_and(|d| d.is_unique_violation()) {
                 AppError::Conflicto
-            } else if base.and_then(|d| d.code()).as_deref() == Some("42501") {
+            } else if let Some(base) =
+                base.filter(|d| d.code().as_deref() == Some("42501"))
+            {
                 // La RLS lo rechaza: el actor perdió su acceso a media petición.
+                // Se deja constancia sin datos de la petición (punto 14).
+                tracing::warn!(
+                    operacion = "confirmar_recibo",
+                    restriccion = base.constraint().unwrap_or_default(),
+                    tabla = base.table().unwrap_or_default(),
+                    "permiso negado por la base al confirmar un recibo"
+                );
                 AppError::SinPermiso
             } else {
                 e.into()

@@ -538,8 +538,8 @@ convivencia; las escrituras contestan 503 `solo_lectura`.
 | `POST /viajes/{id}/mensajes` | `{cuerpo}`, de 1 a 2000 caracteres | `Idempotency-Key` | 201 con el mensaje |
 | `POST /viajes/{id}/avisos-operador` | `{mensaje, tramo_id?}`, `mensaje` de 1 a 1000 caracteres | `Idempotency-Key` | 201 `{aviso, wa_me_url}`. Solo monitoreo |
 | `GET /notificaciones/mensajes` | — | — | 200 `{conversaciones, no_leidos, solo_lectura}` |
-| `POST /notificaciones/mensajes/marcar-leida` | `{viaje_id}` | — | 200 con lo que queda sin leer |
-| `POST /notificaciones/mensajes/marcar-todas` | Vacío o `{}` | — | 200 con lo que queda sin leer |
+| `POST /notificaciones/mensajes/marcar-leida` | `{viaje_id, hasta}` | — | 200 con lo que queda sin leer. `hasta` (obligatorio, ≥1) es el último mensaje visto: la marca llega hasta ahí y nunca lo pasa (R8) |
+| `POST /notificaciones/mensajes/marcar-todas` | `{hasta}` | — | 200 con lo que queda sin leer, con el mismo `hasta` por viaje |
 
 - **Conversación.** Trae los mensajes más recientes en orden cronológico. Si `hay_anteriores`, pide los demás con
   `antes_de` igual al `id` del primero. `origen` es `monitoreo`, `cliente` o `regla`; sale del rol de quien escribe. Solo
@@ -547,13 +547,13 @@ convivencia; las escrituras contestan 503 `solo_lectura`.
 - **Aviso al operador.** Tracker no envía nada: guarda el aviso y devuelve el enlace `https://wa.me/<digitos>?text=…`
   para abrirlo en WhatsApp. Usa el primer número del operador asignado a la unidad. Si no hay operador o no tiene
   teléfono, el primero de la unidad. Un número de México queda en `52` y 10 dígitos, también si trae `044`, `045`, `01` o
-  `+52 1`. Uno de otro país lleva `+`, salvo los de 11 dígitos que empiezan con 1. Una extensión escrita con letras
+  `+52 1`. Uno de otro país lleva `+` (uno de 11 dígitos que empieza con 1 sin `+` da 400, R6). Una extensión escrita con letras
   (`ext. 12`) se descarta; pegada solo con dígitos da 400. Un teléfono del operador que no sirve da 400; no se cambia por
   el de la unidad. `aviso` no repite el teléfono.
 - **Campana.** Cuenta los mensajes de la otra parte: para monitoreo, los del cliente; para un cliente, los de monitoreo
   y los de una regla. Trae hasta 50 conversaciones, y `no_leidos` suma también las que no caben. Solo aparecen viajes que
   se pueden abrir en el detalle.
-- **Marcas.** Son por usuario y nunca retroceden. Un mensaje que llega después vuelve a contar.
+- **Marcas.** Son por usuario y nunca retroceden. Llegan hasta el `hasta` pedido (el último mensaje visto) y nunca lo pasan; un mensaje que llega después vuelve a contar.
 - **Reintentos.** Repetir la clave con los mismos datos devuelve el mismo mensaje o aviso, sin otro evento.
 
 | Estado | `code` | Cuándo |

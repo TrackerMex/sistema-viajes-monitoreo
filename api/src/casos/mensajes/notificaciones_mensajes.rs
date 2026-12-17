@@ -15,8 +15,8 @@ pub struct SinLeer {
 }
 
 pub enum Marca {
-    Una(i64),
-    Todas,
+    Una(i64, i64),
+    Todas(i64),
 }
 
 pub async fn listar_sin_leer(pool: &PgPool, usuario: &Usuario) -> Result<SinLeer, AppError> {
@@ -51,14 +51,16 @@ pub async fn marcar_leidos(
     fase::confirmar_escritura(&mut tx)
         .await
         .map_err(AppError::para_notificaciones)?;
-    let viaje = match marca {
-        Marca::Una(viaje) => {
+    let (viaje, hasta) = match marca {
+        Marca::Una(viaje, hasta) => {
             exigir_viaje(&mut tx, usuario, viaje).await?;
-            Some(viaje)
+            (Some(viaje), hasta)
         }
-        Marca::Todas => None,
+        Marca::Todas(hasta) => (None, hasta),
     };
-    db::marcar(&mut tx, usuario, viaje).await.map_err(rechazo)?;
+    db::marcar(&mut tx, usuario, viaje, hasta)
+        .await
+        .map_err(rechazo)?;
     let conversaciones = db::sin_leer(&mut tx, usuario).await?;
     tx.commit().await?;
     Ok(SinLeer {

@@ -391,7 +391,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Marca como leídas todas las conversaciones. Sin cuerpo, o `{}`. */
+        /** Marca como leídas todas las conversaciones hasta el mensaje visto. */
         post: operations["marcar_todos_los_mensajes"];
         delete?: never;
         options?: never;
@@ -1881,8 +1881,22 @@ export interface components {
             viajes_nuevos: number;
         };
         MarcaDeMensajes: {
+            /**
+             * Format: int64
+             * @description Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+             *     llega hasta ahí y nunca lo pasa (R8).
+             */
+            hasta: number;
             /** Format: int64 */
             viaje_id: number;
+        };
+        MarcaDeTodasMensajes: {
+            /**
+             * Format: int64
+             * @description Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+             *     llega hasta ahí y nunca lo pasa (R8).
+             */
+            hasta: number;
         };
         MarcaPlanificacion: {
             /** Format: int64 */
@@ -5102,7 +5116,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcaDeTodasMensajes"];
+            };
+        };
         responses: {
             /** @description Lo que queda sin leer */
             200: {
@@ -5113,7 +5131,7 @@ export interface operations {
                     "application/json": components["schemas"]["MensajesSinLeer"];
                 };
             };
-            /** @description `datos_invalidos`: el cuerpo trae un campo */
+            /** @description `datos_invalidos`: el cuerpo trae un campo de más, o `hasta` ausente o menor que 1 */
             400: {
                 headers: {
                     [name: string]: unknown;

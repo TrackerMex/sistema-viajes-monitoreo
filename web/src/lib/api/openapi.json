@@ -3002,8 +3002,18 @@
         "tags": [
           "mensajes"
         ],
-        "summary": "Marca como leídas todas las conversaciones. Sin cuerpo, o `{}`.",
+        "summary": "Marca como leídas todas las conversaciones hasta el mensaje visto.",
         "operationId": "marcar_todos_los_mensajes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaDeTodasMensajes"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Lo que queda sin leer",
@@ -3016,7 +3026,7 @@
             }
           },
           "400": {
-            "description": "`datos_invalidos`: el cuerpo trae un campo",
+            "description": "`datos_invalidos`: el cuerpo trae un campo de más, o `hasta` ausente o menor que 1",
             "content": {
               "application/json": {
                 "schema": {
@@ -11522,12 +11532,34 @@
       "MarcaDeMensajes": {
         "type": "object",
         "required": [
-          "viaje_id"
+          "viaje_id",
+          "hasta"
         ],
         "properties": {
+          "hasta": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id del mensaje más nuevo que la persona tenía en pantalla; la marca\nllega hasta ahí y nunca lo pasa (R8).",
+            "minimum": 1
+          },
           "viaje_id": {
             "type": "integer",
             "format": "int64",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "MarcaDeTodasMensajes": {
+        "type": "object",
+        "required": [
+          "hasta"
+        ],
+        "properties": {
+          "hasta": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id del mensaje más nuevo que la persona tenía en pantalla; la marca\nllega hasta ahí y nunca lo pasa (R8).",
             "minimum": 1
           }
         },
