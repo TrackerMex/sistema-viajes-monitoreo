@@ -156,3 +156,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - Unión 20: auditoría de agy2 SIN HALLAZGOS BLOQUEANTES (b507993 conserva cf36453/d58, 0017, 0018 y trae completo el mapa; auth_rls cuenta bitacora_eventos=11 con las cuatro features). Init completo sobre integracion-20 sigue corriendo con oc2.
 - 18: oc3 corre focalizadas reglas_* en segundo plano para su veredicto de API; oc4 trabaja web/rutas en motor-18. Sq2 (documento 17) y agy (review-plan 18) terminaron su preparación.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~16:37 (automatización)
+- Unión 20: init completo de oc2 sigue corriendo (~14 min). Al pasar: fusión integracion-20 a main y cierre de la 20 (21/24).
+- 18: oc3 espera sus focalizadas reglas_* en segundo plano para el veredicto de API; oc4 sumó commit 4f3af40 (la acción expone su viaje) y sigue con la web (estados/filtros/cola).
+- Nada despachado esta corrida.
