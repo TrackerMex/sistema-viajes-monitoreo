@@ -13,7 +13,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Method, Request};
 use comun::lectura::{Api, escenario};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -175,6 +175,19 @@ const HORARIOS: &[&str] = &[
     "regreso_origen_real",
     "diferencia_descarga_minutos",
 ];
+/// Sin velocidad, rumbo, detenido ni recorrido.
+const MAPA: &[&str] = &[
+    "geocodificado",
+    "aviso_ruta",
+    "gps",
+    "eta",
+    "km_restantes",
+    "avance_pct",
+    "paradas",
+];
+const GPS: &[&str] = &["lat", "lng", "ts"];
+const PARADA: &[&str] = &["tipo", "etiqueta", "lat", "lng"];
+
 /// La vista del enlace y sus claves por nivel.
 async fn vista(api: &Api) -> (Value, Niveles) {
     let respuesta = pedir(api, TOKEN).await;
@@ -269,6 +282,137 @@ async fn r12_el_permiso_del_mapa_sale_como_se_guardo(pool: PgPool) {
         let (cuerpo, _) = vista(&api).await;
         assert_eq!(cuerpo["mostrar_mapa"], mapa, "la API");
     }
+}
+
+const CON_MAPA: Permisos = Permisos {
+    operador: false,
+    horarios: false,
+    mapa: true,
+};
+
+/// Viaje 5 del escenario (LB-201, en curso desde las 08:05): su ruta, de un
+/// grado de latitud, con coordenadas y dos posiciones del viaje y una de antes.
+/// El reloj de la API está en las 12:00.
+async fn viaje_en_el_mapa(pool: &PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO ubicaciones (texto_normalizado, etiqueta, punto) VALUES \
+           ('patio leon', 'Interna: León', ST_MakePoint(-101, 21)::geography), \
+           ('planta silao', 'Interna: Silao', ST_MakePoint(-101, 20.75)::geography), \
+           ('patio queretaro', 'Interna: Qro', ST_MakePoint(-101, 20)::geography); \
+         INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) VALUES \
+           (3, 2, '2026-12-11 08:00-06', ST_MakePoint(-101, 25)::geography, 40, 180), \
+           (3, 2, '2026-12-11 10:00-06', ST_MakePoint(-101, 20.75)::geography, 60, 180), \
+           (3, 2, '2026-12-11 11:55-06', ST_MakePoint(-101, 20.5)::geography, 50, 180)",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_el_mapa_del_enlace_trae_lo_minimo(pool: PgPool) {
+    let api = preparar(&pool).await;
+    viaje_en_el_mapa(&pool).await;
+    sembrar_en(&pool, 5, CON_MAPA).await;
+    let (cuerpo, vistas) = vista(&api).await;
+    assert_eq!(
+        cuerpo["mapa"],
+        json!({
+            "geocodificado": true,
+            "aviso_ruta": null,
+            "gps": {"lat": 20.5, "lng": -101.0, "ts": "2026-12-11T11:55:00-06:00"},
+            "eta": "2026-12-11T13:23:02-06:00",
+            "km_restantes": 69.2,
+            "avance_pct": 50,
+            // El texto del viaje, no la etiqueta interna del lugar.
+            "paradas": [
+                {"tipo": "origen", "etiqueta": "Patio León", "lat": 21.0, "lng": -101.0},
+                {"tipo": "parada", "etiqueta": "Planta Silao", "lat": 20.75, "lng": -101.0},
+                {"tipo": "destino", "etiqueta": "Patio Querétaro", "lat": 20.0, "lng": -101.0}
+            ]
+        })
+    );
+    assert_eq!(cuerpo["operador"], Value::Null, "sin su permiso");
+    assert_eq!(
+        vistas,
+        niveles(&[
+            ("", RAIZ),
+            ("tramos[]", TRAMO),
+            ("mapa", MAPA),
+            ("mapa.gps", GPS),
+            ("mapa.paradas[]", PARADA),
+        ])
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_sin_permiso_o_fuera_de_curso_no_hay_mapa(pool: PgPool) {
+    let api = preparar(&pool).await;
+    viaje_en_el_mapa(&pool).await;
+    let sin_mapa = Permisos {
+        operador: true,
+        horarios: true,
+        mapa: false,
+    };
+    sembrar_en(&pool, 5, sin_mapa).await;
+    let (cuerpo, _) = vista(&api).await;
+    assert_eq!(cuerpo["mapa"], Value::Null);
+    assert!(cuerpo["operador"].is_string(), "lo demás sigue igual");
+
+    sembrar_en(&pool, 5, CON_MAPA).await;
+    assert!(vista(&api).await.0["mapa"].is_object());
+    for estado in ["planificado", "completado", "cancelado"] {
+        sqlx::query("UPDATE viajes SET estado = $1::text::viajes_estado WHERE id = 5")
+            .bind(estado)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let (cuerpo, _) = vista(&api).await;
+        assert_eq!(cuerpo["estado"], estado);
+        assert_eq!(cuerpo["mapa"], Value::Null, "{estado}");
+        assert_eq!(cuerpo["mostrar_mapa"], true, "{estado}");
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_el_enlace_no_ensena_posiciones_de_otro_viaje_ni_de_otro_cliente(pool: PgPool) {
+    let api = preparar(&pool).await;
+    viaje_en_el_mapa(&pool).await;
+    sembrar_en(&pool, 5, CON_MAPA).await;
+
+    // Solo queda la de antes del viaje.
+    sqlx::query("DELETE FROM posiciones_gps WHERE ts > '2026-12-11 08:05-06'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (cuerpo, vistas) = vista(&api).await;
+    for campo in ["gps", "eta", "km_restantes", "avance_pct"] {
+        assert_eq!(cuerpo["mapa"][campo], Value::Null, "{campo}");
+    }
+    assert_eq!(cuerpo["mapa"]["geocodificado"], true);
+    assert!(!vistas.contains_key("mapa.gps"));
+
+    // Durante el viaje, pero de cuando la unidad era de otro cliente.
+    sqlx::query(
+        "INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         VALUES (3, 1, '2026-12-11 11:55-06', ST_MakePoint(-101, 20.5)::geography, 50, 180)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(vista(&api).await.0["mapa"]["gps"], Value::Null);
+
+    // Sin coordenadas de la ruta sale el aviso.
+    sqlx::query("DELETE FROM ubicaciones WHERE texto_normalizado = 'patio leon'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (cuerpo, _) = vista(&api).await;
+    assert_eq!(cuerpo["mapa"]["geocodificado"], false);
+    assert_eq!(
+        cuerpo["mapa"]["aviso_ruta"],
+        "Falta georreferenciar esta ruta personalizada."
+    );
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

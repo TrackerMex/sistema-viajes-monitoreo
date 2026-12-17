@@ -2,11 +2,15 @@
 //! desde lo que devuelve la función de servicio y recorta por permisos. Sin
 //! enlace activo o con el viaje en papelera no hay fila: el mismo 404.
 
+use std::time::SystemTime;
+
 use serde_json::Value;
 use sqlx::PgPool;
 
+use crate::db::formato;
 use crate::db::seguimiento_publico::{self, FilaPublica};
-use crate::domain::mapa::{LugaresDelTramo, Recorrido};
+use crate::domain::mapa::{LugaresDelTramo, Medidas, Recorrido};
+use crate::domain::viajes::EstadoViaje;
 use crate::error::AppError;
 
 /// Horarios de un tramo: solo salen con `mostrar_horarios` (R7).
@@ -193,12 +197,39 @@ fn armar(fila: FilaPublica) -> Result<VistaPublica, AppError> {
     })
 }
 
+/// Solo se busca el mapa con su permiso y con el viaje en curso. La función
+/// SQL lo vuelve a comprobar.
+fn lleva_mapa(vista: &VistaPublica) -> bool {
+    vista.mostrar_mapa && vista.estado == EstadoViaje::EnCurso.como_texto()
+}
+
 /// La vista pública de la huella dada; sin fila, el 404 único de R8.
-pub async fn ver_publico(pool: &PgPool, huella: &str) -> Result<VistaPublica, AppError> {
-    let fila = seguimiento_publico::por_huella(pool, huella)
+pub async fn ver_publico(
+    pool: &PgPool,
+    huella: &str,
+    ahora: SystemTime,
+) -> Result<VistaPublica, AppError> {
+    let mut tx = seguimiento_publico::transaccion(pool).await?;
+    let fila = seguimiento_publico::por_huella(&mut tx, huella)
         .await?
         .ok_or(AppError::EnlaceNoDisponible)?;
-    armar(fila)
+    let mut vista = armar(fila)?;
+    if lleva_mapa(&vista)
+        && let Some(fila) = seguimiento_publico::mapa_por_huella(&mut tx, huella).await?
+    {
+        let recorrido = Medidas::from(fila.medidas).calcular(formato::segundos(ahora));
+        let eta = formato::instantes(&mut tx, &[recorrido.eta_segundos])
+            .await?
+            .pop()
+            .flatten();
+        vista.mapa = Some(MapaPublico {
+            lugares: fila.lugares.into(),
+            recorrido,
+            eta,
+        });
+    }
+    tx.commit().await?;
+    Ok(vista)
 }
 
 #[cfg(test)]
@@ -247,6 +278,26 @@ mod pruebas {
             let mut fila = fila(true, true);
             fila.mostrar_mapa = mapa;
             assert_eq!(armar(fila).unwrap().mostrar_mapa, mapa);
+        }
+    }
+
+    #[test]
+    fn r12_el_mapa_se_busca_solo_con_permiso_y_en_curso() {
+        for (mapa, estado, esperado) in [
+            (true, "en_curso", true),
+            (false, "en_curso", false),
+            (true, "planificado", false),
+            (true, "completado", false),
+            (true, "cancelado", false),
+        ] {
+            let mut fila = fila(true, true);
+            fila.mostrar_mapa = mapa;
+            fila.estado = estado.to_owned();
+            assert_eq!(
+                lleva_mapa(&armar(fila).unwrap()),
+                esperado,
+                "{mapa} {estado}"
+            );
         }
     }
 

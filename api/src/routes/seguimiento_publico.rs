@@ -250,7 +250,8 @@ pub async fn ver(
     let Some(token) = token.filter(|token| formato_valido(token)) else {
         return Err(AppError::EnlaceNoDisponible);
     };
-    let vista = ver_publico::ver_publico(&estado.pool, &huella(&token)).await?;
+    let ahora = estado.reloj.ahora();
+    let vista = ver_publico::ver_publico(&estado.pool, &huella(&token), ahora).await?;
     Ok(Json(VistaDelEnlace::from(vista)))
 }
 
