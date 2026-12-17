@@ -143,7 +143,7 @@ export function CampanaMensajes({ api, idSesion }: PropsDeCampanaMensajes) {
     permisoEscritorio,
     solicitarPermisoEscritorio,
     sincronizarPermisoEscritorio,
-  } = useNotificacionesMensajes({ api, idSesion, habilitado: true });
+  } = useNotificacionesMensajes({ api, idSesion, habilitado: idSesion !== null });
 
   async function alAbrirConversacion(conversacion: ConversacionMensaje) {
     const sesionAlPulsar = idSesionRef.current;

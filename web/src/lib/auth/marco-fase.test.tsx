@@ -61,6 +61,28 @@ describe("R22–R24: MarcoDeUsuario y la línea de fase", () => {
     expect(screen.queryByText(/Solo lectura/)).toBeNull();
     expect(screen.queryByText(/10:42/)).toBeNull();
   });
+
+  it("R12/M10: el marco del cliente pide la campana de mensajes con su sesión", async () => {
+    respuestas.set(YO, yo("cliente_editor"));
+    respuestas.set(FASE, {
+      estado: 200,
+      cuerpo: {
+        escritura_nativa: true,
+        solo_lectura: false,
+        ultimo_refresco: "2026-12-16T10:42:00-06:00",
+        atrasado: false,
+      } satisfies RespuestaFase,
+    });
+    respuestas.set("/api/v2/notificaciones/mensajes", {
+      estado: 200,
+      cuerpo: { conversaciones: [], no_leidos: 0, solo_lectura: false },
+    });
+
+    montar("/mis-viajes");
+
+    expect(await screen.findByRole("heading", { name: "Mis viajes" })).toBeTruthy();
+    await waitFor(() => expect(rutasPedidas()).toContain("/api/v2/notificaciones/mensajes"));
+  });
 });
 
 const DETALLE = "/api/v2/viajes/7";

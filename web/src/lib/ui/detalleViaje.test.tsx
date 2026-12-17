@@ -26,7 +26,7 @@ vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso"))
 usarEntornoDePrueba();
 const ruta = "/viajes/812345";
 const detalle = "/api/v2" + ruta;
-const conversacion = detalle + "/mensajes?limite=100";
+const conversacion = detalle + "/mensajes?limite=50";
 const copia = (ultimo_refresco: string) => ({
   estado: 200,
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },

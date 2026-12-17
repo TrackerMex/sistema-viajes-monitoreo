@@ -4,10 +4,17 @@
 // el contrato (contrato-listo.md) se cambian por los generados sin tocar la
 // pantalla. El área de texto es propia de esta feature (enmienda técnica:
 // no se toca Campo.tsx) sobre el `Textarea` de shadcn ya tematizado.
+//
+// Identidad (cruce H1/H6): el componente exportado lee la sesión del
+// contexto y monta la conversación interna con `key` de viaje + sesión, así
+// que al cambiar de viaje o de cuenta la instancia anterior se desmonta
+// entera (borrador, error, pendiente, clave y caché) y una respuesta tardía
+// suya no puede tocar la vista nueva.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
+import { SesionActiva } from "../auth/estado";
 import { useFase } from "../api/fase";
 import { formatearFechaHora } from "../dominio/fechas";
 import { Aviso } from "./Aviso";
@@ -33,7 +40,7 @@ export interface MensajeDeViaje {
 interface RespuestaMensajes {
   mensajes: MensajeDeViaje[];
   total: number;
-  pagina: number;
+  hay_anteriores: boolean;
   limite: number;
 }
 
@@ -43,6 +50,8 @@ export interface PropsDeConversacion {
 }
 
 const MAXIMO = 2000;
+/** Página que abre la conversación (el máximo que acepta R2). */
+const LIMITE_PAGINA = 50;
 /** Mismo sondeo que la campana de la 12 (`INTERVALO_SONDEO_MS`). */
 const INTERVALO_SONDEO_MS = 30_000;
 
@@ -57,6 +66,22 @@ function claveNueva(): string {
 }
 
 export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
+  const idSesion = useContext(SesionActiva);
+  return (
+    <ConversacionInterna
+      key={`${viajeId}:${idSesion ?? ""}`}
+      api={api}
+      viajeId={viajeId}
+      idSesion={idSesion}
+    />
+  );
+}
+
+interface PropsInternas extends PropsDeConversacion {
+  idSesion: string | null;
+}
+
+function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
   const confirmar = useConfirmacion();
   const queryClient = useQueryClient();
   const fase = useFase(api);
@@ -67,20 +92,66 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
   // Tras un fallo sin respuesta clara, reintentar repite el mismo cuerpo con
   // la misma clave y los campos quedan bloqueados hasta resolverlo (14/15).
   const [pendiente, setPendiente] = useState<{ clave: string; cuerpo: string } | null>(null);
-  const claveRef = useRef<string | null>(null);
+  // La clave pertenece a un cuerpo (H2): solo se conserva para reintentar el
+  // mismo texto tras un resultado incierto; si el cuerpo cambia, hay clave nueva.
+  const claveRef = useRef<{ clave: string; cuerpo: string } | null>(null);
+  const controladorRef = useRef<AbortController | null>(null);
+  const vivoRef = useRef(true);
+  // Lotes más antiguos ya cargados con «Ver mensajes anteriores» (H3): se
+  // conservan aunque el sondeo refresque la página más reciente.
+  const [anteriores, setAnteriores] = useState<MensajeDeViaje[]>([]);
+  const [hayAnterioresLejos, setHayAnterioresLejos] = useState<boolean | null>(null);
+  const [cargandoAnteriores, setCargandoAnteriores] = useState(false);
+  const [errorAnteriores, setErrorAnteriores] = useState(false);
+  // Resumen para el único elemento vivo (H5): la lista no se lee entera.
+  const [anuncio, setAnuncio] = useState("");
+  const vistosRef = useRef<Set<number>>(new Set());
+  const primeraCargaRef = useRef(true);
 
-  const claveConsulta = ["viaje-mensajes", viajeId] as const;
+  useEffect(() => {
+    vivoRef.current = true;
+    return () => {
+      vivoRef.current = false;
+      controladorRef.current?.abort();
+    };
+  }, []);
+
+  const claveConsulta = ["viaje-mensajes", idSesion, viajeId] as const;
+  const rutaMensajes = `/api/v2/viajes/${viajeId}/mensajes` as RutaDeApi;
   const consulta = useQuery<RespuestaMensajes>({
     queryKey: claveConsulta,
     retry: false,
     refetchInterval: INTERVALO_SONDEO_MS,
     queryFn: async ({ signal }) => {
-      const ruta = `/api/v2/viajes/${viajeId}/mensajes?limite=100` as RutaDeApi;
-      return api(ruta, { signal });
+      return api(`${rutaMensajes}?limite=${LIMITE_PAGINA}` as RutaDeApi, { signal });
     },
   });
 
-  const mensajes = consulta.data?.mensajes ?? [];
+  // Anuncio de novedades del sondeo: solo ids nunca vistos, en un resumen.
+  const paginaActual = consulta.data?.mensajes ?? [];
+  useEffect(() => {
+    if (!consulta.data) return;
+    const nuevos = paginaActual.filter((m) => !vistosRef.current.has(m.id));
+    for (const m of paginaActual) vistosRef.current.add(m.id);
+    if (!primeraCargaRef.current && nuevos.length > 0) {
+      setAnuncio(
+        `${nuevos.length} mensaje${nuevos.length === 1 ? "" : "s"} nuevo${nuevos.length === 1 ? "" : "s"}`,
+      );
+    }
+    primeraCargaRef.current = false;
+    // Solo de la página actual: si ya cargamos lotes más antiguos, manda lo
+    // que diga el último lote lejano, no esta página más reciente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consulta.data]);
+
+  const mensajes = [
+    ...anteriores,
+    ...paginaActual.filter((m) => !anteriores.some((a) => a.id === m.id)),
+  ];
+  const hayAnteriores =
+    anteriores.length > 0
+      ? (hayAnterioresLejos ?? false)
+      : (consulta.data?.hay_anteriores ?? false);
   const bloqueado = enviando || pendiente !== null;
 
   function validar(valor: string): string | null {
@@ -90,16 +161,50 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
     return null;
   }
 
+  async function cargarAnteriores() {
+    if (cargandoAnteriores || mensajes.length === 0) return;
+    const controlador = new AbortController();
+    controladorRef.current = controlador;
+    setCargandoAnteriores(true);
+    setErrorAnteriores(false);
+    try {
+      const antesDe = mensajes[0]!.id;
+      const respuesta = (await api(
+        `${rutaMensajes}?limite=${LIMITE_PAGINA}&antes_de=${antesDe}` as RutaDeApi,
+        { signal: controlador.signal },
+      )) as RespuestaMensajes;
+      if (!vivoRef.current || controlador.signal.aborted) return;
+      for (const m of respuesta.mensajes) vistosRef.current.add(m.id);
+      setAnteriores((previos) => [
+        ...respuesta.mensajes.filter((m) => !previos.some((p) => p.id === m.id)),
+        ...previos,
+      ]);
+      setHayAnterioresLejos(respuesta.hay_anteriores);
+    } catch {
+      if (!vivoRef.current || controlador.signal.aborted) return;
+      setErrorAnteriores(true);
+    } finally {
+      if (vivoRef.current) setCargandoAnteriores(false);
+      if (controladorRef.current === controlador) controladorRef.current = null;
+    }
+  }
+
   async function enviar(cuerpo: string, clave: string) {
+    const controlador = new AbortController();
+    controladorRef.current = controlador;
     setEnviando(true);
     setFallo(null);
     try {
-      const ruta = `/api/v2/viajes/${viajeId}/mensajes` as RutaDeApi;
-      await api(ruta, {
+      const creado = (await api(rutaMensajes, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": clave },
         body: JSON.stringify({ cuerpo }),
-      });
+        signal: controlador.signal,
+      })) as MensajeDeViaje;
+      // Si esta instancia ya no es la viva (cambió el viaje o la sesión), su
+      // respuesta tardía no toca la vista nueva.
+      if (!vivoRef.current || controlador.signal.aborted) return;
+      if (typeof creado?.id === "number") vistosRef.current.add(creado.id);
       setTexto("");
       setErrorCampo(null);
       setPendiente(null);
@@ -107,9 +212,11 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
       confirmar?.("Mensaje enviado.");
       await queryClient.invalidateQueries({ queryKey: claveConsulta });
     } catch (error) {
+      if (controlador.signal.aborted || !vivoRef.current) return;
       if (error instanceof ErrorDeApi && error.codigo === "solo_lectura") {
-        // Respuesta clara del servidor: se enseña su texto y el borrador
-        // queda editable (la fase también se entera por el cliente).
+        // Respuesta clara del servidor: se enseña su texto, el borrador queda
+        // editable y la clave se descarta (H2).
+        claveRef.current = null;
         setFallo(error.message);
       } else if (error instanceof ErrorDeApi && (error.estado === 0 || error.estado >= 500)) {
         // Sin respuesta clara: el envío pudo confirmarse. Se bloquea el
@@ -117,13 +224,16 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
         setPendiente({ clave, cuerpo });
         setFallo("No se pudo enviar el mensaje. Tu conexión parece interrumpida.");
       } else if (error instanceof ErrorDeApi) {
+        // 400/409: respuesta clara; la clave no se reutiliza con otro cuerpo.
+        claveRef.current = null;
         setFallo(error.message);
       } else {
         setPendiente({ clave, cuerpo });
         setFallo("No se pudo enviar el mensaje. Tu conexión parece interrumpida.");
       }
     } finally {
-      setEnviando(false);
+      if (vivoRef.current) setEnviando(false);
+      if (controladorRef.current === controlador) controladorRef.current = null;
     }
   }
 
@@ -132,8 +242,11 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
     const error = validar(texto);
     setErrorCampo(error);
     if (error) return;
-    claveRef.current ??= claveNueva();
-    void enviar(texto.trim(), claveRef.current);
+    const cuerpo = texto.trim();
+    if (claveRef.current?.cuerpo !== cuerpo) {
+      claveRef.current = { clave: claveNueva(), cuerpo };
+    }
+    void enviar(cuerpo, claveRef.current.clave);
   }
 
   function alCambiar(valor: string) {
@@ -149,6 +262,11 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
     <Tarjeta como="section" aria-label="Mensajes del viaje" className="min-w-0">
       <div className="flex min-w-0 flex-col gap-4 p-4">
         <h2 className="text-seccion font-semibold text-texto">Mensajes</h2>
+        {/* Único elemento vivo de la conversación: anuncia el resumen de
+            mensajes nuevos, nunca la lista entera (H5). */}
+        <output className="sr-only" aria-live="polite">
+          {anuncio}
+        </output>
 
         {consulta.isPending ? (
           <Esqueleto etiqueta="Cargando los mensajes" className="h-24 w-full" />
@@ -166,33 +284,52 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
         ) : mensajes.length === 0 ? (
           <Vacio>Aún no hay mensajes en este viaje.</Vacio>
         ) : (
-          <ul className="flex min-w-0 flex-col gap-4">
-            {mensajes.map((mensaje) => (
-              <li key={mensaje.id} className="flex min-w-0 gap-3">
-                <Avatar nombre={mensaje.autor_nombre} tamano={36} decorativo />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <strong className="wrap-break-word text-cuerpo text-texto">
-                      {mensaje.autor_nombre}
-                    </strong>
-                    <span className="text-etiqueta text-texto-2">
-                      {ETIQUETAS_ORIGEN[mensaje.origen]}
-                    </span>
-                    <time
-                      dateTime={mensaje.created_at}
-                      className="text-etiqueta text-texto-tenue tabular-nums"
-                    >
-                      {formatearFechaHora(mensaje.created_at)}
-                    </time>
+          <>
+            {hayAnteriores || errorAnteriores ? (
+              <div>
+                <Boton
+                  variante="borde"
+                  cargando={cargandoAnteriores}
+                  disabled={cargandoAnteriores}
+                  onClick={() => void cargarAnteriores()}
+                >
+                  Ver mensajes anteriores
+                </Boton>
+                {errorAnteriores ? (
+                  <p className="mt-2 text-cuerpo-chico text-retraso">
+                    No se pudieron cargar los mensajes anteriores.
                   </p>
-                  {/* Texto literal: nunca HTML, aunque el cuerpo lo parezca. */}
-                  <p className="wrap-break-word whitespace-pre-wrap text-cuerpo text-texto">
-                    {mensaje.cuerpo}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+                ) : null}
+              </div>
+            ) : null}
+            <ul className="flex min-w-0 flex-col gap-4">
+              {mensajes.map((mensaje) => (
+                <li key={mensaje.id} className="flex min-w-0 gap-3">
+                  <Avatar nombre={mensaje.autor_nombre} tamano={36} decorativo />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <strong className="wrap-break-word text-cuerpo text-texto">
+                        {mensaje.autor_nombre}
+                      </strong>
+                      <span className="text-etiqueta text-texto-2">
+                        {ETIQUETAS_ORIGEN[mensaje.origen]}
+                      </span>
+                      <time
+                        dateTime={mensaje.created_at}
+                        className="text-etiqueta text-texto-tenue tabular-nums"
+                      >
+                        {formatearFechaHora(mensaje.created_at)}
+                      </time>
+                    </p>
+                    {/* Texto literal: nunca HTML, aunque el cuerpo lo parezca. */}
+                    <p className="wrap-break-word whitespace-pre-wrap text-cuerpo text-texto">
+                      {mensaje.cuerpo}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {fase.soloLectura ? (
@@ -219,7 +356,6 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
                     disabled={enviando}
                     onClick={() => {
                       setPendiente(null);
-                      claveRef.current = null;
                       setFallo(null);
                     }}
                   >
@@ -252,7 +388,6 @@ export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
             aria-describedby={`${idConteo}${errorCampo ? ` ${idError}` : ""}`}
             placeholder="Escribe un mensaje para este viaje…"
             onChange={(evento) => alCambiar(evento.currentTarget.value)}
-            onBlur={() => setErrorCampo(validar(texto))}
           />
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             {errorCampo ? (

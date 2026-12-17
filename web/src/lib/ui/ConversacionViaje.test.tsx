@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 // Conversación del viaje (migracion-mensajes-viaje, R10 y estados de R13).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClienteApi } from "../auth/api";
+import { SesionActiva } from "../auth/estado";
 import { ErrorDeApi } from "../api/cliente";
 import { ConversacionViaje } from "./ConversacionViaje";
 import { Confirmaciones } from "./Toast";
@@ -14,6 +15,7 @@ import { Confirmaciones } from "./Toast";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 interface MensajeFake {
@@ -50,6 +52,12 @@ interface OpcionesFake {
 
 function apiFalsa(opciones: OpcionesFake = {}) {
   const mensajes = [...(opciones.mensajes ?? [])];
+  const almacenes = new Map<number, MensajeFake[]>([[102, mensajes]]);
+  const listaDe = (id: number) => {
+    const lista = almacenes.get(id) ?? [];
+    almacenes.set(id, lista);
+    return lista;
+  };
   const llamadas: Array<{ ruta: string; init: RequestInit | undefined }> = [];
   const handler = async (ruta: string, init?: RequestInit) => {
     llamadas.push({ ruta, init });
@@ -61,14 +69,30 @@ function apiFalsa(opciones: OpcionesFake = {}) {
         atrasado: false,
       };
     }
-    if (ruta === "/api/v2/viajes/102/mensajes" && init?.method === "POST") {
-      return opciones.alEnviar
-        ? opciones.alEnviar(init)
-        : { mensajes: [...mensajes], total: mensajes.length, pagina: 1, limite: 100 };
-    }
-    if (ruta.startsWith("/api/v2/viajes/102/mensajes")) {
-      if (opciones.alCargar) return opciones.alCargar();
-      return { mensajes, total: mensajes.length, pagina: 1, limite: 100 };
+    const deViaje = /^\/api\/v2\/viajes\/(\d+)\/mensajes(?:\?(.*))?$/.exec(ruta);
+    if (deViaje) {
+      const viajeId = Number(deViaje[1]);
+      const lista = listaDe(viajeId);
+      if (init?.method === "POST") {
+        if (viajeId === 102 && opciones.alEnviar) return opciones.alEnviar(init);
+        const cuerpo = (JSON.parse(String(init.body)) as { cuerpo: string }).cuerpo;
+        const nuevo = mensaje({ id: 900 + lista.length, viaje_id: viajeId, cuerpo });
+        lista.push(nuevo);
+        return nuevo;
+      }
+      if (viajeId === 102 && opciones.alCargar) return opciones.alCargar();
+      // Contrato nuevo (R2 enmendado): los `limite` más recientes, o los
+      // anteriores a `antes_de`, con `hay_anteriores`.
+      const params = new URLSearchParams(deViaje[2] ?? "");
+      const limite = Number(params.get("limite") ?? 50);
+      const antesDe = params.get("antes_de");
+      const pool = antesDe === null ? lista : lista.filter((m) => m.id < Number(antesDe));
+      return {
+        mensajes: pool.slice(-limite),
+        total: lista.length,
+        hay_anteriores: pool.length > limite,
+        limite,
+      };
     }
     throw new Error(`Ruta sin respuesta en la prueba: ${ruta}`);
   };
@@ -93,16 +117,31 @@ async function campoListo(): Promise<HTMLTextAreaElement> {
   return campo;
 }
 
-function montar(api: ClienteApi) {
+function montar(api: ClienteApi, opciones: { viajeId?: number; idSesion?: string | null } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  let sesion: string | null = opciones.idSesion ?? null;
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <Confirmaciones>{children}</Confirmaciones>
+      <SesionActiva.Provider value={sesion}>
+        <Confirmaciones>{children}</Confirmaciones>
+      </SesionActiva.Provider>
     </QueryClientProvider>
   );
-  return render(<ConversacionViaje api={api} viajeId={102} />, { wrapper: Wrapper });
+  const resultado = render(<ConversacionViaje api={api} viajeId={opciones.viajeId ?? 102} />, {
+    wrapper: Wrapper,
+  });
+  return {
+    ...resultado,
+    queryClient,
+    cambiarViaje: (viajeId: number) =>
+      resultado.rerender(<ConversacionViaje api={api} viajeId={viajeId} />),
+    cambiarSesion: (idSesion: string | null, viajeId = opciones.viajeId ?? 102) => {
+      sesion = idSesion;
+      resultado.rerender(<ConversacionViaje api={api} viajeId={viajeId} />);
+    },
+  };
 }
 
 describe("R10: ConversacionViaje", () => {
@@ -336,5 +375,215 @@ describe("R13: estados de la conversación", () => {
     await usuario.type(campo, "Hola mundo");
     expect(screen.getByText("10/2000")).toBeTruthy();
     expect(within(document.body).getByLabelText("Mensaje")).toBe(campo);
+  });
+});
+
+describe("Cruce web: identidad, clave, contrato nuevo, anuncio y sondeo", () => {
+  it("R10/H1: al cambiar de viaje se descartan borrador, error y envío pendiente", async () => {
+    const { api, llamadas } = apiFalsa({
+      mensajes: [mensaje()],
+      alEnviar: async () => {
+        throw new ErrorDeApi(500, "interno", "Fallo interno.");
+      },
+    });
+    const { cambiarViaje } = montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.type(campo, "Borrador del 102");
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+
+    cambiarViaje(103);
+    const campoNuevo = await campoListo();
+    expect(campoNuevo.value).toBe("");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(
+      screen.queryByText("No se pudo enviar el mensaje. Tu conexión parece interrumpida."),
+    ).toBeNull();
+
+    // Enviar en el viaje nuevo va a su ruta, sin el cuerpo ni la clave del 102.
+    await usuario.type(campoNuevo, "Hola 103");
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByText("Mensaje enviado.")).toBeTruthy();
+    const posts103 = llamadas.filter(
+      (l) => l.ruta === "/api/v2/viajes/103/mensajes" && l.init?.method === "POST",
+    );
+    expect(posts103).toHaveLength(1);
+    expect(JSON.parse(String(posts103[0]?.init?.body))).toEqual({ cuerpo: "Hola 103" });
+  });
+
+  it("R10/H1: una respuesta tardía del viaje anterior no toca el nuevo", async () => {
+    let resolver!: (valor: unknown) => void;
+    const { api } = apiFalsa({
+      mensajes: [mensaje()],
+      alEnviar: () =>
+        new Promise((resolve) => {
+          resolver = resolve;
+        }),
+    });
+    const { cambiarViaje } = montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.type(campo, "Tarde");
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+
+    cambiarViaje(103);
+    const campoNuevo = await campoListo();
+    expect(campoNuevo.value).toBe("");
+    await act(async () => {
+      resolver(mensaje({ id: 55, cuerpo: "Tarde" }));
+    });
+    await waitFor(() => expect(campoNuevo.value).toBe(""));
+    expect(screen.queryByText("Mensaje enviado.")).toBeNull();
+    expect(screen.queryByText("Tarde")).toBeNull();
+  });
+
+  it("R10/H1/H6: al cambiar de sesión se descartan el borrador y se vuelve a pedir la conversación", async () => {
+    const { api, llamadas } = apiFalsa({ mensajes: [mensaje()] });
+    const { cambiarSesion } = montar(api, { idSesion: "ses-1" });
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.type(campo, "Borrador de la sesión 1");
+    const getsAntes = llamadas.filter(
+      (l) => l.ruta.startsWith("/api/v2/viajes/102/mensajes") && l.init?.method !== "POST",
+    ).length;
+
+    cambiarSesion("ses-2");
+    const campoNuevo = await campoListo();
+    expect(campoNuevo.value).toBe("");
+    await waitFor(() =>
+      expect(
+        llamadas.filter(
+          (l) => l.ruta.startsWith("/api/v2/viajes/102/mensajes") && l.init?.method !== "POST",
+        ).length,
+      ).toBeGreaterThan(getsAntes),
+    );
+  });
+
+  it("R10/H2: si el cuerpo cambia tras un 400, la clave de idempotencia es otra", async () => {
+    const claves: unknown[] = [];
+    let intentos = 0;
+    const { api, mensajes } = apiFalsa({
+      mensajes: [mensaje()],
+      alEnviar: async (init) => {
+        intentos += 1;
+        claves.push((init.headers as Record<string, string> | undefined)?.["Idempotency-Key"]);
+        if (intentos === 1)
+          throw new ErrorDeApi(400, "datos_invalidos", "Revisa «cuerpo»: es obligatorio.");
+        const cuerpo = (JSON.parse(String(init.body)) as { cuerpo: string }).cuerpo;
+        const nuevo = mensaje({ id: 2, cuerpo });
+        mensajes.push(nuevo);
+        return nuevo;
+      },
+    });
+    montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.type(campo, "Primer texto");
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByText("Revisa «cuerpo»: es obligatorio.")).toBeTruthy();
+
+    fireEvent.change(campo, { target: { value: "Segundo texto" } });
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByText("Mensaje enviado.")).toBeTruthy();
+    expect(claves).toHaveLength(2);
+    expect(claves[0]).toBeTruthy();
+    expect(claves[1]).toBeTruthy();
+    expect(claves[1]).not.toBe(claves[0]);
+  });
+
+  it("R10/R2: abre en los más recientes y «Ver mensajes anteriores» agrega arriba sin duplicar ni perderlos con el sondeo", async () => {
+    const muchos = Array.from({ length: 120 }, (_, i) =>
+      mensaje({ id: i + 1, cuerpo: `Mensaje ${i + 1}` }),
+    );
+    const { api, llamadas, mensajes } = apiFalsa({ mensajes: muchos });
+    const { queryClient } = montar(api);
+    const usuario = userEvent.setup();
+    expect(await screen.findByText("Mensaje 120")).toBeTruthy();
+    expect(screen.queryByText("Mensaje 1")).toBeNull();
+    expect(llamadas.filter((l) => l.ruta.includes("antes_de"))).toHaveLength(0);
+
+    await usuario.click(screen.getByRole("button", { name: "Ver mensajes anteriores" }));
+    expect(await screen.findByText("Mensaje 70")).toBeTruthy();
+    expect(screen.queryByText("Mensaje 20")).toBeNull();
+
+    await usuario.click(screen.getByRole("button", { name: "Ver mensajes anteriores" }));
+    expect(await screen.findByText("Mensaje 1")).toBeTruthy();
+    expect(screen.getAllByText("Mensaje 120")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Ver mensajes anteriores" })).toBeNull();
+
+    // El sondeo trae uno nuevo: los anteriores cargados siguen ahí, sin duplicar.
+    // (El temporizador del sondeo lo prueba M1; aquí se refresca la consulta.)
+    mensajes.push(mensaje({ id: 121, cuerpo: "Mensaje 121" }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Mensaje 121")).toBeTruthy();
+    expect(screen.getByText("Mensaje 1")).toBeTruthy();
+    expect(screen.getAllByText("Mensaje 121")).toHaveLength(1);
+  });
+
+  it("R13/H5: salir de un campo intacto no marca error y el sondeo anuncia solo el resumen", async () => {
+    const { api, mensajes } = apiFalsa({ mensajes: [mensaje()] });
+    const { queryClient } = montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.click(campo);
+    await usuario.tab();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("Escribe un mensaje.")).toBeNull();
+
+    expect(screen.queryByText("1 mensaje nuevo")).toBeNull();
+    mensajes.push(
+      mensaje({ id: 2, cuerpo: "Segundo mensaje", autor_nombre: "Eva Editora", origen: "cliente" }),
+    );
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("1 mensaje nuevo")).toBeTruthy();
+    expect(await screen.findByText("Segundo mensaje")).toBeTruthy();
+    // La lista queda fuera de toda región viva; anuncia un único <output>.
+    expect(screen.getByRole("list").getAttribute("aria-live")).toBeNull();
+    expect(document.querySelectorAll("output")).toHaveLength(1);
+    expect(document.querySelector("output")?.getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("R10/M1: el sondeo vuelve a pedir la conversación a los 30 s", async () => {
+    vi.useFakeTimers();
+    const { api, llamadas } = apiFalsa({ mensajes: [mensaje()] });
+    montar(api);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText("Salió de patio a las 09:00.")).toBeTruthy();
+    const gets = () =>
+      llamadas.filter(
+        (l) => l.ruta.startsWith("/api/v2/viajes/102/mensajes") && l.init?.method !== "POST",
+      ).length;
+    expect(gets()).toBe(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(gets()).toBeGreaterThan(1);
+  });
+
+  it("R10/M3: un cuerpo de más de 2000 caracteres no se envía y el error queda asociado", async () => {
+    const { api, llamadas } = apiFalsa({ mensajes: [] });
+    montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Aún no hay mensajes en este viaje.");
+    const campo = await campoListo();
+    fireEvent.change(campo, { target: { value: "x".repeat(2001) } });
+    expect(screen.getByText("2001/2000")).toBeTruthy();
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    const error = await screen.findByText("El mensaje puede tener hasta 2000 caracteres.");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toContain(error.id);
+    expect(llamadas.filter((l) => l.init?.method === "POST")).toHaveLength(0);
   });
 });

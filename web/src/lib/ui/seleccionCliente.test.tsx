@@ -34,7 +34,7 @@ beforeEach(() => {
   });
 });
 const lista = "/api/v2/viajes?con_tramos=true&limite=50&pagina=1";
-const conversacion = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=100`;
+const conversacion = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=50`;
 function responderConversacion(id: number) {
   respuestas.set(conversacion(id), {
     estado: 200,

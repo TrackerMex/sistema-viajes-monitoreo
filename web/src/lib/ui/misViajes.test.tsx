@@ -37,9 +37,8 @@ const copia = (ultimo_refresco: string) => ({
 // las aserciones de orden de los filtros y las páginas. La conversación del
 // viaje selecciona pidiendo sus mensajes: esa ruta se aparta igual que la
 // fase y la campana, para no mezclarla con el orden del portal.
-const mensajesDeViaje = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=100`;
-const esConversacion = (ruta: string) =>
-  /^\/api\/v2\/viajes\/\d+\/mensajes\?limite=100$/.test(ruta);
+const mensajesDeViaje = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=50`;
+const esConversacion = (ruta: string) => /^\/api\/v2\/viajes\/\d+\/mensajes\?limite=50$/.test(ruta);
 function peticionesPortal() {
   const rutas = rutasPedidas();
   expect(rutas.filter((r) => r === fase)).toHaveLength(1);

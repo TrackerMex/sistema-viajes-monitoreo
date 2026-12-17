@@ -5,10 +5,18 @@
 // diálogo queda abierto con un enlace «Abrir WhatsApp» de respaldo a esa
 // misma URL: usarlo no vuelve a registrar el aviso. Los tipos son locales y
 // copian la forma de R6 hasta que se publique el contrato (parte 1).
+//
+// Identidad y clave (cruce H1/H2): al cambiar de viaje o de sesión se monta
+// una instancia nueva (key en el componente exportado) y la clave de
+// idempotencia pertenece a un cuerpo: solo se conserva para reintentar el
+// mismo texto tras un resultado incierto. Cancelar a medio envío es un
+// resultado incierto: al reabrir, el diálogo lo dice y ofrece reintentar
+// idéntico o empezar otro.
 import { MessageCircle } from "lucide-react";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
+import { SesionActiva } from "../auth/estado";
 import { useFase } from "../api/fase";
 import { Aviso } from "./Aviso";
 import { Boton, VARIANTES_BOTON } from "./Boton";
@@ -29,6 +37,11 @@ export interface PropsDeDialogoAviso {
 const MAXIMO = 1000;
 
 export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
+  const idSesion = useContext(SesionActiva);
+  return <DialogoInterno key={`${viajeId}:${idSesion ?? ""}`} api={api} viajeId={viajeId} />;
+}
+
+function DialogoInterno({ api, viajeId }: PropsDeDialogoAviso) {
   const confirmar = useConfirmacion();
   const fase = useFase(api);
   const [abierto, setAbierto] = useState(false);
@@ -37,11 +50,23 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
   const [fallo, setFallo] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [pendiente, setPendiente] = useState<{ clave: string; cuerpo: string } | null>(null);
+  // Hubo un envío cancelado a medio camino: pudo haberse registrado (H2).
+  const [incierto, setIncierto] = useState(false);
   // Respaldo tras el 201: URL de WhatsApp ya registrada, por si el navegador
   // bloqueó la pestaña automática. Se limpia al abrir de nuevo o reenviar.
   const [enlaceWa, setEnlaceWa] = useState<string | null>(null);
-  const claveRef = useRef<string | null>(null);
+  const claveRef = useRef<{ clave: string; cuerpo: string } | null>(null);
+  const cuerpoEnviadoRef = useRef<string | null>(null);
   const controladorRef = useRef<AbortController | null>(null);
+  const vivoRef = useRef(true);
+
+  useEffect(() => {
+    vivoRef.current = true;
+    return () => {
+      vivoRef.current = false;
+      controladorRef.current?.abort();
+    };
+  }, []);
   const botonRef = useRef<HTMLElement | null>(null);
 
   const bloqueado = enviando || pendiente !== null;
@@ -56,8 +81,10 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
   async function enviar(cuerpo: string, clave: string) {
     const controlador = new AbortController();
     controladorRef.current = controlador;
+    cuerpoEnviadoRef.current = cuerpo;
     setEnviando(true);
     setFallo(null);
+    setIncierto(false);
     setEnlaceWa(null);
     try {
       const ruta = `/api/v2/viajes/${viajeId}/avisos-operador` as RutaDeApi;
@@ -67,6 +94,8 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
         body: JSON.stringify({ mensaje: cuerpo }),
         signal: controlador.signal,
       })) as RespuestaAviso;
+      // Si esta instancia ya no es la viva, su respuesta tardía no abre nada.
+      if (!vivoRef.current || controlador.signal.aborted) return;
       // Solo tras el 201: aviso en la bitácora (Toast) y pestaña nueva. El
       // diálogo no se cierra: queda el enlace de respaldo por si el navegador
       // bloqueó la pestaña (con noopener no se puede saber si se abrió).
@@ -78,21 +107,24 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
       setPendiente(null);
       claveRef.current = null;
     } catch (error) {
-      if (controlador.signal.aborted) return;
+      if (controlador.signal.aborted || !vivoRef.current) return;
       if (error instanceof ErrorDeApi && error.codigo === "solo_lectura") {
+        // Respuesta clara: la clave no se reutiliza con otro cuerpo (H2).
+        claveRef.current = null;
         setFallo(error.message);
       } else if (error instanceof ErrorDeApi && (error.estado === 0 || error.estado >= 500)) {
         setPendiente({ clave, cuerpo });
         setFallo("No se pudo registrar el aviso. Tu conexión parece interrumpida.");
       } else if (error instanceof ErrorDeApi) {
+        claveRef.current = null;
         setFallo(error.message);
       } else {
         setPendiente({ clave, cuerpo });
         setFallo("No se pudo registrar el aviso. Tu conexión parece interrumpida.");
       }
     } finally {
-      setEnviando(false);
-      controladorRef.current = null;
+      if (vivoRef.current) setEnviando(false);
+      if (controladorRef.current === controlador) controladorRef.current = null;
     }
   }
 
@@ -101,15 +133,24 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
     const error = validar(texto);
     setErrorCampo(error);
     if (error) return;
-    claveRef.current ??= crypto.randomUUID();
-    void enviar(texto.trim(), claveRef.current);
+    const cuerpo = texto.trim();
+    if (claveRef.current?.cuerpo !== cuerpo) {
+      claveRef.current = { clave: crypto.randomUUID(), cuerpo };
+    }
+    void enviar(cuerpo, claveRef.current.clave);
   }
 
   function alCerrar() {
     // Cancelar siempre funciona, también a medio envío; lo capturado se
-    // conserva en el estado para la próxima apertura.
+    // conserva en el estado para la próxima apertura. Si había un envío en
+    // curso, su resultado es incierto (pudo haberse registrado): queda el
+    // pendiente con su clave para reintentar idéntico al reabrir (H2).
+    if (enviando && cuerpoEnviadoRef.current !== null && claveRef.current) {
+      setPendiente({ clave: claveRef.current.clave, cuerpo: cuerpoEnviadoRef.current });
+      setIncierto(true);
+    }
     controladorRef.current?.abort();
-    setEnviando(false);
+    if (vivoRef.current) setEnviando(false);
     setAbierto(false);
   }
 
@@ -143,6 +184,38 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
           {fase.soloLectura ? (
             <Aviso tono="info">
               No se pueden guardar cambios: la aplicación está en solo lectura.
+            </Aviso>
+          ) : null}
+          {incierto && pendiente ? (
+            <Aviso
+              tono="info"
+              titulo="El aviso pudo haberse registrado"
+              acciones={
+                <>
+                  <Boton
+                    variante="borde"
+                    cargando={enviando}
+                    onClick={() => void enviar(pendiente.cuerpo, pendiente.clave)}
+                  >
+                    Reintentar
+                  </Boton>
+                  <Boton
+                    variante="texto"
+                    disabled={enviando}
+                    onClick={() => {
+                      setPendiente(null);
+                      claveRef.current = null;
+                      cuerpoEnviadoRef.current = null;
+                      setIncierto(false);
+                    }}
+                  >
+                    Empezar otro
+                  </Boton>
+                </>
+              }
+            >
+              Cancelaste un envío en curso y no se sabe si llegó al servidor. Reintentar con el
+              mismo mensaje no lo duplicará; si prefieres, empieza otro aviso.
             </Aviso>
           ) : null}
           {fallo ? (
@@ -217,7 +290,6 @@ export function DialogoAvisoOperador({ api, viajeId }: PropsDeDialogoAviso) {
                 setTexto(evento.currentTarget.value);
                 if (errorCampo) setErrorCampo(validar(evento.currentTarget.value));
               }}
-              onBlur={() => setErrorCampo(validar(texto))}
             />
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               {errorCampo ? (

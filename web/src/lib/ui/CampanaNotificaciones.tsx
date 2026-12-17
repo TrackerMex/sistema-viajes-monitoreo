@@ -87,12 +87,12 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
   } = useNotificacionesPlanificacion({
     api,
     idSesion,
-    habilitado: true,
+    habilitado: idSesion !== null,
   });
 
   // Segunda sección del mismo panel (mensajes-viaje, R12): mensajes con su
   // propio sondeo de 30 s en primer plano, nunca un canal SSE.
-  const mensajes = useNotificacionesMensajes({ api, idSesion, habilitado: true });
+  const mensajes = useNotificacionesMensajes({ api, idSesion, habilitado: idSesion !== null });
 
   async function alAbrirLote(lote: NotificacionPlanificacion) {
     const sesionAlPulsar = idSesionRef.current;

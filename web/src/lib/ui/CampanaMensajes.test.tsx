@@ -44,6 +44,7 @@ function respuesta(
 
 async function montarCampana(
   handler: (ruta: string, init?: RequestInit) => Promise<RespuestaMensajes>,
+  idSesion: string | null = "ses-1",
 ) {
   const llamada = vi.fn((ruta: string, init?: RequestInit) => handler(ruta, init));
   const api = Object.assign(llamada, {
@@ -64,7 +65,7 @@ async function montarCampana(
     () => (
       <QueryClientProvider client={queryClient}>
         <Confirmaciones>
-          <CampanaMensajes api={api} idSesion="ses-1" />
+          <CampanaMensajes api={api} idSesion={idSesion} />
         </Confirmaciones>
       </QueryClientProvider>
     ),
@@ -95,6 +96,19 @@ describe("R12: CampanaMensajes — botón y badge", () => {
     await montarCampana(async () => respuesta([], { no_leidos: 0 }));
     const botonCero = await screen.findByRole("button", { name: "Mensajes" });
     expect(botonCero.textContent?.trim()).toBe("");
+  });
+
+  it("R12/H4: sin sesión la campana no consulta las notificaciones de mensajes", async () => {
+    let peticiones = 0;
+    const { api } = await montarCampana(async () => {
+      peticiones += 1;
+      return respuesta([conversacion()]);
+    }, null);
+    expect(await screen.findByRole("button", { name: "Mensajes" })).toBeTruthy();
+    // Dar ocasión a que una consulta indebida se dispare tras montar.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(peticiones).toBe(0);
+    expect(api).not.toHaveBeenCalled();
   });
 });
 

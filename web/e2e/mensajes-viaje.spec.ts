@@ -109,11 +109,16 @@ async function instalarMensajes(
         lista.push(nuevo);
         return responder(201, nuevo);
       }
+      // Contrato nuevo (R2 enmendado): los `limite` más recientes, o los
+      // anteriores a `antes_de`, con `hay_anteriores`.
+      const limite = Number(url.searchParams.get("limite") ?? 50);
+      const antesDe = url.searchParams.get("antes_de");
+      const pool = antesDe === null ? lista : lista.filter((m) => m.id < Number(antesDe));
       return responder(200, {
-        mensajes: lista,
+        mensajes: pool.slice(-limite),
         total: lista.length,
-        pagina: 1,
-        limite: 100,
+        hay_anteriores: pool.length > limite,
+        limite,
       });
     }
 

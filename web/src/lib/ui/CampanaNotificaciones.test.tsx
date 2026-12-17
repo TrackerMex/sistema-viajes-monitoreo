@@ -61,6 +61,7 @@ const RESPUESTA_MENSAJES_VACIA: RespuestaMensajes = {
 async function montarCampana(
   handler: (ruta: string, init?: RequestInit) => Promise<RespuestaPlanificaciones>,
   handlerMensajes?: (ruta: string, init?: RequestInit) => Promise<RespuestaMensajes>,
+  idSesion: string | null = "ses-1",
 ) {
   const llamada = vi.fn((ruta: string, init?: RequestInit) => handler(ruta, init));
   const llamadaMensajes = vi.fn((ruta: string, init?: RequestInit) =>
@@ -95,7 +96,7 @@ async function montarCampana(
     () => (
       <QueryClientProvider client={queryClient}>
         <Confirmaciones>
-          <CampanaNotificaciones api={api} idSesion="ses-1" />
+          <CampanaNotificaciones api={api} idSesion={idSesion} />
         </Confirmaciones>
       </QueryClientProvider>
     ),
@@ -1391,5 +1392,61 @@ describe("R12 (mensajes-viaje): sección «Mensajes» de monitoreo", () => {
     expect(await within(panel).findByText(/No se pudieron cargar los mensajes/)).toBeTruthy();
     // Las planificaciones siguen visibles con su error-con-reintentar aparte.
     expect(within(panel).getByText(/Transportes del Norte/)).toBeTruthy();
+  });
+
+  it("R12/M8: «Marcar mensajes» va deshabilitado sin mensajes sin leer y habilitado con ellos", async () => {
+    await montarCampana(
+      async () => respuesta([lote()]),
+      async () => mensajesDe([conversacion({ no_leidos: 0 })]),
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    let panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(within(panel).getByRole("button", { name: "Marcar mensajes" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    cleanup();
+
+    await montarCampana(
+      async () => respuesta([lote()]),
+      async () => mensajesDe([conversacion({ no_leidos: 2 })]),
+    );
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: /Planificaciones registradas por clientes: 1 sin leer. Mensajes: 2 sin leer/,
+      }),
+    );
+    panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(within(panel).getByRole("button", { name: "Marcar mensajes" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
+  it("R12/H4: sin sesión ninguna de las dos secciones consulta", async () => {
+    let peticionesPlanificaciones = 0;
+    let peticionesMensajes = 0;
+    await montarCampana(
+      async () => {
+        peticionesPlanificaciones += 1;
+        return respuesta([lote()]);
+      },
+      async () => {
+        peticionesMensajes += 1;
+        return mensajesDe([conversacion()]);
+      },
+      null,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Planificaciones registradas por clientes" }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(peticionesPlanificaciones).toBe(0);
+    expect(peticionesMensajes).toBe(0);
   });
 });

@@ -213,10 +213,12 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
     let resolverSondeo!: (valor: RespuestaMensajes) => void;
     let rechazarMarca!: (err: Error) => void;
     let llamadasGet = 0;
+    let senalSondeo: AbortSignal | undefined;
     const api = {
       GET: vi.fn(async (_ruta: string, opciones?: { signal?: AbortSignal }) => {
         llamadasGet += 1;
         if (llamadasGet === 1) return { data: respuesta([conversacion()]) };
+        senalSondeo = opciones?.signal;
         return {
           data: await new Promise<RespuestaMensajes>((resolve, reject) => {
             resolverSondeo = resolve;
@@ -261,8 +263,69 @@ describe("R12: useNotificacionesMensajes (sondeo, marcas y error visible)", () =
       await promesaMarca;
     });
     expect(result.current.error).toBe(true);
+    // M9: el onError de marcarLeida aborta de verdad la señal del sondeo.
+    expect(senalSondeo?.aborted).toBe(true);
 
     // Si el onError no cancelara, esta respuesta tardía retiraría el error.
+    await act(async () => {
+      resolverSondeo(respuesta([conversacion()]));
+    });
+    await avanzarYVaciar(1);
+    expect(result.current.error).toBe(true);
+  });
+
+  it("R12/N16/M9: el onError de marcarTodas también cancela el sondeo en curso", async () => {
+    let resolverSondeo!: (valor: RespuestaMensajes) => void;
+    let rechazarMarca!: (err: Error) => void;
+    let llamadasGet = 0;
+    let senalSondeo: AbortSignal | undefined;
+    const api = {
+      GET: vi.fn(async (_ruta: string, opciones?: { signal?: AbortSignal }) => {
+        llamadasGet += 1;
+        if (llamadasGet === 1) return { data: respuesta([conversacion()]) };
+        senalSondeo = opciones?.signal;
+        return {
+          data: await new Promise<RespuestaMensajes>((resolve, reject) => {
+            resolverSondeo = resolve;
+            opciones?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+        };
+      }),
+      POST: vi.fn(
+        () =>
+          new Promise<never>((_resolve, reject) => {
+            rechazarMarca = reject;
+          }),
+      ),
+    } as unknown as ClienteApi;
+
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () => useNotificacionesMensajes({ api, idSesion: "ses-1", habilitado: true }),
+      { wrapper: Wrapper },
+    );
+    await avanzarYVaciar(0);
+    expect(llamadasGet).toBe(1);
+
+    let promesaMarca!: Promise<unknown>;
+    await act(async () => {
+      promesaMarca = result.current.marcarTodas().catch(() => undefined);
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await avanzarYVaciar(0);
+    expect(llamadasGet).toBe(2);
+
+    await act(async () => {
+      rechazarMarca(new Error("fallo de red"));
+      await promesaMarca;
+    });
+    expect(result.current.error).toBe(true);
+    expect(senalSondeo?.aborted).toBe(true);
+
     await act(async () => {
       resolverSondeo(respuesta([conversacion()]));
     });
