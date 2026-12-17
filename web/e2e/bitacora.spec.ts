@@ -81,20 +81,20 @@ test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde hori
     await expect(page.getByRole("table", { name: "Tabla de eventos de bitácora" })).toBeVisible();
 
     // Recorrido con Tab por los filtros (las fechas tienen subcampos internos en Chromium)
-    await page.getByLabel("Desde").focus();
-    await expect(page.getByLabel("Desde")).toBeFocused();
-    await page.getByLabel("Hasta").focus();
-    await expect(page.getByLabel("Hasta")).toBeFocused();
+    await page.getByLabel("Desde", { exact: true }).focus();
+    await expect(page.getByLabel("Desde", { exact: true })).toBeFocused();
+    await page.getByLabel("Hasta", { exact: true }).focus();
+    await expect(page.getByLabel("Hasta", { exact: true })).toBeFocused();
 
-    const folio = page.getByLabel("Folio");
+    const folio = page.getByLabel("Folio", { exact: true });
     await folio.focus();
     await expect(folio).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("Cliente", { exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByLabel("Usuario")).toBeFocused();
+    await expect(page.getByLabel("Usuario", { exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByLabel("Tipo")).toBeFocused();
+    await expect(page.getByLabel("Tipo", { exact: true })).toBeFocused();
 
     const buscador = page.getByRole("button", { name: "Buscar viaje, unidad…" });
     await page.keyboard.press("Control+k");
@@ -203,5 +203,73 @@ test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde hori
     for (const parrafo of parrafos) {
       expect(parrafo.altura, "el texto largo debe partirse en varias líneas").toBeGreaterThan(44);
     }
+  });
+
+  test("M1 y M6: cancelar Folio al navegar antes de 300 ms y no partir «Administrador» a 1440 px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/api/v2/bitacora**", async (ruta) => {
+      await ruta.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          eventos: [
+            {
+              id: 10,
+              instante: "2026-12-16T12:00:00-06:00",
+              actor_id: 1,
+              actor_nombre: "Administrador",
+              accion: "usuario_desactivado",
+              entidad: "usuario",
+              entidad_id: 88,
+              entidad_nombre: "Juan Pérez",
+              cliente_id: null,
+              cliente_nombre: null,
+              viaje_id: null,
+              folio: null,
+              tramo_numero: null,
+              antes: { activo: true },
+              despues: { activo: false },
+              motivo: null,
+              regla_proponente: null,
+            },
+          ],
+          total: 1,
+          pagina: 1,
+          limite: 50,
+          facetas: { clientes: [], usuarios: [], tipos: [] },
+        }),
+      });
+    });
+
+    await page.goto("/bitacora?cliente=1");
+    const tabla = page.getByRole("table", { name: "Tabla de eventos de bitácora" });
+    await expect(tabla).toBeVisible();
+    await expect(tabla).toContainText("Usuario desactivado · Juan Pérez");
+
+    const alturaActor = await page.evaluate(() => {
+      const el = [...document.querySelectorAll("span")].find(
+        (s) => s.textContent?.trim() === "Administrador",
+      );
+      return el ? el.getBoundingClientRect().height : 999;
+    });
+    expect(alturaActor).toBeLessThanOrEqual(28);
+
+    const folio = page.getByLabel("Folio", { exact: true });
+    await folio.fill("ABC");
+    await page
+      .getByRole("navigation", { name: "Navegación principal" })
+      .getByRole("link", { name: "Bitácora" })
+      .click();
+    await page.waitForTimeout(400);
+    await expect(folio).toHaveValue("");
+    expect(page.url()).not.toContain("folio=ABC");
+
+    await folio.fill("XYZ");
+    await page.goBack();
+    await page.waitForTimeout(400);
+    await expect(folio).toHaveValue("");
+    expect(page.url()).not.toContain("folio=XYZ");
   });
 });

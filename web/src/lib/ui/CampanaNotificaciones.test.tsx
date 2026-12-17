@@ -1004,3 +1004,286 @@ describe("N11: íconos de la confirmación", () => {
     expect(toastDe("Planificaciones nuevas").querySelector(".lucide-circle-check")).toBeNull();
   });
 });
+
+describe("B9 y N13 con la aplicación completa", () => {
+  const FASE_REAL = "/api/v2/fase";
+  const LOTES_REAL = "/api/v2/notificaciones/planificaciones";
+
+  it("B9: tras fallar una acción y limpiarla un sondeo bueno, fallar la otra acción se ve; luego un fallo de consulta al reintentar solo consulta", async () => {
+    let falloLote = true;
+    let falloTodas = true;
+    let falloConsulta = false;
+    let version = 1;
+    let getsLotes = 0;
+    let postLote = 0;
+    let postTodas = 0;
+
+    const json = (cuerpo: unknown, estado = 200) =>
+      new Response(JSON.stringify(cuerpo), {
+        status: estado,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+        const ruta = url.pathname;
+        if (ruta === "/api/v2/auth/yo")
+          return json((yo("monitorista") as { cuerpo: unknown }).cuerpo);
+        if (ruta === FASE_REAL)
+          return json({
+            escritura_nativa: true,
+            solo_lectura: false,
+            ultimo_refresco: "2026-12-16T10:00:00-06:00",
+            atrasado: false,
+          });
+        if (ruta === LOTES_REAL) {
+          getsLotes += 1;
+          await new Promise((r) => setTimeout(r, 10));
+          if (falloConsulta) return json({ error: "temporal" }, 500);
+          return json(
+            respuesta(
+              version >= 2
+                ? [
+                    lote({ id: 1, viajes_nuevos: 2 }),
+                    lote({ id: 2, cliente: "Recién llegado", viajes_nuevos: 1 }),
+                  ]
+                : [lote({ id: 1, viajes_nuevos: 2 })],
+              { no_leidas: version >= 2 ? 2 : 1 },
+            ),
+          );
+        }
+        if (ruta.endsWith("/marcar-leida")) {
+          postLote += 1;
+          await new Promise((r) => setTimeout(r, 15));
+          if (falloLote) return json({ error: "fallo lote" }, 500);
+          return json(
+            respuesta([lote({ id: 1, viajes_nuevos: 0, leida: true })], { no_leidas: 0 }),
+          );
+        }
+        if (ruta.endsWith("/marcar-todas")) {
+          postTodas += 1;
+          await new Promise((r) => setTimeout(r, 15));
+          if (falloTodas) return json({ error: "fallo todas" }, 500);
+          return json(
+            respuesta([lote({ id: 1, viajes_nuevos: 0, leida: true })], { no_leidas: 0 }),
+          );
+        }
+        return json({}, 404);
+      }),
+    );
+
+    const { montar: _m } = { montar };
+    void _m;
+    montar("/inicio");
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+
+    // 1) Falla marcar un lote -> se ve el error.
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+
+    // 2) Un sondeo bueno retira el error.
+    fireEvent.focus(window);
+    await waitFor(() => {
+      expect(
+        within(panel).queryByText(
+          "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+        ),
+      ).toBeNull();
+    });
+
+    // 3) Falla «Marcar todas» -> el segundo error DEBE verse (fallaba por B9).
+    await usuario.click(within(panel).getByRole("button", { name: "Marcar todas" }));
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+
+    // 4) Un sondeo bueno retira el error; luego falla marcar un lote -> también DEBE verse.
+    fireEvent.focus(window);
+    await waitFor(() => {
+      expect(
+        within(panel).queryByText(
+          "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+        ),
+      ).toBeNull();
+    });
+    await usuario.click(within(panel).getByRole("button", { name: /Transportes del Norte/i }));
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+
+    // 5) Otro sondeo bueno trae un lote nuevo; luego falla la consulta y al pulsar Reintentar solo hay GET (ningún POST).
+    version = 2;
+    fireEvent.focus(window);
+    await waitFor(() => {
+      expect(
+        within(panel).queryByText(
+          "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+        ),
+      ).toBeNull();
+    });
+    falloConsulta = true;
+    fireEvent.focus(window);
+    expect(
+      await within(panel).findByText(
+        "No se pudieron cargar las planificaciones. Reintenta en un momento.",
+      ),
+    ).toBeTruthy();
+
+    const getsAntes = getsLotes;
+    const postLoteAntes = postLote;
+    const postTodasAntes = postTodas;
+    falloConsulta = false;
+    await usuario.click(within(panel).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => {
+      expect(getsLotes).toBeGreaterThan(getsAntes);
+    });
+    expect(postLote).toBe(postLoteAntes);
+    expect(postTodas).toBe(postTodasAntes);
+    void falloLote;
+    void falloTodas;
+  });
+
+  it("N13 (contexto.idSesion): cambiar de cuenta monitorista con «Marcar todas» pendiente no confirma ni pisa la caché nueva", async () => {
+    let resolverTodas: ((v: Response) => void) | null = null;
+    const json = (cuerpo: unknown, estado = 200) =>
+      new Response(JSON.stringify(cuerpo), {
+        status: estado,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+        const ruta = url.pathname;
+        if (ruta === "/api/v2/auth/yo")
+          return json((yo("monitorista") as { cuerpo: unknown }).cuerpo);
+        if (ruta === FASE_REAL)
+          return json({
+            escritura_nativa: true,
+            solo_lectura: false,
+            ultimo_refresco: "2026-12-16T10:00:00-06:00",
+            atrasado: false,
+          });
+        if (ruta === LOTES_REAL) {
+          return json(respuesta([lote({ id: 77, cliente_id: 77 })], { no_leidas: 1 }));
+        }
+        if (ruta.endsWith("/marcar-todas")) {
+          return new Promise<Response>((resolve) => {
+            resolverTodas = resolve;
+          });
+        }
+        return json({}, 404);
+      }),
+    );
+
+    const { queryClient } = montar("/inicio");
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    await usuario.click(within(panel).getByRole("button", { name: "Marcar todas" }));
+    await waitFor(() => {
+      expect(resolverTodas).not.toBeNull();
+    });
+
+    falso.poner({ sessionId: "sess_prueba_2", isSignedIn: true });
+    await waitFor(() => {
+      expect(queryClient.getQueryData(claveNotificaciones("sess_prueba_2"))).toBeTruthy();
+    });
+    resolverTodas!(
+      json(respuesta([lote({ id: 77, viajes_nuevos: 0, leida: true })], { no_leidas: 0 })),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(document.body.textContent).not.toContain("Planificaciones marcadas como leídas.");
+    expect(
+      (queryClient.getQueryData(claveNotificaciones("sess_prueba_2")) as RespuestaPlanificaciones)
+        .no_leidas,
+    ).toBe(1);
+  });
+
+  it("N13 (activoRef): cambiar a cliente_editor con «Marcar todas» pendiente no confirma ni repinta la caché", async () => {
+    let rolActual: "monitorista" | "cliente_editor" = "monitorista";
+    let resolverTodas: ((v: Response) => void) | null = null;
+    const json = (cuerpo: unknown, estado = 200) =>
+      new Response(JSON.stringify(cuerpo), {
+        status: estado,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (entrada: RequestInfo | URL) => {
+        const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+        const ruta = url.pathname;
+        if (ruta === "/api/v2/auth/yo") return json((yo(rolActual) as { cuerpo: unknown }).cuerpo);
+        if (ruta === FASE_REAL)
+          return json({
+            escritura_nativa: true,
+            solo_lectura: false,
+            ultimo_refresco: "2026-12-16T10:00:00-06:00",
+            atrasado: false,
+          });
+        if (ruta === LOTES_REAL) {
+          return json(respuesta([lote({ id: 77, cliente_id: 77 })], { no_leidas: 1 }));
+        }
+        if (ruta.endsWith("/marcar-todas")) {
+          return new Promise<Response>((resolve) => {
+            resolverTodas = resolve;
+          });
+        }
+        return json({}, 404);
+      }),
+    );
+
+    const { queryClient } = montar("/inicio");
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    await usuario.click(within(panel).getByRole("button", { name: "Marcar todas" }));
+    await waitFor(() => {
+      expect(resolverTodas).not.toBeNull();
+    });
+
+    rolActual = "cliente_editor";
+    falso.poner({ sessionId: "sess_prueba_3", isSignedIn: true });
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: /Planificaciones registradas por clientes/ }),
+      ).toBeNull();
+    });
+    resolverTodas!(
+      json(respuesta([lote({ id: 77, viajes_nuevos: 0, leida: true })], { no_leidas: 0 })),
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(document.body.textContent).not.toContain("Planificaciones marcadas como leídas.");
+    expect(queryClient.getQueryCache().findAll({ queryKey: ["notificaciones"] })).toHaveLength(0);
+  });
+});

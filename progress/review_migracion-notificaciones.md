@@ -1,10 +1,78 @@
 # review: migracion-notificaciones
 
 Fecha: 2026-12-16 (America/Mexico_City)
-Versión revisada: `e01d147de1c54da9626abbf1e61c9c9ac052324a` (segunda revisión)
+Versión revisada: `356563f` (tercera revisión, paso 1: solo el diff `00432a5..356563f`)
 Veredicto: **CAMBIOS** (rechazado)
 
+## Tercera revisión
+
+**Paso 1, el diff `00432a5..356563f` (solo `web/`): CAMBIOS.** B8, N11 y N12 quedaron corregidos. B7 se
+corrigió en los dos casos que describí, pero vuelve cuando fallan dos acciones distintas. El paso 2 (la
+unión con la 24, que trae B6, y las corridas completas) está pendiente.
+
+### Hallazgos que bloquean
+
+#### B9. Tras un primer fallo, el de la otra acción no se ve, y vuelve B7 (R14) · gravedad media
+
+- **Dónde:** `web/src/lib/api/notificaciones.ts:317-336`. `errorDeAccionEn` guarda la hora del primer
+  fallo y solo se borra si ninguna de las dos mutaciones está en error. Un sondeo bueno oculta el error,
+  pero la mutación sigue en error. Cuando falla la **otra**, se compara con la hora vieja y el error nace
+  oculto.
+- **Cómo se reproduce**, con la aplicación completa, 10 ms por consulta y 25 ms por marca:
+  1. Falla marcar un lote, se ve el error y un sondeo bueno lo retira.
+  2. Falla «Marcar todas». **No se ve ningún error.** Al revés pasa lo mismo: falla «Marcar todas», un
+     sondeo lo retira, falla un lote y la persona ni navega ni recibe aviso.
+  3. Llega «Recién llegado», después falla una consulta y la persona pulsa «Reintentar».
+  4. Sale otro `POST /marcar-todas`, que es B7. El efecto que olvida la acción no corre, porque
+     `errorDeAccionVisible` se quedó en falso todo el tiempo.
+- **De dónde viene:** lo primero ya estaba en `e01d147`, con el arreglo de N3, y no lo vi en la segunda
+  revisión.
+- **Cómo arreglarlo:** fijar la hora en el `onError` de cada acción y borrarla en `onMutate`, en lugar de
+  deducirla del estado de las dos mutaciones. Lo ensayé en mi copia: pasan los 12 casos de abajo y las 44
+  pruebas de la campana.
+
+### Las preguntas del encargo
+
+| Pregunta | Resultado |
+|---|---|
+| B7 con varios lotes y con uno solo | Corregido. «Reintentar» solo vuelve a consultar |
+| Dos acciones que fallan seguidas, sin sondeo entre medias | Bien: se ve el error y se repite la última |
+| Dos acciones distintas, con un sondeo bueno entre medias | **Falla: B9** |
+| La misma acción dos veces, con un sondeo entre medias | Bien: se ve el segundo error |
+| Falla la consulta y también la marca | Bien: repite la marca. Si la consulta se recupera y vuelve a fallar, solo consulta |
+| Cerrar y abrir el panel | Bien: el error y su reintento siguen juntos. Si con el panel cerrado pasa un sondeo bueno, la acción se olvida |
+| B8, `activoRef` y contexto, uno por uno | Las pruebas fallan al quitar cualquiera de los dos en la marca de un lote. En «Marcar todas», N13 |
+| `cancelQueries` fuera de `onMutate` | No afecta a las marcas que salen bien: el sondeo en curso puede responder antes o después y la marca queda. Sí protegía otra cosa: N14 |
+| N10, varios avisos juntos | No me parece un problema: salen solo con la pestaña oculta, hay como mucho uno por cliente, creador y día, y cada uno dice algo distinto. El problema del `tag` es otro: N15 |
+
+### Hallazgos que no bloquean
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| N13 | `notificaciones.ts:226-227` | Quitar `activoRef` o el contexto solo en «Marcar todas» no hace fallar ninguna prueba. El código es correcto: al cerrar sesión o cambiar de cuenta no repinta ni confirma, y sin `activoRef` sí reaparece la lista. | baja |
+| N14 | `notificaciones.ts:187`, `:222` | Regresión por quitar `cancelQueries` de `onMutate`. Si un sondeo empezó antes del clic y responde justo después de que la marca falla, retira el error al momento y la persona casi no lo ve. Con `cancelQueries` de vuelta, el error se queda. La ventana dura lo que tarda una consulta. | baja |
+| N15 | `notificaciones.ts:155` | N10 a medias. Un lote junta los viajes de un cliente, creador y día, así que lo normal es que **crezca**. Cada crecimiento usa el mismo `tag` (`planificaciones-9`) sin `renotify`. Según el estándar, reemplaza al aviso anterior sin volver a sonar. Con `id` y `total_viajes` en el `tag`, cada crecimiento avisa y dos pestañas siguen coincidiendo. El `tag` repetido está comprobado; que no suene, no. | baja |
+
+Conviene corregir N14 y N15 junto con B9: son las mismas líneas.
+
+### Resultados reales del paso 1
+
+| Comando | Resultado |
+|---|---|
+| Vitest completo, en una copia igual al worktree | **código 0**, 724 pruebas en 81 archivos |
+| `E2E_PUERTO=4175 playwright test e2e/notificaciones.spec.ts`, en la copia | **código 0**, 16 pasan |
+| `tsc --noEmit` | código 0 |
+| Mutaciones | 11 intentadas, 9 detectadas. Las 2 que sobreviven son N13 |
+| Mis 12 casos de desfase | 8 pasan. Fallan tres por B9 y uno por N14 |
+| Mis reproducciones anteriores de B1 a B5, B7 y B8 | pasan todas |
+
+No corrí `./init.sh` ni Playwright completo: son del paso 2. La medición de B1 con 24 momentos tampoco la
+repetí; sus dos casos con el marco real pasan.
+
 ## Segunda revisión
+
+Versión revisada: `e01d147de1c54da9626abbf1e61c9c9ac052324a`. Veredicto: CAMBIOS. Los números de línea de
+esta sección son de esa versión.
 
 B1 a B5, N1 y N3 a N8 quedaron corregidos: repetí cada reproducción y ya no falla ninguna. La API y la
 base no tienen nada pendiente. Quedan tres puntos nuevos, los tres de cambio corto. `./init.sh` pasa,

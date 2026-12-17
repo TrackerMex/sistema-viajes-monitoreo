@@ -52,3 +52,7 @@ Detalle en [`informe-correccion-api.md`](migracion-notificaciones/informe-correc
 ## Segunda vuelta de correcciones
 
 La segunda revisión dejó tres puntos: B6 (una prueba de la Bitácora que choca con la campana, se corrige en la 24), B7 («Reintentar» podía repetir «Marcar todas») y B8 (pruebas que no protegían la caché). B7, B8, N10, N11 y N12 entraron en `356563f`. Detalle y comprobaciones: `progress/migracion-notificaciones/informe-correccion-final.md`. Vitest completo: 724 pasan.
+
+## Tercera vuelta de correcciones
+
+La tercera revisión dejó B9: tras fallar dos acciones distintas con una consulta buena entre medias, el segundo error no se veía. Se corrigió la causa en `51b989b`: el error de una marca vive en un solo estado y lo visible se deriva de él. N13, N14 y N15 entraron en el mismo commit. La rama ya trae la versión final de la 24, con B6. Detalle: `progress/migracion-notificaciones/informe-b9.md`. Vitest completo: 739 pasan. Campana y Bitácora en el navegador: 40 pasan.

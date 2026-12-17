@@ -1,5 +1,109 @@
 # review: pantalla-bitacora
 
+Fecha: 2026-12-16 18:35 CDMX (segunda revisión)
+Versión revisada: `657c31b`, unida con Administración (14)
+Veredicto: **CAMBIOS** (rechazado)
+
+Queda **un** bloqueo: los eventos de GPS siguen mostrando JSON crudo (B2). B1, B3 y B4 están cerrados, N1 a N5
+están corregidos y la unión con la 14 está bien. `./init.sh` y Playwright pasan completos.
+
+# Segunda revisión
+
+## Bloqueo
+
+### B2 · R8 · «GPS actualizado» muestra JSON crudo · gravedad media · sigue abierto
+
+- **Dónde:** `web/src/lib/dominio/bitacora.ts:125-136` (`textoValor` devuelve tal cual cualquier texto).
+- **Qué pasa:** la API guarda `gps_estado` como un **texto** que contiene JSON (`api/src/casos/monitoreo.rs:190,197`),
+  no como objeto ni lista. La corrección abre objetos y listas, así que este caso pasa sin tocarse. Guardar el GPS es
+  una captura normal de monitoreo, y el mismo texto sale en la bitácora del viaje.
+- **Cómo se reproduce:** `PUT /api/v2/viajes/5/tramos/12/gps` dos veces y abrir `/bitacora`. La pantalla escribe:
+
+  ```
+  Estado GPS: [{"key":"desactivar_puerta","ok":true,"status":"ok"},{"key":"paro_motor","ok":false,"status":"pending"},…] → [{"key":…
+  Estado: — → En curso
+  ```
+
+- La segunda línea también confunde: el tramo ya estaba en curso. El evento trae `estado` solo en `despues`.
+- **No estaba en mi tabla de la primera revisión.** Di cuatro ejemplos y faltó este. La condición de cierre sí lo
+  cubre: «sin ids internos ni corchetes, y pruebas con las formas que guarda la API».
+- **Para cerrar:** que el evento diga qué concepto cambió, con las etiquetas que ya usa la captura
+  (`CLAVES_GPS` y `gpsDe` en `web/src/lib/dominio/gpsManual.ts`). El texto libre heredado («Carr. 45D km 120, Gto.») debe seguir
+  leyéndose. Hace falta una prueba con `gps_estado` como texto, igual que lo guarda la API.
+
+## Estado de los hallazgos anteriores
+
+| Hallazgo | Estado | Cómo lo comprobé |
+|---|---|---|
+| B1 fecha con índice | cerrado | Con 100 000 eventos, `VACUUM ANALYZE` y `tracker_app`: los dos límites en `Index Cond`, 0 filas descartadas, 1.1 ms. Con la forma anterior, 98 560 descartadas y 12.1 ms. Por HTTP, un día tarda 17 a 23 ms. Volver a `date`, en los dos límites o solo en `hasta`, pone en rojo la prueba nueva |
+| B2 cambios legibles | **abierto** | Solicitud, reapertura, estado y clientes asignados ya se leen bien. Falta el GPS |
+| B3 error inicial | cerrado | Mismo recorrido a 1440 y 390 px: termina en `TN-48291` con el foco en Folio. Quitar el arreglo rompe su prueba |
+| B4 texto largo | cerrado | Quitar el salto de línea de todo, de la nota o del motivo rompe la prueba nueva |
+| N1 prueba de facetas con la `0012` | corregido | `bitacora_global`: 15 de 15 con la 14 unida |
+| N2 historial | corregido | Desde la página 2 con filtro, «Atrás» vuelve a la página 2 y después a la 1 |
+| N3 espacio en Folio | corregido, con un caso nuevo (M1) | «TN 48» se conserva. 12 de 12 tecleos seguidos sin pérdidas |
+| N4 más de 10 000 páginas | corregido | «Página 10000 de 10000», botón deshabilitado y aviso |
+| N5 folio largo | corregido, sin prueba (M4) | El folio se parte, pero quitar el arreglo no rompe nada |
+| N6 prueba intermitente | no se repitió | Pasó en mi `./init.sh` |
+
+## Hallazgos que no bloquean
+
+| # | Dónde | Qué pasa | Gravedad |
+|---|---|---|---|
+| M1 | `web/src/lib/ui/BitacoraGeneral.tsx:104-116,161-167` | **Regresión del arreglo de N3.** Escribir en Folio y, antes de 300 ms, pulsar «Atrás» o el enlace «Bitácora» deja el campo vacío y la tabla filtrada por `?folio=ABC`. El temporizador no se cancela cuando la URL cambia por otra vía. Pasa algo parecido si «Limpiar filtros» interrumpe una navegación lenta y después se abre ese mismo folio: `folioPendienteRef` conserva el valor. Conviene corregirlo en esta vuelta. | media-baja |
+| M2 | `BitacoraGeneral.tsx`, columnas «Evento» y «Cambios» | **Los eventos de usuario de la 14 no dicen de qué cuenta son.** «Usuario desactivado», «Rol cambiado», «Clientes asignados», «Usuario vinculado» y «Correo cambiado» solo muestran quién lo hizo. La API manda `entidad_id`, pero no el nombre. La spec no lo pide: **lo decide el leader** (enmienda de R4 y R8, u otra feature). | media |
+| M3 | `web/src/lib/dominio/bitacora.ts` | Códigos internos en «Rol: cliente_lector → cliente_editor» y «Origen: pendiente → decision»; `textoRol` ya existe en `dominio/administracion.ts`. Una incidencia sin dirección escribe «Dirección: — → —». Se lee «Salida patio real» en vez de «Salida de patio real». | baja |
+| M4 | pruebas web | Ocho cambios no rompen ninguna prueba. En Folio: que la URL externa no actualice el campo, que limpiar no lo vacíe, que limpiar no cancele el temporizador y que escribir deje entradas en el historial. En el salto de línea: folio, líneas de cambios y nombre de usuario (R13 nombra los dos últimos). Además, volver a JSON una lista de objetos. | media-baja |
+| M5 | `BitacoraGeneral.tsx:135` | Tras un error inicial, mientras se vuelve a consultar, debajo de los filtros no hay nada: ni carga ni error. | baja |
+| M6 | `BitacoraGeneral.tsx:396` | A 1440 px, «Administrador» se parte como «Administrado / r» en la columna Usuario. | baja |
+
+## Unión con la 14
+
+- **Eventos reales.** Hice por HTTP las altas, cambios de nombre, rol, clientes y estado de la 14, y registré los tres
+  eventos del operador con la forma del código. Los 10 tipos que filtré aparecen en la bitácora. `admin` y `monitorista` reciben la misma
+  respuesta, y los correos de las cuentas creadas no salen.
+- **Clientes.** Cuatro usuarios cliente, uno de ellos creado con la propia 14, con siete consultas y con y sin segundo
+  factor: siempre 403, sin eventos ni totales.
+- **Menú.** `admin` tiene Bitácora y Administración; `monitorista` solo Bitácora; los clientes, ninguna. Quitar o agregar
+  un destino rompe las pruebas.
+- **Choques.** `navegacion.ts`, `pantallas-existentes.test.tsx` y `routeTree.gen.ts` conservan lo de las dos ramas.
+
+## Regresiones que busqué
+
+- «Atrás», «Adelante» y «Limpiar filtros» con folio: el campo, la URL y la consulta coinciden.
+- Navegación lenta (900 ms, con la sesión vencida en caché) y cinco ritmos de tecleo: no se pierde texto ni retrocede.
+- «Limpiar filtros» antes de 300 ms o con la navegación en curso: todo queda vacío. Los casos que fallan están en M1.
+
+## Checklist de la segunda revisión
+
+C2 [x]. C3 [x]. C4 [ ] falta la prueba del GPS (B2). C5 [x] las 50 pruebas citadas existen y no hay filas pendientes.
+C6 [x]. C7 [x]. C8 [x] auditoría limpia y acceso denegado probado. C9 N/A. C10 [x].
+C11 [ ] JSON en la interfaz (B2).
+
+## Ejecución sobre `657c31b`
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh` completo en el worktree, `DATABASE_URL` del PostgreSQL propio (5434), `CARGO_BUILD_JOBS=4` | código **0**. Rust 590 pasan, 0 fallan, 6 ignoradas. Web 680 de 680 en 79 archivos |
+| `E2E_PUERTO=4174 pnpm --dir web test:e2e`, en una copia | código **0**, 260 pasan (5.8 min) |
+| Romper los arreglos, en la copia | API 4 de 4 en rojo. Vitest 16 de 21. Playwright 3 de 6 |
+
+Borré la copia, su compilación y la base de prueba que dejó una de las roturas. No modifiqué código, specs ni pruebas.
+
+## Lo que no pude comprobar en esta vuelta
+
+- Repetí B1 con 100 000 eventos, no con 1 000 000.
+- M1 con el enlace «Bitácora» solo a 1440 px: a 390 px mi sondeo no encontró el enlace visible. Con «Atrás» falla en los dos anchos.
+- Los eventos del operador salen de `registrar_evento`, no de los comandos `clerk` y `accesos` completos.
+- Siguen sin comprobar Clerk real, el rol de producción y un lector de pantalla.
+
+Registros: `/tmp/claude-1000/s/128621444770/scratchpad/rev24b/` (`init.log`, `e2e.log`, `formas2.txt`, `mut-web.log`,
+`mut-e2e.log`, `mut-rust.log`, `sondeos.log`, `reales-admin-1440.png`, `rev24.rs`, `rev24b.spec.ts`).
+
+---
+
+# Primera revisión
+
 Fecha: 2026-12-16 16:45 CDMX
 Versión revisada: `9a16718` (`git diff main...HEAD`)
 Veredicto: **CAMBIOS** (rechazado)
