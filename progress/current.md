@@ -151,3 +151,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 ~16:20 (interactiva: acelerar)
 - A petición del humano: máximo paralelismo. Despachado: oc4 web de la 18 en motor-18 (encargos 3-4 + web-sse-plan); oc3 revisión independiente de la API de la 18 ya commiteada (solo lectura + focalizadas reglas_*/entorno_dev, veredicto en review-motor-api.md); agy2 auditoría de la unión b507993 (solo lectura); sq2 actualización documental para la 17 en todo-union; agy plan de revisión final de la 18 (review-plan.md). oc2 sigue con el init completo sobre integracion-20.
+
+## Corrida 2026-12-17 ~16:27 (automatización)
+- Unión 20: auditoría de agy2 SIN HALLAZGOS BLOQUEANTES (b507993 conserva cf36453/d58, 0017, 0018 y trae completo el mapa; auth_rls cuenta bitacora_eventos=11 con las cuatro features). Init completo sobre integracion-20 sigue corriendo con oc2.
+- 18: oc3 corre focalizadas reglas_* en segundo plano para su veredicto de API; oc4 trabaja web/rutas en motor-18. Sq2 (documento 17) y agy (review-plan 18) terminaron su preparación.
+- Nada despachado esta corrida.
