@@ -980,4 +980,74 @@ describe("N3-web2: el espacio en Folio sobrevive a la navegación real", () => {
     expect(campo.value).toBe("TN");
     expect(cambios.at(-1)).toEqual(expect.objectContaining({ folio: "TN", tipo: "gps" }));
   });
+
+  it("R9: BitacoraGeneral etiqueta mensajes/avisos, usa regla como autor sin persona y oculta datos privados", async () => {
+    await montarConRouter(
+      () => (
+        <BitacoraGeneral
+          datos={{
+            ...RESPUESTA_BASE,
+            total: 3,
+            eventos: [
+              {
+                ...RESPUESTA_BASE.eventos[0]!,
+                id: 901,
+                accion: "mensaje_enviado",
+                entidad: "mensaje",
+                actor_nombre: "",
+                regla_proponente: "Regla de retraso",
+                despues: { origen: "regla", cuerpo: "Texto confidencial" },
+              },
+              {
+                ...RESPUESTA_BASE.eventos[0]!,
+                id: 902,
+                accion: "aviso_operador_whatsapp",
+                entidad: "aviso_operador",
+                actor_nombre: "Monitor 1",
+                despues: {
+                  telefono: "5599887766",
+                  wa_me_url: "https://wa.me/525599887766",
+                  mensaje: "Aviso confidencial",
+                },
+              },
+              {
+                ...RESPUESTA_BASE.eventos[0]!,
+                id: 903,
+                accion: "codigo_nuevo",
+                entidad: "entidad_nueva",
+                actor_nombre: "Monitor 1",
+                despues: { origen: "otro_origen" },
+              },
+            ],
+          }}
+          facetas={{
+            clientes: [],
+            usuarios: [],
+            tipos: ["mensaje_enviado", "aviso_operador_whatsapp", "codigo_nuevo"],
+          }}
+          cargando={false}
+          error={null}
+          filtros={{}}
+          alCambiarFiltros={vi.fn()}
+          alLimpiarFiltros={vi.fn()}
+          alReintentar={vi.fn()}
+        />
+      ),
+      "/bitacora",
+    );
+
+    const tabla = within(screen.getByRole("table"));
+    expect(screen.getByRole("option", { name: "Mensaje enviado" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Aviso al operador por WhatsApp" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Codigo nuevo" })).toBeTruthy();
+    expect(tabla.getByText("Mensaje enviado")).toBeTruthy();
+    expect(tabla.getByText("Aviso al operador por WhatsApp")).toBeTruthy();
+    expect(tabla.getByText("Codigo nuevo")).toBeTruthy();
+    expect(tabla.getByText(/Aviso de monitoreo/)).toBeTruthy();
+    expect(tabla.getByText("Regla de retraso")).toBeTruthy();
+    expect(screen.queryByText(/Texto confidencial/)).toBeNull();
+    expect(screen.queryByText(/Aviso confidencial/)).toBeNull();
+    expect(screen.queryByText(/5599887766/)).toBeNull();
+    expect(screen.queryByText(/wa\.me/)).toBeNull();
+  });
 });

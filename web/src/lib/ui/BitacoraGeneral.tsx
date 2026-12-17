@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorDeApi } from "../auth/api";
 import {
+  autorDeEvento,
   etiquetaDeAccion,
   resumenDeCambios,
   type EventoBitacora,
@@ -416,9 +417,9 @@ export function BitacoraGeneral({
                     </TableCell>
                     <TableCell className="min-w-48 whitespace-normal">
                       <div className="flex min-w-0 items-center gap-2">
-                        <Avatar nombre={evento.actor_nombre} decorativo />
+                        <Avatar nombre={autorDeEvento(evento)} decorativo />
                         <span className="min-w-0 break-words text-texto">
-                          {evento.actor_nombre}
+                          {autorDeEvento(evento)}
                         </span>
                       </div>
                     </TableCell>

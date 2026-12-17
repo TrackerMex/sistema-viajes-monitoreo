@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
-import { cambiosDeEvento, etiquetaDeAccion, resumenDeCambios, textoDeNota } from "./bitacora";
+import {
+  autorDeEvento,
+  cambiosDeEvento,
+  etiquetaDeAccion,
+  etiquetaDeEntidad,
+  resumenDeCambios,
+  textoDeNota,
+} from "./bitacora";
 
 describe("R8: formato legible de eventos de bitácora", () => {
   it("R8: convierte acciones conocidas de operación y administración a etiquetas en español", () => {
@@ -762,5 +769,72 @@ describe("R8: formato legible de eventos de bitácora", () => {
         },
       }),
     ).toEqual(["Severidad: — → Alta", "Lugar de carga: — → Andén 4 Norte"]);
+  });
+
+  it("R9: etiqueta mensaje, aviso_operador, mensaje_enviado, aviso_operador_whatsapp, orígenes y códigos desconocidos", () => {
+    expect(etiquetaDeEntidad("mensaje")).toBe("Mensaje");
+    expect(etiquetaDeEntidad("aviso_operador")).toBe("Aviso al operador");
+    expect(etiquetaDeEntidad("entidad_futura")).toBe("Entidad futura");
+    expect(etiquetaDeAccion("mensaje_enviado")).toBe("Mensaje enviado");
+    expect(etiquetaDeAccion("aviso_operador_whatsapp")).toBe("Aviso al operador por WhatsApp");
+    expect(etiquetaDeAccion("codigo_desconocido_99")).toBe("Codigo desconocido 99");
+    expect(
+      cambiosDeEvento({ accion: "mensaje_enviado", antes: null, despues: { origen: "monitoreo" } }),
+    ).toEqual(["Origen: — → Monitoreo"]);
+    expect(
+      cambiosDeEvento({ accion: "mensaje_enviado", antes: null, despues: { origen: "cliente" } }),
+    ).toEqual(["Origen: — → Cliente"]);
+    expect(
+      cambiosDeEvento({ accion: "mensaje_enviado", antes: null, despues: { origen: "regla" } }),
+    ).toEqual(["Origen: — → Aviso de monitoreo"]);
+    expect(
+      cambiosDeEvento({
+        accion: "mensaje_enviado",
+        antes: null,
+        despues: { origen: "sensor_externo" },
+      }),
+    ).toEqual(["Origen: — → sensor_externo"]);
+  });
+
+  it("R9: nunca muestra texto del mensaje, teléfono ni URL de WhatsApp aunque lleguen en el evento", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "mensaje_enviado",
+        antes: null,
+        despues: {
+          origen: "cliente",
+          cuerpo: "Texto privado del cliente",
+          texto: "Texto privado",
+          mensaje: "Texto privado",
+          telefono: "5512345678",
+          telefonos: "5512345678",
+          wa_me_url: "https://wa.me/525512345678",
+          url: "https://wa.me/525512345678",
+        },
+      }),
+    ).toEqual(["Origen: — → Cliente"]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "aviso_operador_whatsapp",
+        antes: null,
+        despues: {
+          telefono: "5512345678",
+          telefonos: "5512345678",
+          mensaje: "Aviso privado",
+          wa_me_url: "https://wa.me/525512345678",
+          url: "https://wa.me/525512345678",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("R9: autorDeEvento usa la regla cuando no hay persona", () => {
+    expect(autorDeEvento({ actor_nombre: "", regla_proponente: "Aviso por retraso" })).toBe(
+      "Aviso por retraso",
+    );
+    expect(autorDeEvento({ actor_nombre: "Ana", regla_proponente: "Aviso por retraso" })).toBe(
+      "Ana",
+    );
   });
 });
