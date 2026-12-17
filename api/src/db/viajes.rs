@@ -133,7 +133,7 @@ pub struct ConteosDelDia {
 // ── Fragmentos ──────────────────────────────────────────────────────────
 
 /// Tramo `t` visible del viaje `v` (Términos, «Tramo visible»).
-fn tramo_visible(t: &str, con_cancelados: bool) -> String {
+pub(super) fn tramo_visible(t: &str, con_cancelados: bool) -> String {
     let estado = if con_cancelados {
         String::new()
     } else {
@@ -159,7 +159,7 @@ fn tramo_con_retraso(t: &str) -> String {
 }
 
 /// Viaje `v` con retraso (R10).
-fn viaje_con_retraso(con_cancelados: bool) -> String {
+pub(super) fn viaje_con_retraso(con_cancelados: bool) -> String {
     format!(
         "(v.estado <> 'cancelado' AND EXISTS (SELECT 1 FROM viaje_tramos tr WHERE {} AND {}))",
         tramo_visible("tr", con_cancelados),
@@ -218,7 +218,7 @@ pub(super) fn firma(t: &str) -> String {
 }
 
 /// Una consulta que empieza con el reloj: `$1` es «ahora».
-fn con_reloj(ahora: f64) -> QueryBuilder<Postgres> {
+pub(super) fn con_reloj(ahora: f64) -> QueryBuilder<Postgres> {
     let mut consulta = QueryBuilder::new("WITH reloj AS (SELECT to_timestamp(");
     consulta.push_bind(ahora);
     consulta.push("::float8) AS ahora) ");
@@ -228,13 +228,13 @@ fn con_reloj(ahora: f64) -> QueryBuilder<Postgres> {
 /// La unidad solo se asocia si es del mismo cliente que el viaje (E2): un
 /// viaje con una unidad de otro cliente no tiene unidad, así que no es
 /// visible (R6).
-const DESDE_VIAJES: &str = " FROM viajes v CROSS JOIN reloj r \
+pub(super) const DESDE_VIAJES: &str = " FROM viajes v CROSS JOIN reloj r \
     JOIN clientes c ON c.id = v.cliente_id \
     JOIN unidades u ON u.id = v.unidad_id AND u.cliente_id = v.cliente_id ";
 
 /// `WHERE` de los viajes visibles (R6) que cumplen los filtros (R7) y son de
 /// los clientes de `clientes` (R19). Las facetas lo piden `sin_unidad`.
-fn filtrar(
+pub(super) fn filtrar(
     consulta: &mut QueryBuilder<Postgres>,
     filtros: &FiltrosDeViajes,
     clientes: &FiltroDeCliente,
@@ -336,8 +336,17 @@ fn filtrar(
 /// ` AND v.cliente_id = ANY(…)` con `Clientes`: la barrera explícita de cada
 /// consulta (R19), también en las cargas por id.
 fn de_los_clientes(consulta: &mut QueryBuilder<Postgres>, clientes: &FiltroDeCliente) {
+    de_los_clientes_en(consulta, "v", clientes);
+}
+
+/// Como [`de_los_clientes`], sobre la tabla `alias`.
+pub(super) fn de_los_clientes_en(
+    consulta: &mut QueryBuilder<Postgres>,
+    alias: &str,
+    clientes: &FiltroDeCliente,
+) {
     if let FiltroDeCliente::Clientes(ids) = clientes {
-        consulta.push(" AND v.cliente_id = ANY(");
+        consulta.push(format!(" AND {alias}.cliente_id = ANY("));
         consulta.push_bind(ids.clone());
         consulta.push(")");
     }

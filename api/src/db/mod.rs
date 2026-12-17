@@ -11,6 +11,7 @@ pub mod eventos;
 pub mod fase;
 pub mod formato;
 pub mod incidencias;
+pub mod mapa;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod operador;
