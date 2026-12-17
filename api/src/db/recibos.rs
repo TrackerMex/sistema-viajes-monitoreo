@@ -90,10 +90,12 @@ impl Recibo {
         .execute(tx.conexion())
         .await
         .map_err(|e| {
-            if e.as_database_error()
-                .is_some_and(|d| d.is_unique_violation())
-            {
+            let base = e.as_database_error();
+            if base.is_some_and(|d| d.is_unique_violation()) {
                 AppError::Conflicto
+            } else if base.and_then(|d| d.code()).as_deref() == Some("42501") {
+                // La RLS lo rechaza: el actor perdió su acceso a media petición.
+                AppError::SinPermiso
             } else {
                 e.into()
             }

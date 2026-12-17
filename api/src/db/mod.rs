@@ -2,6 +2,7 @@
 
 pub mod accesos;
 pub mod administracion;
+pub mod avisos_operador;
 pub mod clientes;
 pub mod comando;
 pub mod contactos;
@@ -13,6 +14,7 @@ pub mod fase;
 pub mod formato;
 pub mod incidencias;
 pub mod mensajes;
+pub mod mensajes_lecturas;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod operador;

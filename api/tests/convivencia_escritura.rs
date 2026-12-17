@@ -236,11 +236,9 @@ async fn r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas(pool: PgPo
                 continue;
             }
             cantidad += 1;
-            let mensaje = if ruta.starts_with("/api/v2/notificaciones/planificaciones/marcar-") {
-                MARCAS
-            } else {
-                NEUTRO
-            };
+            // Las marcas de planificaciones (12) y de mensajes (23, R8).
+            let es_marca = ruta.starts_with("/api/v2/notificaciones/") && ruta.contains("/marcar-");
+            let mensaje = if es_marca { MARCAS } else { NEUTRO };
             for usuario in [ADMIN, EDITOR_BAJIO] {
                 let r = pedir(&api, metodo.clone(), &ruta, Some(usuario), r#"{"x":"#).await;
                 if r.0 == StatusCode::FORBIDDEN {

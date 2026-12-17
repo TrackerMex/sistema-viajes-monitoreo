@@ -79,6 +79,9 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "estados_incidencia",
     "papelera_operaciones",
     "enlaces",
+    "viaje_mensajes",
+    "viaje_mensaje_lecturas",
+    "viaje_avisos_operador",
 ];
 
 /// Tablas con `INSERT` a nivel de tabla para `tracker_app` (sin restricciones por columna).
@@ -135,6 +138,33 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
             "mostrar_operador",
             "vence_el",
             "creado_por",
+        ],
+    ),
+    (
+        "viaje_mensajes",
+        &[
+            "viaje_id",
+            "cliente_id",
+            "autor_id",
+            "autor_nombre",
+            "origen",
+            "cuerpo",
+        ],
+    ),
+    (
+        "viaje_mensaje_lecturas",
+        &["usuario_id", "viaje_id", "ultimo_mensaje_id"],
+    ),
+    (
+        "viaje_avisos_operador",
+        &[
+            "viaje_id",
+            "tramo_id",
+            "cliente_id",
+            "actor_id",
+            "operador",
+            "telefono",
+            "mensaje",
         ],
     ),
     (
@@ -217,6 +247,7 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("papelera_operaciones", &["restaurada_at"]),
+    ("viaje_mensaje_lecturas", &["ultimo_mensaje_id"]),
     ("estados_incidencia", &["estado", "version", "anulada"]),
     (
         "enlaces",
@@ -925,7 +956,11 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     let politicas_insert: &[(&str, i64)] = &[
         // La quinta es `evento_portal` de migracion-portal-cliente (0015) y la
         // sexta `evento_enlace` del enlace público (0016): en la unión van las dos.
-        ("bitacora_eventos", 6),
+        // Las de mensajes-viaje (0018) son `evento_mensaje` y `evento_aviso_operador`.
+        ("bitacora_eventos", 8),
+        ("viaje_mensajes", 1),
+        ("viaje_mensaje_lecturas", 1),
+        ("viaje_avisos_operador", 1),
         ("unidades", 1),
         ("operadores", 1),
         ("directorio_monitoreo", 1),
@@ -965,6 +1000,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "directorio_monitoreo",
         "enlaces",
         "notificacion_lecturas",
+        "viaje_mensaje_lecturas",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \
