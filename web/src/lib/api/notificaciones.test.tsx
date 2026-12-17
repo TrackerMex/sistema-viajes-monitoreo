@@ -881,7 +881,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(mockNotification).toHaveBeenCalledTimes(1);
     expect(mockNotification).toHaveBeenCalledWith(
       "TrackerMex · Planificaciones",
-      expect.objectContaining({ tag: "planificaciones-9" }),
+      expect.objectContaining({ tag: "planificaciones-9-3" }),
     );
 
     // Otro sondeo igual no repite; uno con un lote distinto avisa otra vez
@@ -894,7 +894,155 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(mockNotification).toHaveBeenCalledTimes(2);
     expect(mockNotification).toHaveBeenLastCalledWith(
       "TrackerMex · Planificaciones",
-      expect.objectContaining({ tag: "planificaciones-10" }),
+      expect.objectContaining({ tag: "planificaciones-10-3" }),
     );
+  });
+
+  it("N15: un lote que crece cambia de tag", async () => {
+    const mockNotification = vi.fn();
+    Object.defineProperty(mockNotification, "permission", { value: "granted", configurable: true });
+    Object.defineProperty(mockNotification, "requestPermission", {
+      value: vi.fn().mockResolvedValue("granted"),
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, "Notification", {
+      configurable: true,
+      writable: true,
+      value: mockNotification,
+    });
+
+    let llamada = 0;
+    const api = crearApiFalsa(async () => {
+      llamada += 1;
+      if (llamada === 1) return respuesta([lote({ id: 9, viajes_nuevos: 2, total_viajes: 2 })]);
+      return respuesta([lote({ id: 9, viajes_nuevos: 5, total_viajes: 5 })]);
+    });
+    const { Wrapper } = crearEnvoltorio();
+    visibilidad = "hidden";
+    renderHook(() => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true }), {
+      wrapper: Wrapper,
+    });
+
+    await avanzarYVaciar(0);
+    expect(mockNotification).not.toHaveBeenCalled();
+
+    // Fuerza crecimiento en el siguiente sondeo con pestaña visible primero? No: en hidden
+    // el intervalo está activo porque permiso es granted.
+    await avanzarYVaciar(30_000);
+    await avanzarYVaciar(1);
+    expect(mockNotification).toHaveBeenCalledTimes(1);
+    expect(mockNotification).toHaveBeenLastCalledWith(
+      "TrackerMex · Planificaciones",
+      expect.objectContaining({ tag: "planificaciones-9-5" }),
+    );
+  });
+
+  it("N14: un sondeo en curso antes del clic que responde tras fallar la marca no borra el error", async () => {
+    let resolverSondeo!: (valor: RespuestaPlanificaciones) => void;
+    let resolverMarca!: () => void;
+    let rechazarMarca!: (err: Error) => void;
+    let llamadasGet = 0;
+    const api = {
+      GET: vi.fn(async (_ruta: string, opciones?: { signal?: AbortSignal }) => {
+        llamadasGet += 1;
+        if (llamadasGet === 1) return { data: respuesta([lote({ id: 1 })]) };
+        return {
+          data: await new Promise<RespuestaPlanificaciones>((resolve, reject) => {
+            resolverSondeo = resolve;
+            opciones?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+        };
+      }),
+      POST: vi.fn(
+        async () =>
+          new Promise<never>((resolve, reject) => {
+            resolverMarca = () => resolve(undefined as never);
+            rechazarMarca = reject;
+          }),
+      ),
+    } as unknown as ClienteApi;
+    void resolverMarca;
+
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    expect(result.current.error).toBe(false);
+
+    // Arranca un sondeo en segundo plano.
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(llamadasGet).toBe(2);
+
+    // Pulsa marcar lote mientras el sondeo sigue pendiente; luego falla la marca.
+    let promesaMarca!: Promise<unknown>;
+    await act(async () => {
+      promesaMarca = result.current.marcarLeida(1).catch(() => undefined);
+    });
+    await act(async () => {
+      rechazarMarca(new Error("fallo de red"));
+      await promesaMarca;
+    });
+    expect(result.current.error).toBe(true);
+
+    // Si el sondeo previo no fue cancelado y responde 10 ms después, retiraría el error.
+    await avanzarYVaciar(10);
+    await act(async () => {
+      resolverSondeo?.(respuesta([lote({ id: 1 })]));
+    });
+    await avanzarYVaciar(1);
+    expect(result.current.error).toBe(true);
+  });
+
+  it("N13 (contexto.idSesion): si la cuenta cambia con «Marcar todas» pendiente, su respuesta no pisa la caché ni avisa", async () => {
+    let resolverTodas!: (valor: RespuestaPlanificaciones) => void;
+    const api = {
+      GET: vi.fn(async () => ({ data: respuesta([lote({ id: 1 })]) })),
+      POST: vi.fn(async () => new Promise<never>(() => undefined)),
+    } as unknown as ClienteApi;
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+      data: await new Promise<RespuestaPlanificaciones>((resolve) => {
+        resolverTodas = resolve;
+      }),
+    }));
+
+    const confirmar = vi.fn();
+    const { Wrapper, queryClient } = crearEnvoltorio();
+    let sesion = "ses-1";
+    const { result, rerender } = renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: sesion, habilitado: true, confirmar }),
+      { wrapper: Wrapper },
+    );
+
+    await avanzarYVaciar(0);
+    let promesaTodas!: Promise<unknown>;
+    await act(async () => {
+      promesaTodas = result.current.marcarTodas();
+    });
+    await avanzarYVaciar(1);
+
+    sesion = "ses-2";
+    rerender();
+    await avanzarYVaciar(0);
+    expect(
+      (queryClient.getQueryData(claveNotificaciones("ses-2")) as RespuestaPlanificaciones)
+        .no_leidas,
+    ).toBe(1);
+
+    await act(async () => {
+      resolverTodas(respuesta([lote({ id: 1, viajes_nuevos: 0, leida: true })]));
+      await promesaTodas;
+    });
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(
+      (queryClient.getQueryData(claveNotificaciones("ses-2")) as RespuestaPlanificaciones)
+        .no_leidas,
+    ).toBe(1);
   });
 });

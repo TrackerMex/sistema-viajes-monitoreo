@@ -102,6 +102,8 @@ function entradaVistos(queryClient: object, idSesion: string | null): VistosDeSe
   return nueva;
 }
 
+type AccionFallida = { accion: "todas"; en: number } | { accion: "lote"; id: number; en: number };
+
 export interface OpcionesNotificaciones {
   api: ClienteApi;
   idSesion: string | null;
@@ -122,9 +124,12 @@ export function useNotificacionesPlanificacion({
 
   const [permisoEscritorio, setPermisoEscritorio] =
     useState<PermisoEscritorio>(leerPermisoEscritorio);
-  const ultimaAccionFallidaRef = useRef<{ tipo: "lote"; id: number } | { tipo: "todas" } | null>(
-    null,
-  );
+  const [accionFallida, setAccionFallida] = useState<AccionFallida | null>(null);
+  const [ultimaSesion, setUltimaSesion] = useState(idSesion);
+  if (idSesion !== ultimaSesion) {
+    setUltimaSesion(idSesion);
+    setAccionFallida(null);
+  }
   // B5: un hook desmontado (cambio de cuenta, cierre de sesión o remontaje del
   // marco) no escribe respuestas tardías en la caché que ya se vació.
   const activoRef = useRef(false);
@@ -147,12 +152,11 @@ export function useNotificacionesPlanificacion({
       Notification.permission === "granted"
     ) {
       try {
-        // N10: el tag lleva los ids de los lotes avisados. Un tag fijo
-        // reemplazaría el aviso anterior sin volver a sonar; con los ids,
-        // cada lote avisa una vez y dos pestañas muestran el mismo aviso.
+        // N10 + N15: el tag lleva id y total_viajes de cada lote avisado, así un
+        // lote que crece vuelve a avisar y dos pestañas muestran el mismo aviso.
         new Notification("TrackerMex · Planificaciones", {
           body: mensaje,
-          tag: `planificaciones-${nuevas.map((n) => n.id).join("-")}`,
+          tag: `planificaciones-${nuevas.map((n) => `${n.id}-${n.total_viajes}`).join("-")}`,
         });
       } catch {
         // Algunos navegadores móviles lanzan TypeError al construir Notification; queda el toast.
@@ -163,10 +167,6 @@ export function useNotificacionesPlanificacion({
   const sincronizarPermisoEscritorio = useCallback(() => {
     setPermisoEscritorio(leerPermisoEscritorio());
   }, []);
-
-  useEffect(() => {
-    ultimaAccionFallidaRef.current = null;
-  }, [idSesion]);
 
   useEffect(() => {
     if (!habilitado || typeof window === "undefined") return;
@@ -185,6 +185,10 @@ export function useNotificacionesPlanificacion({
   const marcarLeidaMutation = useMutation({
     mutationFn: (id: number) => marcarPlanificacionLeida(api, id),
     onMutate: async () => {
+      if (activoRef.current) setAccionFallida(null);
+      // N14: cancela un sondeo en curso antes del clic para que no retire
+      // el error si la marca falla justo antes de que responda el sondeo.
+      await queryClient.cancelQueries({ queryKey, exact: true });
       // B8: la sesión se fija al pulsar, en el contexto de la mutación. El
       // `onSuccess` de un hook re-renderizado ya trae la sesión nueva en su
       // cierre, así que comparar contra la prop no basta al cambiar de cuenta.
@@ -195,7 +199,7 @@ export function useNotificacionesPlanificacion({
       // Si la cuenta cambió mientras la marca estaba pendiente, su respuesta
       // no pisa la caché ni los vistos de la sesión nueva (B5).
       if (contexto && contexto.idSesion !== idSesion) return;
-      ultimaAccionFallidaRef.current = null;
+      setAccionFallida(null);
       await queryClient.cancelQueries({ queryKey, exact: true });
       const entrada = entradaVistos(queryClient, idSesion);
       const previos = entrada.vistos;
@@ -212,27 +216,33 @@ export function useNotificacionesPlanificacion({
       queryClient.setQueryData(queryKey, respuesta);
       avisarDeNuevas(nuevas);
     },
-    onError: (_err, id) => {
-      ultimaAccionFallidaRef.current = { tipo: "lote", id };
+    onError: (_err, id, contexto) => {
+      if (!activoRef.current) return;
+      if (contexto && contexto.idSesion !== idSesion) return;
+      setAccionFallida({ accion: "lote", id, en: Date.now() });
     },
   });
 
   const marcarTodasMutation = useMutation({
     mutationFn: () => marcarTodasPlanificacionesLeidas(api),
     onMutate: async () => {
+      if (activoRef.current) setAccionFallida(null);
+      await queryClient.cancelQueries({ queryKey, exact: true });
       return { idSesion };
     },
     onSuccess: async (respuesta, _variables, contexto) => {
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
-      ultimaAccionFallidaRef.current = null;
+      setAccionFallida(null);
       await queryClient.cancelQueries({ queryKey, exact: true });
       entradaVistos(queryClient, idSesion).vistos = actualizarVistos(respuesta.notificaciones);
       queryClient.setQueryData(queryKey, respuesta);
       avisar?.("Planificaciones marcadas como leídas.");
     },
-    onError: () => {
-      ultimaAccionFallidaRef.current = { tipo: "todas" };
+    onError: (_err, _variables, contexto) => {
+      if (!activoRef.current) return;
+      if (contexto && contexto.idSesion !== idSesion) return;
+      setAccionFallida({ accion: "todas", en: Date.now() });
     },
   });
 
@@ -290,51 +300,26 @@ export function useNotificacionesPlanificacion({
     return resultado;
   }, []);
 
-  const { reset: resetearLeida, mutateAsync: ejecutarMarcarLeida } = marcarLeidaMutation;
-  const { reset: resetearTodas, mutateAsync: ejecutarMarcarTodas } = marcarTodasMutation;
+  const { mutateAsync: ejecutarMarcarLeida } = marcarLeidaMutation;
+  const { mutateAsync: ejecutarMarcarTodas } = marcarTodasMutation;
   const { refetch } = query;
 
+  // B9: lo visible se deriva de un solo estado y dataUpdatedAt (que solo
+  // crece), sin efectos intermedios que se desfasen entre acciones.
+  const errorDeAccionVisible = accionFallida !== null && query.dataUpdatedAt <= accionFallida.en;
+  const errorVisible = query.isError || errorDeAccionVisible;
+
   const reintentar = useCallback(async () => {
-    const fallida = ultimaAccionFallidaRef.current;
-    if (fallida?.tipo === "lote") {
-      resetearTodas();
-      await ejecutarMarcarLeida(fallida.id).catch(() => undefined);
+    if (errorDeAccionVisible && accionFallida?.accion === "lote") {
+      await ejecutarMarcarLeida(accionFallida.id).catch(() => undefined);
       return;
     }
-    if (fallida?.tipo === "todas") {
-      resetearLeida();
+    if (errorDeAccionVisible && accionFallida?.accion === "todas") {
       await ejecutarMarcarTodas().catch(() => undefined);
       return;
     }
-    resetearLeida();
-    resetearTodas();
     await refetch();
-  }, [resetearLeida, resetearTodas, ejecutarMarcarLeida, ejecutarMarcarTodas, refetch]);
-
-  // N3: un error de marcado deja de mostrarse en cuanto un sondeo POSTERIOR
-  // al fallo sale bien (el éxito que ya había no lo borra al aparecer). Las
-  // marcas son instantes: el éxito debe ser estrictamente posterior al error.
-  const hayErrorDeAccion = marcarLeidaMutation.isError || marcarTodasMutation.isError;
-  const [exitoEn, setExitoEn] = useState(0);
-  const [errorDeAccionEn, setErrorDeAccionEn] = useState<number | null>(null);
-  useEffect(() => {
-    if (query.isSuccess) setExitoEn(Date.now());
-  }, [query.dataUpdatedAt, query.isSuccess]);
-  useEffect(() => {
-    if (hayErrorDeAccion && errorDeAccionEn === null) setErrorDeAccionEn(Date.now());
-    if (!hayErrorDeAccion && errorDeAccionEn !== null) setErrorDeAccionEn(null);
-  }, [hayErrorDeAccion, errorDeAccionEn]);
-  const errorDeAccionVisible =
-    hayErrorDeAccion && !(errorDeAccionEn !== null && exitoEn > errorDeAccionEn);
-  // B7: la acción fallida se olvida en cuanto su error deja de mostrarse,
-  // sea cual sea la causa (un sondeo bueno posterior, otra acción, el
-  // cierre/reapertura del panel o el cambio de sesión, que ya limpia el
-  // ref arriba). Así «Reintentar» solo repite lo que el error visible dice:
-  // si solo queda el error de la consulta, vuelve a consultar.
-  useEffect(() => {
-    if (!errorDeAccionVisible) ultimaAccionFallidaRef.current = null;
-  }, [errorDeAccionVisible]);
-  const errorVisible = query.isError || errorDeAccionVisible;
+  }, [errorDeAccionVisible, accionFallida, ejecutarMarcarLeida, ejecutarMarcarTodas, refetch]);
 
   const notificaciones = query.data?.notificaciones ?? [];
   const noLeidas = query.data?.no_leidas ?? 0;
