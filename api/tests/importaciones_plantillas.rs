@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
+use comun::importar::{Libro, cuerpo_multipart, hoja_con, partes};
 use comun::lectura::{
     ADMIN, Api, BAJIO, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, NORTE, escenario,
 };
@@ -317,7 +318,7 @@ async fn r7_plantillas_activas_ordenadas_crear_actualizar_version_y_evento(pool:
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r7_mapeo_invalido_y_reactivacion(pool: PgPool) {
+async fn r7_mapeo_incompleto_se_guarda_el_invalido_da_400_y_reactivacion(pool: PgPool) {
     escenario(&pool).await;
     sqlx::query("SELECT tracker_cambiar_fase(true, 'pruebas')")
         .execute(&pool)
@@ -331,22 +332,78 @@ async fn r7_mapeo_invalido_y_reactivacion(pool: PgPool) {
     let api = Api::nueva(pool.clone()).await;
     let token = api.token_de(ADMIN, true);
 
-    // Mapeo reservado o sin columna obligatoria -> 400
-    let (st_bad, _, b_bad) = put_plantilla(
+    // Enmienda del 2026-12-17 (design §4): una plantilla se puede guardar
+    // incompleta, con al menos una correspondencia; los destinos
+    // obligatorios se exigen al usarla en la vista previa, no al guardarla.
+    // Antes esta misma petición («solo unidad») esperaba 400.
+    let (st_uno, _, p_uno) = put_plantilla(
         &api,
         Some(&token),
         "44444444-4444-4444-8444-444444444441",
         None,
         json!({
             "cliente_id": BAJIO,
-            "nombre": "Mala",
+            "nombre": "Solo unidad",
             "encabezados": ["Unidad"],
             "mapeo": { "unidad": "Unidad" },
         }),
     )
     .await;
-    assert_eq!(st_bad, StatusCode::BAD_REQUEST);
-    assert_eq!(b_bad["error"]["code"], "datos_invalidos");
+    assert_eq!(st_uno, StatusCode::CREATED, "{p_uno}");
+    assert_eq!(p_uno["mapeo"], json!({ "unidad": "Unidad" }), "{p_uno}");
+
+    // Cuatro destinos —el mapeo de la fotografía de plantilla_guardar—
+    // también se guarda tal cual y se devuelve justo ese mapeo.
+    let cuatro = json!({
+        "unidad": "Economico",
+        "fecha_inicio": "Fecha",
+        "origen": "Origen",
+        "destino": "Destino",
+    });
+    let (st_cuatro, _, p_cuatro) = put_plantilla(
+        &api,
+        Some(&token),
+        "44444444-4444-4444-8444-444444444444",
+        None,
+        json!({
+            "cliente_id": BAJIO,
+            "nombre": "Incompleta",
+            "encabezados": ["Economico", "Fecha", "Origen", "Destino"],
+            "mapeo": cuatro,
+        }),
+    )
+    .await;
+    assert_eq!(st_cuatro, StatusCode::CREATED, "{p_cuatro}");
+    assert_eq!(p_cuatro["mapeo"], cuatro, "{p_cuatro}");
+
+    // Sin ninguna correspondencia, o con una inválida, sigue dando 400.
+    for (caso, mapeo) in [
+        ("sin ninguno", json!({})),
+        ("reservado", json!({ "gps_estado": "GPS" })),
+        ("desconocido", json!({ "color": "Color" })),
+        ("vacío", json!({ "unidad": "  " })),
+        ("largo", json!({ "unidad": "x".repeat(256) })),
+        (
+            "repetido",
+            json!({ "fecha": "Fecha", "fecha_inicio": "Fecha" }),
+        ),
+    ] {
+        let (st_bad, _, b_bad) = put_plantilla(
+            &api,
+            Some(&token),
+            &format!("44444444-4444-4444-8444-44444444444{}", caso.len()),
+            None,
+            json!({
+                "cliente_id": BAJIO,
+                "nombre": format!("Mala {caso}"),
+                "encabezados": ["Unidad", "Fecha", "GPS", "Color"],
+                "mapeo": mapeo,
+            }),
+        )
+        .await;
+        assert_eq!(st_bad, StatusCode::BAD_REQUEST, "{caso}: {b_bad}");
+        assert_eq!(b_bad["error"]["code"], "datos_invalidos", "{caso}: {b_bad}");
+    }
 
     // Crear y luego desactivar directo en DB para probar reactivación
     let (st_c, _, p_c) = put_plantilla(
@@ -395,4 +452,73 @@ async fn r7_mapeo_invalido_y_reactivacion(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(ultima_accion, "plantilla_reactivada");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_plantilla_incompleta_usada_sin_corregir_da_400_con_el_destino_que_falta(pool: PgPool) {
+    escenario(&pool).await;
+    sqlx::query("SELECT tracker_cambiar_fase(true, 'pruebas')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let api = Api::nueva(pool.clone()).await;
+    let token = api.token_de(ADMIN, true);
+
+    // Se guarda incompleta (enmienda 2026-12-17)...
+    let (st_p, _, p_p) = put_plantilla(
+        &api,
+        Some(&token),
+        "55555555-5555-4555-8555-555555555551",
+        None,
+        json!({
+            "cliente_id": BAJIO,
+            "nombre": "Incompleta para vista",
+            "encabezados": ["Unidad"],
+            "mapeo": { "unidad": "Unidad" },
+        }),
+    )
+    .await;
+    assert_eq!(st_p, StatusCode::CREATED, "{p_p}");
+
+    // ...pero al usarla en una vista previa sin corregir el mapeo, la
+    // petición se rechaza nombrando el primer destino obligatorio que falta.
+    let libro = Libro::nuevo(&[(
+        "Viajes",
+        hoja_con(
+            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Unidad</t></is></c></row>",
+            "",
+        ),
+    )])
+    .bytes();
+    let opciones = json!({
+        "cliente_id": BAJIO,
+        "hoja": "Viajes",
+        "fila_encabezado": 1,
+        "mapeo": { "unidad": "Unidad" },
+        "columnas": null,
+        "filtro_fecha": null,
+        "plantilla_id": p_p["id"],
+        "version_plantilla": p_p["version"],
+    });
+    let resp = api
+        .multipart(comun::importar::Peticion {
+            ruta: "/api/v2/importaciones/vistas-previas",
+            token: Some(token),
+            clave: Some("55555555-5555-4555-8555-555555555552"),
+            version: None,
+            cuerpo: cuerpo_multipart(&partes(&libro, opciones.to_string().as_bytes())),
+        })
+        .await;
+    assert_eq!(resp.estado, StatusCode::BAD_REQUEST, "{}", resp.texto);
+    assert_eq!(
+        resp.json()["error"]["code"],
+        "datos_invalidos",
+        "{}",
+        resp.texto
+    );
+    assert!(
+        resp.texto.contains("mapeo.folio"),
+        "debe nombrar el destino que falta: {}",
+        resp.texto
+    );
 }

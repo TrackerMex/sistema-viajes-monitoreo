@@ -240,9 +240,11 @@ fn es_de_monitoreo(clave: &str) -> bool {
         )
 }
 
-/// Las correspondencias de una plantilla o de una petición, sin la hoja: claves
-/// conocidas, encabezados escritos y ningún encabezado para dos datos.
-pub fn revisar_mapeo(
+/// Cada correspondencia suelta, sin la hoja: clave conocida y permitida,
+/// encabezado escrito de hasta 255 caracteres y ningún destino dos veces.
+/// Es lo que se exige al **guardar** una plantilla, que puede quedar
+/// incompleta (enmienda del 2026-12-17, design §4).
+pub fn revisar_correspondencias(
     mapeo: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<Destino, String>, ErrorDeMapeo> {
     let mut revisado = BTreeMap::new();
@@ -260,6 +262,16 @@ pub fn revisar_mapeo(
         };
         return Err((clave.clone(), falla));
     }
+    Ok(revisado)
+}
+
+/// Las correspondencias de una petición de vista previa o confirmación: las
+/// de `revisar_correspondencias` y, además, todos los destinos obligatorios
+/// asignados. Sin alguno, «falta asignarle una columna» con su clave.
+pub fn revisar_mapeo(
+    mapeo: &BTreeMap<String, String>,
+) -> Result<BTreeMap<Destino, String>, ErrorDeMapeo> {
+    let revisado = revisar_correspondencias(mapeo)?;
     if let Some(falta) = Destino::todos().find(|d| d.obligatorio() && !revisado.contains_key(d)) {
         return Err((falta.clave().to_owned(), FallaDeMapeo::SinColumna));
     }
@@ -445,6 +457,24 @@ mod pruebas {
         assert_eq!(
             revisar_mapeo(&falta).unwrap_err(),
             ("cita_carga".to_owned(), FallaDeMapeo::SinColumna)
+        );
+    }
+
+    #[test]
+    fn r10_una_correspondencia_suelta_se_puede_guardar_pero_no_usar_sin_corregir() {
+        // Guardar una plantilla incompleta (enmienda del 2026-12-17): la
+        // correspondencia suelta es válida, sin exigir obligatorios...
+        let parcial: BTreeMap<String, String> = [("unidad".to_owned(), "Unidad".to_owned())]
+            .into_iter()
+            .collect();
+        let guardada = revisar_correspondencias(&parcial).unwrap();
+        assert_eq!(guardada.len(), 1);
+        assert_eq!(guardada[&Destino::Unidad], "Unidad");
+        // ...pero usar ese mapeo en una vista previa sigue exigiendo los
+        // obligatorios y nombra el primero que falta.
+        assert_eq!(
+            revisar_mapeo(&parcial).unwrap_err(),
+            ("folio".to_owned(), FallaDeMapeo::SinColumna)
         );
     }
 

@@ -63,7 +63,13 @@ tomada antes de la vista previa:
 Con eso, `r40_paridad_plantillas_preview_y_commit` avanza hasta
 `plantilla_guardar` y ahí sigue roja por lo siguiente.
 
-## La API exige de más al guardar una plantilla (no tocada)
+## La API exigía de más al guardar una plantilla (corregido en el encargo siguiente)
+
+> Actualización (encargo-plantilla): el guardado ya acepta mapeos
+> incompletos con al menos una correspondencia válida
+> (`revisar_correspondencias`, ver informe-plantilla.md) y esta suite
+> quedó completa en verde. El texto siguiente era el diagnóstico
+> original.
 
 La foto de `plantilla_guardar` trae un mapeo **parcial** de cuatro
 destinos (`unidad`, `fecha_inicio`, `origen`, `destino`) y el PHP lo
@@ -100,14 +106,13 @@ nombre, mapeo y encabezados guardados como ya afirma.
 | 6 | Filas ya importadas o en papelera sin horarios: el PHP las daba por válidas (omitidas); la v2 las deja `con_errores` (aviso + errores de campos) | Sí, R11/R12 y design §5.4 | Gana: un archivo incompleto no se mezcla con lo ya importado sin señalarlo. Pierde: reimportar un libro viejo sin horarios muestra errores donde el PHP mostraba solo avisos |
 | 7 | Conteos: `summary` del PHP vs `totales` disjuntos de la v2 que suman `seleccionadas` | Sí, R14 | Gana: cada fila cuenta una vez en un solo estado. Pierde: hay que reaprender los nombres al comparar |
 | 8 | Commit: el PHP aplicó la foto (2 viajes, 2 tramos, aun sin operador/horarios/folio); la v2 responde 400 y no escribe nada | Sí, R15/R16 | Gana: nada a medias ni viajes imposibles; la vista queda consumible tras corregir. Pierde: lo que el PHP «importaba» hay que corregirlo antes de confirmar |
-| 9 | Guardar plantilla: el PHP guardaba el mapeo parcial de la foto; la v2 lo rechaza por incompleto | **No** para el guardado (design §4 solo pide no-vacío, permitido, ≤255); sí al usarlo en preview | Pierde hoy: no se puede guardar por API una plantilla parcial como las que ya existen en el escenario. Pendiente de corregir en `plantillas.rs:207` (ver arriba) |
+| 9 | Guardar plantilla: el PHP guardaba el mapeo parcial de la foto; la v2 lo rechazaba por incompleto | **No** para el guardado (design §4 solo pide no-vacío, permitido, ≤255); sí al usarlo en preview | Corregido tras este informe: guardar acepta parciales con ≥1 correspondencia válida y la suite de paridad quedó en verde. Al usarla sin corregir, la vista previa sigue dando 400 con el destino que falta |
 | 10 | `plantilla_guardar` devuelve `{id}` (PHP) vs plantilla completa con versión y 201/200 (v2) | Sí, R7 (`imp-plantilla-guarda`) | Gana: la respuesta trae la versión para el siguiente `If-Match`. Pierde: nada |
 
 ## Estado de la suite
 
 - `r40_mapeo_de_plantillas_y_del_libro`: verde.
 - `r41_contrato_coincide_con_lo_publicado`: verde.
-- `r40_paridad_plantillas_preview_y_commit`: llega a la confirmación y
-  compara la base (todo eso en verde) y queda roja solo en
-  `plantilla_guardar`, por el punto 9.
+- `r40_paridad_plantillas_preview_y_commit`: completa en verde tras
+  corregir el guardado de plantillas (punto 9, actualizado arriba).
 - `importaciones_confirmar` (1e): 9/9 en la misma corrida.

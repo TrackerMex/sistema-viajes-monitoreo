@@ -11,7 +11,7 @@ use crate::db::fase::confirmar_escritura;
 use crate::db::importaciones_plantillas::{self as db, Plantilla};
 use crate::db::recibos::{self, Recibo};
 use crate::db::sesion::{transaccion_de_lectura, transaccion_de_usuario};
-use crate::domain::importaciones::columnas::revisar_mapeo;
+use crate::domain::importaciones::columnas::revisar_correspondencias;
 use crate::domain::roles::{Rol, Usuario};
 use crate::error::AppError;
 
@@ -204,10 +204,20 @@ fn validar_entrada(entrada: EntradaPlantilla) -> Result<EntradaPlantilla, AppErr
         encabezados.push(limpio.to_owned());
     }
 
-    let revisado = revisar_mapeo(&entrada.mapeo).map_err(|(campo, falla)| AppError::Invalido {
-        parametro: campo,
-        regla: falla.regla(),
-    })?;
+    // Al guardar solo se exigen correspondencias válidas y al menos una: una
+    // plantilla puede quedar incompleta y los obligatorios se exigen al
+    // usarla en la vista previa (enmienda del 2026-12-17, design §4).
+    let revisado =
+        revisar_correspondencias(&entrada.mapeo).map_err(|(campo, falla)| AppError::Invalido {
+            parametro: campo,
+            regla: falla.regla(),
+        })?;
+    if revisado.is_empty() {
+        return Err(AppError::datos(
+            "mapeo",
+            "debe tener al menos una correspondencia",
+        ));
+    }
 
     let mut mapeo_limpio = BTreeMap::new();
     for (destino, enc) in revisado {

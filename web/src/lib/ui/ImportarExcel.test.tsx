@@ -90,7 +90,7 @@ async function montarConRouter(ui: ReactNode) {
 }
 
 async function montar(escenario: Escenario = {}, rol = "admin", soloLectura = false) {
-  const llamadas: Array<{ metodo: string; ruta: string }> = [];
+  const llamadas: Array<{ metodo: string; ruta: string; cuerpo?: unknown }> = [];
   const api = {
     GET: vi.fn(async (ruta: string) => {
       llamadas.push({ metodo: "GET", ruta });
@@ -116,8 +116,8 @@ async function montar(escenario: Escenario = {}, rol = "admin", soloLectura = fa
         };
       throw new Error(`Ruta no simulada: ${ruta}`);
     }),
-    PUT: vi.fn(async (ruta: string) => {
-      llamadas.push({ metodo: "PUT", ruta });
+    PUT: vi.fn(async (ruta: string, opciones?: { body?: unknown }) => {
+      llamadas.push({ metodo: "PUT", ruta, cuerpo: opciones?.body });
       return {
         data: {
           id: 9,
@@ -805,6 +805,40 @@ describe("ImportarExcel", () => {
     await elegirArchivo("otro.xlsx");
     expect(screen.getByLabelText(/^Plantilla/)).toHaveProperty("value", "");
     void api;
+  });
+
+  it("r7_una_plantilla_incompleta_se_guarda_y_muestra_los_destinos_que_faltan", async () => {
+    const { llamadas } = await montar({
+      plantillas: [
+        {
+          id: 5,
+          nombre: "Incompleta",
+          cliente_id: 2,
+          encabezados: ["Folio", "Unidad"],
+          mapeo: { folio: "Folio", unidad: "Unidad" },
+          version: "v1",
+        },
+      ],
+    });
+    await elegirArchivo();
+    // Al aplicar la plantilla incompleta, los obligatorios sin asignar se
+    // señalan campo por campo antes de validar.
+    fireEvent.change(screen.getByLabelText(/^Plantilla/), {
+      target: { value: "5" },
+    });
+    expect((await screen.findAllByText("Falta asignar la columna.")).length).toBeGreaterThan(0);
+    // Y se puede guardar tal cual, con solo esas dos correspondencias.
+    fireEvent.change(screen.getByLabelText(/Nombre de la plantilla/), {
+      target: { value: "Incompleta" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    await waitFor(() => expect(llamadas.some((l) => l.metodo === "PUT")).toBe(true));
+    const puesta = llamadas.find((l) => l.metodo === "PUT");
+    expect(puesta?.cuerpo).toMatchObject({
+      nombre: "Incompleta",
+      mapeo: { folio: "Folio", unidad: "Unidad" },
+    });
+    expect(await screen.findByText("Plantilla guardada.")).toBeTruthy();
   });
 
   it("r33_validar_exitoso_anuncia_el_resultado", async () => {
