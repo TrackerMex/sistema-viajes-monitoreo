@@ -456,3 +456,153 @@ async fn r26_el_tiempo_agotado_no_entrega_un_archivo() {
     .unwrap();
     assert_eq!(resultado, Err(ErrorPdf::TiempoAgotado));
 }
+
+// ── R5: si falla la auditoría no queda el cambio ───────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_si_falla_el_evento_no_queda_el_retiro(pool: PgPool) {
+    escenario(&pool).await;
+    sql(&pool, "SELECT tracker_cambiar_fase(true, 'prueba')").await;
+    let heredado = sembrar_heredada(&pool, Some(2)).await;
+    let api = Api::nueva(pool.clone()).await;
+    let lista = api.ok("/api/v2/informes", ADMIN).await;
+    let version = lista["informes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == heredado)
+        .expect("el heredado no aparece")["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // La auditoría del retiro ya no puede escribirse.
+    sql(
+        &pool,
+        "ALTER TABLE bitacora_eventos ADD CONSTRAINT prueba_sin_informe CHECK (entidad <> 'informe')",
+    )
+    .await;
+    let (estado, texto) = enviar(
+        &api,
+        ADMIN,
+        Method::DELETE,
+        &format!("/api/v2/informes/{heredado}"),
+        &[
+            ("Idempotency-Key", "f90dc550-2379-48db-8b8c-0000000000a3"),
+            ("If-Match", &format!("\"{version}\"")),
+        ],
+    )
+    .await;
+    assert!(
+        estado.is_server_error(),
+        "el fallo de auditoría se disfrazó de {estado}: {texto}"
+    );
+    let retirado: Option<String> =
+        sqlx::query_scalar("SELECT retirado_en::text FROM informes_control WHERE informe_id = $1")
+            .bind(heredado)
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert!(
+        retirado.is_none(),
+        "quedó el retiro sin su evento: {retirado:?}"
+    );
+}
+
+async fn enviar_json(
+    api: &Api,
+    usuario: i64,
+    metodo: Method,
+    ruta: &str,
+    cabeceras: &[(&str, &str)],
+    cuerpo: &str,
+) -> (StatusCode, String) {
+    let mut constructor = Request::builder()
+        .method(metodo)
+        .uri(ruta)
+        .header(
+            header::AUTHORIZATION,
+            format!("Bearer {}", api.token_de(usuario, true)),
+        )
+        .header(header::CONTENT_TYPE, "application/json");
+    for (nombre, valor) in cabeceras {
+        constructor = constructor.header(*nombre, *valor);
+    }
+    let respuesta = api
+        .app
+        .clone()
+        .oneshot(constructor.body(Body::from(cuerpo.to_owned())).unwrap())
+        .await
+        .unwrap();
+    let estado = respuesta.status();
+    let bytes = axum::body::to_bytes(respuesta.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (estado, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// El simétrico del retiro: si el evento del alta falla, no queda la copia.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_si_falla_el_evento_no_queda_el_informe(pool: PgPool) {
+    escenario(&pool).await;
+    sql(&pool, "SELECT tracker_cambiar_fase(true, 'prueba')").await;
+    let api = Api::nueva(pool.clone()).await;
+    // La versión que ve la persona sale de la misma consulta que va a guardar.
+    let periodo = api
+        .ok(
+            "/api/v2/viajes?vista_informe=ejecutivo&desde=2026-12-01&hasta=2026-12-31&clientes=2",
+            ADMIN,
+        )
+        .await;
+    assert!(
+        periodo["informe"]["indicadores"]["total_tramos"]
+            .as_i64()
+            .unwrap()
+            > 0,
+        "{periodo}"
+    );
+    let version = periodo["informe"]["version_consulta"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let copias = || async {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT (SELECT count(*) FROM informes_guardados) \
+                 + (SELECT count(*) FROM informes_control) \
+                 + (SELECT count(*) FROM informes_proyeccion)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let antes = copias().await;
+
+    // La auditoría del alta ya no puede escribirse.
+    sql(
+        &pool,
+        "ALTER TABLE bitacora_eventos ADD CONSTRAINT prueba_sin_informe \
+            CHECK (entidad <> 'informe')",
+    )
+    .await;
+    let cuerpo = json!({
+        "titulo": "Informe de prueba",
+        "cliente_id": 2,
+        "desde": "2026-12-01",
+        "hasta": "2026-12-31",
+        "version_consulta": version,
+    })
+    .to_string();
+    let (estado, texto) = enviar_json(
+        &api,
+        ADMIN,
+        Method::POST,
+        "/api/v2/informes",
+        &[("Idempotency-Key", "e90dc550-2379-48db-8b8c-0000000000a4")],
+        &cuerpo,
+    )
+    .await;
+    assert!(
+        estado.is_server_error(),
+        "el fallo de auditoría se disfrazó de {estado}: {texto}"
+    );
+    assert_eq!(copias().await, antes, "quedó la copia sin su evento");
+}
