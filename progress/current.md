@@ -5,7 +5,23 @@
 
 ---
 
-Sin sesión activa.
+## Sesión en curso
+
+```
+feature: mapa-en-vivo
+id: 20
+inicio: 2026-12-16 23:25 CDMX
+plan:
+  - Migración 0021, receptor GPS y purga (subagente)
+  - ETA, rutas del mapa y contrato (subagente)
+  - Mapa, ficha y Seguimiento en vivo (agente de herdr)
+  - Mapa y ETA en las pantallas existentes y en el enlace público (agente de herdr)
+  - Integración con ./init.sh y revisión independiente
+estado: in_progress
+bloqueos: —
+implementer: en curso
+reviewer: pendiente
+```
 
 ---
 
