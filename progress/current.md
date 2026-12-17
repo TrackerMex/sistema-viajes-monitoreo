@@ -138,3 +138,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - 20: quinto init de agy2 sigue corriendo (~27 min, único vivo; primeras fases ya verdes con el entorno corregido). Veredicto al terminar; si aprueba, init completo sobre integracion-20 con oc2 y fusión a main.
 - oc4: motor-18 suma commits (job de evaluación cada minuto con dedupe/auto-resolución; rutas y main en cableado).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~16:27 (automatización)
+- 20: quinto init sigue en cargo test (~37 min). Veredicto pendiente al cierre; sin slot para el init de integracion-20 aún.
+- oc4: motor-18 cableando rutas/main/openapi tras los commits de migración, dominio y job.
+- Nada despachado esta corrida.
