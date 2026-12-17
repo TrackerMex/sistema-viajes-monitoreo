@@ -106,7 +106,6 @@ fn h1_formula_en_nombre_definido_se_rechaza_como_formula() {
     for (caso, texto) in [
         ("suma", "Viajes!$A$1+1"),
         ("función", "SUM(Viajes!$A$1:$A$3)"),
-        ("constante", "42"),
         ("referencia estructurada", "Tabla1[Columna]"),
         ("rango 3D", "Viajes:Viajes2!$A$1"),
     ] {
@@ -169,6 +168,56 @@ fn h1_hojas_con_caracteres_especiales_se_aceptan_si_son_propias() {
         mensaje.contains("fórmula en un nombre definido"),
         "{mensaje}"
     );
+}
+
+// ── 1e-A: nombres rotos y constantes ──────────────────────────────────────
+
+#[test]
+fn h1a_nombres_rotos_de_excel_se_aceptan() {
+    for (caso, texto) in [
+        ("error solo", "#REF!"),
+        ("error con igual", "=#REF!"),
+        ("error con hoja citada", "'Hoja vieja'!#REF!"),
+        ("error con hoja", "Viajes!#REF!"),
+        ("name?", "#NAME?"),
+        ("value", "Viajes!#VALUE!"),
+        ("n/a", "#N/A"),
+        ("constante entera", "42"),
+        ("constante decimal", "-2.5"),
+        ("constante texto", "\"hola\""),
+        ("constante lógica", "TRUE"),
+    ] {
+        assert!(
+            inspeccionar(&con_nombres(&[("Roto", texto)], "")).is_ok(),
+            "{caso}: {texto}"
+        );
+    }
+    // El oculto de funciones futuras con #NAME? tampoco calcula nada aquí.
+    assert!(
+        inspeccionar(&con_nombres(&[("_xlfn.FUTURA", "#NAME?")], "")).is_ok(),
+        "_xlfn con #NAME?"
+    );
+}
+
+#[test]
+fn h1a_lo_externo_y_la_formula_con_error_se_siguen_rechazando() {
+    for (caso, texto) in [
+        ("externo roto", r"[otro.xlsx]Hoja!#REF!"),
+        ("externo roto con ruta", r"'C:\ext\[otro.xlsx]Hoja'!#REF!"),
+    ] {
+        let mensaje = invalido(&con_nombres(&[("Externo", texto)], ""));
+        assert!(mensaje.contains("vínculos externos"), "{caso}: {mensaje}");
+    }
+    for (caso, texto) in [
+        ("error con operador", "Viajes!#REF!+1"),
+        ("error como operando", "#REF!+1"),
+    ] {
+        let mensaje = invalido(&con_nombres(&[("Calculo", texto)], ""));
+        assert!(
+            mensaje.contains("fórmula en un nombre definido"),
+            "{caso}: {mensaje}"
+        );
+    }
 }
 
 // ── H2: cadenas compartidas sin referenciar ───────────────────────────────

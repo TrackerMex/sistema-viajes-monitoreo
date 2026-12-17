@@ -660,6 +660,13 @@ fn revisar_nombre_definido(crudo: &str, desbordado: bool) -> Result<(), Rechazo>
     if referencia_externa(&texto) {
         return Err(con_vinculos());
     }
+    // Nombres rotos que Excel deja en libros con años de uso (`#REF!` a secas o
+    // con su hoja, `#NAME?` en los ocultos `_xlfn.*`) y constantes (un número,
+    // un texto entre comillas, `TRUE`/`FALSE`) no calculan nada ni apuntan a
+    // otro libro: se aceptan tal cual (1e-A).
+    if es_valor_de_error(&texto) || es_constante(&texto) {
+        return Ok(());
+    }
     if desbordado || !es_rango_simple(&texto) {
         return Err(Rechazo::invalido(
             "Hay una fórmula en un nombre definido. Cópialo como valores o quita el nombre.",
@@ -859,6 +866,90 @@ fn es_token_de_rango(token: &str) -> bool {
     (1..=3).contains(&letras) && digitos > 0
         || (1..=3).contains(&letras) && digitos == 0 && !segundo_dolar
         || letras == 0 && digitos > 0 && !segundo_dolar
+}
+
+/// Los valores de error de Excel, solos o tras su hoja (`#REF!`,
+/// `'Hoja vieja'!#REF!`). Con cualquier operador detrás ya no es el valor solo.
+fn es_valor_de_error(texto: &str) -> bool {
+    const ERRORES: [&str; 14] = [
+        "#REF!",
+        "#NAME?",
+        "#VALUE!",
+        "#DIV/0!",
+        "#N/A",
+        "#NULL!",
+        "#NUM!",
+        "#SPILL!",
+        "#CALC!",
+        "#FIELD!",
+        "#BLOCKED!",
+        "#CONNECT!",
+        "#UNKNOWN!",
+        "#GETTING_DATA",
+    ];
+    let texto = texto.trim().strip_prefix('=').unwrap_or(texto.trim());
+    if ERRORES.iter().any(|e| texto.eq_ignore_ascii_case(e)) {
+        return true;
+    }
+    let Some(resto) = quitar_hoja(texto) else {
+        return false;
+    };
+    ERRORES.iter().any(|e| resto.eq_ignore_ascii_case(e))
+}
+
+/// Quita el prefijo de hoja (`Hoja!` o `'Hoja Uno'!`) y deja el resto; `None` si
+/// no hay prefijo válido. El nombre de la hoja en sí no se comprueba aquí.
+fn quitar_hoja(texto: &str) -> Option<&str> {
+    if let Some(resto) = texto.strip_prefix('\'') {
+        let mut resto = resto;
+        loop {
+            match resto.find('\'') {
+                Some(0) if resto[1..].starts_with('\'') => resto = &resto[2..],
+                Some(0) => return resto[1..].strip_prefix('!'),
+                Some(n) => resto = &resto[n..],
+                None => return None,
+            }
+        }
+    }
+    let (hoja, resto) = texto.split_once('!')?;
+    if hoja.is_empty() || hoja.contains([' ', '\t', '\'', '[', ']', ':']) {
+        return None;
+    }
+    Some(resto)
+}
+
+/// Una constante de Excel: número, texto entre comillas o `TRUE`/`FALSE`.
+/// Solo se acepta si cubre todo el texto (con el `=` inicial opcional, como lo
+/// muestra la barra de fórmulas); nada de esto calcula nada.
+fn es_constante(texto: &str) -> bool {
+    let texto = texto.trim();
+    let texto = texto.strip_prefix('=').unwrap_or(texto).trim();
+    if texto.is_empty() {
+        return false;
+    }
+    if texto.eq_ignore_ascii_case("TRUE") || texto.eq_ignore_ascii_case("FALSE") {
+        return true;
+    }
+    if let Some(resto) = texto.strip_prefix('"') {
+        // Cadena literal: "" dentro es una comilla literal; debe cerrar al final.
+        let mut chars = resto.chars().peekable();
+        loop {
+            match chars.next() {
+                Some('"') if chars.peek() == Some(&'"') => {
+                    chars.next();
+                }
+                Some('"') => return chars.next().is_none(),
+                Some(_) => {}
+                None => return false,
+            }
+        }
+    }
+    // Número: signo opcional, dígitos con punto y exponente opcionales.
+    texto
+        .bytes()
+        .all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'))
+        && texto.parse::<f64>().is_ok()
+        && texto.bytes().any(|b| b.is_ascii_digit())
 }
 
 fn revisar_tipo(tipo: &str) -> Result<(), Rechazo> {

@@ -1,0 +1,1 @@
+1e de oc2 hecho: nombres rotos y constantes aceptados (externos fuera), confirmación R15 implementada con 9 pruebas en verde y seis mutaciones en rojo; suites importaciones_* en verde salvo paridad, roja antes en la vista previa (mapeo.operador); detalle en informe-1e.md.
