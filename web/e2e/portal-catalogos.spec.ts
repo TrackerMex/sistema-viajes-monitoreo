@@ -4,7 +4,7 @@
 // con la red caída y capturas para el reviewer. La API es sintética
 // (api-sintetica.ts) con las rutas del portal respondidas aquí.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { instalarApiSintetica } from "./api-sintetica";
 
@@ -77,6 +77,9 @@ async function instalarPortal(
     rol?: "cliente_editor" | "cliente_lector";
     fase?: boolean;
     fallarMutacion?: boolean;
+    unidades?: unknown[];
+    operadores?: unknown[];
+    contactos?: unknown[];
   } = {},
 ): Promise<PeticionRegistrada[]> {
   const peticiones: PeticionRegistrada[] = [];
@@ -108,7 +111,7 @@ async function instalarPortal(
         await responder(route, 201, { unidad: UNIDAD });
         return;
       }
-      await responder(route, 200, { unidades: [UNIDAD] });
+      await responder(route, 200, { unidades: opciones.unidades ?? [UNIDAD] });
       return;
     }
     if (/^\/api\/v2\/unidades\/\d+$/.test(ruta)) {
@@ -121,7 +124,8 @@ async function instalarPortal(
         await responder(route, 201, { operador: OPERADOR });
         return;
       }
-      await responder(route, 200, { operadores: [OPERADOR], total: 1 });
+      const operadores = opciones.operadores ?? [OPERADOR];
+      await responder(route, 200, { operadores, total: operadores.length });
       return;
     }
     if (/^\/api\/v2\/operadores\/\d+$/.test(ruta)) {
@@ -137,7 +141,7 @@ async function instalarPortal(
         await responder(route, 201, { contacto: CONTACTO });
         return;
       }
-      await responder(route, 200, { contactos: [CONTACTO] });
+      await responder(route, 200, { contactos: opciones.contactos ?? [CONTACTO] });
       return;
     }
     if (/^\/api\/v2\/contactos\/\d+$/.test(ruta)) {
@@ -315,4 +319,153 @@ test("R59: con la fase en solo lectura los botones se deshabilitan y el texto ne
       .getByText("No se pueden guardar cambios: la aplicación está en modo de solo lectura.")
       .count(),
   ).toBeGreaterThanOrEqual(2);
+});
+
+// ---- La tabla en cada ancho: el cliente entra desde el teléfono.
+
+const CADENA_LARGA = "X".repeat(60);
+
+const CATALOGOS = {
+  unidades: [
+    UNIDAD,
+    {
+      ...UNIDAD,
+      id: 8,
+      economico: "TRACTO-0208",
+      operador: "María Guadalupe Hernández Villaseñor",
+      telefonos: "477 111 2233, 477 444 5566",
+      equipos: "GPS, cámara y sensor de temperatura",
+    },
+  ],
+  operadores: [
+    OPERADOR,
+    { ...OPERADOR, id: 4, nombre: "María Guadalupe Hernández Villaseñor", telefonos: null },
+  ],
+  contactos: [
+    CONTACTO,
+    {
+      ...CONTACTO,
+      id: 6,
+      nombre: "Guadalupe Villaseñor",
+      cargo: "Subgerente administrativo",
+      area: "Almacén, Monitoreo",
+      prioridad: "Critica, Normal",
+      telefonos: ["477 555 0101", "477 555 0102"],
+      correos: ["guadalupe.villasenor@logistica-bajio.example.com"],
+      observaciones: "Responde por WhatsApp después de las 20:00",
+    },
+  ],
+};
+
+/** Lo que se sale de la pantalla o de la tabla, y las palabras y teléfonos partidos. */
+async function problemasDeLaTabla(page: Page, etiqueta: string): Promise<string[]> {
+  const tabla = page.getByRole("table", { name: etiqueta });
+  await expect(tabla).toBeVisible();
+  return tabla.evaluate((el) => {
+    const problemas: string[] = [];
+    for (let caja: Element | null = el; caja; caja = caja.parentElement)
+      if (caja.scrollWidth > caja.clientWidth + 1 && getComputedStyle(caja).overflowX !== "visible")
+        problemas.push(`${caja.tagName} se desplaza: ${caja.scrollWidth} > ${caja.clientWidth}`);
+    for (const boton of el.querySelectorAll("button")) {
+      const { left, right } = boton.getBoundingClientRect();
+      if (left < 0 || right > innerWidth)
+        problemas.push(`fuera de la pantalla: ${boton.textContent}`);
+    }
+    const lineas = (nodo: Node, desde: number, hasta: number) => {
+      const tramo = document.createRange();
+      tramo.setStart(nodo, desde);
+      tramo.setEnd(nodo, hasta);
+      return new Set([...tramo.getClientRects()].map((r) => Math.round(r.top))).size;
+    };
+    const textos = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let nodo = textos.nextNode(); nodo; nodo = textos.nextNode()) {
+      const texto = nodo.textContent ?? "";
+      if (nodo.parentElement?.closest(".sr-only")) continue;
+      for (const { 0: palabra, index } of texto.matchAll(/\d{3}\s\d{3}\s\d{4}|[^\s]+/g))
+        if (palabra.length <= 20 && lineas(nodo, index, index + palabra.length) > 1)
+          problemas.push(`partido: ${palabra}`);
+    }
+    return problemas;
+  });
+}
+
+test("R65 R66: en Unidades caben las acciones completas y no se parten palabras ni teléfonos", async ({
+  page,
+}, testInfo) => {
+  await instalarPortal(page, CATALOGOS);
+  await page.goto("/unidades");
+  expect(await problemasDeLaTabla(page, "Unidades del cliente")).toEqual([]);
+  expect(await problemasDeLaTabla(page, "Operadores del cliente")).toEqual([]);
+  await objetivosDe44(page);
+  await sinViolacionesDeAxe(page);
+  await page.screenshot({
+    path: testInfo.outputPath(`portal-unidades-tabla-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+});
+
+test("R67: en Contactos caben las acciones completas y no se parten palabras ni teléfonos", async ({
+  page,
+}, testInfo) => {
+  await instalarPortal(page, CATALOGOS);
+  await page.goto("/contactos");
+  expect(await problemasDeLaTabla(page, "Contactos de monitoreo")).toEqual([]);
+  await objetivosDe44(page);
+  await sinViolacionesDeAxe(page);
+  await page.screenshot({
+    path: testInfo.outputPath(`portal-contactos-tabla-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+});
+
+test("R65 R67: una cadena larga sin espacios se parte y no empuja las acciones", async ({
+  page,
+}) => {
+  await instalarPortal(page, {
+    unidades: [{ ...UNIDAD, economico: CADENA_LARGA, equipos: CADENA_LARGA }],
+    operadores: [{ ...OPERADOR, nombre: CADENA_LARGA }],
+    contactos: [{ ...CONTACTO, nombre: CADENA_LARGA, observaciones: CADENA_LARGA }],
+  });
+  await page.goto("/unidades");
+  expect(await problemasDeLaTabla(page, "Unidades del cliente")).toEqual([]);
+  expect(await problemasDeLaTabla(page, "Operadores del cliente")).toEqual([]);
+  await page.goto("/contactos");
+  expect(await problemasDeLaTabla(page, "Contactos de monitoreo")).toEqual([]);
+});
+
+test("R65 R66 R67: en el celular cada fila es una tarjeta con título, etiquetas y acciones", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "390", "las tarjetas son de las pantallas angostas");
+  await instalarPortal(page, CATALOGOS);
+  const revisar = async (tabla: string, titulo: string, etiquetas: string[], accion: string) => {
+    const fila = page
+      .getByRole("table", { name: tabla })
+      .getByRole("row")
+      .filter({ has: page.getByRole("button", { name: accion, exact: true }) });
+    const posicion = async (parte: Locator) => (await parte.boundingBox())!.y;
+    const arriba = [await posicion(fila.getByRole("cell", { name: titulo, exact: true }).first())];
+    for (const etiqueta of etiquetas)
+      arriba.push(await posicion(fila.getByText(etiqueta, { exact: true })));
+    arriba.push(await posicion(fila.getByRole("button", { name: accion, exact: true })));
+    expect(arriba, `${tabla}: título, datos y acciones, en ese orden`).toEqual(
+      arriba.toSorted((a, b) => a - b),
+    );
+    expect(new Set(arriba).size).toBe(arriba.length);
+  };
+  await page.goto("/unidades");
+  await revisar(
+    "Unidades del cliente",
+    "101",
+    ["Placas", "Operador", "Teléfonos", "Equipos"],
+    "Editar unidad 101",
+  );
+  await revisar("Operadores del cliente", "Juan Perez", ["Teléfonos"], "Dar de baja a Juan Perez");
+  await page.goto("/contactos");
+  await revisar(
+    "Contactos de monitoreo",
+    "Maria Salas",
+    ["Cargo", "Área", "Prioridad", "Teléfonos", "Correos", "Acciones", "Observaciones"],
+    "Editar contacto Maria Salas",
+  );
 });

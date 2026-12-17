@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use axum::Json;
+use axum::extract::rejection::PathRejection;
 use axum::extract::{ConnectInfo, Extension, Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::middleware;
@@ -100,6 +101,8 @@ pub struct VistaDelEnlace {
     pub estado: String,
     pub con_retraso: bool,
     pub operador: Option<String>,
+    pub mostrar_mapa: bool,
+    pub tramo_en_curso: Option<i64>,
     pub tramos: Vec<Tramo>,
 }
 
@@ -111,6 +114,8 @@ impl From<VistaPublica> for VistaDelEnlace {
             estado: vista.estado,
             con_retraso: vista.con_retraso,
             operador: vista.operador,
+            mostrar_mapa: vista.mostrar_mapa,
+            tramo_en_curso: vista.tramo_en_curso,
             tramos: vista.tramos.into_iter().map(Tramo::from).collect(),
         }
     }
@@ -168,8 +173,12 @@ pub async fn ver(
     Extension(limite): Extension<Arc<LimitePublico>>,
     ConnectInfo(direccion): ConnectInfo<SocketAddr>,
     cabeceras: HeaderMap,
-    Path(token): Path<String>,
+    // H1/R8: un token que no es UTF-8 (`/api/v2/s/%FF`) lo rechaza Axum antes
+    // del cuerpo; se recibe el rechazo y se trata como formato inválido
+    // abajo, ya contando para el límite, con el mismo 404 único.
+    ruta: Result<Path<String>, PathRejection>,
 ) -> Result<Json<VistaDelEnlace>, AppError> {
+    let token = ruta.ok().map(|Path(token)| token);
     // Todas las cabeceras, en orden: un proxy puede añadir la suya como
     // cabecera aparte en vez de fusionarla con la del cliente, y solo la
     // primera (la del cliente) sería falsificable si se lee una sola.
@@ -187,9 +196,9 @@ pub async fn ver(
             reintentar_en_segundos: reintentar_en_segundos.min(u64::from(u32::MAX)) as u32,
         });
     }
-    if !formato_valido(&token) {
+    let Some(token) = token.filter(|token| formato_valido(token)) else {
         return Err(AppError::EnlaceNoDisponible);
-    }
+    };
     let vista = ver_publico::ver_publico(&estado.pool, &huella(&token)).await?;
     Ok(Json(VistaDelEnlace::from(vista)))
 }

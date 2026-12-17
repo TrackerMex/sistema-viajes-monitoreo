@@ -12,7 +12,7 @@ import {
   type CuerpoEnlace,
   type VigenciaEnlace,
 } from "../api/enlaces";
-import { fechaDeInicio } from "../dominio/fechas";
+import { formatearFechaHora } from "../dominio/fechas";
 import type { ClienteApi } from "../auth/api";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
@@ -94,9 +94,30 @@ export function DialogoCompartir({
     // Solo al aparecer el enlace o al desbloquearse tras «Seguir editando».
   }, [enlace, reintentoPendiente]);
 
-  if (!puedeCompartir) return null;
-
   const ahora = useAhora();
+
+  // Al mostrar la confirmación de baja el foco va a «Cancelar» (R12/R15):
+  // un segundo Enter no puede activar el botón destructivo.
+  const cancelarBajaRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (confirmandoBaja) cancelarBajaRef.current?.focus();
+  }, [confirmandoBaja]);
+
+  // El panel de confirmación se cierra solo cuando el enlace deja de existir
+  // (tras un 404/409 y la nueva consulta, R15/R16): el aviso «Ese enlace ya no
+  // está activo.» sigue a la vista y el foco va a él, no a body.
+  const avisoFalloRef = useRef<HTMLDivElement | null>(null);
+  const enlacePrevioRef = useRef(enlace);
+  useEffect(() => {
+    const previo = enlacePrevioRef.current;
+    enlacePrevioRef.current = enlace;
+    if (confirmandoBaja && previo && !enlace) {
+      setConfirmandoBaja(false);
+      avisoFalloRef.current?.focus();
+    }
+  }, [enlace, confirmandoBaja]);
+
+  if (!puedeCompartir) return null;
   const vigente = enlace && Date.parse(enlace.vence_el) > ahora.getTime() ? enlace : null;
   const urlAbsoluta = vigente ? `${window.location.origin}${vigente.url}` : null;
   const bloqueado = reintentoPendiente || soloLectura;
@@ -257,7 +278,7 @@ export function DialogoCompartir({
               >
                 {vigente ? (
                   <option value="" disabled>
-                    Sin cambio (vence el {fechaDeInicio(vigente.vence_el.slice(0, 10))})
+                    Sin cambio (vence el {formatearFechaHora(vigente.vence_el)})
                   </option>
                 ) : null}
                 <option value="24h">24 horas</option>
@@ -276,28 +297,30 @@ export function DialogoCompartir({
               ) : null}
 
               {textoFallo ? (
-                <Aviso
-                  tono="error"
-                  acciones={
-                    reintentar && !soloLectura ? (
-                      <>
-                        <Boton variante="borde" onClick={() => void reintentar()}>
-                          Reintentar
-                        </Boton>
+                <div ref={avisoFalloRef} tabIndex={-1}>
+                  <Aviso
+                    tono="error"
+                    acciones={
+                      reintentar && !soloLectura ? (
+                        <>
+                          <Boton variante="borde" onClick={() => void reintentar()}>
+                            Reintentar
+                          </Boton>
+                          <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
+                            Seguir editando
+                          </Boton>
+                        </>
+                      ) : reintentoPendiente ? (
                         <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
-                          Seguir editando
+                          Reintentar la recarga
                         </Boton>
-                      </>
-                    ) : reintentoPendiente ? (
-                      <Boton variante="borde" onClick={() => void gancho.seguirEditando()}>
-                        Reintentar la recarga
-                      </Boton>
-                    ) : null
-                  }
-                >
-                  {textoFallo}
-                  {reintentoPendiente ? " Los campos quedan bloqueados mientras tanto." : null}
-                </Aviso>
+                      ) : null
+                    }
+                  >
+                    {textoFallo}
+                    {reintentoPendiente ? " Los campos quedan bloqueados mientras tanto." : null}
+                  </Aviso>
+                </div>
               ) : null}
 
               {confirmandoBaja ? (
@@ -307,7 +330,11 @@ export function DialogoCompartir({
                     volver a compartir este viaje.
                   </p>
                   <div className="flex flex-wrap justify-end gap-3">
-                    <Boton variante="borde" onClick={() => setConfirmandoBaja(false)}>
+                    <Boton
+                      ref={cancelarBajaRef}
+                      variante="borde"
+                      onClick={() => setConfirmandoBaja(false)}
+                    >
                       Cancelar
                     </Boton>
                     <Boton

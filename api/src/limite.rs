@@ -91,6 +91,17 @@ pub fn leer_proxies(texto: &str) -> Vec<Red> {
     texto.split(',').filter_map(Red::leer).collect()
 }
 
+/// Cuántas entradas no vacías de `API_PROXIES_DE_CONFIANZA` no se pudieron
+/// leer (H15): solo el conteo, nunca los valores, para el aviso al arrancar.
+fn entradas_invalidas(texto: &str) -> usize {
+    texto
+        .split(',')
+        .map(str::trim)
+        .filter(|entrada| !entrada.is_empty())
+        .filter(|entrada| Red::leer(entrada).is_none())
+        .count()
+}
+
 /// La clave del límite: la IPv4 tal cual; la IPv6, su red /64.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Clave {
@@ -178,6 +189,16 @@ impl LimitePublico {
     /// Lee `API_PROXIES_DE_CONFIANZA` del entorno (vacía por omisión).
     pub fn desde_entorno() -> Self {
         let texto = std::env::var("API_PROXIES_DE_CONFIANZA").unwrap_or_default();
+        // H15: un valor mal escrito se ignora en silencio y todos los
+        // visitantes compartirían un solo límite. Solo aviso (sin imprimir
+        // los valores): no detiene el servidor.
+        let invalidas = entradas_invalidas(&texto);
+        if invalidas > 0 {
+            tracing::warn!(
+                invalidas,
+                "API_PROXIES_DE_CONFIANZA tiene entradas inválidas; se ignoran"
+            );
+        }
         Self::nuevo(leer_proxies(&texto))
     }
 
@@ -277,9 +298,11 @@ impl LimitePublico {
         }
         if visitas.len() >= self.maximo {
             let primero = *visitas.front().unwrap_or(&ahora);
-            let espera = self.ventana.saturating_sub(ahora.duration_since(primero));
+            // H6/R9: hacia arriba, como en las otras dos denegaciones; con
+            // `as_secs()` quedaba hasta un segundo corto y, pasado el tiempo
+            // anunciado, la petición volvía a ser denegada.
             return Decision::Denegado {
-                reintentar_en_segundos: espera.as_secs().max(1),
+                reintentar_en_segundos: segundos_hasta(ahora, primero + self.ventana),
             };
         }
         visitas.push_back(ahora);
@@ -505,6 +528,42 @@ mod pruebas {
     fn r9_leer_proxies_ignora_entradas_invalidas() {
         let redes = leer_proxies(" 10.0.0.0/8, basura, 192.168.1.1, 2001:db8::/32, 1.2.3.4/99 ");
         assert_eq!(redes.len(), 3);
+    }
+
+    #[test]
+    fn r9_entradas_invalidas_de_proxies_se_cuentan_sin_valores() {
+        assert_eq!(entradas_invalidas(""), 0);
+        assert_eq!(entradas_invalidas("10.0.0.0/8, 192.168.1.1"), 0);
+        assert_eq!(entradas_invalidas("basura, 1.2.3.4/99, , 10.0.0.0/8"), 2);
+    }
+
+    #[test]
+    fn r9_retry_after_redondea_hacia_arriba_y_al_vencer_entra() {
+        // H6: denegada con fracción de segundo pendiente, el aviso cubre el
+        // entero siguiente; pasado ese tiempo, la petición ya entra.
+        let limite = LimitePublico::con_parametros(vec![], 1, Duration::from_secs(60), 100);
+        let base = Instant::now();
+        let cliente = ip("203.0.113.7");
+        assert_eq!(limite.registrar(cliente, base), Decision::Permitido);
+        let media = base + Duration::from_millis(500);
+        assert_eq!(
+            limite.registrar(cliente, media),
+            Decision::Denegado {
+                reintentar_en_segundos: 60,
+            }
+        );
+        // A los 59,5 s todavía no: queda medio segundo y se anuncia 1.
+        assert_eq!(
+            limite.registrar(cliente, base + Duration::from_millis(59_500)),
+            Decision::Denegado {
+                reintentar_en_segundos: 1,
+            }
+        );
+        // Pasado el tiempo anunciado de la primera denegación, entra.
+        assert_eq!(
+            limite.registrar(cliente, base + Duration::from_secs(60)),
+            Decision::Permitido
+        );
     }
 
     #[test]

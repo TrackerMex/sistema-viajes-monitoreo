@@ -73,6 +73,12 @@ export function BuscadorRutaFrecuente({
     setAbierto(false);
   };
 
+  const cargandoRutas = texto.trim() !== confirmada || consulta.isPending;
+  const rutasVisibles =
+    !cargandoRutas && !consulta.isError && consulta.data
+      ? consulta.data.filter((ruta) => !ocultas.has(firma(ruta))).slice(0, 10)
+      : [];
+
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Campo
@@ -94,63 +100,72 @@ export function BuscadorRutaFrecuente({
         <p className="px-2 text-cuerpo-chico text-texto-tenue">{TEXTO_SOLO_LECTURA}</p>
       ) : null}
       {errorOcultar ? <p className="px-2 text-cuerpo-chico text-retraso">{errorOcultar}</p> : null}
+      <output className="sr-only">
+        {abierto && !deshabilitado
+          ? cargandoRutas
+            ? "Cargando rutas…"
+            : consulta.isError
+              ? "Error al cargar las rutas guardadas."
+              : rutasVisibles.length > 0
+                ? `${rutasVisibles.length} ${
+                    rutasVisibles.length === 1 ? "ruta guardada" : "rutas guardadas"
+                  }`
+                : "Sin coincidencias."
+          : ""}
+      </output>
       {abierto && !deshabilitado ? (
-        <ul className="flex min-w-0 flex-col gap-1" aria-label="Rutas guardadas">
-          {texto.trim() !== confirmada || consulta.isPending ? (
-            <p className="px-2 text-cuerpo-chico text-texto-tenue">Buscando rutas…</p>
-          ) : consulta.isError ? (
-            <p className="px-2 text-cuerpo-chico text-retraso">
-              No se pudieron cargar las rutas guardadas.
-            </p>
-          ) : consulta.data &&
-            consulta.data.filter((ruta) => !ocultas.has(firma(ruta))).length > 0 ? (
-            consulta.data
-              .filter((ruta) => !ocultas.has(firma(ruta)))
-              .slice(0, 10)
-              .map((ruta) => {
-                const titulo = etiquetaDeRuta(ruta);
-                return (
-                  <li
-                    key={firma(ruta)}
-                    className="flex min-w-0 items-stretch gap-1 rounded-campo hover:bg-control"
+        cargandoRutas ? (
+          <p className="px-2 text-cuerpo-chico text-texto-tenue">Buscando rutas…</p>
+        ) : consulta.isError ? (
+          <p className="px-2 text-cuerpo-chico text-retraso">
+            No se pudieron cargar las rutas guardadas.
+          </p>
+        ) : rutasVisibles.length > 0 ? (
+          <ul className="flex min-w-0 flex-col gap-1" aria-label="Rutas guardadas">
+            {rutasVisibles.map((ruta) => {
+              const titulo = etiquetaDeRuta(ruta);
+              return (
+                <li
+                  key={firma(ruta)}
+                  className="flex min-w-0 items-stretch gap-1 rounded-campo hover:bg-control"
+                >
+                  <button
+                    type="button"
+                    className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-campo px-3 py-2 text-left focus-visible:foco"
+                    onClick={() => elegir(ruta)}
                   >
-                    <button
-                      type="button"
-                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-campo px-3 py-2 text-left focus-visible:foco"
-                      onClick={() => elegir(ruta)}
-                    >
-                      <span className="text-cuerpo text-texto break-words">{titulo}</span>
-                      <span className="text-cuerpo-chico text-texto-tenue break-words">
-                        {[ruta.lugar_carga?.trim(), `Usada ${ruta.veces_usada} veces`]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </button>
-                    <Boton
-                      variante="texto"
-                      icono={EyeOff}
-                      etiqueta={`Ocultar la ruta ${titulo}`}
-                      disabled={deshabilitado || soloLectura}
-                      onClick={() => {
-                        void (async () => {
-                          try {
-                            await alOcultar(ruta);
-                            setOcultas((previas) => new Set(previas).add(firma(ruta)));
-                          } catch {
-                            setErrorOcultar("No se pudo ocultar la ruta. Vuelve a intentarlo.");
-                          }
-                        })();
-                      }}
-                    />
-                  </li>
-                );
-              })
-          ) : (
-            <p className="px-2 text-cuerpo-chico text-texto-tenue">
-              No hay rutas guardadas que coincidan. Escribe la ruta a mano.
-            </p>
-          )}
-        </ul>
+                    <span className="text-cuerpo text-texto break-words">{titulo}</span>
+                    <span className="text-cuerpo-chico text-texto-tenue break-words">
+                      {[ruta.lugar_carga?.trim(), `Usada ${ruta.veces_usada} veces`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </button>
+                  <Boton
+                    variante="texto"
+                    icono={EyeOff}
+                    etiqueta={`Ocultar la ruta ${titulo}`}
+                    disabled={deshabilitado || soloLectura}
+                    onClick={() => {
+                      void (async () => {
+                        try {
+                          await alOcultar(ruta);
+                          setOcultas((previas) => new Set(previas).add(firma(ruta)));
+                        } catch {
+                          setErrorOcultar("No se pudo ocultar la ruta. Vuelve a intentarlo.");
+                        }
+                      })();
+                    }}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="px-2 text-cuerpo-chico text-texto-tenue">
+            No hay rutas guardadas que coincidan. Escribe la ruta a mano.
+          </p>
+        )
       ) : null}
     </div>
   );

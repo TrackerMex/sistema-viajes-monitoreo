@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // R7–R10, R15 y R16 (vista pública): sin sesión, con el mapa todavía
 // ausente («Vacio» de R10) y cada estado diciendo qué pasó.
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Tramo, Viaje } from "../lib/dominio/viajes";
@@ -21,6 +21,8 @@ const VIAJE = {
   economico: "101",
   estado: "en_curso",
   con_retraso: true,
+  mostrar_mapa: true,
+  tramo_en_curso: 1,
   operador: null,
   tramos: [
     {
@@ -100,7 +102,10 @@ describe("R7–R10: vista pública del enlace", () => {
       vi.fn(async () => respuesta(200, conRegreso)),
     );
     render(<VistaPublica token={TOKEN} />);
-    const fila = (await screen.findByText("Regreso a origen")).closest("tr");
+    // La vista pública trae también la versión apilada (R10): la fila de la
+    // tabla clásica se busca dentro de la tabla.
+    const tabla = await screen.findByRole("table", { name: "Horarios por hito" });
+    const fila = within(tabla).getByText("Regreso a origen").closest("tr");
     expect(fila?.textContent).toContain("20:00");
     expect(fila?.textContent).toContain("20:25");
     expect(fila?.textContent).toContain("+25 min");
@@ -132,6 +137,7 @@ describe("R7–R10: vista pública del enlace", () => {
     const viajeDosTramos = {
       ...VIAJE,
       con_retraso: false,
+      tramo_en_curso: 2,
       tramos: [
         {
           ...VIAJE.tramos[0],
@@ -307,7 +313,7 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(pedir).not.toHaveBeenCalled();
   });
 
-  it("detalles-4/4: con el mismo viaje en curso y sin retraso, Mis viajes y la vista pública muestran el mismo estado («Sin GPS»)", async () => {
+  it("R10 (enmienda tras la revisión): el mismo viaje en curso y sin retraso dice «Sin GPS» en Mis viajes y «En curso» en la vista pública, que nunca dice «Sin GPS»", async () => {
     // El mismo viaje: en_curso, sin retraso, tramo con salida de patio real
     // y sin descarga real, sin ningún último reporte GPS en ninguno de los
     // dos lados (ninguna pantalla lo pasa a estadoViaje).
@@ -372,7 +378,97 @@ describe("R7–R10: vista pública del enlace", () => {
       vi.fn(async () => respuesta(200, { ...VIAJE, con_retraso: false })),
     );
     render(<VistaPublica token={TOKEN} />);
-    const textoPublica = (await screen.findByText("Sin GPS")).textContent?.trim();
-    expect(textoPublica).toBe(textoMisViajes);
+    // R10 enmendado tras la revisión (hallazgo 13): quien recibe el enlace no
+    // puede hacer nada con el dato de GPS; el chip dice «En curso». Mis viajes
+    // (arriba) conserva «Sin GPS» para monitoreo/cliente con sesión.
+    const textoPublica = (await screen.findByText("En curso")).textContent?.trim();
+    expect(textoPublica).toBe("En curso");
+    expect(screen.queryByText("Sin GPS")).toBeNull();
+  });
+
+  it("R15: tras «Reintentar» con éxito, el foco va al encabezado del viaje y no a body", async () => {
+    const pedir = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("red caída"))
+      .mockResolvedValue(respuesta(200, VIAJE));
+    vi.stubGlobal("fetch", pedir);
+    render(<VistaPublica token={TOKEN} />);
+    const boton = await screen.findByRole("button", { name: "Reintentar" });
+    fireEvent.click(boton);
+    const encabezado = await screen.findByRole("heading", {
+      name: "Patio León → Patio Querétaro",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(encabezado));
+  });
+
+  it("R10: sin el permiso mostrar_mapa no se dibuja el espacio del mapa ni su texto", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mostrar_mapa: false })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Programado vs. real")).toBeTruthy();
+    expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
+    expect(document.body.textContent).not.toContain("mapa");
+  });
+
+  it("R7/R10: el encabezado y la Cita salen de tramo_en_curso del contrato, no de lo inferido de los horarios", async () => {
+    const viajeDosTramos = {
+      ...VIAJE,
+      mostrar_mapa: true,
+      // El servidor dice que el tramo en curso es el 2, aunque los horarios
+      // reales harían inferir el 1 (tiene salida de patio real y sin descarga).
+      tramo_en_curso: 2,
+      tramos: [
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 1,
+          origen: "Patio León",
+          destino: "Patio Querétaro",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            cita_carga: "2026-12-16T07:00:00-06:00",
+            salida_patio_real: "2026-12-16T06:10:00-06:00",
+            descarga_real: null,
+          },
+        },
+        {
+          ...VIAJE.tramos[0],
+          tramo_numero: 2,
+          origen: "Patio Querétaro",
+          lugar_carga: "Planta Celaya",
+          destino: "Bodega Toluca",
+          horarios: {
+            ...VIAJE.tramos[0]!.horarios,
+            cita_carga: "2026-12-16T15:30:00-06:00",
+            salida_patio_real: null,
+            descarga_real: null,
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, viajeDosTramos)),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(
+      await screen.findByRole("heading", { name: "Patio Querétaro → Bodega Toluca" }),
+    ).toBeTruthy();
+    expect((await screen.findAllByText(/15:30/)).length).toBeGreaterThan(0);
+  });
+
+  it("R10: en celular los horarios se ofrecen apilados, sin desplazar hacia los lados", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, VIAJE)),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    expect(await screen.findByText("Programado vs. real")).toBeTruthy();
+    const apilada = screen.getByLabelText("Programado, real y diferencia por hito");
+    expect(apilada.textContent).toContain("Salida de patio");
+    expect(apilada.textContent).toContain("Programado");
+    expect(apilada.textContent).toContain("Real");
+    expect(apilada.textContent).toContain("Diferencia");
   });
 });

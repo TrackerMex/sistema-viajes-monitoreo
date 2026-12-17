@@ -12,6 +12,8 @@ const VIAJE_PUBLICO = {
   economico: "101",
   estado: "en_curso",
   con_retraso: true,
+  mostrar_mapa: true,
+  tramo_en_curso: 1,
   operador: "Juan Pérez",
   tramos: [
     {
@@ -40,7 +42,7 @@ const VIAJE_PUBLICO = {
 
 test("R7/R10/R18: la vista pública carga solo su ruta, sin sesión ni Authorization", async ({
   page,
-}) => {
+}, testInfo) => {
   const peticionesApi: Array<{ metodo: string; ruta: string; autorizacion: string | undefined }> =
     [];
   const peticionesClerk: string[] = [];
@@ -88,29 +90,96 @@ test("R7/R10/R18: la vista pública carga solo su ruta, sin sesión ni Authoriza
   // Correccion-4/H1: en la ruta pública no baja el paquete de Clerk.
   expect(peticionesClerk).toEqual([]);
 
-  // Correccion-4/H2: a 390 px la tabla se lee completa desplazándola dentro
-  // de su tarjeta (ninguna columna queda cortada sin poder alcanzarla).
-  const ultimaColumnaAlcanzable = await page.evaluate(() => {
-    const tabla = document.querySelector('table[aria-label="Horarios por hito"]');
-    if (!tabla) return false;
-    let contenedor: HTMLElement | null = tabla.parentElement;
-    while (contenedor && getComputedStyle(contenedor).overflowX !== "auto") {
-      contenedor = contenedor.parentElement;
-    }
-    if (!contenedor) return false;
-    contenedor.scrollLeft = contenedor.scrollWidth;
-    const celdas = tabla.querySelectorAll("th, td");
-    const ultima = celdas[celdas.length - 1]?.getBoundingClientRect();
-    const caja = contenedor.getBoundingClientRect();
-    return Boolean(ultima && ultima.right <= caja.right + 1);
-  });
-  expect(ultimaColumnaAlcanzable).toBe(true);
+  // R10 (tras la revisión): a 390 px la versión apilada queda dentro de la
+  // pantalla sin desplazamiento lateral; en anchos mayores la tabla clásica
+  // se lee completa desplazándola dentro de su tarjeta (correccion-4/H2).
+  if (testInfo.project.name === "390") {
+    const dentroDePantalla = await page.evaluate(() => {
+      const ancho = window.innerWidth;
+      const apilada = document.querySelector(
+        '[aria-label="Programado, real y diferencia por hito"]',
+      );
+      if (!apilada) return false;
+      const caja = apilada.getBoundingClientRect();
+      return caja.right <= ancho + 1 && caja.left >= -1 && caja.width > 0;
+    });
+    expect(dentroDePantalla).toBe(true);
+  } else {
+    const ultimaColumnaAlcanzable = await page.evaluate(() => {
+      const tabla = document.querySelector('table[aria-label="Horarios por hito"]');
+      if (!tabla) return false;
+      let contenedor: HTMLElement | null = tabla.parentElement;
+      while (contenedor && getComputedStyle(contenedor).overflowX !== "auto") {
+        contenedor = contenedor.parentElement;
+      }
+      if (!contenedor) return false;
+      contenedor.scrollLeft = contenedor.scrollWidth;
+      const celdas = tabla.querySelectorAll("th, td");
+      const ultima = celdas[celdas.length - 1]?.getBoundingClientRect();
+      const caja = contenedor.getBoundingClientRect();
+      return Boolean(ultima && ultima.right <= caja.right + 1);
+    });
+    expect(ultimaColumnaAlcanzable).toBe(true);
+  }
 
   const resultados = await new AxeBuilder({ page }).include("main").analyze();
   expect(resultados.violations).toEqual([]);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(1);
+});
+
+test("R10: a 390 px programado, real y diferencia se ven apilados dentro de la pantalla, sin desplazar hacia los lados", async ({
+  page,
+}, testInfo) => {
+  if (testInfo.project.name !== "390") {
+    test.skip(true, "la versión apilada se mide a 390 px");
+  }
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_PUBLICO),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText("Programado vs. real")).toBeVisible();
+  const medicion = await page.evaluate(() => {
+    const ancho = window.innerWidth;
+    const apilada = document.querySelector('[aria-label="Programado, real y diferencia por hito"]');
+    const tabla = document.querySelector('table[aria-label="Horarios por hito"]');
+    const cajaApilada = apilada?.getBoundingClientRect();
+    const visible = (el: Element | null | undefined) => {
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      const estilo = getComputedStyle(el);
+      return rect.width > 0 && estilo.display !== "none" && estilo.visibility !== "hidden";
+    };
+    const hitos = apilada
+      ? [...apilada.querySelectorAll("li")].map((li) => li.getBoundingClientRect())
+      : [];
+    return {
+      ancho,
+      apiladaVisible: visible(apilada),
+      tablaVisible: visible(tabla),
+      desbordePagina: document.documentElement.scrollWidth - ancho,
+      fueraDePantalla: [...(cajaApilada ? [cajaApilada] : []), ...hitos].filter(
+        (rect) => rect.right > ancho + 1 || rect.left < -1,
+      ).length,
+      etiquetas: apilada
+        ? [...apilada.querySelectorAll("dt")].map((dt) => dt.textContent?.trim())
+        : [],
+    };
+  });
+  // La versión apilada es la visible a 390 px; la tabla clásica queda oculta.
+  expect(medicion.apiladaVisible).toBe(true);
+  expect(medicion.tablaVisible).toBe(false);
+  expect(medicion.desbordePagina).toBeLessThanOrEqual(1);
+  expect(medicion.fueraDePantalla).toBe(0);
+  // La relación encabezado→valor se conserva en la versión apilada.
+  expect(medicion.etiquetas).toContain("Programado");
+  expect(medicion.etiquetas).toContain("Real");
+  expect(medicion.etiquetas).toContain("Diferencia");
 });
 
 test("R17: capturas de la vista pública a 1440 y 390 px", async ({ page }, testInfo) => {
@@ -243,7 +312,7 @@ const VIAJE_DE_DOS_TRAMOS = {
 
 test("R15/R17: los objetivos de la vista pública miden al menos 44 × 44, con pestañas de tramo", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.route("**/api/v2/s/**", async (route) => {
     await route.fulfill({
       status: 200,
@@ -261,7 +330,21 @@ test("R15/R17: los objetivos de la vista pública miden al menos 44 × 44, con p
   }
   // Al alternar de tramo, la pestaña sigue siendo el objetivo medido.
   await page.getByRole("button", { name: "Tramo 2" }).click();
-  await expect(page.getByText("Bodega Toluca", { exact: true }).first()).toBeVisible();
+  // La versión apilada (R10) también trae el lugar: a 390 px se ve la apilada
+  // y en los demás anchos, la tabla.
+  if (testInfo.project.name === "390") {
+    await expect(
+      page
+        .locator('[aria-label="Programado, real y diferencia por hito"]')
+        .getByText("Bodega Toluca", { exact: true }),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.locator('table[aria-label="Horarios por hito"]').getByText("Bodega Toluca", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
 });
 
 test("R15: el foco con teclado se ve de 2 px en acento en la vista pública", async ({ page }) => {

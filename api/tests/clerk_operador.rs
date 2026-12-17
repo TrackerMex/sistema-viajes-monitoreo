@@ -672,17 +672,11 @@ async fn con_cambio_a_la_mitad(
     ruta: &str,
     cambio: &'static str,
 ) -> (i32, String) {
-    falso.olvidar_peticiones();
-    falso.demorar(ruta, Duration::from_millis(1500), 1);
+    let peticion = falso.retener(ruta);
     let cambiar = async {
-        for _ in 0..400 {
-            if falso.peticiones().iter().any(|p| p.ruta == ruta) {
-                sqlx::raw_sql(cambio).execute(pool).await.unwrap();
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("Clerk no recibió {ruta}");
+        peticion.llego().await;
+        sqlx::raw_sql(cambio).execute(pool).await.unwrap();
+        peticion.soltar();
     };
     let (hecho, ()) = tokio::join!(tramitar(pool, falso, argumentos), cambiar);
     hecho
@@ -946,14 +940,9 @@ async fn r17_el_tramite_conserva_el_bloqueo_de_fase_y_el_de_clerk_hasta_terminar
     let clerk = falso.con_identidad("nueva@example.com");
     unir(&pool, 10, &clerk, "nueva@example.com").await;
     let ruta = format!("/v1/users/{clerk}");
-    falso.demorar(&ruta, Duration::from_millis(2500), 1);
+    let peticion = falso.retener(&ruta);
     let durante = async {
-        for _ in 0..400 {
-            if falso.peticiones().iter().any(|p| p.ruta == ruta) {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        peticion.llego().await;
         // Mientras Clerk responde, la fase no puede cambiar...
         let mut cambio = pool.begin().await.unwrap();
         sqlx::query("SET LOCAL lock_timeout = '250ms'")
@@ -981,6 +970,7 @@ async fn r17_el_tramite_conserva_el_bloqueo_de_fase_y_el_de_clerk_hasta_terminar
             .execute(&mut *web)
             .await
             .unwrap();
+        peticion.soltar();
     };
     let reconciliar = ["reconciliar", "--usuario", "10"];
     let ((codigo, texto), ()) = tokio::join!(tramitar(&pool, &falso, &reconciliar), durante);

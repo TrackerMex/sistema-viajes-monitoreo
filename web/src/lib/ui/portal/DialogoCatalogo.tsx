@@ -21,6 +21,8 @@ export interface PropsDeDialogoCatalogo {
   varianteBoton?: VarianteBoton;
   /** Cierra el diálogo (sin enviar): lo decide cada pantalla. */
   alCerrar: () => void;
+  /** Tras recargar un 409 sin cerrar el diálogo, reconcilia los campos no tocados. */
+  alRecargar?: () => void;
   /** Elemento al que vuelve el foco al cerrar; por omisión, el propio cascarón. */
   devolverFoco?: RefObject<HTMLElement | null>;
   /** El aviso general del fallo se omite: el diálogo ya lo pone bajo su campo. */
@@ -35,6 +37,7 @@ export function DialogoCatalogo({
   textoBoton,
   varianteBoton = "principal",
   alCerrar,
+  alRecargar,
   devolverFoco,
   falloEnCampo = false,
   children,
@@ -47,9 +50,12 @@ export function DialogoCatalogo({
   };
 
   const recargar = async () => {
-    // Solo cierra si la recarga anduvo: si falla, el diálogo y lo capturado
-    // se quedan como están y el aviso lo dice.
-    if (await operacion.actualizar()) alCerrar();
+    // Solo cierra (o reconcilia si el diálogo conserva la captura) cuando la
+    // recarga anduvo: si falla, el diálogo y lo capturado se quedan intactos.
+    if (await operacion.actualizar()) {
+      if (alRecargar) alRecargar();
+      else alCerrar();
+    }
   };
 
   const aviso =

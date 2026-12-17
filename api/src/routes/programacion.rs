@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
 
+use crate::casos::catalogos::del_editor;
 use crate::casos::viajes::agregar_tramo::{DEMASIADOS_TRAMOS, agregar_tramo};
 use crate::casos::viajes::corregir_programacion::{
     CambioDeTramo, Correccion, corregir_programacion, numeros_de_tramos,
@@ -299,14 +300,9 @@ pub async fn programar(
     envio: EnvioDeAlta,
 ) -> Result<Response, AppError> {
     let datos = viaje_nuevo(&envio.cuerpo)?;
-    let detalle = programar_viaje(
-        &estado.pool,
-        &usuario,
-        &*estado.reloj,
-        &envio.into(),
-        &datos,
-    )
-    .await?;
+    let envio = envio.into();
+    let escritura = programar_viaje(&estado.pool, &usuario, &*estado.reloj, &envio, &datos);
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     let detalle = DetalleDeViaje::para(detalle, usuario.rol, Paginacion::default());
     let ruta = format!("/api/v2/viajes/{}", detalle.viaje.viaje.id);
     Ok((
@@ -346,15 +342,9 @@ pub async fn agregar(
 ) -> Result<(StatusCode, Json<DetalleDeViaje>), AppError> {
     let id = id_del_viaje(ruta)?;
     let tramo = tramo_nuevo(&Objeto::raiz(&envio.cuerpo, CAMPOS_DEL_TRAMO)?)?;
-    let detalle = agregar_tramo(
-        &estado.pool,
-        &usuario,
-        &*estado.reloj,
-        id,
-        &envio.into(),
-        &tramo,
-    )
-    .await?;
+    let envio = envio.into();
+    let escritura = agregar_tramo(&estado.pool, &usuario, &*estado.reloj, id, &envio, &tramo);
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     let detalle = DetalleDeViaje::para(detalle, usuario.rol, Paginacion::default());
     Ok((StatusCode::CREATED, Json(detalle)))
 }
@@ -397,15 +387,16 @@ pub async fn corregir(
         }
         leida => leida?,
     };
-    let detalle = corregir_programacion(
+    let envio = envio.into();
+    let escritura = corregir_programacion(
         &estado.pool,
         &usuario,
         &*estado.reloj,
         id,
-        &envio.into(),
+        &envio,
         &correccion,
-    )
-    .await?;
+    );
+    let detalle = del_editor(&estado.pool, &usuario, &envio, escritura).await?;
     Ok(Json(DetalleDeViaje::para(
         detalle,
         usuario.rol,

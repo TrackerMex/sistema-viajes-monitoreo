@@ -1,6 +1,8 @@
 // R52: sección «Datos generales» del formulario de Planificar.
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
+import { Aviso } from "../../../lib/ui/Aviso";
+import { Boton } from "../../../lib/ui/Boton";
 import { Campo } from "../../../lib/ui/Campo";
 import { EnlaceBoton } from "../../../lib/ui/EnlaceBoton";
 import type { OperadorDePlanificar, UnidadDePlanificar } from "./apiPlanificar";
@@ -16,6 +18,10 @@ interface Props {
   unidades: UnidadDePlanificar[];
   operadores: OperadorDePlanificar[];
   cargandoCatalogos: boolean;
+  /** La consulta falló: no se sabe si el cliente tiene unidades u operadores. */
+  fallaronUnidades?: boolean;
+  fallaronOperadores?: boolean;
+  alReintentarCatalogos?: () => void;
   deshabilitado: boolean;
   errores: Partial<
     Record<
@@ -42,14 +48,23 @@ export function DatosGenerales(props: Props) {
     errores,
     soloLectura = false,
     folioEditable = true,
+    fallaronUnidades = false,
+    fallaronOperadores = false,
   } = props;
+  const unidadRef = useRef<HTMLSelectElement>(null);
+  const operadorRef = useRef<HTMLSelectElement>(null);
   const unidad = props.unidades.find((u) => String(u.id) === String(props.unidadId));
   const operadorEsOtro =
     unidad?.operador_id != null &&
     String(props.operadorId) !== "" &&
     String(props.operadorId) !== String(unidad.operador_id);
-  const sinUnidades = !props.cargandoCatalogos && !soloLectura && props.unidades.length === 0;
-  const sinOperadores = !props.cargandoCatalogos && !soloLectura && props.operadores.length === 0;
+  const conCatalogos = !props.cargandoCatalogos && !soloLectura;
+  const sinUnidades = conCatalogos && !fallaronUnidades && props.unidades.length === 0;
+  const sinOperadores = conCatalogos && !fallaronOperadores && props.operadores.length === 0;
+  const faltantes = [
+    ...(fallaronUnidades ? ["las unidades"] : []),
+    ...(fallaronOperadores ? ["los operadores"] : []),
+  ].join(" ni ");
 
   const campoVacio = (texto: ReactNode) => (
     <p className="text-cuerpo-chico text-texto-tenue">
@@ -61,10 +76,19 @@ export function DatosGenerales(props: Props) {
   );
 
   return (
-    <section aria-labelledby="datos-generales" className="flex min-w-0 flex-col gap-4">
-      <h2 id="datos-generales" className="text-seccion text-texto">
-        Datos generales
-      </h2>
+    <section
+      aria-labelledby="datos-generales"
+      aria-describedby="datos-generales-ayuda"
+      className="flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id="datos-generales" className="text-seccion text-texto">
+          Datos generales
+        </h2>
+        <p id="datos-generales-ayuda" className="text-cuerpo-chico text-texto-tenue">
+          Horarios en hora de Ciudad de México
+        </p>
+      </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         {mostrarCliente ? (
           <Campo
@@ -106,7 +130,6 @@ export function DatosGenerales(props: Props) {
           etiqueta="Fecha de inicio"
           name="fecha_inicio"
           obligatorio
-          ayuda="Horarios en hora de Ciudad de México"
           min={props.hoy}
           disabled={deshabilitado || soloLectura}
           error={errores.fecha_inicio}
@@ -116,6 +139,7 @@ export function DatosGenerales(props: Props) {
         />
         <div className="flex min-w-0 flex-col gap-2">
           <Campo
+            ref={unidadRef}
             tipo="seleccion"
             etiqueta="Unidad"
             name="unidad_id"
@@ -137,6 +161,7 @@ export function DatosGenerales(props: Props) {
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <Campo
+            ref={operadorRef}
             tipo="seleccion"
             etiqueta="Operador"
             name="operador_id"
@@ -162,6 +187,25 @@ export function DatosGenerales(props: Props) {
           {sinOperadores ? campoVacio("Este cliente no tiene operadores en su catálogo.") : null}
         </div>
       </div>
+      {faltantes ? (
+        <Aviso
+          tono="error"
+          acciones={
+            <Boton
+              variante="borde"
+              onClick={() => {
+                // El aviso desaparece al reintentar: el foco va al campo que espera.
+                (fallaronUnidades ? unidadRef : operadorRef).current?.focus();
+                props.alReintentarCatalogos?.();
+              }}
+            >
+              Reintentar
+            </Boton>
+          }
+        >
+          No se pudieron cargar {faltantes}.
+        </Aviso>
+      ) : null}
     </section>
   );
 }

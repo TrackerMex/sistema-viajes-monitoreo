@@ -36,9 +36,18 @@ async fn pedir(
     conexion: IpAddr,
     xff: Option<&str>,
 ) -> (u16, axum::http::HeaderMap, String) {
+    pedir_token(app, conexion, xff, TOKEN_INVALIDO).await
+}
+
+async fn pedir_token(
+    app: &Router,
+    conexion: IpAddr,
+    xff: Option<&str>,
+    token: &str,
+) -> (u16, axum::http::HeaderMap, String) {
     let mut peticion = Request::builder()
         .method(Method::GET)
-        .uri(format!("/api/v2/s/{TOKEN_INVALIDO}"));
+        .uri(format!("/api/v2/s/{token}"));
     if let Some(xff) = xff {
         peticion = peticion.header("x-forwarded-for", xff);
     }
@@ -84,6 +93,26 @@ async fn r9_a_las_121_peticiones_responde_429_con_retry_after(pool: PgPool) {
     // Otra dirección no hereda el límite.
     let (estado, _, _) = pedir(&app, ip("203.0.113.11"), None).await;
     assert_eq!(estado, 404);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r9_token_no_utf8_cuenta_para_el_limite_y_da_el_404_unico(pool: PgPool) {
+    // H1/R8: `%FF` no es UTF-8; Axum lo rechaza antes del cuerpo, pero la
+    // petición cuenta para el límite y el cuerpo es el 404 único.
+    let app = app_con_limite(&pool, vec![]).await;
+    let cliente = ip("203.0.113.20");
+    for i in 0..120 {
+        let (estado, _, texto) = pedir_token(&app, cliente, None, "%FF").await;
+        assert_eq!(estado, 404, "petición {i}: {texto}");
+        assert_eq!(
+            texto,
+            r#"{"error":{"code":"no_encontrado","message":"Este enlace venció o no está disponible."}}"#
+        );
+    }
+    let (estado, cabeceras, texto) = pedir_token(&app, cliente, None, "%FF").await;
+    assert_eq!(estado, 429, "{texto}");
+    assert!(texto.contains("\"code\":\"limite\""), "{texto}");
+    assert!(cabeceras.get("retry-after").is_some(), "{cabeceras:?}");
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

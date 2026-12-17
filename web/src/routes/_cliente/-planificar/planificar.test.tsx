@@ -82,4 +82,18 @@ describe("R50: /planificar por rol", () => {
     expect(nav.getByRole("link", { name: "Unidades" })).toBeTruthy();
     expect(nav.getByRole("link", { name: "Contactos" })).toBeTruthy();
   });
+
+  it("R58: si el viaje pedido ya no existe, lo dice y no ofrece reintentar", async () => {
+    respuestas.set(YO, yo("cliente_editor"));
+    respuestas.set(FASE, faseEscritura);
+    respuestas.set("/api/v2/viajes/201", {
+      estado: 404,
+      cuerpo: { error: { code: "no_encontrado", message: "No encontramos ese viaje." } },
+    });
+    montar("/planificar?viaje=201&modo=corregir");
+    expect(await screen.findByText("No encontramos ese viaje.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(screen.queryByText(/Revisa tu conexión/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Ir a Mis viajes" })).toBeTruthy();
+  });
 });

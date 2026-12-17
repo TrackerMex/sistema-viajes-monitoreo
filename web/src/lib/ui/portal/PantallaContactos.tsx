@@ -18,6 +18,8 @@ import { Vacio } from "../Vacio";
 import { DialogoBaja } from "./DialogoBaja";
 import { DialogoContacto } from "./DialogoContacto";
 import { TablaCatalogo } from "./TablaCatalogo";
+import { Entero, partible } from "./textos";
+
 type ContactoCatalogo = components["schemas"]["Contacto"];
 type ClienteDelPortal = components["schemas"]["ClienteDeSesion"];
 
@@ -56,7 +58,7 @@ function ListaDeEnlaces({ valores, esquema }: { valores: string[]; esquema: "tel
             href={`${esquema}:${valor}`}
             className="inline-flex min-h-11 items-center text-acento underline wrap-break-word"
           >
-            {valor}
+            {esquema === "tel" ? <Entero>{valor}</Entero> : partible(valor)}
           </a>
         </Fragment>
       ))}
@@ -178,38 +180,39 @@ export function PantallaContactos({ api, rol, clientes }: PropsDePantallaContact
                 "Correos",
                 "Acciones",
                 "Observaciones",
-                <span className="sr-only" key="op">
-                  Opciones
-                </span>,
               ]}
-              filas={contactos.data.contactos.map((contacto) => [
-                contacto.nombre,
-                contacto.cargo?.trim() || "—",
-                contacto.area?.trim() || "—",
-                mostrarPrioridad(contacto.prioridad),
-                <ListaDeEnlaces key="t" valores={contacto.telefonos} esquema="tel" />,
-                <ListaDeEnlaces key="c" valores={contacto.correos} esquema="mailto" />,
-                contacto.acciones?.trim() || "—",
-                contacto.observaciones?.trim() || "—",
-                esEditor ? (
-                  <span key="acciones" className="flex flex-wrap gap-1">
+              tablaDesde="xl"
+              filas={contactos.data.contactos.map((contacto) => ({
+                id: contacto.id,
+                datos: [
+                  contacto.nombre,
+                  contacto.cargo?.trim() || "—",
+                  contacto.area?.trim() || "—",
+                  mostrarPrioridad(contacto.prioridad),
+                  <ListaDeEnlaces key="t" valores={contacto.telefonos} esquema="tel" />,
+                  <ListaDeEnlaces key="c" valores={contacto.correos} esquema="mailto" />,
+                  contacto.acciones?.trim() || "—",
+                  contacto.observaciones?.trim() || "—",
+                ],
+                acciones: esEditor ? (
+                  <>
                     <Boton
                       variante="texto"
                       disabled={operacion.deshabilitado}
                       onClick={() => abrir({ tipo: "contacto", contacto })}
                     >
-                      Editar contacto {contacto.nombre}
+                      Editar contacto {partible(contacto.nombre)}
                     </Boton>
                     <Boton
                       variante="texto"
                       disabled={operacion.deshabilitado}
                       onClick={() => abrir({ tipo: "baja", contacto })}
                     >
-                      Quitar contacto {contacto.nombre}
+                      Quitar contacto {partible(contacto.nombre)}
                     </Boton>
-                  </span>
+                  </>
                 ) : null,
-              ])}
+              }))}
             />
           ) : (
             <Vacio>

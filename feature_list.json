@@ -320,7 +320,7 @@
   {
     "id": 19,
     "name": "enlace-publico-seguimiento",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P3",
     "description": "Enlace público de seguimiento de un viaje con token aleatorio, vencimiento, permisos y revocación. Lo generan monitoreo y el cliente_editor (función nueva, decisión del humano del 2026-12-15).",
     "acceptance_criteria": [

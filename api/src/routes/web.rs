@@ -183,7 +183,27 @@ fn ruta_web(ruta: &str) -> Option<PathBuf> {
     Some(archivo)
 }
 
-async fn servir(State(web): State<Arc<Web>>, peticion: Request) -> Result<Response, AppError> {
+/// H2/R9: el HTML de `/s/*` lleva `no-referrer` desde la primera respuesta
+/// —antes de que React monte el `<meta>`— y `noindex`, para que el token no
+/// viaje en el `Referer` de los CSS/JS ni quede en registros del proxy.
+async fn servir(estado: State<Arc<Web>>, peticion: Request) -> Result<Response, AppError> {
+    let es_enlace = peticion.uri().path().starts_with("/s/");
+    let mut respuesta = servir_base(estado, peticion).await?;
+    if es_enlace {
+        let cabeceras = respuesta.headers_mut();
+        cabeceras.insert(
+            header::REFERRER_POLICY,
+            axum::http::HeaderValue::from_static("no-referrer"),
+        );
+        cabeceras.insert(
+            axum::http::HeaderName::from_static("x-robots-tag"),
+            axum::http::HeaderValue::from_static("noindex, nofollow"),
+        );
+    }
+    Ok(respuesta)
+}
+
+async fn servir_base(State(web): State<Arc<Web>>, peticion: Request) -> Result<Response, AppError> {
     let Some(ruta) = ruta_web(peticion.uri().path()) else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };

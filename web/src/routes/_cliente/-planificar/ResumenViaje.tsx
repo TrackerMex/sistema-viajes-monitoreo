@@ -1,22 +1,13 @@
 // R56: resumen del viaje y lista de validaciones en vivo.
 import { CircleAlert, CircleCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { ZONA_HORARIA, fechaDeInicio } from "../../../lib/dominio/fechas";
 import type { DatosDeProgramacion } from "../../../lib/dominio/programacion";
+import { Boton } from "../../../lib/ui/Boton";
 import { Tarjeta } from "../../../lib/ui/Tarjeta";
 import type { Empalme } from "./apiPlanificar";
-
-const formatoDiaMes = new Intl.DateTimeFormat("es-MX", {
-  timeZone: ZONA_HORARIA,
-  day: "numeric",
-  month: "short",
-});
-
-export function diaMesCorto(instante: string): string {
-  const texto = formatoDiaMes.format(new Date(instante)).replace(/\.$/, "");
-  return `${texto}.`;
-}
+import { diaDeFecha, diaMesCorto, textoDeHorario } from "./textos";
 
 function horaCorta(hora: string): string {
   return hora.slice(0, 5);
@@ -60,25 +51,28 @@ export function ResumenViaje({ datos, unidadTexto, operadorTexto }: PropsDeResum
           const ruta = tramo.ruta.trim();
           const entre = `${tramo.origen.trim() || "—"} → ${tramo.destino.trim() || "—"}`;
           const horarios = [
-            tramo.salida_patio.hora,
-            tramo.cita_carga.hora,
-            tramo.salida_carga.hora,
-            tramo.descarga.hora,
-          ]
-            .map((hora) => (hora ? horaCorta(hora) : "—"))
-            .join(" → ");
+            ["Salida de patio", tramo.salida_patio],
+            ["Cita de carga", tramo.cita_carga],
+            ["Salida de carga", tramo.salida_carga],
+            ["Descarga", tramo.descarga],
+            ...(tramo.requiere_regreso_origen && tramo.regreso_origen.hora
+              ? ([["Regreso a origen", tramo.regreso_origen]] as const)
+              : []),
+          ] as const;
           return (
             <li key={indice} className="flex min-w-0 flex-col gap-1">
               <p className="text-cuerpo-chico font-semibold text-texto break-words">
                 Tramo {indice + 1}: {ruta || entre}
               </p>
               {ruta ? <p className="text-cuerpo-chico text-texto-2 break-words">{entre}</p> : null}
-              <p className="text-cuerpo-chico text-texto-2 tabular-nums break-words">{horarios}</p>
-              {tramo.requiere_regreso_origen && tramo.regreso_origen.hora ? (
-                <p className="text-cuerpo-chico text-texto-2 tabular-nums break-words">
-                  Regreso a origen {horaCorta(tramo.regreso_origen.hora)}
-                </p>
-              ) : null}
+              <dl className="flex min-w-0 flex-col gap-1 text-cuerpo-chico">
+                {horarios.map(([etiqueta, horario]) => (
+                  <div key={etiqueta} className="flex min-w-0 flex-wrap justify-between gap-x-3">
+                    <dt className="text-texto-tenue">{etiqueta}</dt>
+                    <dd className="text-texto-2 tabular-nums">{textoDeHorario(horario)}</dd>
+                  </div>
+                ))}
+              </dl>
             </li>
           );
         })}
@@ -91,6 +85,7 @@ export type EstadoDisponibilidad =
   | { estado: "sin_datos"; falta: string }
   | { estado: "comprobando" }
   | { estado: "disponible" }
+  | { estado: "error" }
   | { estado: "empalme"; empalme: Empalme };
 
 export function textoEmpalme(empalme: Empalme): string {
@@ -124,11 +119,22 @@ interface PropsDeValidaciones {
   horariosEnOrden: boolean;
   tramoFueraDeOrden?: number | undefined;
   tramoIncompleto?: number | undefined;
+  /** Fechas (`AAAA-MM-DD`) de la primera salida y de inicio, si no coinciden. */
+  salidaFueraDeInicio?: { salida: string; inicio: string } | undefined;
   disponibilidad: EstadoDisponibilidad;
   mensajeEmpalmeDelEnvio?: string | null | undefined;
+  alReintentarDisponibilidad: () => void;
 }
 
-function Item({ valido, children }: { valido: boolean; children: ReactNode }) {
+function Item({
+  valido,
+  accion,
+  children,
+}: {
+  valido: boolean;
+  accion?: ReactNode;
+  children: ReactNode;
+}) {
   const Icono = valido ? CircleCheck : CircleAlert;
   return (
     <li className="flex min-w-0 items-start gap-2">
@@ -136,13 +142,17 @@ function Item({ valido, children }: { valido: boolean; children: ReactNode }) {
         aria-hidden="true"
         className={`mt-1 size-5 shrink-0 ${valido ? "text-ok" : "text-retraso"}`}
       />
-      <span className="min-w-0 text-cuerpo-chico text-texto wrap-break-word">{children}</span>
+      <div className="flex min-w-0 flex-col items-start gap-2">
+        <span className="min-w-0 text-cuerpo-chico text-texto wrap-break-word">{children}</span>
+        {accion}
+      </div>
     </li>
   );
 }
 
 export function ListaValidaciones(props: PropsDeValidaciones) {
-  const { disponibilidad } = props;
+  const { disponibilidad, salidaFueraDeInicio } = props;
+  const listaRef = useRef<HTMLDivElement>(null);
   const textoDisponibilidad =
     props.mensajeEmpalmeDelEnvio ??
     (disponibilidad.estado === "comprobando"
@@ -151,7 +161,9 @@ export function ListaValidaciones(props: PropsDeValidaciones) {
         ? textoEmpalme(disponibilidad.empalme)
         : disponibilidad.estado === "sin_datos"
           ? disponibilidad.falta
-          : "Unidad y operador disponibles");
+          : disponibilidad.estado === "error"
+            ? "No se pudo comprobar la disponibilidad."
+            : "Unidad y operador disponibles");
   const disponible = !props.mensajeEmpalmeDelEnvio && disponibilidad.estado === "disponible";
 
   return (
@@ -162,7 +174,12 @@ export function ListaValidaciones(props: PropsDeValidaciones) {
       className="flex min-w-0 flex-col gap-3"
     >
       <h2 className="text-seccion text-texto">Validaciones</h2>
-      <div aria-live="polite">
+      <div
+        ref={listaRef}
+        tabIndex={-1}
+        aria-live="polite"
+        className="rounded-chip outline-none focus-visible:foco"
+      >
         <ul className="flex min-w-0 flex-col gap-2">
           <Item valido={props.horariosEnOrden && props.tramoIncompleto === undefined}>
             {props.tramoIncompleto !== undefined
@@ -171,7 +188,31 @@ export function ListaValidaciones(props: PropsDeValidaciones) {
                 ? "Horarios en orden"
                 : `Hay horarios fuera de orden en el tramo ${props.tramoFueraDeOrden ?? ""}`.trim()}
           </Item>
-          <Item valido={disponible}>{textoDisponibilidad}</Item>
+          {salidaFueraDeInicio ? (
+            <Item valido={false}>
+              La salida de patio es el {diaDeFecha(salidaFueraDeInicio.salida)} y la fecha de inicio
+              es el {diaDeFecha(salidaFueraDeInicio.inicio)}
+            </Item>
+          ) : null}
+          <Item
+            valido={disponible}
+            accion={
+              !props.mensajeEmpalmeDelEnvio && disponibilidad.estado === "error" ? (
+                <Boton
+                  variante="borde"
+                  onClick={() => {
+                    // El botón desaparece mientras se comprueba: el foco se queda en la lista.
+                    listaRef.current?.focus();
+                    props.alReintentarDisponibilidad();
+                  }}
+                >
+                  Reintentar
+                </Boton>
+              ) : undefined
+            }
+          >
+            {textoDisponibilidad}
+          </Item>
         </ul>
       </div>
     </Tarjeta>

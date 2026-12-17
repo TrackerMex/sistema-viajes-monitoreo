@@ -1,6 +1,7 @@
 // Vista pública del enlace de seguimiento (19, R7–R10, R15–R18): sin sesión,
 // sin Clerk y sin consultar la fase. Vive fuera de la ruta para que el
 // code-splitting deje su grafo en el chunk de la ruta y no en el principal.
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { components } from "../api/tipos";
@@ -87,6 +88,9 @@ export function VistaPublica({ token }: { token: string }) {
   const [restante, setRestante] = useState(0);
   // Dos pulsaciones seguidas son una sola petición (correccion-4/H3).
   const enVuelo = useRef(false);
+  // Tras un «Reintentar» con éxito el foco va al encabezado, no a body (R15).
+  const encabezadoRef = useRef<HTMLHeadingElement | null>(null);
+  const enfocarAlCargar = useRef(false);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -114,9 +118,17 @@ export function VistaPublica({ token }: { token: string }) {
     return () => clearInterval(temporizador);
   }, [esperaDelLimite, intentos]);
 
+  useEffect(() => {
+    if (resultado.estado === "listo" && enfocarAlCargar.current) {
+      enfocarAlCargar.current = false;
+      encabezadoRef.current?.focus();
+    }
+  }, [resultado.estado]);
+
   const reintentar = () => {
     if (enVuelo.current) return;
     enVuelo.current = true;
+    enfocarAlCargar.current = true;
     // Al reintentar se ve la carga, no el aviso anterior (correccion-4/H3).
     setResultado({ estado: "cargando" });
     setIntentos((n) => n + 1);
@@ -124,20 +136,28 @@ export function VistaPublica({ token }: { token: string }) {
 
   const viaje: SeguimientoPublico | undefined =
     resultado.estado === "listo" ? resultado.viaje : undefined;
-  // Ruta, Cita y estado salen del tramo en curso (la regla de Mis viajes),
-  // no siempre del primero (correccion-4/H2).
-  const tramoEnCursoPublico = viaje ? tramoPublicoEnCurso(viaje.tramos) : undefined;
+  // Ruta, Cita y estado salen del tramo en curso del contrato (R7 enmendado);
+  // lo inferido de los horarios queda solo como respaldo si el contrato no
+  // trae ninguno (correccion-4/H2).
+  const tramoEnCursoPublico = viaje
+    ? (viaje.tramos.find((t) => t.tramo_numero === viaje.tramo_en_curso) ??
+      tramoPublicoEnCurso(viaje.tramos))
+    : undefined;
   const estadoChip = viaje
-    ? estadoViaje(
-        {
-          estado: (["planificado", "en_curso", "completado", "cancelado"].includes(viaje.estado)
-            ? viaje.estado
-            : "planificado") as EstadoDeViaje,
-          con_retraso: viaje.con_retraso,
-        },
-        { salida_patio_real: tramoEnCursoPublico?.horarios?.salida_patio_real ?? null },
-        new Date(),
-      )
+    ? viaje.estado === "en_curso" && !viaje.con_retraso
+      ? // R10 enmendado: quien recibe el enlace no puede hacer nada con el dato
+        // de GPS; un viaje en curso sin retraso dice «En curso», nunca «Sin GPS».
+        { tono: "ok" as const, icono: Check, texto: "En curso" }
+      : estadoViaje(
+          {
+            estado: (["planificado", "en_curso", "completado", "cancelado"].includes(viaje.estado)
+              ? viaje.estado
+              : "planificado") as EstadoDeViaje,
+            con_retraso: viaje.con_retraso,
+          },
+          { salida_patio_real: tramoEnCursoPublico?.horarios?.salida_patio_real ?? null },
+          new Date(),
+        )
     : null;
   const conHorarios = Boolean(viaje?.tramos[0]?.horarios);
   const citaCarga = tramoEnCursoPublico?.horarios?.cita_carga ?? null;
@@ -178,7 +198,11 @@ export function VistaPublica({ token }: { token: string }) {
           <div className="flex min-w-0 flex-col gap-5">
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h1 className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere">
+                <h1
+                  ref={encabezadoRef}
+                  tabIndex={-1}
+                  className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere"
+                >
                   {rutaDe(tramoEnCursoPublico ?? { tramo_numero: 1 })}
                 </h1>
                 <ChipEstado tono={estadoChip.tono} icono={estadoChip.icono}>
@@ -204,14 +228,15 @@ export function VistaPublica({ token }: { token: string }) {
               ) : null}
             </div>
 
-            <Vacio>El mapa en vivo todavía no está disponible.</Vacio>
+            {viaje.mostrar_mapa ? <Vacio>El mapa en vivo todavía no está disponible.</Vacio> : null}
 
             {conHorarios ? (
               <TablaProgramadoVsReal
                 tramos={viaje.tramos.map(aTramoDeTabla)}
-                tramo={tramoElegido}
+                tramo={tramoElegido ?? viaje.tramo_en_curso ?? undefined}
                 alCambiar={setTramoElegido}
                 ocultarMonitorista
+                apiladaEnMovil
               />
             ) : (
               <ul className="flex min-w-0 flex-col gap-2" aria-label="Ruta por tramo">

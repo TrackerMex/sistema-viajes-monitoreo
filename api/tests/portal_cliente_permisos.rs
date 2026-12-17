@@ -141,6 +141,68 @@ async fn r5_una_clave_repetida_se_rechaza_tambien_dentro_de_un_tramo(pool: PgPoo
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r4_r5_un_campo_de_monitoreo_es_403_aunque_el_cuerpo_no_se_pueda_leer(pool: PgPool) {
+    let api = con_un_viaje(&pool).await;
+    let antes = foto(&pool).await;
+    let catalogos = [
+        (Method::POST, "/api/v2/unidades"),
+        (Method::PATCH, "/api/v2/unidades/201"),
+        (Method::POST, "/api/v2/operadores"),
+        (Method::PATCH, "/api/v2/operadores/21"),
+        (Method::POST, "/api/v2/contactos"),
+        (Method::PATCH, "/api/v2/contactos/700"),
+        (Method::POST, "/api/v2/rutas-frecuentes/ocultar"),
+    ];
+    let responde = async |metodo: &Method, ruta: &str, cuerpo: &str| {
+        let clave = Some(clave_nueva());
+        let (estado, codigo, mensaje) =
+            en_crudo(&api, metodo, ruta, Some(EDITOR_BAJIO), clave, cuerpo).await;
+        assert!(!mensaje.contains("privado"), "{mensaje}");
+        (estado, codigo)
+    };
+    for cuerpo in [
+        // Un decimal, que ningún campo admite.
+        r#"{"vacio_real":12.5}"#,
+        r#"{"gps_latitud":19.43,"gps_longitud":1e999}"#,
+        r#"{"folio":1.5,"estado":null}"#,
+        r#"{"tramos":[{"origen":"A"},{"descarga_real":1.5}]}"#,
+        // Una clave repetida, sea la reservada u otra.
+        r#"{"estado":"privado","estado":"completado"}"#,
+        r#"{"folio":"A","folio":"B","notas":"privado"}"#,
+        r#"{"tramos":[{"vacio_real":"2026-12-16","vacio_real":null}]}"#,
+        r#"{"tramos":[{"estado":null}],"tramos":[]}"#,
+        // Escrita con escapes es la misma clave.
+        r#"{"\u0067ps_estado":1.5}"#,
+    ] {
+        for (metodo, ruta) in RUTAS.iter().chain(&catalogos) {
+            assert_eq!(
+                responde(metodo, ruta, cuerpo).await,
+                (403, "sin_permiso".to_owned()),
+                "{metodo} {ruta} {cuerpo}"
+            );
+        }
+    }
+    // Sin un campo reservado, o si ni siquiera es JSON, sigue siendo 400.
+    for cuerpo in [
+        r#"{"folio":1.5}"#,
+        r#"{"folio":"privado","folio":"B"}"#,
+        r#"{"estado":1.5"#,
+        r#"{"estado":1.5}}"#,
+        r#"["estado"]"#,
+        r#"{"folio":{"estado":1.5}}"#,
+    ] {
+        for (metodo, ruta) in RUTAS.iter().chain(&catalogos) {
+            assert_eq!(
+                responde(metodo, ruta, cuerpo).await,
+                (400, "datos_invalidos".to_owned()),
+                "{metodo} {ruta} {cuerpo}"
+            );
+        }
+    }
+    assert_eq!(foto(&pool).await, antes);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r6_sin_base_responde_503_sin_detalles(pool: PgPool) {
     let api = montar(&pool).await;
     pool.close().await;
@@ -164,8 +226,8 @@ fn funciones() -> Vec<String> {
         "SELECT tracker_prog_actualizar_fechas(1000, '2026-12-18', '2026-12-18')".into(),
         "SELECT tracker_prog_insertar_despacho(2000, now())".into(),
         format!(
-            "SELECT tracker_prog_actualizar_despacho(3000, 2000, 'X-1', {textos}, {horas}, \
-             '[]', now())"
+            "SELECT tracker_prog_actualizar_despacho(3000, 2000, '{{folio}}', 'X-1', {textos}, \
+             {horas}, '[]', now())"
         ),
         "SELECT * FROM tracker_prog_registrar_ruta(2, 'R', 'O', 'L', 'D', NULL)".into(),
         "SELECT * FROM tracker_prog_ocultar_ruta(2, 'O', 'L', 'D')".into(),
@@ -359,6 +421,180 @@ async fn r4_r48_las_funciones_no_alcanzan_las_columnas_de_monitoreo(pool: PgPool
     )
     .await;
     assert_eq!(borrables, Vec::<Value>::new());
+}
+
+/// Un texto de una consulta de una fila, en esa transacción.
+async fn dato(tx: &mut Transaction<'_, Postgres>, sql: &str) -> Option<String> {
+    sqlx::query_scalar(AssertSqlSafe(sql))
+        .fetch_one(&mut **tx)
+        .await
+        .unwrap_or_else(|error| panic!("{error}: {sql}"))
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_la_api_no_puede_crear_tablas_temporales(pool: PgPool) {
+    montar(&pool).await;
+    for usuario in [Some(LECTOR_BAJIO), Some(EDITOR_BAJIO), Some(ADMIN), None] {
+        let mut tx = como(&pool, usuario).await;
+        assert_eq!(
+            intentar(
+                &mut tx,
+                "CREATE TEMP TABLE accesos_efectivos (usuario_id bigint)"
+            )
+            .await,
+            Err("42501".to_owned()),
+            "{usuario:?}"
+        );
+    }
+    // Ni los dueños de las funciones, que corren con sus permisos.
+    let con_permiso = filas(
+        &pool,
+        "SELECT rolname FROM pg_roles \
+          WHERE rolname LIKE 'tracker\\_%' AND NOT rolsuper \
+            AND oid <> (SELECT datdba FROM pg_database WHERE datname = current_database()) \
+            AND has_database_privilege(oid, current_database(), 'TEMPORARY')",
+    )
+    .await;
+    assert_eq!(con_permiso, Vec::<Value>::new());
+}
+
+/// La reproducción de la revisión: un `cliente_lector` con SQL directo pone
+/// delante de las tablas reales otras temporales con el mismo nombre.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_una_tabla_temporal_no_engana_a_las_guardas(pool: PgPool) {
+    con_un_viaje(&pool).await;
+    ejecutar(
+        &pool,
+        "INSERT INTO despacho_origen_destino (id, folio, unidad, fecha_programada)
+         SELECT 800, d.folio, u.economico, d.fecha_programada
+           FROM despachos d JOIN unidades u ON u.id = d.unidad_id WHERE d.id = 3000;
+         -- Como si alguien devolviera el permiso: queda el search_path.
+         DO $$ BEGIN
+             EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO tracker_app', current_database());
+         END $$;",
+    )
+    .await;
+    let antes = foto(&pool).await;
+    let huella = "SELECT tracker_huella_papelera(1000, true, '{2000}', '{3000}')";
+    let verdadera = dato(&mut como(&pool, Some(MONITORISTA)).await, huella).await;
+    assert!(verdadera.is_some());
+
+    for falso in ["cliente_editor", "admin"] {
+        let mut tx = como(&pool, Some(LECTOR_BAJIO)).await;
+        sqlx::raw_sql(AssertSqlSafe(format!(
+            "CREATE TEMP TABLE accesos_efectivos AS
+                SELECT {LECTOR_BAJIO}::bigint AS usuario_id, true AS activo,
+                       '{falso}'::rol_usuario AS rol_efectivo;
+             CREATE TEMP TABLE usuario_clientes AS
+                SELECT {LECTOR_BAJIO}::bigint AS usuario_id, unnest('{{1,2}}'::bigint[]) AS cliente_id;
+             CREATE TEMP TABLE clientes AS SELECT unnest('{{1,2}}'::bigint[]) AS id, true AS activo;
+             CREATE TEMP TABLE vinculos_clerk AS
+                SELECT {LECTOR_BAJIO}::bigint AS usuario_id, 'user_falso'::text AS clerk_user_id;
+             GRANT SELECT ON accesos_efectivos, usuario_clientes, clientes, vinculos_clerk TO PUBLIC;"
+        )))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        // Sin esto la prueba pasaría aunque las temporales no sirvieran.
+        assert_eq!(
+            dato(&mut tx, "SELECT rol_efectivo::text FROM accesos_efectivos").await,
+            Some(falso.to_owned())
+        );
+        for (sql, esperado) in [
+            ("SELECT tracker_rol_actual()::text", Some("cliente_lector")),
+            ("SELECT tracker_clientes_del_usuario()::text", Some("{2}")),
+            ("SELECT tracker_es_monitoreo()::text", Some("false")),
+            (
+                "SELECT count(*)::text FROM tracker_acceso_por_clerk('user_falso')",
+                Some("0"),
+            ),
+            (huella, None),
+        ] {
+            assert_eq!(
+                dato(&mut tx, sql).await.as_deref(),
+                esperado,
+                "{falso}: {sql}"
+            );
+        }
+        for sql in [
+            "SELECT tracker_prog_insertar_viaje(1, 101, 'X-1', '2026-12-18', '2026-12-18')",
+            "SELECT tracker_prog_insertar_viaje(2, 201, 'X-1', '2026-12-18', '2026-12-18')",
+            "SELECT tracker_prog_actualizar_folio(1000, 'X-1')",
+            "INSERT INTO unidades (cliente_id, economico) VALUES (1, 'X-1')",
+            "INSERT INTO unidades (cliente_id, economico) VALUES (2, 'X-1')",
+            "UPDATE viaje_tramos SET salida_patio_real = now() WHERE id = 2000",
+        ] {
+            let resultado = intentar(&mut tx, sql).await;
+            assert!(
+                resultado == Err("42501".to_owned()) || resultado == Ok(0),
+                "{falso}: {sql}: {resultado:?}"
+            );
+        }
+    }
+
+    // Lo mismo con las tablas que leen las otras dos guardas.
+    let mut tx = como(&pool, Some(LECTOR_BAJIO)).await;
+    sqlx::raw_sql(
+        "CREATE TEMP TABLE despacho_origen_destino AS
+            SELECT 900::bigint AS id, NULL::bigint AS cliente_id, NULL::bigint AS despacho_id,
+                   'F-1'::text AS folio, date '2026-12-16' AS fecha_programada, 'B-201'::text AS unidad;
+         CREATE TEMP TABLE despachos AS
+            SELECT 900::bigint AS id, 2::bigint AS cliente_id, 900::bigint AS unidad_id,
+                   'F-1'::text AS folio, date '2026-12-16' AS fecha_programada;
+         CREATE TEMP TABLE unidades AS
+            SELECT 900::bigint AS id, 2::bigint AS cliente_id, 'B-201'::text AS economico;
+         GRANT SELECT ON despacho_origen_destino, despachos, unidades TO PUBLIC;",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    for (id, esperado) in [(800, "true"), (900, "false")] {
+        assert_eq!(
+            dato(
+                &mut tx,
+                &format!("SELECT tracker_origen_visible({id}, '{{2}}')::text")
+            )
+            .await
+            .as_deref(),
+            Some(esperado),
+            "origen {id}"
+        );
+    }
+    drop(tx);
+    let mut tx = como(&pool, Some(MONITORISTA)).await;
+    sqlx::raw_sql("CREATE TEMP TABLE viajes AS SELECT * FROM public.viajes WHERE false")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(dato(&mut tx, huella).await, verdadera);
+    drop(tx);
+    assert_eq!(foto(&pool).await, antes);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_toda_funcion_con_permisos_ajenos_busca_al_final_en_pg_temp(pool: PgPool) {
+    // Sin nombrar pg_temp, PostgreSQL lo busca antes que nada. Las guardas
+    // sin SECURITY DEFINER cuentan igual: deciden qué ve y qué escribe la API.
+    let funciones = |condicion: &str| {
+        format!(
+            "SELECT p.oid::regprocedure::text AS funcion FROM pg_proc p \
+              WHERE p.pronamespace = 'public'::regnamespace \
+                AND (p.prosecdef OR p.proname LIKE 'tracker\\_%') \
+                AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass \
+                                   AND d.objid = p.oid AND d.deptype = 'e') \
+                AND {condicion} ORDER BY 1"
+        )
+    };
+    let sin_cerrar = filas(
+        &pool,
+        &funciones(
+            "NOT EXISTS (SELECT FROM unnest(p.proconfig) c \
+               WHERE c LIKE 'search\\_path=%' AND c LIKE '%, pg\\_temp')",
+        ),
+    )
+    .await;
+    assert_eq!(sin_cerrar, Vec::<Value>::new());
+    assert!(filas(&pool, &funciones("p.prosecdef")).await.len() > 20);
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

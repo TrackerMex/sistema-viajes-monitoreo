@@ -242,6 +242,34 @@ async fn r47_sin_filtro_no_escribe_catalogos_de_otro_cliente(pool: PgPool) {
         contactos::insertar(tx, NORTE, &contacto).await.map(|_| 1)
     })
     .await;
+    // Esas altas piden la fila con RETURNING, así que también las frena la
+    // política de lectura. Sin él, solo queda la de alta.
+    for (tabla, columnas, valores) in [
+        ("operadores", "nombre", "'Ajeno'"),
+        ("unidades", "economico", "'AJENA'"),
+        (
+            "directorio_monitoreo",
+            "nombre, telefonos, correos",
+            "'Ajeno', '[]', '[]'",
+        ),
+    ] {
+        let alta = |cliente: i64| {
+            format!("INSERT INTO {tabla} (cliente_id, {columnas}) VALUES ({cliente}, {valores})")
+        };
+        sin_efecto(tx, &alta(NORTE), async |tx| {
+            sqlx::query(AssertSqlSafe(alta(NORTE)))
+                .execute(tx.conexion())
+                .await
+                .map(|hecho| hecho.rows_affected())
+        })
+        .await;
+        // La misma alta con su cliente sí entra.
+        let propia = sqlx::query(AssertSqlSafe(alta(BAJIO)))
+            .execute(tx.conexion())
+            .await
+            .unwrap();
+        assert_eq!(propia.rows_affected(), 1, "{tabla}");
+    }
     sin_efecto(tx, "ocultar una ruta", async |tx| {
         rutas::ocultar(tx, NORTE, Some("Patio Querétaro"), None, None)
             .await
@@ -340,8 +368,8 @@ async fn r47_sin_filtro_no_programa_viajes_de_otro_cliente(pool: PgPool) {
         format!("SELECT tracker_prog_actualizar_fechas({viaje}, current_date, current_date)"),
         format!("SELECT tracker_prog_insertar_despacho({tramo}, now())"),
         format!(
-            "SELECT tracker_prog_actualizar_despacho({despacho}, {tramo}, 'X-1', {textos}, \
-             {horas}, 'folio', now())"
+            "SELECT tracker_prog_actualizar_despacho({despacho}, {tramo}, '{{folio}}', 'X-1', \
+             {textos}, {horas}, '[]', now())"
         ),
         "SELECT tracker_prog_registrar_ruta(1, 'R', 'O', 'L', 'D', NULL)".to_owned(),
         // Sin pasar por ellas: la API no tiene permiso de escribirlos.
