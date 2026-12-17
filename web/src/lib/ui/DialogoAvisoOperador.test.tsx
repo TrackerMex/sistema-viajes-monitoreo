@@ -42,13 +42,27 @@ function apiFalsa(opciones: OpcionesFake = {}) {
     }
     throw new Error(`Ruta sin respuesta en la prueba: ${ruta}`);
   };
+  interface OpcionesDeLlamada {
+    params?: { path?: { id?: number | string }; header?: Record<string, string> };
+    signal?: AbortSignal;
+    body?: unknown;
+  }
+  const concretar = (ruta: string, opts?: OpcionesDeLlamada) => {
+    const id = opts?.params?.path?.id;
+    return id === undefined ? ruta : ruta.replace("{id}", String(id));
+  };
   const api = Object.assign(async (ruta: string, init?: RequestInit) => handler(ruta, init), {
-    GET: vi.fn(async (ruta: string, opts?: { signal?: AbortSignal }) => ({
-      data: await handler(ruta, opts?.signal ? { signal: opts.signal } : undefined),
+    GET: vi.fn(async (ruta: string, opts?: OpcionesDeLlamada) => ({
+      data: await handler(
+        concretar(ruta, opts),
+        opts?.signal ? { signal: opts.signal } : undefined,
+      ),
     })),
-    POST: vi.fn(async (ruta: string, opts?: { body?: unknown }) => ({
-      data: await handler(ruta, {
+    POST: vi.fn(async (ruta: string, opts?: OpcionesDeLlamada) => ({
+      data: await handler(concretar(ruta, opts), {
         method: "POST",
+        ...(opts?.params?.header ? { headers: opts.params.header } : {}),
+        ...(opts?.signal ? { signal: opts.signal } : {}),
         ...(opts?.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
       }),
     })),

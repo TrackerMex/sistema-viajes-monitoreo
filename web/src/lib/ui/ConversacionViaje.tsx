@@ -1,8 +1,7 @@
 // Conversación del viaje (migracion-mensajes-viaje, R10 y su parte de R13):
-// lista de mensajes con su origen y formulario de envío. Los tipos son
-// locales y copian las formas de R2/R3 de la spec; cuando la parte 1 publique
-// el contrato (contrato-listo.md) se cambian por los generados sin tocar la
-// pantalla. El área de texto es propia de esta feature (enmienda técnica:
+// lista de mensajes con su origen y formulario de envío. Los tipos son los
+// del contrato generado (parte 1, `contrato-listo.md`). El área de texto es
+// propia de esta feature (enmienda técnica:
 // no se toca Campo.tsx) sobre el `Textarea` de shadcn ya tematizado.
 //
 // Identidad (cruce H1/H6): el componente exportado lee la sesión del
@@ -21,9 +20,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
+import { ErrorDeApi, type ClienteApi } from "../auth/api";
 import { SesionActiva } from "../auth/estado";
 import { useFase } from "../api/fase";
+import type { components } from "../api/tipos";
 import { formatearFechaHora } from "../dominio/fechas";
 import { Aviso } from "./Aviso";
 import { Avatar } from "./Avatar";
@@ -35,22 +35,9 @@ import { Vacio } from "./Vacio";
 import { Textarea } from "./shadcn/textarea";
 
 /** Un mensaje tal como lo devuelve `GET /api/v2/viajes/{id}/mensajes` (R2). */
-export interface MensajeDeViaje {
-  id: number;
-  viaje_id: number;
-  autor_nombre: string;
-  origen: "monitoreo" | "cliente" | "regla";
-  cuerpo: string;
-  regla_proponente: string | null;
-  created_at: string;
-}
+export type MensajeDeViaje = components["schemas"]["MensajeDeViaje"];
 
-interface RespuestaMensajes {
-  mensajes: MensajeDeViaje[];
-  total: number;
-  hay_anteriores: boolean;
-  limite: number;
-}
+type RespuestaMensajes = components["schemas"]["ConversacionDeViaje"];
 
 export interface PropsDeConversacion {
   api: ClienteApi;
@@ -129,6 +116,11 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
   const [sinLeer, setSinLeer] = useState(0);
   const vistosRef = useRef<Set<number>>(new Set());
   const primeraCargaRef = useRef(true);
+  const anuncioTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Hueco entre lo conocido y la página reciente que aún no enlaza (p. ej.
+  // porque rellenarlo falló): se recuerda y se reintenta en cada sondeo.
+  const huecoRef = useRef<{ antesDe: number; enlazarConId: number } | null>(null);
+  const rellenandoRef = useRef(false);
   // Desplazamiento propio de la lista (segunda vuelta, punto 2).
   const scrollRef = useRef<HTMLElement>(null);
   const alFinalRef = useRef(true);
@@ -144,17 +136,33 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     return () => {
       vivoRef.current = false;
       controladorRef.current?.abort();
+      if (anuncioTimerRef.current) clearTimeout(anuncioTimerRef.current);
     };
   }, []);
 
+  // Vacía primero y repite el resumen en el siguiente turno: si el texto
+  // llega repetido («1 mensaje nuevo» dos veces seguidas), el lector de
+  // pantalla lo anuncia igual en cada llegada.
+  function anunciar(texto: string) {
+    if (anuncioTimerRef.current) clearTimeout(anuncioTimerRef.current);
+    setAnuncio("");
+    anuncioTimerRef.current = setTimeout(() => {
+      if (vivoRef.current) setAnuncio(texto);
+    }, 0);
+  }
+
   const claveConsulta = ["viaje-mensajes", idSesion, viajeId] as const;
-  const rutaMensajes = `/api/v2/viajes/${viajeId}/mensajes` as RutaDeApi;
   const consulta = useQuery<RespuestaMensajes>({
     queryKey: claveConsulta,
     retry: false,
     refetchInterval: INTERVALO_SONDEO_MS,
     queryFn: async ({ signal }) => {
-      return api(`${rutaMensajes}?limite=${LIMITE_PAGINA}` as RutaDeApi, { signal });
+      const { data } = await api.GET("/api/v2/viajes/{id}/mensajes", {
+        params: { path: { id: viajeId }, query: { limite: LIMITE_PAGINA } },
+        signal,
+      });
+      if (!data) throw new Error("Respuesta de mensajes incompleta.");
+      return data;
     },
   });
 
@@ -166,31 +174,50 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
   }
 
   // Si entre sondeos llegó más de una página, pide lo que falta con
-  // `antes_de` hasta enlazar con el id más nuevo que ya se conocía.
-  async function rellenarHueco(antesDe: number, enlazarConId: number) {
+  // `antes_de` hasta enlazar con el id más nuevo que ya se conocía. Si una
+  // petición falla, el hueco queda recordado en `huecoRef` (con el cursor
+  // ya alcanzado) y el siguiente sondeo lo reintenta desde ahí: la página
+  // nueva ya entró en `conocidos`, así que sin recordarlo nunca se notaría.
+  async function rellenarHueco() {
+    const hueco = huecoRef.current;
+    if (!hueco || rellenandoRef.current) return;
+    rellenandoRef.current = true;
     const controlador = new AbortController();
     controladorRef.current = controlador;
-    let cursor = antesDe;
+    let cursor = hueco.antesDe;
+    const enlazarConId = hueco.enlazarConId;
     try {
       while (vivoRef.current && !controlador.signal.aborted) {
-        const respuesta = (await api(
-          `${rutaMensajes}?limite=${LIMITE_PAGINA}&antes_de=${cursor}` as RutaDeApi,
-          { signal: controlador.signal },
-        )) as RespuestaMensajes;
+        const { data: respuesta } = await api.GET("/api/v2/viajes/{id}/mensajes", {
+          params: { path: { id: viajeId }, query: { limite: LIMITE_PAGINA, antes_de: cursor } },
+          signal: controlador.signal,
+        });
+        if (!respuesta) throw new Error("Respuesta de mensajes incompleta.");
         if (!vivoRef.current || controlador.signal.aborted) return;
-        if (respuesta.mensajes.length === 0) return;
+        if (respuesta.mensajes.length === 0) {
+          huecoRef.current = null;
+          return;
+        }
         for (const m of respuesta.mensajes) vistosRef.current.add(m.id);
         acumular(respuesta.mensajes);
         // Enlazado: el lote ya se solapa con lo conocido (su mensaje más
-        // antiguo no es posterior al más nuevo que ya se tenía).
-        if (respuesta.mensajes[0]!.id <= enlazarConId) return;
-        if (respuesta.mensajes.length < LIMITE_PAGINA) return;
+        // antiguo no es posterior al más nuevo que ya se tenía), o se
+        // llegó al principio sin más mensajes.
+        if (
+          respuesta.mensajes[0]!.id <= enlazarConId ||
+          respuesta.mensajes.length < LIMITE_PAGINA
+        ) {
+          huecoRef.current = null;
+          return;
+        }
         cursor = respuesta.mensajes[0]!.id;
+        huecoRef.current = { antesDe: cursor, enlazarConId };
       }
     } catch {
-      // Sin respuesta: el hueco se reintentará en el siguiente sondeo.
+      huecoRef.current = { antesDe: cursor, enlazarConId };
       return;
     } finally {
+      rellenandoRef.current = false;
       if (controladorRef.current === controlador) controladorRef.current = null;
     }
   }
@@ -204,7 +231,7 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     const nuevos = pagina.filter((m) => !vistosRef.current.has(m.id));
     for (const m of pagina) vistosRef.current.add(m.id);
     if (!primeraCargaRef.current && nuevos.length > 0) {
-      setAnuncio(
+      anunciar(
         `${nuevos.length} mensaje${nuevos.length === 1 ? "" : "s"} nuevo${nuevos.length === 1 ? "" : "s"}`,
       );
       if (!alFinalRef.current) setSinLeer((previos) => previos + nuevos.length);
@@ -215,10 +242,14 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     const masNuevoConocido = antes.length > 0 ? antes[antes.length - 1]!.id : null;
     acumular(pagina);
     if (masNuevoConocido !== null && pagina.length > 0 && pagina[0]!.id > masNuevoConocido + 1) {
-      void rellenarHueco(pagina[0]!.id, masNuevoConocido);
+      huecoRef.current = { antesDe: pagina[0]!.id, enlazarConId: masNuevoConocido };
     }
+    if (huecoRef.current) void rellenarHueco();
+    // Se depende de `dataUpdatedAt`, no de `data`: un sondeo puede traer
+    // exactamente lo mismo (TanStack conserva la referencia), pero el
+    // reintento del hueco debe correr en cada sondeo aunque nada cambie.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [consulta.data]);
+  }, [consulta.dataUpdatedAt]);
 
   const mensajes = fusionar(conocidos, paginaActual);
   const ultimoId = mensajes[mensajes.length - 1]?.id;
@@ -298,10 +329,11 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     setErrorAnteriores(false);
     try {
       const antesDe = mensajes[0]!.id;
-      const respuesta = (await api(
-        `${rutaMensajes}?limite=${LIMITE_PAGINA}&antes_de=${antesDe}` as RutaDeApi,
-        { signal: controlador.signal },
-      )) as RespuestaMensajes;
+      const { data: respuesta } = await api.GET("/api/v2/viajes/{id}/mensajes", {
+        params: { path: { id: viajeId }, query: { limite: LIMITE_PAGINA, antes_de: antesDe } },
+        signal: controlador.signal,
+      });
+      if (!respuesta) throw new Error("Respuesta de mensajes incompleta.");
       if (!vivoRef.current || controlador.signal.aborted) return;
       for (const m of respuesta.mensajes) vistosRef.current.add(m.id);
       ajustarArribaRef.current = true;
@@ -322,12 +354,12 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     setEnviando(true);
     setFallo(null);
     try {
-      const creado = (await api(rutaMensajes, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": clave },
-        body: JSON.stringify({ cuerpo }),
+      const { data: creado } = await api.POST("/api/v2/viajes/{id}/mensajes", {
+        params: { path: { id: viajeId }, header: { "Idempotency-Key": clave } },
+        body: { cuerpo },
         signal: controlador.signal,
-      })) as MensajeDeViaje;
+      });
+      if (!creado) throw new Error("Respuesta de mensaje incompleta.");
       // Si esta instancia ya no es la viva (cambió el viaje o la sesión), su
       // respuesta tardía no toca la vista nueva.
       if (!vivoRef.current || controlador.signal.aborted) return;

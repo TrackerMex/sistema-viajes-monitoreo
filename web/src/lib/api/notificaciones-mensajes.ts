@@ -3,36 +3,17 @@
 // la sesión, vistos junto al QueryClient, un solo estado de acción fallida
 // derivado con dataUpdatedAt y cancelQueries en onMutate/onSuccess/onError).
 //
-// Los tipos son locales y copian la forma de R7 de la spec hasta que la
-// parte 1 publique el contrato generado; entonces se cambian por los de
-// tipos.ts sin tocar el resto del módulo.
+// Los tipos son los del contrato generado (parte 1, `contrato-listo.md`).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ClienteApi } from "../auth/api";
 import { useConfirmacion } from "../ui/Toast";
+import type { components } from "./tipos";
 
-export interface UltimoMensaje {
-  id: number;
-  autor_nombre: string;
-  origen: string;
-  cuerpo: string;
-  created_at: string;
-}
-
-export interface ConversacionMensaje {
-  viaje_id: number;
-  folio: string;
-  cliente: string;
-  ultimo_mensaje: UltimoMensaje;
-  no_leidos: number;
-}
-
-export interface RespuestaMensajes {
-  conversaciones: ConversacionMensaje[];
-  no_leidos: number;
-  solo_lectura: boolean;
-}
+export type UltimoMensaje = components["schemas"]["UltimoMensaje"];
+export type ConversacionMensaje = components["schemas"]["ConversacionSinLeer"];
+export type RespuestaMensajes = components["schemas"]["MensajesSinLeer"];
 
 export type PermisoEscritorio = NotificationPermission | "unsupported";
 
@@ -47,24 +28,11 @@ export function leerPermisoEscritorio(): PermisoEscritorio {
   return Notification.permission;
 }
 
-// Hasta que la parte 1 publique el contrato, estas rutas aún no están en
-// los tipos generados y el cliente tipado no las acepta. Se pide el molde
-// mínimo y se quita al cambiar a los generados.
-function clienteDeMensajes(api: ClienteApi) {
-  return api as unknown as {
-    GET: (ruta: string, init?: { signal?: AbortSignal }) => Promise<{ data?: RespuestaMensajes }>;
-    POST: (ruta: string, init?: { body?: unknown }) => Promise<{ data?: RespuestaMensajes }>;
-  };
-}
-
 export async function obtenerMensajes(
   api: ClienteApi,
   signal?: AbortSignal,
 ): Promise<RespuestaMensajes> {
-  const { data } = await clienteDeMensajes(api).GET(
-    "/api/v2/notificaciones/mensajes",
-    signal ? { signal } : undefined,
-  );
+  const { data } = await api.GET("/api/v2/notificaciones/mensajes", signal ? { signal } : {});
   if (!data) throw new Error("Respuesta de mensajes incompleta.");
   return data;
 }
@@ -73,21 +41,15 @@ export async function marcarMensajeLeido(
   api: ClienteApi,
   viajeId: number,
 ): Promise<RespuestaMensajes> {
-  const { data } = await clienteDeMensajes(api).POST(
-    "/api/v2/notificaciones/mensajes/marcar-leida",
-    {
-      body: { viaje_id: viajeId },
-    },
-  );
+  const { data } = await api.POST("/api/v2/notificaciones/mensajes/marcar-leida", {
+    body: { viaje_id: viajeId },
+  });
   if (!data) throw new Error("Respuesta de marcado incompleta.");
   return data;
 }
 
 export async function marcarTodosMensajesLeidos(api: ClienteApi): Promise<RespuestaMensajes> {
-  const { data } = await clienteDeMensajes(api).POST(
-    "/api/v2/notificaciones/mensajes/marcar-todas",
-    {},
-  );
+  const { data } = await api.POST("/api/v2/notificaciones/mensajes/marcar-todas", {});
   if (!data) throw new Error("Respuesta de marcado incompleta.");
   return data;
 }

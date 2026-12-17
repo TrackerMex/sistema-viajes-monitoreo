@@ -48,6 +48,8 @@ interface OpcionesFake {
   escrituraNativa?: boolean;
   alEnviar?: (init: RequestInit) => Promise<unknown>;
   alCargar?: () => Promise<unknown>;
+  /** Si devuelve algo para un GET con `antes_de`, eso responde (o lanza). */
+  alLeerConAntesDe?: (ruta: string) => Promise<unknown> | undefined;
 }
 
 function apiFalsa(opciones: OpcionesFake = {}) {
@@ -81,6 +83,10 @@ function apiFalsa(opciones: OpcionesFake = {}) {
         return nuevo;
       }
       if (viajeId === 102 && opciones.alCargar) return opciones.alCargar();
+      if (ruta.includes("antes_de=") && opciones.alLeerConAntesDe) {
+        const respuesta = await opciones.alLeerConAntesDe(ruta);
+        if (respuesta !== undefined) return respuesta;
+      }
       // Contrato nuevo (R2 enmendado): los `limite` más recientes, o los
       // anteriores a `antes_de`, con `hay_anteriores`.
       const params = new URLSearchParams(deViaje[2] ?? "");
@@ -96,15 +102,48 @@ function apiFalsa(opciones: OpcionesFake = {}) {
     }
     throw new Error(`Ruta sin respuesta en la prueba: ${ruta}`);
   };
+  // El cliente tipado pide rutas con plantilla (`{id}`) y `params`: se
+  // reconstruye la ruta concreta y el init que las pruebas inspeccionan.
+  interface OpcionesDeLlamada {
+    params?: {
+      path?: { id?: number | string };
+      query?: Record<string, unknown>;
+      header?: Record<string, string>;
+    };
+    signal?: AbortSignal;
+    body?: unknown;
+  }
+  const concretar = (ruta: string, opts?: OpcionesDeLlamada) => {
+    let real = ruta;
+    const id = opts?.params?.path?.id;
+    if (id !== undefined) real = real.replace("{id}", String(id));
+    const query = opts?.params?.query;
+    if (query) {
+      const params = new URLSearchParams();
+      for (const [clave, valor] of Object.entries(query)) {
+        if (valor !== undefined) params.set(clave, String(valor));
+      }
+      const texto = params.toString();
+      if (texto) real += `?${texto}`;
+    }
+    return real;
+  };
+  const initDe = (opts?: OpcionesDeLlamada, metodo?: string): RequestInit | undefined => {
+    if (!opts?.signal && !opts?.params?.header && opts?.body === undefined && !metodo)
+      return undefined;
+    return {
+      ...(metodo ? { method: metodo } : {}),
+      ...(opts?.params?.header ? { headers: opts.params.header } : {}),
+      ...(opts?.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+      ...(opts?.signal ? { signal: opts.signal } : {}),
+    };
+  };
   const api = Object.assign(async (ruta: string, init?: RequestInit) => handler(ruta, init), {
-    GET: vi.fn(async (ruta: string, opts?: { signal?: AbortSignal }) => ({
-      data: await handler(ruta, opts?.signal ? { signal: opts.signal } : undefined),
+    GET: vi.fn(async (ruta: string, opts?: OpcionesDeLlamada) => ({
+      data: await handler(concretar(ruta, opts), initDe(opts)),
     })),
-    POST: vi.fn(async (ruta: string, opts?: { body?: unknown }) => ({
-      data: await handler(ruta, {
-        method: "POST",
-        ...(opts?.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
-      }),
+    POST: vi.fn(async (ruta: string, opts?: OpcionesDeLlamada) => ({
+      data: await handler(concretar(ruta, opts), initDe(opts, "POST")),
     })),
   }) as unknown as ClienteApi & ReturnType<typeof vi.fn>;
   return { api, llamadas, mensajes };
@@ -689,5 +728,75 @@ describe("Cruce web: identidad, clave, contrato nuevo, anuncio y sondeo", () => 
     expect(campo.getAttribute("aria-invalid")).toBe("true");
     expect(campo.getAttribute("aria-describedby")).toContain(error.id);
     expect(llamadas.filter((l) => l.init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("R10/R2: si el relleno del hueco falla, el siguiente sondeo lo reintenta hasta enlazar", async () => {
+    let fallarRelleno = true;
+    const muchos = Array.from({ length: 120 }, (_, i) =>
+      mensaje({ id: i + 1, cuerpo: `Mensaje ${i + 1}` }),
+    );
+    const { api, mensajes } = apiFalsa({
+      mensajes: muchos,
+      alLeerConAntesDe: async () => {
+        if (fallarRelleno) throw new ErrorDeApi(0, "sin_conexion", "Sin conexión.");
+        return undefined;
+      },
+    });
+    const { queryClient } = montar(api);
+    expect(await screen.findByText("Mensaje 120")).toBeTruthy();
+
+    // Llegan 55 de golpe y el primer relleno del hueco se corta por la red.
+    for (let id = 121; id <= 175; id++) mensajes.push(mensaje({ id, cuerpo: `Mensaje ${id}` }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Mensaje 175")).toBeTruthy();
+    // El hueco queda visible: faltan 121–125.
+    expect(screen.queryByText("Mensaje 123")).toBeNull();
+
+    // Segundo sondeo, sin mensajes nuevos: el hueco se reintenta y enlaza.
+    fallarRelleno = false;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Mensaje 123")).toBeTruthy();
+    const cuerpos = screen
+      .getAllByRole("listitem")
+      .map((li) => li.querySelectorAll("p")[1]?.textContent);
+    expect(cuerpos).toEqual(Array.from({ length: 105 }, (_, i) => `Mensaje ${i + 71}`));
+  });
+
+  it("R13/H5: cada llegada se anuncia aunque el resumen se repita", async () => {
+    const { api, mensajes } = apiFalsa({ mensajes: [mensaje()] });
+    const { queryClient } = montar(api);
+    await screen.findByText("Salió de patio a las 09:00.");
+
+    const salida = document.querySelector("output");
+    expect(salida).not.toBeNull();
+    const textos: string[] = [];
+    const observador = new MutationObserver(() => {
+      textos.push(salida?.textContent ?? "");
+    });
+    observador.observe(salida!, { childList: true, characterData: true, subtree: true });
+
+    mensajes.push(mensaje({ id: 2, cuerpo: "Segundo mensaje" }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Segundo mensaje")).toBeTruthy();
+    await waitFor(() => expect(textos).toContain("1 mensaje nuevo"));
+
+    mensajes.push(mensaje({ id: 3, cuerpo: "Tercer mensaje" }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Tercer mensaje")).toBeTruthy();
+    // El mismo resumen llega dos veces, con el vaciado intermedio que hace
+    // que el lector de pantalla lo vuelva a anunciar.
+    await waitFor(() => expect(textos.filter((t) => t === "1 mensaje nuevo")).toHaveLength(2));
+    const primera = textos.indexOf("1 mensaje nuevo");
+    const segunda = textos.lastIndexOf("1 mensaje nuevo");
+    expect(textos.slice(primera + 1, segunda)).toContain("");
+    observador.disconnect();
   });
 });

@@ -3,8 +3,8 @@
 // 201 confirmado; el teléfono nunca se muestra en la interfaz. Como el
 // navegador puede bloquear la pestaña abierta tras esperar a la API, el
 // diálogo queda abierto con un enlace «Abrir WhatsApp» de respaldo a esa
-// misma URL: usarlo no vuelve a registrar el aviso. Los tipos son locales y
-// copian la forma de R6 hasta que se publique el contrato (parte 1).
+// misma URL: usarlo no vuelve a registrar el aviso. Los tipos son los del
+// contrato generado (parte 1, `contrato-listo.md`).
 //
 // Identidad y clave (cruce H1/H2): al cambiar de viaje o de sesión se monta
 // una instancia nueva (key en el componente exportado) y la clave de
@@ -15,7 +15,7 @@
 import { MessageCircle } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 
-import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
+import { ErrorDeApi, type ClienteApi } from "../auth/api";
 import { SesionActiva } from "../auth/estado";
 import { useFase } from "../api/fase";
 import { Aviso } from "./Aviso";
@@ -23,11 +23,6 @@ import { Boton, VARIANTES_BOTON } from "./Boton";
 import { Dialogo } from "./Dialogo";
 import { useConfirmacion } from "./Toast";
 import { Textarea } from "./shadcn/textarea";
-
-/** La respuesta de `POST /api/v2/viajes/{id}/avisos-operador` (R6). */
-interface RespuestaAviso {
-  wa_me_url: string;
-}
 
 export interface PropsDeDialogoAviso {
   api: ClienteApi;
@@ -87,13 +82,12 @@ function DialogoInterno({ api, viajeId }: PropsDeDialogoAviso) {
     setIncierto(false);
     setEnlaceWa(null);
     try {
-      const ruta = `/api/v2/viajes/${viajeId}/avisos-operador` as RutaDeApi;
-      const respuesta = (await api(ruta, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": clave },
-        body: JSON.stringify({ mensaje: cuerpo }),
+      const { data: respuesta } = await api.POST("/api/v2/viajes/{id}/avisos-operador", {
+        params: { path: { id: viajeId }, header: { "Idempotency-Key": clave } },
+        body: { mensaje: cuerpo },
         signal: controlador.signal,
-      })) as RespuestaAviso;
+      });
+      if (!respuesta) throw new Error("Respuesta del aviso incompleta.");
       // Si esta instancia ya no es la viva, su respuesta tardía no abre nada.
       if (!vivoRef.current || controlador.signal.aborted) return;
       // Solo tras el 201: aviso en la bitácora (Toast) y pestaña nueva. El

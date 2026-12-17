@@ -21,7 +21,7 @@ function conversacion(parcial: Partial<ConversacionMensaje> = {}): ConversacionM
     ultimo_mensaje: {
       id: 10,
       autor_nombre: "Ana Ruiz",
-      origen: "monitorista",
+      origen: "monitoreo",
       cuerpo: "Salimos a las ocho.",
       created_at: "2026-12-16T10:00:00-06:00",
     },
