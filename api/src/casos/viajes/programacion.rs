@@ -137,7 +137,7 @@ pub(super) fn clave_repetida(error: sqlx::Error, folio: &str) -> AppError {
 }
 
 /// Los campos de un tramo como los nombra el contrato, para sus eventos.
-pub(super) fn campos(datos: &DatosDeTramo) -> [(&'static str, Value); 11] {
+pub(in crate::casos) fn campos(datos: &DatosDeTramo) -> [(&'static str, Value); 11] {
     let horario = |instante: Option<Instante>| json!(instante.map(texto_cdmx));
     [
         ("ruta", json!(datos.ruta)),

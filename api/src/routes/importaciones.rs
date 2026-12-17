@@ -9,7 +9,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, RawQuery, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode, header},
     middleware,
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
@@ -26,12 +26,14 @@ use super::{
     parametros,
     respuestas::{ErrorDeLaApi, ErroresDeLectura, sin_cache, solo},
 };
+use crate::casos::importaciones::diagnosticos as caso_diagnosticos;
 use crate::casos::importaciones::inspeccion::{self, Inspeccion};
 use crate::casos::importaciones::plantillas::{self as caso_plantillas, EntradaPlantilla};
 use crate::db::importaciones_plantillas::Plantilla as DbPlantilla;
 use crate::domain::importaciones::{Destino, MAXIMO_DE_FILAS_POR_HOJA};
-use crate::error::AppError;
+use crate::error::{AppError, Recurso};
 use crate::excel::HojaLeida;
+use crate::pdf::generar_csv_campos;
 use crate::plaza::Plaza;
 
 pub fn rutas() -> Router<AppState> {
@@ -605,10 +607,46 @@ pub async fn confirmar(
         (status = 404, description = "El lote no existe o es de otra persona", body = ErrorDeLaApi),
         ErroresDeLectura))]
 pub async fn errores_csv(
-    State(_): State<AppState>,
-    UsuarioAdmin(_): UsuarioAdmin,
-    _ruta: Id,
-    RawQuery(_): RawQuery,
+    State(estado): State<AppState>,
+    UsuarioAdmin(usuario): UsuarioAdmin,
+    ruta: Id,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Response, AppError> {
-    Err(AppError::Interno)
+    parametros::leer(consulta.as_deref(), &[])?;
+    let id = lote_de(ruta)?;
+    let diagnosticos = caso_diagnosticos::descargar(&estado.pool, &usuario, id).await?;
+    let encabezados =
+        ["hoja", "fila", "campo", "gravedad", "mensaje", "corrección"].map(str::to_owned);
+    let filas: Vec<Vec<String>> = diagnosticos
+        .into_iter()
+        .map(|d| {
+            vec![
+                d.hoja,
+                d.fila.to_string(),
+                d.campo.unwrap_or_default(),
+                d.gravedad,
+                d.mensaje,
+                d.correccion.unwrap_or_default(),
+            ]
+        })
+        .collect();
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"errores-de-importacion.csv\"",
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        generar_csv_campos(&encabezados, &filas),
+    )
+        .into_response())
+}
+
+fn lote_de(ruta: Id) -> Result<i64, AppError> {
+    match ruta {
+        Ok(Path(id)) if id > 0 => Ok(id),
+        _ => Err(AppError::NoEncontradoDe(Recurso::VistaPrevia)),
+    }
 }

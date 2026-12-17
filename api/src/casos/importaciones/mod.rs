@@ -1,6 +1,8 @@
 //! APPLICATION: importar programación desde Excel
 //! (specs/migracion-importar-informes, R7–R16 y R27).
 
+pub mod aplicar;
+pub mod diagnosticos;
 pub mod inspeccion;
 pub mod plantillas;
 

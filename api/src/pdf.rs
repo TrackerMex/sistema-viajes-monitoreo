@@ -90,6 +90,12 @@ fn entrecomillar(valor: &str) -> String {
 /// CRLF, cada campo entrecomillado con las comillas internas duplicadas y
 /// la fórmula neutralizada antes de entrecomillar.
 pub fn generar_csv(informe: &InformeArchivo) -> String {
+    generar_csv_campos(&informe.encabezados, &informe.filas)
+}
+
+/// CSV de campos sueltos (diagnósticos de importación, R27): el mismo
+/// escape y la misma neutralización de fórmulas que el detalle de informes.
+pub fn generar_csv_campos(encabezados: &[String], filas: &[Vec<String>]) -> String {
     let mut salida = String::new();
     let mut linea = |campos: &[String]| {
         for (i, campo) in campos.iter().enumerate() {
@@ -100,8 +106,8 @@ pub fn generar_csv(informe: &InformeArchivo) -> String {
         }
         salida.push_str("\r\n");
     };
-    linea(&informe.encabezados);
-    for fila in &informe.filas {
+    linea(encabezados);
+    for fila in filas {
         linea(fila);
     }
     salida

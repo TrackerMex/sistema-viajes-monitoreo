@@ -6,7 +6,7 @@ pub mod agregar_tramo;
 pub mod corregir_programacion;
 pub mod listar_viajes;
 pub mod obtener_viaje;
-mod programacion;
+pub(in crate::casos) mod programacion;
 pub mod programar_viaje;
 
 use std::collections::HashMap;

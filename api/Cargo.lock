@@ -2999,6 +2999,7 @@ dependencies = [
  "sentry",
  "serde",
  "serde_json",
+ "sha1",
  "sha2",
  "skrifa",
  "sqlx",
