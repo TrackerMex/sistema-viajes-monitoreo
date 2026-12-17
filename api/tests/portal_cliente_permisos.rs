@@ -679,3 +679,87 @@ async fn r4_la_api_rechaza_cada_campo_de_monitoreo_al_agregar_y_al_corregir(pool
     }
     assert_eq!(foto(&pool).await, antes);
 }
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_editor_no_puede_dar_de_baja_una_unidad_por_sql(pool: PgPool) {
+    con_un_viaje(&pool).await;
+    let mut tx = como(&pool, Some(EDITOR_BAJIO)).await;
+    // El portal solo reactiva unidades; la baja por SQL directo no pasa la
+    // política ni siquiera de una unidad de su cliente.
+    assert_eq!(
+        intentar(&mut tx, "UPDATE unidades SET activo = false WHERE id = 201").await,
+        Err("42501".to_owned())
+    );
+    // Reactivar una unidad inactiva del cliente sí sigue permitido.
+    assert_eq!(
+        intentar(&mut tx, "UPDATE unidades SET activo = true WHERE id = 204").await,
+        Ok(1)
+    );
+    drop(tx);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_evento_portal_rechaza_despacho_de_otro_folio_y_viaje_en_catalogos(pool: PgPool) {
+    con_un_viaje(&pool).await;
+    // Otro viaje del mismo cliente y unidad, con el tramo 1 y otro folio:
+    // su evento no puede apuntar al despacho del primer viaje.
+    ejecutar(
+        &pool,
+        "INSERT INTO viajes (id, cliente_id, unidad_id, folio, fecha_inicio, estado, created_by_usuario_id) \
+         VALUES (1002, 2, 201, 'F-2', '2026-12-18', 'en_curso', 5)",
+    )
+    .await;
+    let mut tx = como(&pool, Some(EDITOR_BAJIO)).await;
+    let despacho_ajeno = format!(
+        "INSERT INTO bitacora_eventos (operacion_id, actor_id, actor_nombre, accion, entidad, \
+             entidad_id, cliente_id, viaje_id, folio, tramo_numero) \
+         SELECT gen_random_uuid(), u.id, u.nombre, 'despacho_creado', 'despacho', 3000, \
+             2, 1002, 'F-2', 1 \
+           FROM usuarios u WHERE u.id = {EDITOR_BAJIO}"
+    );
+    assert_eq!(
+        intentar(&mut tx, &despacho_ajeno).await,
+        Err("42501".to_owned()),
+        "despacho de otro folio: {despacho_ajeno}"
+    );
+    // Un evento de catálogo no puede colgarse de un viaje.
+    let catalogo_con_viaje = format!(
+        "INSERT INTO bitacora_eventos (operacion_id, actor_id, actor_nombre, accion, entidad, \
+             entidad_id, cliente_id, viaje_id, folio, tramo_numero) \
+         SELECT gen_random_uuid(), u.id, u.nombre, 'unidad_creada', 'unidad', 201, \
+             2, 1000, 'F-1', 1 \
+           FROM usuarios u WHERE u.id = {EDITOR_BAJIO}"
+    );
+    assert_eq!(
+        intentar(&mut tx, &catalogo_con_viaje).await,
+        Err("42501".to_owned()),
+        "catálogo con viaje: {catalogo_con_viaje}"
+    );
+    drop(tx);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r48_funciones_prog_rechazan_folio_vacio_o_duplicado(pool: PgPool) {
+    con_un_viaje(&pool).await;
+    let mut tx = como(&pool, Some(EDITOR_BAJIO)).await;
+    for sql in [
+        "SELECT tracker_prog_insertar_viaje(2, 201, '   ', '2026-12-18', '2026-12-18')",
+        "SELECT tracker_prog_actualizar_folio(1000, '   ')",
+    ] {
+        assert_eq!(
+            intentar(&mut tx, sql).await,
+            Err("23514".to_owned()),
+            "folio vacío: {sql}"
+        );
+    }
+    assert_eq!(
+        intentar(
+            &mut tx,
+            "SELECT tracker_prog_insertar_viaje(2, 201, ' f-1 ', '2026-12-18', '2026-12-18')"
+        )
+        .await,
+        Err("23505".to_owned()),
+        "folio duplicado del F-1 vigente"
+    );
+    drop(tx);
+}

@@ -145,6 +145,14 @@ DECLARE
     nuevo bigint;
 BEGIN
     PERFORM tracker_prog_exigir(cliente);
+    IF nullif(btrim(folio_nuevo), '') IS NULL THEN
+        RAISE EXCEPTION 'Folio requerido' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT FROM viajes v WHERE v.cliente_id = cliente
+               AND v.eliminado_at IS NULL
+               AND btrim(v.folio) COLLATE ci_ai = btrim(folio_nuevo)) THEN
+        RAISE EXCEPTION 'Folio duplicado' USING ERRCODE = 'unique_violation';
+    END IF;
     IF NOT EXISTS (SELECT FROM unidades u
                    WHERE u.id = unidad AND u.cliente_id = cliente AND u.activo) THEN
         RAISE EXCEPTION 'La unidad no es del cliente' USING ERRCODE = 'insufficient_privilege';
@@ -199,6 +207,15 @@ CREATE FUNCTION tracker_prog_actualizar_folio(viaje bigint, folio_nuevo text) RE
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     PERFORM tracker_prog_exigir_viaje(viaje);
+    IF nullif(btrim(folio_nuevo), '') IS NULL THEN
+        RAISE EXCEPTION 'Folio requerido' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT FROM viajes v JOIN viajes actual ON actual.id = viaje
+                WHERE v.cliente_id = actual.cliente_id AND v.id <> viaje
+                  AND v.eliminado_at IS NULL
+                  AND btrim(v.folio) COLLATE ci_ai = btrim(folio_nuevo)) THEN
+        RAISE EXCEPTION 'Folio duplicado' USING ERRCODE = 'unique_violation';
+    END IF;
     UPDATE viajes v SET folio = folio_nuevo WHERE v.id = viaje;
     RETURN FOUND;
 END
@@ -450,9 +467,12 @@ BEGIN
     FOREACH tabla IN ARRAY ARRAY['unidades','operadores','directorio_monitoreo'] LOOP
         EXECUTE format('CREATE POLICY alta_del_portal ON %I FOR INSERT TO tracker_app WITH CHECK (%s)',
             tabla, editor || CASE WHEN tabla = 'unidades' THEN propio ELSE '' END);
+        -- En unidades el WITH CHECK exige activo: el portal solo reactiva
+        -- (unidad_reactivada), nunca da de baja por SQL directo.
         EXECUTE format('CREATE POLICY cambio_del_portal ON %I FOR UPDATE TO tracker_app
             USING (%s) WITH CHECK (%s)',
-            tabla, editor, editor || CASE WHEN tabla = 'unidades' THEN propio ELSE '' END);
+            tabla, editor,
+            editor || CASE WHEN tabla = 'unidades' THEN propio || ' AND activo' ELSE '' END);
     END LOOP;
 END
 $$;
@@ -483,18 +503,23 @@ CREATE POLICY evento_portal ON bitacora_eventos FOR INSERT TO tracker_app
                     AND t.tramo_numero = bitacora_eventos.tramo_numero)
             WHEN 'despacho' THEN accion IN ('despacho_creado','despacho_corregido')
                 AND EXISTS (SELECT FROM despachos d JOIN viajes v ON v.id = bitacora_eventos.viaje_id
-                    WHERE d.id = bitacora_eventos.entidad_id AND d.cliente_id = v.cliente_id
-                      AND d.unidad_id = v.unidad_id AND d.tramo_numero = bitacora_eventos.tramo_numero)
-            WHEN 'unidad' THEN accion IN ('unidad_creada','unidad_reactivada','unidad_cambiada')
+                    WHERE d.id = bitacora_eventos.entidad_id AND d.eliminado_at IS NULL
+                      AND d.cliente_id = v.cliente_id AND d.unidad_id = v.unidad_id
+                      AND d.folio = v.folio AND d.tramo_numero = bitacora_eventos.tramo_numero)
+            WHEN 'unidad' THEN viaje_id IS NULL AND folio IS NULL AND tramo_numero IS NULL
+                AND accion IN ('unidad_creada','unidad_reactivada','unidad_cambiada')
                 AND EXISTS (SELECT FROM unidades u WHERE u.id = bitacora_eventos.entidad_id
                     AND u.cliente_id = bitacora_eventos.cliente_id)
-            WHEN 'operador' THEN accion IN ('operador_creado','operador_cambiado','operador_baja')
+            WHEN 'operador' THEN viaje_id IS NULL AND folio IS NULL AND tramo_numero IS NULL
+                AND accion IN ('operador_creado','operador_cambiado','operador_baja')
                 AND EXISTS (SELECT FROM operadores o WHERE o.id = bitacora_eventos.entidad_id
                     AND o.cliente_id = bitacora_eventos.cliente_id)
-            WHEN 'contacto' THEN accion IN ('contacto_creado','contacto_cambiado','contacto_baja')
+            WHEN 'contacto' THEN viaje_id IS NULL AND folio IS NULL AND tramo_numero IS NULL
+                AND accion IN ('contacto_creado','contacto_cambiado','contacto_baja')
                 AND EXISTS (SELECT FROM directorio_monitoreo c WHERE c.id = bitacora_eventos.entidad_id
                     AND c.cliente_id = bitacora_eventos.cliente_id)
-            WHEN 'ruta' THEN accion IN ('ruta_agregada','ruta_cambiada','ruta_oculta')
+            WHEN 'ruta' THEN viaje_id IS NULL AND folio IS NULL AND tramo_numero IS NULL
+                AND accion IN ('ruta_agregada','ruta_cambiada','ruta_oculta')
                 AND EXISTS (SELECT FROM tramos_catalogo c WHERE c.id = bitacora_eventos.entidad_id
                     AND c.cliente_id = bitacora_eventos.cliente_id)
             ELSE false
