@@ -116,3 +116,42 @@ nombre, mapeo y encabezados guardados como ya afirma.
 - `r40_paridad_plantillas_preview_y_commit`: completa en verde tras
   corregir el guardado de plantillas (punto 9, actualizado arriba).
 - `importaciones_confirmar` (1e): 9/9 en la misma corrida.
+
+## Vuelta oc4 (2026-12-17): comparación campo por campo
+
+La suite ya corría verde, pero la vista previa solo comparaba estados y
+totales parciales, y la confirmación solo el 400 y unos conteos. Ahora cada
+campo se compara contra la fotografía, sin aflojar nada:
+
+- **`valores` por fila** (filas 2, 3, 6 y 7 de `valid_rows` de la foto, y la
+  5 completa): las 16 claves presentes y cada valor, con las
+  transformaciones escritas en `valor_v2` — horarios sin segundos
+  (`06:00:00` → `06:00`), regreso `sí` solo donde el libro lo trae (el
+  vacío se muestra nulo, no «no»), texto vacío en nulo (el PHP usaba `""`),
+  `fecha_fin` derivada de `fecha_inicio` aunque el libro no la mapea, y
+  ausencia de placas, equipos, teléfono e instrucciones (sin columna en el
+  libro; en el PHP ya venían vacías). Dos diferencias nuevas que la
+  comparación destapó y quedan nombradas: la fila 3 **no trae tramo
+  numerado** en la v2 (el PHP sí, tras generarle el folio; sin folio no hay
+  grupo que numerar, R11) y la fila 3 sí trae el aviso `unidad_nueva` (el
+  PHP no avisaba del alta de LB-299).
+- **Diagnósticos**: lista exacta de 22 tuplas (fila, campo, gravedad,
+  código), cada columna contra la posición del encabezado en el libro,
+  hoja y textos no vacíos, y los diagnósticos globales iguales a los de
+  las filas. La fila vacía 4 no aparece (R10) contra los 4 errores del PHP.
+- **Totales exactos** contra el `summary` fotografiado (6/4/2/2):
+  `{seleccionadas 5, nuevas 0, omitidas 0, con_errores 5, avisos 3,
+  fuera_de_fecha 0, viajes 0}` (R14). Los 3 avisos son los 2 del PHP más
+  `unidad_nueva`.
+- **Confirmación**: el cuerpo del 400 campo por campo
+  (`datos_invalidos`, «Revisa «vista_previa»: …»), el `summary` del commit
+  fotografiado (2 viajes, 2 tramos, 2 afectados) contra la base: cero
+  viajes `LB-IMP-01`, cero folios generados `IMP-LB299-%`, cero unidades
+  `LB-299`, conteos de viajes/tramos/unidades intactos, un solo lote nuevo
+  (la vista) y en estado `preview`, sin lote `importado` nuevo (R15/R16).
+
+Corrida: `tracker_dev_16_oc4` en 127.0.0.1:5433 (base propia creada desde
+la plantilla de la 16g, sin tocar contenedores),
+`CARGO_TARGET_DIR=/home/pakotako/.cache/tracker-copias/target-16-oc4-paridad`,
+solo `--test importaciones_paridad -- --test-threads=2`: **3/3 en verde**.
+`clippy --test importaciones_paridad -D warnings`: limpio. Sin commit.

@@ -3,9 +3,11 @@
 //! fotografías del PHP y de las reglas de la spec; cada diferencia deliberada
 //! está escrita aquí con su R-id y en `docs/api-v2.md` con su motivo.
 //!
-//! Mientras las rutas de importación sigan provisionales (`error_interno`),
-//! las comparaciones contra la API quedan rojas por eso: no se marcan
-//! `#[ignore]` ni se aflojan.
+//! La comparación es campo por campo: los `valores` y diagnósticos de cada
+//! fila de la vista previa contra las filas normalizadas y los errores de
+//! la foto del PHP (`valor_v2` escribe cada transformación, con su R-id),
+//! los totales contra su `summary`, y el cuerpo y la base de la
+//! confirmación contra la foto de `commit`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -382,6 +384,62 @@ fn r40_mapeo_de_plantillas_y_del_libro() {
 
 // ── R40 contra la API ──────────────────────────────────────────────────
 
+/// Lo que la fila normalizada del PHP (`valid_rows` de la foto) vale en
+/// `valores` de la v2, campo por campo. `None` = la v2 no trae esa clave en
+/// `valores`; `Some(json!(null))` = la trae en nulo. Cada transformación es
+/// una diferencia documentada: R10/R11 (operador y salida de carga que el
+/// libro fotografiado no traía, folio vacío contra el generado del PHP),
+/// el formato de la vista (`AAAA-MM-DD HH:MM`, regreso `sí`), el vacío que
+/// la v2 muestra nulo y el PHP mostraba `""` o `0`, y las columnas que el
+/// libro no trae y la v2 no inventa (placas, equipos, teléfono e
+/// instrucciones: en el PHP ya venían vacías desde el navegador).
+fn valor_v2(campo: &str, php: &Value, numero: i64) -> Option<Value> {
+    match campo {
+        "source_row" | "cliente_id" | "_existing_tramo_id" | "_en_papelera" | "placas"
+        | "id_equipos" | "telefono" | "instrucciones" => None,
+        // Columna añadida por `libro_para_preview` (R10/R11): el PHP la
+        // rellenaba con "" (`importar_viajes.php:416`).
+        "operador" => Some(json!("Carlos Ramírez Vega")),
+        // R11: el folio vacío es error; el PHP generaba IMP-LB299-….
+        "folio" if numero == 3 => Some(Value::Null),
+        // Solo la fila 2 la trae en el libro que se manda (R11).
+        "salida_carga" if numero == 2 => Some(json!("2026-12-12 10:00")),
+        // La v2 deriva `fecha_fin = fecha_inicio`, como el PHP
+        // (`importar_viajes.php:383`), aunque el libro no la trae mapeada:
+        // el PHP ya la trae derivada en la fila normalizada.
+        "fecha_fin" => Some(php.clone()),
+        // El PHP numeraba la fila 3 tras generarle el folio; la v2 no
+        // numera una fila sin folio, porque no entra a ningún grupo (R11:
+        // el número se asigna por orden dentro del grupo).
+        "tramo_numero" if numero == 3 => Some(Value::Null),
+        "tramo_numero" => Some(json!(php.as_i64().unwrap().to_string())),
+        // «sí» solo donde el libro trae el regreso; el vacío del PHP (0) la
+        // v2 lo muestra nulo, no «no».
+        "requiere_regreso_origen" => Some(if php.as_i64().unwrap_or(0) == 1 {
+            json!("sí")
+        } else {
+            Value::Null
+        }),
+        "salida_patio"
+        | "cita_carga"
+        | "salida_carga"
+        | "descarga_programada"
+        | "regreso_origen_programado" => Some(match php {
+            Value::Null => Value::Null,
+            // «2026-12-12 06:00:00» (PHP) → «2026-12-12 06:00» (vista, R14).
+            _ => json!(
+                php.as_str()
+                    .unwrap()
+                    .strip_suffix(":00")
+                    .unwrap_or(php.as_str().unwrap())
+            ),
+        }),
+        // Texto vacío: el PHP lo dejaba en "", la vista en nulo.
+        _ if php.as_str() == Some("") => Some(Value::Null),
+        _ => Some(php.clone()),
+    }
+}
+
 /// Enciende la escritura nativa: las fotos del PHP no conocen la fase y la
 /// vista previa y la confirmación la exigen (R3).
 async fn encender_escritura(pool: &PgPool) {
@@ -499,11 +557,12 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
                 .unwrap()
         }
     };
-    let (viajes_antes, tramos_antes, unidades_antes, importados_antes) = (
+    let (viajes_antes, tramos_antes, unidades_antes, importados_antes, lotes_antes) = (
         conteo("SELECT count(*) FROM viajes").await,
         conteo("SELECT count(*) FROM viaje_tramos").await,
         conteo("SELECT count(*) FROM unidades").await,
         conteo("SELECT count(*) FROM import_lotes WHERE estado = 'importado'").await,
+        conteo("SELECT count(*) FROM import_lotes").await,
     );
     let operador_lb201_antes: Option<String> =
         sqlx::query_scalar("SELECT operador FROM unidades WHERE id = 3")
@@ -562,6 +621,186 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
             numeros[indice], filas[indice]
         );
     }
+    // ── Vista previa campo por campo contra la foto del PHP ──────────
+    // La foto de `preview` (R40): qué traía el PHP por fila y qué esperaba
+    // de cada campo, contra lo que la vista de la v2 trae en `valores`.
+    let foto_preview = foto_de_lectura("preview", "admin")["respuesta"]["cuerpo"]["data"].clone();
+    assert_eq!(vista["hoja"], "Hoja1", "{vista}");
+    assert_eq!(vista["fila_encabezado"], 1, "{vista}");
+    assert!(vista["lote_id"].as_i64().unwrap() > 0, "{vista}");
+    assert_eq!(vista["version"].as_str().unwrap().len(), 64, "{vista}");
+    // Las 16 claves de `valores`: los destinos mapeados del libro más
+    // `fecha_fin`, que la v2 deriva de `fecha_inicio`. Sin placas, equipos,
+    // teléfono ni instrucciones: el libro no trae esas columnas.
+    let claves_esperadas = [
+        "cita_carga",
+        "descarga_programada",
+        "destino",
+        "fecha_fin",
+        "fecha_inicio",
+        "folio",
+        "lugar_carga",
+        "operador",
+        "origen",
+        "regreso_origen_programado",
+        "requiere_regreso_origen",
+        "ruta",
+        "salida_carga",
+        "salida_patio",
+        "tramo_numero",
+        "unidad",
+    ];
+    for fila in filas {
+        let claves: Vec<&str> = fila["valores"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(claves, claves_esperadas, "fila {}", fila["numero"]);
+    }
+    // Campo por campo: cada campo de cada fila de `valid_rows` de la foto,
+    // con las transformaciones de `valor_v2` escritas arriba.
+    for fila_php in foto_preview["valid_rows"].as_array().unwrap() {
+        let numero = fila_php["source_row"].as_i64().unwrap();
+        let fila = filas
+            .iter()
+            .find(|f| f["numero"] == numero)
+            .unwrap_or_else(|| panic!("la fila {numero} de la foto no está en la vista"));
+        for (campo, php) in fila_php.as_object().unwrap() {
+            match valor_v2(campo, php, numero) {
+                None => assert!(
+                    fila["valores"].get(campo).is_none(),
+                    "fila {numero} campo {campo}: la v2 no debe traerlo y trae {}",
+                    fila["valores"][campo]
+                ),
+                Some(esperado) => assert_eq!(
+                    fila["valores"].get(campo),
+                    Some(&esperado),
+                    "fila {numero} campo {campo}: el PHP traía {php}"
+                ),
+            }
+        }
+    }
+    // La fila 5 no está en `valid_rows` del PHP (la marcó duplicada): sus
+    // `valores` son los del libro, campo por campo, con el operador añadido
+    // y la ruta y el lugar de carga que el libro no trae en esa fila.
+    let fila5 = filas.iter().find(|f| f["numero"] == 5).unwrap();
+    assert_eq!(
+        fila5["valores"],
+        json!({
+            "folio": "LB-IMP-01", "unidad": "LB-201",
+            "operador": "Carlos Ramírez Vega",
+            "fecha_inicio": "2026-12-12", "fecha_fin": "2026-12-12",
+            "tramo_numero": "1", "ruta": null,
+            "origen": "Patio León", "lugar_carga": null,
+            "destino": "Patio Querétaro",
+            "salida_patio": null, "cita_carga": null, "salida_carga": null,
+            "descarga_programada": null,
+            "requiere_regreso_origen": null, "regreso_origen_programado": null,
+        }),
+        "fila 5"
+    );
+    // Diagnósticos campo por campo: (fila, campo, gravedad, código) en el
+    // orden de la vista. Contra la foto: los 4 errores de la fila vacía 4
+    // del PHP no aparecen (R10: la fila se omite); el `duplicado` único de
+    // la fila 5 del PHP son dos `tramo_repetido` (R13); los dos avisos del
+    // PHP (`ya_importado` en la 6, en papelera en la 7) quedan, y a las
+    // filas 3, 5, 6 y 7 la v2 además les exige los cuatro horarios (R11) y
+    // a la 3 el folio (R11) y le avisa la unidad nueva (R12).
+    let diagnosticos_reales: Vec<Value> = vista["diagnosticos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| json!([d["fila"], d["campo"], d["gravedad"], d["codigo"]]))
+        .collect();
+    let horarios = [
+        "salida_patio",
+        "cita_carga",
+        "descarga_programada",
+        "salida_carga",
+    ];
+    let mut esperados: Vec<Value> = vec![json!([2, "tramo_numero", "error", "tramo_repetido"])];
+    esperados.push(json!([3, "folio", "error", "obligatorio"]));
+    esperados.push(json!([3, "unidad", "aviso", "unidad_nueva"]));
+    for campo in horarios {
+        esperados.push(json!([3, campo, "error", "obligatorio"]));
+    }
+    esperados.push(json!([5, "tramo_numero", "error", "tramo_repetido"]));
+    for campo in horarios {
+        esperados.push(json!([5, campo, "error", "obligatorio"]));
+    }
+    esperados.push(json!([6, "tramo_numero", "aviso", "ya_importado"]));
+    for campo in horarios {
+        esperados.push(json!([6, campo, "error", "obligatorio"]));
+    }
+    esperados.push(json!([7, "tramo_numero", "aviso", "en_papelera"]));
+    for campo in horarios {
+        esperados.push(json!([7, campo, "error", "obligatorio"]));
+    }
+    // Los horarios van en el orden de su columna en el libro, no en este.
+    esperados.sort_by_key(|d| {
+        let columna = match (d[0].as_i64().unwrap(), d[1].as_str().unwrap()) {
+            (_, "folio") => 2,
+            (_, "unidad") => 3,
+            (_, "tramo_numero") => 5,
+            (_, "salida_patio") => 10,
+            (_, "cita_carga") => 11,
+            (_, "descarga_programada") => 12,
+            _ => 16,
+        };
+        (d[0].as_i64().unwrap(), columna)
+    });
+    let diferencias = comparar(
+        "preview.diagnosticos",
+        &Value::Array(esperados),
+        &Value::Array(diagnosticos_reales),
+    );
+    assert!(diferencias.is_empty(), "{diferencias:#?}");
+    // Cada diagnóstico nombra su hoja y su columna (la del campo en el
+    // libro que se manda), y trae mensaje y corrección sin repetir la
+    // celda (R14); los de la vista son los mismos que los de cada fila.
+    let mut encabezado_libro: Vec<String> = filas_del_libro()["encabezados"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap().to_owned())
+        .collect();
+    encabezado_libro.push("operador".to_owned());
+    encabezado_libro.push("salida_carga".to_owned());
+    let columna_de = |campo: &str| {
+        encabezado_libro
+            .iter()
+            .position(|e| e == campo)
+            .unwrap_or_else(|| panic!("{campo} no es encabezado del libro")) as i64
+            + 1
+    };
+    let mut de_las_filas: Vec<Value> = Vec::new();
+    for diagnostico in vista["diagnosticos"].as_array().unwrap() {
+        assert_eq!(diagnostico["hoja"], "Hoja1", "{diagnostico}");
+        assert_eq!(
+            diagnostico["columna"],
+            json!(columna_de(diagnostico["campo"].as_str().unwrap())),
+            "{diagnostico}"
+        );
+        assert!(
+            !diagnostico["mensaje"].as_str().unwrap().is_empty(),
+            "{diagnostico}"
+        );
+        assert!(
+            !diagnostico["correccion"].as_str().unwrap().is_empty(),
+            "{diagnostico}"
+        );
+        assert_ne!(
+            diagnostico["fila"], 4,
+            "la fila vacía no se diagnostica (R10)"
+        );
+    }
+    for fila in filas {
+        de_las_filas.extend(fila["diagnosticos"].as_array().unwrap().iter().cloned());
+    }
+    assert_eq!(de_las_filas, *vista["diagnosticos"].as_array().unwrap());
+
     // Los conteos son disjuntos y suman lo seleccionado.
     let totales = &vista["totales"];
     let suma = ["nuevas", "omitidas", "con_errores"]
@@ -571,6 +810,25 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
     assert_eq!(suma, totales["seleccionadas"].as_i64().unwrap(), "{vista}");
     // Seis filas físicas menos la vacía omitida (R10).
     assert_eq!(totales["seleccionadas"], 5, "{vista}");
+    // Totales exactos, contra el `summary` de la foto (R14): el PHP contó
+    // total_rows 6, valid_rows 4, error_rows 2 (la vacía 4 y el duplicado
+    // 5) y duplicate_rows 2 (las 6 y 7). La v2, disjunto: la vacía sale de
+    // la selección (R10), las que el PHP dio por válidas quedan con errores
+    // (R11/R13) y el aviso de la unidad nueva de la fila 3 suma el tercer
+    // aviso. Ningún viaje se va a crear ni ampliar.
+    let resumen_php = &foto_preview["summary"];
+    assert_eq!(resumen_php["total_rows"], 6, "{resumen_php}");
+    assert_eq!(resumen_php["valid_rows"], 4, "{resumen_php}");
+    assert_eq!(resumen_php["error_rows"], 2, "{resumen_php}");
+    assert_eq!(resumen_php["duplicate_rows"], 2, "{resumen_php}");
+    assert_eq!(
+        *totales,
+        json!({
+            "seleccionadas": 5, "nuevas": 0, "omitidas": 0, "con_errores": 5,
+            "avisos": 3, "fuera_de_fecha": 0, "viajes": 0,
+        }),
+        "{vista}"
+    );
     // Ningún diagnóstico repite los valores de las celdas del archivo.
     for diagnostico in vista["diagnosticos"].as_array().unwrap() {
         let mensaje = diagnostico["mensaje"].as_str().unwrap();
@@ -604,6 +862,28 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         "commit: el PHP importó y la v2 no debe tener filas nuevas: {}",
         respuesta.texto
     );
+    // El cuerpo del rechazo, campo por campo (R15): el error nombra a la
+    // vista y dice por qué no se confirma; nada de resumen de aplicación.
+    assert_eq!(
+        respuesta.json(),
+        json!({
+            "error": {
+                "code": "datos_invalidos",
+                "message": "Revisa «vista_previa»: tiene errores o no tiene \
+                            filas nuevas; valida el libro otra vez.",
+            }
+        }),
+        "commit: {}",
+        respuesta.texto
+    );
+    // Contra la foto del `commit` del PHP sobre este mismo libro: aplicó
+    // 2 viajes y 2 tramos (summary.viajes_creados/tramos_creados/
+    // viajes_afectados). La v2 (imp-commit, R15/R16) no crea ninguno; la
+    // comparación con la base sigue abajo, campo por campo.
+    let resumen_commit = &foto_de_escritura("commit")["respuesta"]["cuerpo"]["data"]["summary"];
+    assert_eq!(resumen_commit["viajes_creados"], 2, "{resumen_commit}");
+    assert_eq!(resumen_commit["tramos_creados"], 2, "{resumen_commit}");
+    assert_eq!(resumen_commit["viajes_afectados"], 2, "{resumen_commit}");
 
     // Lo que quedó en la base: la vista previa guardada, sin consumir, y
     // ningún viaje, tramo, unidad ni lote importado nuevo.
@@ -635,15 +915,41 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         0,
         "el PHP creó este viaje; la v2 no"
     );
+    // Tampoco el viaje de la fila 3, cuyo folio el PHP generó
+    // (IMP-LB299-20261212-…), ni la unidad LB-299 que el PHP dio de alta:
+    // en la v2 la fila trae folio vacío y sin horarios (R11/R12).
+    for (consulta, motivo) in [
+        (
+            "SELECT count(*) FROM viajes WHERE folio LIKE 'IMP-LB299-%'",
+            "el PHP creó el viaje con el folio generado; la v2 no",
+        ),
+        (
+            "SELECT count(*) FROM unidades WHERE economico = 'LB-299'",
+            "el PHP creó la unidad LB-299; la v2 no",
+        ),
+    ] {
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(consulta)
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            0,
+            "{motivo}"
+        );
+    }
+    // Solo existe el lote de la vista previa (el PHP dejaba además el lote
+    // `importado` de su commit), y sigue en `preview`, sin consumirse.
+    assert_eq!(
+        conteo("SELECT count(*) FROM import_lotes").await,
+        lotes_antes + 1,
+        "lotes totales"
+    );
     let estado_lote: String = sqlx::query_scalar("SELECT estado FROM import_lotes WHERE id = $1")
         .bind(lote)
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_ne!(
-        estado_lote, "importado",
-        "la vista sigue sin consumirse: {estado_lote}"
-    );
+    assert_eq!(estado_lote, "preview", "la vista sigue sin consumirse");
     let operador_lb201_despues: Option<String> =
         sqlx::query_scalar("SELECT operador FROM unidades WHERE id = 3")
             .fetch_one(&pool)
