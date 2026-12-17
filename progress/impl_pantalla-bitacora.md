@@ -1,6 +1,6 @@
 # Bitácora general
 
-16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `c20d95f`
+16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `1f814e5`
 
 ## Qué hace
 
@@ -42,3 +42,9 @@ Detalle en [`informe-correccion-api.md`](pantalla-bitacora/informe-correccion-ap
 ## Última vuelta de correcciones
 
 La segunda revisión dejó B2: el estado del GPS se veía como texto JSON. Se corrigió en `9b8ba4e`, junto con M1 a M6 y N5. R4 y R8 llevan una enmienda del leader: un evento sobre una cuenta muestra el nombre de esa cuenta (`entidad_nombre`), nunca el correo. La misma entrega hace exacta la búsqueda de «Cliente» en la prueba de navegador, que chocaba con la campana de la 12 (B6 de esa revisión). Detalle y comprobaciones: `progress/pantalla-bitacora/informe-correccion-final.md`.
+
+La tercera revisión dejó B5: una nota que empieza con «[» salía como «Formato no reconocido». Se corrigió en `1f814e5`, junto con M7, M11, M12 y los requisitos que faltaban en los títulos de las pruebas. Detalle: `progress/pantalla-bitacora/informe-b5.md`.
+
+## Pendiente, no bloquea
+
+M8, M9 y M10 de la tercera revisión: con una navegación lenta en curso se puede perder un filtro o desfasar el campo Folio, y «Página siguiente» antes de 300 ms borra lo escrito.
