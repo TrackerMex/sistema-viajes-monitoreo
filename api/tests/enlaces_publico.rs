@@ -12,7 +12,7 @@ use std::net::{IpAddr, SocketAddr};
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Method, Request};
-use comun::lectura::{Api, escenario};
+use comun::lectura::{Api, MONITORISTA, escenario};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -413,6 +413,36 @@ async fn r12_el_enlace_no_ensena_posiciones_de_otro_viaje_ni_de_otro_cliente(poo
         cuerpo["mapa"]["aviso_ruta"],
         "Falta georreferenciar esta ruta personalizada."
     );
+}
+
+/// Antes del primer horario real la unidad puede ir en un traslado que no le
+/// toca a quien abre el enlace: monitoreo ve la posición y el enlace no.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r12_antes_del_primer_real_el_enlace_no_ensena_la_posicion(pool: PgPool) {
+    let api = preparar(&pool).await;
+    viaje_en_el_mapa(&pool).await;
+    sembrar_en(&pool, 5, CON_MAPA).await;
+    assert_eq!(vista(&api).await.0["mapa"]["gps"]["lat"], 20.5);
+
+    sqlx::query(
+        "UPDATE viaje_tramos SET salida_patio_real = NULL, cita_carga_real = NULL, \
+                salida_carga_real = NULL, descarga_real = NULL, vacio_real = NULL, \
+                regreso_origen_real = NULL WHERE viaje_id = 5",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let de_monitoreo = api.ok("/api/v2/viajes/5/mapa", MONITORISTA).await;
+    assert_eq!(de_monitoreo["estado_viaje"], "en_curso");
+    assert_eq!(de_monitoreo["gps"]["lat"], 20.5);
+    assert!(de_monitoreo["eta"].is_string());
+
+    let (cuerpo, _) = vista(&api).await;
+    assert_eq!(cuerpo["estado"], "en_curso");
+    for campo in ["gps", "eta", "km_restantes", "avance_pct"] {
+        assert_eq!(cuerpo["mapa"][campo], Value::Null, "{campo}");
+    }
+    assert_eq!(cuerpo["mapa"]["paradas"].as_array().unwrap().len(), 3);
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

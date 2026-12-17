@@ -24,6 +24,7 @@ import { PantallaDePaso } from "./PantallaDePaso";
 import { TablaProgramadoVsReal, type TramoDeTabla } from "./TablaProgramadoVsReal";
 import { Vacio } from "./Vacio";
 import { kilometros } from "../dominio/kilometros";
+import { useAhora } from "../useAhora";
 
 const MapaTracker = lazy(() => import("./MapaTracker"));
 
@@ -88,6 +89,7 @@ export function VistaPublica({ token }: { token: string }) {
   const [resultado, setResultado] = useState<ResultadoPublico>({ estado: "cargando" });
   const [intentos, setIntentos] = useState(0);
   const [tramoElegido, setTramoElegido] = useState<number | undefined>(undefined);
+  const ahora = useAhora();
   // Lo que falta de la espera del 429, en segundos; «Reintentar» espera a 0.
   const [restante, setRestante] = useState(0);
   // Dos pulsaciones seguidas son una sola petición (correccion-4/H3).
@@ -161,7 +163,7 @@ export function VistaPublica({ token }: { token: string }) {
             con_retraso: viaje.con_retraso,
           },
           { salida_patio_real: tramoEnCursoPublico?.horarios?.salida_patio_real ?? null },
-          new Date(),
+          ahora,
         )
     : null;
   const conHorarios = Boolean(viaje?.tramos[0]?.horarios);
@@ -253,7 +255,7 @@ export function VistaPublica({ token }: { token: string }) {
               // en curso; sin el dato del contrato queda el estado vacío.
               if (!viaje.mostrar_mapa || viaje.estado !== "en_curso") return null;
               if (!mapa) return <Vacio>El mapa en vivo todavía no está disponible.</Vacio>;
-              const etaTexto = mapa.eta ? `ETA ${textoEta(mapa.eta, new Date())}` : null;
+              const etaTexto = mapa.eta ? `ETA ${textoEta(mapa.eta, ahora)}` : null;
               const kmTexto =
                 mapa.km_restantes != null ? `${kilometros(mapa.km_restantes)} km restantes` : null;
               return (

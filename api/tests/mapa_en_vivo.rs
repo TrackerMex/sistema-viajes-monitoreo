@@ -271,6 +271,26 @@ async fn r5_cada_cliente_ve_solo_sus_unidades_y_sus_posiciones(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r5_el_operador_de_la_unidad_y_las_de_un_cliente_inactivo(pool: PgPool) {
+    escenario(&pool).await;
+    // Sin nombre escrito en la unidad sale el de su operador asignado.
+    ejecutar(
+        &pool,
+        "INSERT INTO operadores (id, cliente_id, nombre) OVERRIDING SYSTEM VALUE \
+           VALUES (900, 2, 'Rosa Asignada'); \
+         UPDATE unidades SET operador = ' ', operador_id = 900 WHERE id = 3",
+    )
+    .await;
+    let api = Api::nueva(pool.clone()).await;
+    let cuerpo = api.ok(EN_VIVO, LECTOR_BAJIO).await;
+    assert_eq!(unidad(&cuerpo, "LB-201")["operador"], "Rosa Asignada");
+
+    ejecutar(&pool, "UPDATE clientes SET activo = false WHERE id = 1").await;
+    let cuerpo = api.ok(EN_VIVO, MONITORISTA).await;
+    assert_eq!(economicos(&cuerpo), ["LB-201", "LB-202"]);
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r5_con_dos_viajes_en_curso_sale_el_que_empezo_despues(pool: PgPool) {
     escenario(&pool).await;
     // El viaje 7, de ayer y de la misma unidad, sale de la papelera y sigue en curso.

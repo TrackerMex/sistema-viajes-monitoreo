@@ -217,6 +217,16 @@ mod pruebas {
         assert_eq!(pasado.km_restantes, Some(100.0), "es del viaje");
         assert_eq!(pasado.avance_pct, Some(60));
         assert!(pasado.posicion.is_some(), "sale con su ts aunque sea vieja");
+
+        // Sin reales capturados, el límite decide también kilómetros y avance.
+        let justo = medidas(posicion(1_800.0, 50.0), None).calcular(AHORA);
+        assert_eq!(justo.km_restantes, Some(100.0));
+        assert_eq!(justo.avance_pct, Some(60));
+        assert_eq!(justo.eta_segundos, Some(AHORA as i64 + 7_200));
+        let pasado = medidas(posicion(1_800.9, 50.0), None).calcular(AHORA);
+        assert_eq!(pasado.km_restantes, None);
+        assert_eq!(pasado.avance_pct, None);
+        assert_eq!(pasado.eta_segundos, None);
     }
 
     #[test]

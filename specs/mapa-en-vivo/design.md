@@ -18,6 +18,7 @@ tags: [harness, spec]
   - RLS: `posiciones_gps` con `SELECT` filtrado por `tracker_es_monitoreo()` o `cliente_id` en `usuario_clientes`; `ubicaciones` solo accesible para monitoreo (`tracker_es_monitoreo()`).
   - La posición guarda el `cliente_id` que la unidad tenía al recibirla: si la unidad se reasigna a otro cliente, cada cliente conserva solo el historial de cuando fue suya y las posiciones nuevas nacen con el cliente nuevo (enmienda técnica del leader, 2026-12-17).
   - Un viaje cuyos tramos están todos cancelados no tiene tramo en curso y, por tanto, no tiene mapa en el enlace público aunque el viaje siga en curso y el enlace permita el mapa (enmienda técnica del leader, 2026-12-17).
+  - `tracker_enlace_mapa` (R12) solo enseña posiciones desde que empezó el viaje: antes del primer horario real no muestra ninguna, aunque monitoreo sí la vea en Seguimiento y en el detalle, porque puede ser de un traslado que no le toca a quien abre el enlace. Su «ahora» es el reloj de la base (`now()`), el mismo que decide si el enlace venció (enmienda técnica del leader, 2026-12-17).
 - **Adaptador `ProveedorGps` y pruebas sin proveedor real (R2):**
   - En `api/src/domain/gps.rs`: trait `ProveedorGps` y tipo validado `ReporteGps` (`lat`, `lng`, `velocidad`, `rumbo`, `ts`, `economico_o_equipo`).
   - En `api/src/gps/`: `ProveedorGpsFalso` para pruebas unitarias y de integración, más el receptor HTTP/tarea preparada para conectar las credenciales del proveedor cuando se confirmen.

@@ -383,6 +383,27 @@ describe("R7–R10: vista pública del enlace", () => {
     expect(screen.queryByText("El mapa en vivo todavía no está disponible.")).toBeNull();
   });
 
+  it("R12: la ETA deja de llevar la fecha al cambiar el día, sin recargar la página", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T23:59:30-06:00"));
+    const mapa = { ...MAPA_PUBLICO, eta: "2026-12-17T01:10:00-06:00" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respuesta(200, { ...VIAJE, mapa })),
+    );
+    render(<VistaPublica token={TOKEN} />);
+    for (let i = 0; i < 10 && !document.body.textContent?.includes("ETA"); i++) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+    expect(document.body.textContent).toMatch(/ETA .+ 01:10/);
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(document.body.textContent).toMatch(/ETA 01:10/);
+  });
+
   it("R12 (4d/4): el aviso_ruta del contrato público se muestra y el mapa sigue con la posición", async () => {
     vi.stubGlobal(
       "fetch",

@@ -66,7 +66,9 @@ las que le apliquen:
 
 ### Features en paralelo
 
-`sqlx::test` nombra cada base temporal con un hash de la ruta de la prueba, no con `DATABASE_URL`. Dos worktrees que corren `cargo test` contra el mismo servidor usan los mismos nombres y se borran las bases entre sí. Por eso cada worktree tiene su propio PostgreSQL, no solo su propia base:
+`sqlx::test` nombra cada base temporal con un hash de la ruta de la prueba, no con `DATABASE_URL`. Dos worktrees que corren `cargo test` contra el mismo servidor usan los mismos nombres y se borran las bases entre sí. Por eso cada worktree tiene su propio PostgreSQL, no solo su propia base.
+
+Lo mismo pasa con dos corridas dentro de un worktree (un revisor, o alguien que rompe código en una copia): darle otra base a cada quien no basta. Para correr la misma suite a la vez hace falta otro contenedor; en uno compartido, cada quien corre archivos de prueba distintos. El choque no siempre se nota al conectar: si la otra corrida recrea la base a media prueba y todavía no siembra usuarios, la API responde 403 o 500 donde se esperaba otra cosa (visto en `mapa-en-vivo`, 2026-12-17). No se arregla con reintentos ni subiendo tiempos.
 
 ```bash
 docker run -d --name tracker-pruebas-<id> \
