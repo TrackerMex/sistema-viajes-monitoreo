@@ -14,7 +14,8 @@ use zip::ZipArchive;
 
 use super::{Rechazo, Tope, celda};
 use crate::domain::importaciones::{
-    MAXIMO_DE_CELDAS, MAXIMO_DE_COLUMNAS, MAXIMO_DE_FILAS_POR_HOJA, MAXIMO_DE_HOJAS,
+    MAXIMO_DE_CARACTERES, MAXIMO_DE_CELDAS, MAXIMO_DE_COLUMNAS, MAXIMO_DE_FILAS_POR_HOJA,
+    MAXIMO_DE_HOJAS,
 };
 
 const MAXIMO_DE_ENTRADAS: usize = 1_024;
@@ -99,6 +100,12 @@ pub fn revisar(libro: &[u8]) -> Result<Vec<Hoja>, Rechazo> {
     if !libro.starts_with(FIRMA_ZIP) {
         return Err(Rechazo::danado());
     }
+    // El número de entradas del cierre del directorio se lee antes de abrir
+    // el paquete: si ya pasa del tope no se paga el parseo completo (H5). Si
+    // ese número miente por lo bajo, el chequeo sobre el ZIP abierto manda.
+    if entradas_declaradas(libro).is_some_and(|n| n > MAXIMO_DE_ENTRADAS as u64) {
+        return Err(Rechazo::Limite(Tope::Entradas));
+    }
     let mut zip = ZipArchive::new(Cursor::new(libro)).map_err(|_| Rechazo::danado())?;
     if zip.len() > MAXIMO_DE_ENTRADAS {
         return Err(Rechazo::Limite(Tope::Entradas));
@@ -143,6 +150,119 @@ pub fn revisar(libro: &[u8]) -> Result<Vec<Hoja>, Rechazo> {
         }
     }
     resolver(&partes)
+}
+
+const FIRMA_EOCD: &[u8] = b"PK\x05\x06";
+const FIRMA_EOCD64: &[u8] = b"PK\x06\x06";
+const FIRMA_LOCATOR64: &[u8] = b"PK\x06\x07";
+
+fn u16_en(bytes: &[u8], posicion: usize) -> Option<u16> {
+    bytes
+        .get(posicion..posicion + 2)
+        .map(|v| u16::from_le_bytes([v[0], v[1]]))
+}
+
+fn u64_en(bytes: &[u8], posicion: usize) -> Option<u64> {
+    bytes
+        .get(posicion..posicion + 8)
+        .map(|v| u64::from_le_bytes([v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]]))
+}
+
+/// Cuántas entradas declara el cierre del directorio central, sin abrir el ZIP.
+/// Busca el registro de fin (EOCD) validando la longitud del comentario; si hay
+/// locator ZIP64 justo antes, manda su contador de 64 bits. Un cierre cortado o
+/// sin locator válido devuelve `None` y la apertura normal decide.
+fn entradas_declaradas(libro: &[u8]) -> Option<u64> {
+    if libro.len() < 22 {
+        return None;
+    }
+    let inicio = libro.len().saturating_sub(22 + 65_535);
+    let mut posicion = libro.len() - 22;
+    let eocd = loop {
+        if posicion < inicio {
+            return None;
+        }
+        if libro[posicion..].starts_with(FIRMA_EOCD) {
+            let comentario = u16_en(libro, posicion + 20)? as usize;
+            if posicion + 22 + comentario == libro.len() {
+                break posicion;
+            }
+        }
+        if posicion == inicio {
+            return None;
+        }
+        posicion -= 1;
+    };
+    // Declarado: el contador clásico, o el de 64 bits si hay locator ZIP64
+    // inmediatamente antes del EOCD con su registro en el desplazamiento dado.
+    let mut declarado: Option<u64> = None;
+    let mut registro64: Option<usize> = None;
+    if eocd >= 20
+        && libro.get(eocd - 20..eocd - 16) == Some(FIRMA_LOCATOR64)
+        && let Some(desplazamiento) = u64_en(libro, eocd - 20 + 8).map(|v| v as usize)
+        && libro.get(desplazamiento..desplazamiento + 4) == Some(FIRMA_EOCD64)
+    {
+        registro64 = Some(desplazamiento);
+        declarado = u64_en(libro, desplazamiento + 32);
+    }
+    let total_clasico = u16_en(libro, eocd + 10)?;
+    if total_clasico != u16::MAX {
+        declarado = Some(u64::from(total_clasico));
+    }
+    // Real: caminar los registros del directorio central (desplazamiento y
+    // tamaño clásicos, o los de 64 bits si los clásicos son centinela). Si el
+    // cierre miente por lo bajo, el recorrido manda; si miente por lo alto,
+    // manda el número declarado. Vale el mayor de los dos.
+    let (tamano, desplazamiento) = match registro64 {
+        Some(registro)
+            if u32_en(libro, eocd + 12) == Some(u32::MAX)
+                || u32_en(libro, eocd + 16) == Some(u32::MAX) =>
+        {
+            (u64_en(libro, registro + 40), u64_en(libro, registro + 48))
+        }
+        _ => (
+            u32_en(libro, eocd + 12).map(u64::from),
+            u32_en(libro, eocd + 16).map(u64::from),
+        ),
+    };
+    let real = match (tamano, desplazamiento) {
+        (Some(tamano), Some(desplazamiento)) => {
+            contar_registros(libro, desplazamiento as usize, tamano as usize)
+        }
+        _ => None,
+    };
+    match (declarado, real) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+fn u32_en(bytes: &[u8], posicion: usize) -> Option<u32> {
+    bytes
+        .get(posicion..posicion + 4)
+        .map(|v| u32::from_le_bytes([v[0], v[1], v[2], v[3]]))
+}
+
+/// Cuenta los registros `PK\x01\x02` caminando el directorio central por sus
+/// longitudes, sin fiarse del contador declarado. Solo vale si el recorrido
+/// cubre el directorio exacto; si no, `None`.
+fn contar_registros(libro: &[u8], desplazamiento: usize, tamano: usize) -> Option<u64> {
+    let fin = desplazamiento.checked_add(tamano)?;
+    if fin > libro.len() {
+        return None;
+    }
+    let (mut posicion, mut cuenta) = (desplazamiento, 0_u64);
+    while posicion < fin {
+        if libro.get(posicion..posicion + 4) != Some(b"PK\x01\x02") {
+            return None;
+        }
+        let nombre = u16_en(libro, posicion + 28)? as usize;
+        let extra = u16_en(libro, posicion + 30)? as usize;
+        let comentario = u16_en(libro, posicion + 32)? as usize;
+        posicion = posicion.checked_add(46 + nombre + extra + comentario)?;
+        cuenta += 1;
+    }
+    if posicion == fin { Some(cuenta) } else { None }
 }
 
 fn revisar_nombre(nombre: &str) -> Result<(), Rechazo> {
@@ -278,6 +398,16 @@ fn revisar_xml(clave: &str, lector: &mut impl BufRead) -> Result<Parte, Rechazo>
     let (mut con_datos, mut fila, mut columna) = (false, 0, 0);
     let mut tabla: Option<((u32, u32), u32)> = None;
     let mut columna_de_tabla = 0;
+    // Profundidad de elementos: al llegar al fin tiene que quedar en cero —
+    // una raíz sin cerrar es un archivo dañado aunque calamine lo tolere (H6).
+    let mut profundidad: i64 = 0;
+    // Cadena compartida en curso (<si>): solo se cuentan sus caracteres de
+    // texto, sin guardarlo, para aplicar el tope de 4 000 se use o no (H2).
+    let (mut en_si, mut en_t, mut caracteres_si) = (false, false, 0_usize);
+    // Texto de un <definedName> (con su atributo name) y de un <f> de gráfico,
+    // acotado: decidir si apunta fuera del libro sin cargar el paquete (H1, H4).
+    let mut definido: Option<(String, String, bool)> = None;
+    let mut grafico_f: Option<(String, bool)> = None;
     let mut bufer = Vec::new();
     loop {
         bufer.clear();
@@ -304,6 +434,7 @@ fn revisar_xml(clave: &str, lector: &mut impl BufRead) -> Result<Parte, Rechazo>
                 }
             }
             Event::Start(elemento) => {
+                profundidad += 1;
                 let nombre = elemento.local_name();
                 if parte.raiz.is_empty() {
                     parte.raiz = nombre.as_ref().to_owned();
@@ -353,6 +484,19 @@ fn revisar_xml(clave: &str, lector: &mut impl BufRead) -> Result<Parte, Rechazo>
                     }
                     ("f", Lugar::Celda) => {
                         parte.formula.get_or_insert((fila, columna));
+                    }
+                    ("si", _) if parte.raiz == "sst" => {
+                        (en_si, en_t, caracteres_si) = (true, false, 0);
+                    }
+                    ("t", _) if en_si => {
+                        en_t = true;
+                    }
+                    ("definedName", _) => {
+                        let nombre = atributo(&elemento, "name")?.unwrap_or_default();
+                        definido = Some((String::new(), nombre, false));
+                    }
+                    ("f", _) if parte.raiz == "chartSpace" => {
+                        grafico_f = Some((String::new(), false));
                     }
                     ("dimension", Lugar::Fuera) if !con_datos => {
                         if let Some(texto) = atributo(&elemento, "ref")? {
@@ -404,32 +548,317 @@ fn revisar_xml(clave: &str, lector: &mut impl BufRead) -> Result<Parte, Rechazo>
                     }
                     ("tableColumn", _) => columna_de_tabla += 1,
                     // Una columna calculada es una fórmula aunque sus celdas
-                    // solo traigan el resultado.
+                    // solo traigan el resultado, esté la tabla enlazada o no (H3).
                     ("calculatedColumnFormula", _) => {
-                        if let Some(((fila, columna), encabezados)) = tabla {
-                            parte.formula.get_or_insert((
+                        let (fila_f, columna_f) = match tabla {
+                            Some(((fila, columna), encabezados)) => (
                                 fila.saturating_add(encabezados),
                                 columna + columna_de_tabla - 1_u32.min(columna_de_tabla),
-                            ));
+                            ),
+                            None => (1, 1),
+                        };
+                        parte.formula.get_or_insert((fila_f, columna_f));
+                    }
+                    _ => {}
+                }
+            }
+            Event::End(elemento) => {
+                profundidad -= 1;
+                if profundidad < 0 {
+                    return Err(Rechazo::danado());
+                }
+                let cierre = elemento.local_name();
+                match (cierre.as_ref(), lugar) {
+                    ("sheetData", Lugar::Datos) => lugar = Lugar::Fuera,
+                    ("row", Lugar::Fila) => lugar = Lugar::Datos,
+                    ("c", Lugar::Celda) => lugar = Lugar::Fila,
+                    _ => {}
+                }
+                match cierre.as_ref() {
+                    "t" if en_si => en_t = false,
+                    "si" if en_si => (en_si, en_t, caracteres_si) = (false, false, 0),
+                    "definedName" if definido.is_some() => {
+                        if let Some((texto, _nombre, desbordado)) = definido.take() {
+                            revisar_nombre_definido(&texto, desbordado)?;
+                        }
+                    }
+                    "f" if grafico_f.is_some() => {
+                        if let Some((texto, _desbordado)) = grafico_f.take() {
+                            let texto = quick_xml::escape::unescape(&texto)
+                                .map_err(|_| Rechazo::danado())?;
+                            if referencia_externa(&texto) {
+                                return Err(con_vinculos());
+                            }
                         }
                     }
                     _ => {}
                 }
             }
-            Event::End(elemento) => match (elemento.local_name().as_ref(), lugar) {
-                ("sheetData", Lugar::Datos) => lugar = Lugar::Fuera,
-                ("row", Lugar::Fila) => lugar = Lugar::Datos,
-                ("c", Lugar::Celda) => lugar = Lugar::Fila,
-                _ => {}
-            },
+            Event::Text(texto) => {
+                if en_si && en_t {
+                    let contenido =
+                        quick_xml::escape::unescape(&texto).map_err(|_| Rechazo::danado())?;
+                    caracteres_si = caracteres_si.saturating_add(contenido.chars().count());
+                    if caracteres_si > MAXIMO_DE_CARACTERES {
+                        return Err(Rechazo::Limite(Tope::Caracteres));
+                    }
+                } else if let Some((bufer, _, desbordado)) = &mut definido {
+                    acumular_cotado(bufer, desbordado, &texto);
+                } else if let Some((bufer, desbordado)) = &mut grafico_f {
+                    acumular_cotado(bufer, desbordado, &texto);
+                }
+            }
+            Event::CData(contenido) => {
+                if en_si && en_t {
+                    caracteres_si = caracteres_si.saturating_add(contenido.chars().count());
+                    if caracteres_si > MAXIMO_DE_CARACTERES {
+                        return Err(Rechazo::Limite(Tope::Caracteres));
+                    }
+                } else if let Some((bufer, _, desbordado)) = &mut definido {
+                    acumular_cotado(bufer, desbordado, &contenido);
+                } else if let Some((bufer, desbordado)) = &mut grafico_f {
+                    acumular_cotado(bufer, desbordado, &contenido);
+                }
+            }
             _ => {}
         }
     }
-    if parte.raiz.is_empty() {
+    if parte.raiz.is_empty() || profundidad != 0 || definido.is_some() || grafico_f.is_some() {
         return Err(Rechazo::danado());
     }
     parte.rectangulo = usado.celdas();
     Ok(parte)
+}
+
+/// Cuánto texto de un nombre definido o de un `<f>` de gráfico se guarda para
+/// clasificarlo. Las referencias reales son cortas; pasado este tamaño se
+/// decide por lo ya leído y el resto se descarta.
+const TOPE_TEXTO_CLASIFICADO: usize = 8_192;
+
+fn acumular_cotado(bufer: &mut String, desbordado: &mut bool, fragmento: &str) {
+    if *desbordado {
+        return;
+    }
+    if bufer.len() + fragmento.len() <= TOPE_TEXTO_CLASIFICADO {
+        bufer.push_str(fragmento);
+        return;
+    }
+    let mut corte = TOPE_TEXTO_CLASIFICADO.saturating_sub(bufer.len());
+    while corte > 0 && !fragmento.is_char_boundary(corte) {
+        corte -= 1;
+    }
+    bufer.push_str(&fragmento[..corte]);
+    *desbordado = true;
+}
+
+/// Un `<definedName>` solo se admite si es un rango simple del propio libro
+/// (los de Excel —área de impresión, títulos, filtro— lo son). Lo que apunta a
+/// otro libro es un vínculo externo; cualquier otra cosa —fórmulas, constantes,
+/// referencias estructuradas— es una fórmula guardada (H1).
+fn revisar_nombre_definido(crudo: &str, desbordado: bool) -> Result<(), Rechazo> {
+    let texto = quick_xml::escape::unescape(crudo).map_err(|_| Rechazo::danado())?;
+    if referencia_externa(&texto) {
+        return Err(con_vinculos());
+    }
+    if desbordado || !es_rango_simple(&texto) {
+        return Err(Rechazo::invalido(
+            "Hay una fórmula en un nombre definido. Cópialo como valores o quita el nombre.",
+        ));
+    }
+    Ok(())
+}
+
+/// ¿Apunta el texto, antes del primer `!`, a un libro externo? En la parte de
+/// hoja citada entre comillas, el segmento `[libro]` es externo si está al
+/// principio o tras la ruta (`\`, `/`, `:`) y queda nombre de hoja detrás; un
+/// `[` dentro del nombre («Hoja [1]») no lo es. Sin comillas vale la misma idea
+/// con el primer `[...]`.
+fn referencia_externa(texto: &str) -> bool {
+    let Some(posicion) = texto.find('!') else {
+        return false;
+    };
+    let prefijo = &texto[..posicion];
+    let bytes = prefijo.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\'' {
+            // Segmento citado: '' es una comilla literal dentro del nombre.
+            let mut contenido: Vec<u8> = Vec::new();
+            let mut j = i + 1;
+            let mut cerrado = false;
+            while j < bytes.len() {
+                if bytes[j] == b'\'' {
+                    if bytes.get(j + 1) == Some(&b'\'') {
+                        contenido.push(b'\'');
+                        j += 2;
+                    } else {
+                        cerrado = true;
+                        break;
+                    }
+                } else {
+                    contenido.push(bytes[j]);
+                    j += 1;
+                }
+            }
+            if !cerrado {
+                return false;
+            }
+            let contenido = String::from_utf8_lossy(&contenido);
+            return contenido_externo(&contenido);
+        }
+        i += 1;
+    }
+    if let Some(apertura) = prefijo.find('[')
+        && let Some(cierre) = prefijo[apertura..].find(']')
+    {
+        return apertura + cierre + 1 < prefijo.len();
+    }
+    false
+}
+
+fn contenido_externo(contenido: &str) -> bool {
+    let Some(apertura) = contenido.find('[') else {
+        return false;
+    };
+    let Some(relativo) = contenido[apertura..].find(']') else {
+        return false;
+    };
+    let cierre = apertura + relativo;
+    if cierre + 1 >= contenido.len() {
+        return false; // el corchete cierra el nombre: corchetes de la hoja
+    }
+    apertura == 0 || matches!(contenido[..apertura].chars().last(), Some('\\' | '/' | ':'))
+}
+
+/// Un rango simple: celdas, columnas o filas completas, con hoja propia opcional
+/// (`Hoja!$A$1`, `'Hoja Uno'!$A:$B`, `$1:$2`). Varias áreas separadas por comas
+/// fuera de comillas también cuentan (área de impresión múltiple).
+fn es_rango_simple(texto: &str) -> bool {
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return false;
+    }
+    dividir_por_comas(texto)
+        .iter()
+        .all(|item| es_item_simple(item.trim()))
+}
+
+fn dividir_por_comas(texto: &str) -> Vec<&str> {
+    let bytes = texto.as_bytes();
+    let (mut partes, mut inicio, mut en_comillas, mut i) = (Vec::new(), 0, false, 0);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\'' if en_comillas && bytes.get(i + 1) == Some(&b'\'') => i += 1,
+            b'\'' => en_comillas = !en_comillas,
+            b',' if !en_comillas => {
+                partes.push(&texto[inicio..i]);
+                inicio = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    partes.push(&texto[inicio..]);
+    partes
+}
+
+fn es_item_simple(item: &str) -> bool {
+    if item.is_empty() {
+        return false;
+    }
+    let rango = if let Some(mut resto) = item.strip_prefix('\'') {
+        // Hoja citada: se salta hasta la comilla de cierre ('' = literal).
+        loop {
+            match resto.find('\'') {
+                Some(0) if resto[1..].starts_with('\'') => resto = &resto[2..],
+                Some(0) => break resto[1..].strip_prefix('!'),
+                Some(n) => {
+                    resto = &resto[n..];
+                    continue;
+                }
+                None => return false,
+            }
+        }
+    } else if let Some((hoja, resto)) = item.split_once('!') {
+        if hoja.is_empty()
+            || hoja.chars().any(|c| {
+                matches!(
+                    c,
+                    ' ' | '\t'
+                        | '\''
+                        | ','
+                        | '['
+                        | ']'
+                        | ':'
+                        | '('
+                        | ')'
+                        | '+'
+                        | '-'
+                        | '*'
+                        | '/'
+                        | '^'
+                        | '&'
+                        | '='
+                        | '<'
+                        | '>'
+                        | '"'
+                        | ';'
+                )
+            })
+        {
+            return false;
+        }
+        Some(resto)
+    } else {
+        Some(item)
+    };
+    let Some(rango) = rango else { return false };
+    // Un número pelado sin hoja ni `$` ni `:` es una constante, no una fila.
+    if !item.contains('!')
+        && !rango.contains(':')
+        && !rango.starts_with('$')
+        && !rango.is_empty()
+        && rango.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let mut tokens = rango.split(':');
+    let primero = tokens.next().unwrap_or_default();
+    if !es_token_de_rango(primero) {
+        return false;
+    }
+    match tokens.next() {
+        None => true,
+        Some(segundo) => tokens.next().is_none() && es_token_de_rango(segundo),
+    }
+}
+
+/// Celda (`A1`, `$B$12`), columna completa (`A`, `$B`) o fila completa (`1`, `$2`).
+fn es_token_de_rango(token: &str) -> bool {
+    let mut chars = token.chars().peekable();
+    if chars.peek() == Some(&'$') {
+        chars.next();
+    }
+    let mut letras = 0;
+    while matches!(chars.peek(), Some(c) if c.is_ascii_alphabetic()) {
+        chars.next();
+        letras += 1;
+    }
+    let segundo_dolar = chars.peek() == Some(&'$');
+    if segundo_dolar {
+        chars.next();
+    }
+    let mut digitos = 0;
+    while matches!(chars.peek(), Some(c) if c.is_ascii_digit()) {
+        chars.next();
+        digitos += 1;
+    }
+    if chars.next().is_some() || (letras == 0 && digitos == 0) {
+        return false;
+    }
+    (1..=3).contains(&letras) && digitos > 0
+        || (1..=3).contains(&letras) && digitos == 0 && !segundo_dolar
+        || letras == 0 && digitos > 0 && !segundo_dolar
 }
 
 fn revisar_tipo(tipo: &str) -> Result<(), Rechazo> {
@@ -558,12 +987,9 @@ fn resolver(partes: &HashMap<String, Parte>) -> Result<Vec<Hoja>, Rechazo> {
             oculta: *oculta,
         });
     }
-    // Una fórmula en una parte que el libro no enlaza tampoco debería estar.
-    if hojas.is_empty()
-        || partes
-            .values()
-            .any(|p| p.raiz != "table" && p.formula.is_some())
-    {
+    // Una fórmula en una parte que el libro no enlaza —incluidas las tablas
+    // huérfanas— tampoco debería estar (H3).
+    if hojas.is_empty() || partes.values().any(|p| p.formula.is_some()) {
         return Err(Rechazo::danado());
     }
     Ok(hojas)

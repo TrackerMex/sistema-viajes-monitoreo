@@ -6,7 +6,7 @@
 mod comun;
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::http::{StatusCode, header};
 use comun::importar::{
@@ -546,17 +546,42 @@ fn r9_límites_de_expansión() {
         .bytes();
     assert!(bomba.len() < 1024 * 1024);
     assert_eq!(tope(&bomba), Tope::Descomprimido);
+    // Tamaño declarado falso, parcheado en las cabeceras de la entrada (no al
+    // azar sobre los datos): el ZIP abierto no deja pasar la entrada con un
+    // tamaño que no cuadra. El rechazo exacto es el de archivo dañado, no
+    // cualquier error (H9).
     let mentirosa = {
         let mut bytes = bomba;
-        let declarado = (101_u32 * 1024 * 1024).to_le_bytes();
-        for i in 0..bytes.len() - 4 {
-            if bytes[i..i + 4] == declarado {
-                bytes[i..i + 4].copy_from_slice(&10_u32.to_le_bytes());
+        let nombre: &[u8] = b"xl/media/image1.png";
+        let campo = |bytes: &mut [u8],
+                     firma: &[u8],
+                     desde: usize,
+                     largo_en: usize,
+                     nombre_en: usize,
+                     tamano_en: usize| {
+            let mut i = desde;
+            while let Some(rel) = bytes[i..].windows(4).position(|v| v == firma) {
+                let pos = i + rel;
+                let nlen = u16::from_le_bytes(
+                    bytes[pos + largo_en..pos + largo_en + 2]
+                        .try_into()
+                        .unwrap(),
+                ) as usize;
+                if &bytes[pos + nombre_en..pos + nombre_en + nlen] == nombre {
+                    bytes[pos + tamano_en..pos + tamano_en + 4]
+                        .copy_from_slice(&10_u32.to_le_bytes());
+                }
+                i = pos + 4;
             }
-        }
+        };
+        campo(&mut bytes, b"PK\x03\x04", 0, 26, 30, 22);
+        campo(&mut bytes, b"PK\x01\x02", 0, 28, 46, 24);
         bytes
     };
-    assert!(inspeccionar(&mentirosa).is_err());
+    assert_eq!(
+        invalido(&mentirosa),
+        "El archivo está dañado o no es un libro de Excel. Guárdalo otra vez."
+    );
     assert_eq!(tope(&vec![0; MAXIMO_DE_BYTES + 1]), Tope::Bytes);
 }
 
@@ -637,11 +662,16 @@ async fn r9_tiempo_y_memoria_agotados_cierran_el_proceso() {
 
     let leido = proceso::leer(&orden, &bueno().bytes(), comunes).await;
     assert!(matches!(leido, Ok(Salida::Hojas(_))), "{leido:?}");
+    // El tiempo se prueba con 1 ms sobre el libro chico: ni arrancar el hijo
+    // cabe en ese plazo, así que el resultado no depende de la carga de la
+    // máquina (una máquina lenta solo tarda más en agotar el plazo).
     let lento = Limites {
-        tiempo: Duration::from_millis(30),
+        tiempo: Duration::from_millis(1),
         ..comunes
     };
-    let error = proceso::leer(&orden, &grande, lento).await.unwrap_err();
+    let error = proceso::leer(&orden, &bueno().bytes(), lento)
+        .await
+        .unwrap_err();
     assert_eq!(error.estado(), StatusCode::UNPROCESSABLE_ENTITY);
     assert!(error.mensaje().contains("tardó demasiado"), "{error:?}");
     let chico = Limites {
@@ -652,19 +682,45 @@ async fn r9_tiempo_y_memoria_agotados_cierran_el_proceso() {
     assert_eq!(error, AppError::LimiteExcedido(Tope::Memoria.mensaje()));
     assert_eq!(lectores_vivos(), 0);
 
-    // Quien espera se va: el proceso se cierra con él.
+    // Quien espera se va: el proceso se cierra con él. Para distinguir
+    // «lo mataron» de «terminó solo» se mide primero cuánto tarda el mismo
+    // libro leído hasta el final (con un plazo holgado de prueba, no el de
+    // producción): si al cancelar el hijo muere antes de la mitad de ese
+    // tiempo, no pudo terminar solo.
+    // Libro mediano: tarda lo bastante para distinguir la muerte por
+    // cancelación de una lectura completa, pero no tanto como para que el
+    // plazo del propio hijo (15 s + margen) corte la medición.
+    let mediano = Libro::nuevo(&[(
+        "Viajes",
+        hoja(&(0..3_000).map(|_| fila_buena()).collect::<Vec<_>>()),
+    )])
+    .bytes();
+    let holgado = Limites {
+        tiempo: Duration::from_secs(120),
+        memoria: comunes.memoria,
+    };
+    let inicio = Instant::now();
+    let leido = proceso::leer(&orden, &mediano, holgado).await;
+    assert!(matches!(leido, Ok(Salida::Hojas(_))), "{leido:?}");
+    let solo = inicio.elapsed();
     let espera = tokio::time::timeout(
         Duration::from_millis(50),
-        proceso::leer(&orden, &grande, comunes),
+        proceso::leer(&orden, &mediano, holgado),
     );
     assert!(espera.await.is_err());
-    for _ in 0..100 {
+    let inicio = Instant::now();
+    loop {
         if lectores_vivos() == 0 {
-            return;
+            break;
         }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(
+            inicio.elapsed() <= solo / 2,
+            "el hijo sobrevivió {} ({} leyéndolo solo); no lo mataron al cancelar",
+            inicio.elapsed().as_millis(),
+            solo.as_millis()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    panic!("el lector sigue vivo");
 }
 
 // ── Por HTTP ────────────────────────────────────────────────────────────
