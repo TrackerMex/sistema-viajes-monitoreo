@@ -1,0 +1,1 @@
+16 parte 2P (2j) lista: vista solo monitoreo, estado inválido 400, PDF con referencia de la copia, desglose y aviso de sustituciones, nombres sin id, bordes contra la consulta real (ver informe-2.md §2j).

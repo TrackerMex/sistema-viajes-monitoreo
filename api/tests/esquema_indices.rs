@@ -130,3 +130,39 @@ async fn r19_el_folio_normalizado_se_busca_por_su_indice(pool: PgPool) {
         "{plan}"
     );
 }
+
+/// R23 de migracion-importar-informes: la página de informes sale ya ordenada,
+/// del más reciente al más antiguo, sin leer todas las copias.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r23_la_lista_de_informes_sale_de_su_indice(pool: PgPool) {
+    let definicion: String = sqlx::query_scalar(
+        "SELECT pg_get_indexdef('public.idx_informes_guardados_creacion'::regclass)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        definicion
+            .contains("ON public.informes_guardados USING btree (fecha_creacion DESC, id DESC)"),
+        "{definicion}"
+    );
+    sqlx::raw_sql(
+        "INSERT INTO clientes (id, nombre, slug) VALUES (1, 'Norte', 'norte');
+         INSERT INTO informes_guardados (cliente_id, titulo, fecha_despacho, fecha_creacion)
+           SELECT 1, 'Informe', '2026-12-01', now() - n * interval '1 hour' FROM generate_series(1, 5000) n;
+         ANALYZE informes_guardados",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let plan: Vec<String> = sqlx::query_scalar(
+        "EXPLAIN SELECT id FROM informes_guardados \
+         ORDER BY fecha_creacion DESC, id DESC LIMIT 25",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let plan = plan.join("\n");
+    assert!(plan.contains("idx_informes_guardados_creacion"), "{plan}");
+    assert!(!plan.contains("Sort"), "{plan}");
+}

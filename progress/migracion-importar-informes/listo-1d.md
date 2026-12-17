@@ -1,0 +1,1 @@
+1d de oc2 hecho: H1–H6, H8 y H9 del cruce de Excel cerrados con pruebas rojas primero y una mutación por hallazgo; 10/10 y 11/11 dos veces, clippy limpio; fmt --check solo marca un archivo de otro agente; detalle en informe-1d.md.

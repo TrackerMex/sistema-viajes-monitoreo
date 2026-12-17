@@ -5,7 +5,7 @@ import type { paths } from "./tipos";
 
 /** Respuesta de error de la API: `{ error: { code, message } }`. */
 interface CuerpoDeError {
-  error?: { code?: unknown; message?: unknown };
+  error?: { code?: unknown; message?: unknown; informe_id?: unknown; version?: unknown };
 }
 
 export class ErrorDeApi extends Error {
@@ -13,12 +13,24 @@ export class ErrorDeApi extends Error {
   readonly estado: number;
   /** `error.code` de la API, o `sin_conexion` / `sin_sesion` / `desconocido`. */
   readonly codigo: string;
+  /** Copia de informe vigente en un 409 de duplicada (R22, cruce 10). */
+  readonly informe_id: number | undefined;
+  /** Versión vigente de esa copia, para el `If-Match` del reemplazo. */
+  readonly version: string | undefined;
 
-  constructor(estado: number, codigo: string, mensaje: string) {
+  constructor(
+    estado: number,
+    codigo: string,
+    mensaje: string,
+    informeId?: number,
+    version?: string,
+  ) {
     super(mensaje);
     this.name = "ErrorDeApi";
     this.estado = estado;
     this.codigo = codigo;
+    this.informe_id = informeId;
+    this.version = version;
   }
 }
 
@@ -82,7 +94,13 @@ export function crearCliente({
       if (response.status === 503 && codigo === "solo_lectura") {
         alResponderSoloLectura?.();
       }
-      throw new ErrorDeApi(response.status, codigo, mensaje);
+      throw new ErrorDeApi(
+        response.status,
+        codigo,
+        mensaje,
+        typeof detalle?.informe_id === "number" ? detalle.informe_id : undefined,
+        typeof detalle?.version === "string" ? detalle.version : undefined,
+      );
     },
     onError() {
       return new ErrorDeApi(0, "sin_conexion", "No hubo respuesta de la API.");

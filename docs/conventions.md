@@ -84,6 +84,7 @@
   Antes de actualizar, consulta `pnpm exec shadcn add <componente> --diff`. Nunca uses
   `--overwrite` sin revisar los cambios locales. Prueba las variantes en `/muestra.html`.
 - Importa cada ícono de Lucide por nombre desde `lucide-react`.
+- Los componentes nuevos importan `Dialogo` (`web/src/lib/ui/Dialogo.tsx`), nunca `DialogoInterno.tsx`, para mantener el diálogo fuera del paquete principal.
 
 ---
 

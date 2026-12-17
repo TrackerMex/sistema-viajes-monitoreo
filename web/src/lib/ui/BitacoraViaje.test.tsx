@@ -142,7 +142,7 @@ describe("R31: diálogo de nota reutilizable", () => {
     const { alGuardar } = montar();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: "Añadir nota" }));
-    expect(within(screen.getByRole("dialog")).getByText(/Folio TN-0102/)).toBeTruthy();
+    expect(within(await screen.findByRole("dialog")).getByText(/Folio TN-0102/)).toBeTruthy();
     expect(
       screen.getByText(/La nota quedará en la bitácora del viaje\. No podrás editarla ni borrarla/),
     ).toBeTruthy();

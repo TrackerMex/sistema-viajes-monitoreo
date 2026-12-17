@@ -326,3 +326,95 @@ fn r1_r8_el_enlace_publica_sus_cinco_rutas_y_solo_la_publica_va_sin_sesion() {
     assert!(esquemas["Tramo"]["properties"]["id"].is_object());
     assert!(esquemas["TramoDelEnlace"]["properties"]["id"].is_null());
 }
+
+/// migracion-importar-informes, R41: el contrato publicado incluye las
+/// operaciones de importación e informes con sus cabeceras de operación y
+/// los errores de archivo y límites de esta feature.
+#[test]
+fn r41_el_contrato_publica_importacion_e_informes_con_sus_errores() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    let rutas = &contrato["paths"];
+    for (ruta, metodo, exito) in [
+        ("/api/v2/importaciones/hojas", "post", "200"),
+        ("/api/v2/importaciones/plantillas", "get", "200"),
+        ("/api/v2/importaciones/plantillas", "put", "201"),
+        ("/api/v2/importaciones/vistas-previas", "post", "200"),
+        (
+            "/api/v2/importaciones/vistas-previas/{id}/confirmaciones",
+            "post",
+            "201",
+        ),
+        ("/api/v2/importaciones/lotes/{id}/errores.csv", "get", "200"),
+        ("/api/v2/informes", "get", "200"),
+        ("/api/v2/informes", "post", "201"),
+        ("/api/v2/informes/{id}", "get", "200"),
+        ("/api/v2/informes/{id}", "put", "200"),
+        ("/api/v2/informes/{id}", "delete", "200"),
+        ("/api/v2/informes/{id}/pdf", "get", "200"),
+        ("/api/v2/informes/{id}/csv", "get", "200"),
+    ] {
+        let op = &rutas[ruta][metodo];
+        assert!(
+            op["operationId"].is_string(),
+            "{ruta} {metodo} sin operación"
+        );
+        assert!(
+            op["responses"][exito].is_object(),
+            "{ruta} {metodo} sin {exito}"
+        );
+        for estado in ["400", "401", "403", "500", "503"] {
+            assert!(
+                op["responses"][estado].is_object(),
+                "{ruta} {metodo} {estado}"
+            );
+        }
+    }
+    // Cabeceras de las mutaciones: clave en el alta y versión al reemplazar
+    // o retirar; la descarga del periodo consulta lleva `If-Match`.
+    let parametro = |ruta: &str, metodo: &str, nombre: &str| {
+        rutas[ruta][metodo]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["name"] == nombre && p["in"] == "header")
+    };
+    assert!(parametro("/api/v2/informes", "post", "Idempotency-Key"));
+    assert!(parametro("/api/v2/informes/{id}", "put", "Idempotency-Key"));
+    assert!(parametro("/api/v2/informes/{id}", "put", "If-Match"));
+    assert!(parametro("/api/v2/informes/{id}", "delete", "If-Match"));
+    assert!(parametro(
+        "/api/v2/importaciones/vistas-previas",
+        "post",
+        "Idempotency-Key"
+    ));
+    assert!(parametro(
+        "/api/v2/importaciones/vistas-previas/{id}/confirmaciones",
+        "post",
+        "If-Match"
+    ));
+    let viajes = &rutas["/api/v2/viajes"]["get"]["parameters"];
+    for nombre in ["vista_informe", "formato", "categoria"] {
+        assert!(
+            viajes
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["name"] == nombre),
+            "viajes sin {nombre}"
+        );
+    }
+    assert!(parametro("/api/v2/viajes", "get", "If-Match"));
+    // Los archivos de salida declaran su tipo y los límites de esta feature
+    // tienen código propio en el contrato.
+    assert!(
+        rutas["/api/v2/informes/{id}/pdf"]["get"]["responses"]["200"]["content"]["application/pdf"]
+            ["schema"]
+            .is_object()
+    );
+    let codigos = contrato["components"]["schemas"]["CodigoDeError"]["enum"]
+        .as_array()
+        .unwrap();
+    for codigo in ["limite_excedido", "archivo_invalido"] {
+        assert!(codigos.contains(&json!(codigo)), "{codigo}");
+    }
+}

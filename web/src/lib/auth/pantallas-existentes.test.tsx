@@ -150,8 +150,11 @@ describe("R33: layouts con MarcoApp", () => {
         "Despacho",
         "Incidencias",
         "Bitácora",
+        "KPIs",
+        "Informes",
         "Papelera",
         "Solicitudes de edición",
+        "Importar",
         "Administración",
       ],
     ],
@@ -159,20 +162,27 @@ describe("R33: layouts con MarcoApp", () => {
       "monitorista",
       "/inicio",
       "Inicio",
-      ["Inicio", "Viajes", "Despacho", "Incidencias", "Bitácora", "Papelera"],
+      ["Inicio", "Viajes", "Despacho", "Incidencias", "Bitácora", "KPIs", "Informes", "Papelera"],
     ],
     // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
     [
       "cliente_lector",
       "/mis-viajes",
       "Mis viajes",
-      ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos"],
+      ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos", "Mis informes"],
     ],
     [
       "cliente_editor",
       "/mis-viajes",
       "Mis viajes",
-      ["Mis viajes", "Planificar viaje", "Mis solicitudes", "Unidades", "Contactos"],
+      [
+        "Mis viajes",
+        "Planificar viaje",
+        "Mis solicitudes",
+        "Unidades",
+        "Contactos",
+        "Mis informes",
+      ],
     ],
   ] as const) {
     const esMonitoreo = rol === "admin" || rol === "monitorista";

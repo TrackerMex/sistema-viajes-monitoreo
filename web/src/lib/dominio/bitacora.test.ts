@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { cambiosDeEvento, etiquetaDeAccion, resumenDeCambios, textoDeNota } from "./bitacora";
+import {
+  ETIQUETAS_ACCION,
+  cambiosDeEvento,
+  etiquetaDeAccion,
+  resumenDeCambios,
+  textoDeNota,
+} from "./bitacora";
 
 describe("R8: formato legible de eventos de bitácora", () => {
   it("R8: convierte acciones conocidas de operación y administración a etiquetas en español", () => {
@@ -762,5 +771,54 @@ describe("R8: formato legible de eventos de bitácora", () => {
         },
       }),
     ).toEqual(["Severidad: — → Alta", "Lugar de carga: — → Andén 4 Norte"]);
+  });
+
+  // 16 (3g): la lista sale del código —literales de acción en los casos de
+  // importación e informes y las listas de la 0017—, no de memoria. Si la
+  // API suma una acción sin etiqueta, esta prueba cae.
+  it("R8/R22: toda acción de importación e informes tiene etiqueta en español", () => {
+    const raizApi = join(import.meta.dirname, "../../../../api/src");
+    const leerDir = (dir: string) =>
+      readdirSync(join(raizApi, dir))
+        .filter((n) => n.endsWith(".rs"))
+        .map((n) => readFileSync(join(raizApi, dir, n), "utf8"));
+    const textos = [
+      ...leerDir("casos/importaciones"),
+      ...leerDir("casos/informes"),
+      readFileSync(join(raizApi, "db/informes_guardados.rs"), "utf8"),
+      readFileSync(
+        join(import.meta.dirname, "../../../../db/migrations/0017_importar_informes.sql"),
+        "utf8",
+      ),
+    ];
+    const descubiertas = new Set<string>();
+    for (const texto of textos) {
+      for (const coincidencia of texto.matchAll(/["']((?:plantilla|lote|informe)_[a-z_]+)["']/g)) {
+        descubiertas.add(coincidencia[1]!);
+      }
+    }
+    expect([...descubiertas].sort()).toEqual(
+      [
+        "informe_guardado",
+        "informe_reemplazado",
+        "informe_retirado",
+        "lote_importado",
+        "lote_validado",
+        "plantilla_cambiada",
+        "plantilla_creada",
+        "plantilla_reactivada",
+      ].sort(),
+    );
+    for (const accion of descubiertas) {
+      expect(ETIQUETAS_ACCION[accion], `falta etiqueta para ${accion}`).toBeTruthy();
+      expect(etiquetaDeAccion(accion)).toBe(ETIQUETAS_ACCION[accion]);
+    }
+    expect(etiquetaDeAccion("plantilla_creada")).toBe("Plantilla creada");
+    expect(etiquetaDeAccion("plantilla_reactivada")).toBe("Plantilla reactivada");
+    expect(etiquetaDeAccion("lote_validado")).toBe("Lote validado");
+    expect(etiquetaDeAccion("lote_importado")).toBe("Lote importado");
+    expect(etiquetaDeAccion("informe_guardado")).toBe("Informe guardado");
+    expect(etiquetaDeAccion("informe_reemplazado")).toBe("Informe reemplazado");
+    expect(etiquetaDeAccion("informe_retirado")).toBe("Informe retirado");
   });
 });

@@ -191,7 +191,7 @@ describe("R25: proponer un cambio (solo editor)", () => {
     montar();
     await elegirDespachoYProponer(usuario);
 
-    const dialogo = screen.getByRole("dialog");
+    const dialogo = await screen.findByRole("dialog");
     expect(within(dialogo).getByLabelText("Ruta")).toHaveProperty("value", "León → Querétaro");
     expect(within(dialogo).getByLabelText(/Salida de patio · fecha/)).toHaveProperty(
       "value",
@@ -312,7 +312,7 @@ describe("R25: proponer un cambio (solo editor)", () => {
 
     await usuario.click(screen.getByRole("button", { name: "Enviar solicitud" }));
 
-    const dialogo = screen.getByRole("dialog");
+    const dialogo = await screen.findByRole("dialog");
     expect(
       within(dialogo).getByText("El despacho ya tiene una solicitud por atender."),
     ).toBeTruthy();

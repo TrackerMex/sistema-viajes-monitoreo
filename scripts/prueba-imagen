@@ -222,6 +222,51 @@ if existe "$workflow"; then
     r29_login
 fi
 
+# ── R16 (migracion-importar-informes): memoria del lector y solo lectura ──
+# El servidor lee libros XLSX en un proceso hijo y genera PDF/CSV en
+# memoria: con read_only y sin /tmp, ni el lector ni el PDF pueden
+# escribir archivos, y el hijo arranca del mismo binario de la imagen.
+# Medido el 2026-12-17 (encargo-memoria): dos lectores del libro
+# permitido más pesado, ~128 MiB cada uno; el grupo consumió 257M.
+if existe "$compose"; then
+  servidor="$(awk '/^  servidor:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
+  refresco="$(awk '/^  refresco:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
+  comprueba "R16: servidor con mem_limit 1g (API + envíos + dos lectores)" \
+    contiene_texto "$servidor" '^[[:space:]]+mem_limit: 1g'
+  comprueba "R16: refresco se queda en 256m (no lee libros)" \
+    contiene_texto "$refresco" '^[[:space:]]+mem_limit: 256m'
+  r16_sin_escritura() {
+    ! grep -rnE 'File::create|create_dir_all|NamedTempFile|tempfile|/tmp/' \
+      api/src/excel api/src/pdf.rs api/src/plaza.rs >/dev/null 2>&1
+  }
+  comprueba "R16: el lector, el PDF y la plaza no escriben archivos ni usan /tmp" \
+    r16_sin_escritura
+  comprueba "R16: el hijo del lector arranca del ejecutable actual (el de la imagen)" \
+    contiene api/src/excel/proceso.rs 'current_exe'
+fi
+
+# ── R16 real: el lector dentro del contenedor (lo corre quien construye) ──
+# Buscar texto en el código no prueba que el hijo arranque en la imagen
+# de solo lectura. Con TRACKER_IMAGEN presente y docker disponible, este
+# bloque sí ejecuta el binario de la imagen: `leer-libro` con el libro
+# chico versionado por stdin, --read-only, sin capacidades y con el
+# límite de memoria de producción, y exige que devuelva sus hojas.
+if [ -n "${TRACKER_IMAGEN:-}" ] && command -v docker >/dev/null 2>&1; then
+  r16_contenedor() {
+    local libro="$raiz/api/tests/fixtures/importaciones/preview-rows.xlsx"
+    local respuesta
+    respuesta="$({ printf '%s\n' '{"Hojas":{"hoja":null,"fila_encabezado":1}}'; cat "$libro"; } |
+      docker run --rm -i --read-only --cap-drop=ALL --memory=1g \
+        "$TRACKER_IMAGEN" leer-libro 2>/dev/null)"
+    printf '%s' "$respuesta" | grep -q '"Ok"' &&
+      printf '%s' "$respuesta" | grep -q 'Hoja1'
+  }
+  comprueba "R16 real: leer-libro devuelve las hojas en el contenedor (solo lectura, sin capacidades, 1g)" \
+    r16_contenedor
+else
+  printf 'omitido R16 real: sin TRACKER_IMAGEN o sin docker (lo corre el coordinador con la imagen)\n'
+fi
+
 if [ "$fallas" -gt 0 ]; then
   printf 'prueba-imagen: %s comprobación(es) fallaron\n' "$fallas" >&2
   exit 1

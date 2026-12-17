@@ -1,9 +1,10 @@
 //! `GET /api/v2/viajes` y `GET /api/v2/viajes/{id}` (specs/migracion-lectura-viajes,
 //! R5–R13): DTO de respuesta y parámetros de URL.
 
-use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, RawQuery, State};
+use axum::response::IntoResponse;
+use axum::{Extension, Json};
 use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
@@ -19,6 +20,7 @@ use crate::domain::viajes::{
     ve_campos_internos,
 };
 use crate::error::AppError;
+use crate::plaza::Plaza;
 use crate::routes::AppState;
 use crate::routes::auth::usuario_de_la_sesion;
 use crate::routes::parametros::{self, CLIENTES, DESDE, Formato, HASTA, LIMITE, PAGINA, Parametro};
@@ -370,6 +372,27 @@ impl From<FacetaUnidad> for FacetaDeUnidad {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FacetasDeViajes {
     pub unidades: Vec<FacetaDeUnidad>,
+    /// Solo con `vista_informe` (16, R17): clientes con viajes en la selección.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clientes: Option<Vec<FacetaDeCliente>>,
+}
+
+/// Un cliente con viajes, para el filtro de informes (16, R17).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FacetaDeCliente {
+    pub cliente_id: i64,
+    pub nombre: String,
+    pub viajes: i64,
+}
+
+impl From<crate::db::informes_periodo::FacetaCliente> for FacetaDeCliente {
+    fn from(f: crate::db::informes_periodo::FacetaCliente) -> Self {
+        Self {
+            cliente_id: f.cliente_id,
+            nombre: f.nombre,
+            viajes: f.viajes,
+        }
+    }
 }
 
 /// `GET /api/v2/viajes` (R5).
@@ -388,6 +411,9 @@ pub struct ListadoDeViajes {
     /// Solo con `incluir_resumen=true`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facetas: Option<FacetasDeViajes>,
+    /// Solo con `vista_informe=kpis|ejecutivo` (16, R17–R19).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub informe: Option<super::informes::InformeDePeriodo>,
 }
 
 /// `GET /api/v2/viajes/{id}` (R13).
@@ -514,6 +540,25 @@ const PARAMETROS_DEL_LISTADO: &[Parametro] = &[
     ("incluir_cancelados", Formato::Bandera),
     ("con_tramos", Formato::Bandera),
     ("incluir_resumen", Formato::Bandera),
+    ("vista_informe", parametros::TEXTO),
+    ("formato", parametros::TEXTO),
+    ("categoria", parametros::TEXTO),
+    (
+        "pagina_detalle",
+        Formato::Entero {
+            minimo: 1,
+            maximo: 10_000,
+            regla: "debe ser un número del 1 al 10000",
+        },
+    ),
+    (
+        "limite_detalle",
+        Formato::Entero {
+            minimo: 1,
+            maximo: 500,
+            regla: "debe ser un número del 1 al 500",
+        },
+    ),
     ORDEN,
     LIMITE,
     PAGINA,
@@ -558,6 +603,20 @@ pub struct ParametrosDelListado {
     con_tramos: Option<bool>,
     /// Agrega `resumen` y `facetas`.
     incluir_resumen: Option<bool>,
+    /// `kpis` o `ejecutivo`: agrega `informe` y `facetas.clientes` (16, R17–R19).
+    vista_informe: Option<String>,
+    /// `pdf` o `csv`: descarga el periodo consultado en vez del listado
+    /// (16, R26–R27; csv solo en ejecutivo). Solo monitoreo.
+    formato: Option<String>,
+    /// Categoría de tramo del detalle (`a_tiempo`, `con_retraso`, `en_ruta`,
+    /// `programados`, `cancelados`); solo con `vista_informe`.
+    categoria: Option<String>,
+    /// Página del detalle del informe (con `vista_informe`).
+    #[param(minimum = 1, maximum = 10000, default = 1)]
+    pagina_detalle: Option<i64>,
+    /// Filas del detalle del informe por página (con `vista_informe`).
+    #[param(minimum = 1, maximum = 500, default = 25)]
+    limite_detalle: Option<i64>,
     #[param(value_type = Option<OrdenDeViajes>)]
     orden: Option<String>,
     #[param(minimum = 1, maximum = 500)]
@@ -572,7 +631,10 @@ pub struct ParametrosDelListado {
     path = "/api/v2/viajes",
     operation_id = "listar_viajes",
     tag = "viajes",
-    params(ParametrosDelListado),
+    params(
+        ParametrosDelListado,
+        ("If-Match" = Option<String>, Header, description = "`version_consulta` que vio la persona; obligatoria con `formato`, opcional en el listado normal (16, R26)"),
+    ),
     responses(
         (status = 200, description = "Una página de viajes", body = ListadoDeViajes),
         ErroresDeLectura,
@@ -580,13 +642,22 @@ pub struct ParametrosDelListado {
 )]
 pub async fn listar(
     State(estado): State<AppState>,
+    Extension(plaza): Extension<Plaza>,
     sesion: SesionClerk,
+    cabeceras: axum::http::HeaderMap,
     RawQuery(cruda): RawQuery,
-) -> Result<Json<ListadoDeViajes>, AppError> {
+) -> Result<axum::response::Response, AppError> {
     let p = parametros::leer(cruda.as_deref(), PARAMETROS_DEL_LISTADO)?;
     let usuario = usuario_de_la_sesion(&estado, sesion).await?;
     let internos = ve_campos_internos(usuario.rol);
     if p.texto("monitorista").is_some() && !internos {
+        return Err(AppError::SinPermiso);
+    }
+    // La vista del periodo (y su categoría) es solo de monitoreo (2j/1):
+    // un rol cliente recibe 403 también sin `formato`.
+    if (p.texto("vista_informe").is_some() || p.texto("categoria").is_some())
+        && !usuario.rol.es_monitoreo()
+    {
         return Err(AppError::SinPermiso);
     }
     let bandera = |nombre: &str| p.bandera(nombre).unwrap_or(false);
@@ -613,6 +684,176 @@ pub async fn listar(
         con_tramos: p.bandera("con_tramos").unwrap_or(true),
         incluir_resumen: bandera("incluir_resumen"),
     };
+
+    // Descarga del periodo consultado (16, R26–R27): con `formato` no hay
+    // listado JSON, sino el archivo del conjunto completo (la categoría solo
+    // explora la tabla). Solo monitoreo; compare la versión que vio.
+    if let Some(formato) = p.texto("formato") {
+        if formato != "pdf" && formato != "csv" {
+            return Err(AppError::invalido("formato", "debe ser «pdf» o «csv»"));
+        }
+        let Some(vista_texto) = p.texto("vista_informe") else {
+            return Err(AppError::invalido(
+                "vista_informe",
+                "es obligatorio con formato",
+            ));
+        };
+        if !usuario.rol.es_monitoreo() {
+            return Err(AppError::SinPermiso);
+        }
+        let vista = match vista_texto {
+            "kpis" => crate::casos::informes::periodo::VistaInforme::Kpis,
+            "ejecutivo" => crate::casos::informes::periodo::VistaInforme::Ejecutivo,
+            _ => {
+                return Err(AppError::invalido(
+                    "vista_informe",
+                    "debe ser «kpis» o «ejecutivo»",
+                ));
+            }
+        };
+        if formato == "csv" && vista == crate::casos::informes::periodo::VistaInforme::Kpis {
+            return Err(AppError::invalido(
+                "formato",
+                "el csv solo existe para el informe ejecutivo",
+            ));
+        }
+        let (Some(desde), Some(hasta)) = (p.fecha("desde"), p.fecha("hasta")) else {
+            return Err(AppError::invalido(
+                "desde",
+                "desde y hasta son obligatorios con formato",
+            ));
+        };
+        let _reserva = plaza.reservar(usuario.id)?;
+        let ahora = crate::db::formato::segundos(estado.reloj.ahora()) as i64;
+        let filtros_periodo = crate::casos::informes::periodo::FiltrosDePeriodo {
+            desde,
+            hasta,
+            clientes: p.ids("clientes").map(<[i64]>::to_vec).unwrap_or_default(),
+            unidad: consulta.filtros.unidad,
+            estado_viaje: consulta.filtros.estado.map(|e| e.como_texto().to_string()),
+            categoria: None,
+            vista,
+        };
+        let mut tx = crate::db::sesion::transaccion_de_lectura(&estado.pool, &usuario)
+            .await
+            .map_err(|error| AppError::de_la_base(&error))?;
+        let calculado = crate::casos::informes::periodo::calcular_periodo(
+            &mut tx,
+            &usuario,
+            &filtros_periodo,
+            ahora,
+        )
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+        let clientes_filtros = crate::domain::viajes::FiltroDeCliente::para(&usuario, None);
+        let faceta_clientes = crate::db::informes_periodo::facetas_de_clientes(
+            &mut tx,
+            ahora as f64,
+            &consulta.filtros,
+            &clientes_filtros,
+        )
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+        let nombre_unidad = match filtros_periodo.unidad {
+            Some(unidad) => crate::db::informes_guardados::nombre_unidad(&mut tx, unidad)
+                .await
+                .map_err(|error| AppError::de_la_base(&error))?,
+            None => None,
+        };
+        tx.commit()
+            .await
+            .map_err(|error| AppError::de_la_base(&error))?;
+
+        // Sin `If-Match` no se descarga (2i, R26): el archivo podría no ser
+        // el resultado que la persona está viendo.
+        let Some(version_vista) = cabeceras
+            .get(axum::http::header::IF_MATCH)
+            .and_then(|v| v.to_str().ok())
+        else {
+            return Err(AppError::invalido(
+                "If-Match",
+                "es obligatorio al descargar el periodo",
+            ));
+        };
+        if version_vista.trim().trim_matches('"') != calculado.version_consulta {
+            return Err(AppError::ConflictoDelPortal);
+        }
+        if calculado.filas.is_empty() {
+            return Err(AppError::ArchivoInvalido(
+                "La selección no tiene filas; ajusta el periodo o los filtros.".to_string(),
+            ));
+        }
+        if calculado.filas.len() > 10_000 {
+            return Err(AppError::LimiteExcedido(
+                "La selección supera las 10 000 filas; acota los filtros antes de descargar.",
+            ));
+        }
+        let nombres_clientes = faceta_clientes
+            .iter()
+            .filter(|f| {
+                filtros_periodo.clientes.is_empty()
+                    || filtros_periodo.clientes.contains(&f.cliente_id)
+            })
+            .map(|f| f.nombre.clone())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let modelo = crate::casos::informes::archivos::modelo_archivo(
+            &calculado,
+            &filtros_periodo,
+            &nombres_clientes,
+            nombre_unidad.as_deref(),
+        );
+        let nombre_archivo = format!(
+            "informe-{vista_texto}-{}-{}.{}",
+            filtros_periodo.desde, filtros_periodo.hasta, formato
+        );
+        if formato == "pdf" {
+            let generado = crate::casos::informes::archivos::fecha_de_archivo(
+                &super::informes::fecha_hora_de_ahora(ahora),
+            );
+            let bytes = match tokio::time::timeout(
+                std::time::Duration::from_secs(30),
+                crate::pdf::generar_pdf_async(modelo, generado),
+            )
+            .await
+            {
+                Ok(Ok(Ok(bytes))) => bytes,
+                Ok(Ok(Err(crate::pdf::ErrorPdf::DemasiadasPaginas))) => {
+                    return Err(AppError::LimiteExcedido(
+                        "El archivo supera las 500 páginas; acota los filtros antes de descargar.",
+                    ));
+                }
+                Ok(Ok(Err(crate::pdf::ErrorPdf::DemasiadoGrande))) => {
+                    return Err(AppError::LimiteExcedido(
+                        "El archivo supera los 25 MiB; acota los filtros antes de descargar.",
+                    ));
+                }
+                Ok(Ok(Err(crate::pdf::ErrorPdf::TiempoAgotado))) => {
+                    return Err(AppError::BaseNoDisponible);
+                }
+                Ok(Err(_)) => return Err(AppError::Interno),
+                Err(_) => return Err(AppError::BaseNoDisponible),
+            };
+            if bytes.len() > crate::pdf::MAX_BYTES_ARCHIVO {
+                return Err(AppError::LimiteExcedido(
+                    "El archivo supera los 25 MiB; acota los filtros antes de descargar.",
+                ));
+            }
+            return super::informes::archivo_resp(bytes, "application/pdf", &nombre_archivo);
+        }
+        let texto = crate::pdf::generar_csv(&modelo);
+        if texto.len() > crate::pdf::MAX_BYTES_ARCHIVO {
+            return Err(AppError::LimiteExcedido(
+                "El archivo supera los 25 MiB; acota los filtros antes de descargar.",
+            ));
+        }
+        return super::informes::archivo_resp(
+            texto.into_bytes(),
+            "text/csv; charset=utf-8",
+            &nombre_archivo,
+        );
+    }
+
     let lista: ListaDeViajes = listar_viajes(
         &estado.pool,
         &usuario,
@@ -622,6 +863,101 @@ pub async fn listar(
     )
     .await
     .map_err(|error| AppError::de_la_base(&error))?;
+
+    // Vista de informe (16, R17–R19): con `vista_informe` el listado normal
+    // no cambia; se agregan el cálculo del periodo y `facetas.clientes`.
+    let (informe, facetas_con_clientes) = if let Some(vista_texto) = p.texto("vista_informe") {
+        let vista = match vista_texto {
+            "kpis" => crate::casos::informes::periodo::VistaInforme::Kpis,
+            "ejecutivo" => crate::casos::informes::periodo::VistaInforme::Ejecutivo,
+            _ => {
+                return Err(AppError::invalido(
+                    "vista_informe",
+                    "debe ser «kpis» o «ejecutivo»",
+                ));
+            }
+        };
+        let (Some(desde), Some(hasta)) = (p.fecha("desde"), p.fecha("hasta")) else {
+            return Err(AppError::invalido(
+                "desde",
+                "desde y hasta son obligatorios con vista_informe",
+            ));
+        };
+        let categoria = match p.texto("categoria") {
+            None => None,
+            Some("a_tiempo") => Some(crate::domain::informes::CategoriaTramo::ATiempo),
+            Some("con_retraso") => Some(crate::domain::informes::CategoriaTramo::ConRetraso),
+            Some("en_ruta") => Some(crate::domain::informes::CategoriaTramo::EnCurso),
+            Some("programados") => Some(crate::domain::informes::CategoriaTramo::Pendiente),
+            Some("cancelados") => Some(crate::domain::informes::CategoriaTramo::Cancelado),
+            Some(_) => {
+                return Err(AppError::invalido(
+                    "categoria",
+                    "debe ser una de las cinco categorías del informe",
+                ));
+            }
+        };
+        let pagina_detalle = p.id("pagina_detalle").unwrap_or(1);
+        let limite_detalle = p.id("limite_detalle").unwrap_or(25);
+        let ahora = crate::db::formato::segundos(estado.reloj.ahora()) as i64;
+        let filtros_periodo = crate::casos::informes::periodo::FiltrosDePeriodo {
+            desde,
+            hasta,
+            clientes: p.ids("clientes").map(<[i64]>::to_vec).unwrap_or_default(),
+            unidad: consulta.filtros.unidad,
+            estado_viaje: consulta.filtros.estado.map(|e| e.como_texto().to_string()),
+            categoria,
+            vista,
+        };
+        let mut tx = crate::db::sesion::transaccion_de_lectura(&estado.pool, &usuario)
+            .await
+            .map_err(|error| AppError::de_la_base(&error))?;
+        let calculado = crate::casos::informes::periodo::calcular_periodo(
+            &mut tx,
+            &usuario,
+            &filtros_periodo,
+            ahora,
+        )
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+        let clientes_filtros = crate::domain::viajes::FiltroDeCliente::para(&usuario, None);
+        let faceta_clientes = crate::db::informes_periodo::facetas_de_clientes(
+            &mut tx,
+            ahora as f64,
+            &consulta.filtros,
+            &clientes_filtros,
+        )
+        .await
+        .map_err(|error| AppError::de_la_base(&error))?;
+        tx.commit()
+            .await
+            .map_err(|error| AppError::de_la_base(&error))?;
+
+        let filtradas: Vec<_> = calculado
+            .filas
+            .iter()
+            .filter(|fila| categoria.is_none_or(|c| fila.categoria == c))
+            .cloned()
+            .collect();
+        let total_detalle = filtradas.len() as i64;
+        let inicio = ((pagina_detalle - 1) * limite_detalle).max(0) as usize;
+        let pagina_filas: Vec<_> = filtradas
+            .into_iter()
+            .skip(inicio)
+            .take(limite_detalle.max(0) as usize)
+            .collect();
+        let informe = super::informes::informe_de_periodo(
+            &calculado,
+            &pagina_filas,
+            pagina_detalle,
+            limite_detalle,
+            total_detalle,
+        );
+        (Some(informe), Some(faceta_clientes))
+    } else {
+        (None, None)
+    };
+
     Ok(Json(ListadoDeViajes {
         viajes: lista
             .viajes
@@ -633,10 +969,24 @@ pub async fn listar(
         limite: consulta.paginacion.limite,
         orden: consulta.orden.como_texto(),
         resumen: lista.resumen.map(ResumenDeViajes::from),
-        facetas: lista.facetas.map(|unidades| FacetasDeViajes {
-            unidades: unidades.into_iter().map(FacetaDeUnidad::from).collect(),
-        }),
-    }))
+        facetas: match (lista.facetas, facetas_con_clientes) {
+            (Some(unidades), Some(clientes)) => Some(FacetasDeViajes {
+                unidades: unidades.into_iter().map(FacetaDeUnidad::from).collect(),
+                clientes: Some(clientes.into_iter().map(FacetaDeCliente::from).collect()),
+            }),
+            (Some(unidades), None) => Some(FacetasDeViajes {
+                unidades: unidades.into_iter().map(FacetaDeUnidad::from).collect(),
+                clientes: None,
+            }),
+            (None, Some(clientes)) => Some(FacetasDeViajes {
+                unidades: Vec::new(),
+                clientes: Some(clientes.into_iter().map(FacetaDeCliente::from).collect()),
+            }),
+            (None, None) => None,
+        },
+        informe,
+    })
+    .into_response())
 }
 
 /// El id de la ruta: solo dígitos, de 1 a `i64::MAX`. Si no, el viaje no

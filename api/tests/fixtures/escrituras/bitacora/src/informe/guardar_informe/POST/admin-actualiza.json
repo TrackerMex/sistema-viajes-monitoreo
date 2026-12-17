@@ -1,0 +1,193 @@
+{
+  "endpoint": "POST bitacora:src/informe/guardar_informe.php",
+  "caso": "admin-actualiza",
+  "solicitud": {
+    "metodo": "POST",
+    "ruta": "/src/informe/guardar_informe.php",
+    "consulta": {},
+    "cuerpo": {
+      "titulo": "Informe Logistica Bajio actualizado",
+      "fecha_despacho": "2026-12-10",
+      "cliente_id": 2,
+      "total_despachos": 2,
+      "a_tiempo": 1,
+      "con_retraso": 1,
+      "en_ruta": 0,
+      "programados": 0,
+      "total_incidencias": 0,
+      "datos_informe": [
+        {
+          "folio": "LB-0290",
+          "estado": "con_retraso"
+        }
+      ],
+      "operador_monitoreo": "GEO-02"
+    },
+    "usuario": "admin"
+  },
+  "respuesta": {
+    "estado": 200,
+    "tipo_contenido": "application/json; charset=utf-8",
+    "cors": "*",
+    "cuerpo": {
+      "success": true,
+      "message": "Informe actualizado correctamente",
+      "action": "updated",
+      "id": 2,
+      "fecha_despacho": "2026-12-10"
+    },
+    "cuerpo_texto": null
+  },
+  "normalizado": [],
+  "orden_libre": [],
+  "efectos": ["informes_guardados"],
+  "huellas": {
+    "escenario": {
+      "01_schema.sql": "b5c999d144cca4c3ce42269d17aa1d1370a577f2a74e09f421229da58b9cb7c0",
+      "02_seed.sql": "65ac3ef0b41a7d61d4b2c040425867e0cf024c4a980b0f3f88b21cb8395443d1",
+      "planificador.sql": "52e74c7468ca63a7fb7c70cec8771a5be6b9e79cb2bfd651091085f03a43cc7a",
+      "escenario.sql": "48b6612d591ff188b3ec3c5e75ec0fd31e2d78bcf757b854ccd8e6aec1958155"
+    },
+    "php": {
+      "bitacora/src/informe/guardar_informe.php": "8c6f29efb83fe3d396ecccc0c67d009d25bd8525c9b0b33720e852902960c3c4",
+      "bitacora/src/db/db.php": "68d8e66a968ce940492733f0f120e7e70eae5f995c8872c341fb02cfe44a8e68",
+      "bitacora/src/informe/informe_auth.php": "d4abbea155cb9706aac40ea11c3be88ca39a47a94935b54847dab7f821757ec4"
+    }
+  },
+  "antes": {
+    "informes_guardados": [
+      {
+        "id": 1,
+        "cliente_id": 1,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe Transportes del Norte",
+        "fecha_creacion": "2026-12-11 09:00:00",
+        "fecha_despacho": "2026-12-11",
+        "total_despachos": 3,
+        "a_tiempo": 1,
+        "con_retraso": 0,
+        "en_ruta": 1,
+        "programados": 1,
+        "total_incidencias": 1,
+        "datos_informe": "[{\"folio\": \"TN-0102\", \"estado\": \"a_tiempo\"}]",
+        "operador_monitoreo": "GEO-01"
+      },
+      {
+        "id": 2,
+        "cliente_id": 2,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe Logística Bajío",
+        "fecha_creacion": "2026-12-10 18:00:00",
+        "fecha_despacho": "2026-12-10",
+        "total_despachos": 1,
+        "a_tiempo": 0,
+        "con_retraso": 1,
+        "en_ruta": 0,
+        "programados": 0,
+        "total_incidencias": 0,
+        "datos_informe": "[{\"folio\": \"LB-0290\", \"estado\": \"con_retraso\"}]",
+        "operador_monitoreo": "GEO-02"
+      },
+      {
+        "id": 3,
+        "cliente_id": 2,
+        "created_by_usuario_id": 4,
+        "titulo": "Informe del lector Bajío",
+        "fecha_creacion": "2026-12-11 10:00:00",
+        "fecha_despacho": "2026-12-11",
+        "total_despachos": 2,
+        "a_tiempo": 1,
+        "con_retraso": 0,
+        "en_ruta": 1,
+        "programados": 0,
+        "total_incidencias": 1,
+        "datos_informe": "[{\"folio\": \"LB-0202\", \"estado\": \"en_ruta\"}]",
+        "operador_monitoreo": null
+      },
+      {
+        "id": 4,
+        "cliente_id": null,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe sin cliente",
+        "fecha_creacion": "2026-12-09 08:00:00",
+        "fecha_despacho": "2026-12-09",
+        "total_despachos": 0,
+        "a_tiempo": 0,
+        "con_retraso": 0,
+        "en_ruta": 0,
+        "programados": 0,
+        "total_incidencias": 0,
+        "datos_informe": "[]",
+        "operador_monitoreo": null
+      }
+    ]
+  },
+  "despues": {
+    "informes_guardados": [
+      {
+        "id": 1,
+        "cliente_id": 1,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe Transportes del Norte",
+        "fecha_creacion": "2026-12-11 09:00:00",
+        "fecha_despacho": "2026-12-11",
+        "total_despachos": 3,
+        "a_tiempo": 1,
+        "con_retraso": 0,
+        "en_ruta": 1,
+        "programados": 1,
+        "total_incidencias": 1,
+        "datos_informe": "[{\"folio\": \"TN-0102\", \"estado\": \"a_tiempo\"}]",
+        "operador_monitoreo": "GEO-01"
+      },
+      {
+        "id": 2,
+        "cliente_id": 2,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe Logistica Bajio actualizado",
+        "fecha_creacion": "2026-12-10 18:00:00",
+        "fecha_despacho": "2026-12-10",
+        "total_despachos": 2,
+        "a_tiempo": 1,
+        "con_retraso": 1,
+        "en_ruta": 0,
+        "programados": 0,
+        "total_incidencias": 0,
+        "datos_informe": "[{\"folio\":\"LB-0290\",\"estado\":\"con_retraso\"}]",
+        "operador_monitoreo": "GEO-02"
+      },
+      {
+        "id": 3,
+        "cliente_id": 2,
+        "created_by_usuario_id": 4,
+        "titulo": "Informe del lector Bajío",
+        "fecha_creacion": "2026-12-11 10:00:00",
+        "fecha_despacho": "2026-12-11",
+        "total_despachos": 2,
+        "a_tiempo": 1,
+        "con_retraso": 0,
+        "en_ruta": 1,
+        "programados": 0,
+        "total_incidencias": 1,
+        "datos_informe": "[{\"folio\": \"LB-0202\", \"estado\": \"en_ruta\"}]",
+        "operador_monitoreo": null
+      },
+      {
+        "id": 4,
+        "cliente_id": null,
+        "created_by_usuario_id": 1,
+        "titulo": "Informe sin cliente",
+        "fecha_creacion": "2026-12-09 08:00:00",
+        "fecha_despacho": "2026-12-09",
+        "total_despachos": 0,
+        "a_tiempo": 0,
+        "con_retraso": 0,
+        "en_ruta": 0,
+        "programados": 0,
+        "total_incidencias": 0,
+        "datos_informe": "[]",
+        "operador_monitoreo": null
+      }
+    ]
+  }
+}

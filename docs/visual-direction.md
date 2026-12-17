@@ -172,6 +172,7 @@ Inter (licencia SIL Open Font License 1.1), variable, servida desde la salida de
 - **Ancho máximo del contenido:** `--container-pagina` 110rem (1760 px).
 - **Medidas del marco:** el riel mide 80 px de ancho (`--spacing-riel: 5rem`) y la barra inferior 64 px de alto (`--spacing-barra-inferior: 4rem`) más el área segura del teléfono. Son espaciados con nombre de `tokens.css`, no valores sueltos.
 - **Foco:** contorno sólido de 2 px en `acento`, separado 2 px del control (utilidad `foco` de `tokens.css`, con `:focus-visible`). Dentro de un menú, el elemento resaltado lleva el mismo contorno hacia dentro. El anillo `#9f8eff` del prototipo no se usa (2.38–2.70:1).
+- **Medidas con nombre de estructura** (utilidades de `tokens.css`, nunca valores arbitrarios en el componente): `rejilla-plantilla` (dos campos y el botón de la fila de plantilla al importar, `1fr 1fr auto` desde `lg`), `ancho-minimo-tabla` (34 rem: por debajo, la tabla de informe se desplaza dentro de su contenedor en vez de partir las celdas) y `ancho-minimo-dato` (8 rem en las columnas de folio y económico: un valor normal cabe en una línea y uno largo se parte sin truncar). Las fechas y horas de esas tablas unen fecha y hora con espacio duro (NBSP) para que no se partan entre sí.
 
 ### Movimiento
 
@@ -252,6 +253,8 @@ Sobre **shadcn/ui** con primitivas de **Base UI** (`sistema-de-diseno`, design).
 | Programado | programado | `CalendarDays` |
 | Completado | ok | `CircleCheck` |
 | Cancelado | neutro | `Ban` |
+
+En los indicadores del informe, «En curso» va en `texto` (el negro con que la línea de tiempo marca dónde va el viaje), nunca en el verde `ok`: ese tono es solo de «A tiempo» (enmienda técnica del leader, 2026-12-17).
 
 ## 7. Textos de la interfaz
 

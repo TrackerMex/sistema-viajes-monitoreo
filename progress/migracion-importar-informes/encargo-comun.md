@@ -2,8 +2,9 @@
 
 - Rol: **implementer** (`.claude/agents/implementer.md`). Ignora el rol de leader de `CLAUDE.md`.
 - Trabaja **solo** dentro del worktree que dice tu encargo. Nunca edites la raíz principal del repo ni otro worktree.
-- Base: `main` con la 14, la 24, la 12 y la 15 ya fusionadas. La 19 puede entrar antes o después de esta feature.
-- PostgreSQL propio de este worktree (docs/verification.md, «Features en paralelo»): puerto **5439**, `DATABASE_URL=postgres://tracker:tracker@localhost:5439/tracker_dev_16`.
+- Base: la unión de la 14, la 24, la 12, la 15 y la 19 (`integracion/todo`). Las correcciones que pidan los revisores de la 15 y la 19 las trae el leader. Conserva en las pantallas compartidas lo que ya pusieron esas features.
+- Paquete principal de la web: pesa cerca de 492 000 bytes y el límite es 500 000. Nada nuevo entra al arranque: las pantallas van en su ruta. Corre `web/src/salida-del-build.test.ts` en cada entrega.
+- PostgreSQL propio de este worktree (docs/verification.md, «Features en paralelo»): puerto **5433**, `DATABASE_URL=postgres://tracker:tracker@localhost:5433/tracker_dev_16`.
 - Playwright: parte 3 con `E2E_PUERTO=4186`. Nunca uses los puertos 4174 a 4180.
 - Antes de escribir: la spec completa (`requirements.md`, `design.md`, `tasks.md`), tu encargo, `docs/conventions.md` y `docs/architecture.md`. Para pantallas también `docs/visual-direction.md`, `docs/DISENO.md` y `docs/product.md` §5 a §7.
 - TDD: prueba roja que nombra su R-id → mínimo verde → limpieza. Reusa lo que ya existe antes de crear.

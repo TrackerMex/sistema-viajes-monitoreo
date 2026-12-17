@@ -21,6 +21,8 @@ services:
   db:
     build: db/dev
     image: tracker-db-dev:18-3.7
+    # Recoge los huérfanos de un exec cortado: uno que muere por SIGPIPE reinicia PostgreSQL.
+    init: true
     environment:
       POSTGRES_USER: tracker
       POSTGRES_PASSWORD: tracker
