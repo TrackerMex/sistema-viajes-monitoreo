@@ -66,8 +66,7 @@ export function TablaDeInforme({
                     <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
                     <dd
                       className={cn(
-                        "min-w-0 text-right",
-                        columna.anchoMinimo ? "wrap-break-word" : "wrap-anywhere",
+                        "min-w-0 text-right wrap-break-word",
                         columna.anchoMinimo && "ancho-minimo-dato",
                       )}
                     >
@@ -98,6 +97,7 @@ export function TablaDeInforme({
                   key={columna.id}
                   scope="col"
                   className={cn(
+                    "wrap-break-word",
                     columna.anchoMinimo && "ancho-minimo-dato",
                     columna.derecha && "text-right",
                   )}
@@ -107,7 +107,17 @@ export function TablaDeInforme({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody className={tarjetas ? "max-md:block max-md:space-y-3" : undefined}>
+          <TableBody
+            className={
+              tarjetas
+                ? // La primitiva quita el borde de la última fila
+                  // (`[&_tr:last-child]:border-0`); en tarjetas ese borde
+                  // es el marco de la tarjeta y debe quedar igual en
+                  // todas (3j). El doble pseudo le gana en especificidad.
+                  "max-md:block max-md:space-y-3 max-md:[&_tr:last-child:nth-child(n)]:border"
+                : undefined
+            }
+          >
             {filas.map((fila, indice) => (
               <TableRow
                 key={indice}
@@ -124,10 +134,13 @@ export function TablaDeInforme({
                       tarjetas && indiceCelda >= 2 ? columnas[indiceCelda]?.etiqueta : undefined
                     }
                     className={cn(
-                      // El folio normal no se parte a 1440 (su min-content es
-                      // el folio entero); uno largo sí se parte dentro de su
-                      // celda al no caber (R37), sin truncarse.
-                      columnas[indiceCelda]?.anchoMinimo ? "wrap-break-word" : "wrap-anywhere",
+                      // `wrap-break-word` en todas: un dato corto (fecha,
+                      // hora, número, estado, folio normal) nunca se parte
+                      // por dentro —una fecha con hora solo se parte en el
+                      // espacio—; solo un texto que no cabe entero en su
+                      // celda se parte (R37, 3j). Con `wrap-anywhere` la
+                      // hora «08:40» se leía «0» / «8:40».
+                      "wrap-break-word",
                       columnas[indiceCelda]?.anchoMinimo && "ancho-minimo-dato",
                       columnas[indiceCelda]?.derecha && "text-right tabular-nums",
                       tarjetas &&

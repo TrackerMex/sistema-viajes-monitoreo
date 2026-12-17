@@ -346,7 +346,9 @@ describe("InformesPeriodo", () => {
     });
     const titulos = await screen.findAllByText(new RegExp(largo));
     expect(titulos.length).toBeGreaterThanOrEqual(1);
-    expect(titulos[0]?.className).toContain("wrap-anywhere");
+    // El texto largo sí se parte dentro de su celda (3j), pero con
+    // `wrap-break-word`: un dato corto nunca se parte por dentro.
+    expect(titulos[0]?.className).toContain("wrap-break-word");
   });
 
   it("r38_antigüedad_del_gps", async () => {

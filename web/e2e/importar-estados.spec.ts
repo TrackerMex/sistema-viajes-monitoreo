@@ -395,3 +395,58 @@ test("R9/R30: la etiqueta de las tarjetas solo existe bajo 768 px", async ({ pag
     expect(contenido).toBe("none");
   }
 });
+
+test("R37 (3j): ningún dato corto se parte por dentro y las tarjetas llevan el mismo borde", async ({
+  page,
+}, testInfo) => {
+  await instalarFeature(page, "monitorista");
+  await page.goto("/informes");
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+  await page.waitForTimeout(600);
+
+  // Por carácter: si un dato corto (fecha, hora, número, folio, estado)
+  // ocupa dos líneas, su Range tiene rectángulos en dos tops distintos.
+  const partidos = await page.evaluate(() => {
+    const problemas: string[] = [];
+    const lineasDe = (nodo: Node, desde: number, hasta: number) => {
+      const tramo = document.createRange();
+      tramo.setStart(nodo, desde);
+      tramo.setEnd(nodo, hasta);
+      return new Set([...tramo.getClientRects()].map((r) => Math.round(r.top))).size;
+    };
+    const celdas = document.querySelectorAll("table tbody td, table tbody dd");
+    for (const celda of celdas) {
+      const walker = document.createTreeWalker(celda, NodeFilter.SHOW_TEXT);
+      for (let nodo = walker.nextNode(); nodo; nodo = walker.nextNode()) {
+        const texto = nodo.textContent ?? "";
+        for (const { 0: token, index } of texto.matchAll(/\S+/g)) {
+          // Dato corto: cabe entero en su celda o no es dato (una frase
+          // larga sí puede partirse, pero por los espacios, no por dentro
+          // de cada palabra corta que la compone).
+          if (token.length <= 20 && lineasDe(nodo, index, index + token.length) > 1) {
+            problemas.push(`${celda.textContent?.trim() ?? ""} :: ${token}`);
+          }
+        }
+      }
+    }
+    return problemas;
+  });
+  expect(partidos, "datos cortos partidos por dentro").toEqual([]);
+
+  if (testInfo.project.name === "390") {
+    const bordes = await page.evaluate(() => {
+      const filas = [
+        ...document.querySelectorAll('table[aria-label="Detalle del informe ejecutivo"] tbody tr'),
+      ];
+      return filas.map((fila) => {
+        const estilo = getComputedStyle(fila);
+        return `${estilo.borderTopWidth}/${estilo.borderBottomWidth}`;
+      });
+    });
+    expect(bordes.length).toBeGreaterThan(1);
+    expect(new Set(bordes).size, "la primera y la última tarjeta llevan el mismo borde").toBe(1);
+  }
+});

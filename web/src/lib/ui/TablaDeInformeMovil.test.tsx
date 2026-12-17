@@ -68,6 +68,23 @@ describe("TablaDeInforme en celular", () => {
     expect(folio.className).not.toContain("wrap-anywhere");
   });
 
+  it("R37 (3j): ninguna celda usa wrap-anywhere y la última tarjeta conserva su borde", () => {
+    render(
+      <TablaDeInforme
+        titulo="Detalle del informe ejecutivo"
+        columnas={COLUMNAS}
+        tarjetas
+        filas={[["TN-48340", "101", "1", "León → Querétaro", "16/12/2026 08:40", "Validado"]]}
+      />,
+    );
+    for (const celda of document.querySelectorAll("tbody td")) {
+      expect(celda.className).toContain("wrap-break-word");
+      expect(celda.className).not.toContain("wrap-anywhere");
+    }
+    const cuerpo = document.querySelector("tbody");
+    expect(cuerpo?.className).toContain("max-md:[&_tr:last-child:nth-child(n)]:border");
+  });
+
   it("R30: el contenedor de la tabla se desplaza con foco de teclado", () => {
     render(
       <TablaDeInforme
