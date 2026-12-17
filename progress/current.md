@@ -182,3 +182,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (interactiva: alcance final)
 - El humano confirmó: la automatización termina todo lo ejecutable (casi todo); su parte queda reducida a los pasos de producción/datos al final. Despachado a sq2 preparar progress/pendiente-humano-final.md (checklist exacta Clerk/GPS/ventana/Hostinger/Dokploy desde security.md, stack §6.2/§6.6, produccion-pendiente y STATUS).
 - En vuelo: init completo de integracion-20 con oc2 (~52 min); oc4 con la web/SSE de la 18.
+
+## Corrida 2026-12-17 (automatización v2 #1)
+- Unión 20: el primer init de oc2 murió por timeout de herramienta (~60 min, sin veredicto); oc2 lo relanzó con margen mayor y sigue corriendo. Al pasar: fusión a main y cierre 21/24.
+- sq2 terminó progress/pendiente-humano-final.md en todo-union (checklist exacta post-cierre). oc4 sigue con la web/SSE de la 18.
+- Nada despachado esta corrida.
