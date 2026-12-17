@@ -15,24 +15,14 @@ pub const LLAVE_ADVISORY: i64 = 742_001;
 /// Filas por lote en la tarea periódica.
 pub const LOTE_POR_DEFECTO: i64 = 1_000;
 
-/// Una pasada: toma la llave advisory sin esperar; si otra pasada la tiene,
-/// no borra nada y devuelve 0. Si la toma, purga lote a lote hasta vaciar
-/// lo anterior a 90 días y devuelve el total borrado.
+/// Una pasada: purga lote a lote lo anterior a 90 días y devuelve el total
+/// borrado. La llave advisory se toma y se suelta con la transacción de cada
+/// lote (`pg_try_advisory_xact_lock`): una cancelación o un error nunca dejan
+/// al pool una conexión con la llave tomada. Si otra pasada la tiene, esta
+/// termina sin borrar.
 pub async fn pasada(pool: &PgPool, ahora_seg: i64, lote: i64) -> Result<i64, AppError> {
     let mut conn = pool.acquire().await?;
-    let tomada: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
-        .bind(LLAVE_ADVISORY)
-        .fetch_one(&mut *conn)
-        .await?;
-    if !tomada {
-        return Ok(0);
-    }
-    let resultado = purgar_lotes(&mut conn, ahora_seg, lote).await;
-    let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
-        .bind(LLAVE_ADVISORY)
-        .execute(&mut *conn)
-        .await;
-    resultado
+    purgar_lotes(&mut conn, ahora_seg, lote).await
 }
 
 async fn purgar_lotes(
@@ -47,6 +37,14 @@ async fn purgar_lotes(
         sqlx::query("SET LOCAL ROLE tracker_servicio")
             .execute(&mut *tx)
             .await?;
+        let tomada: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
+            .bind(LLAVE_ADVISORY)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !tomada {
+            tx.rollback().await?;
+            return Ok(total);
+        }
         let borradas: i64 =
             sqlx::query_scalar("SELECT tracker_purgar_posiciones(to_timestamp($1), $2)")
                 .bind(ahora_seg)

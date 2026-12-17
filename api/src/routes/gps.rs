@@ -3,7 +3,7 @@
 //! compartido comparado en tiempo constante. Funciona también durante la
 //! convivencia. Ni el secreto ni el identificador completo van al registro.
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use axum::body::to_bytes;
 use axum::extract::{ConnectInfo, Request, State};
@@ -11,11 +11,13 @@ use axum::http::header;
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::domain::gps::{ReporteGps, ReporteGpsCrudo};
 use crate::error::AppError;
 use crate::gps::ingesta;
+use crate::limite::Decision;
 use crate::routes::AppState;
 use crate::routes::respuestas::ErrorDeLaApi;
 
@@ -76,18 +78,21 @@ pub async fn recibir(
     State(estado): State<AppState>,
     peticion: Request,
 ) -> Result<(axum::http::StatusCode, Json<ReporteAceptado>), AppError> {
-    // 1. Límite de peticiones por origen, antes de mirar el secreto: los
-    //    intentos sin secreto también gastan ventana.
-    let origen = peticion
+    // 1. Origen real detrás del proxy (la pieza de la 19) y secreto en tiempo
+    //    constante. Las dos clases de intento tienen ventanas aparte: un
+    //    tercero que agote la suya no deja fuera al proveedor legítimo.
+    let conexion = peticion
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
-        .map(|direccion| direccion.0.ip().to_string())
-        .unwrap_or_else(|| "sin-ip".to_owned());
-    if !estado.gps.intentarlo(&origen) {
-        return Err(AppError::LimiteDeGps {
-            reintentar_en_segundos: 60,
-        });
-    }
+        .map(|direccion| direccion.0.ip())
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    let xff: Vec<&str> = peticion
+        .headers()
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|valor| valor.to_str().ok())
+        .collect();
+    let origen = estado.gps.ip_del_cliente(conexion, &xff);
     // 2. Secreto en tiempo constante (cabecera propia o Bearer).
     let recibido = peticion
         .headers()
@@ -103,6 +108,14 @@ pub async fn recibir(
                 .map(str::to_owned)
         });
     if !estado.gps.autorizado(recibido.as_deref()) {
+        if let Decision::Denegado {
+            reintentar_en_segundos,
+        } = estado.gps.registrar_fallido(origen)
+        {
+            return Err(AppError::LimiteDeGps {
+                reintentar_en_segundos: reintentar_en_segundos.min(u64::from(u32::MAX)) as u32,
+            });
+        }
         // Sin el secreto ni el identificador en la traza.
         tracing::warn!(
             codigo = "gps_no_autorizado",
@@ -110,17 +123,23 @@ pub async fn recibir(
         );
         return Err(AppError::GpsNoAutorizado);
     }
-    // 3. JSON y cuerpo acotado.
+    if let Decision::Denegado {
+        reintentar_en_segundos,
+    } = estado.gps.registrar_autenticado(origen)
+    {
+        return Err(AppError::LimiteDeGps {
+            reintentar_en_segundos: reintentar_en_segundos.min(u64::from(u32::MAX)) as u32,
+        });
+    }
+    // 3. JSON estricto (rechaza claves repetidas, como el lector de la 14) y
+    //    cuerpo acotado.
     exigir_json(&peticion)?;
     let bytes = to_bytes(peticion.into_body(), MAX_BYTES_CUERPO)
         .await
         .map_err(|_| AppError::CuerpoGrande)?;
-    let cuerpo: ReporteDePosicion = serde_json::from_slice(&bytes).map_err(|_| {
-        AppError::datos(
-            "cuerpo",
-            "el cuerpo debe ser JSON válido con economico_o_equipo, lat, lng, velocidad, rumbo y ts",
-        )
-    })?;
+    let valor: Campo = serde_json::from_slice(&bytes).map_err(|_| cuerpo_invalido())?;
+    let cuerpo: ReporteDePosicion =
+        serde_json::from_value(valor.0).map_err(|_| cuerpo_invalido())?;
     // 4. Validación de dominio contra el reloj del servidor.
     let ahora = estado
         .reloj
@@ -164,6 +183,69 @@ fn exigir_json(peticion: &Request) -> Result<(), AppError> {
         return Err(AppError::TipoNoAdmitido);
     }
     Ok(())
+}
+
+fn cuerpo_invalido() -> AppError {
+    AppError::datos(
+        "cuerpo",
+        "el cuerpo debe ser JSON válido con economico_o_equipo, lat, lng, velocidad, rumbo y ts",
+    )
+}
+
+// Un Value estándar descartaría en silencio las claves repetidas (la última
+// gana). Este es el mismo lector estricto que usa la escritura de la 14 en
+// `routes/envio.rs`, que hoy no es público desde su módulo; si se comparte,
+// esta copia se retira.
+struct Campo(Value);
+struct Lector;
+impl<'de> Deserialize<'de> for Campo {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(Lector)
+    }
+}
+impl<'de> serde::de::Visitor<'de> for Lector {
+    type Value = Campo;
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("un objeto JSON")
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+        let mut m = serde_json::Map::new();
+        while let Some(k) = a.next_key::<String>()? {
+            if m.contains_key(&k) {
+                return Err(serde::de::Error::custom("clave repetida"));
+            }
+            m.insert(k, a.next_value::<Campo>()?.0);
+        }
+        Ok(Campo(Value::Object(m)))
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+        let mut elementos = Vec::new();
+        while let Some(c) = a.next_element::<Campo>()? {
+            elementos.push(c.0);
+        }
+        Ok(Campo(Value::Array(elementos)))
+    }
+    fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<Campo, E> {
+        if s.contains('\0') {
+            return Err(E::custom("texto inválido"));
+        }
+        Ok(Campo(s.trim().into()))
+    }
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Campo, E> {
+        Ok(Campo(Value::Null))
+    }
+    fn visit_bool<E: serde::de::Error>(self, b: bool) -> Result<Campo, E> {
+        Ok(Campo(b.into()))
+    }
+    fn visit_i64<E: serde::de::Error>(self, n: i64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
+    fn visit_u64<E: serde::de::Error>(self, n: u64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
+    fn visit_f64<E: serde::de::Error>(self, n: f64) -> Result<Campo, E> {
+        Ok(Campo(n.into()))
+    }
 }
 
 pub fn rutas() -> Router<AppState> {

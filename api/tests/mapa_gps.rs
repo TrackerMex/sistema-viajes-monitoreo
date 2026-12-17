@@ -8,16 +8,21 @@ mod comun;
 
 use std::sync::Arc;
 
+use std::net::SocketAddr;
+use std::time::Duration;
+
 use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::config::{ConfigClerk, ModoProveedorGps};
+use tracker_api::config::{ConfigClerk, ConfigGps, ModoProveedorGps};
 use tracker_api::gps::retencion;
 use tracker_api::gps::{ConfigGpsRuntime, ProveedorGps, ProveedorGpsFalso};
+use tracker_api::limite::Red;
 use tracker_api::routes::{AppState, router};
 
 const SECRETO: &str = "secreto-de-prueba-gps";
@@ -76,6 +81,62 @@ async fn post_gps(
         builder = builder.header("X-Tracker-Gps-Token", secreto);
     }
     let peticion = builder.body(Body::from(cuerpo.to_string())).unwrap();
+    let respuesta = app.clone().oneshot(peticion).await.unwrap();
+    let estado = respuesta.status();
+    let cabeceras = respuesta.headers().clone();
+    let bytes = to_bytes(respuesta.into_body(), usize::MAX).await.unwrap();
+    (
+        estado,
+        cabeceras,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+/// Envío con conexión (y cabecera de proxy) explícitas: el receptor detrás de Traefik.
+async fn post_gps_con_conexion(
+    app: &axum::Router,
+    cuerpo: Value,
+    secreto: Option<&str>,
+    conexion: SocketAddr,
+    xff: Option<&str>,
+) -> (StatusCode, axum::http::HeaderMap, Value) {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v2/gps/ingesta")
+        .header(header::CONTENT_TYPE, "application/json")
+        .extension(ConnectInfo(conexion));
+    if let Some(secreto) = secreto {
+        builder = builder.header("X-Tracker-Gps-Token", secreto);
+    }
+    if let Some(xff) = xff {
+        builder = builder.header("x-forwarded-for", xff);
+    }
+    let peticion = builder.body(Body::from(cuerpo.to_string())).unwrap();
+    let respuesta = app.clone().oneshot(peticion).await.unwrap();
+    let estado = respuesta.status();
+    let cabeceras = respuesta.headers().clone();
+    let bytes = to_bytes(respuesta.into_body(), usize::MAX).await.unwrap();
+    (
+        estado,
+        cabeceras,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+/// Envío del cuerpo tal cual, sin pasar por `Value`.
+async fn post_gps_crudo(
+    app: &axum::Router,
+    cuerpo: &str,
+    secreto: Option<&str>,
+) -> (StatusCode, axum::http::HeaderMap, Value) {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v2/gps/ingesta")
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(secreto) = secreto {
+        builder = builder.header("X-Tracker-Gps-Token", secreto);
+    }
+    let peticion = builder.body(Body::from(cuerpo.to_owned())).unwrap();
     let respuesta = app.clone().oneshot(peticion).await.unwrap();
     let estado = respuesta.status();
     let cabeceras = respuesta.headers().clone();
@@ -261,6 +322,12 @@ async fn r2_ingesta_pasado_el_limite_es_429(pool: PgPool) {
     assert_eq!(estado, StatusCode::TOO_MANY_REQUESTS, "{cuerpo}");
     assert_eq!(cuerpo["error"]["code"], "limite_excedido");
     assert!(cabeceras.contains_key(header::RETRY_AFTER));
+    let espera: u64 = cabeceras[header::RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=60).contains(&espera), "Retry-After {espera}");
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
@@ -357,4 +424,254 @@ async fn r3_retencion_purga_por_lotes_y_no_dos_a_la_vez(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(vivas, 2, "quedan el borde exacto de 90 días y la de 89");
+}
+
+// ── Correcciones de la revisión cruzada (encargo 8) ─────────────────────
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_origen_detras_del_proxy_y_dos_origenes(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = router(estado(
+        pool.clone(),
+        ConfigGpsRuntime::para_pruebas_con_proxies(
+            ModoProveedorGps::Http,
+            Some(SECRETO),
+            1,
+            vec![Red::leer("127.0.0.1").unwrap()],
+        ),
+    ));
+    let ts = format!("{}-06:00", ahora_bd(&pool).await);
+    let proxy = SocketAddr::from(([127, 0, 0, 1], 5000));
+    let uno = "203.0.113.9";
+    let otro = "198.51.100.8";
+    assert_eq!(
+        post_gps_con_conexion(&app, reporte("EQ-1", &ts), Some(SECRETO), proxy, Some(uno))
+            .await
+            .0,
+        StatusCode::ACCEPTED
+    );
+    // El mismo origen detrás del proxy agota su ventana.
+    assert_eq!(
+        post_gps_con_conexion(&app, reporte("EQ-1", &ts), Some(SECRETO), proxy, Some(uno))
+            .await
+            .0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // Otro origen detrás del mismo proxy no hereda la cuota.
+    assert_eq!(
+        post_gps_con_conexion(&app, reporte("EQ-1", &ts), Some(SECRETO), proxy, Some(otro))
+            .await
+            .0,
+        StatusCode::ACCEPTED
+    );
+    // Una conexión que no es proxy de confianza no usa la cabecera: manda la conexión.
+    let directo = SocketAddr::from(([10, 0, 0, 1], 5000));
+    assert_eq!(
+        post_gps_con_conexion(
+            &app,
+            reporte("EQ-1", &ts),
+            Some(SECRETO),
+            directo,
+            Some(uno)
+        )
+        .await
+        .0,
+        StatusCode::ACCEPTED
+    );
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_los_fallos_no_gastan_la_cuota_del_proveedor(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = router(estado(
+        pool.clone(),
+        ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some(SECRETO), 2),
+    ));
+    let ts = format!("{}-06:00", ahora_bd(&pool).await);
+    // Dos fallos agotan la cuota de fallos de este origen.
+    for _ in 0..2 {
+        assert_eq!(
+            post_gps(&app, reporte("EQ-1", &ts), Some("otro")).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        post_gps(&app, reporte("EQ-1", &ts), Some("otro")).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // El proveedor, desde la misma IP, conserva su cuota.
+    for _ in 0..2 {
+        assert_eq!(
+            post_gps(&app, reporte("EQ-1", &ts), Some(SECRETO)).await.0,
+            StatusCode::ACCEPTED
+        );
+    }
+    assert_eq!(
+        post_gps(&app, reporte("EQ-1", &ts), Some(SECRETO)).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[test]
+fn r2_un_secreto_corto_impide_arrancar_y_no_se_muestra() {
+    let con = |proveedor: &str, secreto: Option<&str>| {
+        let proveedor = proveedor.to_owned();
+        let secreto = secreto.map(str::to_owned);
+        ConfigGps::desde(move |variable| match variable {
+            "GPS_PROVEEDOR" => Some(proveedor.clone()),
+            "GPS_INGESTA_SECRETO" => secreto.clone(),
+            _ => None,
+        })
+    };
+    let error = con("http", Some("corto")).expect_err("un secreto corto no arranca");
+    let texto = error.to_string();
+    assert!(texto.contains("GPS_INGESTA_SECRETO"), "{texto}");
+    assert!(!texto.contains("corto"), "{texto}");
+    let largo = "x".repeat(32);
+    assert!(con("http", Some(largo.as_str())).is_ok());
+    // Con el proveedor apagado o falso no se exige longitud.
+    assert!(con("apagado", Some("corto")).is_ok());
+    assert!(con("falso", Some("corto")).is_ok());
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_cuerpo_json_estricto(pool: PgPool) {
+    sembrar(&pool).await;
+    let app = router(estado(
+        pool.clone(),
+        ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some(SECRETO), 600),
+    ));
+    let ts = format!("{}-06:00", ahora_bd(&pool).await);
+    let base = |extra: &str| {
+        format!(
+            r#"{{"economico_o_equipo":"EQ-1","lat":21.1,"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"{extra}}}"#
+        )
+    };
+    let casos: Vec<(&str, String)> = vec![
+        ("JSON inválido", "{\"lat\":".to_owned()),
+        (
+            "clave repetida",
+            format!(
+                r#"{{"economico_o_equipo":"EQ-1","lat":95,"lat":21.1,"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#
+            ),
+        ),
+        (
+            "NUL en el identificador",
+            format!(
+                r#"{{"economico_o_equipo":"EQ\u0000-1","lat":21.1,"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#
+            ),
+        ),
+        (
+            "JSON profundo",
+            format!(
+                r#"{{"economico_o_equipo":"EQ-1","lat":{},"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#,
+                "[".repeat(200) + &"]".repeat(200)
+            ),
+        ),
+        (
+            "número enorme",
+            format!(
+                r#"{{"economico_o_equipo":"EQ-1","lat":1e400,"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#
+            ),
+        ),
+        (
+            "identificador vacío",
+            format!(
+                r#"{{"economico_o_equipo":"   ","lat":21.1,"lng":-101.6,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#
+            ),
+        ),
+        (
+            "longitud fuera de rango",
+            format!(
+                r#"{{"economico_o_equipo":"EQ-1","lat":21.1,"lng":181,"velocidad":50,"rumbo":90,"ts":"{ts}"}}"#
+            ),
+        ),
+        ("tipo y rango válidos", base("")),
+    ];
+    for (caso, texto) in casos {
+        let esperado = if caso == "tipo y rango válidos" {
+            StatusCode::ACCEPTED
+        } else {
+            StatusCode::BAD_REQUEST
+        };
+        let (estado, _, respuesta) = post_gps_crudo(&app, &texto, Some(SECRETO)).await;
+        assert_eq!(estado, esperado, "{caso}: {respuesta}");
+        if esperado == StatusCode::BAD_REQUEST {
+            assert_eq!(
+                respuesta["error"]["code"], "datos_invalidos",
+                "{caso}: {respuesta}"
+            );
+        }
+    }
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r2_la_guarda_sql_detiene_nan_porque_postgres_lo_ordena_arriba(pool: PgPool) {
+    // PostgreSQL no sigue IEEE 754 al comparar: trata NaN como mayor.
+    let mayor: bool = sqlx::query_scalar("SELECT abs('NaN'::float8) > 90")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(mayor, "PostgreSQL ordena NaN arriba");
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SET LOCAL ROLE tracker_servicio")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let error = sqlx::query(
+        "SELECT tracker_registrar_posicion('REV-3', now(), 'NaN'::float8, -101.6, 50, 90)",
+    )
+    .execute(&mut *tx)
+    .await
+    .unwrap_err();
+    assert_eq!(error.as_database_error().unwrap().code().unwrap(), "22023");
+}
+
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_una_pasada_cancelada_no_deja_la_llave_tomada(pool: PgPool) {
+    sembrar(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO posiciones_gps (unidad_id, cliente_id, ts, punto, velocidad, rumbo) \
+         SELECT 913, 902, '2026-01-01 00:00:00-06'::timestamptz + (n || ' seconds')::interval, \
+                ST_SetSRID(ST_MakePoint(-101.6, 21.1), 4326)::geography, 50, 90 \
+           FROM generate_series(1, 3000) n;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let ahora: i64 = sqlx::query_scalar(
+        "SELECT extract(epoch FROM '2026-12-16 12:00:00-06'::timestamptz)::bigint",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    // Se cancela a media purga: muchos lotes de uno.
+    let cancelada = tokio::time::timeout(
+        Duration::from_millis(20),
+        retencion::pasada(&pool, ahora, 1),
+    )
+    .await;
+    assert!(
+        cancelada.is_err(),
+        "la pasada debía seguir en curso al cancelarse"
+    );
+    // Ninguna sesión conserva la llave de la purga.
+    let tomadas: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_locks \
+          WHERE locktype = 'advisory' AND granted AND objid::bigint = $1",
+    )
+    .bind(retencion::LLAVE_ADVISORY)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(tomadas, 0, "la llave quedó tomada tras cancelar");
+    // Y la siguiente pasada sí purga (lo que la cancelada no alcanzó).
+    let borradas = retencion::pasada(&pool, ahora, 1000).await.unwrap();
+    assert!(borradas > 0, "la pasada siguiente no pudo purgar");
+    let quedan: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM posiciones_gps WHERE unidad_id = 913")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(quedan, 0, "quedaron posiciones vencidas");
 }

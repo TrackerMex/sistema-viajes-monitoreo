@@ -72,7 +72,21 @@ impl ConfigGps {
         };
         Ok(Self {
             modo,
-            secreto: valor(&leer, "GPS_INGESTA_SECRETO"),
+            secreto: {
+                let secreto = valor(&leer, "GPS_INGESTA_SECRETO");
+                // Un secreto corto se adivina por fuerza bruta: con el
+                // receptor encendido exigimos 32 caracteres. Nunca se repite.
+                if modo == ModoProveedorGps::Http
+                    && secreto.as_deref().is_some_and(|s| s.chars().count() < 32)
+                {
+                    return Err(ErrorConfig::Invalida {
+                        variable: "GPS_INGESTA_SECRETO",
+                        motivo: "con GPS_PROVEEDOR=http debe tener al menos 32 caracteres"
+                            .to_owned(),
+                    });
+                }
+                secreto
+            },
         })
     }
 }

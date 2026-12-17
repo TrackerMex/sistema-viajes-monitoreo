@@ -6,12 +6,14 @@
 pub mod ingesta;
 pub mod retencion;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
+use std::net::IpAddr;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::config::{ConfigGps, ModoProveedorGps};
 use crate::domain::gps::ReporteGps;
+use crate::limite::{Decision, LimitePublico, Red};
 
 /// De dónde puede venir el siguiente reporte. Síncrono a propósito: el
 /// falso solo guarda en memoria y el `http` no consulta nada todavía (el
@@ -71,13 +73,30 @@ impl ProveedorGps for ProveedorGpsHttp {
 /// Intentos por minuto y origen que admite el receptor por omisión.
 pub const MAX_INTENTOS_POR_MINUTO: usize = 600;
 
-/// Lo que el receptor necesita en memoria: modo, secreto y el límite de
-/// peticiones por origen. El secreto nunca va a un log.
+/// Intentos **rechazados** por minuto y origen. Van en una ventana aparte de
+/// la del proveedor: un tercero que agote la suya no deja fuera al legítimo,
+/// aunque venga de la misma IP.
+pub const MAX_FALLOS_POR_MINUTO: usize = 60;
+
+/// Lo que el receptor necesita en memoria: modo, secreto y los límites por
+/// origen. El secreto nunca va a un log. Las tres ventanas reusan el
+/// limitador acotado de la 19.
 pub struct ConfigGpsRuntime {
     modo: ModoProveedorGps,
     secreto: Option<String>,
-    max_por_minuto: usize,
-    intentos: Mutex<HashMap<String, VecDeque<Instant>>>,
+    /// Solo para resolver la IP del cliente detrás del proxy.
+    direcciones: LimitePublico,
+    autenticados: LimitePublico,
+    fallidos: LimitePublico,
+}
+
+fn ventana(maximo: usize) -> LimitePublico {
+    LimitePublico::con_parametros(
+        Vec::new(),
+        maximo,
+        crate::limite::VENTANA,
+        crate::limite::MAX_DIRECCIONES,
+    )
 }
 
 impl ConfigGpsRuntime {
@@ -85,8 +104,9 @@ impl ConfigGpsRuntime {
         Self {
             modo: config.modo,
             secreto: config.secreto.clone(),
-            max_por_minuto: MAX_INTENTOS_POR_MINUTO,
-            intentos: Mutex::new(HashMap::new()),
+            direcciones: LimitePublico::desde_entorno(),
+            autenticados: ventana(MAX_INTENTOS_POR_MINUTO),
+            fallidos: ventana(MAX_FALLOS_POR_MINUTO),
         }
     }
 
@@ -95,11 +115,23 @@ impl ConfigGpsRuntime {
         secreto: Option<&str>,
         max_por_minuto: usize,
     ) -> Self {
+        Self::para_pruebas_con_proxies(modo, secreto, max_por_minuto, Vec::new())
+    }
+
+    /// Como [`para_pruebas`](Self::para_pruebas), con proxies de confianza
+    /// para probar la resolución de la IP.
+    pub fn para_pruebas_con_proxies(
+        modo: ModoProveedorGps,
+        secreto: Option<&str>,
+        max_por_minuto: usize,
+        proxies: Vec<Red>,
+    ) -> Self {
         Self {
             modo,
             secreto: secreto.map(str::to_owned),
-            max_por_minuto,
-            intentos: Mutex::new(HashMap::new()),
+            direcciones: LimitePublico::nuevo(proxies),
+            autenticados: ventana(max_por_minuto),
+            fallidos: ventana(max_por_minuto),
         }
     }
 
@@ -112,24 +144,20 @@ impl ConfigGpsRuntime {
         self.modo
     }
 
-    /// Registra un intento del origen y dice si sigue bajo el límite
-    /// (ventana deslizante de un minuto, en memoria).
-    pub fn intentarlo(&self, origen: &str) -> bool {
-        let ahora = Instant::now();
-        let corte = ahora - Duration::from_secs(60);
-        let mut intentos = self
-            .intentos
-            .lock()
-            .unwrap_or_else(|veneno| veneno.into_inner());
-        let cola = intentos.entry(origen.to_owned()).or_default();
-        while cola.front().is_some_and(|instante| *instante <= corte) {
-            cola.pop_front();
-        }
-        if cola.len() >= self.max_por_minuto {
-            return false;
-        }
-        cola.push_back(ahora);
-        true
+    /// La IP que cuenta para el límite, con la cadena de proxies de confianza
+    /// de la 19 (`API_PROXIES_DE_CONFIANZA`).
+    pub fn ip_del_cliente(&self, conexion: IpAddr, cabeceras: &[&str]) -> IpAddr {
+        self.direcciones.ip_del_cliente(conexion, cabeceras)
+    }
+
+    /// Cuota de los reportes con el secreto correcto.
+    pub fn registrar_autenticado(&self, origen: IpAddr) -> Decision {
+        self.autenticados.registrar(origen, Instant::now())
+    }
+
+    /// Cuota de los intentos rechazados, aparte de la del proveedor.
+    pub fn registrar_fallido(&self, origen: IpAddr) -> Decision {
+        self.fallidos.registrar(origen, Instant::now())
     }
 
     /// El secreto recibido contra el configurado, en tiempo constante y
@@ -172,14 +200,18 @@ mod pruebas {
     }
 
     #[test]
-    fn r2_el_limite_cuenta_por_origen() {
+    fn r2_el_limite_cuenta_por_origen_y_por_clase() {
         let runtime = ConfigGpsRuntime::para_pruebas(ModoProveedorGps::Http, Some("s"), 2);
-        assert!(runtime.intentarlo("127.0.0.1"));
-        assert!(runtime.intentarlo("127.0.0.1"));
-        assert!(!runtime.intentarlo("127.0.0.1"));
-        assert!(
-            runtime.intentarlo("10.0.0.9"),
-            "otro origen tiene su ventana"
-        );
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        let otra: IpAddr = "10.0.0.9".parse().unwrap();
+        assert_eq!(runtime.registrar_autenticado(ip), Decision::Permitido);
+        assert_eq!(runtime.registrar_autenticado(ip), Decision::Permitido);
+        assert!(matches!(
+            runtime.registrar_autenticado(ip),
+            Decision::Denegado { .. }
+        ));
+        assert_eq!(runtime.registrar_autenticado(otra), Decision::Permitido);
+        // Los fallos van en su propia ventana: no gastan la del proveedor.
+        assert_eq!(runtime.registrar_fallido(ip), Decision::Permitido);
     }
 }
