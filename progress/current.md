@@ -165,3 +165,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización)
 - Unión 20: init completo de oc2 sigue corriendo. 18: oc3 espera sus focalizadas reglas_* (compilando en segundo plano bajo contención) para el veredicto de API; oc4 sigue con la web (PanelReglas y tipos en curso).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización)
+- Unión 20: init completo de oc2 sigue corriendo (~34 min). Al pasar: fusión a main y cierre de la 20.
+- 18: oc4 continúa la web (PanelReglas/tipos regenerados); oc3 en cierre de su veredicto de API tras focalizadas.
+- Nada despachado esta corrida.
