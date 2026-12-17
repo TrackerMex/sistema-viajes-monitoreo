@@ -52,6 +52,7 @@ pub enum CodigoDeError {
     DobleFactorRequerido,
     SinPermiso,
     NoEncontrado,
+    Limite,
     MetodoNoPermitido,
     SoloLectura,
     Conflicto,

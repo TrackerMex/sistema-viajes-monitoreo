@@ -231,11 +231,13 @@ test("R1 R6 R7 R9 R10 R12 R14 R17 R19 R20: /viajes/123?tramo=2, estructura, Prog
   await expect(bitacora).toContainText("Retraso en tránsito");
   await expect(bitacora).toContainText("Tráfico denso por obra vial.");
 
+  // «Compartir seguimiento» lo agrega enlace-publico-seguimiento (19, R14).
+  await expect(page.getByRole("button", { name: "Compartir seguimiento" })).toBeVisible();
+
   // R14: fuera de alcance de solo lectura no aparece ningún control de escritura/mapa.
   for (const prohibido of [
     "Ver en mapa",
     "Registrar incidencia",
-    "Compartir seguimiento",
     "Compartir ETA",
     "Revisar propuesta",
     "Avisar al cliente",

@@ -4,11 +4,12 @@ import { CalendarPlus } from "lucide-react";
 import { useViajesPaginados } from "../../lib/api/viajes";
 import { hoyEnCdmx } from "../../lib/dominio/fechas";
 import { consultaPortal, filtrosCliente, validarPortal } from "../../lib/dominio/filtrosCliente";
-import { tramoEnCurso } from "../../lib/dominio/viajes";
+import { rutaDeTramo, tramoEnCurso } from "../../lib/dominio/viajes";
 import { Aviso } from "../../lib/ui/Aviso";
 import { Boton } from "../../lib/ui/Boton";
 import { Campo } from "../../lib/ui/Campo";
 import { ColaViajes } from "../../lib/ui/ColaViajes";
+import { DialogoCompartir } from "../../lib/ui/DialogoCompartir";
 import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
@@ -137,7 +138,23 @@ function MisViajes() {
             <Esqueleto etiqueta="Cargando viaje seleccionado" className="min-h-144" />
           ) : viaje ? (
             <>
-              <ResumenMisViajes viaje={viaje} ahora={ahora} />
+              <ResumenMisViajes
+                viaje={viaje}
+                ahora={ahora}
+                acciones={
+                  // R14: para un cliente_editor solo en viajes de sus clientes;
+                  // comparado aquí, en la pantalla, no solo en el componente.
+                  rol === "cliente_editor" &&
+                  clientes.some((cliente) => cliente.id === viaje.cliente_id) ? (
+                    <DialogoCompartir
+                      api={api}
+                      viajeId={viaje.id}
+                      folio={viaje.folio}
+                      subtitulo={`${viaje.folio} · ${rutaDeTramo(tramo)}`}
+                    />
+                  ) : undefined
+                }
+              />
               <TablaProgramadoVsReal
                 tramos={tramos}
                 tramo={busqueda.tramo}

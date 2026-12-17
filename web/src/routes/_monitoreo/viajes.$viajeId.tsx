@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react";
 import { ErrorDeApi } from "../../lib/auth/api";
 import { useFase } from "../../lib/api/fase";
 import { useGuardarMonitoreo } from "../../lib/api/guardarMonitoreo";
-import { tramoEnCurso } from "../../lib/dominio/viajes";
+import { rutaDeTramo, tramoEnCurso } from "../../lib/dominio/viajes";
 import { AccionesEstadoViaje } from "../../lib/ui/AccionesEstadoViaje";
+import { DialogoCompartir } from "../../lib/ui/DialogoCompartir";
 import { CapturaSeguimiento } from "../../lib/ui/CapturaSeguimiento";
 import { BitacoraViaje } from "../../lib/ui/BitacoraViaje";
 import { EnviarPapelera } from "../../lib/ui/EnviarPapelera";
@@ -161,15 +162,23 @@ function Consulta({ id }: { id: number }) {
         miga={"VIAJES / " + viaje.cliente_nombre}
         volver={{ a: "/viajes", etiqueta: "Volver a Viajes" }}
         herramientas={
-          elegido && abierto && viaje.version ? (
-            <RegistrarIncidencia
-              key={elegido.id}
+          <>
+            <DialogoCompartir
               api={api}
-              viaje={viaje}
-              tramo={elegido}
-              version={viaje.version}
+              viajeId={viaje.id}
+              folio={viaje.folio}
+              subtitulo={`${viaje.folio} · ${rutaDeTramo(elegido)}`}
             />
-          ) : null
+            {elegido && abierto && viaje.version ? (
+              <RegistrarIncidencia
+                key={elegido.id}
+                api={api}
+                viaje={viaje}
+                tramo={elegido}
+                version={viaje.version}
+              />
+            ) : null}
+          </>
         }
       />
       {aviso}

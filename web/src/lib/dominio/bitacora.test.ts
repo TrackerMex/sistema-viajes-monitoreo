@@ -71,6 +71,36 @@ describe("R8: formato legible de eventos de bitácora", () => {
     ).toEqual(["Destino: Patio Querétaro → Patio Silao"]);
   });
 
+  it("union-19/R12: los eventos del enlace se leen con etiquetas del dominio y sin token ni URL", () => {
+    expect(etiquetaDeAccion("enlace_creado")).toBe("Enlace creado");
+    expect(etiquetaDeAccion("enlace_actualizado")).toBe("Enlace actualizado");
+    expect(etiquetaDeAccion("enlace_revocado")).toBe("Enlace revocado");
+
+    const lineas = cambiosDeEvento({
+      accion: "enlace_actualizado",
+      antes: { mostrar_horarios: true, mostrar_operador: false, token: "secreto-uno" },
+      despues: {
+        mostrar_horarios: false,
+        mostrar_operador: true,
+        mostrar_mapa: true,
+        vence_el: "2026-12-23T12:00:00-06:00",
+        token: "secreto-dos",
+        token_hash: "huella-secreta",
+        url: "/s/secreto-dos",
+      },
+      motivo: null,
+    });
+    expect(lineas).toContain("Horarios programados y reales: Sí → No");
+    expect(lineas).toContain("Nombre del operador: No → Sí");
+    expect(lineas).toContain("Mapa de la ruta: — → Sí");
+    expect(lineas.join("\n")).toContain("Vencimiento: — → 23/12/2026 12:00");
+    const texto = lineas.join("\n");
+    expect(texto).not.toContain("secreto");
+    expect(texto).not.toContain("huella-secreta");
+    expect(texto).not.toContain("/s/");
+    expect(texto).not.toMatch(/_/);
+  });
+
   it("R8: muestra una acción desconocida de forma legible sin lanzar errores", () => {
     expect(etiquetaDeAccion("seguimiento_guardado")).toBe("Seguimiento guardado");
     expect(etiquetaDeAccion("evento_futuro_raro")).toBe("Evento futuro raro");

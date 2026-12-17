@@ -24,6 +24,10 @@ const ETIQUETAS_ACCION: Record<string, string> = {
   anular_incidencia: "Incidencia anulada",
   enviar_papelera: "Enviado a papelera",
   restaurar: "Restaurado de papelera",
+  // Enlace público de seguimiento (enlace-publico-seguimiento, unión 19)
+  enlace_creado: "Enlace creado",
+  enlace_actualizado: "Enlace actualizado",
+  enlace_revocado: "Enlace revocado",
   // Solicitudes y correcciones de programación
   solicitud_creada: "Solicitud creada",
   solicitud_pendiente: "Solicitud pendiente",
@@ -121,6 +125,11 @@ const ETIQUETAS_CAMPO: Record<string, string> = {
   acciones: "Acciones",
   observaciones: "Observaciones",
   etiqueta: "Etiqueta",
+  // Enlace público (unión 19): los nombres del diálogo de compartir
+  mostrar_mapa: "Mapa de la ruta",
+  mostrar_horarios: "Horarios programados y reales",
+  mostrar_operador: "Nombre del operador",
+  vence_el: "Vencimiento",
 };
 
 /** Códigos de estado que guardan los eventos, con la etiqueta del dominio web. */
@@ -179,8 +188,15 @@ function etiquetaDeCampo(clave: string): string {
   return ETIQUETAS_CAMPO[clave] ?? textoLegible(clave);
 }
 
+const CAMPOS_OCULTOS = new Set(["token", "token_hash", "url"]);
+
 function esIdInterno(clave: string): boolean {
-  return clave === "id" || clave === "despachos" || clave.endsWith("_id");
+  // Token, huella y URL del enlace público nunca se muestran (unión 19, R12):
+  // la API ya no los guarda en el evento, pero la pantalla no los repetiría
+  // aunque un detalle cargado los trajera.
+  return (
+    clave === "id" || clave === "despachos" || CAMPOS_OCULTOS.has(clave) || clave.endsWith("_id")
+  );
 }
 
 function textoDeLista(lista: unknown[]): string {

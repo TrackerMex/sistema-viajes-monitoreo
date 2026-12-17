@@ -5,6 +5,7 @@
 
 pub mod administracion;
 pub mod clerk;
+pub mod enlaces;
 pub mod importador;
 pub mod inventario;
 pub mod lectura;
@@ -49,6 +50,10 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
     (
         "capacidad_escritura",
         "fase local de convivencia (0006). No se importa del PHP",
+    ),
+    (
+        "enlaces",
+        "enlace público de un viaje, de la app nueva (0016). No se importa del PHP",
     ),
     (
         "vinculos_clerk",

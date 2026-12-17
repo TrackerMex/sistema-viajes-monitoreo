@@ -114,6 +114,7 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 |---|---|---|
 | Recurso no encontrado (o de otro cliente) | `AppError::NoEncontrado` (`no_encontrado`) | 404 |
 | Método HTTP no permitido en la ruta (con cabecera `Allow`) | `AppError::MetodoNoPermitido` (`metodo_no_permitido`) | 405 |
+| Enlace público inválido, inexistente, revocado o vencido (ruta sin sesión: mismo cuerpo en los cuatro casos, sin decir cuál) | `AppError::EnlaceNoDisponible` (`no_encontrado`) | 404 |
 | Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
 | Empalme de unidad u operador con otro viaje activo; dice cuál y con qué folio (portal del cliente) | `AppError::Empalme` (`empalme`) | 409 |
 | Dato que ya usa otro registro del cliente, sin distinguir mayúsculas ni acentos | `AppError::FolioRepetido` (`folio_repetido`), `OperadorRepetido` (`operador_repetido`), `UnidadRepetida` (`unidad_repetida`) | 409 |
@@ -127,7 +128,7 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | Rol sin permiso (p. ej. un cliente en una ruta de monitoreo, o escribiendo reales) | `AppError::SinPermiso` (`sin_permiso`) | 403 |
 | No se pueden verificar tokens: JWKS de Clerk inalcanzable y sin llaves de menos de 24 h | `AppError::AutenticacionNoDisponible` (`autenticacion_no_disponible`) | 503 |
 | Datos inválidos (parámetro desconocido, repetido, fuera de rango, horarios fuera de orden o campo faltante) | `AppError::Invalido` (`datos_invalidos`) | 400 |
-| Demasiados intentos | `AppError::Limite` | 429 |
+| Demasiados intentos (p. ej. la ruta pública, 120/min por IP) | `AppError::Limite` (`limite`, con cabecera `Retry-After`) | 429 |
 | Escritura nativa apagada o fase desconocida (capacidad de `migracion-convivencia-lectura` apagada; la guarda corre tras sesión/rol y antes del cuerpo) | `AppError::SoloLectura` (`solo_lectura`); mensaje neutro «La aplicación está en modo de solo lectura.» por omisión (la excepción de las marcas de la 12 conserva el suyo) | 503 |
 | PostgreSQL no responde en 2 s o rechaza la conexión (salud) | `AppError::BaseNoDisponible` (`base_no_disponible`) | 503 |
 | Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |
@@ -213,6 +214,7 @@ En desarrollo, cargo toma los valores de `.cargo/config.toml` (apuntan a
 | `E2E_PUERTO` | Solo pruebas Playwright (`web/playwright.config.ts` y `web/e2e/vite.e2e.config.ts`): puerto local donde corre el servidor Vite de pruebas. Opcional: por omisión `4173` | `pantalla-bitacora` |
 | `TRACKER_PRUEBA_CORREO` | Solo `scripts/clerk-prueba-real` (la prueba `#[ignore]` contra la instancia de desarrollo de Clerk): un buzón real que se le pone al usuario de prueba, porque Clerk no acepta correos `.local` | `migracion-auth-roles` |
 | `API_ADDR` | Dirección IP:puerto donde escucha la API. Opcional: por defecto `127.0.0.1:8080`; en un contenedor, `0.0.0.0:8080` | `migracion-preparacion` |
+| `API_PROXIES_DE_CONFIANZA` | Redes (IP o CIDR, separadas por comas) cuyos `X-Forwarded-For` cuentan para el límite por IP de la ruta pública: solo si la conexión viene de una de estas redes se toma la dirección más a la derecha que no sea de confianza; las entradas inválidas se ignoran. Opcional: vacía por omisión (nadie es de confianza y manda la IP de la conexión) | `enlace-publico-seguimiento` |
 | `RUST_LOG` | Nivel de las trazas de la API (`tracing`), p. ej. `info` o `tracker_api=debug`. Opcional: por defecto `info` | `migracion-preparacion` |
 | `SQLX_OFFLINE` | Solo al compilar: con `true`, las consultas `query!` se verifican contra `api/.sqlx` (`cargo sqlx prepare`) sin conectarse a la base. El CI la pone en `true`; en local no hace falta | `migracion-preparacion` |
 | `WEB_DIR` | Carpeta con el build de la web (`web/dist` en la imagen) que sirve el binario. La define la imagen (`/app/web`); si no está definida, el servidor solo atiende `/api/v2` (desarrollo, con Vite). Si está definida sin un `index.html` válido con el marcador del nonce, la API no arranca y el error nombra la variable sin su valor | `migracion-convivencia-lectura` |

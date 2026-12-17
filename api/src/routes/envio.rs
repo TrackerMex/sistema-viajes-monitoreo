@@ -4,7 +4,7 @@ use crate::{casos::catalogos, error::AppError, routes::AppState};
 use axum::{
     body::{Bytes, to_bytes},
     extract::{FromRequest, Request},
-    http::{HeaderMap, header},
+    http::{HeaderMap, Method, header},
 };
 use serde::{
     Deserialize, Deserializer,
@@ -45,7 +45,14 @@ impl FromRequest<AppState> for EnvioDeAlta {
     async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
         exigir_json(&req)?;
         let clave = clave(req.headers())?;
-        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        // Un enlace puede crearse con todos sus valores por defecto
+        // (enlace-publico-seguimiento, R5).
+        let admite_vacio = req.method() == Method::POST
+            && req
+                .extensions()
+                .get::<axum::extract::MatchedPath>()
+                .is_some_and(|p| p.as_str() == "/api/v2/viajes/{id}/enlaces");
+        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
         Ok(Self { clave, cuerpo })
     }
 }
