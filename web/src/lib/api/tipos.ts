@@ -988,6 +988,7 @@ export interface components {
             entidad: string;
             /** Format: int64 */
             entidad_id: number;
+            entidad_nombre?: string | null;
             folio: string | null;
             /** Format: int64 */
             id: number;

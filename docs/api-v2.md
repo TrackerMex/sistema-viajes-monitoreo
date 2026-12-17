@@ -124,7 +124,9 @@ actor. `tipo` compara la acción exacta (de 1 a 80 caracteres).
 
 Cada evento contiene `id`, `instante`, `actor_id`, `actor_nombre`, `accion`, `entidad`,
 `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`,
-`antes`, `despues`, `motivo` y `regla_proponente`. Los campos sin valor viajan como
+`antes`, `despues`, `motivo`, `regla_proponente` y, opcionalmente, `entidad_nombre`
+(solo cuando `entidad` es `"usuario"` y la cuenta sigue existiendo: devuelve su nombre
+actual, nunca el correo). Los campos sin valor viajan como
 `null`, incluidos `viaje_id` y `folio` en eventos administrativos. Se conserva el
 nombre histórico del actor. El nombre del cliente es el actual, si existe.
 

@@ -2,7 +2,9 @@
 // Reutilizado por BitacoraViaje y BitacoraGeneral para que las etiquetas de
 // acciones y el formato de cambios antes→después vivan en un solo lugar.
 import type { components } from "../api/tipos";
+import { textoRol, type RolEfectivo } from "./administracion";
 import { formatearFechaHora } from "./fechas";
+import { CLAVES_GPS, esJsonGpsReconocido, gpsDe, type EstadoGps } from "./gpsManual";
 
 export type EventoBitacora = components["schemas"]["EventoBitacora"];
 export type FacetasBitacora = components["schemas"]["FacetasBitacora"];
@@ -58,11 +60,15 @@ const ETIQUETAS_CAMPO: Record<string, string> = {
   regreso_origen_real: "Regreso a origen real",
   vacio_real: "Vacío real",
   cita_carga: "Cita de carga",
+  cita_carga_real: "Cita de carga real",
   salida_patio: "Salida de patio",
+  salida_patio_real: "Salida de patio real",
   salida_patio_programada: "Salida de patio programada",
   salida_carga: "Salida de carga",
+  salida_carga_real: "Salida de carga real",
   salida_carga_programada: "Salida de carga programada",
   descarga: "Descarga",
+  descarga_real: "Descarga real",
   descarga_programada: "Descarga programada",
   estado_previo: "Estado previo",
   en_papelera: "En papelera",
@@ -88,6 +94,26 @@ const ETIQUETAS_DE_VALOR_ESTADO: Record<string, string> = {
   rechazada: "Rechazada",
   en_revision: "En revisión",
 };
+
+const ETIQUETAS_ORIGEN: Record<string, string> = {
+  pendiente: "Pendiente",
+  decision: "Decisión",
+  legacy: "Heredado",
+  nativo: "Nativo",
+};
+
+const ETIQUETAS_GPS: Record<EstadoGps, string> = {
+  pending: "Pendiente",
+  ok: "Validado",
+  na: "No aplica",
+};
+
+const ROLES_CONOCIDOS = new Set<string>([
+  "admin",
+  "monitorista",
+  "cliente_editor",
+  "cliente_lector",
+]);
 
 const CAMPOS_DE_ESTADO = new Set(["estado", "estado_previo", "estado_anterior"]);
 
@@ -131,6 +157,15 @@ export function textoValor(valor: unknown): string {
         return formatearFechaHora(valor);
       } catch {
         return valor;
+      }
+    }
+    const rec = valor.trim();
+    if (rec.startsWith("{") || rec.startsWith("[")) {
+      try {
+        const parsed: unknown = JSON.parse(rec);
+        return textoValor(parsed);
+      } catch {
+        return "Formato no reconocido";
       }
     }
     return valor;
@@ -186,7 +221,55 @@ function textoDeLado(clave: string, valor: unknown): string {
   if (CAMPOS_DE_ESTADO.has(clave) && typeof valor === "string") {
     return ETIQUETAS_DE_VALOR_ESTADO[valor] ?? textoLegible(valor);
   }
+  if (clave === "rol" && typeof valor === "string") {
+    return ROLES_CONOCIDOS.has(valor) ? textoRol(valor as RolEfectivo) : textoLegible(valor);
+  }
+  if (clave === "origen" && typeof valor === "string") {
+    return ETIQUETAS_ORIGEN[valor] ?? textoLegible(valor);
+  }
   return textoValor(valor);
+}
+
+type GpsInterpretado =
+  | { tipo: "vacio" }
+  | { tipo: "libre"; texto: string }
+  | { tipo: "mapa"; mapa: Record<string, EstadoGps> }
+  | { tipo: "no_reconocido" };
+
+function interpretarGpsEstado(valor: unknown): GpsInterpretado {
+  if (valor === null || valor === undefined) return { tipo: "vacio" };
+  if (typeof valor !== "string") return { tipo: "no_reconocido" };
+  const crudo = valor.trim();
+  if (!crudo) return { tipo: "vacio" };
+  if (crudo.startsWith("{") || crudo.startsWith("[")) {
+    if (!esJsonGpsReconocido(crudo)) return { tipo: "no_reconocido" };
+    return { tipo: "mapa", mapa: gpsDe({ gps_estado: crudo }) };
+  }
+  return { tipo: "libre", texto: crudo };
+}
+
+function lineasDeGps(valorAntes: unknown, valorDespues: unknown): string[] {
+  const a = interpretarGpsEstado(valorAntes);
+  const d = interpretarGpsEstado(valorDespues);
+  if (a.tipo === "no_reconocido" || d.tipo === "no_reconocido") {
+    return ["Estado GPS: Formato no reconocido"];
+  }
+  if ((a.tipo === "mapa" || a.tipo === "vacio") && (d.tipo === "mapa" || d.tipo === "vacio")) {
+    const lineas: string[] = [];
+    for (const { clave, etiqueta } of CLAVES_GPS) {
+      const estAntes = a.tipo === "mapa" ? a.mapa[clave] : undefined;
+      const estDespues = d.tipo === "mapa" ? d.mapa[clave] : undefined;
+      if (estAntes === estDespues) continue;
+      const tAntes = estAntes ? ETIQUETAS_GPS[estAntes] : "—";
+      const tDespues = estDespues ? ETIQUETAS_GPS[estDespues] : "—";
+      lineas.push(`${etiqueta}: ${tAntes} → ${tDespues}`);
+    }
+    return lineas;
+  }
+  const ladoA = a.tipo === "libre" ? a.texto : a.tipo === "mapa" ? "Validación anterior" : "—";
+  const ladoD = d.tipo === "libre" ? d.texto : d.tipo === "mapa" ? "Validación actualizada" : "—";
+  if (ladoA === ladoD) return [];
+  return [`Estado GPS: ${ladoA} → ${ladoD}`];
 }
 
 export interface EventoCambios {
@@ -220,6 +303,11 @@ export function cambiosDeEvento(evento: EventoCambios): string[] {
         const valorAntes = listaAntes[indice];
         const valorDespues = listaDespues[indice];
         if (JSON.stringify(valorAntes) === JSON.stringify(valorDespues)) continue;
+        if (clave === "estado" && esRegistro(antes) && valorAntes === undefined) continue;
+        if (clave === "gps_estado") {
+          lineas.push(...lineasDeGps(valorAntes, valorDespues));
+          continue;
+        }
         const esListaDeIds =
           Array.isArray(valorAntes) &&
           Array.isArray(valorDespues) &&
@@ -232,6 +320,7 @@ export function cambiosDeEvento(evento: EventoCambios): string[] {
           ? `${textoValor(valorDespues)} (con cambios)`
           : textoDeLado(clave, valorDespues);
         const antesSegunCampo = mismoTamano ? textoAntes : textoDeLado(clave, valorAntes);
+        if (antesSegunCampo === "—" && textoDespues === "—") continue;
         lineas.push(`${etiquetaDeCampo(clave)}: ${antesSegunCampo} → ${textoDespues}`);
       }
     }

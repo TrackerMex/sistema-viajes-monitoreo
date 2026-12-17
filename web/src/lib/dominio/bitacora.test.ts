@@ -220,4 +220,134 @@ describe("R8: formato legible de eventos de bitácora", () => {
       }),
     ).toEqual([]);
   });
+
+  it("B2/R8: gps_estado como texto JSON (forma exacta de monitoreo.rs:190) muestra conceptos y oculta estado sin cambio", () => {
+    const antesGps = JSON.stringify([
+      { key: "desactivar_puerta", status: "pending", ok: false },
+      { key: "paro_motor", status: "pending", ok: false },
+      { key: "boton_panico", status: "ok", ok: true },
+      { key: "motor_puerta", status: "pending", ok: false },
+      { key: "camara", status: "na", ok: false },
+      { key: "ubicacion_correcta", status: "pending", ok: false },
+    ]);
+    const despuesGps = JSON.stringify([
+      { key: "desactivar_puerta", status: "ok", ok: true },
+      { key: "paro_motor", status: "pending", ok: false },
+      { key: "boton_panico", status: "ok", ok: true },
+      { key: "motor_puerta", status: "na", ok: false },
+      { key: "camara", status: "na", ok: false },
+      { key: "ubicacion_correcta", status: "pending", ok: false },
+    ]);
+    const lineas = cambiosDeEvento({
+      accion: "gps",
+      antes: { id: 12, gps_estado: antesGps, gps_timestamp: "2026-12-16T10:00:00-06:00" },
+      despues: {
+        id: 12,
+        estado: "en_curso",
+        gps_estado: despuesGps,
+        gps_timestamp: "2026-12-16T10:15:00-06:00",
+      },
+      motivo: null,
+    });
+    expect(lineas).toEqual([
+      "Desactivar puertas: Pendiente → Validado",
+      "Paro de motor de puerta: Pendiente → No aplica",
+      "Hora GPS: 16/12/2026 10:00 → 16/12/2026 10:15",
+    ]);
+    for (const linea of lineas) expect(linea).not.toMatch(/[{}[\]_]/);
+  });
+
+  it("B2/R8: gps_estado conserva texto libre heredado y oculta JSON no reconocido", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "gps",
+        antes: { id: 12, gps_estado: "Carr. 45D km 120, Gto." },
+        despues: { id: 12, gps_estado: "Carr. 57 km 180, Qro." },
+      }),
+    ).toEqual(["Estado GPS: Carr. 45D km 120, Gto. → Carr. 57 km 180, Qro."]);
+
+    const noReconocido = cambiosDeEvento({
+      accion: "gps",
+      antes: { id: 12, gps_estado: '{"desconocido":1}' },
+      despues: { id: 12, gps_estado: "[1,2,3" },
+    });
+    for (const linea of noReconocido) expect(linea).not.toMatch(/[{}[\]_]/);
+  });
+
+  it("B2/M3: todas las formas de api/src/casos, cli y migrations son legibles sin llaves, corchetes ni guiones bajos", () => {
+    const eventos = [
+      {
+        accion: "seguimiento",
+        antes: { id: 12, salida_patio_real: null },
+        despues: { id: 12, salida_patio_real: "2026-12-16T08:00:00-06:00", estado: "en_curso" },
+      },
+      {
+        accion: "rol_cambiado",
+        antes: { rol: "cliente_lector", origen: "pendiente" },
+        despues: { rol: "cliente_editor", origen: "decision" },
+      },
+      {
+        accion: "registrar_incidencia",
+        antes: { direccion: null },
+        despues: { origen: "viaje", tipo: "demora", direccion: undefined, severidad: "alta" },
+      },
+      {
+        accion: "reapertura",
+        antes: null,
+        despues: { id: 5, estado_previo: "completado", tramos: [1, 2] },
+      },
+      {
+        accion: "clientes_asignados",
+        antes: { clientes: [1] },
+        despues: { clientes: [1, 2] },
+      },
+      {
+        accion: "usuario_vinculado",
+        antes: { clerk_user_id: null },
+        despues: { clerk_user_id: "user_123" },
+      },
+      {
+        accion: "correo_cambiado",
+        antes: null,
+        despues: null,
+      },
+    ];
+    for (const ev of eventos) {
+      for (const linea of cambiosDeEvento(ev)) {
+        expect(linea).not.toMatch(/[{}[\]]/);
+        expect(linea).not.toMatch(/\b[a-z]+_[a-z]+\b/);
+      }
+    }
+    expect(
+      cambiosDeEvento({
+        accion: "seguimiento",
+        antes: { salida_patio_real: null },
+        despues: { salida_patio_real: "2026-12-16T08:00:00-06:00" },
+      }),
+    ).toEqual(["Salida de patio real: — → 16/12/2026 08:00"]);
+    expect(
+      cambiosDeEvento({
+        accion: "rol_cambiado",
+        antes: { rol: "cliente_lector", origen: "pendiente" },
+        despues: { rol: "cliente_editor", origen: "decision" },
+      }),
+    ).toEqual(["Rol: Cliente lector → Cliente editor", "Origen: Pendiente → Decisión"]);
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: { direccion: null },
+        despues: { direccion: undefined },
+      }),
+    ).toEqual([]);
+  });
+
+  it("M4/R8: una lista de objetos tampoco muestra JSON crudo", () => {
+    const lineas = cambiosDeEvento({
+      accion: "evento_futuro",
+      antes: null,
+      despues: { items: [{ nombre: "Uno" }, { nombre: "Dos" }] },
+    });
+    expect(lineas).toEqual(["Items: — → Uno, Dos"]);
+    for (const linea of lineas) expect(linea).not.toMatch(/[{}[\]]/);
+  });
 });

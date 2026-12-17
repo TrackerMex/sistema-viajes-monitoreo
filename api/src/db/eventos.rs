@@ -144,6 +144,7 @@ pub struct FilaBitacora {
     pub entidad_id: i64,
     pub cliente_id: Option<i64>,
     pub cliente_nombre: Option<String>,
+    pub entidad_nombre: Option<String>,
     pub viaje_id: Option<i64>,
     pub folio: Option<String>,
 }
@@ -199,11 +200,13 @@ fn construir_pagina_global(
     .push(instante("p.instante"))
     .push(
         " AS instante, e.actor_id, e.actor_nombre, e.accion, e.entidad, e.entidad_id,
-                   e.cliente_id, c.nombre AS cliente_nombre, e.viaje_id, e.folio,
-                   e.tramo_numero, e.antes, e.despues, e.motivo, e.regla_proponente
+                   e.cliente_id, c.nombre AS cliente_nombre, u.nombre AS entidad_nombre,
+                   e.viaje_id, e.folio, e.tramo_numero, e.antes, e.despues, e.motivo,
+                   e.regla_proponente
             FROM pagina p
             JOIN bitacora_eventos e ON e.id = p.id
             LEFT JOIN clientes c ON c.id = e.cliente_id
+            LEFT JOIN usuarios u ON e.entidad = 'usuario' AND u.id = e.entidad_id
         )
         SELECT (SELECT count(*) FROM visibles),
                COALESCE(jsonb_agg(to_jsonb(detalle) - 'original'

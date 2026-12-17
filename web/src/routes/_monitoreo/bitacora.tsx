@@ -2,7 +2,7 @@
 // filtros sincronizados en la URL, consulta tipada a GET /api/v2/bitacora y
 // buscador global ⌘K / Ctrl K.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 
 import type { operations } from "../../lib/api/tipos";
 import { esFecha, valorParaUrl } from "../../lib/dominio/filtrosViajes";
@@ -68,6 +68,7 @@ function Bitacora() {
     auth: { api },
   } = Route.useRouteContext();
   const busqueda = Route.useSearch();
+  const ubicacion = useLocation();
   const navegar = Route.useNavigate();
   const ahora = useAhora();
 
@@ -117,6 +118,7 @@ function Bitacora() {
         consultando={consulta.isFetching && !rangoInvalido}
         error={consulta.error}
         filtros={busqueda}
+        claveNavegacion={ubicacion.state.__TSR_index ?? ubicacion.href}
         alCambiarFiltros={(siguiente, reemplazar) =>
           void navegar({
             search: validarBusquedaBitacora(siguiente as Record<string, unknown>),

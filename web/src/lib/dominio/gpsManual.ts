@@ -63,3 +63,36 @@ export function gpsDe(
   }
   return gps;
 }
+
+const CLAVES_CONOCIDAS = new Set<string>(CLAVES_GPS.map((c) => c.clave));
+
+function esClaveGps(clave: string): boolean {
+  const canonica = ALIAS_GPS[clave] ?? clave;
+  return CLAVES_CONOCIDAS.has(canonica);
+}
+
+/** Indica si un texto JSON corresponde a una estructura válida de validación GPS. */
+export function esJsonGpsReconocido(crudo: string): boolean {
+  try {
+    const leido: unknown = JSON.parse(crudo);
+    if (Array.isArray(leido)) {
+      if (leido.length === 0) return true;
+      return leido.some((item) => {
+        if (typeof item === "string") return esClaveGps(item);
+        if (item !== null && typeof item === "object") {
+          const clave =
+            (item as Record<string, unknown>).clave ?? (item as Record<string, unknown>).key;
+          return typeof clave === "string" && esClaveGps(clave);
+        }
+        return false;
+      });
+    }
+    if (leido !== null && typeof leido === "object") {
+      const claves = Object.keys(leido);
+      return claves.length === 0 || claves.some(esClaveGps);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
