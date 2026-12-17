@@ -352,8 +352,11 @@ describe("InformesPeriodo", () => {
   it("r38_antigüedad_del_gps", async () => {
     await montar();
     await consultarPeriodo();
-    expect(await screen.findByText(/Validado · .*hace 12 min/)).toBeTruthy();
-    expect(screen.getByText("Sin fecha de validación")).toBeTruthy();
+    // El texto va en la tabla y en la tarjeta de celular (mismo contenido).
+    expect((await screen.findAllByText(/Validado · .*hace 12 min/)).length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(screen.getAllByText("Sin fecha de validación").length).toBeGreaterThanOrEqual(1);
     expect(document.body.textContent).not.toContain("Sin GPS");
   });
 
@@ -631,5 +634,43 @@ describe("InformesPeriodo", () => {
     expect(cuerpoPut?.version_consulta).toBe("v-consulta-1");
     const avisos = await screen.findAllByRole("status");
     expect(avisos.some((a) => a.textContent?.includes("Informe guardado en Informes."))).toBe(true);
+  });
+
+  it("r30_color_en_curso_usa_texto_no_el_verde_de_a_tiempo", async () => {
+    await montar();
+    await consultarPeriodo();
+    await screen.findByRole("button", { name: /Total \(5\)/ });
+    // La fila «En curso» de los indicadores no comparte el verde de «A tiempo».
+    const filaDe = (etiqueta: string) =>
+      screen
+        .getAllByText(etiqueta, { exact: true })
+        .map((el) => el.closest("li"))
+        .find((li) => li?.innerHTML.includes("bg-"));
+    const filaEnCurso = filaDe("En curso");
+    expect(filaEnCurso?.innerHTML).toContain("bg-texto");
+    expect(filaEnCurso?.innerHTML).not.toContain("bg-ok");
+    expect(filaDe("A tiempo")?.innerHTML).toContain("bg-ok");
+  });
+
+  it("r30_guardar_sin_titulo_dice_que_falta_junto_al_campo", async () => {
+    await montar();
+    await consultarPeriodo();
+    await screen.findByRole("button", { name: /Total \(5\)/ });
+    const titulo = screen.getByLabelText(/Título del informe/);
+    const guardar = screen.getByRole("button", { name: "Guardar informe" });
+    expect(guardar).toHaveProperty("disabled", true);
+    const descritoPor = titulo.getAttribute("aria-describedby") ?? "";
+    expect(descritoPor).not.toBe("");
+    const ayuda = descritoPor
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+    expect(ayuda).toContain("Escribe un título para guardar");
+
+    fireEvent.change(titulo, { target: { value: "Informe de diciembre" } });
+    expect(screen.getByRole("button", { name: "Guardar informe" })).not.toHaveProperty(
+      "disabled",
+      true,
+    );
   });
 });

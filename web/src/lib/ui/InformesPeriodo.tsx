@@ -36,9 +36,10 @@ import { Vacio } from "./Vacio";
 
 export type ModoInformes = "kpis" | "informes" | "guardados";
 
-// Color por estado según visual-direction §3 (tokens `--color-*`): ok para
-// «A tiempo» y «En curso» (el tono ok de `estados.ts`), retraso para «Con
-// retraso», acento para lo programado y neutro para cancelados (3c/H7).
+// Color por estado según visual-direction §3 (tokens `--color-*`): ok solo
+// para «A tiempo»; «En curso» va en `texto` (el negro con que la línea de
+// tiempo marca dónde va el viaje), retraso para «Con retraso», acento para
+// lo programado y neutro para cancelados (3c/H7, encargo 3h).
 // `etiquetaFila` va en singular para un tramo («Programado»); los indicadores
 // siguen en plural (3d/5).
 const CATEGORIAS = [
@@ -49,7 +50,7 @@ const CATEGORIAS = [
     etiquetaFila: "Con retraso",
     claseBarra: "bg-retraso",
   },
-  { id: "en_ruta", etiqueta: "En curso", etiquetaFila: "En curso", claseBarra: "bg-ok" },
+  { id: "en_ruta", etiqueta: "En curso", etiquetaFila: "En curso", claseBarra: "bg-texto" },
   {
     id: "programados",
     etiqueta: "Programados",
@@ -522,7 +523,18 @@ export function InformesPeriodo({
           consultar, pero no guardar, descargar ni retirar informes.
         </Aviso>
       ) : null}
-      {fallo ? <Aviso tono="error">{fallo}</Aviso> : null}
+      {fallo ? (
+        <Aviso
+          tono="error"
+          acciones={
+            <Boton variante="borde" onClick={() => void consultar()}>
+              Reintentar
+            </Boton>
+          }
+        >
+          {fallo}
+        </Aviso>
+      ) : null}
       {conflictoCopia ? (
         <Aviso
           tono="info"
@@ -685,6 +697,11 @@ export function InformesPeriodo({
                 <Campo
                   tipo="texto"
                   etiqueta="Título del informe"
+                  ayuda={
+                    !titulo.trim() && !soloLectura && !esCliente
+                      ? "Escribe un título para guardar"
+                      : undefined
+                  }
                   disabled={soloLectura || esCliente}
                   value={titulo}
                   onChange={(e) => setTitulo(e.currentTarget.value)}
@@ -765,6 +782,7 @@ export function InformesPeriodo({
                 titulo={modo === "kpis" ? "Viajes del periodo" : "Detalle del informe ejecutivo"}
                 columnas={columnas}
                 filas={filasTabla}
+                tarjetas
                 vacio="No hay tramos para estos filtros."
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -908,6 +926,7 @@ export function InformesPeriodo({
           ) : (
             <TablaDeInforme
               titulo="Detalle de la copia guardada"
+              tarjetas
               columnas={COLUMNAS_EJECUTIVO}
               filas={detalle.detalle.filas.map((fila) => [
                 fila.folio,

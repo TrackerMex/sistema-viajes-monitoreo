@@ -32,6 +32,12 @@ export interface PropsDeTablaDeInforme {
    * lee completa con sus acciones a la vista, sin desplazamiento lateral.
    */
   apiladaEnMovil?: boolean | undefined;
+  /**
+   * Tarjetas bajo `md` (768 px, detalle del informe, encargo 3h): las dos
+   * primeras celdas van de título (folio y económico) y el resto con su
+   * etiqueta; desde `md` se lee la tabla, que se desplaza en su marco.
+   */
+  tarjetas?: boolean | undefined;
 }
 
 export function TablaDeInforme({
@@ -40,9 +46,40 @@ export function TablaDeInforme({
   filas,
   vacio,
   apiladaEnMovil = false,
+  tarjetas = false,
 }: PropsDeTablaDeInforme) {
   return (
     <Tarjeta tono="hoja" className="min-w-0 wrap-anywhere">
+      {tarjetas ? (
+        <ul className="flex min-w-0 flex-col gap-4 md:hidden" aria-label={`${titulo} en tarjetas`}>
+          {filas.map((fila, indice) => (
+            <li key={indice} className="min-w-0 rounded-tarjeta border border-borde p-3">
+              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-titulo-tarjeta">
+                <span className="wrap-anywhere">{fila[0]}</span>
+                {fila[1] != null ? <span className="text-texto-2">{fila[1]}</span> : null}
+              </p>
+              <dl className="mt-2 flex flex-col gap-2">
+                {columnas.slice(2).map((columna, indiceCelda) => (
+                  <div
+                    key={columna.id}
+                    className="flex min-w-0 items-baseline justify-between gap-3"
+                  >
+                    <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
+                    <dd
+                      className={cn(
+                        "min-w-0 wrap-anywhere text-right",
+                        columna.derecha && "tabular-nums",
+                      )}
+                    >
+                      {fila[indiceCelda + 2]}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {apiladaEnMovil ? (
         <ul
           className="flex min-w-0 flex-col gap-5 sm:hidden"
@@ -72,7 +109,13 @@ export function TablaDeInforme({
           ))}
         </ul>
       ) : null}
-      <div className={cn("min-w-0 overflow-x-auto", apiladaEnMovil && "hidden sm:block")}>
+      <div
+        className={cn(
+          "min-w-0 overflow-x-auto",
+          apiladaEnMovil && "hidden sm:block",
+          tarjetas && "hidden md:block",
+        )}
+      >
         <Table aria-label={titulo} className="ancho-minimo-tabla [&_td]:min-w-24 [&_th]:min-w-24">
           <TableHeader>
             <TableRow>

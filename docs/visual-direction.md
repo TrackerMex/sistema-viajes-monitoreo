@@ -254,6 +254,8 @@ Sobre **shadcn/ui** con primitivas de **Base UI** (`sistema-de-diseno`, design).
 | Completado | ok | `CircleCheck` |
 | Cancelado | neutro | `Ban` |
 
+En los indicadores del informe, «En curso» va en `texto` (el negro con que la línea de tiempo marca dónde va el viaje), nunca en el verde `ok`: ese tono es solo de «A tiempo» (enmienda técnica del leader, 2026-12-17).
+
 ## 7. Textos de la interfaz
 
 Siguen la voz de `docs/product.md` §7. Los botones nombran la acción y **una acción se llama igual en todo el flujo**: «Compartir seguimiento» (no también «Compartir ETA»), «Registrar incidencia» (no también «Nueva incidencia»), «Revisar propuesta» (y «Revisar propuestas» para la lista). Los errores no se disculpan y dicen cómo seguir. Nada de lorem ipsum ni métricas comparativas inventadas («vs. 197 el martes pasado»): una variación solo aparece cuando hay histórico real. Los datos del prototipo son de ejemplo y no pasan al código.

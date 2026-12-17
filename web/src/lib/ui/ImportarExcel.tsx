@@ -21,6 +21,7 @@ import {
   type PlantillaImportacion,
   type VistaPrevia,
 } from "../api/importaciones";
+import { conConteo } from "../dominio/concordancia";
 import { hoyEnCdmx } from "../dominio/fechas";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
@@ -352,7 +353,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       setDiagnosticosAMostrar(10);
       setConfirmada(null);
       anunciar?.(
-        `Vista previa lista: ${resultado.totales.nuevas} tramos nuevos y ${resultado.totales.con_errores} filas con errores.`,
+        `Vista previa lista: ${conConteo(resultado.totales.nuevas, "tramo nuevo", "tramos nuevos")} y ${conConteo(resultado.totales.con_errores, "fila con errores", "filas con errores")}.`,
       );
     };
     try {
@@ -430,7 +431,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           .catch(() => undefined);
       }
       anunciar?.(
-        `Importación aplicada: ${resultado.viajes_creados} viajes creados y ${resultado.tramos_creados} tramos nuevos.`,
+        `Importación aplicada: ${conConteo(resultado.viajes_creados, "viaje creado", "viajes creados")} y ${conConteo(resultado.tramos_creados, "tramo nuevo", "tramos nuevos")}.`,
       );
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
@@ -898,9 +899,9 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           ) : null}
           {previa.totales.con_errores > 0 ? (
             <p className="text-cuerpo-chico text-retraso wrap-anywhere">
-              No se puede confirmar: hay {previa.totales.con_errores}{" "}
-              {previa.totales.con_errores === 1 ? "fila con errores" : "filas con errores"}. Corrige
-              el archivo y vuelve a validarlo.
+              No se puede confirmar: hay{" "}
+              {conConteo(previa.totales.con_errores, "fila con errores", "filas con errores")}.
+              Corrige el archivo y vuelve a validarlo.
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-3">
@@ -926,7 +927,8 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
 
       {confirmada ? (
         <Aviso tono="exito" titulo="Importación aplicada">
-          Se crearon {confirmada.viajes_creados} viajes y {confirmada.tramos_creados} tramos nuevos.{" "}
+          {conConteo(confirmada.viajes_creados, "viaje creado", "viajes creados")} y{" "}
+          {conConteo(confirmada.tramos_creados, "tramo nuevo", "tramos nuevos")}.{" "}
           <EnlaceBoton variante="enlace" to="/viajes">
             Ver viajes
           </EnlaceBoton>

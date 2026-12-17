@@ -298,9 +298,11 @@ describe("ImportarExcel", () => {
     await screen.findByText(/Importación aplicada:/);
     const avisos = await screen.findAllByRole("status");
     expect(avisos.some((a) => a.textContent?.includes("Importación aplicada:"))).toBe(true);
-    expect(avisos.some((a) => a.textContent?.includes("1 viajes creados"))).toBe(true);
+    expect(avisos.some((a) => a.textContent?.includes("1 viaje creado"))).toBe(true);
     expect(avisos.some((a) => a.textContent?.includes("3 tramos nuevos"))).toBe(true);
-    expect(await screen.findByText(/Se crearon 1 viajes y 3 tramos nuevos/)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/1 viaje creado y 3 tramos nuevos/)).length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("link", { name: "Ver viajes" })).toBeTruthy();
     // Tras confirmar se vuelve a consultar el catálogo (refresco sin repetir la escritura).
     await waitFor(() =>
@@ -501,7 +503,9 @@ describe("ImportarExcel", () => {
         data: { viajes_creados: 1, tramos_creados: 3, desde: "2026-12-16", hasta: "2026-12-17" },
       });
     });
-    expect(await screen.findByText(/Se crearon 1 viajes y 3 tramos nuevos/)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/1 viaje creado y 3 tramos nuevos/)).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("r31_confirmar_queda_bloqueado_en_solo_lectura_aun_con_vista_previa", async () => {
