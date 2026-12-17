@@ -4,6 +4,127 @@
  */
 
 export interface paths {
+    "/api/v2/admin/cliente-usuario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Da de alta juntos un cliente (nuevo o elegido) y una cuenta con rol cliente. */
+        post: operations["admin_crear_cliente_usuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/clientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo completo de clientes, también los inactivos, por nombre. */
+        get: operations["admin_clientes"];
+        put?: never;
+        /** Da de alta un cliente activo con un slug único. */
+        post: operations["admin_crear_cliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cambia el nombre o el estado de un cliente. El slug no cambia. */
+        patch: operations["admin_editar_cliente"];
+        trace?: never;
+    };
+    "/api/v2/admin/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totales y altas recientes de clientes y usuarios. */
+        get: operations["admin_resumen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo completo de cuentas, también las inactivas, con la más nueva primero. */
+        get: operations["admin_usuarios"];
+        put?: never;
+        /** Da de alta una cuenta pendiente de vincularse a Clerk. */
+        post: operations["admin_crear_usuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/usuarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cambia el nombre y/o el rol de una cuenta, o la activa y desactiva. */
+        patch: operations["admin_editar_usuario"];
+        trace?: never;
+    };
+    "/api/v2/admin/usuarios/{id}/clientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplaza el conjunto de clientes asignados de una cuenta. */
+        put: operations["admin_asignar_clientes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/yo": {
         parameters: {
             query?: never;
@@ -16,6 +137,23 @@ export interface paths {
          *     efectivo. No se guarda en caché.
          */
         get: operations["yo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/bitacora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eventos de viajes y de administración. Solo admin y monitorista con segundo factor. */
+        get: operations["listar_bitacora"];
         put?: never;
         post?: never;
         delete?: never;
@@ -198,6 +336,70 @@ export interface paths {
         get: operations["de_hoy"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["planificaciones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-leida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_leida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-leidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_leidas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/planificaciones/marcar-todas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["marcar_todas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -751,11 +953,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Los dos ids del alta combinada (R10). */
+        AltaClienteUsuario: {
+            /** Format: int64 */
+            cliente_id: number;
+            /** Format: int64 */
+            usuario_id: number;
+        };
         AnulacionIncidencia: {
             motivo: string;
         };
         AplicacionEdicion: {
             comentario?: string | null;
+        };
+        AsignacionDeClientes: {
+            /** @description El conjunto completo: lo que no está se retira. */
+            cliente_ids: number[];
         };
         AvanceIncidencia: {
             estado: components["schemas"]["EstadoIncidencia"];
@@ -770,6 +983,11 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        /** @description Exactamente uno de los dos campos. */
+        CambioDeCliente: {
+            activo?: boolean;
+            nombre?: string;
+        };
         /**
          * @description Cuerpo de `PATCH /api/v2/contactos/{id}`: solo lo que cambia. Una lista
          *     sustituye a la guardada.
@@ -783,6 +1001,12 @@ export interface components {
             observaciones?: string | null;
             prioridad?: string | null;
             telefonos?: string[];
+        };
+        /** @description `nombre` y/o `rol`, o solo `activo`. */
+        CambioDeCuenta: {
+            activo?: boolean;
+            nombre?: string;
+            rol?: components["schemas"]["RolAsignable"];
         };
         /** @description Cuerpo de `PATCH /api/v2/operadores/{id}`: solo lo que cambia. */
         CambioDeOperador: {
@@ -810,16 +1034,63 @@ export interface components {
             salida_patio_real?: string | null;
             vacio_real?: string | null;
         };
+        /** @description Un cliente del catálogo, activo o no (R2). */
+        ClienteAdmin: {
+            activo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            slug: string;
+            /** Format: int64 */
+            unidades_activas: number;
+            /**
+             * Format: int64
+             * @description Usuarios con este cliente asignado, también los inactivos.
+             */
+            usuarios_asignados: number;
+            /** @description Versión opaca de la ficha para `If-Match`. */
+            version: string;
+        };
+        /** @description Un cliente asignado a una cuenta, activo o no (R3). */
+        ClienteAsignado: {
+            activo: boolean;
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
         ClienteDeSesion: {
             /** Format: int64 */
             id: number;
             nombre: string;
         };
+        ClienteNuevo: {
+            nombre: string;
+        };
+        ClienteReciente: {
+            activo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
+        /** @description Exactamente uno de `cliente_id` (activo) o `cliente_nombre` (nuevo). */
+        ClienteYUsuarioNuevos: {
+            /** Format: int64 */
+            cliente_id?: number;
+            cliente_nombre?: string;
+            /** Format: email */
+            correo: string;
+            nombre: string;
+            rol: components["schemas"]["RolDeCliente"];
+        };
         /**
          * @description `code` estable de un error (docs/conventions.md, «Manejo de errores»).
          * @enum {string}
          */
-        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
+        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
         /** @enum {string} */
         Comprobacion: "ok" | "pending" | "na";
         ConceptosGps: {
@@ -878,6 +1149,43 @@ export interface components {
         CorreccionDeViaje: {
             folio?: string;
             tramos?: components["schemas"]["TramoCorregido"][];
+        };
+        /** @description Una cuenta del catálogo, activa o no (R3). */
+        CuentaAdmin: {
+            activo: boolean;
+            /** @description Por nombre, con los inactivos que conserva como historial. */
+            clientes: components["schemas"]["ClienteAsignado"][];
+            correo: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            motivo: components["schemas"]["MotivoDeRevision"] | null;
+            nombre: string;
+            origen: components["schemas"]["OrigenDeRol"] | null;
+            rol: components["schemas"]["RolEfectivo"] | null;
+            /** @description Versión opaca de la ficha para `If-Match`. */
+            version: string;
+            /** @description Si tiene vínculo con Clerk. Sin él, la cuenta no puede entrar. */
+            vinculado: boolean;
+        };
+        CuentaNueva: {
+            /** @description Al menos un cliente activo para un rol cliente; vacío para `monitorista`. */
+            cliente_ids: number[];
+            /** Format: email */
+            correo: string;
+            nombre: string;
+            rol: components["schemas"]["RolAsignable"];
+        };
+        CuentaReciente: {
+            activo: boolean;
+            correo: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            rol: components["schemas"]["RolEfectivo"] | null;
         };
         DecisionEdicion: {
             comentario?: string | null;
@@ -1025,6 +1333,36 @@ export interface components {
         };
         /** @enum {string} */
         EstadoIncidencia: "abierta" | "en_seguimiento" | "resuelta";
+        EventoBitacora: {
+            accion: string;
+            /** Format: int64 */
+            actor_id: number | null;
+            actor_nombre: string;
+            antes: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: int64 */
+            cliente_id: number | null;
+            cliente_nombre: string | null;
+            despues: {
+                [key: string]: unknown;
+            } | null;
+            entidad: string;
+            /** Format: int64 */
+            entidad_id: number;
+            entidad_nombre?: string | null;
+            folio: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            instante: string;
+            motivo: string | null;
+            regla_proponente: string | null;
+            /** Format: int32 */
+            tramo_numero: number | null;
+            /** Format: int64 */
+            viaje_id: number | null;
+        };
         EventoViaje: {
             accion: string;
             actor_nombre: string;
@@ -1040,6 +1378,11 @@ export interface components {
             /** Format: int32 */
             tramo_numero?: number | null;
         };
+        FacetaBitacora: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
         /** @description Una unidad con viajes, para el filtro de unidad (R11). */
         FacetaDeUnidad: {
             cliente_nombre: string;
@@ -1048,6 +1391,12 @@ export interface components {
             unidad_id: number;
             /** Format: int64 */
             viajes: number;
+        };
+        /** @description Opciones globales, independientes de la página y los filtros actuales. */
+        FacetasBitacora: {
+            clientes: components["schemas"]["FacetaBitacora"][];
+            tipos: string[];
+            usuarios: components["schemas"]["FacetaBitacora"][];
         };
         /**
          * @description Facetas del listado (R11): con todos los filtros menos `unidad`, como
@@ -1151,6 +1500,16 @@ export interface components {
             /** @description El `resumen` de `GET /api/v2/viajes?desde=<hoy>&hasta=<hoy>`. */
             viajes: components["schemas"]["ResumenDeViajes"];
         };
+        ListaClientesAdmin: {
+            clientes: components["schemas"]["ClienteAdmin"][];
+            /** @description Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`). */
+            escritura_nativa: boolean;
+        };
+        ListaCuentasAdmin: {
+            /** @description Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`). */
+            escritura_nativa: boolean;
+            usuarios: components["schemas"]["CuentaAdmin"][];
+        };
         ListaIncidencias: {
             /** Format: int64 */
             activas: number;
@@ -1161,6 +1520,15 @@ export interface components {
             pagina: number;
             /** Format: int64 */
             total: number;
+        };
+        ListaPlanificaciones: {
+            /**
+             * Format: int64
+             * @description Lotes sin leer en los últimos 14 días, incluidos los que exceden el límite de 30.
+             */
+            no_leidas: number;
+            notificaciones: components["schemas"]["LotePlanificacion"][];
+            solo_lectura: boolean;
         };
         ListadoDeContactos: {
             /** @description Por nombre e id. */
@@ -1237,11 +1605,45 @@ export interface components {
             total: number;
             viajes: components["schemas"]["Viaje"][];
         };
+        LotePlanificacion: {
+            cliente: string;
+            /** Format: int64 */
+            cliente_id: number;
+            creador: string | null;
+            /** Format: date */
+            fecha_viaje_desde: string | null;
+            /** Format: date */
+            fecha_viaje_hasta: string | null;
+            /** Format: int64 */
+            id: number;
+            leida: boolean;
+            /** Format: date */
+            lote_fecha: string;
+            /** Format: date-time */
+            registrado_at: string;
+            /** Format: int64 */
+            total_viajes: number;
+            /** Format: int64 */
+            viajes_nuevos: number;
+        };
+        MarcaPlanificacion: {
+            /** Format: int64 */
+            id: number;
+        };
+        MarcasPlanificaciones: {
+            /** @description Se toman los primeros 100 enteros positivos. */
+            ids: number[];
+        };
         /**
          * @description Por qué se empalma un viaje.
          * @enum {string}
          */
         MotivoDeEmpalme: "unidad" | "operador";
+        /**
+         * @description Por qué una cuenta activa no tiene rol efectivo.
+         * @enum {string}
+         */
+        MotivoDeRevision: "admin_legacy" | "editor_legacy" | "lector_sin_clientes" | "rol_legacy_cambio";
         MotivoPapelera: {
             motivo: string;
         };
@@ -1283,6 +1685,11 @@ export interface components {
          * @enum {string}
          */
         OrdenDeViajes: "reciente" | "salida_asc" | "salida_desc" | "estado" | "incidencias";
+        /**
+         * @description De dónde sale el rol efectivo de una cuenta.
+         * @enum {string}
+         */
+        OrigenDeRol: "decision" | "automatico";
         /** @description Origen, lugar de carga y destino capturados a mano para un despacho. */
         OrigenDestino: {
             destino?: string | null;
@@ -1297,6 +1704,16 @@ export interface components {
         };
         /** @enum {string} */
         OrigenIncidencia: "viaje" | "seguimiento";
+        PaginaBitacora: {
+            eventos: components["schemas"]["EventoBitacora"][];
+            facetas?: components["schemas"]["FacetasBitacora"];
+            /** Format: int64 */
+            limite: number;
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginaDeEventos: {
             eventos: components["schemas"]["EventoViaje"][];
             /** Format: int64 */
@@ -1354,6 +1771,26 @@ export interface components {
             operacion: string;
             version: string;
         };
+        /** @description Totales y altas recientes (R4). */
+        ResumenAdmin: {
+            /** Format: int64 */
+            clientes_activos: number;
+            /** @description Hasta cinco, también inactivos. */
+            clientes_recientes: components["schemas"]["ClienteReciente"][];
+            /**
+             * Format: int64
+             * @description Despachos programados para hoy en Ciudad de México, con la papelera.
+             */
+            despachos_hoy: number;
+            /** @description Si la aplicación acepta escrituras (la misma lectura que `/api/v2/fase`). */
+            escritura_nativa: boolean;
+            /** Format: int64 */
+            unidades_activas: number;
+            /** Format: int64 */
+            usuarios_activos: number;
+            /** @description Hasta cinco, también inactivos. */
+            usuarios_recientes: components["schemas"]["CuentaReciente"][];
+        };
         /** @description Conteos sobre todos los viajes que cumplen los filtros (R11). */
         ResumenDeViajes: {
             /**
@@ -1399,6 +1836,16 @@ export interface components {
             valores_vigentes?: unknown;
             version?: string;
         };
+        /**
+         * @description Roles que concede la web. `admin` queda en el canal de operador.
+         * @enum {string}
+         */
+        RolAsignable: "monitorista" | "cliente_editor" | "cliente_lector";
+        /**
+         * @description Roles del alta combinada de cliente y usuario.
+         * @enum {string}
+         */
+        RolDeCliente: "cliente_editor" | "cliente_lector";
         /**
          * @description Rol efectivo de un usuario.
          * @enum {string}
@@ -1779,6 +2226,963 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_crear_cliente_usuario: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteYUsuarioNuevos"];
+            };
+        };
+        responses: {
+            /** @description Los dos ids */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AltaClienteUsuario"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `cliente_ya_existe`, `cliente_inactivo`, `correo_ya_registrado`, `reservado_al_operador` o `conflicto` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_clientes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clientes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaClientesAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_crear_cliente: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClienteNuevo"];
+            };
+        };
+        responses: {
+            /** @description Cliente creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `cliente_ya_existe` o `conflicto` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_editar_cliente: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versión de la ficha entre comillas dobles */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioDeCliente"];
+            };
+        };
+        responses: {
+            /** @description Cliente vigente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin cliente con ese id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `cliente_ya_existe` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `ficha_actualizada` */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `version_requerida` */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_resumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totales y recientes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_usuarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuentas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaCuentasAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_crear_usuario: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CuentaNueva"];
+            };
+        };
+        responses: {
+            /** @description Cuenta creada, sin acceso hasta vincularse */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuentaAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `correo_ya_registrado`, `cliente_inactivo`, `sin_cliente_activo`, `reservado_al_operador` o `conflicto` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_editar_usuario: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versión de la ficha entre comillas dobles */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioDeCuenta"];
+            };
+        };
+        responses: {
+            /** @description Cuenta vigente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuentaAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin cuenta con ese id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `reservado_al_operador`, `ultimo_admin`, `sin_cliente_activo` o `conflicto` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `ficha_actualizada` */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `version_requerida` */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    admin_asignar_clientes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versión de la ficha entre comillas dobles */
+                "If-Match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AsignacionDeClientes"];
+            };
+        };
+        responses: {
+            /** @description Cuenta con sus clientes vigentes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuentaAdmin"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Sin cuenta con ese id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `cliente_inactivo`, `sin_cliente_activo` o `reservado_al_operador` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `ficha_actualizada` */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `version_requerida` */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     yo: {
         parameters: {
             query?: never;
@@ -1811,6 +3215,104 @@ export interface operations {
              *     `doble_factor_requerido` (monitoreo sin segundo factor).
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_bitacora: {
+        parameters: {
+            query?: {
+                /** @description Primer día incluido en Ciudad de México. */
+                desde?: string;
+                /** @description Último día incluido en Ciudad de México. */
+                hasta?: string;
+                /** @description Fragmento literal sin distinguir mayúsculas ni acentos. */
+                folio?: string;
+                cliente?: number;
+                /** @description Id del actor. */
+                usuario?: number;
+                /** @description Acción exacta. */
+                tipo?: string;
+                /** @description Por omisión false. */
+                incluir_facetas?: boolean;
+                /** @description Por omisión 50. */
+                limite?: number;
+                /** @description Por omisión 1. */
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eventos por instante e id descendentes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaBitacora"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Solo se permite GET */
+            405: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3061,6 +4563,328 @@ export interface operations {
              * @description `base_no_disponible` (PostgreSQL no responde) o
              *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    planificaciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_leida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcaPlanificacion"];
+            };
+        };
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_leidas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcasPlanificaciones"];
+            };
+        };
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_todas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 30 lotes ordenados del más reciente al más antiguo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaPlanificaciones"];
+                };
+            };
+            /** @description datos_invalidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_sesion */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description sin_permiso, sin_acceso o doble_factor_requerido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description cuerpo_demasiado_grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description tipo_no_admitido */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description error_interno */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Servicio no disponible o, al marcar, solo_lectura durante la convivencia. */
             503: {
                 headers: {
                     [name: string]: unknown;

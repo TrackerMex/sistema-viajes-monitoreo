@@ -25,13 +25,6 @@ reviewer: en curso; init.sh y Playwright completos sobre la unión con la 14, la
 
 ## Plantilla (sesión sin iniciar)
 
-```
-feature: —
-inicio: —
-agentes lanzados: —
-estado: sin sesión activa
-```
-
 ---
 
 _Cuando inicies una sesión, reemplaza la plantilla con:_

@@ -6,7 +6,7 @@ los originales en PHP, ver el [inventario](api-legacy.md).
 
 ## Contrato común
 
-Las ocho rutas aceptan GET con `Authorization: Bearer <token de Clerk>`. Devuelven JSON
+Las rutas de lectura aceptan GET con `Authorization: Bearer <token de Clerk>`. Devuelven JSON
 con `Cache-Control: no-store`. Primero se verifica la sesión, luego los parámetros y
 después el acceso en PostgreSQL. Los roles `admin` y `monitorista` requieren segundo factor.
 Los roles `cliente_lector` y `cliente_editor` ven únicamente sus clientes activos, incluso
@@ -14,12 +14,12 @@ si solicitan otros en los filtros. Si la intersección es vacía, la colección 
 
 | Entrada | Formato |
 |---|---|
-| `cliente`, `unidad` e id de viaje | Solo dígitos, de 1 a 9 223 372 036 854 775 807 |
+| `cliente`, `usuario`, `unidad` e id de viaje | Solo dígitos, de 1 a 9 223 372 036 854 775 807 |
 | `clientes`, `despachos` | De 1 a 100 ids separados por comas. Se deduplican |
 | `desde`, `hasta` | Día real `AAAA-MM-DD`, límites inclusivos y en orden |
 | `pagina`, `limite` | Página de 1 a 10 000 y tamaño de 1 a 500. Por omisión 1 y 50 |
 | Banderas | `true` o `false` |
-| `q`, `monitorista` | De 1 a 100 caracteres tras quitar los espacios de los extremos |
+| `q`, `monitorista`, `folio` | De 1 a 100 caracteres tras quitar los espacios de los extremos |
 | `lector` | Correo de 3 a 255 caracteres con una arroba |
 
 En las colecciones paginadas, `total` cuenta todas las coincidencias. Una página posterior
@@ -47,6 +47,7 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 |---|---|---|
 | `/viajes` | `clientes`, `unidad`, `desde`, `hasta`, `estado`, `q`, `monitorista`, `solo_activos`, `con_incidencias`, `con_retraso`, `incluir_cancelados`, `con_tramos`, `incluir_resumen`, `orden`, `pagina`, `limite` | `viajes[]`, `total`, `pagina`, `limite`, `orden` y opcionalmente `resumen` y `facetas` |
 | `/viajes/{id}` | Id de viaje en la ruta. `pagina_eventos`, `limite_eventos` | `viaje` con sus tramos e incidencias. Cada tramo trae `dia_captura`, nulo sin despacho vinculado. `version` sale para monitoreo y `cliente_editor`, y `eventos` solo para monitoreo |
+| `/bitacora` | `desde`, `hasta`, `folio`, `cliente`, `usuario`, `tipo`, `incluir_facetas`, `pagina`, `limite` | Solo monitoreo. `eventos[]`, `total`, `pagina`, `limite` y, si se piden, `facetas` |
 | `/unidades` | `cliente` obligatorio. Si falta, 400 | `unidades[]` activas por económico e id, con `operador_id` (nulo si no tiene uno activo del catálogo) y `version`. Un cliente ajeno o inexistente produce lista vacía |
 | `/kpis/hoy` | `clientes` | `fecha` local, `viajes` con el resumen del día, `tramos_en_curso` e `incidencias` con `total`, `alta`, `media`, `baja` |
 | `/despachos` | `clientes`, `desde`, `hasta`, `lector`, `pagina`, `limite` | `despachos[]`, `total`, `pagina`, `limite` |
@@ -111,6 +112,31 @@ internas de incidencias y eventos. En el detalle se omite también la versión
 de monitoreo. Enviar parámetros válidos de paginación de eventos como cliente
 no modifica la respuesta ni revela conteos. El filtro `monitorista` sigue
 devolviendo 403 antes de calcular resúmenes y facetas.
+
+### Bitácora general
+
+`GET /api/v2/bitacora` da a `admin` y `monitorista` la misma vista de todos los eventos.
+Ambos roles de cliente reciben `403 sin_permiso`. El orden es `instante DESC, id DESC`.
+Los filtros se combinan. `desde` y `hasta` abarcan días completos de Ciudad de México.
+`folio` busca un fragmento literal sin distinguir mayúsculas ni acentos. Los caracteres
+`%`, `_` y `\` son literales. `cliente` y `usuario` comparan los ids del cliente y del
+actor. `tipo` compara la acción exacta (de 1 a 80 caracteres).
+
+Cada evento contiene `id`, `instante`, `actor_id`, `actor_nombre`, `accion`, `entidad`,
+`entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`,
+`antes`, `despues`, `motivo`, `regla_proponente` y, opcionalmente, `entidad_nombre`
+(el nombre actual del registro hablado, si sigue existiendo: la cuenta para
+`"usuario"`, el económico para `"unidad"`, el nombre para `"operador"` y
+`"contacto"`, y la etiqueta —si no viene vacía— para `"ruta"` y
+`"tramo_catalogo"`; nunca un teléfono ni un correo). Los campos sin valor viajan como
+`null`, incluidos `viaje_id` y `folio` en eventos administrativos. Se conserva el
+nombre histórico del actor. El nombre del cliente es el actual, si existe.
+
+Solo `incluir_facetas=true` añade `facetas`. Cada lista contiene hasta 500 opciones
+distintas de todo el historial, con independencia de la página y los filtros.
+`clientes` y `usuarios` llevan `id` y `nombre`, ordenados por nombre e id. Para un
+usuario con varios nombres se toma el del último evento. `tipos` contiene las acciones
+en orden alfabético. Se excluyen los ids nulos de los selectores.
 
 ### Incidencias
 
@@ -396,3 +422,110 @@ Con un cliente ajeno o inexistente, las lecturas por cliente responden 200 con l
 | Un contacto se guarda por `id`, sin `legacy_key`: guardar otra vez no lo duplica. Los teléfonos van uno por línea | `r45_r46_cambiar_un_contacto_no_lo_duplica` y `r45_crear_un_contacto` |
 | Estado y municipio van en mayúsculas también con acentos («QUERÉTARO»). El PHP dejaba «QUERéTARO» | `r44_cada_fotografia…`, casos de `obtener_numeros_emergencia` |
 | Los errores no dicen nada de MariaDB, de PostgreSQL ni del valor recibido | `r45_r46_el_economico…` y `portal_cliente_catalogos.rs::r4_r5_r6…` |
+
+## Administración (`migracion-administracion`)
+
+Rutas bajo `/api/v2/admin`, solo para el rol efectivo `admin` con segundo factor. El orden de las
+comprobaciones es: sesión, rol, fase, cabeceras, cuerpo y estado guardado. Todas contestan con
+`Cache-Control: no-store`. Los GET siguen abiertos en convivencia; las escrituras contestan 503 `solo_lectura`.
+
+| Método y ruta | Cuerpo | Cabecera | Éxito |
+|---|---|---|---|
+| `GET /admin/resumen` | — | — | 200: totales activos, `despachos_hoy` (hoy en Ciudad de México, con la papelera) y hasta cinco altas recientes de cada catálogo |
+| `GET /admin/clientes` | — | — | 200: `clientes[]` por nombre e id, también inactivos, con sus dos conteos |
+| `POST /admin/clientes` | `{nombre}` | `Idempotency-Key` | 201 con la ficha |
+| `PATCH /admin/clientes/{id}` | Uno de `{nombre}` o `{activo}` | `If-Match` | 200 con la ficha |
+| `GET /admin/usuarios` | — | — | 200: `usuarios[]` por alta e id descendentes, con rol efectivo, origen o motivo, `vinculado` y sus clientes |
+| `POST /admin/usuarios` | `{nombre, correo, rol, cliente_ids}` | `Idempotency-Key` | 201 con la ficha, sin acceso hasta vincularse |
+| `PATCH /admin/usuarios/{id}` | `{nombre?, rol?}` o solo `{activo}` | `If-Match` | 200 con la ficha |
+| `PUT /admin/usuarios/{id}/clientes` | `{cliente_ids}`, el conjunto completo | `If-Match` | 200 con la ficha |
+| `POST /admin/cliente-usuario` | `cliente_id` o `cliente_nombre`, más `nombre`, `correo` y `rol` cliente | `Idempotency-Key` | 201 con `cliente_id` y `usuario_id` |
+
+Los tres GET incluyen `escritura_nativa`. `rol` es `monitorista`, `cliente_editor` o `cliente_lector`. `cliente_ids`
+va vacío para `monitorista` en el alta.
+
+- **Altas.** Repetir la clave con los mismos datos devuelve la ficha vigente sin duplicarla; con otros datos, 409
+  `conflicto`. El alta combinada guarda todo o nada.
+- **Cambios.** `If-Match` lleva la `version` de la ficha entre comillas dobles. Sin ella, 428 `version_requerida`;
+  con una vieja, 412 `ficha_actualizada`. Un cambio que deja la ficha igual no registra evento. Reenviar el mismo
+  conjunto de clientes devuelve la ficha aunque la versión sea vieja: es el reintento de una respuesta perdida.
+- **Versión de la cuenta.** Cambia con el nombre, el correo, el estado, el rol, los clientes asignados y el vínculo,
+  también si los cambia el operador. No cambia con el baneo en Clerk ni con el nombre de un cliente.
+- **Clientes de una cuenta.** Un rol cliente activo conserva al menos un cliente activo. Un cliente inactivo puede
+  conservarse o retirarse, no añadirse. Una cuenta de `monitorista` o sin rol decidido también puede recibir
+  clientes, sin cambiar lo que ve, para pasarla después a un rol cliente. La excepción es un `lector` heredado sin
+  decisión: su primer cliente activo le da el acceso automático de `cliente_lector`.
+
+| Estado | `code` | Cuándo |
+|---|---|---|
+| 400 | `datos_invalidos` | Campo desconocido, nulo o de otro tipo, nombre vacío, de más de 150 caracteres o con saltos de línea, correo inválido o de más de 190, rol fuera del catálogo, id de cliente inexistente en el cuerpo, id de ruta no positivo. Nombra el campo y su regla, nunca el valor |
+| 404 | `no_encontrado` | Id de ruta válido sin ficha |
+| 409 | `cliente_ya_existe` | Nombre repetido según la comparación del catálogo: sin mayúsculas, acentos ni espacios al final |
+| 409 | `correo_ya_registrado` | Correo de otra ficha, activa o no. Esa ficha no cambia |
+| 409 | `cliente_inactivo`, `sin_cliente_activo` | Se añade un cliente inactivo, o un rol cliente se quedaría sin ninguno activo |
+| 409 | `reservado_al_operador` | Conceder `admin`, o cambiar rol, estado o clientes de un `admin` o de la cuenta propia |
+| 409 | `ultimo_admin` | Quitaría el último `admin` efectivo, activo, vinculado y sin baneo registrado |
+| 409 | `conflicto` | Cambiar el rol de una cuenta inactiva, o repetir una clave con otros datos |
+| 412, 428 | `ficha_actualizada`, `version_requerida` | Versión vieja o ausente |
+| 413, 415 | `cuerpo_demasiado_grande`, `tipo_no_admitido` | Más de 64 KiB, o un cuerpo que no es JSON |
+
+Cada cambio guarda su evento en `bitacora_eventos` en la misma transacción, con ids y valores de negocio y sin
+correos. Esos eventos los leen `admin` y `monitorista`, nunca un rol cliente.
+
+### Equivalencia con `src/admin/*.php`
+
+Las fotografías están en `api/tests/fixtures/paridad/bitacora/src/admin/` y
+`api/tests/fixtures/escrituras/bitacora/src/admin/`. `api/tests/administracion_paridad.rs` repite cada caso.
+
+| PHP | v2 | Campos y diferencias intencionales |
+|---|---|---|
+| `GET clientes.php` | `GET /admin/clientes` | `total_unidades` → `unidades_activas`, `total_usuarios` → `usuarios_asignados`, `activo` booleano, fechas RFC 3339. El empate de nombre se resuelve por id |
+| `GET usuarios.php` | `GET /admin/usuarios` | `email` → `correo`, `role` → `rol` efectivo, nombres de cliente → objetos. Se retira `tabs` |
+| `GET resumen.php` | `GET /admin/resumen` | `clientesActivos`, `usuariosActivos`, `unidadesActivas`, `despachosHoy`, `ultimosClientes` y `ultimosUsuarios` pasan a `snake_case` y a `*_recientes`. «Hoy» es el de Ciudad de México |
+| `POST clientes.php` sin `id` | `POST /admin/clientes` | Con un nombre existente el PHP reactivaba ese cliente: ahora es 409 y no cambia. El slug sigue la misma regla, con sufijos `-2`, `-3` |
+| `POST clientes.php` con `id` | `PATCH /admin/clientes/{id}` | Un id ausente contestaba 200: ahora es 404. Nombre y estado se cambian por separado |
+| `POST usuarios.php` alta | `POST /admin/usuarios` | Con un correo existente el PHP sobrescribía la cuenta: ahora es 409. Un cliente inexistente se descartaba: ahora es 400. Sin contraseña temporal |
+| `POST usuarios.php` cambio | `PATCH /admin/usuarios/{id}` y `PUT …/clientes` | Por id, no por correo. Las asignaciones se reemplazan: el PHP solo las añadía. El correo lo cambia el operador |
+| `POST cliente_usuario.php` | `POST /admin/cliente-usuario` | Reactivaba el cliente por su nombre y sobrescribía la cuenta: ahora los dos casos son 409 y no queda nada a medias |
+
+## Planificaciones registradas por clientes
+
+Las cuatro rutas de `/notificaciones/planificaciones` requieren una sesión de
+`admin` o `monitorista` con segundo factor. No admiten parámetros de consulta.
+Responden con `Cache-Control: no-store`. Las marcas son por usuario y no requieren
+`If-Match` ni `Idempotency-Key`.
+
+| Método y sufijo | Cuerpo y efecto |
+|---|---|
+| GET sin sufijo | Devuelve los lotes de los últimos 14 días. Nunca detecta viajes ni modifica lecturas. |
+| POST `/marcar-leida` | `{"id":42}` marca un lote. Si el id positivo no existe, devuelve 200 sin insertar una lectura. |
+| POST `/marcar-leidas` | `{"ids":[42,43]}` toma los primeros 100 enteros positivos. Un id repetido se marca una sola vez. |
+| POST `/marcar-todas` | Sin cuerpo o con `{}` marca todos los lotes de la ventana, incluidos los que no aparecen en la lista. |
+
+Cada respuesta 200 contiene `notificaciones`, `no_leidas` y `solo_lectura`.
+Las marcas devuelven el listado actualizado. Se muestran hasta 30 lotes de
+`planificacion_registrada`, del más reciente al más antiguo por `registrado_at`,
+con desempate por id descendente. El contador incluye todos los lotes sin leer
+desde hace 14 días, con el instante inicial incluido.
+
+Cada lote lleva `id`, `cliente_id`, `cliente`, `creador` (nombre, correo o
+`null`), `lote_fecha`, `total_viajes`, `viajes_nuevos`, `leida`,
+`fecha_viaje_desde`, `fecha_viaje_hasta` y `registrado_at`. Los extremos del
+intervalo pueden ser `null` en datos importados. Al marcar se guarda el total
+del momento. Si crece, la diferencia vuelve a aparecer como viajes nuevos
+y el lote queda sin leer para quien aún no conoce esos viajes.
+
+La API responde 401 `sin_sesion` o 403 `sin_acceso`, `sin_permiso` (roles
+cliente) o `doble_factor_requerido` antes de comprobar la fase. En convivencia
+o ante una fase desconocida el listado indica `solo_lectura: true`. Las tres
+marcas devuelven 503 `solo_lectura` antes de leer el cuerpo. Con escritura activa,
+un id ausente o inválido, una lista sin enteros positivos o un cuerpo incorrecto
+producen 400 `datos_invalidos`. Se acepta JSON de hasta 64 KiB (413 al excederlo,
+415 para otro tipo de contenido).
+
+En la paridad con `src/notificaciones/planificaciones.php`, `data` pasa a
+`notificaciones`, `registrado_at` usa RFC 3339 en Ciudad de México y la fase
+se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografías.
+El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
+`marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.
+

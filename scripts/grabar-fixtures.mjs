@@ -8,7 +8,7 @@
 // de conexión: no hay forma de apuntarlo a otra base.
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -63,6 +63,10 @@ const CREDENCIALES_EXTRA = {
 };
 const HORA_PHP = new Set(["expires_at", "exp", "iat", "nbf"]);
 const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g;
+/** Un hash de contraseña (bcrypt o argon2) nunca llega a una fotografía. */
+const HASH = /\$2[abxy]\$\d\d\$|\$argon2/;
+/** Las altas de cuentas del PHP: las únicas que fotografían `usuarios`. */
+const ADMIN = "src/admin/";
 
 // ── Normalización (R19): función pura ──────────────────────────────────
 
@@ -336,10 +340,13 @@ function cambiadas(antes, despues) {
   return [...tablas].filter((t) => antes[t] !== despues[t]).sort();
 }
 
-// R43. Solo tablas del escenario sintético. Nunca la tabla de credenciales,
-// expresiones SQL, filtros de filas ni nombres de columna aportados por el caso.
+// R43. Solo tablas del escenario sintético. Nunca expresiones SQL, filtros de
+// filas ni nombres de columna aportados por el caso. `usuarios` solo la pueden
+// pedir las escrituras de src/admin/, y sin leer las columnas de SECRETAS.
+const SECRETAS = { usuarios: ["password_hash"] };
 const TABLAS = new Set([
   "clientes",
+  "usuarios",
   "unidades",
   "operadores",
   "usuario_clientes",
@@ -388,7 +395,8 @@ export function filas(tablas, consultar = sql) {
     const campos = consultar(`SHOW COLUMNS FROM \`${tabla}\`;`, BASE)
       .split("\n")
       .filter(Boolean)
-      .map((linea) => linea.split("\t"));
+      .map((linea) => linea.split("\t"))
+      .filter(([nombre]) => !SECRETAS[tabla]?.includes(nombre));
     const claves = campos.filter((c) => c[3] === "PRI").map(([nombre]) => `\`${nombre}\``);
     if (!claves.length || campos.some(([nombre]) => !/^[a-zA-Z0-9_]+$/.test(nombre))) {
       throw new Error(`R43: columnas o clave primaria no válidas en ${tabla}`);
@@ -481,6 +489,17 @@ function credenciales(usuarios, nombre) {
   return { correo: usuario.correo, clave: CLAVES[usuario.correo] };
 }
 
+/**
+ * El cuerpo de un alta de src/admin/ con una clave temporal al azar, y el que
+ * se guarda en la fotografía, sin ella (`clave_temporal` en casos.json).
+ */
+export function conClaveTemporal(cuerpo) {
+  return {
+    enviado: { ...cuerpo, passwordTemporal: randomUUID() },
+    registrado: { ...cuerpo, passwordTemporal: "<clave>" },
+  };
+}
+
 async function grabarCaso(endpoint, caso, contexto) {
   const partes = interpretarId(endpoint.id);
   const consulta = Object.fromEntries(partes.consulta);
@@ -500,6 +519,9 @@ async function grabarCaso(endpoint, caso, contexto) {
       [campos.correo]: correo,
       [campos.clave]: "<clave>",
     };
+  }
+  if (caso.clave_temporal) {
+    ({ enviado: cuerpo, registrado: cuerpoRegistrado } = conClaveTemporal(cuerpo ?? {}));
   }
   const usuario = caso.usuario ?? null;
   const token = usuario ? contexto.tokens[usuario] : undefined;
@@ -649,8 +671,12 @@ export async function grabarEscritura(
   normalizarHoraGps(endpoint.id, caso.cuerpo, resultado);
   normalizarCapturadoHoy(caso.capturado_hoy, resultado);
   normalizarEtiquetaOculta(endpoint.id, resultado);
-  if (JSON.stringify(resultado).match(JWT)) {
+  const texto = JSON.stringify(resultado);
+  if (texto.match(JWT)) {
     throw new Error(`R43: ${endpoint.id} ${caso.caso}: token en la fotografía`);
+  }
+  if (HASH.test(texto)) {
+    throw new Error(`R43: ${endpoint.id} ${caso.caso}: hash de contraseña en la fotografía`);
   }
   return resultado;
 }
@@ -903,11 +929,16 @@ function validarEscritura(id, caso, usuarios) {
   ) {
     throw error("consulta inválida o cambio de la acción del inventario");
   }
+  const deAdmin = partes.app === "bitacora" && partes.ruta.startsWith(ADMIN);
+  if (caso.tablas.includes("usuarios") && !deAdmin) {
+    throw error("la tabla usuarios solo se fotografía en src/admin/");
+  }
   const datos = JSON.stringify([consulta, caso.cuerpo]);
   if (
     caso.credenciales ||
+    (caso.clave_temporal !== undefined && (caso.clave_temporal !== true || !deAdmin)) ||
     datos.match(JWT) ||
-    /"(?:token|authorization|password(?:_hash)?|clave|contraseña)":/i.test(datos)
+    /"(?:token|authorization|password(?:_hash|Temporal)?|clave|contraseña)":/i.test(datos)
   ) {
     throw error("no se permiten credenciales");
   }

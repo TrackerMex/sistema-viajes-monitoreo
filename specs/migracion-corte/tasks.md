@@ -14,7 +14,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 ## R1 — Inventario íntegro
 
 - [ ] (1) Escribir test que falla para R1 al quitar un selector de cuerpo, repetir un id y alterar una huella o método.
-- [ ] (2) Implementación mínima para cotejar índice, detalle, 84 ids de la matriz y versión de origen.
+- [ ] (2) Implementación mínima para cotejar índice, detalle, los ids de la matriz y versión de origen, calculando los conteos (portados, pendientes y fotografías) al empezar la feature y otra vez en la candidata, sin cifras fijas en la spec. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R2 — Equivalente o retiro autorizado
@@ -79,7 +79,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R12 — Restauración previa
 
-- [ ] (1) Escribir test que falla para R12 al presentar archivos íntegros que no restauran relaciones, secuencias o permisos.
+- [ ] (1) Escribir test que falla para R12 al presentar archivos íntegros que no restauran relaciones, secuencias o permisos. La lista previa al corte incluye el ensayo del trámite con una instancia real de Clerk de la 14. (enmienda técnica del leader, 2026-12-16).
 - [ ] (2) Implementación mínima para probar recuperación aislada y cotejar el manifiesto antes de T.
 - [ ] (3) Refactor con tests verdes.
 
@@ -91,7 +91,7 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R14 — Drenaje
 
-- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar. Interrumpir con SIGTERM antes y después del commit y entre usuarios de Clerk. Exigir salida 0 antes de 5 s sin reinicio, servidor vivo y prueba del exclusivo de fase libre, soltándolo de inmediato.
+- [ ] (1) Escribir test que falla para R14 al dejar una corrida periódica, un reintento y una petición abierta al iniciar, con la detención como `stop` explícito del servicio `refresco` (enmienda técnica del leader, 2026-12-16). Interrumpir con SIGTERM antes y después del commit y entre usuarios de Clerk. Exigir salida 0 antes de 5 s sin reinicio, servidor vivo y prueba del exclusivo de fase libre, soltándolo de inmediato.
 - [ ] (2) Implementación mínima para suspender lanzamientos y comprobar fin de las operaciones activas. Detener solo `refresco` según 11 §15.
 - [ ] (3) Refactor con tests verdes.
 
@@ -187,8 +187,8 @@ Nombrar cada test con el R-id y conservar la paridad de R3 al implementar cada p
 
 ## R30 — Vuelta sin cambios
 
-- [ ] (1) Escribir test que falla para R30 al comparar aborto anterior a la activación con una ventana sin tráfico en que escribió el detector. Rechazar el procedimiento de retirada de convivencia desde la congelación.
-- [ ] (2) Implementación mínima para probar ausencia de cambios tanto locales como remotos antes de omitir la exportación.
+- [ ] (1) Escribir test que falla para R30 al comparar aborto anterior a la activación con una ventana sin tráfico en que escribió el detector, y al correr `clerk sincronizar` con la escritura apagada tras un cambio de contraseña nativo: debe impedirse o avisarse antes de reabrir PHP. (enmienda técnica del leader, 2026-12-16). Rechazar el procedimiento de retirada de convivencia desde la congelación.
+- [ ] (2) Implementación mínima para probar ausencia de cambios tanto locales como remotos antes de omitir la exportación, y para definir el lugar de despliegue donde corren los trámites del operador de la 14 (`clerk invitar`, `vincular`, `reconciliar`, `correo` y `accesos`) con el rol dueño y `CLERK_SECRET_KEY` tras retirar `refresco`. (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R31 — Exportar todas las confirmaciones

@@ -8,6 +8,7 @@ import { useContext, type ReactNode } from "react";
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
 import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
+import { CampanaNotificaciones } from "../ui/CampanaNotificaciones";
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
@@ -80,6 +81,11 @@ function MarcoDeSesion({
       alAbrirMiCuenta={() => auth.abrirMiCuenta()}
       alCerrarSesion={() => void auth.cerrarSesion()}
       aviso={aviso}
+      campana={
+        grupo === "monitoreo" ? (
+          <CampanaNotificaciones api={auth.api} idSesion={auth.idSesion} />
+        ) : undefined
+      }
     >
       {children}
     </MarcoApp>

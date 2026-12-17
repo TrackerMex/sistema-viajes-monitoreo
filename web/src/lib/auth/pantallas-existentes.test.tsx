@@ -139,27 +139,57 @@ describe("R33: /entrar, /sin-acceso y /doble-factor", () => {
 });
 
 describe("R33: layouts con MarcoApp", () => {
-  for (const [rol, ruta, titulo] of [
-    ["admin", "/inicio", "Inicio"],
-    ["cliente_lector", "/mis-viajes", "Mis viajes"],
+  for (const [rol, ruta, titulo, esperados] of [
+    [
+      "admin",
+      "/inicio",
+      "Inicio",
+      [
+        "Inicio",
+        "Viajes",
+        "Despacho",
+        "Incidencias",
+        "Bitácora",
+        "Papelera",
+        "Solicitudes de edición",
+        "Administración",
+      ],
+    ],
+    [
+      "monitorista",
+      "/inicio",
+      "Inicio",
+      ["Inicio", "Viajes", "Despacho", "Incidencias", "Bitácora", "Papelera"],
+    ],
+    // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
+    [
+      "cliente_lector",
+      "/mis-viajes",
+      "Mis viajes",
+      ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos"],
+    ],
+    [
+      "cliente_editor",
+      "/mis-viajes",
+      "Mis viajes",
+      ["Mis viajes", "Planificar viaje", "Mis solicitudes", "Unidades", "Contactos"],
+    ],
   ] as const) {
+    const esMonitoreo = rol === "admin" || rol === "monitorista";
     it(`R33: el layout de ${rol} con MarcoApp, su destino «${titulo}» y la página con EncabezadoPagina`, async () => {
       respuestas.set(YO, yo(rol, "Ana Pérez"));
       montar(ruta);
       const encabezado = await screen.findByRole("heading", {
-        name: rol === "admin" ? /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/ : titulo,
+        name: esMonitoreo ? /^(Buenos días|Buenas tardes|Buenas noches), Ana Pérez$/ : titulo,
         level: 1,
       });
       const nav = screen.getByRole("navigation", { name: "Navegación principal" });
       const destinos = within(nav)
         .getAllByRole("link")
         .filter((a) => a.getAttribute("aria-label") !== "TrackerMex");
-      expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual(
-        rol === "admin"
-          ? ["Inicio", "Viajes", "Despacho", "Incidencias", "Papelera", "Solicitudes de edición"]
-          : // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
-            [titulo, "Mis solicitudes", "Unidades", "Contactos"],
-      );
+      expect(destinos.map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual([
+        ...esperados,
+      ]);
       const [destino] = destinos;
       expect(destino?.getAttribute("aria-current")).toBe("page");
       expect(destino?.querySelector("svg.lucide-layout-grid")).toBeTruthy();
@@ -169,9 +199,7 @@ describe("R33: layouts con MarcoApp", () => {
       expect(main.id).toBe("contenido");
       expect(main.contains(encabezado)).toBe(true);
       expect(encabezado.closest("header")).toBeTruthy();
-      expect(
-        within(main).getByText(rol === "admin" ? /H · CDMX$/ : "Transportes Uno"),
-      ).toBeTruthy();
+      expect(within(main).getByText(esMonitoreo ? /H · CDMX$/ : "Transportes Uno")).toBeTruthy();
       expect(screen.getAllByRole("main")).toHaveLength(1);
       expect(controlesSinFocoNiTamano()).toEqual([]);
     });

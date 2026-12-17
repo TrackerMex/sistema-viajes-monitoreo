@@ -2,7 +2,13 @@
 // «Contactos» en modo consulta; lo único que nunca ve es «Planificar viaje».
 import { describe, expect, it } from "vitest";
 
-import { destinosDeCliente } from "./navegacion";
+import {
+  DESTINOS_DE_ADMIN,
+  DESTINOS_DE_CLIENTE,
+  DESTINOS_DE_MONITOREO,
+  destinosDeCliente,
+  destinosDeMonitoreo,
+} from "./navegacion";
 
 const nombres = (esEditor: boolean) =>
   destinosDeCliente(esEditor)
@@ -23,5 +29,27 @@ describe("R50: destinosDeCliente", () => {
       "Unidades",
       "Contactos",
     ]);
+  });
+});
+
+// migracion-administracion, R19: «Administración» solo aparece para admin.
+describe("R19: destino Administración", () => {
+  it("solo está en DESTINOS_DE_ADMIN y solo llega al grupo administrador", () => {
+    const deAdmin = DESTINOS_DE_ADMIN.flat();
+    expect(deAdmin).toContainEqual(
+      expect.objectContaining({ nombre: "Administración", a: "/admin" }),
+    );
+    expect(DESTINOS_DE_MONITOREO.flat()).not.toContainEqual(
+      expect.objectContaining({ nombre: "Administración" }),
+    );
+    expect(DESTINOS_DE_CLIENTE.flat()).not.toContainEqual(
+      expect.objectContaining({ nombre: "Administración" }),
+    );
+    expect(destinosDeMonitoreo(true, undefined).flat()).toContainEqual(
+      expect.objectContaining({ nombre: "Administración", a: "/admin" }),
+    );
+    expect(destinosDeMonitoreo(false, undefined).flat()).not.toContainEqual(
+      expect.objectContaining({ nombre: "Administración" }),
+    );
   });
 });

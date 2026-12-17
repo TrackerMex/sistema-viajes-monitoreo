@@ -634,7 +634,9 @@ async fn r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate(pool: PgPoo
     let ruta = "/api/v2/viajes/5";
     let antes = api.ok(ruta, MONITORISTA).await;
     // El nombre del autor y el folio se toman de la instantánea histórica.
-    // El segundo viaje y la fila sin viaje comparten folio a propósito.
+    // El segundo viaje y la fila sin viaje comparten folio a propósito. Un
+    // evento administrativo no puede llevar viaje ni folio: lo impide la base
+    // (administracion_base, R16 de migracion-administracion).
     preparar(&pool, r#"
         INSERT INTO bitacora_eventos
           (id, operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
@@ -648,9 +650,9 @@ async fn r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate(pool: PgPoo
            2, 5, 'ANTERIOR', NULL, NULL, '{"texto":"Carga"}', NULL, NULL),
           (14, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'nota_agregada', 'viaje', 3,
            2, 3, 'LB-0202', NULL, NULL, '{"texto":"Otro viaje"}', NULL, NULL),
-          (15, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'usuario', 2,
+          (15, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'otra', 2,
            2, NULL, 'LB-0202', NULL, NULL, '{}', NULL, NULL),
-          (16, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'usuario', 2,
+          (16, gen_random_uuid(), '2026-12-13 10:00-06', 1, 'Ana', 'alta', 'otra', 2,
            2, 5, 'LB-0202', NULL, NULL, '{}', NULL, NULL)
     "#).await;
     let uno = api

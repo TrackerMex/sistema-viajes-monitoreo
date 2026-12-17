@@ -24,12 +24,12 @@ tags: [harness, spec]
 ## R3 — Envío de mensaje por monitoreo o cliente (incluido `cliente_lector`) + evento en bitácora
 
 - [ ] (1) Escribir test que falla para R3
-- [ ] (2) Implementación mínima que lo pasa
+- [ ] (2) Implementación mínima que lo pasa, con `EnvioDeAlta` de la 14 (solo clave, sin `If-Match`) (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes
 
 ## R4 — Inmutabilidad de mensajes (sin edición ni borrado en API ni en PostgreSQL)
 
-- [ ] (1) Escribir test que falla para R4
+- [ ] (1) Escribir test que falla para R4, incluido el 405 en JSON con `Allow` siguiendo el patrón de la 12 y la 14 (`method_not_allowed_fallback` con `AppError::MetodoNoPermitido`); el `Allow: POST` de las rutas solo-POST lo agrega esta feature (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
@@ -41,8 +41,8 @@ tags: [harness, spec]
 
 ## R6 — Registro de aviso al operador, generación de enlace `wa.me` y bitácora
 
-- [ ] (1) Escribir test que falla para R6
-- [ ] (2) Implementación mínima que lo pasa
+- [ ] (1) Escribir test que falla para R6, incluida la cadena de teléfono `viaje → unidad → operador asignado → operadores.telefonos`, con respaldo en `unidades.telefonos` si no hay operador o teléfono (enmienda técnica del leader, 2026-12-16)
+- [ ] (2) Implementación mínima que lo pasa, con `EnvioDeAlta` de la 14 (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes
 
 ## R7 — Lectura de campana de mensajes para la otra parte
@@ -53,20 +53,20 @@ tags: [harness, spec]
 
 ## R8 — Marcar mensajes como leídos por usuario (RLS)
 
-- [ ] (1) Escribir test que falla para R8
+- [ ] (1) Escribir test que falla para R8, con `EscrituraDeNotificaciones` de la 12 en las dos marcas, sin clave ni recibo, y `marcar-todas` con cuerpo vacío o `{}` (un campo de más es 400) (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R9 — Punto de extensión `publicar_aviso_regla` para `motor-reglas`
 
-- [ ] (1) Escribir test que falla para R9
+- [ ] (1) Escribir test que falla para R9, con el evento de la regla con `actor_id` nulo y `regla_proponente` con valor, y el escritor y política solo para `tracker_servicio` de esta feature (enmienda técnica del leader, 2026-12-16)
 - [ ] (2) Implementación mínima que lo pasa
 - [ ] (3) Refactor con tests verdes
 
 ## R10 — Componente `ConversacionViaje` en detalle del viaje y en Mis viajes
 
 - [ ] (1) Escribir test que falla para R10
-- [ ] (2) Implementación mínima que lo pasa
+- [ ] (2) Implementación mínima que lo pasa, con el área de texto de esta feature salvo la variante multilínea que la 15 ya haya dejado en `Campo.tsx` (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes
 
 ## R11 — Diálogo «Avisar al operador por WhatsApp» en monitoreo con apertura de `wa.me`

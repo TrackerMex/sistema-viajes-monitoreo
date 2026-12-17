@@ -61,7 +61,7 @@ describe("R9: BitacoraViaje dibuja los eventos", () => {
     expect(screen.getByText(/Tramo 2/)).toBeTruthy();
     expect(screen.getByText(/María Hernández/)).toBeTruthy();
     expect(screen.getAllByText(/16\/12\/2026/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/salida patio real/i)).toBeTruthy();
+    expect(screen.getByText(/salida de patio real/i)).toBeTruthy();
     expect(screen.getByText(/Motivo: Cierre del tramo tras la descarga/)).toBeTruthy();
     expect(screen.getByText(/Regla: motor-horarios/)).toBeTruthy();
     expect(screen.getByText(/TN-0102/)).toBeTruthy();
@@ -262,5 +262,34 @@ describe("R40 y R42: texto largo y controles", () => {
       expect(/^|.*focus-visible:/.test(boton.getAttribute("class") ?? ""), nombre).toBe(true);
     }
     expect(within(document.body).getByRole("heading", { name: "Bitácora del viaje" })).toBeTruthy();
+  });
+
+  it("B5/R8: textos con «[» o «{», GPS heredado con «[» y origen libre se leen literales en la bitácora del viaje", () => {
+    montar({
+      eventos: pagina([
+        {
+          ...EVENTO_BASE,
+          id: 50,
+          accion: "registrar_incidencia",
+          antes: undefined,
+          despues: {
+            notas: "[URGENTE] Llanta trasera, se avisó al cliente",
+            instrucciones: "{ver correo}",
+            origen: "PATIO_NORTE",
+          },
+        },
+        {
+          ...EVENTO_BASE,
+          id: 51,
+          accion: "gps",
+          antes: { id: 12, gps_estado: "[Patio] Carr. 57" },
+          despues: { id: 12, gps_estado: "Carr. 57 km 180, Qro." },
+        },
+      ]),
+    });
+    expect(screen.getByText(/\[URGENTE\] Llanta trasera, se avisó al cliente/)).toBeTruthy();
+    expect(screen.getByText(/\{ver correo\}/)).toBeTruthy();
+    expect(screen.getByText(/PATIO_NORTE/)).toBeTruthy();
+    expect(screen.getByText(/\[Patio\] Carr\. 57/)).toBeTruthy();
   });
 });

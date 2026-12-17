@@ -401,8 +401,18 @@ pub struct UsuarioFalso {
     /// (id, dirección)
     pub correos: Vec<(String, String)>,
     pub correo_principal: Option<String>,
+    /// `verification.status` de sus direcciones; `None` es `null`.
+    pub verificacion: Option<&'static str>,
     pub baneado: bool,
     pub digest: Option<String>,
+}
+
+/// Una invitación del Clerk falso: dirección y estado (`pending`,
+/// `accepted`, `revoked` o `expired`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvitacionFalsa {
+    pub correo: String,
+    pub estado: &'static str,
 }
 
 /// Una respuesta forzada para las peticiones cuyo `METODO ruta` contiene
@@ -420,6 +430,7 @@ struct Falla {
 #[derive(Default)]
 struct DatosClerk {
     usuarios: Vec<UsuarioFalso>,
+    invitaciones: Vec<InvitacionFalsa>,
     peticiones: Vec<PeticionClerk>,
     fallas: Vec<Falla>,
     siguiente: usize,
@@ -447,19 +458,60 @@ impl ClerkFalso {
 
     /// Un usuario que ya existe en Clerk (creado por otra corrida).
     pub fn con_usuario(&self, external_id: &str, correo: &str) -> String {
+        self.agregar_usuario(Some(external_id), correo)
+    }
+
+    /// Una identidad que se registró desde una invitación: sin `external_id`.
+    pub fn con_identidad(&self, correo: &str) -> String {
+        self.agregar_usuario(None, correo)
+    }
+
+    fn agregar_usuario(&self, external_id: Option<&str>, correo: &str) -> String {
         let mut datos = self.datos.lock().unwrap();
         datos.siguiente += 1;
         let id = format!("user_existente{}", datos.siguiente);
         let correo_id = format!("idn_existente{}", datos.siguiente);
         datos.usuarios.push(UsuarioFalso {
             id: id.clone(),
-            external_id: Some(external_id.to_owned()),
+            external_id: external_id.map(str::to_owned),
             correos: vec![(correo_id.clone(), correo.to_owned())],
             correo_principal: Some(correo_id),
+            verificacion: Some("verified"),
             baneado: false,
             digest: None,
         });
         id
+    }
+
+    /// Cambia a un usuario del Clerk falso, como si lo hiciera otro.
+    pub fn cambiar(&self, id: &str, cambio: impl FnOnce(&mut UsuarioFalso)) {
+        let mut datos = self.datos.lock().unwrap();
+        let usuario = datos.usuarios.iter_mut().find(|u| u.id == id);
+        cambio(usuario.expect("no existe en el Clerk falso"));
+    }
+
+    /// La persona pone `correo` como su única dirección, ya verificada.
+    pub fn cambiar_correo(&self, id: &str, correo: &str) {
+        self.cambiar(id, |usuario| {
+            usuario.correos = vec![("idn_cambiado".to_owned(), correo.to_owned())];
+            usuario.correo_principal = Some("idn_cambiado".to_owned());
+        });
+    }
+
+    /// Una invitación que ya existía.
+    pub fn con_invitacion(&self, correo: &str, estado: &'static str) {
+        self.datos
+            .lock()
+            .unwrap()
+            .invitaciones
+            .push(InvitacionFalsa {
+                correo: correo.to_owned(),
+                estado,
+            });
+    }
+
+    pub fn invitaciones(&self) -> Vec<InvitacionFalsa> {
+        self.datos.lock().unwrap().invitaciones.clone()
     }
 
     /// Marca baneado a un usuario del Clerk falso.
@@ -549,10 +601,25 @@ fn json_de_usuario(usuario: &UsuarioFalso) -> Value {
             "object": "email_address",
             "id": id,
             "email_address": correo,
-            "verification": {"status": "verified", "strategy": "admin"},
+            "verification": usuario.verificacion
+                .map(|estado| json!({"status": estado, "strategy": "admin"})),
         })).collect::<Vec<_>>(),
         "first_name": MARCADOR_CLERK,
         "private_metadata": {"nota": MARCADOR_CLERK},
+    })
+}
+
+/// Una invitación como la devuelve Clerk, con su enlace: lleva el marcador,
+/// así que si la salida lo repitiera se vería (R15 de migracion-administracion).
+fn json_de_invitacion(invitacion: &InvitacionFalsa) -> Value {
+    json!({
+        "object": "invitation",
+        "id": "inv_falsa",
+        "email_address": invitacion.correo,
+        "status": invitacion.estado,
+        "revoked": invitacion.estado == "revoked",
+        "url": format!("https://clerk.invalid/v1/tickets/accept?ticket={MARCADOR_CLERK}"),
+        "public_metadata": {"nota": MARCADOR_CLERK},
     })
 }
 
@@ -641,6 +708,7 @@ async fn atender(State(falso): State<ClerkFalso>, peticion: axum::extract::Reque
                 external_id: cuerpo["external_id"].as_str().map(str::to_owned),
                 correos: vec![(format!("idn_falso{n}"), correo)],
                 correo_principal: Some(format!("idn_falso{n}")),
+                verificacion: Some("verified"),
                 baneado: false,
                 digest: cuerpo["password_digest"].as_str().map(str::to_owned),
             };
@@ -666,6 +734,49 @@ async fn atender(State(falso): State<ClerkFalso>, peticion: axum::extract::Reque
             };
             usuario.baneado = *accion == "ban";
             axum::Json(json_de_usuario(usuario)).into_response()
+        }
+        // Busca por parecido, como Clerk: devuelve todas las que contienen
+        // lo buscado (aquí, todas las del estado pedido).
+        ("GET", ["", "v1", "invitations"]) => {
+            let estado = ruta
+                .split("status=")
+                .nth(1)
+                .and_then(|resto| resto.split('&').next())
+                .unwrap_or_default();
+            let lista: Vec<Value> = datos
+                .invitaciones
+                .iter()
+                .filter(|invitacion| invitacion.estado == estado)
+                .map(json_de_invitacion)
+                .collect();
+            axum::Json(Value::Array(lista)).into_response()
+        }
+        ("POST", ["", "v1", "invitations"]) => {
+            let correo = cuerpo.unwrap_or_default()["email_address"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            if datos
+                .usuarios
+                .iter()
+                .any(|u| u.correos.iter().any(|(_, suyo)| *suyo == correo))
+            {
+                return error_clerk(422, "form_identifier_exists");
+            }
+            if datos
+                .invitaciones
+                .iter()
+                .any(|i| i.correo == correo && i.estado == "pending")
+            {
+                return error_clerk(400, "duplicate_record");
+            }
+            let invitacion = InvitacionFalsa {
+                correo,
+                estado: "pending",
+            };
+            let json = json_de_invitacion(&invitacion);
+            datos.invitaciones.push(invitacion);
+            axum::Json(json).into_response()
         }
         ("POST", ["", "v1", "email_addresses"]) => {
             let cuerpo = cuerpo.unwrap_or_default();

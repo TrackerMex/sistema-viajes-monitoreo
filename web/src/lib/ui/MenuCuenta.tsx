@@ -30,12 +30,12 @@ export function MenuCuenta({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Menú de la cuenta"
         className={cn(
           "inline-flex size-11 shrink-0 items-center justify-center rounded-pildora transition-colors outline-none hover:bg-control focus-visible:foco motion-reduce:transition-none",
           className,
         )}
       >
+        <span className="sr-only">Menú de la cuenta</span>
         <Avatar nombre={nombre} decorativo />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end">

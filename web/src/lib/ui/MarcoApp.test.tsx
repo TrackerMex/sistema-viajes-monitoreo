@@ -349,10 +349,9 @@ describe("R41: menú de la cuenta", () => {
     expect(clases(disparador)).toEqual(
       expect.arrayContaining(["size-11", "rounded-pildora", "focus-visible:foco"]),
     );
-    expect(disparador.querySelector('[data-slot="avatar"]')?.getAttribute("aria-hidden")).toBe(
-      "true",
-    );
-    expect(disparador.textContent).toBe("AP");
+    const avatar = disparador.querySelector('[data-slot="avatar"]');
+    expect(avatar?.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar?.textContent).toBe("AP");
   });
 
   it("R41: se abre con clic, Enter, Espacio y flecha abajo; nombre como texto y dos elementos de 44 px", async () => {

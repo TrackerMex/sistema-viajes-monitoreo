@@ -33,6 +33,13 @@ pub struct EnvioDeBaja {
     pub version: String,
 }
 
+/// Un cambio a una ficha leída, sin recibo: la versión ya evita repetirlo
+/// (migracion-administracion, «Contrato HTTP»).
+pub struct EnvioDeCambio {
+    pub version: String,
+    pub cuerpo: Value,
+}
+
 impl FromRequest<AppState> for EnvioDeAlta {
     type Rejection = AppError;
     async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
@@ -84,6 +91,19 @@ impl From<EnvioDeBaja> for catalogos::Envio {
             version: envio.version,
             cuerpo: Value::Null,
         }
+    }
+}
+
+impl FromRequest<AppState> for EnvioDeCambio {
+    type Rejection = AppError;
+    async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
+        exigir_json(&req)?;
+        if !req.headers().contains_key(header::IF_MATCH) {
+            return Err(AppError::VersionRequerida);
+        }
+        let version = version(req.headers())?;
+        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        Ok(Self { version, cuerpo })
     }
 }
 
