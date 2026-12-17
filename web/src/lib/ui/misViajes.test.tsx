@@ -168,6 +168,21 @@ it.each(["cliente_editor", "cliente_lector"] as const)(
   },
 );
 
+it("R62: con un tramo corregible hoy, «Corregir programación» aparece y apunta al modo corregir", async () => {
+  respuestas.set(YO, yo("cliente_editor"));
+  // En CDMX hoy es 2026-12-31 (ahora = 2027-01-01T04:30Z): el tramo trae su día de captura.
+  const corregible: Viaje = {
+    ...primero,
+    tramos: (primero.tramos ?? []).map((tramo) => ({ ...tramo, dia_captura: "2026-12-31" })),
+  };
+  respuestas.set(lista(), datos([corregible, segundo]));
+  montar("/mis-viajes");
+  await region(resumen);
+  const enlace = screen.getByRole("link", { name: "Corregir programación" });
+  expect(enlace.getAttribute("href")).toContain(`/planificar?viaje=${primero.id}`);
+  expect(enlace.getAttribute("href")).toContain("modo=corregir");
+});
+
 it("R3 la miga de varias empresas depende de la sesión aunque haya un solo viaje", async () => {
   respuestas.set(YO, {
     estado: 200,

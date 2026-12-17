@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorDeApi, type ClienteApi } from "../../auth/api";
 import type { components } from "../../api/tipos";
+import { Confirmaciones } from "../Toast";
 import { PantallaContactos } from "./PantallaContactos";
 
 type ContactoCatalogo = components["schemas"]["Contacto"];
@@ -43,6 +44,13 @@ const CONTACTO: ContactoCatalogo = {
 
 interface Escenario {
   contactos?: ContactoCatalogo[];
+  contactosPorCliente?: Record<number, ContactoCatalogo[]>;
+  clientes?: Array<{ id: number; nombre: string }>;
+  /** La carga nunca resuelve: para asertar el Esqueleto (R67). */
+  cuelga?: boolean;
+  /** Si se prende tras la carga, la recarga falla y conserva la tabla (R67). */
+  contactosFallan?: boolean;
+  conToasts?: boolean;
   fase?: typeof FASE_OK;
   alMutar?: (ruta: string, init: RequestInit) => Promise<unknown>;
 }
@@ -60,20 +68,35 @@ function montar(rol: "cliente_editor" | "cliente_lector", escenario: Escenario =
     throw new Error(`Ruta no simulada: ${ruta}`);
   });
   const api = Object.assign(peticion, {
-    GET: async (ruta: string) => {
+    GET: async (ruta: string, opciones?: { params?: { query?: { cliente?: number } } }) => {
       if (ruta === "/api/v2/fase") return { data: escenario.fase ?? { ...FASE_OK } };
-      if (ruta === "/api/v2/contactos")
-        return { data: { contactos: escenario.contactos ?? [CONTACTO] } };
+      if (ruta === "/api/v2/contactos") {
+        if (escenario.cuelga) return new Promise<never>(() => {});
+        if (escenario.contactosFallan)
+          throw new ErrorDeApi(503, "base_no_disponible", "La base no respondió.");
+        const porCliente =
+          opciones?.params?.query?.cliente !== undefined
+            ? escenario.contactosPorCliente?.[opciones.params.query.cliente]
+            : undefined;
+        return { data: { contactos: porCliente ?? escenario.contactos ?? [CONTACTO] } };
+      }
       throw new Error(`Ruta no simulada: ${ruta}`);
     },
   }) as unknown as ClienteApi;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const pantalla = (
+    <PantallaContactos
+      api={api}
+      rol={rol}
+      clientes={escenario.clientes ?? [{ id: 1, nombre: "Transportes Uno" }]}
+    />
+  );
   render(
     <QueryClientProvider client={queryClient}>
-      <PantallaContactos api={api} rol={rol} clientes={[{ id: 1, nombre: "Transportes Uno" }]} />
+      {escenario.conToasts ? <Confirmaciones>{pantalla}</Confirmaciones> : pantalla}
     </QueryClientProvider>,
   );
-  return { mutaciones };
+  return { mutaciones, queryClient };
 }
 
 describe("R67: pantalla Contactos de monitoreo", () => {
@@ -255,6 +278,95 @@ describe("R67: pantalla Contactos de monitoreo", () => {
         /No se pueden guardar cambios: la aplicación está en modo de solo lectura\./,
       ).length,
     ).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("R65/R67: faltantes de trazabilidad (Esqueleto, vacío, recarga, cliente, opciones y Toast)", () => {
+  it("R67: al cargar se ve el Esqueleto «Cargando contactos»", async () => {
+    montar("cliente_editor", { cuelga: true });
+    expect(await screen.findByText("Cargando contactos")).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "María Salas" })).toBeNull();
+  });
+
+  it("R67: sin contactos, el Vacio invita a agregar el primero", async () => {
+    montar("cliente_editor", { contactos: [] });
+    expect(
+      await screen.findByText(
+        "Todavía no hay contactos. Agrega el primero para el directorio de monitoreo.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("R67: un error al recargar conserva la tabla y ofrece Reintentar", async () => {
+    const escenario: Escenario = {};
+    const { queryClient } = montar("cliente_editor", escenario);
+    expect(await screen.findByRole("cell", { name: "María Salas" })).toBeTruthy();
+    escenario.contactosFallan = true;
+    await waitFor(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["portal-contactos", 1] });
+    });
+    expect(await screen.findByText(/No se pudo actualizar la lista de contactos/)).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "María Salas" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
+  it("R67: con más de un cliente, el selector «Cliente» cambia los contactos mostrados", async () => {
+    montar("cliente_editor", {
+      clientes: [
+        { id: 1, nombre: "Transportes Uno" },
+        { id: 2, nombre: "Transportes Dos" },
+      ],
+      contactosPorCliente: {
+        1: [CONTACTO],
+        2: [{ ...CONTACTO, id: 6, nombre: "Otro Nombre" }],
+      },
+    });
+    expect(await screen.findByRole("cell", { name: "María Salas" })).toBeTruthy();
+    const selector = screen.getByLabelText(/^Cliente/) as HTMLSelectElement;
+    expect(selector.value).toBe("1");
+    fireEvent.change(selector, { target: { value: "2" } });
+    expect(await screen.findByRole("cell", { name: "Otro Nombre" })).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "María Salas" })).toBeNull();
+  });
+
+  it("R67: el diálogo ofrece las opciones del PHP de área, prioridad y acciones", async () => {
+    montar("cliente_editor");
+    await pulsar(await screen.findByRole("button", { name: "Editar contacto María Salas" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    const area = dialogo.getByLabelText(/Área/) as HTMLSelectElement;
+    expect([...area.options].map((opcion) => opcion.textContent)).toEqual([
+      "Sin área",
+      "Monitoreo",
+      "Seguridad",
+      "Emergencias",
+      "Mantenimiento",
+    ]);
+    for (const etiqueta of ["Crítica", "Relevante", "Ordinaria"])
+      expect(dialogo.getAllByLabelText(etiqueta).length).toBeGreaterThanOrEqual(1);
+    for (const etiqueta of ["Realizar Llamada Telefónica", "Enviar Correo", "Generar Informe"])
+      expect(dialogo.getAllByLabelText(etiqueta).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("R66: guardar un contacto muestra el Toast «Contacto María Salas guardado»", async () => {
+    montar("cliente_editor", { conToasts: true });
+    await pulsar(await screen.findByRole("button", { name: "Editar contacto María Salas" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialogo.getByLabelText(/Teléfono 1/), { target: { value: "477 000 0000" } });
+    fireEvent.change(dialogo.getByLabelText(/Correo 1/), {
+      target: { value: "maria@ejemplo.com" },
+    });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar contacto" }));
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toContain("Contacto María Salas guardado");
+  });
+
+  it("R67: si la carga inicial falla, el Aviso ofrece «Reintentar» y al pulsar recarga", async () => {
+    const escenario: Escenario = { contactosFallan: true };
+    montar("cliente_editor", escenario);
+    expect(await screen.findByText("No se pudieron cargar los contactos.")).toBeTruthy();
+    escenario.contactosFallan = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("cell", { name: "María Salas" })).toBeTruthy();
   });
 });
 

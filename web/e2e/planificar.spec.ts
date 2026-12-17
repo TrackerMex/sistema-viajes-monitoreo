@@ -151,6 +151,22 @@ test("R51 R52 R53 R56 R63 R64: estructura de la captura 14, axe completo, 44 px 
   const resumen = page.getByRole("region", { name: "Resumen del viaje" });
   await expect(resumen).toBeVisible();
   await expect(page.getByRole("region", { name: "Validaciones" })).toBeVisible();
+  // R51/R63: el resumen va a la derecha del formulario desde 1024 px y debajo en celular.
+  const geometria = await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const folio = document.querySelector('input[name="folio"]')?.getBoundingClientRect();
+    const resumen = document
+      .querySelector('[aria-label="Resumen del viaje"]')
+      ?.getBoundingClientRect();
+    return { folio, resumen };
+  });
+  expect(geometria.folio).toBeTruthy();
+  expect(geometria.resumen).toBeTruthy();
+  if (Number(testInfo.project.name) >= 1024) {
+    expect(geometria.resumen!.x).toBeGreaterThan(geometria.folio!.x + geometria.folio!.width);
+  } else {
+    expect(geometria.resumen!.y).toBeGreaterThan(geometria.folio!.y);
+  }
   await expect(page.locator("body")).not.toContainText(
     /Vista cliente|Guardar borrador|Carretera|Distancia/,
   );
@@ -262,6 +278,80 @@ test("R50 R61: Mis viajes ofrece Planificar y Duplicar al editor, y duplicar abr
     page.getByText("Copia del viaje TN-48291. Escribe el folio nuevo y revisa la fecha."),
   ).toBeVisible();
   await expect(page.getByLabel(/Folio/)).toHaveValue("");
+});
+
+test("R51: con un cliente la miga es su nombre y no hay selector «Cliente»", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "la miga se prueba a 1440 px");
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await expect(page.getByText("Logística Bajío", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Cliente/ })).toHaveCount(0);
+});
+
+test("R51: con varios clientes la miga es «PORTAL DEL CLIENTE» y hay selector «Cliente»", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "la miga se prueba a 1440 px");
+  await instalarPlanificar(page);
+  await page.route("**/api/v2/auth/yo", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        usuario: {
+          nombre: "Ana Pérez",
+          correo: "ana@example.com",
+          rol: "cliente_editor",
+          clientes: [
+            { id: 2, nombre: "Logística Bajío" },
+            { id: 3, nombre: "Transportes Dos" },
+          ],
+        },
+      }),
+    }),
+  );
+  await page.goto("/planificar");
+  await expect(page.getByText("PORTAL DEL CLIENTE", { exact: true })).toBeVisible();
+  const selector = page.getByRole("combobox", { name: /^Cliente/ });
+  await expect(selector).toBeVisible();
+  await expect(selector.locator("option")).toHaveCount(3);
+});
+
+test("R60: Esc equivale a «Seguir capturando» y el foco empieza en ese botón", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "1440", "el foco real se prueba a 1440 px");
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await page.getByLabel(/Folio/).fill("TN-1");
+  await page.getByRole("link", { name: "Volver a Mis viajes" }).click();
+  const seguir = page.getByRole("button", { name: "Seguir capturando" });
+  await expect(seguir).toBeVisible();
+  await expect(seguir).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL(/\/planificar/);
+  await expect(page.getByLabel(/Folio/)).toHaveValue("TN-1");
+});
+
+test("R63: a 390 px los textos largos se parten sin desbordar ni truncarse en el resumen", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "390", "el apilado se prueba a 390 px");
+  await instalarPlanificar(page);
+  await page.goto("/planificar");
+  await llenarFormulario(page);
+  const largo = "Parque Industrial Querétaro Norte, acceso de unidades de carga, andén veinte";
+  await page.getByLabel(/Origen/).fill(largo);
+  await page.getByLabel(/Destino/).fill("Bodega de salida nacional poniente, puerta doce");
+  const resumen = page.getByRole("region", { name: "Resumen del viaje" });
+  await expect(resumen).toContainText(largo);
+  await expect(resumen).toContainText("Bodega de salida nacional poniente, puerta doce");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
 });
 
 test("R60: salir con cambios sin enviar pregunta con el diálogo", async ({ page }, testInfo) => {

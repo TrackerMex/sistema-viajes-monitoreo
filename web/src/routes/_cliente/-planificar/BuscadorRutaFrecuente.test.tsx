@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 // R54 y REV-H/8: al teclear no se muestra el resultado anterior como vigente,
-// y al cambiar de cliente el buscador empieza de cero.
+// y al cambiar de cliente el buscador empieza de cero. Y la espera exacta de
+// 300 ms entre teclas con su texto sin resultados (encargo de faltantes).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RutaFrecuente } from "./apiPlanificar";
 import { BuscadorRutaFrecuente } from "./BuscadorRutaFrecuente";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const RUTA: RutaFrecuente = {
   id: 7,
@@ -74,5 +78,48 @@ describe("REV-H/8: buscador de ruta frecuente", () => {
     fireEvent.change(screen.getByLabelText("Ruta frecuente"), { target: { value: "León" } });
     // Para el cliente nuevo la ruta no está oculta: vuelve a salir en la lista.
     expect(await screen.findByText(/Usada 3 veces/, undefined, { timeout: 4000 })).toBeTruthy();
+  });
+});
+
+describe("R54: espera de 300 ms y sin resultados", () => {
+  it("R54: consulta tras 300 ms desde la última tecla, ni a los 299 ms", async () => {
+    vi.useFakeTimers();
+    const alBuscar = vi.fn(async () => []);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BuscadorRutaFrecuente
+          etiqueta="Ruta frecuente"
+          clienteId={2}
+          alBuscar={alBuscar}
+          alElegir={vi.fn()}
+          alOcultar={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const campo = screen.getByLabelText(/Ruta frecuente/);
+    fireEvent.change(campo, { target: { value: "l" } });
+    await vi.advanceTimersByTimeAsync(200);
+    await act(async () => {});
+    // Al abrir, el buscador ya consultó con "" (las guardadas); esa llamada no cuenta.
+    alBuscar.mockClear();
+    // Otra tecla reinicia la espera: a los 299 ms de esta última aún no consulta.
+    fireEvent.change(campo, { target: { value: "le" } });
+    await vi.advanceTimersByTimeAsync(299);
+    await act(async () => {});
+    expect(alBuscar).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await act(async () => {});
+    expect(alBuscar).toHaveBeenCalledTimes(1);
+    expect(alBuscar).toHaveBeenCalledWith("le", expect.anything());
+    // Deja correr los temporizadores de 0 ms con los que la consulta avisa su resultado.
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(0);
+      await act(async () => {});
+    }
+    vi.useRealTimers();
+    expect(
+      await screen.findByText("No hay rutas guardadas que coincidan. Escribe la ruta a mano."),
+    ).toBeTruthy();
   });
 });

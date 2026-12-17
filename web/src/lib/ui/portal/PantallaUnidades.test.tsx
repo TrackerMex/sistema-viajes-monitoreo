@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorDeApi, type ClienteApi } from "../../auth/api";
 import type { components } from "../../api/tipos";
+import { Confirmaciones } from "../Toast";
 import { PantallaUnidades } from "./PantallaUnidades";
 
 type UnidadCatalogo = components["schemas"]["Unidad"];
@@ -48,6 +49,11 @@ const OPERADOR: OperadorCatalogo = {
 interface Escenario {
   unidades?: UnidadCatalogo[];
   operadores?: OperadorCatalogo[];
+  unidadesPorCliente?: Record<number, UnidadCatalogo[]>;
+  clientes?: Array<{ id: number; nombre: string }>;
+  /** La carga nunca resuelve: para asertar el Esqueleto (R65). */
+  cuelga?: boolean;
+  conToasts?: boolean;
   fase?: typeof FASE_OK;
   agentes?: { unidadesFallan?: boolean; operadoresFallan?: boolean };
   alMutar?: (ruta: string, init: RequestInit) => Promise<unknown>;
@@ -74,12 +80,17 @@ function montar(rol: "cliente_editor" | "cliente_lector", escenario: Escenario =
     throw new Error(`Ruta no simulada: ${ruta}`);
   });
   const api = Object.assign(peticion, {
-    GET: async (ruta: string) => {
+    GET: async (ruta: string, opciones?: { params?: { query?: { cliente?: number } } }) => {
       if (ruta === "/api/v2/fase") return { data: escenario.fase ?? { ...FASE_OK } };
       if (ruta === "/api/v2/unidades") {
+        if (escenario.cuelga) return new Promise<never>(() => {});
         if (escenario.agentes?.unidadesFallan)
           throw new ErrorDeApi(503, "base_no_disponible", "La base no respondió.");
-        return { data: { unidades: escenario.unidades ?? [UNIDAD] } };
+        const porCliente =
+          opciones?.params?.query?.cliente !== undefined
+            ? escenario.unidadesPorCliente?.[opciones.params.query.cliente]
+            : undefined;
+        return { data: { unidades: porCliente ?? escenario.unidades ?? [UNIDAD] } };
       }
       if (ruta === "/api/v2/operadores") {
         if (escenario.agentes?.operadoresFallan)
@@ -92,9 +103,16 @@ function montar(rol: "cliente_editor" | "cliente_lector", escenario: Escenario =
     },
   }) as unknown as ClienteApi;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const pantalla = (
+    <PantallaUnidades
+      api={api}
+      rol={rol}
+      clientes={escenario.clientes ?? [{ id: 1, nombre: "Transportes Uno" }]}
+    />
+  );
   render(
     <QueryClientProvider client={queryClient}>
-      <PantallaUnidades api={api} rol={rol} clientes={[{ id: 1, nombre: "Transportes Uno" }]} />
+      {escenario.conToasts ? <Confirmaciones>{pantalla}</Confirmaciones> : pantalla}
     </QueryClientProvider>,
   );
   return { mutaciones, peticion, queryClient };
@@ -438,5 +456,59 @@ describe("R66: diálogos de unidad y operador", () => {
     fireEvent.click(dialogo.getByRole("button", { name: "Dar de baja" }));
     expect(await dialogo.findByText(/El operador está asignado a la unidad 101/)).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("R65: al cargar se ve el Esqueleto de unidades y de operadores", async () => {
+    montar("cliente_editor", { cuelga: true });
+    expect(await screen.findByText("Cargando unidades")).toBeTruthy();
+    expect(screen.getByText("Cargando operadores")).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "101" })).toBeNull();
+  });
+
+  it("R65: con más de un cliente, el selector «Cliente» cambia las unidades mostradas", async () => {
+    montar("cliente_editor", {
+      clientes: [
+        { id: 1, nombre: "Transportes Uno" },
+        { id: 2, nombre: "Transportes Dos" },
+      ],
+      unidadesPorCliente: {
+        1: [UNIDAD],
+        2: [{ ...UNIDAD, id: 8, economico: "202", version: "v-unidad-8" }],
+      },
+    });
+    expect(await screen.findByRole("cell", { name: "101" })).toBeTruthy();
+    const selector = screen.getByLabelText(/^Cliente/) as HTMLSelectElement;
+    expect(selector.value).toBe("1");
+    fireEvent.change(selector, { target: { value: "2" } });
+    expect(await screen.findByRole("cell", { name: "202" })).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "101" })).toBeNull();
+  });
+
+  it("R66: guardar una unidad muestra el Toast «Unidad 101 guardada»", async () => {
+    montar("cliente_editor", { conToasts: true });
+    await pulsar(await screen.findByRole("button", { name: "Editar unidad 101" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialogo.getByLabelText(/Placas/), { target: { value: "XYZ-900" } });
+    fireEvent.click(dialogo.getByRole("button", { name: "Guardar unidad" }));
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toContain("Unidad 101 guardada");
+  });
+
+  it("R66: dar de baja a un operador muestra el Toast «Operador Juan Pérez dado de baja»", async () => {
+    montar("cliente_editor", { conToasts: true });
+    await pulsar(await screen.findByRole("button", { name: "Dar de baja a Juan Pérez" }));
+    const dialogo = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialogo.getByRole("button", { name: "Dar de baja" }));
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toContain("Operador Juan Pérez dado de baja");
+  });
+
+  it("R65: si la carga inicial falla, el Aviso ofrece «Reintentar» y al pulsar recarga", async () => {
+    const escenario: Escenario = { agentes: { unidadesFallan: true } };
+    montar("cliente_editor", escenario);
+    expect(await screen.findByText("No se pudieron cargar las unidades.")).toBeTruthy();
+    escenario.agentes!.unidadesFallan = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("cell", { name: "101" })).toBeTruthy();
   });
 });

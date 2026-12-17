@@ -2,11 +2,19 @@
 // R51–R62: el formulario de Planificar (crear, duplicar, agregar y corregir)
 // con la API simulada por el cliente tipado (GET/POST/PATCH del contrato).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorDeApi, type ClienteApi } from "../../../lib/auth/api";
+import { DatosGenerales } from "./DatosGenerales";
 import { FormularioViajeInterno } from "./FormularioViaje";
 import type { ViajeDetalle } from "./envio";
 
@@ -1043,5 +1051,439 @@ describe("Tramo por número: el 400 cae en su tramo, no en su posición", () => 
 
     expect((await screen.findAllByText(mensaje)).length).toBeGreaterThanOrEqual(1);
     for (const origen of origenes()) expect(origen.getAttribute("aria-invalid")).toBeNull();
+  });
+});
+
+describe("Faltantes R51–R54, R56–R58, R62 y R63 (informe-trazabilidad 12–21)", () => {
+  it("R58: si la fase se apaga al enviar, el 503 se ve junto al botón y no se pierde lo capturado", async () => {
+    const alResponderSoloLectura = vi.fn();
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "POST")
+        throw new ErrorDeApi(503, "solo_lectura", "La aplicación está en modo de solo lectura.");
+      return undefined;
+    });
+    montar(api, { alResponderSoloLectura });
+    await llenarValido();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Enviar a monitoreo" }));
+    expect(await screen.findByText("La aplicación está en modo de solo lectura.")).toBeTruthy();
+    expect(alResponderSoloLectura).toHaveBeenCalled();
+    expect((screen.getByLabelText(/Folio/) as HTMLInputElement).value).toBe("TN-1");
+  });
+
+  it("R58: si el permiso se pierde al enviar, el 403 se ve junto al botón y se conserva lo capturado", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "POST")
+        throw new ErrorDeApi(403, "sin_permiso", "Tu permiso cambió y ya no puedes enviar viajes.");
+      return undefined;
+    });
+    montar(api);
+    await llenarValido();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Enviar a monitoreo" }));
+    expect(await screen.findByText("Tu permiso cambió y ya no puedes enviar viajes.")).toBeTruthy();
+    expect((screen.getByLabelText(/Folio/) as HTMLInputElement).value).toBe("TN-1");
+    expect(screen.getByRole("button", { name: "Enviar a monitoreo" })).toBeTruthy();
+  });
+
+  it("R57: al enviar con errores propios, el foco va al primer campo con error", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await screen.findByRole("option", { name: "101 · ABC-1" });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Enviar a monitoreo" }));
+    expect(await screen.findByText(/Revisa el formulario: hay \d+ errores?\./)).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText(/Folio/));
+    });
+  });
+
+  it("R62: el folio solo es editable si todos los tramos se pueden editar", async () => {
+    const { api } = apiFalsa();
+    montar(api, { modo: "corregir", viajePrecargado: viajePrecargado() });
+    // El primer tramo está completado: el folio no se puede tocar.
+    expect((screen.getByLabelText(/Folio/) as HTMLInputElement).disabled).toBe(true);
+
+    cleanup();
+    const editable = viajePrecargado();
+    editable.tramos = (editable.tramos ?? []).map((tramo) => ({
+      ...tramo,
+      estado: "pendiente" as const,
+    }));
+    montar(api, { modo: "corregir", viajePrecargado: editable });
+    expect((await screen.findByLabelText(/Folio/)) as HTMLInputElement).toBeTruthy();
+    expect((screen.getByLabelText(/Folio/) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("R62: al cambiar el día con el formulario abierto, el 409 se explica y al recargar vuelve el viaje guardado", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.init?.method === "PATCH")
+        throw new ErrorDeApi(
+          409,
+          "fuera_de_ventana",
+          "Este tramo se capturó otro día. Pide una solicitud de edición del tramo.",
+        );
+      return undefined;
+    });
+    const alRecargarViaje = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const viajeV1 = viajePrecargado();
+    viajeV1.tramos = (viajeV1.tramos ?? []).map((tramo) => ({
+      ...tramo,
+      estado: "pendiente" as const,
+    }));
+    const arbol = (viaje: ViajeDetalle) => (
+      <QueryClientProvider client={queryClient}>
+        <FormularioViajeInterno
+          api={api}
+          clientes={[{ id: 2, nombre: "Logística Bajío" }]}
+          hoy={HOY}
+          modo="corregir"
+          escrituraHabilitada
+          viajePrecargado={viaje}
+          alTerminar={vi.fn()}
+          alRecargarViaje={alRecargarViaje}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(arbol(viajeV1));
+    const citas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
+    fireEvent.change(citas[0]!, { target: { value: "07:30" } });
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Guardar correcciones" }));
+    expect(
+      await screen.findByText(
+        "Este tramo se capturó otro día. Pide una solicitud de edición del tramo.",
+      ),
+    ).toBeTruthy();
+    const recargar = screen.getByRole("button", { name: "Volver a cargar" });
+    await usuario.click(recargar);
+    expect(alRecargarViaje).toHaveBeenCalled();
+
+    // La pantalla recarga el viaje (nueva versión): lo capturado local se pierde a la vista.
+    const viajeV2 = {
+      ...viajeV1,
+      version: "v8",
+      tramos: (viajeV1.tramos ?? []).map((tramo) => ({ ...tramo })),
+    };
+    rerender(arbol(viajeV2));
+    await waitFor(() => {
+      const restauradas = screen.getAllByLabelText(/Cita de carga \(hora\)/) as HTMLInputElement[];
+      expect(restauradas[0]?.value).toBe("07:00");
+    });
+  });
+
+  it("R56: el empalme en vivo por operador nombra al operador y a su viaje", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.ruta.startsWith("/api/v2/empalmes"))
+        return {
+          empalmes: [
+            {
+              viaje_id: 999,
+              folio: "TN-99999",
+              estado: "planificado",
+              unidad_id: 12,
+              economico: "102",
+              operador_id: 5,
+              operador: "Juan Pérez",
+              ocupacion_inicio: "2026-12-17T08:00:00-06:00",
+              ocupacion_fin: "2026-12-17T18:00:00-06:00",
+              motivo: "operador",
+              estimada: false,
+            },
+          ],
+        };
+      return undefined;
+    });
+    montar(api);
+    await llenarValido();
+    expect(
+      await screen.findByText(/El operador Juan Pérez ya tiene el viaje TN-99999/, undefined, {
+        timeout: 4000,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("R56: el empalme con ocupación estimada dice que ocupa el día completo", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.ruta.startsWith("/api/v2/empalmes"))
+        return {
+          empalmes: [
+            {
+              viaje_id: 999,
+              folio: "TN-48340",
+              estado: "planificado",
+              unidad_id: 11,
+              economico: "101",
+              operador_id: 5,
+              operador: "Juan Pérez",
+              ocupacion_inicio: "2026-12-17T00:00:00-06:00",
+              ocupacion_fin: "2026-12-18T00:00:00-06:00",
+              motivo: "unidad",
+              estimada: true,
+            },
+          ],
+        };
+      return undefined;
+    });
+    montar(api);
+    await llenarValido();
+    expect(
+      await screen.findByText(
+        /La unidad 101 ya tiene el viaje TN-48340 y ocupa el .* completo\./,
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+  });
+
+  it("R56: el resumen muestra folio, unidad, operador y cada tramo con su ruta y horarios", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await llenarValido();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: "Agregar tramo" }));
+    cambiarUltimo("Origen", "Celaya");
+    cambiarUltimo("Destino", "Bodega Toluca");
+    cambiarUltimo("Salida de patio (hora)", "19:00");
+    cambiarUltimo("Cita de carga (hora)", "20:00");
+    cambiarUltimo("Salida de carga (hora)", "21:00");
+    cambiarUltimo("Descarga (hora)", "23:00");
+
+    const resumen = screen.getByRole("region", { name: "Resumen del viaje" });
+    expect(resumen.textContent).toContain("TN-1");
+    expect(resumen.textContent).toContain("101");
+    expect(resumen.textContent).toContain("Juan Pérez");
+    expect(resumen.textContent).toContain("Patio León → Patio Querétaro");
+    expect(resumen.textContent).toContain("Celaya → Bodega Toluca");
+    expect(resumen.textContent).toContain("08:40");
+    expect(resumen.textContent).toContain("19:00");
+  });
+
+  it("R56: el cambio de cada validación se anuncia con aria-live", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await llenarValido();
+    expect(
+      await screen.findByText(
+        /Falta .*para comprobar la disponibilidad\.|Unidad y operador disponibles/,
+      ),
+    ).toBeTruthy();
+    const aviso = screen.getByText(
+      /Falta .*para comprobar la disponibilidad\.|Unidad y operador disponibles/,
+    );
+    expect(aviso.closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it("R61: al duplicar se precarga cada campo: tramos, regreso e instrucciones", async () => {
+    const { api } = apiFalsa();
+    const viaje = viajePrecargado();
+    viaje.tramos = (viaje.tramos ?? []).map((tramo, i) => ({
+      ...tramo,
+      ruta: `Ruta ${i + 1} precargada`,
+      lugar_carga: `Lugar ${i + 1}`,
+      instrucciones: `Instrucción tramo ${i + 1}`,
+      requiere_regreso_origen: i === 0,
+      regreso_origen_programado: i === 0 ? `${HOY}T20:00:00-06:00` : null,
+    }));
+    montar(api, { modo: "duplicar", viajePrecargado: viaje });
+    expect(await screen.findByText(/Copia del viaje TN-48340/)).toBeTruthy();
+
+    const porEtiqueta = (etiqueta: RegExp, indice: number) =>
+      screen.getAllByLabelText(etiqueta)[indice] as HTMLInputElement;
+    expect(porEtiqueta(/^Ruta$/, 0).value).toBe("Ruta 1 precargada");
+    expect(porEtiqueta(/^Ruta$/, 1).value).toBe("Ruta 2 precargada");
+    expect(porEtiqueta(/Origen/, 1).value).toBe("Celaya");
+    expect(porEtiqueta(/Lugar de carga/, 0).value).toBe("Lugar 1");
+    expect(porEtiqueta(/Lugar de carga/, 1).value).toBe("Lugar 2");
+    expect(porEtiqueta(/Destino/, 1).value).toBe("Querétaro");
+    expect(porEtiqueta(/Instrucciones para el operador/, 0).value).toBe("Instrucción tramo 1");
+    expect(porEtiqueta(/Instrucciones para el operador/, 1).value).toBe("Instrucción tramo 2");
+    const regresoFecha = screen.getByLabelText(/Regreso a origen \(fecha\)/) as HTMLInputElement;
+    const regresoHora = screen.getByLabelText(/Regreso a origen \(hora\)/) as HTMLInputElement;
+    expect(regresoFecha.value).toBe(HOY);
+    expect(regresoHora.value).toBe("20:00");
+  });
+
+  it("R52: elegir otro operador muestra la ayuda de asignación a la unidad", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await screen.findByRole("option", { name: "101 · ABC-1" });
+    cambiar("Unidad", "11");
+    await waitFor(() =>
+      expect((screen.getByLabelText(/Operador/) as HTMLSelectElement).value).toBe("5"),
+    );
+    // Con el operador asignado de la unidad no hay ayuda: aparecerá solo al elegir otro.
+    expect(screen.queryByText("Se asignará a la unidad 101 y a sus viajes activos.")).toBeNull();
+    cambiar("Operador", "6");
+    expect(
+      await screen.findByText("Se asignará a la unidad 101 y a sus viajes activos."),
+    ).toBeTruthy();
+  });
+
+  it("R52: sin unidades ni operadores del cliente, el campo lo dice y enlaza a Unidades", async () => {
+    // Se dibuja «Datos generales» con los catálogos ya cargados y vacíos, dentro de un
+    // router mínimo (el aviso usa EnlaceBoton, que exige RouterProvider, como en la app).
+    const raiz = createRootRoute();
+    const inicio = createRoute({
+      getParentRoute: () => raiz,
+      path: "/",
+      component: () => (
+        <DatosGenerales
+          mostrarCliente={false}
+          clienteId={2}
+          folio=""
+          fechaInicio={HOY}
+          hoy={HOY}
+          unidadId=""
+          operadorId=""
+          unidades={[]}
+          operadores={[]}
+          cargandoCatalogos={false}
+          deshabilitado={false}
+          errores={{}}
+          alCambiarCliente={vi.fn()}
+          alCambiarFolio={vi.fn()}
+          alCambiarFechaInicio={vi.fn()}
+          alCambiarUnidad={vi.fn()}
+          alCambiarOperador={vi.fn()}
+          clientes={[{ id: 2, nombre: "Logística Bajío" }]}
+        />
+      ),
+    });
+    const unidades = createRoute({
+      getParentRoute: () => raiz,
+      path: "/unidades",
+      component: () => null,
+    });
+    const router = createRouter({
+      routeTree: raiz.addChildren([inicio, unidades]),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    await act(async () => {
+      render(<RouterProvider router={router} />);
+      await router.load();
+    });
+    expect(await screen.findByText(/Este cliente no tiene unidades activas\./)).toBeTruthy();
+    expect(screen.getByText(/Este cliente no tiene operadores en su catálogo\./)).toBeTruthy();
+    const enlaces = screen.getAllByRole("link", { name: "Unidades" });
+    expect(enlaces.length).toBeGreaterThanOrEqual(1);
+    expect(enlaces[0]?.getAttribute("href")).toBe("/unidades");
+  });
+
+  it("R53: la casilla de regreso muestra su horario, la fecha se propone desde el horario anterior y hay tope de 20", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await llenarValido();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("checkbox", { name: /Requiere regreso a origen/ }));
+    const regresoFecha = (await screen.findByLabelText(
+      /Regreso a origen \(fecha\)/,
+    )) as HTMLInputElement;
+    // La fecha propuesta es la de la descarga capturada.
+    expect(regresoFecha.value).toBe(HOY);
+
+    // Fecha propuesta (R53): con la salida vacía, «Fecha de inicio» la propone; con la
+    // cita vacía, la fecha de salida propone la de la cita. (Al montar, las fechas vienen
+    // con hoy, por eso se vacían antes de provocar la propuesta.)
+    cleanup();
+    montar(api);
+    fireEvent.change(screen.getByLabelText(/Salida de patio \(fecha\)/), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: "2026-12-20" } });
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Salida de patio \(fecha\)/) as HTMLInputElement).value).toBe(
+        "2026-12-20",
+      );
+    });
+    fireEvent.change(screen.getByLabelText(/Cita de carga \(fecha\)/), { target: { value: "" } });
+    cambiar("Salida de patio (fecha)", "2026-12-21");
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Cita de carga \(fecha\)/) as HTMLInputElement).value).toBe(
+        "2026-12-21",
+      );
+    });
+
+    // Tope: 20 tramos y «Agregar tramo» deshabilitado.
+    for (let i = 0; i < 19; i++)
+      fireEvent.click(screen.getByRole("button", { name: "Agregar tramo" }));
+    expect(screen.getByRole("heading", { name: "Tramo 20" })).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Agregar tramo" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("R63: textos largos de ruta e instrucciones se conservan completos en el resumen", async () => {
+    const largo = "Parque Industrial Querétaro Norte, acceso de unidades de carga, andén veinte";
+    const { api } = apiFalsa();
+    montar(api);
+    await llenarValido();
+    fireEvent.change(screen.getByLabelText(/Origen/), { target: { value: largo } });
+    fireEvent.change(screen.getByLabelText(/Destino/), {
+      target: { value: "Bodega de salida nacional poniente, puerta doce" },
+    });
+    const resumen = screen.getByRole("region", { name: "Resumen del viaje" });
+    await waitFor(() => {
+      expect(resumen.textContent).toContain(largo);
+    });
+    expect(resumen.textContent).toContain("Bodega de salida nacional poniente, puerta doce");
+  });
+
+  it("R52: con un solo cliente no hay selector «Cliente» en Datos generales", async () => {
+    const { api } = apiFalsa();
+    montar(api);
+    await screen.findByRole("option", { name: "101 · ABC-1" });
+    expect(screen.queryByLabelText(/^Cliente/)).toBeNull();
+    expect(screen.getByLabelText(/Folio/)).toBeTruthy();
+    expect(screen.getByLabelText(/Fecha de inicio/)).toBeTruthy();
+  });
+
+  it("R54: sin rutas que coincidan, el buscador dice que se escribe la ruta a mano", async () => {
+    const { api } = apiFalsa((llamada) => {
+      if (llamada.ruta.startsWith("/api/v2/rutas-frecuentes")) return { rutas: [], total: 0 };
+      return undefined;
+    });
+    montar(api);
+    await screen.findByRole("option", { name: "101 · ABC-1" });
+    fireEvent.change(screen.getByLabelText(/Ruta frecuente/), {
+      target: { value: "Ruta inexistente" },
+    });
+    expect(
+      await screen.findByText("No hay rutas guardadas que coincidan. Escribe la ruta a mano."),
+    ).toBeTruthy();
+  });
+
+  it("R56: la disponibilidad se consulta a los 400 ms del último cambio, ni a los 399 ms", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, llamadas } = apiFalsa();
+      montar(api);
+      // Sin findBy (se cuelga con los temporizadores falsos): se vacían las
+      // promesas de los catálogos y se llena igual que en llenarValido.
+      for (let i = 0; i < 8; i++) await act(async () => {});
+      cambiar(/Folio/, "TN-1");
+      cambiar("Unidad", "11");
+      cambiar("Origen", "Patio León");
+      cambiarUltimo("Destino", "Patio Querétaro");
+      cambiarUltimo("Salida de patio (fecha)", HOY);
+      cambiar("Salida de patio (hora)", "08:40");
+      cambiar("Cita de carga (fecha)", HOY);
+      cambiar("Cita de carga (hora)", "09:00");
+      cambiar("Salida de carga (fecha)", HOY);
+      cambiar("Salida de carga (hora)", "10:00");
+      cambiar("Descarga (fecha)", HOY);
+      cambiar("Descarga (hora)", "18:00");
+      for (let i = 0; i < 4; i++) await act(async () => {});
+      const empalmes = () =>
+        llamadas.filter((llamada) => llamada.ruta.startsWith("/api/v2/empalmes"));
+      expect(empalmes()).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(399);
+      await act(async () => {});
+      expect(empalmes()).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await act(async () => {});
+      expect(empalmes().length).toBeGreaterThanOrEqual(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
