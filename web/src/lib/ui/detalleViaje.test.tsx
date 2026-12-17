@@ -112,6 +112,8 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
   // La conversación del viaje (23) sí está en el detalle, con su vacío.
   expect(screen.getByRole("region", { name: "Mensajes del viaje" })).toBeTruthy();
   expect(screen.getByText("Aún no hay mensajes en este viaje.")).toBeTruthy();
+  // Y monitoreo puede avisar al operador desde aquí (23, R11).
+  expect(screen.getByRole("button", { name: "Avisar al operador por WhatsApp" })).toBeTruthy();
 });
 it("R2 sin sesión solo hay ingreso", async () => {
   falso.poner({ isSignedIn: false, sessionId: null });

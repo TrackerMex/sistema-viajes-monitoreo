@@ -35,6 +35,28 @@ async fn r5_cliente_recibe_403_sin_permiso_y_otros_metodos_405_con_allow(pool: P
         let resp = post_aviso(&api, usuario, DE_BAJIO, 1, json!({ "mensaje": "Hola" })).await;
         rechazada(&resp, 403, "sin_permiso");
     }
+    // El rol va antes que todo lo demás: ni el viaje, ni el teléfono, ni el
+    // cuerpo, ni la fase cambian la respuesta.
+    let telefonos = "UPDATE operadores SET telefonos = NULL; UPDATE unidades SET telefonos = NULL";
+    sql(&pool, telefonos).await;
+    let sin_mas = async || {
+        for usuario in [EDITOR_BAJIO, LECTOR_BAJIO] {
+            for (viaje, con, cuerpo) in [
+                (DE_BAJIO, Con::Clave(2), r#"{"mensaje":"Hola"}"#),
+                (DEL_NORTE, Con::Clave(2), r#"{"mensaje":"Hola"}"#),
+                (999_999, Con::Clave(2), r#"{"mensaje":"Hola"}"#),
+                (DE_BAJIO, Con::Nada, "no es JSON"),
+            ] {
+                let cuerpo = cuerpo.to_owned();
+                let resp =
+                    enviar_crudo(&api, usuario, Method::POST, &ruta(viaje), con, cuerpo).await;
+                rechazada(&resp, 403, "sin_permiso");
+            }
+        }
+    };
+    sin_mas().await;
+    sql(&pool, "SELECT tracker_cambiar_fase(false, 'prueba')").await;
+    sin_mas().await;
     assert_eq!(
         contar(&pool, "SELECT count(*) FROM viaje_avisos_operador").await,
         0
