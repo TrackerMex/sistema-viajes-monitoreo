@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Cierre de huecos de prueba para ImportarExcel (R29, R31, R33, R34, R35, R36).
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -402,18 +403,63 @@ describe("ImportarExcelHuecos (R29–R36)", () => {
     expect(llamadasConfirmar).toBe(1);
   });
 
-  it("R36: un 403 al validar o confirmar borra el archivo elegido y la vista previa", async () => {
+  it("R36: un 403 al validar o confirmar borra el archivo elegido, plantillas, confirmada y vista previa", async () => {
     let forzar403 = false;
-    await montar({
-      POST: async (ruta: string) => {
-        if (ruta.endsWith("/hojas")) return { data: HOJAS };
-        if (ruta.endsWith("/vistas-previas")) {
-          if (forzar403) throw new ErrorDeApi(403, "sin_permiso", "Sin permiso.");
-          return { data: PREVIA_OK };
-        }
-        throw new Error(`Ruta no simulada: ${ruta}`);
-      },
-    });
+    const qc = new QueryClient();
+    qc.setQueryData(["viajes", { cliente_id: 2 }], { viajes: [] });
+    await montarConRouter(
+      <QueryClientProvider client={qc}>
+        <Confirmaciones>
+          <ImportarExcel
+            api={
+              {
+                GET: vi.fn(async (ruta: string) => {
+                  if (ruta.includes("/plantillas"))
+                    return {
+                      data: {
+                        plantillas: [
+                          {
+                            id: 1,
+                            nombre: "Base",
+                            cliente_id: 2,
+                            encabezados: [],
+                            mapeo: {},
+                            version: "v1",
+                          },
+                        ],
+                      },
+                    };
+                  throw new Error(`Ruta no simulada: ${ruta}`);
+                }),
+                POST: vi.fn(async (ruta: string) => {
+                  if (ruta.endsWith("/hojas")) return { data: HOJAS };
+                  if (ruta.endsWith("/vistas-previas")) {
+                    if (forzar403) throw new ErrorDeApi(403, "sin_permiso", "Sin permiso.");
+                    return { data: PREVIA_OK };
+                  }
+                  if (ruta.includes("/confirmaciones")) {
+                    return {
+                      data: {
+                        viajes_creados: 1,
+                        viajes_afectados: 2,
+                        tramos_creados: 3,
+                        desde: "2026-12-16",
+                        hasta: "2026-12-17",
+                      },
+                    };
+                  }
+                  throw new Error(`Ruta no simulada: ${ruta}`);
+                }),
+                PUT: vi.fn(async () => ({ data: {} })),
+                DELETE: vi.fn(async () => ({ data: {} })),
+              } as unknown as ClienteApi
+            }
+            rol="admin"
+            clientes={CLIENTES}
+          />
+        </Confirmaciones>
+      </QueryClientProvider>,
+    );
 
     await elegirArchivo();
     fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
@@ -423,7 +469,80 @@ describe("ImportarExcelHuecos (R29–R36)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
     expect(await screen.findByText(/No tienes permiso para esta acción/)).toBeTruthy();
     expect(screen.queryByText("Tramos nuevos")).toBeNull();
+    expect(qc.getQueryData(["viajes", { cliente_id: 2 }])).toBeUndefined();
     const entrada = document.querySelector('input[type="file"]') as HTMLInputElement | null;
     expect(entrada?.files?.length ?? 0).toBe(0);
+  });
+
+  it("R35: al confirmar invalida las consultas afectadas en caché sin volver a pedir las inactivas", async () => {
+    const qc = new QueryClient();
+    const clavesAfectadas = [
+      ["viajes", { pagina: 1 }],
+      ["inicio-destacado"],
+      ["inicio-cronograma"],
+      ["despachos"],
+      ["kpis"],
+      ["unidades"],
+    ] as const;
+    for (const clave of clavesAfectadas) qc.setQueryData(clave, { ok: true });
+    qc.setQueryData(["fase"], { solo_lectura: false });
+    qc.setQueryData(["sesion"], { rol: "admin" });
+
+    const peticionesGet: string[] = [];
+    await montarConRouter(
+      <QueryClientProvider client={qc}>
+        <Confirmaciones>
+          <ImportarExcel
+            api={
+              {
+                GET: vi.fn(async (ruta: string) => {
+                  peticionesGet.push(ruta);
+                  if (ruta.includes("/plantillas")) return { data: { plantillas: [] } };
+                  throw new Error(`Ruta no simulada: ${ruta}`);
+                }),
+                POST: vi.fn(async (ruta: string) => {
+                  if (ruta.endsWith("/hojas")) return { data: HOJAS };
+                  if (ruta.endsWith("/vistas-previas")) return { data: PREVIA_OK };
+                  if (ruta.includes("/confirmaciones")) {
+                    return {
+                      data: {
+                        viajes_creados: 1,
+                        viajes_afectados: 2,
+                        tramos_creados: 3,
+                        desde: "2026-12-16",
+                        hasta: "2026-12-17",
+                      },
+                    };
+                  }
+                  throw new Error(`Ruta no simulada: ${ruta}`);
+                }),
+                PUT: vi.fn(async () => ({ data: {} })),
+                DELETE: vi.fn(async () => ({ data: {} })),
+              } as unknown as ClienteApi
+            }
+            rol="admin"
+            clientes={CLIENTES}
+          />
+        </Confirmaciones>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByLabelText("Vista previa de importación")).toBeNull();
+    await elegirArchivo();
+    fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar importación" }));
+
+    expect(
+      (await screen.findAllByText(/1 viaje creado y 3 tramos nuevos/)).length,
+    ).toBeGreaterThanOrEqual(1);
+    for (const clave of clavesAfectadas) {
+      expect(qc.getQueryState(clave)?.isInvalidated).toBe(true);
+    }
+    expect(qc.getQueryState(["fase"])?.isInvalidated).toBe(false);
+    expect(qc.getQueryState(["sesion"])?.isInvalidated).toBe(false);
+    expect(peticionesGet.every((r) => r.includes("/plantillas"))).toBe(true);
   });
 });
