@@ -1,7 +1,7 @@
 // R53: tarjeta de un tramo con ruta frecuente, lugares, horarios
 // programados, regreso a origen e instrucciones.
 import { Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { HorarioCapturado, TramoFormulario } from "../../../lib/dominio/programacion";
 import { Aviso } from "../../../lib/ui/Aviso";
@@ -35,6 +35,8 @@ const HORARIOS: Array<{
 
 interface Props {
   numero: number;
+  /** Recibe el foco al quitar el tramo vecino (R63). */
+  tituloRef?: Ref<HTMLHeadingElement>;
   tramo: TramoFormulario;
   deshabilitado: boolean;
   /** Sin editar: tramo no corregible en modo corregir (R62). */
@@ -95,7 +97,13 @@ export function TarjetaTramo(props: Props) {
       className="flex min-w-0 flex-col gap-4"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 className="text-seccion text-texto">Tramo {props.numero}</h2>
+        <h2
+          ref={props.tituloRef}
+          tabIndex={-1}
+          className="rounded-campo text-seccion text-texto outline-none focus-visible:foco"
+        >
+          Tramo {props.numero}
+        </h2>
         {props.puedeQuitar && !soloLectura ? (
           <Boton variante="texto" icono={Trash2} disabled={deshabilitado} onClick={props.alQuitar}>
             Quitar tramo {props.numero}
