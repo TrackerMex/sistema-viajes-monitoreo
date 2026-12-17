@@ -741,6 +741,32 @@ async fn r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2(pool
                     );
                 }
             }
+            // R36 de migracion-portal-cliente: la versión y el operador.
+            if id == UNIDADES && respuesta.estado.as_u16() == 200 {
+                for u in real["unidades"].as_array_mut().unwrap() {
+                    assert_eq!(quitar(u, "version").as_str().unwrap().len(), 64);
+                    let operador = match u["economico"].as_str().unwrap() {
+                        "TN-101" => json!(1),
+                        "TN-102" => Value::Null,
+                        "LB-201" => json!(2),
+                        "LB-202" => json!(3),
+                        otro => panic!("{contexto}: falta el operador de {otro}"),
+                    };
+                    assert_eq!(quitar(u, "operador_id"), operador, "{contexto}");
+                }
+            }
+            // R43 de migracion-portal-cliente: el día de captura de cada tramo,
+            // y la versión también para el editor, que la manda al corregir.
+            if id == OBTENER && respuesta.estado.as_u16() == 200 {
+                for t in real["viaje"]["tramos"].as_array_mut().unwrap() {
+                    let dia = quitar(t, "dia_captura");
+                    assert_eq!(dia.is_null(), t["despacho_id"].is_null(), "{contexto}");
+                }
+                if actor == Some(EDITOR_BAJIO) {
+                    let version = quitar(&mut real["viaje"], "version");
+                    assert_eq!(version.as_str().unwrap().len(), 64, "{contexto}");
+                }
+            }
             if correo.is_some() {
                 comprobar_campos_de_cliente(&real, &contexto);
             }

@@ -161,8 +161,19 @@ describe("R33: layouts con MarcoApp", () => {
       "Inicio",
       ["Inicio", "Viajes", "Despacho", "Incidencias", "Bitácora", "Papelera"],
     ],
-    ["cliente_lector", "/mis-viajes", "Mis viajes", ["Mis viajes", "Mis solicitudes"]],
-    ["cliente_editor", "/mis-viajes", "Mis viajes", ["Mis viajes", "Mis solicitudes"]],
+    // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
+    [
+      "cliente_lector",
+      "/mis-viajes",
+      "Mis viajes",
+      ["Mis viajes", "Mis solicitudes", "Unidades", "Contactos"],
+    ],
+    [
+      "cliente_editor",
+      "/mis-viajes",
+      "Mis viajes",
+      ["Mis viajes", "Planificar viaje", "Mis solicitudes", "Unidades", "Contactos"],
+    ],
   ] as const) {
     const esMonitoreo = rol === "admin" || rol === "monitorista";
     it(`R33: el layout de ${rol} con MarcoApp, su destino «${titulo}» y la página con EncabezadoPagina`, async () => {

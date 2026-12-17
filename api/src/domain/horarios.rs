@@ -10,6 +10,7 @@
 
 use std::fmt;
 
+use crate::domain::estados::instante_valido;
 use crate::domain::fechas::Fecha;
 
 /// Un instante en segundos desde la época unix (UTC).
@@ -190,6 +191,48 @@ pub fn ocupacion_dias_completos(desde: Fecha, hasta: Option<Fecha>) -> Ocupacion
     }
 }
 
+/// La ocupación de un viaje para buscar empalmes (migracion-portal-cliente,
+/// R17 y R28): a un tramo heredado sin salida de patio o sin descarga se le
+/// estima el día completo de `desde` o de `hasta`, los del viaje. Nunca queda
+/// más corta que lo capturado, así que solo deja pasar lo que no puede
+/// empalmarse. `completa` es falso si algo se estimó; `None`, sin tramos
+/// vigentes.
+pub fn ocupacion_estimada(
+    tramos: &[TramoProgramado],
+    desde: Fecha,
+    hasta: Option<Fecha>,
+) -> Option<Ocupacion> {
+    let dias = ocupacion_dias_completos(desde, hasta);
+    vigentes_ordenados(tramos)
+        .into_iter()
+        .map(|tramo| match (tramo.salida_patio, tramo.fin()) {
+            (Some(desde), Some(hasta)) => Ocupacion {
+                desde,
+                hasta,
+                completa: true,
+            },
+            (salida, fin) => {
+                // El día completo de lo capturado, por si cae fuera de los
+                // días del viaje.
+                let dia = |instante| fecha_local_cdmx(instante).map(inicio_del_dia_cdmx);
+                let inicio = fin.and_then(dia).map_or(dias.desde, |d| d.min(dias.desde));
+                let termino = salida
+                    .and_then(dia)
+                    .map_or(dias.hasta, |d| (d + 86_400).max(dias.hasta));
+                Ocupacion {
+                    desde: salida.unwrap_or(inicio),
+                    hasta: fin.unwrap_or(termino),
+                    completa: false,
+                }
+            }
+        })
+        .reduce(|a, b| Ocupacion {
+            desde: a.desde.min(b.desde),
+            hasta: a.hasta.max(b.hasta),
+            completa: a.completa && b.completa,
+        })
+}
+
 /// Dos ocupaciones se empalman si comparten tiempo; los extremos que se
 /// tocan no se empalman (design §7).
 pub fn se_empalman(a: &Ocupacion, b: &Ocupacion) -> bool {
@@ -213,15 +256,51 @@ pub fn fechas_del_viaje(tramos: &[TramoProgramado]) -> Option<(Fecha, Fecha)> {
     Some((desde, hasta))
 }
 
+/// Los segundos unix de un instante RFC 3339 ya validado con
+/// `estados::instante_valido`; `None` si no lo es.
+pub fn segundos_de(texto: &str) -> Option<Instante> {
+    if !instante_valido(texto) {
+        return None;
+    }
+    let numero = |desde: usize, hasta: usize| texto.get(desde..hasta)?.parse::<i64>().ok();
+    let dias = dias_desde_civil(numero(0, 4)?, numero(5, 7)?, numero(8, 10)?);
+    let hora = numero(11, 13)? * 3_600 + numero(14, 16)? * 60 + numero(17, 19)?;
+    let desfase = if texto.ends_with('Z') {
+        0
+    } else {
+        let signo = if texto.as_bytes().get(19) == Some(&b'-') {
+            -1
+        } else {
+            1
+        };
+        signo * (numero(20, 22)? * 3_600 + numero(23, 25)? * 60)
+    };
+    Some(dias * 86_400 + hora - desfase)
+}
+
 /// La fecha local (CDMX) de un instante.
-fn fecha_local_cdmx(instante: Instante) -> Option<Fecha> {
+pub fn fecha_local_cdmx(instante: Instante) -> Option<Fecha> {
     let dias = (instante + DESFASE_CDMX).div_euclid(86_400);
     let (anio, mes, dia) = civil_desde_dias(dias);
     Fecha::desde_texto(&format!("{anio:04}-{mes:02}-{dia:02}"))
 }
 
+/// RFC 3339 con el desfase de Ciudad de México, como salen los horarios en
+/// la API; para la bitácora de eventos.
+pub fn texto_cdmx(instante: Instante) -> String {
+    let local = instante + DESFASE_CDMX;
+    let (anio, mes, dia) = civil_desde_dias(local.div_euclid(86_400));
+    let segundos = local.rem_euclid(86_400);
+    format!(
+        "{anio:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}-06:00",
+        segundos / 3_600,
+        segundos / 60 % 60,
+        segundos % 60
+    )
+}
+
 /// El instante en que empieza el día local (CDMX) indicado.
-fn inicio_del_dia_cdmx(fecha: Fecha) -> Instante {
+pub fn inicio_del_dia_cdmx(fecha: Fecha) -> Instante {
     let texto = fecha.to_string();
     let mut partes = texto.split('-');
     let anio: i64 = partes
@@ -289,6 +368,70 @@ mod pruebas {
             descarga: Some(hora_cdmx(2026, 12, 16, 12, 0)),
             regreso: None,
         }
+    }
+
+    #[test]
+    fn r17_r28_a_un_tramo_heredado_se_le_estiman_los_dias_del_viaje() {
+        let dia = |texto| Fecha::desde_texto(texto).expect("fecha");
+        let (desde, hasta) = (dia("2026-12-16"), dia("2026-12-18"));
+        let estimar = |tramos: &[TramoProgramado]| ocupacion_estimada(tramos, desde, Some(hasta));
+        // Completo, o sin las horas intermedias: no se estima nada.
+        let mut intermedias = tramo(1);
+        intermedias.cita_carga = None;
+        intermedias.salida_carga = None;
+        for t in [tramo(1), intermedias] {
+            assert_eq!(
+                estimar(&[t]),
+                Some(Ocupacion {
+                    desde: hora_cdmx(2026, 12, 16, 8, 0),
+                    hasta: hora_cdmx(2026, 12, 16, 12, 0),
+                    completa: true
+                })
+            );
+        }
+        // Sin descarga termina con el último día; sin salida empieza con el
+        // primero, y el tramo completo no acorta al otro.
+        let mut sin_descarga = tramo(2);
+        sin_descarga.descarga = None;
+        assert_eq!(
+            estimar(&[tramo(1), sin_descarga.clone()]),
+            Some(Ocupacion {
+                desde: hora_cdmx(2026, 12, 16, 8, 0),
+                hasta: hora_cdmx(2026, 12, 19, 0, 0),
+                completa: false
+            })
+        );
+        let mut vacio = tramo(1);
+        vacio.salida_patio = None;
+        vacio.descarga = None;
+        assert_eq!(
+            ocupacion_estimada(std::slice::from_ref(&vacio), desde, None),
+            Some(ocupacion_dias_completos(desde, None))
+        );
+        // Un horario fuera de los días del viaje los alarga, nunca los acorta.
+        sin_descarga.salida_patio = Some(hora_cdmx(2026, 12, 20, 8, 0));
+        assert_eq!(
+            estimar(&[sin_descarga]).map(|o| (o.desde, o.hasta)),
+            Some((hora_cdmx(2026, 12, 20, 8, 0), hora_cdmx(2026, 12, 21, 0, 0)))
+        );
+        let mut cancelado = tramo(1);
+        cancelado.cancelado = true;
+        assert_eq!(estimar(&[cancelado]), None);
+    }
+
+    #[test]
+    fn r5_los_instantes_se_leen_con_su_zona_y_salen_en_la_de_mexico() {
+        let esperado = hora_cdmx(2026, 12, 16, 23, 30);
+        for texto in [
+            "2026-12-16T23:30:00-06:00",
+            "2026-12-17T05:30:00Z",
+            "2026-12-17T11:00:00+05:30",
+        ] {
+            assert_eq!(segundos_de(texto), Some(esperado), "{texto}");
+        }
+        assert_eq!(segundos_de("2026-12-16T23:30:00"), None);
+        assert_eq!(texto_cdmx(esperado), "2026-12-16T23:30:00-06:00");
+        assert_eq!(texto_cdmx(-1), "1969-12-31T17:59:59-06:00");
     }
 
     #[test]

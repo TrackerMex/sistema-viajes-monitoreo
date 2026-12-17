@@ -8,11 +8,12 @@ use serde::Serialize;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::casos::viajes::listar_viajes::{ListaDeViajes, listar_viajes};
-use crate::casos::viajes::obtener_viaje::obtener_viaje;
+use crate::casos::viajes::obtener_viaje::{DetalleLeido, obtener_viaje};
 use crate::casos::viajes::{TramoLeido, ViajeLeido};
 use crate::clerk::verificador::SesionClerk;
 use crate::db::viajes::{FacetaUnidad, FilaEvento, FilaIncidencia, Resumen};
 use crate::domain::paginacion::Paginacion;
+use crate::domain::roles::Rol;
 use crate::domain::viajes::{
     ConsultaDeViajes, EstadoViaje, FiltrosDeViajes, OrdenViajes, RUTA_FRECUENTE_MIN_USOS,
     ve_campos_internos,
@@ -177,6 +178,13 @@ pub struct Tramo {
     pub es_favorito: bool,
     /// 5 usos o más.
     pub es_ruta_frecuente: bool,
+    /// Solo en el detalle (`GET /viajes/{id}` y las escrituras del portal): el
+    /// día, en `America/Mexico_City`, en que se capturó el despacho vinculado
+    /// del tramo, o nulo si no tiene uno. Si es hoy, el `cliente_editor` puede
+    /// corregir el tramo (migracion-portal-cliente, R43).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, format = Date)]
+    pub dia_captura: Option<Option<String>>,
     #[schema(format = DateTime)]
     pub created_at: String,
     #[schema(format = DateTime)]
@@ -218,6 +226,7 @@ impl Tramo {
             veces_usada: t.veces_usada,
             es_favorito: t.es_favorito,
             es_ruta_frecuente: t.veces_usada >= RUTA_FRECUENTE_MIN_USOS,
+            dia_captura: leido.dia_captura,
             created_at: t.created_at,
             updated_at: t.updated_at,
             incidencias: leido
@@ -388,12 +397,34 @@ pub struct DetalleDeViaje {
     pub viaje: ViajeDetallado,
 }
 
-/// Las ampliaciones de monitoreo se omiten para ambos roles de cliente.
+impl DetalleDeViaje {
+    pub(super) fn para(detalle: DetalleLeido, rol: Rol, pagina: Paginacion) -> Self {
+        Self {
+            viaje: ViajeDetallado {
+                viaje: Viaje::para(detalle.viaje, ve_campos_internos(rol)),
+                version: detalle.version,
+                eventos: detalle.bitacora.map(|bitacora| PaginaDeEventos {
+                    pagina: pagina.pagina,
+                    limite: pagina.limite,
+                    total: bitacora.total,
+                    eventos: bitacora
+                        .eventos
+                        .into_iter()
+                        .map(EventoViaje::from)
+                        .collect(),
+                }),
+            },
+        }
+    }
+}
+
+/// Los eventos se omiten para ambos roles de cliente; la versión, solo para
+/// `cliente_lector`, que no escribe.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ViajeDetallado {
     #[serde(flatten)]
     pub viaje: Viaje,
-    /// Versión opaca para If-Match. Solo monitoreo.
+    /// Versión opaca para `If-Match`. Solo monitoreo y `cliente_editor`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = String, pattern = "^[0-9a-f]{64}$")]
     pub version: Option<String>,
@@ -610,7 +641,7 @@ pub async fn listar(
 
 /// El id de la ruta: solo dígitos, de 1 a `i64::MAX`. Si no, el viaje no
 /// existe (R13).
-fn id_de_la_ruta(texto: &str) -> Option<i64> {
+pub(super) fn id_de_la_ruta(texto: &str) -> Option<i64> {
     if texto.is_empty() || !texto.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -662,25 +693,7 @@ pub async fn obtener(
         .await
         .map_err(|error| AppError::de_la_base(&error))?
         .ok_or(AppError::NoEncontrado)?;
-    let (version, eventos) = match detalle.monitoreo {
-        Some(datos) => (
-            Some(datos.version),
-            Some(PaginaDeEventos {
-                pagina: pagina.pagina,
-                limite: pagina.limite,
-                total: datos.total,
-                eventos: datos.eventos.into_iter().map(EventoViaje::from).collect(),
-            }),
-        ),
-        None => (None, None),
-    };
-    Ok(Json(DetalleDeViaje {
-        viaje: ViajeDetallado {
-            viaje: Viaje::para(detalle.viaje, ve_campos_internos(usuario.rol)),
-            version,
-            eventos,
-        },
-    }))
+    Ok(Json(DetalleDeViaje::para(detalle, usuario.rol, pagina)))
 }
 
 #[cfg(test)]

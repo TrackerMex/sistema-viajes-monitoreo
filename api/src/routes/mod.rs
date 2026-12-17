@@ -5,7 +5,10 @@ pub mod administracion;
 pub mod auth;
 pub mod bitacora;
 pub mod cabeceras;
+mod captura;
+pub mod contactos;
 pub mod despachos;
+pub mod empalmes;
 pub mod enlaces;
 mod envio;
 pub mod escritura;
@@ -14,11 +17,15 @@ pub mod incidencias;
 pub mod kpis;
 pub mod monitoreo;
 pub mod notificaciones;
+pub mod numeros_emergencia;
 pub mod openapi;
+pub mod operadores;
 pub mod origen_destino;
 pub mod papelera;
 pub mod parametros;
+pub mod programacion;
 pub mod respuestas;
+pub mod rutas_frecuentes;
 pub mod salud;
 pub mod seguimiento;
 pub mod seguimiento_publico;
@@ -29,11 +36,13 @@ pub mod web;
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::middleware;
-use axum::routing::get;
+use axum::routing::{get, patch, post};
+use axum::{Extension, Router};
 use sqlx::PgPool;
 
+use self::envio::{LimiteDelCuerpo, SinCamposDeMonitoreo};
+use self::respuestas::solo;
 use crate::clerk::verificador::{Reloj, Verificador};
 
 /// Estado compartido que Axum entrega a los handlers con `State<AppState>`.
@@ -54,9 +63,12 @@ pub fn router(state: AppState) -> Router {
     let lectura = Router::new()
         .route("/api/v2/bitacora", get(bitacora::listar))
         .route("/api/v2/incidencias", get(incidencias::listar))
-        .route("/api/v2/viajes", get(viajes::listar))
-        .route("/api/v2/viajes/{id}", get(viajes::obtener))
-        .route("/api/v2/unidades", get(unidades::listar))
+        .route("/api/v2/empalmes", get(empalmes::listar))
+        .route(
+            "/api/v2/numeros-emergencia",
+            get(numeros_emergencia::listar),
+        )
+        .route("/api/v2/rutas-frecuentes", get(rutas_frecuentes::listar))
         .route("/api/v2/kpis/hoy", get(kpis::de_hoy))
         .route("/api/v2/fase", get(fase::fase))
         .route("/api/v2/despachos", get(despachos::listar))
@@ -69,6 +81,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v2/salud", get(salud::salud))
         .route("/api/v2/auth/yo", get(auth::yo))
         .merge(lectura)
+        .merge(portal())
         .merge(monitoreo::rutas())
         .merge(notificaciones::rutas())
         .merge(solicitudes::rutas())
@@ -78,4 +91,67 @@ pub fn router(state: AppState) -> Router {
         .merge(enlaces::rutas())
         .merge(seguimiento_publico::rutas())
         .with_state(state)
+}
+
+/// Viajes y catálogos del portal del cliente (migracion-portal-cliente): 405
+/// con `Allow` a todo método que la ruta no declara, ningún cuerpo admite
+/// campos de monitoreo y todas las respuestas llevan `Cache-Control: no-store`.
+fn portal() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v2/viajes",
+            solo(
+                "GET, POST",
+                get(viajes::listar).post(programacion::programar),
+            )
+            .layer(Extension(LimiteDelCuerpo::VIAJE_COMPLETO)),
+        )
+        .route(
+            "/api/v2/viajes/{id}",
+            solo(
+                "GET, PATCH",
+                get(viajes::obtener).patch(programacion::corregir),
+            )
+            .layer(Extension(LimiteDelCuerpo::VIAJE_COMPLETO)),
+        )
+        .route(
+            "/api/v2/viajes/{id}/tramos",
+            solo("POST", post(programacion::agregar)),
+        )
+        .route(
+            "/api/v2/unidades",
+            solo("GET, POST", get(unidades::listar).post(unidades::crear)),
+        )
+        .route(
+            "/api/v2/unidades/{id}",
+            solo("PATCH", patch(unidades::cambiar)),
+        )
+        .route(
+            "/api/v2/operadores",
+            solo("GET, POST", get(operadores::listar).post(operadores::crear)),
+        )
+        .route(
+            "/api/v2/operadores/{id}",
+            solo(
+                "PATCH, DELETE",
+                patch(operadores::cambiar).delete(operadores::dar_de_baja),
+            ),
+        )
+        .route(
+            "/api/v2/contactos",
+            solo("GET, POST", get(contactos::listar).post(contactos::crear)),
+        )
+        .route(
+            "/api/v2/contactos/{id}",
+            solo(
+                "PATCH, DELETE",
+                patch(contactos::cambiar).delete(contactos::dar_de_baja),
+            ),
+        )
+        .route(
+            "/api/v2/rutas-frecuentes/ocultar",
+            solo("POST", post(rutas_frecuentes::ocultar)),
+        )
+        .layer(Extension(SinCamposDeMonitoreo))
+        .layer(middleware::map_response(respuestas::sin_cache))
 }

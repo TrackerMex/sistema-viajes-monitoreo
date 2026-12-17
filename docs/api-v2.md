@@ -37,7 +37,7 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 | 400 | `datos_invalidos` por un parámetro de consulta desconocido, repetido, vacío, con caracteres de control o de formato inválido. Nombra el primer parámetro inválido y la regla |
 | 401 | `sin_sesion` por sesión ausente o inválida |
 | 403 | `sin_acceso` para una cuenta sin acceso efectivo, `doble_factor_requerido` para monitoreo sin segundo factor. El filtro de monitorista añade el caso indicado abajo |
-| 405 | `metodo_no_permitido` antes de autenticar, con `Allow: GET`. HEAD no lleva cuerpo |
+| 405 | `metodo_no_permitido` antes de autenticar, con los métodos de la ruta en `Allow` (`GET` en las de solo lectura). Ninguna admite HEAD, que responde sin cuerpo |
 | 500 | `error_interno` sin detalles del motor de base de datos |
 | 503 | `autenticacion_no_disponible` al no poder verificar la sesión o `base_no_disponible` por falta de conexión |
 
@@ -46,9 +46,9 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 | GET | Parámetros admitidos | Respuesta 200 |
 |---|---|---|
 | `/viajes` | `clientes`, `unidad`, `desde`, `hasta`, `estado`, `q`, `monitorista`, `solo_activos`, `con_incidencias`, `con_retraso`, `incluir_cancelados`, `con_tramos`, `incluir_resumen`, `orden`, `pagina`, `limite` | `viajes[]`, `total`, `pagina`, `limite`, `orden` y opcionalmente `resumen` y `facetas` |
-| `/viajes/{id}` | Id de viaje en la ruta. `pagina_eventos`, `limite_eventos` | `viaje` con sus tramos e incidencias. Para monitoreo también `version` y `eventos` |
+| `/viajes/{id}` | Id de viaje en la ruta. `pagina_eventos`, `limite_eventos` | `viaje` con sus tramos e incidencias. Cada tramo trae `dia_captura`, nulo sin despacho vinculado. `version` sale para monitoreo y `cliente_editor`, y `eventos` solo para monitoreo |
 | `/bitacora` | `desde`, `hasta`, `folio`, `cliente`, `usuario`, `tipo`, `incluir_facetas`, `pagina`, `limite` | Solo monitoreo. `eventos[]`, `total`, `pagina`, `limite` y, si se piden, `facetas` |
-| `/unidades` | `cliente` obligatorio. Si falta, 400 | `unidades[]` activas por económico e id. Un cliente ajeno o inexistente produce lista vacía |
+| `/unidades` | `cliente` obligatorio. Si falta, 400 | `unidades[]` activas por económico e id, con `operador_id` (nulo si no tiene uno activo del catálogo) y `version`. Un cliente ajeno o inexistente produce lista vacía |
 | `/kpis/hoy` | `clientes` | `fecha` local, `viajes` con el resumen del día, `tramos_en_curso` e `incidencias` con `total`, `alta`, `media`, `baja` |
 | `/despachos` | `clientes`, `desde`, `hasta`, `lector`, `pagina`, `limite` | `despachos[]`, `total`, `pagina`, `limite` |
 | `/seguimiento` | `clientes`, `despachos`, `desde`, `hasta`, `pagina`, `limite` | `seguimientos[]`, `total`, `pagina`, `limite` |
@@ -125,8 +125,10 @@ actor. `tipo` compara la acción exacta (de 1 a 80 caracteres).
 Cada evento contiene `id`, `instante`, `actor_id`, `actor_nombre`, `accion`, `entidad`,
 `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`,
 `antes`, `despues`, `motivo`, `regla_proponente` y, opcionalmente, `entidad_nombre`
-(solo cuando `entidad` es `"usuario"` y la cuenta sigue existiendo: devuelve su nombre
-actual, nunca el correo). Los campos sin valor viajan como
+(el nombre actual del registro hablado, si sigue existiendo: la cuenta para
+`"usuario"`, el económico para `"unidad"`, el nombre para `"operador"` y
+`"contacto"`, y la etiqueta —si no viene vacía— para `"ruta"` y
+`"tramo_catalogo"`; nunca un teléfono ni un correo). Los campos sin valor viajan como
 `null`, incluidos `viaje_id` y `folio` en eventos administrativos. Se conserva el
 nombre histórico del actor. El nombre del cliente es el actual, si existe.
 
@@ -260,7 +262,7 @@ se usa el id ascendente. El listado de Bitácora ya desempataba por id.
 | Cuenta sin clientes devuelve 403 `sin_acceso`. Se omite el antiguo centinela `cliente_ids=0` de despachos. El id cero literal es inválido en v2 | `lector-sin-clientes` en los siete endpoints |
 | Cliente ajeno recibe lista vacía en `listar` y `unidades` y 404 en `obtener`, igual que un id inexistente | `lector-cliente-ajeno` del Planificador y `admin-no-existe` |
 | Se excluyen viajes 7 y 8 en papelera y 11 con unidad inactiva. El tramo 16 deja de influir en el viaje 6. La última descarga visible pasa de las 19:00 a las 02:00 del 12 de diciembre | `listar/admin`, `listar/lector-un-cliente` y `listar/editor-un-cliente`. En `listar/admin-pagina-2` se comprueba primero la página original y luego se repagina el listado completo filtrado, de `[8, 2]` a `[2, 6]` |
-| El detalle de monitoreo agrega versión y bitácora. Los clientes no reciben ninguno de esos campos | `lectura_paridad.rs`, prueba `r22_r23_e4…` verifica el formato y la página vacía del escenario. `lectura_recursos.rs`, pruebas `r7_version…` y `r7_r8_r9_eventos…` verifican cambios, notas, orden y privacidad con datos |
+| El detalle de monitoreo agrega versión y bitácora. `cliente_editor` recibe la versión para corregir (feature 15) y `cliente_lector` ninguno de los dos | `lectura_paridad.rs`, prueba `r22_r23_e4…` verifica el formato y la página vacía del escenario. `lectura_recursos.rs`, pruebas `r7_version…` y `r7_r8_r9_eventos…` verifican cambios, notas, orden y privacidad con datos |
 | El detalle excluye viajes y tramos en papelera e incluye los tramos cancelados | `lectura_paridad.rs`, prueba `r13_r23_papelera…`. El viaje 6 conserva los tramos 14 y 15 |
 | Despachos 16, 17 y 18 en papelera excluidos. El correo del lector del despacho 6 solo se muestra al propio lector y a monitoreo | `obtener_despachos`, casos `admin`, `lector-un-cliente`, `editor-un-cliente` |
 | Se conservan creación y actualización del viaje 10 a las 18:00, aunque sean posteriores al ancla | `obtener_viajes/admin-kpis` y `listar/admin` |
@@ -317,6 +319,109 @@ La feature `migracion-escritura-monitoreo` cubre **26 entradas** del [inventario
 | 24 | `DELETE P:api/viajes.php?action=eliminar_incidencia` | `admin, editor` → `admin, monitorista` | `POST /api/v2/incidencias/{origen}/{incidencia_id}/anulaciones` | Anula con motivo en vez de `DELETE` físico; comprueba relación completa de tramo y viaje (P6). | Igual que #6; `405` a `DELETE`/`?_method=DELETE`. |
 | 25 | `DELETE P:api/viajes.php?action=eliminar_tramo` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/tramos/{tramo_id}/estado` (`cancelado`) o `POST …/papelera` | En `P` «eliminar» cancelaba incluso completados sin papelera; en v2 cancelación y papelera se separan y preservan completados (P1, P4, P7). | `200` cancelando solo si está abierto (si era el último no cancelado, cancela el viaje) o enviando a papelera con motivo; `409` en cerrado al cancelar. |
 | 26 | `DELETE P:api/viajes.php?action=eliminar_viaje` | `admin, editor` → `admin, monitorista` | `PUT /api/v2/viajes/{id}/estado` (`cancelado`) o `POST /api/v2/viajes/{id}/papelera` | En `P` sobrescribía tramos completados; en v2 conserva tramos completados y papelera (P1, P4, P7). | `200` cancelando abiertos (o `409` si todo completado) o enviando viaje y abiertos a papelera con motivo; `405` a `DELETE`. |
+
+## Portal del cliente (feature 15)
+
+La feature `migracion-portal-cliente` cubre **21 entradas** del [inventario](api-legacy.md): **16** con ruta nueva y **5** que se sustituyen con rutas que ya existen. Todas las rutas viven bajo `/api/v2`, piden `Authorization: Bearer` y responden con `Cache-Control: no-store`.
+
+### Contrato de las escrituras del portal
+
+- **Quién:** solo `cliente_editor`, y solo sobre sus clientes activos. `cliente_lector`, `monitorista` y `admin` reciben `403 sin_permiso`.
+- **Cuándo:** con `capacidad_escritura` apagada, hasta `migracion-corte`, toda escritura responde `503 solo_lectura` antes de leer el cuerpo.
+- **Cabeceras:** `Content-Type: application/json` en los envíos con cuerpo e `Idempotency-Key` con un UUID en todos. Los `PATCH`, los `DELETE` y `POST /viajes/{id}/tramos` piden además `If-Match` con la `version` leída, entre comillas dobles.
+- **Cuerpo:** un objeto JSON de hasta 64 KiB, o de 1 MiB en `POST /viajes` y `PATCH /viajes/{id}`, donde caben 20 tramos con todos sus textos al tope. Más grande es 413 `cuerpo_demasiado_grande`. Va sin claves repetidas ni campos desconocidos (400 `datos_invalidos` con el nombre del campo, sin repetir el valor). Un campo reservado a monitoreo (`*_real`, `gps_*`, `operador_monitoreo`, incidencias) da `403 sin_permiso` antes que cualquier 400. Un texto vacío equivale a nulo.
+- **Repetir un envío:** la misma `Idempotency-Key` con el mismo contenido devuelve el primer resultado sin escribir otra vez. Con otro contenido responde `409 conflicto`.
+- **Ajeno e inexistente responden igual:** `404 no_encontrado` con el mismo texto.
+- **Bitácora:** cada entidad que cambia deja su evento en la misma transacción. Los teléfonos y los correos solo se anotan como `campos_cambiados`, sin su valor.
+
+Errores comunes de las escrituras: 400 `datos_invalidos`, 401 `sin_sesion`, 403 `sin_permiso` o `sin_acceso`, 404 `no_encontrado`, 409 `conflicto`, 413, 415, 500 `error_interno` y 503 `solo_lectura` o `base_no_disponible`.
+
+| Escritura | Cuerpo | Respuesta | 409 propios |
+|---|---|---|---|
+| `POST /viajes` | `cliente_id`, `folio`, `unidad_id`, `operador_id` y de 1 a 20 `tramos` con `origen`, `destino`, los cuatro horarios programados y, opcionales, `ruta`, `lugar_carga`, `instrucciones`, `requiere_regreso_origen` y `regreso_origen_programado` | 201 `{ viaje }` y `Location` | `empalme`, `folio_repetido` |
+| `POST /viajes/{id}/tramos` | Un tramo como los de arriba | 201 `{ viaje }` | `estado_no_permite`, `empalme`, `folio_repetido` |
+| `PATCH /viajes/{id}` | `folio` o `tramos[]`, cada uno con su `id` y solo lo que cambia | 200 `{ viaje }` | `estado_no_permite`, `sin_despacho`, `fuera_de_ventana`, `empalme`, `folio_repetido` |
+| `POST /rutas-frecuentes/ocultar` | `cliente_id`, `origen`, `lugar_carga`, `destino` | 204, también si ya estaba oculta | — |
+| `POST /operadores` | `cliente_id`, `nombre`, `telefonos` opcional | 201 `{ operador }` | `operador_repetido` |
+| `PATCH /operadores/{id}` | `nombre` o `telefonos` | 200 `{ operador }` | `operador_repetido` |
+| `DELETE /operadores/{id}` | Sin cuerpo | 204 | `operador_asignado` |
+| `POST /unidades` | `cliente_id`, `economico` y, opcionales, `placas`, `operador_id`, `telefonos`, `equipos` | 201 `{ unidad }`. Reactiva la unidad dada de baja con ese económico | `unidad_repetida`, `empalme` |
+| `PATCH /unidades/{id}` | Cualquiera de los anteriores menos `cliente_id`. `operador_id` nulo quita el operador | 200 `{ unidad }` | `unidad_repetida`, `empalme`, `operador_requerido` |
+| `POST /contactos` | `cliente_id`, `nombre` y al menos un teléfono o correo. Opcionales `cargo`, `area`, `prioridad`, `acciones`, `observaciones` | 201 `{ contacto }` | — |
+| `PATCH /contactos/{id}` | Cualquiera de los anteriores menos `cliente_id`. Una lista sustituye a la guardada | 200 `{ contacto }` | — |
+| `DELETE /contactos/{id}` | Sin cuerpo | 204 | — |
+
+Los horarios van en RFC 3339 con segundos y zona (`2026-12-17T08:40:00-06:00`). En los 400, `tramos[2].cita_carga` es la cita del segundo tramo.
+
+### Lecturas del portal
+
+| GET | Parámetros | Respuesta 200 |
+|---|---|---|
+| `/empalmes` | `unidad`, `inicio`, `fin`. Opcionales `operador`, `excluir_viaje` | `empalmes[]` por inicio de ocupación e id, cada uno con `motivo` (`unidad` u `operador`) y `estimada`. Una unidad o un operador no visible, dado de baja o de otro cliente que la unidad da 404 |
+| `/rutas-frecuentes` | `cliente`. Opcionales `q` (1 a 100 caracteres) y `limite` (1 a 10) | `rutas[]` y `total`, una por firma. `id` nulo si la ruta no está en el catálogo |
+| `/operadores` | `cliente` | `operadores[]` activos por nombre e id, y `total` |
+| `/contactos` | `cliente` opcional | `contactos[]` activos por nombre e id, con `telefonos` y `correos` como listas |
+| `/numeros-emergencia` | Ninguno | `numeros[]`. Solo monitoreo: los roles cliente reciben `403 sin_permiso` |
+
+Con un cliente ajeno o inexistente, las lecturas por cliente responden 200 con la lista vacía.
+
+### Equivalencias con PHP de las 21 entradas
+
+`B` es `legacy/bitacora/src/` y `P` es `legacy/planificador/src/api/`. Las sustituciones no retiran nada: cada retiro se resuelve por separado en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5).
+
+| Entrada PHP | Ruta nueva | Lo que cambia de nombre o de forma |
+|---|---|---|
+| `GET B:contactos/obtener_directorio_monitoreo.php` | `GET /contactos` | `data` → `contactos`. `departamento` → `area`. El cliente va por id. Texto vacío → nulo. Agrega `version` |
+| `GET B:contactos/obtener_numeros_emergencia.php` | `GET /numeros-emergencia` | `data` → `numeros`. `tel` → `telefono` |
+| `GET P:planificador.php?action=read&tipo=directorio_monitoreo` | `GET /contactos` | Las filas posicionales pasan a objetos. Teléfonos y correos pasan de texto a listas. Orden por nombre, no por cliente |
+| `POST P:planificador.php?action=write#tipo=directorio_monitoreo` | `POST /contactos`, `PATCH /contactos/{id}` | Un contacto por petición, por su `id` |
+| `POST P:planificador.php?action=delete_contact` | `DELETE /contactos/{id}` | El `id` pasa a la ruta |
+| `GET P:viajes.php?action=verificar_conflictos` | `GET /empalmes` | `unidad_id` → `unidad`. Las fechas pasan a `inicio` y `fin` con hora y zona. `excluir_viaje_id` → `excluir_viaje`. `tiene_conflicto` es que la lista no esté vacía |
+| `GET P:viajes.php?action=buscar_rutas` | `GET /rutas-frecuentes` | `cliente_id` → `cliente`, `limit` → `limite`. `id` 0 → nulo. Agrega `instrucciones`, `es_favorito` y `es_ruta_frecuente` |
+| `DELETE P:viajes.php?action=ocultar_ruta_historial` | `POST /rutas-frecuentes/ocultar` | La ruta va por sus lugares, también la del catálogo |
+| `GET P:viajes.php?action=listar_operadores` | `GET /operadores` | `cliente_id` → `cliente`. Agrega `version` |
+| `POST P:viajes.php?action=crear_operador` | `POST /operadores` | — |
+| `PUT P:viajes.php?action=actualizar_operador` | `PATCH /operadores/{id}` | `operador_id` pasa a la ruta |
+| `DELETE P:viajes.php?action=eliminar_operador` | `DELETE /operadores/{id}` | `operador_id` pasa a la ruta |
+| `PUT P:viajes.php?action=actualizar_unidad` | `PATCH /unidades/{id}` | `unidad_id` pasa a la ruta. `economico_nuevo` → `economico` |
+| `POST P:viajes.php?action=crear` | `POST /viajes`, y `POST /unidades` para la unidad nueva | Sin `fecha_inicio`. La unidad va por id. Horarios con zona y banderas booleanas |
+| `POST P:viajes.php?action=agregar_tramo` | `POST /viajes/{id}/tramos` | `viaje_id` pasa a la ruta. Responde el viaje completo |
+| `PUT P:viajes.php?action=actualizar_despacho` | `PATCH /viajes/{id}` | El tramo va por su `id`, no por el de su despacho. Responde el viaje completo |
+| `GET P:planificador.php?action=read&tipo=clientes` | Sustitución: `clientes` de `GET /auth/yo` | Prueba: `auth_usuario.rs::r1_yo_devuelve…` |
+| `GET P:planificador.php?action=read&tipo=logistica` | Sustitución: `GET /viajes`, `GET /viajes/{id}` y `GET /despachos` | Prueba: `lectura_paridad.rs::r22_r23_e4…` |
+| `POST P:planificador.php?action=write#tipo=logistica` | Sustitución: `POST /viajes`, que crea los despachos | Prueba: `portal_cliente_programar.rs::r11_r20_r21_r22…`. La carga por lote es de la 16 |
+| `POST P:viajes.php?action=duplicar` | Sustitución: «Duplicar viaje» abre Planificar ya lleno y envía `POST /viajes` | Pruebas: `FormularioViaje.test.tsx` («R61: duplicar viaje») y `planificar.spec.ts` («R50 R61») |
+| `PUT P:viajes.php?action=actualizar` | Sustitución: `PATCH /viajes/{id}`, y `PUT /viajes/{id}/estado` y `POST /viajes/{id}/notas` para monitoreo | Pruebas: `portal_cliente_tramos.rs::r25_corrige…` y `monitoreo_escritura.rs` |
+
+### Diferencias intencionales del portal (R46)
+
+`cargo test --test portal_cliente_paridad` compara los 36 casos de lectura y los 25 de escritura con sus fotografías, por respuesta y por filas finales. Cada diferencia se corrige en su prueba. Si no se dice otro archivo, la prueba está en `portal_cliente_paridad.rs`.
+
+| Decisión | Prueba o caso |
+|---|---|
+| Sin sesión, 401 `sin_sesion`. Sin clientes activos, 403 `sin_acceso` | `r44_cada_fotografia…`, casos `sin-sesion` y `lector-sin-clientes` de las seis lecturas |
+| Un lector no escribe contactos, aunque el PHP lo dejaba. Monitoreo tampoco escribe en el portal | `r45_r46_un_lector_no_escribe_contactos`, `r45_un_lector_no_crea_viajes` y `portal_cliente_catalogos.rs::r1_r2_solo_el_editor…` |
+| Los números de emergencia son solo de monitoreo | `r44_cada_fotografia…`, casos de los dos roles cliente, y `portal_cliente_lecturas.rs::r41_los_numeros…` |
+| Un cliente ajeno da la lista vacía, y una unidad ajena, 404. El PHP daba 403 | `r44_cada_fotografia…`, casos `…-ajeno`, y `portal_cliente_catalogos.rs::r3_un_id_ajeno…` |
+| Una unidad dada de baja da 404. El PHP la editaba | `r45_r46_una_unidad_dada_de_baja_no_se_cambia` |
+| Horarios en orden, tramos encadenados y fecha mínima | `portal_cliente_programar.rs::r13_r14_r15…` y `r16_hoy_es…` |
+| El empalme cuenta por unidad y por operador, también al agregar, al corregir y al reasignar, y no se salta con `permite_viajes_simultaneos` | `r45_r46_crear_con_el_operador_de_otra_unidad`, `r45_r46_asignar_un_operador…`, `portal_cliente_programar.rs::r17_un_empalme…`, `portal_cliente_tramos.rs::r23_valida…` y `r27_el_viaje_corregido…` |
+| Un folio que ya tiene otro viaje del cliente da 409 `folio_repetido` | `r45_r46_crear_con_un_folio_repetido_responde_409` |
+| Quitar el operador a una unidad con viajes activos da 409 `operador_requerido` | `portal_cliente_catalogos.rs::r37_el_operador…` |
+| `fecha_inicio` sale de la primera salida de patio | `portal_cliente_programar.rs::r11_r20_r21_r22…` |
+| El despacho de un tramo lleva la fecha de su salida, no la del viaje. Va sin `legacy_key` y nunca pisa uno existente | `r45_r46_agregar_un_tramo…`, `r45_crear_un_viaje` y `portal_cliente_programar.rs::r19_r20…` |
+| Corregir solo se puede el día de captura. Otro día da 409 `fuera_de_ventana`, no 403 | `r45_r46_corregir_otro_dia_responde_409` |
+| El folio nuevo marca todos los despachos vinculados que cambió. El PHP solo marcaba el del cuerpo y también cambiaba los de otros viajes de la unidad | `r45_r46_corregir_el_folio…` |
+| Corregir una ruta también la guarda en el catálogo | `r45_r46_corregir_un_tramo…` |
+| Las rutas frecuentes no cuentan tramos en la papelera | `r44_cada_fotografia…`, casos de `buscar_rutas` (`ZAC-LEO`, `QRO-CEL` y `LEO-AGS`) |
+| Usar una ruta oculta no la vuelve a mostrar | `r45_r46_agregar_un_tramo_no_reactiva_su_ruta` |
+| Ocultar una ruta que no estaba en el catálogo la guarda con su firma y deja de salir | `r45_r46_ocultar_una_ruta_del_historial…` |
+| Renombrar un operador cambia el nombre en sus unidades | `r45_r46_cambiar_un_operador_renombra_sus_unidades` |
+| Un operador asignado no se da de baja: 409 `operador_asignado` | `r45_r46_dar_de_baja_un_operador_asignado_responde_409` |
+| El económico de otra unidad, aunque esté dada de baja, da 409 y no 500 | `r45_r46_el_economico_de_una_unidad_dada_de_baja…` |
+| Un contacto se guarda por `id`, sin `legacy_key`: guardar otra vez no lo duplica. Los teléfonos van uno por línea | `r45_r46_cambiar_un_contacto_no_lo_duplica` y `r45_crear_un_contacto` |
+| Estado y municipio van en mayúsculas también con acentos («QUERÉTARO»). El PHP dejaba «QUERéTARO» | `r44_cada_fotografia…`, casos de `obtener_numeros_emergencia` |
+| Los errores no dicen nada de MariaDB, de PostgreSQL ni del valor recibido | `r45_r46_el_economico…` y `portal_cliente_catalogos.rs::r4_r5_r6…` |
 
 ## Administración (`migracion-administracion`)
 
@@ -460,3 +565,4 @@ En la paridad con `src/notificaciones/planificaciones.php`, `data` pasa a
 se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografías.
 El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
 `marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.
+

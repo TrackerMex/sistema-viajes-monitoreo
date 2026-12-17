@@ -87,3 +87,14 @@ pub struct Usuario {
     /// Ids de los clientes activos del usuario; vacío para monitoreo.
     pub clientes: Vec<i64>,
 }
+/// Regla de oro: lo que solo registra monitoreo. Un cuerpo del portal del
+/// cliente que lo trae se rechaza con 403 (migracion-portal-cliente, R4).
+pub fn campo_reservado_a_monitoreo(campo: &str) -> bool {
+    campo.ends_with("_real")
+        || campo.starts_with("gps_")
+        || campo.starts_with("eliminado_")
+        || matches!(
+            campo,
+            "operador_monitoreo" | "estado" | "notas" | "incidencias" | "created_by_usuario_id"
+        )
+}

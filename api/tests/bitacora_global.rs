@@ -612,3 +612,107 @@ async fn r4_r8_nombre_de_cuenta_afectada_en_eventos_de_usuario(pool: PgPool) {
         StatusCode::FORBIDDEN
     );
 }
+
+// Unión 15: `entidad_nombre` también nombra los eventos de catálogo del
+// portal (unidad, operador, contacto y ruta), con el valor actual del
+// registro. Un registro borrado deja el campo nulo; un teléfono o un correo
+// nunca sale en la respuesta.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r7_union_entidad_nombre_en_eventos_de_catalogo(pool: PgPool) {
+    escenario(&pool).await;
+    let api = Api::nueva(pool.clone()).await;
+    pool.execute(
+        r#"
+        INSERT INTO bitacora_eventos
+            (operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
+             cliente_id, antes, despues)
+        VALUES
+            (gen_random_uuid(), '2026-12-16 01:00:00+00', 2, 'Bea', 'operador_baja', 'operador', 3,
+             2, '{"activo": true}', '{"activo": false}'),
+            (gen_random_uuid(), '2026-12-16 02:00:00+00', 2, 'Bea', 'contacto_baja', 'contacto',
+             (SELECT id FROM directorio_monitoreo WHERE nombre = 'Mariana Torres'),
+             2, '{"activo": true}', '{"activo": false}'),
+            (gen_random_uuid(), '2026-12-16 03:00:00+00', 2, 'Bea', 'unidad_reactivada', 'unidad', 5,
+             2, '{"activo": false, "placas": "GTO2099"}', '{"activo": true, "placas": "NUEVA-1"}'),
+            (gen_random_uuid(), '2026-12-16 04:00:00+00', 2, 'Bea', 'ruta_oculta', 'ruta',
+             (SELECT id FROM tramos_catalogo WHERE etiqueta = 'LEO-QRO'),
+             2, '{"etiqueta": "LEO-QRO", "activo": true}', '{"etiqueta": "LEO-QRO", "activo": false}'),
+            (gen_random_uuid(), '2026-12-16 05:00:00+00', 2, 'Bea', 'uso_ruta', 'tramo_catalogo',
+             (SELECT id FROM tramos_catalogo WHERE etiqueta = 'LEO-QRO'),
+             2, NULL, '{"veces_usada": 6}'),
+            (gen_random_uuid(), '2026-12-16 06:00:00+00', 2, 'Bea', 'operador_baja', 'operador', 999999,
+             2, '{"activo": true}', '{"activo": false}'),
+            (gen_random_uuid(), '2026-12-16 07:00:00+00', 2, 'Bea', 'unidad_cambiada', 'unidad', 4,
+             2, '{"economico": "LB-202"}', '{"economico": "LB-212"}'),
+            (gen_random_uuid(), '2026-12-16 08:00:00+00', 2, 'Bea', 'operador_cambiado', 'operador', 4,
+             2, '{"nombre": "Operador Dado de Baja"}', '{"nombre": "Operador Renombrado"}')"#,
+    )
+    .await
+    .unwrap();
+    // Una ruta guardada con la etiqueta vacía: su nombre se omite.
+    pool.execute(
+        "INSERT INTO tramos_catalogo (cliente_id, etiqueta, ruta, origen, lugar_carga, destino, activo)
+         VALUES (2, '', 'SIN-NOMBRE', 'Origen', 'Lugar', 'Destino', false)",
+    )
+    .await
+    .unwrap();
+    pool.execute(
+        r#"INSERT INTO bitacora_eventos
+            (operacion_id, instante, actor_id, actor_nombre, accion, entidad, entidad_id,
+             cliente_id, antes, despues)
+           VALUES (gen_random_uuid(), '2026-12-16 09:00:00+00', 2, 'Bea', 'ruta_oculta', 'ruta',
+             (SELECT id FROM tramos_catalogo WHERE ruta = 'SIN-NOMBRE'),
+             2, NULL, '{"activo": false}')"#,
+    )
+    .await
+    .unwrap();
+
+    let r = api.get("/api/v2/bitacora?limite=50", ADMIN).await;
+    assert_eq!(r.estado, StatusCode::OK, "{}", r.texto);
+    let eventos = r.json()["eventos"].as_array().unwrap().clone();
+    let nombre_de = |accion: &str, entidad_id: i64| -> Value {
+        eventos
+            .iter()
+            .find(|e| e["accion"] == accion && e["entidad_id"] == entidad_id)
+            .unwrap_or_else(|| panic!("sin evento {accion} {entidad_id}: {eventos:?}"))[
+            "entidad_nombre"
+        ]
+        .clone()
+    };
+    let id_ruta: i64 =
+        sqlx::query_scalar("SELECT id FROM tramos_catalogo WHERE etiqueta = 'LEO-QRO'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let id_contacto: i64 =
+        sqlx::query_scalar("SELECT id FROM directorio_monitoreo WHERE nombre = 'Mariana Torres'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let id_sin_nombre: i64 =
+        sqlx::query_scalar("SELECT id FROM tramos_catalogo WHERE ruta = 'SIN-NOMBRE'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+    assert_eq!(nombre_de("operador_baja", 3), json!("Alberto Nava Ruiz"));
+    assert_eq!(
+        nombre_de("contacto_baja", id_contacto),
+        json!("Mariana Torres")
+    );
+    assert_eq!(nombre_de("unidad_reactivada", 5), json!("LB-209"));
+    assert_eq!(nombre_de("ruta_oculta", id_ruta), json!("LEO-QRO"));
+    assert_eq!(nombre_de("uso_ruta", id_ruta), json!("LEO-QRO"));
+    assert_eq!(nombre_de("operador_baja", 999999), Value::Null);
+    assert_eq!(nombre_de("ruta_oculta", id_sin_nombre), Value::Null);
+    // El mismo número en dos tablas no se cruza: la 4 es unidad y operador.
+    assert_eq!(nombre_de("unidad_cambiada", 4), json!("LB-202"));
+    assert_eq!(
+        nombre_de("operador_cambiado", 4),
+        json!("Operador Dado de Baja")
+    );
+    // Nunca un teléfono ni un correo del registro.
+    for dato in ["4775000010", "embarques@example.com", "4770000000"] {
+        assert!(!r.texto.contains(dato), "{dato} en la respuesta");
+    }
+}

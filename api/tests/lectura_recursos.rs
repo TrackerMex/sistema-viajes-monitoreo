@@ -155,8 +155,16 @@ async fn r12_tramo_completo_catalogo_unicode_e_incidencias_por_fecha_e_id(pool: 
         comun.remove("eventos").unwrap(),
         json!({"pagina": 1, "limite": 50, "total": 0, "eventos": []})
     );
+    // R43 de migracion-portal-cliente: el día de captura, también ahí.
+    let dias: Vec<Value> = comun["tramos"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .map(|t| t.as_object_mut().unwrap().remove("dia_captura").unwrap())
+        .collect();
+    assert_eq!(dias, [json!("2026-12-11"), Value::Null]);
+    let tramos = &comun["tramos"];
     assert_eq!(listado["viajes"], json!([comun]));
-    let tramos = &detalle["viaje"]["tramos"];
     assert_eq!(ids(tramos), [12, 13]);
     let mut primero = tramos[0].clone();
     let incidencias = primero
@@ -310,15 +318,21 @@ async fn r14_unidades_activas_por_economico_cliente_obligatorio_y_lista_vacia(po
     )
     .await;
     let api = Api::nueva(pool).await;
-    let propias = api.ok("/api/v2/unidades?cliente=2", LECTOR_BAJIO).await;
+    let mut propias = api.ok("/api/v2/unidades?cliente=2", LECTOR_BAJIO).await;
+    // R36 de migracion-portal-cliente: cada unidad lleva su versión.
+    for unidad in propias["unidades"].as_array_mut().unwrap() {
+        let version = unidad.as_object_mut().unwrap().remove("version").unwrap();
+        assert_eq!(version.as_str().unwrap().len(), 64);
+    }
     assert_eq!(
         propias,
         json!({"unidades": [
-            {"id": 80, "economico": "LB-100", "placas": null, "operador": null, "telefonos": null, "equipos": null},
+            {"id": 80, "economico": "LB-100", "placas": null, "operador": null,
+             "operador_id": null, "telefonos": null, "equipos": null},
             {"id": 3, "economico": "LB-201", "placas": "GTO2015", "operador": "Carlos Ramírez Vega",
-             "telefonos": "4775550101", "equipos": "GPS-77120"},
+             "operador_id": 2, "telefonos": "4775550101", "equipos": "GPS-77120"},
             {"id": 4, "economico": "LB-202", "placas": "GTO2026", "operador": "Alberto Nava Ruiz",
-             "telefonos": null, "equipos": "GPS-77121"}
+             "operador_id": 3, "telefonos": null, "equipos": "GPS-77121"}
         ]})
     );
     for (id, usuario) in [(1, EDITOR_BAJIO), (9999, ADMIN)] {
@@ -709,7 +723,12 @@ async fn r7_r8_r9_eventos_del_viaje_con_autor_nota_regla_y_desempate(pool: PgPoo
             .await;
         assert_eq!(detalle, api.ok(ruta, cliente).await);
         assert!(detalle["viaje"].get("eventos").is_none());
-        assert!(detalle["viaje"].get("version").is_none());
+        // Solo el que corrige necesita la versión (R9 y R43 de
+        // migracion-portal-cliente). La bitácora no cambia la suya: no la ve.
+        assert_eq!(
+            detalle["viaje"].get("version").is_some(),
+            cliente == EDITOR_BAJIO
+        );
         assert_eq!(
             detalle["viaje"]["tramos"][0]["salida_patio_real"],
             "2026-12-11T08:05:00-06:00"

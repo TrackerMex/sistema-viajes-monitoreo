@@ -1,0 +1,764 @@
+{
+  "descripcion": "Reglas de programación del portal del cliente (specs/migracion-portal-cliente, R12 a R16, R27 y R55). Los usan api/src/domain/programacion.rs y web/src/lib/dominio/programacion.test.ts: los dos tienen que dar el mismo resultado en todos.",
+  "formato": {
+    "hoy": "Fecha de hoy en America/Mexico_City.",
+    "tramos": "El viaje como quedaría, en orden: el primero es el tramo 1. Los campos son los del contrato.",
+    "guardados": "Solo al corregir: los mismos tramos como están guardados. Un tramo igual al guardado no se revisa, salvo que tiene que salir después del anterior, y un horario que no cambia de instante no se compara con hoy.",
+    "error": "Nulo si se acepta. Si no, el campo y la regla del 400 de la API. Cada caso incumple como mucho una regla, así que la web da un solo error, en ese campo y con su propio texto (R55)."
+  },
+  "casos": [
+    {
+      "nombre": "un tramo completo y en orden",
+      "requisito": "R11",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "falta el origen",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].origen",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "un origen de solo espacios es un origen vacío",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "   ",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].origen",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "falta el destino",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": null,
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].destino",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "falta la salida de patio",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": null,
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].salida_patio",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "falta la cita de carga",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": null,
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].cita_carga",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "falta la salida de carga",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": null,
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].salida_carga",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "falta la descarga en el segundo tramo",
+      "requisito": "R12",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-17T08:40:00-06:00",
+          "cita_carga": "2026-12-17T09:00:00-06:00",
+          "salida_carga": "2026-12-17T10:00:00-06:00",
+          "descarga_programada": null,
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[2].descarga_programada",
+        "regla": "es obligatorio"
+      }
+    },
+    {
+      "nombre": "la cita de carga a la misma hora que la salida de patio",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T08:40:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].cita_carga",
+        "regla": "debe ser posterior a la salida de patio del tramo"
+      }
+    },
+    {
+      "nombre": "la salida de carga antes que la cita",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T08:50:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].salida_carga",
+        "regla": "debe ser posterior a la cita de carga del tramo"
+      }
+    },
+    {
+      "nombre": "la descarga a la misma hora que la salida de carga",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T10:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].descarga_programada",
+        "regla": "debe ser posterior a la salida de carga del tramo"
+      }
+    },
+    {
+      "nombre": "un tramo que cruza la medianoche está en orden",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T22:00:00-06:00",
+          "cita_carga": "2026-12-16T23:30:00-06:00",
+          "salida_carga": "2026-12-17T00:15:00-06:00",
+          "descarga_programada": "2026-12-17T06:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "el orden se compara por instante, no por texto: otra zona",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T15:00:00Z",
+          "salida_carga": "2026-12-16T11:00:00-05:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "una cita en UTC que en México cae antes de la salida",
+      "requisito": "R13",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T14:00:00Z",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].cita_carga",
+        "regla": "debe ser posterior a la salida de patio del tramo"
+      }
+    },
+    {
+      "nombre": "dos tramos encadenados el mismo día",
+      "requisito": "R14",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T12:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T12:30:00-06:00",
+          "cita_carga": "2026-12-16T13:00:00-06:00",
+          "salida_carga": "2026-12-16T14:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "el segundo tramo sale a la hora de la descarga del primero",
+      "requisito": "R14",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T12:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T12:00:00-06:00",
+          "cita_carga": "2026-12-16T13:00:00-06:00",
+          "salida_carga": "2026-12-16T14:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[2].salida_patio",
+        "regla": "debe ser posterior a la descarga del tramo anterior"
+      }
+    },
+    {
+      "nombre": "el segundo tramo sale antes de la descarga del primero",
+      "requisito": "R14",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T17:00:00-06:00",
+          "cita_carga": "2026-12-16T19:00:00-06:00",
+          "salida_carga": "2026-12-16T20:00:00-06:00",
+          "descarga_programada": "2026-12-16T21:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[2].salida_patio",
+        "regla": "debe ser posterior a la descarga del tramo anterior"
+      }
+    },
+    {
+      "nombre": "los tramos pueden caer en días distintos",
+      "requisito": "R14",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-17T08:40:00-06:00",
+          "cita_carga": "2026-12-17T09:00:00-06:00",
+          "salida_carga": "2026-12-17T10:00:00-06:00",
+          "descarga_programada": "2026-12-17T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-20T08:40:00-06:00",
+          "cita_carga": "2026-12-20T09:00:00-06:00",
+          "salida_carga": "2026-12-20T10:00:00-06:00",
+          "descarga_programada": "2026-12-20T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "requiere regreso y no captura la hora",
+      "requisito": "R15",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": true,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "regreso posterior a la descarga",
+      "requisito": "R15",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": true,
+          "regreso_origen_programado": "2026-12-16T21:00:00-06:00"
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "regreso a la misma hora que la descarga",
+      "requisito": "R15",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": true,
+          "regreso_origen_programado": "2026-12-16T18:00:00-06:00"
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].regreso_origen_programado",
+        "regla": "debe ser posterior a la descarga del tramo"
+      }
+    },
+    {
+      "nombre": "hora de regreso en un tramo que no lo requiere",
+      "requisito": "R15",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": "2026-12-16T21:00:00-06:00"
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].regreso_origen_programado",
+        "regla": "solo se captura si el tramo requiere regreso a origen"
+      }
+    },
+    {
+      "nombre": "el tramo siguiente puede salir antes del regreso del anterior",
+      "requisito": "R15",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T12:00:00-06:00",
+          "requiere_regreso_origen": true,
+          "regreso_origen_programado": "2026-12-16T15:00:00-06:00"
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T13:00:00-06:00",
+          "cita_carga": "2026-12-16T14:00:00-06:00",
+          "salida_carga": "2026-12-16T15:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "una hora que ya pasó hoy se acepta",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T00:00:00-06:00",
+          "cita_carga": "2026-12-16T00:10:00-06:00",
+          "salida_carga": "2026-12-16T00:20:00-06:00",
+          "descarga_programada": "2026-12-16T00:30:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "la salida de patio es de ayer",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-15T23:59:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].salida_patio",
+        "regla": "no puede ser de un día anterior a hoy"
+      }
+    },
+    {
+      "nombre": "la fecha es la de Ciudad de México, no la de UTC: ayer 23:30 es hoy en UTC",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T05:30:00Z",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].salida_patio",
+        "regla": "no puede ser de un día anterior a hoy"
+      }
+    },
+    {
+      "nombre": "la primera hora de hoy en Ciudad de México",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T06:00:00Z",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "al corregir, los horarios de ayer que no cambian no se revisan",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "guardados": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-15T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Celaya",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-15T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "al corregir, un horario que cambia no puede quedar en ayer",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "guardados": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-15T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-15T19:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[1].descarga_programada",
+        "regla": "no puede ser de un día anterior a hoy"
+      }
+    },
+    {
+      "nombre": "al corregir, el mismo instante escrito en otra zona no es un cambio",
+      "requisito": "R16",
+      "hoy": "2026-12-16",
+      "guardados": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-15T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Celaya",
+          "salida_patio": "2026-12-15T08:40:00-06:00",
+          "cita_carga": "2026-12-15T09:00:00-06:00",
+          "salida_carga": "2026-12-15T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T00:00:00Z",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "nombre": "al corregir el primer tramo, el segundo sigue teniendo que salir después",
+      "requisito": "R27",
+      "hoy": "2026-12-16",
+      "guardados": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T18:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T18:30:00-06:00",
+          "cita_carga": "2026-12-16T20:00:00-06:00",
+          "salida_carga": "2026-12-16T21:00:00-06:00",
+          "descarga_programada": "2026-12-16T22:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "tramos": [
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T08:40:00-06:00",
+          "cita_carga": "2026-12-16T09:00:00-06:00",
+          "salida_carga": "2026-12-16T10:00:00-06:00",
+          "descarga_programada": "2026-12-16T19:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        },
+        {
+          "origen": "Patio León",
+          "destino": "Patio Querétaro",
+          "salida_patio": "2026-12-16T18:30:00-06:00",
+          "cita_carga": "2026-12-16T20:00:00-06:00",
+          "salida_carga": "2026-12-16T21:00:00-06:00",
+          "descarga_programada": "2026-12-16T22:00:00-06:00",
+          "requiere_regreso_origen": false,
+          "regreso_origen_programado": null
+        }
+      ],
+      "error": {
+        "campo": "tramos[2].salida_patio",
+        "regla": "debe ser posterior a la descarga del tramo anterior"
+      }
+    }
+  ]
+}

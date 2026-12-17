@@ -100,3 +100,33 @@ async fn r24_r25_el_intervalo_del_dia_usa_el_fin_de_viajes_vigentes(pool: PgPool
         "{definicion}"
     );
 }
+
+/// R19 de migracion-portal-cliente: buscar el folio de un cliente sin
+/// distinguir mayúsculas, acentos ni espacios a los lados no recorre todos
+/// sus viajes.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r19_el_folio_normalizado_se_busca_por_su_indice(pool: PgPool) {
+    sqlx::raw_sql(
+        "INSERT INTO clientes (id, nombre, slug) VALUES (1, 'Norte', 'norte');
+         INSERT INTO unidades (id, cliente_id, economico) VALUES (1, 1, 'U-1');
+         INSERT INTO viajes (cliente_id, unidad_id, folio, fecha_inicio)
+         SELECT 1, 1, 'F-' || n, '2026-12-16' FROM generate_series(1, 3000) n;
+         ANALYZE viajes;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    // La misma condición que `db::viajes_del_portal::folio_en_uso`.
+    let plan: Vec<String> = sqlx::query_scalar(
+        "EXPLAIN SELECT FROM viajes v WHERE v.cliente_id = 1 AND v.eliminado_at IS NULL \
+           AND btrim(v.folio) COLLATE ci_ai = btrim(' f-77 ')",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let plan = plan.join("\n");
+    assert!(
+        plan.contains("idx_viajes_cliente_folio_normalizado"),
+        "{plan}"
+    );
+}

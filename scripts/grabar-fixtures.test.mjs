@@ -348,3 +348,116 @@ test("R43: falla sin grabar si las sumas faltan o un campo puede filtrar un JWT"
     /R43/,
   );
 });
+
+const corregir = "PUT planificador:src/api/viajes.php?action=actualizar_despacho";
+const correccion = {
+  caso: "editor-corrige",
+  usuario: "admin",
+  cuerpo: { despacho_id: 14, destino: "Patio nuevo" },
+  tablas: ["despachos"],
+  capturado_hoy: 14,
+};
+
+test("R45: capturado_hoy exige un despacho y la tabla que lo muestra", () => {
+  const elegir = (cambio) => ({
+    usuarios,
+    escrituras: [{ id: corregir, casos: [{ ...correccion, ...cambio }] }],
+  });
+  assert.equal(grabador.seleccionar(elegir({}), {}).escrituras.length, 1);
+  for (const cambio of [
+    { capturado_hoy: 0 },
+    { capturado_hoy: "14; DROP TABLE despachos" },
+    { tablas: ["viajes"] },
+  ]) {
+    assert.throws(() => grabador.seleccionar(elegir(cambio), {}), /R43.*capturado_hoy/);
+  }
+});
+
+test("R45: marca el despacho con el día de PHP en Ciudad de México, sin tocar updated_at", () => {
+  const consultas = [];
+  grabador.marcarCapturadoHoy(14, new Date("2026-12-17T05:30:00Z"), (texto, base) =>
+    consultas.push([texto, base]),
+  );
+  assert.deepEqual(consultas, [
+    [
+      "UPDATE despachos SET planificador_creado_at = '2026-12-16 10:00:00', " +
+        "updated_at = updated_at WHERE id = 14;",
+      "bitacora_fixtures",
+    ],
+  ]);
+});
+
+test("R45: la marca se aplica antes de la primera imagen y no cambia la foto entre días", async () => {
+  const grabarEn = (dia) => {
+    const pasos = [];
+    const filas = [
+      { id: 12, planificador_creado_at: null },
+      { id: 14, planificador_creado_at: "2026-12-11 10:00:00" },
+    ];
+    const db = {
+      restaurar: () => pasos.push("restaurar"),
+      marcarCapturadoHoy: (id) => {
+        pasos.push(`marcar-${id}`);
+        filas[1].planificador_creado_at = `${dia} 10:00:00`;
+      },
+      iniciarSesion: async () => "sesion-local",
+      sumas: () => ({ despachos: JSON.stringify(filas) }),
+      filas: () => {
+        pasos.push("filas");
+        return { despachos: structuredClone(filas) };
+      },
+      grabarCaso: async () => {
+        filas[1].destino = "Patio nuevo";
+        return { respuesta: { estado: 200 }, normalizado: [] };
+      },
+    };
+    return grabador
+      .grabarEscritura({ id: corregir }, correccion, usuarios, db)
+      .then((foto) => ({ foto, pasos }));
+  };
+  const a = await grabarEn("2026-12-16");
+  const b = await grabarEn("2027-01-04");
+  assert.deepEqual(a.pasos, ["restaurar", "marcar-14", "filas", "filas"]);
+  assert.deepEqual(a.foto, b.foto);
+  assert.equal(a.foto.antes.despachos[1].planificador_creado_at, "<hora-php>");
+  assert.equal(a.foto.despues.despachos[1].planificador_creado_at, "<hora-php>");
+  assert.equal(a.foto.despues.despachos[0].planificador_creado_at, null);
+  assert.equal(a.foto.despues.despachos[1].destino, "Patio nuevo");
+  assert.deepEqual(
+    a.foto.normalizado.map((n) => n.ruta),
+    [
+      "$.antes.despachos[1].planificador_creado_at",
+      "$.despues.despachos[1].planificador_creado_at",
+    ],
+  );
+});
+
+test("R45: el uniqid() de una ruta oculta nueva no cambia la foto; las demás se conservan", async () => {
+  const id = "DELETE planificador:src/api/viajes.php?action=ocultar_ruta_historial";
+  const grabarCon = (sufijo) => {
+    const filas = [{ id: 3, etiqueta: "AGS-LEO (oculta)" }];
+    return grabador.grabarEscritura(
+      { id },
+      { caso: "editor", usuario: "admin", cuerpo: {}, tablas: ["tramos_catalogo"] },
+      usuarios,
+      {
+        restaurar() {},
+        iniciarSesion: async () => "sesion-local",
+        sumas: () => ({ tramos_catalogo: JSON.stringify(filas) }),
+        filas: () => ({ tramos_catalogo: structuredClone(filas) }),
+        grabarCaso: async () => {
+          filas.push({ id: 5, etiqueta: `A -> B${sufijo}` });
+          return { respuesta: { estado: 200 }, normalizado: [] };
+        },
+      },
+    );
+  };
+  const a = await grabarCon(" (oculta 6941f0a1b2c3d)");
+  assert.deepEqual(a, await grabarCon(" (oculta 0123456789abc)"));
+  assert.equal(a.despues.tramos_catalogo[0].etiqueta, "AGS-LEO (oculta)");
+  assert.equal(a.despues.tramos_catalogo[1].etiqueta, "A -> B (oculta <uniqid>)");
+  assert.deepEqual(a.normalizado, [
+    { ruta: "$.despues.tramos_catalogo[1].etiqueta", regla: "uniqid" },
+  ]);
+  await assert.rejects(grabarCon(""), /R45/);
+});

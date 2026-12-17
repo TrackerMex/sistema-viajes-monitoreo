@@ -21,7 +21,8 @@ use crate::routes::parametros;
 use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{AppState, solicitudes};
 use crate::routes::{
-    auth, despachos, enlaces, fase, kpis, monitoreo, origen_destino, salud, seguimiento,
+    auth, contactos, despachos, empalmes, enlaces, fase, kpis, monitoreo, numeros_emergencia,
+    operadores, origen_destino, programacion, rutas_frecuentes, salud, seguimiento,
     seguimiento_publico, unidades, viajes,
 };
 
@@ -48,7 +49,24 @@ const SEGURIDAD: &str = "clerk";
         notificaciones::marcar_todas,
         viajes::listar,
         viajes::obtener,
+        programacion::programar,
+        programacion::agregar,
+        programacion::corregir,
+        empalmes::listar,
+        rutas_frecuentes::listar,
+        rutas_frecuentes::ocultar,
         unidades::listar,
+        unidades::crear,
+        unidades::cambiar,
+        operadores::listar,
+        operadores::crear,
+        operadores::cambiar,
+        operadores::dar_de_baja,
+        contactos::listar,
+        contactos::crear,
+        contactos::cambiar,
+        contactos::dar_de_baja,
+        numeros_emergencia::listar,
         kpis::de_hoy,
         despachos::listar,
         seguimiento::listar,

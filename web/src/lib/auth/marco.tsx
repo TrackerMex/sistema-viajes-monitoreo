@@ -3,20 +3,23 @@
 // nombre del usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble
 // factor) y «Cerrar sesión».
 import { useQuery } from "@tanstack/react-query";
-import { useContext, type ReactNode } from "react";
+import { useContext, useRef, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
-import { DESTINOS_DE_CLIENTE, destinosDeMonitoreo } from "../navegacion";
+import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { CampanaNotificaciones } from "../ui/CampanaNotificaciones";
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
+import { SalidaDeSesion, type PreguntaAlSalir } from "./salida";
 import type { Grupo } from "./guardas";
 
 interface PropsDeMarco {
   grupo: Grupo;
-  administrador?: boolean;
+  administrador?: boolean | undefined;
+  /** Solo portal del cliente (R50): el editor ve «Planificar viaje». */
+  esEditor?: boolean | undefined;
   nombre: string;
   auth: EstadoDeAuth;
   children: ReactNode;
@@ -29,7 +32,14 @@ export function MarcoDeUsuario(props: PropsDeMarco) {
   return <MarcoDeSesion {...props} />;
 }
 
-function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDeMarco) {
+function MarcoDeSesion({
+  grupo,
+  administrador,
+  esEditor = false,
+  nombre,
+  auth,
+  children,
+}: PropsDeMarco) {
   const fase = useFase(auth.api);
   const ahora = useAhora();
   const revisando = useRevisandoSesion();
@@ -48,7 +58,13 @@ function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDe
       return data?.activas ?? null;
     },
   });
+  const preguntaRef = useRef<PreguntaAlSalir | null>(null);
   if (revisando) return <CargandoSesion />;
+  const alCerrarSesion = () => {
+    const pregunta = preguntaRef.current;
+    if (!pregunta) return void auth.cerrarSesion();
+    void pregunta().then((salir) => (salir ? auth.cerrarSesion() : undefined));
+  };
   const aviso = fase.escrituraNativa ? undefined : (
     <EstadoDatos
       estado={fase.estado}
@@ -67,10 +83,10 @@ function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDe
               administrador === true,
               contador.isSuccess ? (contador.data ?? undefined) : undefined,
             )
-          : DESTINOS_DE_CLIENTE
+          : destinosDeCliente(esEditor)
       }
       alAbrirMiCuenta={() => auth.abrirMiCuenta()}
-      alCerrarSesion={() => void auth.cerrarSesion()}
+      alCerrarSesion={alCerrarSesion}
       aviso={aviso}
       campana={
         grupo === "monitoreo" ? (
@@ -78,7 +94,7 @@ function MarcoDeSesion({ grupo, administrador, nombre, auth, children }: PropsDe
         ) : undefined
       }
     >
-      {children}
+      <SalidaDeSesion value={preguntaRef}>{children}</SalidaDeSesion>
     </MarcoApp>
   );
 }

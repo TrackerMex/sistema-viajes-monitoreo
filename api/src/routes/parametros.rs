@@ -9,7 +9,11 @@
 
 use std::collections::HashMap;
 
+use axum::extract::Path;
+use axum::extract::rejection::PathRejection;
+
 use crate::domain::fechas::Fecha;
+use crate::domain::horarios::{Instante, segundos_de};
 use crate::domain::paginacion::{LIMITE_MAXIMO, PAGINA_MAXIMA, Paginacion};
 use crate::error::AppError;
 
@@ -25,6 +29,7 @@ const REGLA_BANDERA: &str = "debe ser true o false";
 const REGLA_TEXTO: &str = "debe tener de 1 a 100 caracteres sin contar los espacios de los lados";
 const REGLA_CORREO: &str = "debe ser un correo de 3 a 255 caracteres con una @";
 const REGLA_CONTROL: &str = "no puede tener caracteres de control";
+const REGLA_INSTANTE: &str = "debe ser fecha y hora RFC 3339 con segundos y zona";
 
 /// Máximo de ids en una lista.
 const MAXIMO_DE_IDS: usize = 100;
@@ -46,6 +51,8 @@ pub enum Formato {
     Texto { maximo: usize, regla: &'static str },
     /// Un correo de 3 a 255 caracteres con una `@`.
     Correo,
+    /// RFC 3339 con segundos y zona explícita (migracion-portal-cliente, R28).
+    Instante,
     /// Entero de `minimo` a `maximo`, solo dígitos.
     Entero {
         minimo: i64,
@@ -170,6 +177,7 @@ fn validar(formato: Formato, valor: &str) -> Result<Valor, &'static str> {
                 Err(REGLA_CORREO)
             }
         }
+        Formato::Instante => segundos_de(valor).map(Valor::Numero).ok_or(REGLA_INSTANTE),
         Formato::Entero {
             minimo,
             maximo,
@@ -183,6 +191,13 @@ fn validar(formato: Formato, valor: &str) -> Result<Valor, &'static str> {
             .map(|opcion| Valor::Texto((*opcion).to_owned()))
             .ok_or(regla),
     }
+}
+
+/// El `{id}` de una ruta. Uno mal formado no nombra ningún recurso: la ruta
+/// responde el mismo 404 que con uno que no existe.
+pub fn id_de_la_ruta(ruta: Result<Path<String>, PathRejection>) -> Option<i64> {
+    let Path(id) = ruta.ok()?;
+    entero(&id, 1, i64::MAX)
 }
 
 /// Solo dígitos, dentro del rango.
@@ -218,6 +233,12 @@ impl Parametros {
 
     /// Un id que la ruta pide siempre: sin él, 400 `datos_invalidos`.
     pub fn id_obligatorio(&self, nombre: &'static str) -> Result<i64, AppError> {
+        self.id(nombre)
+            .ok_or_else(|| AppError::invalido(nombre, REGLA_OBLIGATORIO))
+    }
+
+    /// Como `id_obligatorio`, para un instante: sus segundos Unix.
+    pub fn instante_obligatorio(&self, nombre: &'static str) -> Result<Instante, AppError> {
         self.id(nombre)
             .ok_or_else(|| AppError::invalido(nombre, REGLA_OBLIGATORIO))
     }
@@ -273,6 +294,7 @@ mod pruebas {
         ("con_tramos", Formato::Bandera),
         ("q", TEXTO),
         ("lector", Formato::Correo),
+        ("inicio", Formato::Instante),
         LIMITE,
         PAGINA,
     ];
@@ -307,6 +329,9 @@ mod pruebas {
             }
         );
         assert_eq!(leer(None, ACEPTADOS)?.paginacion(), Paginacion::default());
+        let p = leer(Some("inicio=2026-12-11T08:00:00-06:00"), ACEPTADOS)?;
+        assert_eq!(p.instante_obligatorio("inicio"), Ok(1_796_997_600));
+        assert!(p.instante_obligatorio("fin").is_err());
         Ok(())
     }
 
@@ -388,6 +413,10 @@ mod pruebas {
             "lector=sinarroba",
             "lector=a@",
             "lector=a@b@c",
+            "inicio=2026-12-11T08:00:00",
+            "inicio=2026-12-11T08:00-06:00",
+            "inicio=2026-12-11T08:00:00+06:00",
+            "inicio=2026-02-30T08:00:00Z",
             "limite=501",
             "pagina=10001",
         ] {

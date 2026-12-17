@@ -116,6 +116,12 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | Método HTTP no permitido en la ruta (con cabecera `Allow`) | `AppError::MetodoNoPermitido` (`metodo_no_permitido`) | 405 |
 | Enlace público inválido, inexistente, revocado o vencido (ruta sin sesión: mismo cuerpo en los cuatro casos, sin decir cuál) | `AppError::EnlaceNoDisponible` (`no_encontrado`) | 404 |
 | Conflicto (empalme de unidad, estado que no permite el cambio) | `AppError::Conflicto` | 409 |
+| Empalme de unidad u operador con otro viaje activo; dice cuál y con qué folio (portal del cliente) | `AppError::Empalme` (`empalme`) | 409 |
+| Dato que ya usa otro registro del cliente, sin distinguir mayúsculas ni acentos | `AppError::FolioRepetido` (`folio_repetido`), `OperadorRepetido` (`operador_repetido`), `UnidadRepetida` (`unidad_repetida`) | 409 |
+| Dar de baja a un operador que tiene unidad, o quitarle el operador a una unidad con viajes activos | `AppError::OperadorAsignado` (`operador_asignado`), `OperadorRequerido` (`operador_requerido`) | 409 |
+| El viaje o el tramo ya terminó o se canceló | `AppError::ViajeCerrado`, `AppError::TramoCerrado` (`estado_no_permite`) | 409 |
+| Corregir un tramo sin despacho vinculado, o capturado otro día | `AppError::SinDespacho` (`sin_despacho`), `FueraDeVentana` (`fuera_de_ventana`) | 409 |
+| Versión vencida o clave usada en otro envío, en el portal del cliente | `AppError::ConflictoDelPortal` (`conflicto`) | 409 |
 | Sin sesión o sesión vencida: token de Clerk ausente o que no pasa la verificación (el motivo va a la traza, no a la respuesta) | `AppError::SinSesion` (`sin_sesion`) | 401 |
 | Sesión de Clerk válida sin vínculo, con usuario inactivo o sin rol efectivo | `AppError::SinAcceso` (`sin_acceso`) | 403 |
 | `admin` o `monitorista` sin segundo factor en la sesión | `AppError::DobleFactorRequerido` (`doble_factor_requerido`) | 403 |
@@ -128,6 +134,13 @@ serializa como `{ "error": { "code": "<codigo_estable>", "message": "<texto para
 | Error interno | `AppError::Interno` (`error_interno`; se reporta a Sentry; el mensaje no trae detalles) | 500 |
 
 Un viaje de otro cliente responde 404, no 403, para no confirmar que existe.
+Las rutas del portal dicen qué no encontraron («No encontramos esa unidad.») con
+`AppError::NoEncontradoDe(Recurso::…)`, igual si es ajena, está dada de baja o no
+existe.
+
+Un 400 que nombra un tramo usa siempre su número en el viaje
+(`tramos[2].cita_carga` es la cita del tramo 2), aunque el cuerpo traiga los
+tramos en otro orden.
 
 ---
 

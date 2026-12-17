@@ -449,6 +449,58 @@ confirman juntos. Un conflicto en un vínculo revierte todo. En medición sobre
 encendida, rol de monitoreo e id de usuario propio. La carga del importador
 conserva sus marcas originales.
 
+## 0015_portal_cliente.sql
+
+Permisos de escritura de `cliente_editor` (`migracion-portal-cliente`). No
+depende de 0012 a 0014, que son de otras ramas.
+
+- **Rol `tracker_programacion` (R48):** dueño de las funciones, sin login, sin
+  tablas y sin saltarse RLS. `tracker_app` no es miembro. Solo tiene permiso
+  sobre las columnas programadas: ninguna real, GPS, `estado`, `notas`,
+  `operador_monitoreo` ni de la papelera, y ningún `DELETE`. Así la regla de oro
+  se cumple aunque una función tuviera un error.
+- **Funciones `tracker_prog_*` (R11, R20–R25, R30):** la única entrada del editor a
+  `viajes`, `viaje_tramos`, `despachos` y `tramos_catalogo`. Cada una empieza con
+  `tracker_prog_exigir`, que da `42501` si la sesión no es de un `cliente_editor`,
+  si el cliente no es suyo o si la escritura nativa está apagada.
+  `tracker_prog_insertar_despacho` copia los datos del tramo guardado: quien
+  llama no elige cliente, unidad, folio ni horarios.
+  `tracker_prog_actualizar_despacho` se llama antes de cambiar el tramo, mientras
+  `tracker_destino_edicion` (0011) todavía los vincula; solo escribe las columnas
+  que recibe en `cambian`, porque un despacho puede diferir de su tramo, y a un
+  tramo `cancelado` solo le cambia el folio. `tracker_prog_actualizar_fechas` recibe las fechas que
+  calcula `domain/horarios.rs` (R22).
+- **Rutas (R21, R30):** `tracker_prog_registrar_ruta` agrega o completa y
+  `tracker_prog_ocultar_ruta` oculta; las dos devuelven lo que cambió para el
+  evento y toman el bloqueo `catalogo_rutas:<cliente>`, el mismo de `sumar_uso`
+  (`db/monitoreo.rs`). Completar una ruta activa toma los textos no vacíos del
+  tramo (ruta, los tres lugares e instrucciones), como el PHP. Una firma de más
+  de 700 caracteres no cabe en `firma_ruta`, y una de más de 2 600 bytes no cabe
+  en su índice (2 704 por fila): el tramo se guarda y su ruta no entra al
+  catálogo.
+- **Catálogos (R32–R40):** `INSERT` y `UPDATE` por columna y políticas
+  `alta_del_portal` y `cambio_del_portal` en `unidades`, `operadores` y
+  `directorio_monitoreo`. El operador de una unidad tiene que ser de su cliente.
+- **Eventos (R7):** la política `evento_portal` deja al editor firmar solo con su
+  nombre, sobre entidades de sus clientes y con las acciones del portal. No
+  recibe lectura de `bitacora_eventos`: sus `INSERT` no pueden usar `RETURNING`.
+- **`idx_viajes_cliente_folio_normalizado` (R19):** la búsqueda del folio por
+  cliente, sin espacios a los lados, mayúsculas ni acentos, fuera de la papelera.
+- **Tablas temporales (R48):** pone `pg_temp` al final del `search_path` de
+  `tracker_usuario_actual`, `tracker_rol_actual`, `tracker_acceso_por_clerk`,
+  `tracker_es_monitoreo` y `tracker_clientes_del_usuario` (0004),
+  `tracker_origen_visible` (0005) y `tracker_huella_papelera` (0010), y retira
+  `TEMPORARY` a `PUBLIC` en la base en que corre. Solo lo conserva el dueño, que es
+  quien importa. Falla si quien migra no puede retirarlo. Ese permiso es de la base
+  y no de un objeto: al restaurar un volcado en otra base hay que volver a retirarlo
+  (`REVOKE TEMPORARY ON DATABASE … FROM PUBLIC`). Toda función nueva con
+  `SECURITY DEFINER` o de guarda termina su `search_path` en `pg_temp`:
+  `portal_cliente_permisos.rs` recorre `pg_proc` y falla si no.
+
+El rol lo crea la propia migración, también con el migrador de producción
+(`tracker_owner`), que administra el rol sin heredarlo: `db/produccion/arranque.sql`
+lo admite en su perfil de permisos.
+
 ## 0016_enlaces.sql
 
 El enlace público de un viaje (`enlace-publico-seguimiento`). `enlaces` es nativa: el

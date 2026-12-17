@@ -251,7 +251,7 @@
   {
     "id": 15,
     "name": "migracion-portal-cliente",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P2",
     "description": "Fase 4. Crear, actualizar y duplicar viaje con tramos, conflictos de unidad, rutas frecuentes, operadores, unidades y contactos; pantalla Planificar viaje.",
     "acceptance_criteria": [

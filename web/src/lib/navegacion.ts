@@ -3,13 +3,16 @@
 // (docs/visual-direction.md §4).
 import {
   BookOpen,
+  CalendarPlus,
   CircleAlert,
   ClipboardList,
+  Contact,
   LayoutGrid,
   Package,
   Send,
   ShieldCheck,
   Trash2,
+  Truck,
 } from "lucide-react";
 
 import type { Destino } from "./ui/MarcoApp";
@@ -41,6 +44,23 @@ export const DESTINOS_DE_CLIENTE: Destino[][] = [
     { nombre: "Mis solicitudes", a: "/mis-solicitudes", icono: ClipboardList },
   ],
 ];
+
+/**
+ * R50/R65/R67: destinos del portal por rol. Ambos roles ven «Mis viajes»,
+ * «Mis solicitudes», «Unidades» y «Contactos» (el lector, en modo consulta);
+ * solo el editor ve además «Planificar viaje», en ningún lado el lector.
+ */
+export function destinosDeCliente(esEditor: boolean): Destino[][] {
+  return [
+    [
+      { nombre: "Mis viajes", a: "/mis-viajes", icono: LayoutGrid },
+      ...(esEditor ? [{ nombre: "Planificar viaje", a: "/planificar", icono: CalendarPlus }] : []),
+      { nombre: "Mis solicitudes", a: "/mis-solicitudes", icono: ClipboardList },
+      { nombre: "Unidades", a: "/unidades", icono: Truck },
+      { nombre: "Contactos", a: "/contactos", icono: Contact },
+    ],
+  ];
+}
 
 /** El contador pertenece a la sesión, nunca se añade a los destinos globales. */
 export function destinosDeMonitoreo(

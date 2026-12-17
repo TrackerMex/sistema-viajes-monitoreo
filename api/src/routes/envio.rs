@@ -1,6 +1,10 @@
 //! Validaciones comunes a las escrituras con versión e idempotencia.
 
-use crate::{error::AppError, routes::AppState};
+use crate::{
+    casos::catalogos,
+    error::AppError,
+    routes::{AppState, captura::trae_campos_reservados},
+};
 use axum::{
     body::{Bytes, to_bytes},
     extract::{FromRequest, Request},
@@ -11,7 +15,7 @@ use serde::{
     de::{self, MapAccess, SeqAccess, Visitor},
 };
 use serde_json::Value;
-use std::fmt;
+use std::{fmt, sync::Arc};
 
 pub struct Envio {
     pub clave: String,
@@ -24,6 +28,13 @@ pub struct Envio {
 pub struct EnvioDeAlta {
     pub clave: String,
     pub cuerpo: Value,
+}
+
+/// Una baja con `DELETE` (migracion-portal-cliente, R8, R9, R34 y R40): la
+/// versión leída y la clave del intento, sin cuerpo ni `Content-Type`.
+pub struct EnvioDeBaja {
+    pub clave: String,
+    pub version: String,
 }
 
 /// Un cambio a una ficha leída, sin recibo: la versión ya evita repetirlo
@@ -45,8 +56,55 @@ impl FromRequest<AppState> for EnvioDeAlta {
                 .extensions()
                 .get::<axum::extract::MatchedPath>()
                 .is_some_and(|p| p.as_str() == "/api/v2/viajes/{id}/enlaces");
-        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
+        let cuerpo = cuerpo(req, admite_vacio).await?;
         Ok(Self { clave, cuerpo })
+    }
+}
+
+impl FromRequest<AppState> for EnvioDeBaja {
+    type Rejection = AppError;
+    async fn from_request(req: Request, _: &AppState) -> Result<Self, AppError> {
+        if req.uri().query().is_some() {
+            return Err(AppError::datos("URL", "no admite parámetros"));
+        }
+        let (clave, version) = cabeceras(req.headers())?;
+        if !contenido(req).await?.is_empty() {
+            return Err(AppError::datos("cuerpo", "no se admite en esta ruta"));
+        }
+        Ok(Self { clave, version })
+    }
+}
+
+impl From<Envio> for catalogos::Envio {
+    fn from(envio: Envio) -> Self {
+        Self {
+            clave: envio.clave,
+            version: envio.version,
+            cuerpo: envio.cuerpo,
+            cliente: Arc::default(),
+        }
+    }
+}
+
+impl From<EnvioDeAlta> for catalogos::Envio {
+    fn from(envio: EnvioDeAlta) -> Self {
+        Self {
+            clave: envio.clave,
+            version: String::new(),
+            cuerpo: envio.cuerpo,
+            cliente: Arc::default(),
+        }
+    }
+}
+
+impl From<EnvioDeBaja> for catalogos::Envio {
+    fn from(envio: EnvioDeBaja) -> Self {
+        Self {
+            clave: envio.clave,
+            version: envio.version,
+            cuerpo: Value::Null,
+            cliente: Arc::default(),
+        }
     }
 }
 
@@ -58,7 +116,7 @@ impl FromRequest<AppState> for EnvioDeCambio {
             return Err(AppError::VersionRequerida);
         }
         let version = version(req.headers())?;
-        let cuerpo = leer_json(&contenido(req).await?, false)?;
+        let cuerpo = cuerpo(req, false).await?;
         Ok(Self { version, cuerpo })
     }
 }
@@ -81,10 +139,45 @@ fn exigir_json(req: &Request) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Bytes que admite el cuerpo de una ruta. La que no lo declara con
+/// `Extension` admite [`LimiteDelCuerpo::COMUN`].
+#[derive(Clone, Copy)]
+pub struct LimiteDelCuerpo(usize);
+
+impl LimiteDelCuerpo {
+    const COMUN: Self = Self(64 * 1024);
+
+    /// Un viaje con sus 20 tramos y todos los textos al tope no puede ser un
+    /// 413. Escrito con escapes `\uXXXX`, un carácter llega a 12 bytes y el
+    /// cuerpo entero a unos 700 000; la potencia de 2 que sigue es 1 MiB.
+    pub const VIAJE_COMPLETO: Self = Self(1024 * 1024);
+}
+
 async fn contenido(req: Request) -> Result<Bytes, AppError> {
-    to_bytes(req.into_body(), 65536)
+    let LimiteDelCuerpo(limite) = req
+        .extensions()
+        .get()
+        .copied()
+        .unwrap_or(LimiteDelCuerpo::COMUN);
+    to_bytes(req.into_body(), limite)
         .await
         .map_err(|_| AppError::CuerpoGrande)
+}
+
+/// Marca, con `Extension`, las rutas donde un campo reservado a monitoreo es
+/// 403 `sin_permiso` antes que cualquier 400 (migracion-portal-cliente, R4).
+/// Monitoreo usa los mismos extractores, y en sus rutas esos campos son los
+/// que escribe.
+#[derive(Clone, Copy)]
+pub struct SinCamposDeMonitoreo;
+
+async fn cuerpo(req: Request, admite_vacio: bool) -> Result<Value, AppError> {
+    let sin_reservados = req.extensions().get::<SinCamposDeMonitoreo>().is_some();
+    let datos = contenido(req).await?;
+    if sin_reservados && trae_campos_reservados(&datos) {
+        return Err(AppError::SinPermiso);
+    }
+    leer_json(&datos, admite_vacio)
 }
 
 impl FromRequest<AppState> for Envio {
@@ -102,7 +195,7 @@ impl FromRequest<AppState> for Envio {
             .extensions()
             .get::<axum::extract::MatchedPath>()
             .is_some_and(|p| p.as_str() == "/api/v2/solicitudes-edicion/{id}/aplicaciones");
-        let cuerpo = leer_json(&contenido(req).await?, admite_vacio)?;
+        let cuerpo = cuerpo(req, admite_vacio).await?;
         if es_propuesta && crate::casos::solicitudes::incluye_monitoreo(&cuerpo) {
             return Err(AppError::SinPermiso);
         }
@@ -210,11 +303,33 @@ impl<'de> Visitor<'de> for Lector {
 fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
     match serde_json::from_slice::<Campo>(datos) {
         Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Ok(Value::Object(m)),
-        _ => Err(AppError::datos(
-            "cuerpo",
-            "usa un objeto JSON no vacío sin claves repetidas",
-        )),
+        _ => Err(decimal(datos).unwrap_or_else(|| {
+            AppError::datos("cuerpo", "usa un objeto JSON no vacío sin claves repetidas")
+        })),
     }
+}
+
+/// Ningún campo admite decimales. Si eso fue lo que falló, el 400 nombra el
+/// campo en vez de culpar al cuerpo (migracion-portal-cliente, R5).
+fn decimal(datos: &[u8]) -> Option<AppError> {
+    fn buscar(valor: &Value, ruta: &str) -> Option<String> {
+        match valor {
+            Value::Number(n) if n.is_f64() => Some(ruta.to_owned()),
+            Value::Array(lista) => lista
+                .iter()
+                .enumerate()
+                .find_map(|(i, v)| buscar(v, &format!("{ruta}[{}]", i + 1))),
+            Value::Object(campos) => campos.iter().find_map(|(nombre, v)| {
+                let punto = if ruta.is_empty() { "" } else { "." };
+                buscar(v, &format!("{ruta}{punto}{nombre}"))
+            }),
+            _ => None,
+        }
+    }
+    let valor: Value = serde_json::from_slice(datos).ok()?;
+    buscar(&valor, "")
+        .filter(|campo| !campo.is_empty())
+        .map(|campo| AppError::datos(&campo, "no puede ser un número decimal"))
 }
 
 #[cfg(test)]

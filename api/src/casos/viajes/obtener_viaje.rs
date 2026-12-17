@@ -1,27 +1,31 @@
 //! Caso de uso: el detalle de un viaje por su id (specs/migracion-lectura-viajes,
-//! R13).
+//! R13; specs/migracion-portal-cliente, R43).
 
+use std::collections::HashMap;
 use std::time::SystemTime;
 
 use sqlx::PgPool;
 
 use super::{ViajeLeido, armar};
+use crate::db;
 use crate::db::formato::segundos;
-use crate::db::sesion::transaccion_de_detalle;
-use crate::db::viajes::{FilaEvento, eventos_de};
+use crate::db::sesion::{TransaccionDeUsuario, transaccion_de_detalle};
+use crate::db::viajes::FilaEvento;
 use crate::domain::paginacion::Paginacion;
-use crate::domain::roles::Usuario;
+use crate::domain::roles::{Rol, Usuario};
 use crate::domain::viajes::FiltroDeCliente;
 
 #[derive(Debug)]
 pub struct DetalleLeido {
     pub viaje: ViajeLeido,
-    pub monitoreo: Option<DatosMonitoreo>,
+    /// Para `If-Match`: solo los roles que escriben en el viaje.
+    pub version: Option<String>,
+    /// Solo monitoreo.
+    pub bitacora: Option<Bitacora>,
 }
 
 #[derive(Debug)]
-pub struct DatosMonitoreo {
-    pub version: String,
+pub struct Bitacora {
     pub total: i64,
     pub eventos: Vec<FilaEvento>,
 }
@@ -38,32 +42,58 @@ pub async fn obtener_viaje(
     ahora: SystemTime,
     pagina: Paginacion,
 ) -> Result<Option<DetalleLeido>, sqlx::Error> {
-    let clientes = FiltroDeCliente::para(usuario, None);
-    let ahora = segundos(ahora);
+    // Todas las lecturas comparten la misma instantánea.
     let mut tx = transaccion_de_detalle(pool, usuario).await?;
-    let Some(viaje) = armar(&mut tx, ahora, &[id], false, true, true, &clientes)
+    let detalle = leer_detalle(&mut tx, usuario, id, ahora, pagina).await?;
+    tx.commit().await?;
+    Ok(detalle)
+}
+
+/// Lo mismo, dentro de una transacción que ya está abierta: las escrituras
+/// del portal responden con él lo que acaban de guardar.
+pub(super) async fn leer_detalle(
+    tx: &mut TransaccionDeUsuario,
+    usuario: &Usuario,
+    id: i64,
+    ahora: SystemTime,
+    pagina: Paginacion,
+) -> Result<Option<DetalleLeido>, sqlx::Error> {
+    let clientes = FiltroDeCliente::para(usuario, None);
+    let Some(mut viaje) = armar(tx, segundos(ahora), &[id], false, true, true, &clientes)
         .await?
         .into_iter()
         .next()
     else {
-        tx.commit().await?;
         return Ok(None);
     };
-    // Las tres lecturas comparten la misma instantánea. Los clientes ni
-    // siquiera consultan el contador de eventos internos.
-    let monitoreo = if usuario.rol.es_monitoreo() {
-        let version = crate::db::version::viaje(&mut tx, id)
-            .await?
-            .ok_or(sqlx::Error::RowNotFound)?;
-        let (total, eventos) = eventos_de(&mut tx, id, viaje.viaje.cliente_id, pagina).await?;
-        Some(DatosMonitoreo {
-            version,
-            total,
-            eventos,
-        })
+    let mut dias: HashMap<i64, String> = db::viajes::vinculados(tx, id, &clientes)
+        .await?
+        .into_iter()
+        .map(|vinculado| (vinculado.tramo_id, vinculado.dia_captura))
+        .collect();
+    for tramo in viaje.tramos.iter_mut().flatten() {
+        tramo.dia_captura = Some(dias.remove(&tramo.tramo.id));
+    }
+    let version = if usuario.rol == Rol::ClienteLector {
+        None
+    } else {
+        Some(
+            db::version::viaje(tx, id)
+                .await?
+                .ok_or(sqlx::Error::RowNotFound)?,
+        )
+    };
+    // Los clientes ni siquiera consultan el contador de eventos internos.
+    let bitacora = if usuario.rol.es_monitoreo() {
+        let (total, eventos) =
+            db::viajes::eventos_de(tx, id, viaje.viaje.cliente_id, pagina).await?;
+        Some(Bitacora { total, eventos })
     } else {
         None
     };
-    tx.commit().await?;
-    Ok(Some(DetalleLeido { viaje, monitoreo }))
+    Ok(Some(DetalleLeido {
+        viaje,
+        version,
+        bitacora,
+    }))
 }

@@ -745,6 +745,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - El filtro por cliente usa `informes_sql_clientes` (`bitacora/src/contactos/obtener_directorio_monitoreo.php:34`): `admin` ve todos, un no admin solo sus clientes de `usuario_clientes`, y uno sin clientes nada (`1 = 0`).
   - No revisa el método y no responde a `OPTIONS` aparte.
   - Lee la misma tabla que `GET planificador:src/api/planificador.php?action=read&tipo=directorio_monitoreo` (`planificador/src/api/planificador.php:625`), pero responde otra cosa. El Planificador devuelve filas posicionales de todos los clientes del usuario, incluye `activo` y no parte los teléfonos. Por eso no se marca `duplicada`.
+  - Ruta nueva: `GET /api/v2/contactos`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `GET bitacora:src/contactos/obtener_numeros_emergencia.php`
 
@@ -764,6 +765,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Catálogo global sin cliente: filtro `no-aplica`.
   - El frontend agrega `_=<marca de tiempo>` contra la caché (`bitacora/src/index.html:15657`). El PHP no lo lee.
   - Feature: monitoreo lo muestra en el modal de contactos de emergencia, junto al directorio. Se porta con `contactos/*.php`, como propone `design.md`. Si `migracion-portal-cliente` no incluye esa vista de monitoreo, el implementer puede pasarlo a `migracion-lectura-viajes`.
+  - Ruta nueva: `GET /api/v2/numeros-emergencia`, solo para monitoreo; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST bitacora:src/despachos/cambiar_estado_viaje.php`
 
@@ -1527,6 +1529,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Notas:**
   - Filtro `parcial`: con clientes, solo los suyos (`planificador/src/api/planificador.php:554`). No filtra cuando el usuario no es `admin` y no tiene ningún cliente activo en `usuario_clientes`: `allowed_cliente_ids` (`planificador/src/api/planificador.php:526`) devuelve una lista vacía, igual que para `admin`, y la consulta va sin filtro (`planificador/src/api/planificador.php:567`). Ese usuario ve todos los clientes activos.
   - Ningún frontend lo llama: la lista de clientes del usuario ya llega en `user.clientes` del login.
+  - Sin ruta propia. Sustitución: los clientes del usuario en `GET /api/v2/auth/yo`. Lo prueba `auth_usuario.rs::r1_yo_devuelve_nombre_correo_rol_y_clientes_sin_cache`. Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 47 de su matriz); hasta entonces no está retirado.
 
 ### `GET planificador:src/api/planificador.php?action=read&tipo=usuarios`
 
@@ -1560,6 +1563,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Notas:**
   - Este sí filtra bien: un no `admin` sin clientes recibe una lista vacía (`1 = 0`, `planificador/src/api/planificador.php:630`). No revisa `clientes.activo`.
   - Lee la misma tabla que `GET bitacora:src/contactos/obtener_directorio_monitoreo.php`, pero con otra forma (filas posicionales) y otro orden: no se marca `duplicada`.
+  - Ruta nueva: `GET /api/v2/contactos`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `GET planificador:src/api/planificador.php?action=read&tipo=logistica`
 
@@ -1578,6 +1582,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Filtro `parcial`: con clientes, solo los suyos (`planificador/src/api/planificador.php:675`). No filtra cuando el usuario no es `admin` y no tiene clientes activos (`allowed_cliente_ids` vacío): ve los despachos de todos los clientes, con unidades, operadores y teléfonos.
   - `ensure_planificador_edit_columns` (`planificador/src/api/planificador.php:672`) hace `SHOW COLUMNS FROM despachos` (`planificador/src/api/planificador.php:254`) y agrega con `ALTER TABLE` las columnas `planificador_*` que falten. Con `planificador.sql` en el escenario ya existen y no cambia nada: por eso es `lectura`.
   - Lee `despachos`, la tabla vieja de un renglón por tramo, no `viajes`/`viaje_tramos`. Sin paginar: en producción devuelve todos los despachos no borrados.
+  - Sin ruta propia. Sustitución: `GET /api/v2/viajes`, `GET /api/v2/viajes/{id}` y `GET /api/v2/despachos`. Lo prueba `lectura_paridad.rs::r22_r23_e4_cada_fotografia_con_su_usuario_y_las_correcciones_de_v2`. Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 50 de su matriz); hasta entonces no está retirado.
 
 ### `POST planificador:src/api/planificador.php?action=write#tipo=usuarios`
 
@@ -1656,7 +1661,8 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - No revisa el rol: un `lector` escribe. Solo la interfaz se lo impide (`planificador/src/index.html:3665`).
   - `tramo_numero` lo calcula la petición, contando filas con el mismo cliente, folio, unidad y fecha: reenviar una sola fila siempre pisa el tramo 1.
   - Escribe solo columnas programadas de `despachos`; ninguna columna de monitoreo.
-  - Ningún frontend lo llama hoy: el Planificador crea viajes con `api/viajes.php?action=crear`. `migracion-portal-cliente` decide si hace falta un equivalente o se propone su retiro.
+  - Ningún frontend lo llama hoy: el Planificador crea viajes con `api/viajes.php?action=crear`. Por eso `migracion-portal-cliente` no le da ruta propia.
+  - Sin ruta propia. Sustitución: `POST /api/v2/viajes`, que crea el viaje, sus tramos y sus despachos en una operación. Lo prueba `portal_cliente_programar.rs::r11_r20_r21_r22_guarda_el_viaje_completo_en_una_operacion`. Sin carga por lote: la de Excel es de `migracion-importar-informes`. Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 52 de su matriz); hasta entonces no está retirado.
 
 ### `POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo`
 
@@ -1692,6 +1698,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Filtro `parcial`: con exactamente un cliente, el de la fila se fuerza al suyo (`planificador/src/api/planificador.php:989`); con 2 o más, responde 403 si el cliente no es suyo (`planificador/src/api/planificador.php:1009`; el cliente nuevo que alcanzó a crear se deshace con la transacción). No revisa nada cuando quien llama no es `admin` y no tiene clientes: escribe en el directorio de cualquier cliente, y crea el cliente si no existe.
   - No revisa el rol: un `lector` escribe. Solo la interfaz se lo impide (`planificador/src/index.html:3665`).
   - El `ON DUPLICATE KEY UPDATE` (`planificador/src/api/planificador.php:1033`) necesita una llave única en `legacy_key`, que `01_schema.sql` más `planificador.sql` no tienen (`db/migrations/README.md`: «Sin UNIQUE hasta ver el volcado»): en el escenario, cada guardado inserta filas nuevas, y el frontend manda la lista completa (`planificador/src/index.html:6441`), así que duplica contactos. En producción, a confirmar.
+  - Ruta nueva: `POST /api/v2/contactos` y `PATCH /api/v2/contactos/{id}`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST planificador:src/api/planificador.php?action=delete_contact`
 
@@ -1714,6 +1721,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** `planificador/src/index.html:6884`
 - **Notas:**
   - Borrado lógico: `activo = 0` (`planificador/src/api/planificador.php:1127`). Para un no `admin` agrega `cliente_id IN (…)` de sus clientes (`planificador/src/api/planificador.php:1129`): un contacto de otro cliente da 404, no 403.
+  - Ruta nueva: `DELETE /api/v2/contactos/{id}`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `GET planificador:src/api/sheets.php`
 
@@ -1871,6 +1879,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Busca la unidad sin mirar `activo`: también edita unidades inactivas.
   - El duplicado de `economico_nuevo` solo mira unidades activas (`planificador/src/api/viajes.php:2205`), pero el `UNIQUE (cliente_id, economico)` incluye las inactivas: chocar con una inactiva da 500 con el error de MariaDB.
   - Con `operador_id` hace `SHOW TABLES LIKE 'operadores'` (`planificador/src/api/viajes.php:2150`).
+  - Ruta nueva: `PATCH /api/v2/unidades/{id}`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `PUT planificador:src/api/viajes.php?action=actualizar_despacho`
 
@@ -1928,6 +1937,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Un folio nuevo cambia todos los despachos y viajes de la unidad con el folio viejo (`planificador/src/api/viajes.php:2691`, `planificador/src/api/viajes.php:2710`).
   - Solo escribe columnas programadas: ninguna de monitoreo.
   - `ensure_planificador_edit_columns` hace `SHOW COLUMNS FROM despachos` y el `ALTER` solo si faltan columnas (`planificador/src/api/viajes.php:2503`); en el escenario no hace nada.
+  - Ruta nueva: `PATCH /api/v2/viajes/{id}`, solo el día de captura; después, una solicitud de edición de la 13; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST planificador:src/api/viajes.php?action=crear_solicitud_edicion`
 
@@ -2067,6 +2077,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Cuenta solo viajes `planificado` o `en_curso` fuera de la papelera, con tramos no cancelados (`planificador/src/api/viajes.php:3294`), que se traslapan en horas con la ocupación pedida (`planificador/src/api/viajes.php:3307`).
   - `tiene_conflicto` es falso si el cliente permite viajes simultáneos, aunque haya traslape (`planificador/src/api/viajes.php:3413`). Lee esa política con `SHOW COLUMNS FROM clientes` (`planificador/src/api/viajes.php:108`).
   - No mira `unidades.activo`. `conflictos` necesita `orden_libre`.
+  - Ruta nueva: `GET /api/v2/empalmes`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST planificador:src/api/viajes.php?action=crear`
 
@@ -2138,6 +2149,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - La unidad nueva (o reusada por `economico`, que se reactiva) se guarda antes de revisar conflictos y fuera de la transacción (`planificador/src/api/viajes.php:897`, `planificador/src/api/viajes.php:914`, `planificador/src/api/viajes.php:930`): un 409 deja la unidad escrita.
   - El upsert de `despachos` (`planificador/src/api/viajes.php:623`) pisa un despacho que ya tenga la misma llave (cliente, unidad, folio, fecha, tramo) y no limpia su `eliminado_at`.
   - Solo escribe columnas programadas: ninguna de monitoreo. Usa `SHOW TABLES`/`SHOW COLUMNS` para `clientes`, `operadores`, `viaje_tramos`, `tramos_catalogo` y `viaje_incidencias`.
+  - Ruta nueva: `POST /api/v2/viajes`; el alta de unidad que iba dentro es `POST /api/v2/unidades`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST planificador:src/api/viajes.php?action=duplicar`
 
@@ -2178,6 +2190,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Ningún frontend la llama; `migracion-portal-cliente` la nombra («duplicar viaje»), por eso no es `retiro-propuesto`.
   - No valida que `nueva_fecha_inicio` no esté en el pasado (`crear` sí) y revisa conflictos solo por fechas, sin horas (`planificador/src/api/viajes.php:3137`).
   - No crea `despachos` ni historial de rutas, y los tramos copiados pierden `requiere_regreso_origen` y `regreso_origen_programado` (`planificador/src/api/viajes.php:3197`). El folio nuevo es el original más `-COPIA` (`planificador/src/api/viajes.php:3174`).
+  - Sin ruta propia. Sustitución: «Duplicar viaje» en Mis viajes abre Planificar ya lleno y envía `POST /api/v2/viajes`, con todas sus validaciones. Lo prueban `web/src/routes/_cliente/-planificar/FormularioViaje.test.tsx` («R61: duplicar viaje») y `web/e2e/planificar.spec.ts` («R50 R61»). Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 69 de su matriz); hasta entonces no está retirado.
 
 ### `POST planificador:src/api/viajes.php?action=agregar_tramo`
 
@@ -2232,6 +2245,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Notas:**
   - Sin transacción (`planificador/src/api/viajes.php:1432`, `planificador/src/api/viajes.php:1463`): si falla la sincronización de despachos, el tramo queda guardado.
   - No revisa el estado ni la papelera del viaje, ni los conflictos de la unidad. Alarga `viajes.fecha_fin` si el tramo termina después (`planificador/src/api/viajes.php:1453`).
+  - Ruta nueva: `POST /api/v2/viajes/{id}/tramos`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `PUT planificador:src/api/viajes.php?action=actualizar`
 
@@ -2308,11 +2322,12 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Efectos laterales:** ninguno
 - **Lo llama:** ninguno
 - **Notas:**
-  - Ningún `index.html` de legacy la llama: el Planificador edita lo programado con `actualizar_despacho` o `crear_solicitud_edicion` (`planificador/src/index.html:5193`). Se deja en `migracion-portal-cliente` («actualizar viaje»); si nadie la necesita, se puede proponer su retiro en `migracion-corte`.
+  - Ningún `index.html` de legacy la llama: el Planificador edita lo programado con `actualizar_despacho` o `crear_solicitud_edicion` (`planificador/src/index.html:5193`). Por eso `migracion-portal-cliente` no le da ruta propia.
   - No se marca `duplicada` con `POST bitacora:src/despachos/cambiar_estado_viaje.php`: no es la misma operación. Aquí se editan folio, fechas, notas y estado sin cascada, y con `revertir_tramos` los tramos `completado` vuelven a `pendiente` (`planificador/src/api/viajes.php:1342`). Allá solo cambia el estado, completa o cancela los tramos en cascada (`bitacora/src/despachos/cambiar_estado_viaje.php:160`, `bitacora/src/despachos/cambiar_estado_viaje.php:170`) y responde 409 si se cancela un viaje con todos sus tramos completados (`bitacora/src/despachos/cambiar_estado_viaje.php:143`).
   - Un `editor` (cliente) puede poner el viaje en `en_curso`, `completado` o `cancelado` y revertir tramos completados. `viajes.estado` y `viaje_tramos.estado` no son columnas de monitoreo según la definición de la spec, así que no lleva `regla-de-oro` (ver «Hallazgos de seguridad»).
   - No sincroniza `despachos`, a diferencia de `agregar_tramo` (`planificador/src/api/viajes.php:1463`): cambiar `folio` o `fecha_inicio` rompe la unión con `despachos` que hace `bitacora/src/despachos/obtener_viajes.php`.
   - No revisa `viajes.eliminado_at`: también edita viajes que están en la papelera.
+  - Sin ruta propia. Sustitución: `PATCH /api/v2/viajes/{id}` para el folio y lo programado, y las rutas de monitoreo `PUT /api/v2/viajes/{id}/estado` y `POST /api/v2/viajes/{id}/notas` para estado y notas. Lo prueban `portal_cliente_tramos.rs::r25_corrige_el_viaje_sus_tramos_y_sus_despachos_en_una_operacion` y `monitoreo_escritura.rs`. Su retiro se resuelve en el acta de [`migracion-corte`](../specs/migracion-corte/requirements.md) (pregunta 5, fila 71 de su matriz); hasta entonces no está retirado.
 
 ### `PUT planificador:src/api/viajes.php?action=actualizar_tramo`
 
@@ -2654,6 +2669,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   - Consulta `SHOW TABLES` y `SHOW COLUMNS` de `tramos_catalogo` para elegir las columnas (`planificador/src/api/viajes.php:3688`).
   - Las rutas que salen de `viaje_tramos` excluyen tramos cancelados y las firmas ocultas (filas del catálogo con `activo = 0`), pero no los viajes ni los tramos en papelera: el `WHERE` no mira `eliminado_at` (`planificador/src/api/viajes.php:3778`).
   - `ultima_vez_usada` de las rutas agregadas sale de `updated_at`/`created_at` (`planificador/src/api/viajes.php:3817`): depende de la hora de carga del escenario (fecha ancla).
+  - Ruta nueva: `GET /api/v2/rutas-frecuentes`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `DELETE planificador:src/api/viajes.php?action=ocultar_ruta_historial`
 
@@ -2682,6 +2698,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** `planificador/src/index.html:7687`
 - **Notas:**
   - Con `id` 0, la ruta viene de `viaje_tramos` y no tiene fila en el catálogo. Entonces se crea una fila ya inactiva con la etiqueta `… (oculta <uniqid>)` (`planificador/src/api/viajes.php:3967`) y sin `firma_ruta`, así que `upsert_historial_ruta` no la encuentra después.
+  - Ruta nueva: `POST /api/v2/rutas-frecuentes/ocultar`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `GET planificador:src/api/viajes.php?action=listar_operadores`
 
@@ -2698,6 +2715,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** `planificador/src/index.html:7170`, `planificador/src/index.html:7215`
 - **Notas:**
   - Consulta `SHOW TABLES LIKE 'operadores'`: si la tabla no existe responde una lista vacía (`planificador/src/api/viajes.php:3999`). Con `planificador.sql` en el escenario, la tabla existe.
+  - Ruta nueva: `GET /api/v2/operadores`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `POST planificador:src/api/viajes.php?action=crear_operador`
 
@@ -2725,6 +2743,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** `planificador/src/index.html:7372`
 - **Notas:**
   - El frontend la llama por `POST` sin `_method`.
+  - Ruta nueva: `POST /api/v2/operadores`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `PUT planificador:src/api/viajes.php?action=actualizar_operador`
 
@@ -2751,6 +2770,8 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
   (armado desde `planificador/src/api/viajes.php:4179`)
 - **Efectos laterales:** ninguno
 - **Lo llama:** `planificador/src/index.html:7371`
+- **Notas:**
+  - Ruta nueva: `PATCH /api/v2/operadores/{id}`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ### `DELETE planificador:src/api/viajes.php?action=eliminar_operador`
 
@@ -2774,6 +2795,7 @@ Los endpoints de la Bitácora que admiten `editor` solo los alcanza un token emi
 - **Lo llama:** `planificador/src/index.html:7437`
 - **Notas:**
   - Es un borrado lógico (`activo = 0`, `planificador/src/api/viajes.php:4222`). No limpia `unidades.operador_id`, así que las unidades siguen apuntando al operador desactivado.
+  - Ruta nueva: `DELETE /api/v2/operadores/{id}`; mapeo y diferencias en [`docs/api-v2.md`](api-v2.md#portal-del-cliente-feature-15).
 
 ## Integraciones
 
