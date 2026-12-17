@@ -14,6 +14,7 @@ import {
 import type { Viaje } from "../dominio/viajes";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
+  RUTA_EVENTOS,
   RUTA_FASE as fase,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
@@ -104,7 +105,7 @@ it.each([
     expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente|ETA/);
     await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
     expect(rutasPedidas().sort()).toEqual(
-      [YO, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, lista()].sort(),
+      [YO, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, RUTA_EVENTOS, lista()].sort(),
     );
     for (const [, init] of fetchFalso.mock.calls)
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");

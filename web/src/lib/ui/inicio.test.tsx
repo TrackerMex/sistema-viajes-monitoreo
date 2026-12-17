@@ -19,6 +19,7 @@ import { CronogramaOperadores } from "./CronogramaOperadores";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
   RUTA_FASE,
+  RUTA_EVENTOS,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
   responderMensajesVacios,
@@ -156,6 +157,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
       RUTA_FASE,
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       retraso,
       kpis,
       cronograma,
@@ -417,6 +419,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
         RUTA_FASE,
         RUTA_PLANIFICACIONES,
         RUTA_MENSAJES,
+        RUTA_EVENTOS,
         kpis,
         retraso,
         cronograma,

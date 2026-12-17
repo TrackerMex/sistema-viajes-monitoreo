@@ -5,10 +5,10 @@ export const RUTA_FASE = "/api/v2/fase";
 export const RUTA_CONTADOR_INCIDENCIAS = "/api/v2/incidencias?origen=viaje&limite=1";
 export const RUTA_PLANIFICACIONES = "/api/v2/notificaciones/planificaciones";
 export const RUTA_MENSAJES = "/api/v2/notificaciones/mensajes";
+export const RUTA_EVENTOS = "/api/v2/eventos";
 // Motor de reglas (18): el panel pide las pendientes y el resumen de los
 // viajes visibles; ambas rutas entran en las listas exactas de peticiones.
-export const RUTA_ACCIONES_PENDIENTES =
-  "/api/v2/acciones?estado=pendiente&limite=50&pagina=1";
+export const RUTA_ACCIONES_PENDIENTES = "/api/v2/acciones?estado=pendiente&limite=50&pagina=1";
 export const rutaResumenAlertas = (ids: number[]) =>
   `/api/v2/alertas/resumen?viajes=${[...ids].sort((a, b) => a - b).join(",")}`;
 
@@ -43,6 +43,7 @@ export function rutasSinMarco(): string[] {
       ruta !== RUTA_FASE &&
       ruta !== RUTA_CONTADOR_INCIDENCIAS &&
       ruta !== RUTA_PLANIFICACIONES &&
-      ruta !== RUTA_MENSAJES,
+      ruta !== RUTA_MENSAJES &&
+      ruta !== RUTA_EVENTOS,
   );
 }

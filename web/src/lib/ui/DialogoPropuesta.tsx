@@ -244,7 +244,7 @@ export function DialogoPropuesta({
         </p>
         <p className="text-cuerpo text-texto-2">{explicacionDe(actual)}</p>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-cuerpo-chico">
+        <dl className="flex flex-col gap-1 text-cuerpo-chico">
           <dt className="text-texto-tenue">Estado</dt>
           <dd>{actual.estado === "pendiente" ? "Por aprobar" : actual.estado}</dd>
           <dt className="text-texto-tenue">Dato</dt>
