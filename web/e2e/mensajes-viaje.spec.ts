@@ -64,7 +64,11 @@ function mensajesIniciales(viajeId: number): MensajeFake[] {
  */
 async function instalarMensajes(
   page: Page,
-  opciones: { rol?: "monitorista" | "cliente_editor"; fallarAviso?: () => boolean } = {},
+  opciones: {
+    rol?: "monitorista" | "cliente_editor";
+    fallarAviso?: () => boolean;
+    inicial?: (viajeId: number) => MensajeFake[];
+  } = {},
 ): Promise<{ mensajesDe: (id: number) => MensajeFake[]; enviosAviso: () => number }> {
   await instalarApiSintetica(page, {
     rol: opciones.rol ?? "monitorista",
@@ -93,7 +97,8 @@ async function instalarMensajes(
     const deMensajes = /^\/api\/v2\/viajes\/(\d+)\/mensajes$/.exec(ruta);
     if (deMensajes) {
       const viajeId = Number(deMensajes[1]);
-      const lista = almacenes.get(viajeId) ?? mensajesIniciales(viajeId);
+      const lista =
+        almacenes.get(viajeId) ?? opciones.inicial?.(viajeId) ?? mensajesIniciales(viajeId);
       almacenes.set(viajeId, lista);
       if (route.request().method() === "POST") {
         const cuerpo = (route.request().postDataJSON() as { cuerpo: string }).cuerpo;
@@ -315,4 +320,81 @@ test("R10: en Mis viajes el panel existe, el cliente envía y nunca aparece el b
   await conversacion.getByRole("button", { name: "Enviar mensaje" }).click();
   await expect(page.getByText("Mensaje enviado.")).toBeVisible();
   await expect(conversacion).toContainText("Consulta desde Mis viajes");
+});
+
+test("R10/R13: con 60 mensajes abre al final y «Ver mensajes anteriores» no mueve lo leído", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "1440" && testInfo.project.name !== "390",
+    "la conversación larga se prueba a 1440 y 390 px",
+  );
+  const hoy = hoyEnCdmx();
+  await instalarMensajes(page, {
+    inicial: (viajeId) =>
+      Array.from({ length: 60 }, (_, i) => ({
+        id: i + 1,
+        viaje_id: viajeId,
+        autor_nombre: i % 2 === 0 ? "Ana Monitoreo" : "Eva Editora",
+        origen: i % 2 === 0 ? "monitoreo" : "cliente",
+        cuerpo: `Mensaje ${i + 1}`,
+        regla_proponente: null,
+        created_at: `${hoy}T15:30:${String(i).padStart(2, "0")}-06:00`,
+      })),
+  });
+  await page.goto("/viajes/101?tramo=2");
+
+  const conversacion = page.getByRole("region", { name: "Mensajes del viaje" });
+  await expect(conversacion).toBeVisible();
+  const contenedor = page.getByRole("region", { name: "Lista de mensajes" });
+  await expect(contenedor).toBeVisible();
+  await expect(page.getByText("Mensaje 60", { exact: true })).toBeVisible();
+
+  // Al abrir, el contenedor quedó al final: el último mensaje está a la vista.
+  const alAbrir = await contenedor.evaluate((el) => {
+    const ultimo = el.querySelector("li:last-child")?.getBoundingClientRect();
+    const caja = el.getBoundingClientRect();
+    return {
+      alFinal: el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+      ultimoDentro:
+        ultimo !== undefined && ultimo.bottom <= caja.bottom + 1 && ultimo.top < caja.bottom,
+    };
+  });
+  expect(alAbrir.alFinal).toBe(true);
+  expect(alAbrir.ultimoDentro).toBe(true);
+
+  // Lo que se está leyendo (Mensaje 58) no se mueve al agregar anteriores.
+  // Se mide relativo al contenedor: clicar el botón puede desplazar la
+  // página, pero eso no cuenta como mover la lectura dentro de la lista.
+  const leido = page.getByText("Mensaje 58", { exact: true });
+  const posicionRelativa = () =>
+    leido.evaluate((el) => {
+      const caja = el.closest('[aria-label="Lista de mensajes"]');
+      if (!caja) throw new Error("sin contenedor de lista");
+      return el.getBoundingClientRect().y - caja.getBoundingClientRect().y;
+    });
+  const antes = await posicionRelativa();
+  await conversacion.getByRole("button", { name: "Ver mensajes anteriores" }).click();
+  await expect(page.getByText("Mensaje 1", { exact: true })).toBeAttached();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[aria-label="Lista de mensajes"]');
+    return el !== null && el.scrollTop > 10;
+  });
+  const despues = await posicionRelativa();
+  expect(Math.abs(despues - antes)).toBeLessThanOrEqual(2);
+  // Sin duplicados tras agregar: un solo «Mensaje 60» y un solo «Mensaje 1».
+  expect(await page.getByText("Mensaje 60", { exact: true }).count()).toBe(1);
+  expect(await page.getByText("Mensaje 1", { exact: true }).count()).toBe(1);
+
+  await axeSinLoAjeno(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+
+  const carpeta = resolve(process.cwd(), "../progress/mensajes-viaje");
+  mkdirSync(carpeta, { recursive: true });
+  await conversacion.scrollIntoViewIfNeeded();
+  await conversacion.screenshot({
+    path: join(carpeta, `mensajes-60-${testInfo.project.name}.png`),
+  });
 });

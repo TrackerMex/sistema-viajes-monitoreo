@@ -10,8 +10,16 @@
 // que al cambiar de viaje o de cuenta la instancia anterior se desmonta
 // entera (borrador, error, pendiente, clave y caché) y una respuesta tardía
 // suya no puede tocar la vista nueva.
+//
+// Historial (segunda vuelta): los mensajes se acumulan por id en un solo
+// conjunto ordenado; la página reciente del sondeo se fusiona con lo ya
+// visto en vez de sustituirlo. Si entre sondeos llegaron más de una página,
+// el hueco se rellena con `antes_de` hasta enlazar con lo conocido. La lista
+// vive en un contenedor con desplazamiento propio: abre al final, sigue al
+// final solo si la persona ya estaba ahí y conserva la lectura al agregar
+// mensajes anteriores arriba.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ErrorDeApi, type ClienteApi, type RutaDeApi } from "../auth/api";
 import { SesionActiva } from "../auth/estado";
@@ -65,6 +73,19 @@ function claveNueva(): string {
   return crypto.randomUUID();
 }
 
+/** Orden cronológico de la conversación: `created_at ASC, id ASC`. */
+function porOrden(a: MensajeDeViaje, b: MensajeDeViaje): number {
+  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1;
+  return a.id - b.id;
+}
+
+/** Une dos listas por id (sin repetir) y las deja en orden cronológico. */
+function fusionar(actuales: MensajeDeViaje[], nuevos: MensajeDeViaje[]): MensajeDeViaje[] {
+  const mapa = new Map(actuales.map((m) => [m.id, m]));
+  for (const m of nuevos) mapa.set(m.id, m);
+  return [...mapa.values()].sort(porOrden);
+}
+
 export function ConversacionViaje({ api, viajeId }: PropsDeConversacion) {
   const idSesion = useContext(SesionActiva);
   return (
@@ -97,16 +118,26 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
   const claveRef = useRef<{ clave: string; cuerpo: string } | null>(null);
   const controladorRef = useRef<AbortController | null>(null);
   const vivoRef = useRef(true);
-  // Lotes más antiguos ya cargados con «Ver mensajes anteriores» (H3): se
-  // conservan aunque el sondeo refresque la página más reciente.
-  const [anteriores, setAnteriores] = useState<MensajeDeViaje[]>([]);
+  // Todo lo ya visto, acumulado por id: el sondeo fusiona, nunca sustituye.
+  const conocidosRef = useRef<MensajeDeViaje[]>([]);
+  const [conocidos, setConocidos] = useState<MensajeDeViaje[]>([]);
   const [hayAnterioresLejos, setHayAnterioresLejos] = useState<boolean | null>(null);
   const [cargandoAnteriores, setCargandoAnteriores] = useState(false);
   const [errorAnteriores, setErrorAnteriores] = useState(false);
   // Resumen para el único elemento vivo (H5): la lista no se lee entera.
   const [anuncio, setAnuncio] = useState("");
+  const [sinLeer, setSinLeer] = useState(0);
   const vistosRef = useRef<Set<number>>(new Set());
   const primeraCargaRef = useRef(true);
+  // Desplazamiento propio de la lista (segunda vuelta, punto 2).
+  const scrollRef = useRef<HTMLElement>(null);
+  const alFinalRef = useRef(true);
+  const aperturaRef = useRef(true);
+  const ajustarArribaRef = useRef(false);
+  const alturaPreviaRef = useRef(0);
+  // Ancla de lectura al agregar anteriores: primer mensaje visible y su
+  // posición respecto al contenedor, para restaurarla tras el agregado.
+  const anclaRef = useRef<{ id: number; relativo: number } | null>(null);
 
   useEffect(() => {
     vivoRef.current = true;
@@ -127,32 +158,119 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     },
   });
 
-  // Anuncio de novedades del sondeo: solo ids nunca vistos, en un resumen.
+  function acumular(nuevos: MensajeDeViaje[]): MensajeDeViaje[] {
+    const fusion = fusionar(conocidosRef.current, nuevos);
+    conocidosRef.current = fusion;
+    setConocidos(fusion);
+    return fusion;
+  }
+
+  // Si entre sondeos llegó más de una página, pide lo que falta con
+  // `antes_de` hasta enlazar con el id más nuevo que ya se conocía.
+  async function rellenarHueco(antesDe: number, enlazarConId: number) {
+    const controlador = new AbortController();
+    controladorRef.current = controlador;
+    let cursor = antesDe;
+    try {
+      while (vivoRef.current && !controlador.signal.aborted) {
+        const respuesta = (await api(
+          `${rutaMensajes}?limite=${LIMITE_PAGINA}&antes_de=${cursor}` as RutaDeApi,
+          { signal: controlador.signal },
+        )) as RespuestaMensajes;
+        if (!vivoRef.current || controlador.signal.aborted) return;
+        if (respuesta.mensajes.length === 0) return;
+        for (const m of respuesta.mensajes) vistosRef.current.add(m.id);
+        acumular(respuesta.mensajes);
+        // Enlazado: el lote ya se solapa con lo conocido (su mensaje más
+        // antiguo no es posterior al más nuevo que ya se tenía).
+        if (respuesta.mensajes[0]!.id <= enlazarConId) return;
+        if (respuesta.mensajes.length < LIMITE_PAGINA) return;
+        cursor = respuesta.mensajes[0]!.id;
+      }
+    } catch {
+      // Sin respuesta: el hueco se reintentará en el siguiente sondeo.
+      return;
+    } finally {
+      if (controladorRef.current === controlador) controladorRef.current = null;
+    }
+  }
+
+  // Al llegar una página (primera carga o sondeo): anunciar solo lo nuevo,
+  // acumularla por id y, si quedó un hueco, rellenarlo.
   const paginaActual = consulta.data?.mensajes ?? [];
   useEffect(() => {
     if (!consulta.data) return;
-    const nuevos = paginaActual.filter((m) => !vistosRef.current.has(m.id));
-    for (const m of paginaActual) vistosRef.current.add(m.id);
+    const pagina = consulta.data.mensajes;
+    const nuevos = pagina.filter((m) => !vistosRef.current.has(m.id));
+    for (const m of pagina) vistosRef.current.add(m.id);
     if (!primeraCargaRef.current && nuevos.length > 0) {
       setAnuncio(
         `${nuevos.length} mensaje${nuevos.length === 1 ? "" : "s"} nuevo${nuevos.length === 1 ? "" : "s"}`,
       );
+      if (!alFinalRef.current) setSinLeer((previos) => previos + nuevos.length);
     }
     primeraCargaRef.current = false;
-    // Solo de la página actual: si ya cargamos lotes más antiguos, manda lo
-    // que diga el último lote lejano, no esta página más reciente.
+
+    const antes = conocidosRef.current;
+    const masNuevoConocido = antes.length > 0 ? antes[antes.length - 1]!.id : null;
+    acumular(pagina);
+    if (masNuevoConocido !== null && pagina.length > 0 && pagina[0]!.id > masNuevoConocido + 1) {
+      void rellenarHueco(pagina[0]!.id, masNuevoConocido);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consulta.data]);
 
-  const mensajes = [
-    ...anteriores,
-    ...paginaActual.filter((m) => !anteriores.some((a) => a.id === m.id)),
-  ];
-  const hayAnteriores =
-    anteriores.length > 0
-      ? (hayAnterioresLejos ?? false)
-      : (consulta.data?.hay_anteriores ?? false);
+  const mensajes = fusionar(conocidos, paginaActual);
+  const ultimoId = mensajes[mensajes.length - 1]?.id;
+  const hayConocidosLejanos =
+    conocidos.length > 0 && paginaActual.length > 0 && conocidos[0]!.id < paginaActual[0]!.id;
+  const hayAnteriores = hayConocidosLejanos
+    ? (hayAnterioresLejos ?? consulta.data?.hay_anteriores ?? false)
+    : (consulta.data?.hay_anteriores ?? false);
   const bloqueado = enviando || pendiente !== null;
+
+  // Al abrir, al final. Al llegar mensajes, seguir al final solo si ya se
+  // estaba ahí. Al agregar anteriores arriba, conservar lo que se lee.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || mensajes.length === 0) return;
+    if (ajustarArribaRef.current) {
+      const ancla = anclaRef.current;
+      const nodo = ancla ? el.querySelector(`[data-mensaje-id="${ancla.id}"]`) : null;
+      if (ancla && nodo) {
+        const ahora = nodo.getBoundingClientRect().y - el.getBoundingClientRect().y;
+        el.scrollTop += ahora - ancla.relativo;
+      } else {
+        el.scrollTop += Math.max(0, el.scrollHeight - alturaPreviaRef.current);
+      }
+      ajustarArribaRef.current = false;
+      anclaRef.current = null;
+      return;
+    }
+    if (aperturaRef.current) {
+      el.scrollTop = el.scrollHeight;
+      alFinalRef.current = true;
+      aperturaRef.current = false;
+    } else if (alFinalRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [mensajes.length, ultimoId]);
+
+  function alDesplazarse() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const alFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+    alFinalRef.current = alFinal;
+    if (alFinal) setSinLeer(0);
+  }
+
+  function irAlFinal() {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    alFinalRef.current = true;
+    setSinLeer(0);
+  }
 
   function validar(valor: string): string | null {
     const recortado = valor.trim();
@@ -165,6 +283,17 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     if (cargandoAnteriores || mensajes.length === 0) return;
     const controlador = new AbortController();
     controladorRef.current = controlador;
+    const el = scrollRef.current;
+    alturaPreviaRef.current = el ? el.scrollHeight : 0;
+    const primeroId = mensajes[0]!.id;
+    const nodoPrimero = el?.querySelector(`[data-mensaje-id="${primeroId}"]`);
+    anclaRef.current =
+      el && nodoPrimero
+        ? {
+            id: primeroId,
+            relativo: nodoPrimero.getBoundingClientRect().y - el.getBoundingClientRect().y,
+          }
+        : null;
     setCargandoAnteriores(true);
     setErrorAnteriores(false);
     try {
@@ -175,10 +304,8 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
       )) as RespuestaMensajes;
       if (!vivoRef.current || controlador.signal.aborted) return;
       for (const m of respuesta.mensajes) vistosRef.current.add(m.id);
-      setAnteriores((previos) => [
-        ...respuesta.mensajes.filter((m) => !previos.some((p) => p.id === m.id)),
-        ...previos,
-      ]);
+      ajustarArribaRef.current = true;
+      acumular(respuesta.mensajes);
       setHayAnterioresLejos(respuesta.hay_anteriores);
     } catch {
       if (!vivoRef.current || controlador.signal.aborted) return;
@@ -214,9 +341,10 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
     } catch (error) {
       if (controlador.signal.aborted || !vivoRef.current) return;
       if (error instanceof ErrorDeApi && error.codigo === "solo_lectura") {
-        // Respuesta clara del servidor: se enseña su texto, el borrador queda
-        // editable y la clave se descarta (H2).
-        claveRef.current = null;
+        // «Solo lectura» no confirma ni rechaza este envío: si era un
+        // reintento incierto, el primero pudo haberse guardado y su clave
+        // se conserva hasta una respuesta que sí lo confirme o lo rechace
+        // (si cambia el cuerpo, alEnviar crea otra clave).
         setFallo(error.message);
       } else if (error instanceof ErrorDeApi && (error.estado === 0 || error.estado >= 500)) {
         // Sin respuesta clara: el envío pudo confirmarse. Se bloquea el
@@ -302,33 +430,50 @@ function ConversacionInterna({ api, viajeId, idSesion }: PropsInternas) {
                 ) : null}
               </div>
             ) : null}
-            <ul className="flex min-w-0 flex-col gap-4">
-              {mensajes.map((mensaje) => (
-                <li key={mensaje.id} className="flex min-w-0 gap-3">
-                  <Avatar nombre={mensaje.autor_nombre} tamano={36} decorativo />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                      <strong className="wrap-break-word text-cuerpo text-texto">
-                        {mensaje.autor_nombre}
-                      </strong>
-                      <span className="text-etiqueta text-texto-2">
-                        {ETIQUETAS_ORIGEN[mensaje.origen]}
-                      </span>
-                      <time
-                        dateTime={mensaje.created_at}
-                        className="text-etiqueta text-texto-tenue tabular-nums"
-                      >
-                        {formatearFechaHora(mensaje.created_at)}
-                      </time>
-                    </p>
-                    {/* Texto literal: nunca HTML, aunque el cuerpo lo parezca. */}
-                    <p className="wrap-break-word whitespace-pre-wrap text-cuerpo text-texto">
-                      {mensaje.cuerpo}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- región desplazable: la lista debe poder recibir el foco para desplazarse con el teclado (R10) */}
+            <section
+              ref={scrollRef}
+              aria-label="Lista de mensajes"
+              tabIndex={0}
+              onScroll={alDesplazarse}
+              className="flex max-h-96 min-w-0 flex-col overflow-y-auto pr-1 outline-none focus-visible:foco"
+            >
+              <ul className="flex min-w-0 flex-col gap-4">
+                {mensajes.map((mensaje) => (
+                  <li key={mensaje.id} data-mensaje-id={mensaje.id} className="flex min-w-0 gap-3">
+                    <Avatar nombre={mensaje.autor_nombre} tamano={36} decorativo />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <strong className="wrap-break-word text-cuerpo text-texto">
+                          {mensaje.autor_nombre}
+                        </strong>
+                        <span className="text-etiqueta text-texto-2">
+                          {ETIQUETAS_ORIGEN[mensaje.origen]}
+                        </span>
+                        <time
+                          dateTime={mensaje.created_at}
+                          className="text-etiqueta text-texto-tenue tabular-nums"
+                        >
+                          {formatearFechaHora(mensaje.created_at)}
+                        </time>
+                      </p>
+                      {/* Texto literal: nunca HTML, aunque el cuerpo lo parezca. */}
+                      <p className="wrap-break-word whitespace-pre-wrap text-cuerpo text-texto">
+                        {mensaje.cuerpo}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            {/* oxlint-enable jsx-a11y/no-noninteractive-tabindex */}
+            {sinLeer > 0 ? (
+              <div>
+                <Boton variante="borde" onClick={irAlFinal}>
+                  {sinLeer} mensaje{sinLeer === 1 ? "" : "s"} nuevo{sinLeer === 1 ? "" : "s"}
+                </Boton>
+              </div>
+            ) : null}
           </>
         )}
 

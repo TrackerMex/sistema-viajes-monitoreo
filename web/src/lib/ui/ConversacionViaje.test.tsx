@@ -525,6 +525,110 @@ describe("Cruce web: identidad, clave, contrato nuevo, anuncio y sondeo", () => 
     expect(await screen.findByText("Mensaje 121")).toBeTruthy();
     expect(screen.getByText("Mensaje 1")).toBeTruthy();
     expect(screen.getAllByText("Mensaje 121")).toHaveLength(1);
+    // Los 121 en orden y sin repetir (el 71 no debe perderse entre lotes).
+    const cuerpos = screen
+      .getAllByRole("listitem")
+      .map((li) => li.querySelectorAll("p")[1]?.textContent);
+    expect(cuerpos).toEqual(Array.from({ length: 121 }, (_, i) => `Mensaje ${i + 1}`));
+  });
+
+  it("R10/R2: si entre sondeos llegan más de 50, el hueco se rellena con antes_de hasta enlazar", async () => {
+    const muchos = Array.from({ length: 120 }, (_, i) =>
+      mensaje({ id: i + 1, cuerpo: `Mensaje ${i + 1}` }),
+    );
+    const { api, mensajes } = apiFalsa({ mensajes: muchos });
+    const { queryClient } = montar(api);
+    expect(await screen.findByText("Mensaje 120")).toBeTruthy();
+    expect(screen.queryByText("Mensaje 70")).toBeNull();
+
+    // Llegan 55 de golpe: la página reciente pasa a 126–175 y falta enlazar.
+    for (let id = 121; id <= 175; id++) mensajes.push(mensaje({ id, cuerpo: `Mensaje ${id}` }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Mensaje 121")).toBeTruthy();
+    expect(await screen.findByText("Mensaje 175")).toBeTruthy();
+    const cuerpos = screen
+      .getAllByRole("listitem")
+      .map((li) => li.querySelectorAll("p")[1]?.textContent);
+    expect(cuerpos).toEqual(Array.from({ length: 105 }, (_, i) => `Mensaje ${i + 71}`));
+    // Los anteriores a lo ya conocido siguen sin cargar (hay botón para ellos).
+    expect(screen.queryByRole("button", { name: "Ver mensajes anteriores" })).toBeTruthy();
+  });
+
+  it("R10/H2: el reintento que recibe solo_lectura conserva la clave del envío incierto", async () => {
+    const claves: unknown[] = [];
+    let intentos = 0;
+    const { api, mensajes } = apiFalsa({
+      mensajes: [mensaje()],
+      alEnviar: async (init) => {
+        intentos += 1;
+        claves.push((init.headers as Record<string, string> | undefined)?.["Idempotency-Key"]);
+        if (intentos === 1) throw new ErrorDeApi(0, "sin_conexion", "Sin conexión.");
+        if (intentos === 2)
+          throw new ErrorDeApi(503, "solo_lectura", "La aplicación está en modo de solo lectura.");
+        const cuerpo = (JSON.parse(String(init.body)) as { cuerpo: string }).cuerpo;
+        const nuevo = mensaje({ id: 2, cuerpo });
+        mensajes.push(nuevo);
+        return nuevo;
+      },
+    });
+    montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+    const campo = await campoListo();
+    await usuario.type(campo, "¿Sigue en ruta?");
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+
+    // El reintento recibe solo_lectura: el primer envío pudo haberse guardado.
+    await usuario.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("La aplicación está en modo de solo lectura.")).toBeTruthy();
+
+    // Seguir editando y reenviar el mismo texto reusa la misma clave: no duplica.
+    await usuario.click(screen.getByRole("button", { name: "Seguir editando" }));
+    await usuario.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    expect(await screen.findByText("Mensaje enviado.")).toBeTruthy();
+    expect(claves).toHaveLength(3);
+    expect(claves[1]).toBe(claves[0]);
+    expect(claves[2]).toBe(claves[0]);
+  });
+
+  it("R10: la lista se desplaza en su contenedor y avisa con botón si llega algo estando arriba", async () => {
+    const { api, mensajes } = apiFalsa({ mensajes: [mensaje()] });
+    const { queryClient } = montar(api);
+    const usuario = userEvent.setup();
+    await screen.findByText("Salió de patio a las 09:00.");
+
+    const contenedor = screen.getByRole("region", { name: "Lista de mensajes" });
+    expect(contenedor.getAttribute("tabindex")).toBe("0");
+    expect(contenedor.className).toContain("overflow-y-auto");
+    expect(contenedor.className).toContain("max-h-96");
+
+    // Estando al final (apertura), lo nuevo no muestra el botón.
+    mensajes.push(mensaje({ id: 2, cuerpo: "Segundo mensaje" }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Segundo mensaje")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "1 mensaje nuevo" })).toBeNull();
+
+    // La persona sube a leer arriba: el siguiente mensaje ofrece el botón.
+    Object.defineProperties(contenedor, {
+      scrollHeight: { value: 1000, configurable: true },
+      clientHeight: { value: 200, configurable: true },
+    });
+    contenedor.scrollTop = 0;
+    fireEvent.scroll(contenedor);
+    mensajes.push(mensaje({ id: 3, cuerpo: "Tercer mensaje" }));
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["viaje-mensajes"] });
+    });
+    expect(await screen.findByText("Tercer mensaje")).toBeTruthy();
+    const botonNuevo = await screen.findByRole("button", { name: "1 mensaje nuevo" });
+    await usuario.click(botonNuevo);
+    expect(screen.queryByRole("button", { name: "1 mensaje nuevo" })).toBeNull();
+    expect(contenedor.scrollTop).toBe(1000);
   });
 
   it("R13/H5: salir de un campo intacto no marca error y el sondeo anuncia solo el resumen", async () => {
