@@ -1,6 +1,6 @@
 # Bitácora general
 
-16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `1f814e5`
+16 de diciembre de 2026 · `feat/pantalla-bitacora` · versión `14d9f5f`
 
 ## Qué hace
 
@@ -48,3 +48,11 @@ La tercera revisión dejó B5: una nota que empieza con «[» salía como «Form
 ## Pendiente, no bloquea
 
 M8, M9 y M10 de la tercera revisión: con una navegación lenta en curso se puede perder un filtro o desfasar el campo Folio, y «Página siguiente» antes de 300 ms borra lo escrito.
+
+## Cierre de la revisión
+
+La cuarta revisión encontró que los estados de una incidencia salían como código interno. Las tres etiquetas viven ahora en `web/src/lib/dominio/estados.ts` y las comparten la bitácora y las vistas de incidencias (`14d9f5f`).
+
+La quinta revisión aprobó la versión `b299555`: `./init.sh` con código 0, 591 pruebas de Rust y 697 de la web. Playwright completo pasó en la cuarta con 264 casos, y en la quinta se repitieron los 84 de las pantallas afectadas.
+
+Queda para después: M8, M9, M10 y M13 de la [revisión](review_pantalla-bitacora.md). M13: la prueba de los estados usa una lista escrita a mano; quien agregue un estado en una migración debe agregarlo también ahí.

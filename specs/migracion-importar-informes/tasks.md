@@ -1,6 +1,6 @@
 ---
 feature: "migracion-importar-informes"
-status: draft
+status: approved
 tags: [harness, spec]
 ---
 
@@ -106,7 +106,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 ## R16 — Alta atómica de programación
 
 - [ ] (1) Escribir test que falla para R16 al comparar antes y después de un lote mixto con unidad nueva y existente, tramos omitidos y fallo de catálogo. Verificar vínculo en ambos sentidos y detector de 12 sobre altas de admin. Comprobar cero avisos y cero incrementos de uso, un despacho por tramo y rechazo total de ficha contradictoria sin reasignar operador.
-- [ ] (2) Implementación mínima para usar la entrada de admin para lote validado con la persistencia interna de 15, contar viajes y tramos, auditar y cerrar el lote.
+- [ ] (2) Implementación mínima para usar la función restringida de altas del lote de la `0017` (rol admin, no las `tracker_prog_*` del editor) con la persistencia interna de 15, contar viajes y tramos, auditar y cerrar el lote (enmienda técnica del leader, 2026-12-16).
 - [ ] (3) Refactor con tests verdes.
 
 ## R17 — KPI de periodo

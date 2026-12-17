@@ -29,6 +29,7 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Sin commit. Puedes e
 - La foto de `preview` manda `rows` JSON del navegador, no un libro: sin el `.xlsx` generado, la paridad no ejerce el lector real de la parte 1 y un defecto en calamine quedaría invisible (C16-11).
 - Las escrituras sin foto de hoy se graban contra `compose.fixtures.yml` isolado; «no hay foto» no es un retiro aprobado: cada divergencia y retiro se documenta por id en `docs/api-v2.md` con su aprobación individual, nunca por aceptación general.
 - Un cambio de archivo, método o selector del inventario invalida la evidencia afectada (R1 de la 17 lo exige en la candidata): si tocás una foto, la evidencia vieja no vale.
+- Las restricciones nuevas de `bitacora_eventos` son aditivas y acotadas a su entidad/acciones: una restricción global romperá pruebas ajenas que insertan eventos fingidos (ya pasó al unirse la 14 con la 24); corre también `bitacora_global` y las de administración antes de declarar la paridad verde.
 
 ## Qué no tocar
 

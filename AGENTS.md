@@ -142,8 +142,8 @@ datos reales: esos se le piden o se le avisan antes.
 - **Una sola feature a la vez** por rama. No mezcles cambios de varias tareas en la misma rama.
   En tracker (decisión del humano del 2026-12-16, que amplía la del 2026-12-15) el leader
   puede llevar **hasta 4 features en paralelo** si son independientes (por ejemplo, API
-  contra web, o módulos distintos): cada una en su rama y su worktree, con su propia base
-  de PostgreSQL (`tracker_dev_<id>`), su puerto de Playwright (`E2E_PUERTO`), sus
+  contra web, o módulos distintos): cada una en su rama y su worktree, con su propio
+  PostgreSQL (`docs/verification.md`, «Features en paralelo»), su puerto de Playwright (`E2E_PUERTO`), sus
   implementers y su reviewer independiente, y como mucho una `in_progress` en cada rama.
   Solo una puede recrear los contenedores de `compose.dev.yml`; las demás no tocan Docker
   mientras trabaje.
