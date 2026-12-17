@@ -30,3 +30,9 @@ Sin más contradicciones encontradas entre la spec (ya enmendada) y el código: 
 - **3, 6, 7 y 9:** la 16 parte de `main` con la 14, la 12 y la 15 ya unidas, así que esas piezas están. No se copia nada de otra rama; si algo falta, se avisa.
 - **4:** la 19 y la 16 pueden ir a la vez. La variante `Limite` la crea quien llegue primero a `main` y la otra la adopta al integrar.
 - **2, 8 y 10:** se sigue la recomendación.
+- **5, resuelta (2026-12-16):** `calamine` 0.40.0 distingue las fórmulas normales, compartidas y matriciales, pero no la tabla de datos ni la columna calculada de una tabla de Excel. Tampoco avisa de protección, macros ni vínculos externos. La parte 1 sigue `sonda-calamine.md`:
+  - el rechazo de R9 se hace inspeccionando el XML del libro en orden (`<f>` de cualquier tipo y `calculatedColumnFormula` de `xl/tables/`);
+  - protección, macros, vínculos y la firma de un libro cifrado se revisan antes de entregar nada a `calamine`;
+  - los valores se leen en flujo (`worksheet_cells_reader`), no con rangos completos, y un error de una hoja se propaga;
+  - `zip` y `quick-xml` van en las versiones que ya trae `calamine` (9.1 y 0.42); una `zip` 2.x trae seis avisos de seguridad.
+  - Falta probar con un libro cifrado de verdad: en este equipo no se pudo generar.
