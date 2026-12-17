@@ -133,3 +133,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - oc2 commiteó la unión de prueba de la 20 en integracion-20 (b507993, limpia): mapa 0021/0022 sobre main con portal/0017/0018 conservados. Su init completo va cuando agy2 cierre el suyo en mapa-20 (sigue corriendo, ~17 min, quinto intento con entorno corregido).
 - oc4: motor-18 con 3 commits (0019, dominio de las 4 reglas, fix FK de alertas/acciones) y casos/db/reglas en desarrollo.
 - Nada despachado: la fusión de la 20 espera aprobación con init en verde (primero en mapa-20 por agy2, luego init completo sobre integracion-20 con oc2).
+
+## Corrida 2026-12-17 ~16:17 (automatización)
+- 20: quinto init de agy2 sigue corriendo (~27 min, único vivo; primeras fases ya verdes con el entorno corregido). Veredicto al terminar; si aprueba, init completo sobre integracion-20 con oc2 y fusión a main.
+- oc4: motor-18 suma commits (job de evaluación cada minuto con dedupe/auto-resolución; rutas y main en cableado).
+- Nada despachado esta corrida.
