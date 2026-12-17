@@ -278,16 +278,15 @@ test("R15: el foco con teclado se ve de 2 px en acento y recorre el diálogo en 
   }
 
   // El interruptor con foco de teclado lleva el contorno de 2 px en acento.
-  let enfocado = await indiceActual();
-  for (let paso = 0; paso < total && enfocado !== -1; paso++) {
-    const esInterruptor = await page.evaluate(
-      () => document.activeElement?.getAttribute("role") === "switch",
-    );
-    if (esInterruptor) break;
+  const enUnInterruptor = () =>
+    page.evaluate(() => document.activeElement?.getAttribute("role") === "switch");
+  for (let paso = 0; paso < total && !(await enUnInterruptor()); paso++) {
     await page.keyboard.press("Tab");
-    enfocado = await indiceActual();
-    if (paso === total - 1) throw new Error("El foco nunca llegó a un interruptor");
+    // Al dar la vuelta, el foco pasa un instante por el centinela de Base UI,
+    // que no está en la lista: se espera a que llegue a un control.
+    await expect.poll(indiceActual).toBeGreaterThanOrEqual(0);
   }
+  expect(await enUnInterruptor()).toBe(true);
   const obtenerEstilo = () =>
     page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
@@ -305,6 +304,39 @@ test("R15: el foco con teclado se ve de 2 px en acento y recorre el diálogo en 
   // `transition-colors` anima el color del contorno al recibir el foco: se
   // compara ya asentado, no a mitad de la transición.
   await expect.poll(async () => (await obtenerEstilo()).color).toBe(estilo.acento);
+});
+
+test("R13: el círculo del interruptor se distingue de su fondo, encendido y apagado", async ({
+  page,
+}) => {
+  await instalarEnlace(page);
+  await page.goto("/mis-viajes?viaje=102");
+  await page.getByRole("button", { name: "Compartir seguimiento" }).click();
+  const dialogo = page.getByRole("dialog");
+  for (const [nombre, encendido] of [
+    ["Mapa de la ruta", "true"],
+    ["Nombre del operador", "false"],
+  ] as const) {
+    const interruptor = dialogo.getByRole("switch", { name: nombre });
+    await expect(interruptor).toHaveAttribute("aria-checked", encendido);
+    const contraste = await interruptor.evaluate((pista) => {
+      const luminancia = (el: Element) => {
+        const lienzo = document.createElement("canvas").getContext("2d")!;
+        lienzo.fillStyle = getComputedStyle(el).backgroundColor;
+        lienzo.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...lienzo.getImageData(0, 0, 1, 1).data].map((canal) => {
+          const c = canal / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const [claro, oscuro] = [luminancia(pista), luminancia(pista.firstElementChild!)].sort(
+        (a, b) => b - a,
+      );
+      return (claro! + 0.05) / (oscuro! + 0.05);
+    });
+    expect(contraste, nombre).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test("R15: <Esc> cierra el diálogo y devuelve el foco al botón en Mis viajes", async ({ page }) => {

@@ -34,9 +34,9 @@ export function Interruptor({
         checked={marcada}
         disabled={deshabilitado}
         onCheckedChange={(valor) => alCambiar(valor)}
-        className="relative h-6 w-11 shrink-0 rounded-full border border-borde-control bg-fondo transition-colors outline-none focus-visible:foco data-checked:border-borde data-checked:bg-acento data-disabled:border-borde-control data-disabled:bg-control data-disabled:text-texto-tenue motion-reduce:transition-none"
+        className="relative h-6 w-11 shrink-0 rounded-pildora border border-borde-control bg-fondo transition-colors outline-none focus-visible:foco data-checked:border-borde data-checked:bg-acento data-disabled:border-borde-control data-disabled:bg-control data-disabled:text-texto-tenue motion-reduce:transition-none"
       >
-        <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-blanco shadow transition-transform data-checked:translate-x-5 motion-reduce:transition-none" />
+        <Switch.Thumb className="block size-5 translate-x-0.5 rounded-pildora bg-borde-control transition-transform data-checked:translate-x-5 data-checked:bg-blanco data-disabled:bg-borde-control motion-reduce:transition-none" />
       </Switch.Root>
     </label>
   );
