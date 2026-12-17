@@ -10,7 +10,7 @@
 ```
 feature: mensajes-viaje
 id: 23
-inicio: 2026-12-16 21:30 (America/Mexico_City)
+inicio: 2026-12-16 21:22 (America/Mexico_City)
 plan:
   - API, migración 0018 y contrato primero
   - conversación y aviso al operador; campana de mensajes
