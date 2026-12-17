@@ -22,6 +22,7 @@ const setPaintPropertyMock = vi.fn();
 let capasEstiloMock: Array<{ id: string; type?: string }> = [];
 let propiedadesPinturaMock: Record<string, Record<string, unknown>> = {};
 let simularFalloMapa = false;
+let anchoContenedorMock = 1000;
 let simularErrorMosaico = false;
 let ultimoEstiloRecibido: unknown = null;
 
@@ -51,6 +52,14 @@ vi.mock("maplibre-gl", () => {
     }
     getZoom() {
       return getZoomMock();
+    }
+    project(coords: [number, number]) {
+      return { x: (coords[0] + 180) * 2, y: (90 - coords[1]) * 2 };
+    }
+    getContainer() {
+      const contenedor = document.createElement("div");
+      Object.defineProperty(contenedor, "clientWidth", { value: anchoContenedorMock });
+      return contenedor;
     }
     getStyle() {
       return { layers: capasEstiloMock };
@@ -124,6 +133,7 @@ const MARCADORES: MarcadorMapa[] = [
 ];
 
 beforeEach(() => {
+  anchoContenedorMock = 1000;
   // Sin CSS cargado en happy-dom, los tokens del proyecto se siembran a mano:
   // leerTokenColor exige el token y falla visible si falta (4e/2).
   document.documentElement.style.setProperty("--color-texto", "#141417");
@@ -321,5 +331,37 @@ describe("R8–R9: MapaTracker", () => {
     await screen.findByRole("button", { name: "TN-101, En tiempo" });
 
     expect(setPaintPropertyMock).toHaveBeenCalledWith("water", "fill-color", "#5d5d5d");
+  });
+  it("R5 (4g/1-2, 4h/2): el círculo de la parada es el elemento anclado, sin `relative` propio, y la etiqueta cuelga absoluta", async () => {
+    render(
+      <MapaTracker
+        marcadores={[
+          {
+            id: 1,
+            economico: "TN-101",
+            estadoTexto: "En tiempo",
+            tono: "ok",
+            lat: 21.12,
+            lng: -101.6,
+          },
+        ]}
+        paradas={[{ tipo: "origen", etiqueta: "León", lat: 21.12, lng: -101.68 }]}
+      />,
+    );
+    const parada = await screen.findByLabelText("origen: León");
+    expect(parada.className).not.toContain("relative");
+    const [punto, texto] = Array.from(parada.children) as HTMLElement[];
+    expect(punto?.className).toContain("size-3");
+    expect(texto?.className).toContain("absolute");
+  });
+
+  it("R9 (4g/4): el centro del círculo del marcador coincide con el centro del botón anclado", async () => {
+    render(<MapaTracker marcadores={MARCADORES} />);
+    const boton = await screen.findByRole("button", { name: "TN-101, En tiempo" });
+    const circulo = boton.firstElementChild as HTMLElement;
+    // El botón ancla por su centro y el círculo va centrado en él (flex).
+    expect(boton.className).toContain("items-center");
+    expect(boton.className).toContain("justify-center");
+    expect(circulo.className).toContain("size-8");
   });
 });

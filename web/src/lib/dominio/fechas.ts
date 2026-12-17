@@ -144,6 +144,6 @@ export function textoEta(eta: string, ahora: Date): string {
 
 export function antiguedad(valor: string | undefined | null, ahora: Date) {
   if (!valor) return null;
-  const minutos = Math.floor((ahora.getTime() - Date.parse(valor)) / 60000);
-  return minutos >= 0 ? "hace " + minutos + " min" : null;
+  if (Date.parse(valor) > ahora.getTime()) return null;
+  return antiguedadDeDatos(valor, ahora);
 }

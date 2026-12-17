@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "../utils";
 import { grisesDeCapas } from "./grisesDelEstiloMapa";
+import { elegirLado, ORDEN_LADOS, type LadoEtiqueta, type Rect } from "./colocacionEtiquetas";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 import { Vacio } from "./Vacio";
@@ -169,13 +170,16 @@ type InstanciaMapa = {
     },
   ) => void;
   flyTo?: (opts: { center: [number, number]; zoom?: number; animate?: boolean }) => void;
+  project?: (coords: [number, number]) => { x: number; y: number };
+  off?: (evento: string, cb: () => void) => void;
+  getContainer?: () => HTMLElement;
   getZoom?: () => number;
   getStyle?: () => { layers?: Array<{ id: string; type?: string }> } | undefined;
   getPaintProperty?: (layerId: string, name: string) => unknown;
   setPaintProperty?: (layerId: string, name: string, value: unknown) => void;
   getSource: (id: string) => { setData?: (d: unknown) => void } | undefined;
   addSource: (id: string, def: unknown) => void;
-  addLayer: (def: unknown) => void;
+  addLayer: (def: unknown, beforeId?: string) => void;
   on: (ev: string, cb: (e?: unknown) => void) => void;
   remove: () => void;
 };
@@ -200,6 +204,17 @@ type RegistroMarcador = {
 type RegistroParada = {
   marker: InstanciaMarcador;
   clave: string;
+  parada: ParadaMapa;
+  texto: HTMLSpanElement;
+};
+
+const BASE_ETIQUETA =
+  "w-max rounded-chip bg-fondo px-2 py-1 text-etiqueta font-medium text-texto shadow-flotante wrap-anywhere max-w-48";
+const CLASE_POR_LADO: Record<LadoEtiqueta, string> = {
+  derecha: `absolute top-1/2 left-full ml-1 -translate-y-1/2 ${BASE_ETIQUETA}`,
+  izquierda: `absolute top-1/2 right-full mr-1 -translate-y-1/2 ${BASE_ETIQUETA}`,
+  abajo: `absolute top-full left-1/2 mt-1 -translate-x-1/2 ${BASE_ETIQUETA}`,
+  arriba: `absolute bottom-full left-1/2 mb-1 -translate-x-1/2 ${BASE_ETIQUETA}`,
 };
 
 function claveParada(parada: ParadaMapa): string {
@@ -224,6 +239,7 @@ export function MapaTracker({
   const mapaRef = useRef<InstanciaMapa | null>(null);
   const marcadoresRef = useRef<Map<string, RegistroMarcador>>(new Map());
   const paradasRef = useRef<Map<string, RegistroParada>>(new Map());
+  const alMoverRef = useRef<(() => void) | null>(null);
   const alSeleccionarRef = useRef(alSeleccionar);
   alSeleccionarRef.current = alSeleccionar;
 
@@ -390,21 +406,32 @@ export function MapaTracker({
           mapa.setPaintProperty?.(`${id}-capa`, "line-color", color);
         } else if (coords.length >= 2) {
           mapa.addSource(id, { type: "geojson", data: geojson });
-          mapa.addLayer({
-            id: `${id}-capa`,
-            type: "line",
-            source: id,
-            paint: {
-              "line-color": color,
-              "line-width": 3,
-              ...(punteada ? { "line-dasharray": [2, 2] } : {}),
+          // La programada va debajo del recorrido: si este ya existe, la
+          // programada se inserta antes que su capa aunque llegue tarde (4i/2).
+          const antesDe =
+            id === "tramo-programado" &&
+            (mapa.getStyle?.()?.layers ?? []).some((capa) => capa.id === "traza-real-capa")
+              ? "traza-real-capa"
+              : undefined;
+          mapa.addLayer(
+            {
+              id: `${id}-capa`,
+              type: "line",
+              source: id,
+              paint: {
+                "line-color": color,
+                "line-width": 3,
+                ...(punteada ? { "line-dasharray": [2, 2] } : {}),
+              },
             },
-          });
+            antesDe,
+          );
         }
       };
 
-      actualizarLinea("traza-real", trazaReal, conRetraso ? colorRetraso : colorTexto, false);
+      // Primero la programada y encima el recorrido real (4i/2).
       actualizarLinea("tramo-programado", tramoProgramado, colorAcento, true);
+      actualizarLinea("traza-real", trazaReal, conRetraso ? colorRetraso : colorTexto, false);
 
       const clavesParadas = new Set(paradas.map(claveParada));
       for (const [claveParadaActual, previo] of paradasRef.current.entries()) {
@@ -413,25 +440,27 @@ export function MapaTracker({
           paradasRef.current.delete(claveParadaActual);
         }
       }
+      // El ancla es el círculo: el elemento del marcador mide solo el círculo
+      // y la etiqueta cuelga absoluta a un lado, sin contar para el ancla (4g/1).
+      // Sin `relative` propio: MapLibre ya posiciona el elemento (4h/2).
       for (const parada of paradas) {
         const clave = claveParada(parada);
         if (paradasRef.current.has(clave)) continue;
         const nodo = document.createElement("div");
         nodo.setAttribute("aria-label", `${parada.tipo}: ${parada.etiqueta}`);
-        nodo.className = "pointer-events-none z-0 flex items-center gap-2";
+        nodo.className = "pointer-events-none z-0 size-3";
         const punto = document.createElement("span");
         punto.setAttribute("aria-hidden", "true");
-        punto.className = "size-3 shrink-0 rounded-pildora border-2 border-texto bg-fondo";
+        punto.className = "block size-3 rounded-pildora border-2 border-texto bg-fondo";
         const texto = document.createElement("span");
-        texto.className =
-          "rounded-chip bg-fondo px-2 py-1 text-etiqueta font-medium text-texto shadow-flotante wrap-anywhere max-w-48";
+        texto.className = CLASE_POR_LADO.derecha;
         texto.textContent = parada.etiqueta;
         nodo.appendChild(punto);
         nodo.appendChild(texto);
-        const instancia = new MarkerConstructor({ element: nodo })
+        const instancia = new MarkerConstructor({ element: nodo, anchor: "center" })
           .setLngLat([parada.lng, parada.lat])
           .addTo(mapa);
-        paradasRef.current.set(clave, { marker: instancia, clave });
+        paradasRef.current.set(clave, { marker: instancia, clave, parada, texto });
       }
 
       const idsVigentes = new Set(marcadores.map((m) => String(m.id)));
@@ -536,10 +565,63 @@ export function MapaTracker({
       } else {
         ultimoSeleccionadoRef.current = null;
       }
+
+      // Una sola pasada de colocación (4h/1): mide cada candidatura con su
+      // tamaño real y elige el primer lado donde la etiqueta cabe entera en
+      // el lienzo sin tocar marcador, otras etiquetas, controles, leyenda ni
+      // atribución. Se corre al crearlas y al terminar cada movimiento o
+      // cambio de tamaño del mapa, ya con la vista asentada.
+      const colocarEtiquetas = () => {
+        const lienzo = contenedorRef.current?.parentElement;
+        if (!lienzo) return;
+        const rectLienzo = lienzo.getBoundingClientRect();
+        if (rectLienzo.width === 0) return;
+        const aRect = (el: Element): Rect => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const ocupados: Rect[] = [];
+        for (const reg of marcadoresRef.current.values()) ocupados.push(aRect(reg.circulo));
+        for (const boton of lienzo.querySelectorAll("button")) {
+          const nombre = boton.getAttribute("aria-label") ?? "";
+          if (nombre === "Acercar" || nombre === "Alejar" || nombre === "Centrar mapa") {
+            ocupados.push(aRect(boton));
+          }
+        }
+        const leyenda = lienzo.querySelector("[aria-label='Leyenda del mapa']");
+        if (leyenda) ocupados.push(aRect(leyenda));
+        const atribucion = lienzo.querySelector("[aria-label='Atribución del mapa']");
+        if (atribucion) ocupados.push(aRect(atribucion));
+        for (const registro of paradasRef.current.values()) {
+          const candidatos = new Map<LadoEtiqueta, Rect>();
+          for (const lado of ORDEN_LADOS) {
+            registro.texto.className = CLASE_POR_LADO[lado];
+            void registro.texto.offsetWidth;
+            candidatos.set(lado, aRect(registro.texto));
+          }
+          const elegido = elegirLado(candidatos, rectLienzo, ocupados);
+          registro.texto.className = CLASE_POR_LADO[elegido];
+          const rectElegido = candidatos.get(elegido);
+          if (rectElegido) ocupados.push(rectElegido);
+        }
+      };
+      if (alMoverRef.current) {
+        mapa.off?.("moveend", alMoverRef.current);
+        mapa.off?.("resize", alMoverRef.current);
+      }
+      alMoverRef.current = colocarEtiquetas;
+      mapa.on("moveend", colocarEtiquetas);
+      mapa.on("resize", colocarEtiquetas);
+      colocarEtiquetas();
     })();
 
     return () => {
       cancelado = true;
+      if (alMoverRef.current) {
+        mapaRef.current?.off?.("moveend", alMoverRef.current);
+        mapaRef.current?.off?.("resize", alMoverRef.current);
+        alMoverRef.current = null;
+      }
     };
   }, [
     listo,

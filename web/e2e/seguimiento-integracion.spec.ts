@@ -105,8 +105,24 @@ async function instalarMapa(page: Page) {
 async function marcadorDentroDelLienzo(page: Page, nombre: RegExp) {
   const lienzo = page.locator("canvas.maplibregl-canvas").first();
   await expect(lienzo).toBeVisible();
-  const marcador = page.getByRole("button", { name: nombre });
+  const prefijo = nombre.source.split(",")[0]?.replaceAll("\\", "") ?? "";
+  const marcador = page.locator(`button[aria-label^="${prefijo},"]`);
   await expect(marcador).toBeVisible();
+  // El centro del círculo va en la coordenada: coincide con el centro del botón anclado.
+  await expect
+    .poll(async () => {
+      const [cajaBoton, cajaCirculo] = await Promise.all([
+        marcador.boundingBox(),
+        marcador.locator("span").first().boundingBox(),
+      ]);
+      if (!cajaBoton || !cajaCirculo) return false;
+      return (
+        Math.abs(cajaBoton.x + cajaBoton.width / 2 - (cajaCirculo.x + cajaCirculo.width / 2)) <=
+          2 &&
+        Math.abs(cajaBoton.y + cajaBoton.height / 2 - (cajaCirculo.y + cajaCirculo.height / 2)) <= 2
+      );
+    })
+    .toBeTruthy();
   await expect
     .poll(async () => {
       const [cajaLienzo, cajaMarcador] = await Promise.all([
@@ -131,6 +147,21 @@ async function paradaDentroDelLienzo(page: Page, etiqueta: string) {
   const punto = parada.locator("span").first();
   await expect
     .poll(async () => {
+      const [cajaElemento, cajaPunto] = await Promise.all([
+        parada.boundingBox(),
+        punto.boundingBox(),
+      ]);
+      if (!cajaElemento || !cajaPunto) return false;
+      return (
+        Math.abs(cajaElemento.x + cajaElemento.width / 2 - (cajaPunto.x + cajaPunto.width / 2)) <=
+          2 &&
+        Math.abs(cajaElemento.y + cajaElemento.height / 2 - (cajaPunto.y + cajaPunto.height / 2)) <=
+          2
+      );
+    })
+    .toBeTruthy();
+  await expect
+    .poll(async () => {
       const [cajaLienzo, cajaParada] = await Promise.all([
         lienzo.boundingBox(),
         punto.boundingBox(),
@@ -145,6 +176,77 @@ async function paradaDentroDelLienzo(page: Page, etiqueta: string) {
         centroX <= cajaLienzo.x + cajaLienzo.width &&
         centroY <= cajaLienzo.y + cajaLienzo.height
       );
+    })
+    .toBeTruthy();
+}
+
+function mercX(lng: number): number {
+  return (lng * Math.PI) / 180;
+}
+function mercY(lat: number): number {
+  const r = (lat * Math.PI) / 180;
+  return Math.log(Math.tan(Math.PI / 4 + r / 2));
+}
+
+async function centroDe(locator: ReturnType<Page["locator"]>) {
+  const caja = await locator.boundingBox();
+  if (!caja) return null;
+  return { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 };
+}
+
+/**
+ * El centro del círculo del marcador contra la coordenada (4h/2): con el
+ * origen y el destino ya dibujados, la escala sale de ellos (Web Mercator
+ * es conforme: misma escala en X y en Y) y de ahí el píxel esperado de la
+ * unidad. Tolerancia de 2 px.
+ */
+async function centroDelMarcadorEnLaCoordenada(page: Page) {
+  const origen = { lng: -101.6833, lat: 21.1167 };
+  const destino = { lng: -100.3899, lat: 20.5888 };
+  const unidad = { lng: -101.6821, lat: 21.1236 };
+  await expect
+    .poll(async () => {
+      const [centroOrigen, centroDestino, centroCirculo] = await Promise.all([
+        centroDe(page.locator('[aria-label="origen: Patio León"]')),
+        centroDe(page.locator('[aria-label="destino: Patio Querétaro"]')),
+        centroDe(page.locator('button[aria-label^="TN-101,"] span').first()),
+      ]);
+      if (!centroOrigen || !centroDestino || !centroCirculo) return false;
+      const escalaX = (centroDestino.x - centroOrigen.x) / (mercX(destino.lng) - mercX(origen.lng));
+      const escalaY = (centroOrigen.y - centroDestino.y) / (mercY(destino.lat) - mercY(origen.lat));
+      if (Math.abs(escalaX - escalaY) > Math.abs(escalaX) * 0.05) return false;
+      const esperadoX = centroOrigen.x + (mercX(unidad.lng) - mercX(origen.lng)) * escalaX;
+      const esperadoY = centroOrigen.y - (mercY(unidad.lat) - mercY(origen.lat)) * escalaY;
+      return (
+        Math.abs(centroCirculo.x - esperadoX) <= 2 && Math.abs(centroCirculo.y - esperadoY) <= 2
+      );
+    })
+    .toBeTruthy();
+}
+
+/** Ninguna etiqueta de parada se corta: su caja entera dentro del lienzo (4h/1). */
+async function etiquetasCompletas(page: Page) {
+  await expect
+    .poll(async () => {
+      const lienzo = page.locator("canvas.maplibregl-canvas").first();
+      const cajaLienzo = await lienzo.boundingBox();
+      if (!cajaLienzo) return false;
+      const etiquetas = page.locator("[aria-label^='origen:'], [aria-label^='destino:']");
+      const total = await etiquetas.count();
+      if (total === 0) return false;
+      for (let i = 0; i < total; i++) {
+        const caja = await etiquetas.nth(i).locator("span").last().boundingBox();
+        if (!caja) return false;
+        if (
+          caja.x < cajaLienzo.x - 1 ||
+          caja.y < cajaLienzo.y - 1 ||
+          caja.x + caja.width > cajaLienzo.x + cajaLienzo.width + 1 ||
+          caja.y + caja.height > cajaLienzo.y + cajaLienzo.height + 1
+        ) {
+          return false;
+        }
+      }
+      return true;
     })
     .toBeTruthy();
 }
@@ -199,6 +301,8 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
     await lienzoVisible(page);
     await marcadorDentroDelLienzo(page, /TN-101,/);
     await paradaDentroDelLienzo(page, "origen: Patio León");
+    await centroDelMarcadorEnLaCoordenada(page);
+    await etiquetasCompletas(page);
     if (testInfo.project.name === "1440" || testInfo.project.name === "390")
       await capturar(page, "despacho", testInfo.project.name);
   });
@@ -221,6 +325,8 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
     await lienzoVisible(page);
     await marcadorDentroDelLienzo(page, /TN-101,/);
     await paradaDentroDelLienzo(page, "destino: Patio Querétaro");
+    await centroDelMarcadorEnLaCoordenada(page);
+    await etiquetasCompletas(page);
     if (testInfo.project.name === "1440" || testInfo.project.name === "390")
       await capturar(page, "detalle", testInfo.project.name);
   });
@@ -237,6 +343,7 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
     await expect(mapa).toContainText("ETA");
     await lienzoVisible(page);
     await marcadorDentroDelLienzo(page, /TN-101,/);
+    await etiquetasCompletas(page);
     if (testInfo.project.name === "1440" || testInfo.project.name === "390")
       await capturar(page, "mis-viajes", testInfo.project.name);
   });
@@ -271,6 +378,7 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
             km_restantes: 184.2,
             avance_pct: 64,
             paradas: [
+              { tipo: "origen", etiqueta: "Patio León", lat: 21.1167, lng: -101.6833 },
               { tipo: "destino", etiqueta: "Patio Querétaro", lat: 20.5888, lng: -100.3899 },
             ],
           },
@@ -285,6 +393,7 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
     await expect(page.getByText("Sin GPS", { exact: true })).toHaveCount(0);
     await marcadorDentroDelLienzo(page, /TN-101,/);
     await paradaDentroDelLienzo(page, "destino: Patio Querétaro");
+    await etiquetasCompletas(page);
     await lienzoVisible(page);
     if (testInfo.project.name === "1440" || testInfo.project.name === "390")
       await capturar(page, "publico", testInfo.project.name);
@@ -317,6 +426,7 @@ test.describe("R12: mapa y ETA en las vistas existentes", () => {
     await page.goto("/viajes/101");
     await expect(page.getByRole("region", { name: "Mapa del viaje" })).toBeVisible();
     await expect(page.getByLabel(/destino: Patio de maniobras/)).toBeVisible();
+    await etiquetasCompletas(page);
     const desborde = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

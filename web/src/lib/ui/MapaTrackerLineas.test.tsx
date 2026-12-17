@@ -3,7 +3,7 @@
 // las líneas leídas de lo que se pasa a `addLayer` (color del token y trazo
 // continuo o punteado, orden de capas) y los marcadores fuera de React
 // (50 actualizaciones no los recrean ni redibujan el árbol).
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MapaTracker, type MarcadorMapa } from "./MapaTracker";
@@ -42,7 +42,7 @@ vi.mock("maplibre-gl", () => {
       return contenedor;
     }
     getStyle() {
-      return { layers: [] };
+      return { layers: capasAgregadas };
     }
     getPaintProperty() {
       return undefined;
@@ -54,8 +54,10 @@ vi.mock("maplibre-gl", () => {
     addSource(id: string) {
       fuentes.set(id, { setData: vi.fn() });
     }
-    addLayer(def: DefCapa) {
-      capasAgregadas.push(def);
+    addLayer(def: DefCapa, beforeId?: string) {
+      const indice = beforeId ? capasAgregadas.findIndex((c) => c.id === beforeId) : -1;
+      if (indice >= 0) capasAgregadas.splice(indice, 0, def);
+      else capasAgregadas.push(def);
     }
     remove() {}
   }
@@ -154,6 +156,17 @@ describe("R9: líneas del mapa tal como se agregan", () => {
     );
     expect(programada?.paint?.["line-dasharray"], "la programada es punteada").toEqual([2, 2]);
 
+    const orden = capasAgregadas.map((c) => c.id);
+    expect(orden.indexOf("tramo-programado-capa")).toBeLessThan(orden.indexOf("traza-real-capa"));
+  });
+
+  it("R9 (4i/2): si la programada llega después, se inserta debajo del recorrido ya dibujado", async () => {
+    const { rerender } = render(<MapaTracker marcadores={MARCADORES} trazaReal={TRAZA} />);
+    await screen.findByRole("button", { name: "TN-101, En tiempo" });
+    rerender(
+      <MapaTracker marcadores={MARCADORES} trazaReal={TRAZA} tramoProgramado={PROGRAMADO} />,
+    );
+    await waitFor(() => expect(capasAgregadas.map((c) => c.id)).toContain("tramo-programado-capa"));
     const orden = capasAgregadas.map((c) => c.id);
     expect(orden.indexOf("tramo-programado-capa")).toBeLessThan(orden.indexOf("traza-real-capa"));
   });
