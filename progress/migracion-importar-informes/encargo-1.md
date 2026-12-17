@@ -1,6 +1,6 @@
 # Encargo: contrato, migración e importación Excel (16, parte 1)
 
-Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Dudas abiertas: `dudas.md` (la 2 y la 5 son tuyas al empezar). Puedes hacer commit de tus archivos, en español, con los R-ids y la línea `Co-Authored-By` de este repositorio.
+Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Dudas abiertas: `dudas.md` (la 2 es tuya al empezar; la 5 está resuelta en `sonda-calamine.md`). Puedes hacer commit de tus archivos, en español, con los R-ids y la línea `Co-Authored-By` de este repositorio.
 
 ## Qué entregas
 
@@ -10,7 +10,7 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Dudas abiertas: `dud
 
 ## Piezas que reusás (ruta y rama verificadas)
 
-- `EnvioDeAlta` y los ayudantes de cabeceras: `feat/migracion-administracion:api/src/routes/envio.rs` (verificado). En `main` solo está `Envio`; porta lo que falta sin cambiar su comportamiento (lo usan `incidencias`, `monitoreo`, `papelera` y `solicitudes` en `main`) y demuéstralo con esas pruebas en verde.
+- `EnvioDeAlta` y `EnvioDeCambio` ya están en `main` (`api/src/routes/envio.rs:24,31`, desde la 14): no se portan. La parte 1 solo agrega `EnvioArchivo` en `api/src/routes/archivo.rs` y no toca `Envio` ni `EnvioDeAlta`.
 - Sesión y guardas: `api/src/routes/auth.rs` en `main` (`Usuario`, `UsuarioAdmin`, `UsuarioMonitoreo`, `UsuarioCliente`).
 - Fase: `EscrituraNativa` (`api/src/routes/escritura.rs`), `AppError::SoloLectura` y `db::fase::confirmar_escritura` (`api/src/db/fase.rs`) en `main`.
 - Recibos: `api/src/db/recibos.rs` y la tabla `recibos_escritura` (`0007`) en `main`. Un recibo sin versión lleva la cadena vacía.
@@ -48,6 +48,10 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Dudas abiertas: `dud
 - El extractor de fase usa el pool de la API; no hay pool de `tracker_servicio` (C16-8).
 - La variante `Limite` (429) que cites o crees debe emitir `Retry-After`: `AppError::into_response` no agrega cabeceras a las variantes existentes, así que la variante nueva lleva su header o la ruta lo pone ella; el test de R9 lo afirma con el valor presente.
 - `Envio` de `main` exige siempre `If-Match`: las altas van por `EnvioDeAlta` y los archivos por tu `EnvioArchivo`, en ese orden (sesión → rol → `EscrituraNativa` → clave → multipart acotado).
+- Todo chequeo de unicidad o empalme (folio repetido, económico de la unidad nueva del lote) corre bajo los bloqueos de `db/programacion.rs` con relectura, y se prueba en simultáneo intercalado, no solo secuencial: sin bloqueo, dos operadores ganan a la vez con el mismo nombre normalizado (hallazgo H1 de la revisión de la 15).
+- Los topes del ZIP se comprueban sobre las coordenadas reales **antes** de materializar cualquier rango (una celda en `XFD1048576` es barata; dos en esquinas opuestas piden el rectángulo completo), con las versiones de `zip`/`quick-xml` que ya trae calamine (9.1 y 0.42), no una `zip` 2.x fijada a mano.
+- La `0017` pide los permisos de columna exactos de su rol nuevo en la misma migración en que crea las funciones, y se prueba con un admin de verdad (que la función no muera con 500): extender una `tracker_prog_*` ya murió una vez por un `GRANT UPDATE` por columna que faltaba.
+- Toda fecha fuera de calendario (día CDMX en año 0 o 10000+, serial de Excel incluido el falso 1900-02-29, formatos `AAAA-MM-DD`/`DD/MM/AAAA` del archivo) es 400/422 con su campo, nunca hueco ni 500.
 
 ## Qué no tocar
 

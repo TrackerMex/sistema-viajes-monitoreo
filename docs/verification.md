@@ -64,6 +64,25 @@ las que le apliquen:
 | **Pantallas** | toda feature con interfaz | capturas con Playwright a 1440 y 390 px comparadas con `docs/referencia/`; estados de `docs/visual-direction.md` §6; contraste AA y teclado |
 | **Convivencia en producción** | `migracion-convivencia-lectura` y cada despliegue | `scripts/ensayo-convivencia` en local (R26) y `scripts/convivencia-verificar` contra el servidor desplegado (R27); ver «Ensayo y verificación de la convivencia», abajo |
 
+### Features en paralelo
+
+`sqlx::test` nombra cada base temporal con un hash de la ruta de la prueba, no con `DATABASE_URL`. Dos worktrees que corren `cargo test` contra el mismo servidor usan los mismos nombres y se borran las bases entre sí. Por eso cada worktree tiene su propio PostgreSQL, no solo su propia base:
+
+```bash
+docker run -d --name tracker-pruebas-<id> \
+  -e POSTGRES_USER=tracker -e POSTGRES_PASSWORD=tracker -e POSTGRES_DB=tracker \
+  -p 127.0.0.1:<puerto>:5432 -v "<worktree>/db/migrations:/migraciones:ro" \
+  tracker-db-dev:18-3.7 postgres -c fsync=off -c synchronous_commit=off
+docker exec tracker-pruebas-<id> aplicar-migraciones
+DATABASE_URL=postgres://tracker:tracker@localhost:<puerto>/tracker ./init.sh
+```
+
+- El puerto es 5434 o mayor; 5433 es el de `compose.dev.yml`. Con `fsync=off` las pruebas escriben más rápido: solo sirve para bases desechables.
+- `legacy-db` se comparte, porque cada prueba crea ahí su base con un nombre único.
+- Al unir a `main` una migración nueva, `tracker-db-1` queda como `unhealthy` y `entorno_dev` falla en todos los worktrees hasta aplicarla: `docker exec tracker-db-1 aplicar-migraciones`.
+- Crear o borrar contenedores cambia la red del equipo y puede cortar una corrida de Playwright (`ERR_NETWORK_CHANGED`). Hazlo cuando no haya ninguna.
+- Al cerrar la feature, borra su contenedor: `docker rm -f -v tracker-pruebas-<id>`.
+
 ### Paridad con PHP
 
 Las respuestas del PHP a sus lecturas están grabadas como fotografías en

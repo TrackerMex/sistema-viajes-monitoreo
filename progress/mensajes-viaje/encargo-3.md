@@ -12,7 +12,7 @@ Empiezas con tipos locales que copian la forma de R7 de la spec (`{ conversacion
 ## Piezas que se reusan (ruta y rama)
 
 - Panel de la 12: `CampanaNotificaciones` (`feat/migracion-notificaciones:web/src/lib/ui/CampanaNotificaciones.tsx`, con su prueba gemela) — es el archivo que extiendes con la sección «Mensajes»; su sondeo de planificaciones usa `INTERVALO_SONDEO_MS = 30_000` (`feat/migracion-notificaciones:web/src/lib/api/notificaciones.ts:14,170`).
-- Slot del marco: la rama 12 ya trae `campana?: ReactNode` en `MarcoApp` (`feat/migracion-notificaciones:web/src/lib/ui/MarcoApp.tsx:40`) y lo pasa solo para el grupo monitoreo desde `web/src/lib/auth/marco.tsx` (rama 12, líneas 75-77). En `main` ese slot **no** existe todavía: si tu base no trae la 12 fusionada, agregas la prop a `MarcoApp.tsx` (tuya solo en ese caso) y el paso **solo por el grupo cliente** en `marco.tsx` —sin la 12 tampoco agregas la prop para monitoreo: la sección «Mensajes» de monitoreo queda anotada (ver abajo) y no creas `CampanaNotificaciones.tsx` ni su prueba—.
+- Slot del marco: tu base ya trae la 12 fusionada, así que `campana?: ReactNode` ya existe en `MarcoApp` (`web/src/lib/ui/MarcoApp.tsx:40`) y **no tocas ese archivo**; lo pasa solo para el grupo monitoreo desde `web/src/lib/auth/marco.tsx` (`:75-79`). Tu cambio ahí es solo pasar también la campana de mensajes para el grupo cliente.
 - `useFase`/fase para `solo_lectura` ya viene en la respuesta de R7; no pidas la fase por tu cuenta para la campana.
 
 ## Trampas
@@ -22,8 +22,16 @@ Empiezas con tipos locales que copian la forma de R7 de la spec (`{ conversacion
 - Marcar al abrir: navega primero y marca después (o en paralelo sin bloquear la navegación); si la marca falla (p. ej. `solo_lectura`), la conversación sigue visible como no leída en el siguiente sondeo, sin romper la navegación.
 - El contador se reinicia al cambiar de sesión/cuenta como en la campana de la 12 (mismo patrón `idSesion`): las queries de mensajes llevan la sesión en la clave, para que un cambio de cuenta no herede no leídos ajenos.
 - No rompas las pruebas de la 12: `CampanaNotificaciones.test.tsx` debe seguir en verde con tu sección agregada; si una aserción de la 12 contaba hijos o textos del panel, ajústala solo en lo que la nueva sección cambia y deja el motivo en tu informe.
+- El error de una marca vive en **un solo estado** (`accionFallida` con su instante) y lo visible se deriva al dibujar con `dataUpdatedAt`, sin refs ni efectos, como quedó `notificaciones.ts` (lecciones B7 y B9 de la 12). Pruébalo con una acción que falla, un sondeo bueno y otra acción distinta que falla: el segundo error se ve, y «Reintentar» repite solo lo visible.
+- Usa `cancelQueries` en `onMutate`, `onSuccess` **y `onError`**. El `onError` le falta también a `notificaciones.ts`: agrégalo ahí con su prueba (N16 de la 12).
+- En `CampanaNotificaciones.test.tsx` y `notificaciones.test.tsx` quita las variables silenciadas con `void` y el comentario que se responde a sí mismo (N18 de la 12).
+- Reusa tal cual los patrones ya corregidos de `notificaciones.ts` (clave con `idSesion`, vistos por sesión, aviso por lote nuevo en la respuesta de una marca): el estado «ya visto» no vive solo en el componente, porque el marco desmonta la campana al revisar la sesión (lecciones B1/B2 de la revisión de la 12).
+- En las pruebas de sondeo dispara `visibilitychange` (y `focus` de ventana) y exige que el segundo `GET` salga de verdad; muta `cancelQueries` para ver el rojo (lecciones B3/B4 de la revisión de la 12).
+- Tras el `await` de marcar/navegar, comprueba que sigues montado y en la misma sesión antes de navegar o repintar; y espera a que la respuesta tardía se procese antes de afirmar la caché vacía (lecciones B5/B8 de la revisión de la 12).
+- El permiso de notificaciones de escritorio se pide solo tras un gesto de la persona, con `tag` por conversación; sin permiso no hay sondeo con la pestaña oculta (lecciones N6/N10/N11 de la revisión de la 12).
+- Corre también las suites de las pantallas del marco (Bitácora, detalle, Mis viajes): un texto nuevo de tu campana rompe selectores por fragmento ajenos si no son exactos (lección B6 de la revisión de la 12, por la unión con la 24).
 
-Si tu base **no** trae fusionada la 12 (compruébalo: existe `web/src/lib/ui/CampanaNotificaciones.tsx` y la prop `campana` en `MarcoApp`), entrega la campana de cliente completa y deja la sección «Mensajes» de monitoreo anotada en tu informe para cuando la 12 se fusione. No copies la feature 12 entera ni su migración.
+Tu base trae la 12 fusionada (compruébalo al empezar: existe `web/src/lib/ui/CampanaNotificaciones.tsx` y la prop `campana` en `MarcoApp`); la sección «Mensajes» de monitoreo se entrega en esta parte, sin excepción.
 
 ## Requisitos y su prueba
 

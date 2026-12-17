@@ -5,7 +5,7 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Empiezas tras el mer
 ## Qué entregas
 
 - R17 a R28: KPI del periodo, informe ejecutivo, informes guardados (lectura, guardado con versión, retiro lógico, proyección de cliente e histórico) y salidas PDF/CSV.
-- Sustituyes los manejadores provisionales de `api/src/routes/informes.rs` que dejó la parte 1 y agregás `printpdf` a `api/Cargo.toml` (tras su merge; tu único cambio ahí).
+- Sustituyes los manejadores provisionales de `api/src/routes/informes.rs` que dejó la parte 1 y agregas `krilla` y `skrifa` a `api/Cargo.toml` (tras su merge; tu único cambio ahí).
 
 ## Piezas que reusás (ruta y rama verificadas)
 
@@ -34,7 +34,9 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Empiezas tras el mer
 - Aplicar `tramo_con_retraso` entero de la 5 fuera de los completados rompe R18 (C16-5): la expresión por categoría va en el diseño §7; usala tal cual.
 - No existe clasificador GPS en Rust: la lógica («Validado», «Validación parcial», «No aplica», «Pendiente de validación», faltantes) vive en el JS legado (`getInformeGps` en `legacy/bitacora/src/index.html`). Creala como función pura desde ahí; no la infieras de la mera existencia de `gps_timestamp`.
 - La versión opaca de consulta ata filtros, usuario, alcance y huella de **todos** los valores proyectados; al paginar, guardar o descargar se recalcula con reloj propio y se compara. Una hora de cálculo por lectura, nunca la del solicitante.
-- `printpdf` no está decidido en el stack (duda 1 de `dudas.md`): tu primera tarea lo verifica; si falla, paras y lo reportas en tu informe en vez de agregar otra dependencia.
+- El PDF ya está decidido: `krilla` 0.8.2 sin funciones por defecto y `skrifa` 0.42.1, no `printpdf` (`docs/stack.md` §5). Parte de `sonda-pdf.md`. No actives `simple-text`: trae `rustybuzz` y `ttf-parser`, sin mantenimiento. Usa Inter 4.1 en `.ttf` estática, con su licencia al lado y el sha256 que anota la sonda. Junta los acentos sueltos y cambia por «?» lo que la fuente no tenga, antes de dibujar. Agrega `BSD-2-Clause` a `api/deny.toml`, con su motivo (`arrayref`), y corre `cargo audit` y `cargo deny` completos.
+- Una respuesta tardía de una consulta anterior no se muestra como si fuera la actual: espera a que se procese antes de afirmar y muta la guarda de vuelo/sesión para ver el rojo (lección B8 de la revisión de la 12).
+- «Reintentar» repite solo la acción que el error visible nombra; en cuanto el error deja de mostrarse, la acción fallida se olvida (lección B7 de la segunda revisión de la 12).
 
 ## Qué no tocar
 
@@ -42,4 +44,4 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Empiezas tras el mer
 - No cambies la respuesta normal de `GET /viajes` sin `vista_informe` ni el contrato de `GET /api/v2/kpis/hoy`.
 - `docs/api-v2.md`, `docs/security.md` y `docs/stack.md` son de la parte 4.
 
-Informe: `informe-2.md`, con la tabla R-id → prueba → commit y cómo quedó la verificación de `printpdf`.
+Informe: `informe-2.md`, con la tabla R-id → prueba → commit y cómo quedó la composición del PDF.

@@ -38,5 +38,19 @@ pone como dependencia.
 
 ## Migraciones
 
-El número de cada migración se asigna al implementar: el siguiente libre en `main` en ese momento
-(hoy: `0005` es de la 5). Las specs no fijan números; dicen «migración de esta feature».
+Reserva fija (enmienda técnica del leader, 2026-12-16): cada feature tiene su número asignado
+y **nadie toma el número de otra aunque llegue primero**; el orden de merge no cambia la
+reserva ni renumera nada. Las specs citan su número reservado.
+
+| Migración | Feature |
+|---|---|
+| `0013_bitacora_global` | 24 (pantalla-bitacora) |
+| `0014_notificaciones` | 12 (migracion-notificaciones) |
+| `0015_portal_cliente` | 15 (migracion-portal-cliente) |
+| `0016_enlaces` | 19 (enlace-publico-seguimiento) |
+| `0017_importar_informes` | 16 (migracion-importar-informes) |
+| `0018_mensajes_viaje` | 23 (mensajes-viaje) |
+| `0019` (motor-reglas) | 18 |
+| `0020` (migracion-corte) | 17 |
+| `0021` (mapa-en-vivo) | 20 |
+| `0022` (migracion-limpieza) | 21 |
