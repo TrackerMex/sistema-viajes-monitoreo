@@ -157,8 +157,9 @@ CREATE FUNCTION tracker_motor_crear_disparo(p_clave text, p_alcance text,
     SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     regla record;
-    viaje record;
-    tramo record;
+    v_cliente bigint;
+    v_folio text;
+    v_tramo_numero integer;
     nueva bigint;
 BEGIN
     -- «trackfas» (0006): el corte espera a que termine esta transacción.
@@ -174,14 +175,14 @@ BEGIN
         RETURN NULL;
     END IF;
     IF p_viaje IS NOT NULL THEN
-        SELECT v.cliente_id, v.folio::text AS folio INTO viaje
+        SELECT v.cliente_id, v.folio::text AS folio INTO v_cliente, v_folio
           FROM viajes v WHERE v.id = p_viaje;
         IF NOT FOUND THEN
             RETURN NULL;
         END IF;
     END IF;
     IF p_tramo IS NOT NULL THEN
-        SELECT t.tramo_numero INTO tramo FROM viaje_tramos t WHERE t.id = p_tramo;
+        SELECT t.tramo_numero INTO v_tramo_numero FROM viaje_tramos t WHERE t.id = p_tramo;
         IF NOT FOUND THEN
             RETURN NULL;
         END IF;
@@ -202,7 +203,7 @@ BEGIN
                                   cliente_id, viaje_id, folio, tramo_numero, despues,
                                   regla_proponente)
     VALUES (gen_random_uuid(), regla.nombre, 'alerta_creada', 'alerta', nueva,
-            viaje.cliente_id, p_viaje, viaje.folio, tramo.tramo_numero,
+            v_cliente, p_viaje, v_folio, v_tramo_numero,
             coalesce(p_datos, '{}'::jsonb), p_clave);
     RETURN nueva;
 END
