@@ -170,3 +170,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - Unión 20: init completo de oc2 sigue corriendo (~34 min). Al pasar: fusión a main y cierre de la 20.
 - 18: oc4 continúa la web (PanelReglas/tipos regenerados); oc3 en cierre de su veredicto de API tras focalizadas.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización)
+- 18: oc3 asentó Veredicto APROBADA la parte API (review-motor-api.md, con observaciones menores; rutas/SSE/en_riesgo son parte 2). oc4 commiteó panel del motor + diálogo de propuesta (b58e22e) y fix de edición de regla (8e23584); sigue con notificaciones/SSE en web.
+- Unión 20: init completo de oc2 sigue corriendo (~44 min). Al pasar: fusión integracion-20 a main y cierre de la 20.
+- Nada despachado esta corrida.
