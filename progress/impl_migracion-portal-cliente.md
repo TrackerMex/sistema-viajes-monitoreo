@@ -32,3 +32,16 @@ catálogos.
 Resultado en el PostgreSQL propio (5435), sobre `6e79fd6`: `cargo test` completo, 630 pasan, 0 fallan y 6 ignoradas. `./init.sh` y Playwright completos se corren sobre la versión unida con la 14, la 24 y la 12, porque esta rama se separó antes de que entrara la 14.
 
 Los viajes en curso muestran «Sin GPS» hasta que exista la 20.
+
+## Correcciones tras la revisión independiente
+
+| Hallazgos de [la revisión](review_migracion-portal-cliente.md) | Qué cambió | Commit |
+|---|---|---|
+| Fecha de inicio y captura (1, 2, 3, 6, 7) | Cambiar la fecha de inicio mueve los horarios que nadie tocó; una recarga por conflicto conserva lo capturado; el resumen dice el día de cada hora | `d42c0a4` |
+| API y migración (4, 5, 8, 9, 10, 17) | Guardas con `pg_temp` al final y sin permiso de tablas temporales; el despacho solo recibe lo que cambió; 403 o 404 al perder el acceso a media petición | `57f68e0` |
+| Detalles de la web | Recargar conserva lo escrito en Contactos, y Mis viajes solo ofrece lo que la API acepta | `bd75fd5` |
+| Revisión cruzada de Planificar | Horarios alineados y con etiqueta, errores que se quitan al corregir y aviso si se pierde el permiso al enviar | `54f9436` |
+
+La `0015` cambió en su sitio: una base que tuviera la versión anterior se vuelve a crear. El detalle está en `progress/migracion-portal-cliente/informe-revision-api.md` e `informe-revision-planificar.md`.
+
+**Límite aceptado:** si llega otra copia de datos con el formulario abierto, el marco de la 11 vuelve a montar la pantalla y la captura se pierde. No ocurre en la práctica: mientras hay copias nuevas el portal está en solo lectura, y en el corte el refresco se detiene antes de abrir la escritura.
