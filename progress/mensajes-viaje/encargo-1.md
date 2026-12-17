@@ -11,7 +11,7 @@ Migración `0018_mensajes_viaje.sql` entera y contrato completo de las seis ruta
 - `Usuario` y extractores de rol — `main`: `api/src/routes/auth.rs` (401/403 y doble factor). `Cache-Control: no-store` sale del middleware de respuestas (`api/src/routes/respuestas.rs`, `sin_cache`).
 - Fase (11, en `main`): `EscrituraNativa` genérica (`api/src/routes/escritura.rs:12`; el alias `EscrituraDeNotificaciones = EscrituraNativa<true>` ya está ahí) y `db::fase::confirmar_escritura` (`api/src/db/fase.rs:58`). En la rama 12 el mensaje propio de las marcas está en `api/src/error.rs:119-122`.
 - Recibos (13, en `main`): `api/src/db/recibos.rs` (`Recibo::reservar/anterior/confirmar`, patrón en `api/src/casos/guardar_viaje.rs:89-98`). Tabla `recibos_escritura` en `db/migrations/0007_monitoreo.sql:27`.
-- `EnvioDeAlta` (14, **solo en su rama** `feat/migracion-administracion:api/src/routes/envio.rs:24-44`): solo `Idempotency-Key` UUID, sin `If-Match`. El `Envio` de `main:api/src/routes/envio.rs:16` exige `If-Match` siempre —trampa número uno: no lo uses en los dos POST de alta—.
+- `EnvioDeAlta` (14, ya en `main` fusionada: `api/src/routes/envio.rs:24-27`, verificado en este árbol): solo `Idempotency-Key` UUID, sin `If-Match`. El `Envio` de `main:api/src/routes/envio.rs:16` exige `If-Match` siempre —trampa número uno: no lo uses en los dos POST de alta—.
 - Patrón 405 (12 y 14, en sus ramas): `method_not_allowed_fallback(|| async { AppError::MetodoNoPermitido })` (`api/src/routes/respuestas.rs` y `administracion.rs` en la 14; `notificaciones.rs` en la 12) y `solo_get` con `Allow: GET` (`main:api/src/routes/respuestas.rs:16-21`). El `Allow` de las rutas solo-POST **no** lo resuelve ninguno de los dos patrones: es pieza tuya.
 - Escritor de eventos con viaje (13, en `main`): `crate::db::eventos::registrar` (`api/src/db/eventos.rs:55-92`) para `mensaje_enviado` y `aviso_operador_whatsapp` de personas; lectura existente en el mismo archivo. Funciones SQL `tracker_usuario_actual/tracker_es_monitoreo/tracker_clientes_del_usuario` (`main:db/migrations/0004_auth_roles.sql:195,238,246`).
 - Teléfono: `unidades.operador_id` y `unidades.telefonos` (`main:db/migrations/0001_base.sql:101,108`), `operadores.telefonos` (`:766`), FK en `:780`. `percent-encoding =2.3.2` ya es dependencia directa (`main:api/Cargo.toml:78`); la función pura de `wa.me` va en `api/src/domain/mensajes.rs` (archivo nuevo tuyo).
@@ -24,6 +24,11 @@ Migración `0018_mensajes_viaje.sql` entera y contrato completo de las seis ruta
 - En `avisar_operador` el teléfono y la URL `wa.me` no van ni a `bitacora_eventos` ni a la huella del recibo: la huella cubre cuerpo y ruta, nunca el número resuelto.
 - `publicar_aviso_regla` (R9) recibe la **transacción activa** del llamador (así lo deja la spec: cómo la abre el motor es de la 18): no abre la suya ni hace commit. Si el llamador revierte, no queda ni mensaje ni evento.
 - Las tablas nuevas no llevan FK física a `viajes` (patrón del design §5 de la 13): la visibilidad se valida dentro de la transacción de usuario, con `cliente_id` desnormalizado en `viaje_mensajes` para la RLS.
+- Índices de la `0018` medidos con `EXPLAIN` como `tracker_app`, nunca como dueño, y fechas como rangos `timestamptz`, no `>= $1::date` (lección B1 de la revisión de la 24).
+- Tus políticas y restricciones sobre `bitacora_eventos` van acotadas a tus acciones/entidad (patrón aditivo); al terminar la migración corre también `bitacora_global` y las pruebas de administración, que ya rompieron una vez por una restricción nueva ajena.
+- El escritor con regla fija `search_path = pg_catalog, public, pg_temp` (con `pg_temp` al último) y se prueba con una tabla temporal puesta a propósito en la sesión del servicio.
+- Teléfono, URL y textos fuera del evento y de la huella del recibo; si el evento falla, el mensaje o el aviso se revierte con él en la misma transacción.
+- Corre tus pruebas de Rust contra el PostgreSQL propio (puerto 5438) y no en paralelo con otros worktrees sobre el mismo servidor sin coordinar: las bases temporales de `sqlx::test` colisionan entre worktrees.
 
 ## Requisitos y su prueba
 
@@ -44,4 +49,4 @@ Escribe primero la prueba roja de cada requisito en `api/tests/mensajes_viaje.rs
 - `api/src/db/eventos.rs::registrar` (firma actual; tu escritor con regla es adicional), `api/src/routes/envio.rs` salvo la copia condicional inicial, `web/` salvo el contrato generado, las specs, `legacy/`.
 - Nada de SSE: ningún evento sale por `GET /api/v2/eventos` en esta feature (eso es de la 18).
 
-Si tu base no trae la 14, copia `EnvioDeAlta` desde su rama al empezar (como hizo la parte 1 de la 19) y dilo en tu informe. Si la base trae `Campo` multilínea de la 15 no cambia nada de esta parte.
+Tu base ya trae la 14 fusionada: `EnvioDeAlta` está en `main` (`api/src/routes/envio.rs:24`); verifícalo al empezar y no lo copies ni lo toques.

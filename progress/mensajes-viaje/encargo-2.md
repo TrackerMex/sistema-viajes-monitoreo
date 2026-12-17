@@ -13,7 +13,7 @@ Empiezas con tipos locales que copian las formas de R2 (mensaje) y R6 (aviso) de
 ## Piezas que se reusan (ruta y rama)
 
 - `Dialogo` (`main:web/src/lib/ui/Dialogo.tsx`, de la 7), `Toast`/`useConfirmacion` (`main:web/src/lib/ui/Toast.tsx`, de la 13), `Avatar` (`main:web/src/lib/ui/Avatar.tsx`, sobre el de shadcn; con `decorativo` cuando el nombre ya va escrito al lado, que es el caso de la lista de mensajes), `Boton`, `Aviso`, `Esqueleto`, `Vacio`, `Tarjeta` (`main:web/src/lib/ui/`). Nada de importar shadcn directo desde la pantalla.
-- Área de texto: la variante `multilinea` de la 15 **ya existe en su rama** (`feat/migracion-portal-cliente:web/src/lib/ui/Campo.tsx:13,47,76` —`tipo: "multilinea"`—). Si tu base ya la trae fusionada, úsala y no toques `Campo.tsx`. Si no, creas `web/src/lib/ui/shadcn/textarea.tsx` vía `pnpm exec shadcn` (solo registro oficial, como manda `docs/stack.md`) y la variante en `Campo.tsx`; es tuyo ese archivo solo en ese caso.
+- Área de texto: **no tocas `Campo.tsx`**, exista o no la variante `multilinea` de la 15 en tu base (enmienda técnica del leader, 2026-12-16). Creas `web/src/lib/ui/shadcn/textarea.tsx` vía `pnpm exec shadcn` (solo registro oficial, como manda `docs/stack.md`) y un componente de área propio dentro de `ConversacionViaje.tsx`, con su error asociado (`aria-describedby` al id del error, nunca un `<p>` suelto).
 - Sondeo/refresco: TanStack Query sobre la query de mensajes con `refetchInterval` en primer plano, siguiendo el patrón de la 12 (`INTERVALO_SONDEO_MS = 30_000` en `feat/migracion-notificaciones:web/src/lib/api/notificaciones.ts:14`).
 
 ## Trampas
@@ -23,6 +23,11 @@ Empiezas con tipos locales que copian las formas de R2 (mensaje) y R6 (aviso) de
 - Con un envío sin respuesta, «Reintentar» repite el mismo cuerpo con la **misma** `Idempotency-Key` y los campos quedan bloqueados mientras tanto (patrón de la 14 y la 15); «Cancelar» siempre funciona y lo capturado no se pierde con un error (solo_lectura incluido: se conserva el texto y se deshabilita el envío).
 - La URL `wa.me` se abre solo tras un `201` confirmado; con `503 solo_lectura` o error de validación no se abre ninguna pestaña y el texto redactado se conserva en el diálogo.
 - `window.open` con `noopener,noreferrer`: en pruebas se mockea `window.open` y se afirma la URL exacta y el tercer argumento.
+- Un error en la primera carga no desmonta el formulario: el texto capturado y el foco sobreviven al refetch tras el error, y el esqueleto completo va solo en la primera carga (lección B3 de la revisión de la 24); pruébalo tecleando durante la espera.
+- La prueba de texto largo usa una sola palabra sin espacios de ~400 caracteres y falla si se quitan los `wrap-*` (lección B4 de la revisión de la 24); el e2e de 44 × 44 mide también `input`, `select` y `textarea`, no solo botones y enlaces.
+- Espera a que la respuesta se procese antes de afirmar que el diálogo conserva lo capturado, y muta «cerrar al fallar» para ver el rojo (lecciones B8 de la 12 y O2 de la 14).
+- Tras montar el panel, corre también las suites de las pantallas huésped (detalle y Mis viajes): un texto nuevo en pantalla rompe selectores por fragmento ajenos si no son exactos (lección B6 de la revisión de la 12, por la unión con la 24).
+- Corre `src/salida-del-build.test.ts` en tu entrega: el paquete principal tiene presupuesto de 500 000 bytes y no caben exports extra en los archivos de ruta.
 
 ## Requisitos y su prueba
 

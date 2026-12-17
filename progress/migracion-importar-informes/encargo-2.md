@@ -35,6 +35,8 @@ Reglas: `encargo-comun.md`. Archivos y orden: `reparto.md`. Empiezas tras el mer
 - No existe clasificador GPS en Rust: la lógica («Validado», «Validación parcial», «No aplica», «Pendiente de validación», faltantes) vive en el JS legado (`getInformeGps` en `legacy/bitacora/src/index.html`). Creala como función pura desde ahí; no la infieras de la mera existencia de `gps_timestamp`.
 - La versión opaca de consulta ata filtros, usuario, alcance y huella de **todos** los valores proyectados; al paginar, guardar o descargar se recalcula con reloj propio y se compara. Una hora de cálculo por lectura, nunca la del solicitante.
 - El PDF ya está decidido: `krilla` 0.8.2 sin funciones por defecto y `skrifa` 0.42.1, no `printpdf` (`docs/stack.md` §5). Parte de `sonda-pdf.md`. No actives `simple-text`: trae `rustybuzz` y `ttf-parser`, sin mantenimiento. Usa Inter 4.1 en `.ttf` estática, con su licencia al lado y el sha256 que anota la sonda. Junta los acentos sueltos y cambia por «?» lo que la fuente no tenga, antes de dibujar. Agrega `BSD-2-Clause` a `api/deny.toml`, con su motivo (`arrayref`), y corre `cargo audit` y `cargo deny` completos.
+- Una respuesta tardía de una consulta anterior no se muestra como si fuera la actual: espera a que se procese antes de afirmar y muta la guarda de vuelo/sesión para ver el rojo (lección B8 de la revisión de la 12).
+- «Reintentar» repite solo la acción que el error visible nombra; en cuanto el error deja de mostrarse, la acción fallida se olvida (lección B7 de la segunda revisión de la 12).
 
 ## Qué no tocar
 

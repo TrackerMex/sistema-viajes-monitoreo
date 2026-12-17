@@ -2,6 +2,9 @@
 
 - Rol: **implementer** (`.claude/agents/implementer.md`). Ignora el rol de leader de `CLAUDE.md`.
 - Trabaja **solo** dentro del worktree que dice tu encargo. Nunca edites la raíz principal del repo ni otro worktree.
+- Base: `main` con la 14, la 24 y la 12 ya fusionadas. La 19 puede entrar antes o después; si entra antes, conserva sus montajes en detalle y Mis viajes.
+- PostgreSQL propio de este worktree (docs/verification.md, «Features en paralelo»): puerto **5438**, `DATABASE_URL=postgres://tracker:tracker@localhost:5438/tracker_dev_23`.
+- Playwright: parte 2 con `E2E_PUERTO=4181` y parte 3 con `E2E_PUERTO=4182`. Nunca uses los puertos 4174 a 4180.
 - Antes de escribir: la spec completa (`requirements.md`, `design.md`, `tasks.md`), tu encargo, `docs/conventions.md` y `docs/architecture.md`. Para pantallas también `docs/visual-direction.md`, `docs/DISENO.md` y `docs/product.md` §5 a §7.
 - TDD: prueba roja que nombra su R-id → mínimo verde → limpieza. Reusa lo que ya existe antes de crear.
 - Cumple las reglas duras de `AGENTS.md` §4, incluida la de secretos. No toques `legacy/` (leerlo sí). Solo las dependencias que nombra tu encargo.
