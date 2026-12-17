@@ -95,11 +95,37 @@ pub async fn listar(
     Err(AppError::Interno)
 }
 
+#[derive(IntoResponses)]
+#[allow(dead_code)]
+enum RespuestasEdicionRegla {
+    /// La regla ya guardada.
+    #[response(status = 200)]
+    Guardada(Regla),
+    /// datos_invalidos
+    #[response(status = 400)]
+    Invalido(ErrorDeLaApi),
+    /// sin_sesion
+    #[response(status = 401)]
+    SinSesion(ErrorDeLaApi),
+    /// sin_permiso, sin_acceso o doble_factor_requerido
+    #[response(status = 403)]
+    SinPermiso(ErrorDeLaApi),
+    /// no_encontrado (la clave no existe)
+    #[response(status = 404)]
+    NoEncontrado(ErrorDeLaApi),
+    /// error_interno (provisional de la parte 1)
+    #[response(status = 500)]
+    Interno(ErrorDeLaApi),
+    /// solo_lectura durante la convivencia
+    #[response(status = 503)]
+    SoloLectura(ErrorDeLaApi),
+}
+
 #[utoipa::path(
     put, path = "/api/v2/reglas/{clave}", operation_id = "actualizar_regla", tag = "reglas",
     params(("clave" = String, Path, description = "Clave de la regla")),
     request_body = EditarRegla,
-    responses(RespuestasReglas)
+    responses(RespuestasEdicionRegla)
 )]
 pub async fn actualizar(
     _admin: UsuarioAdmin,
