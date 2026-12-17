@@ -92,6 +92,12 @@
 
 Sin contenedor de inyección. El estado compartido (`PgPool`, configuración,
 canal de eventos SSE) va en un `AppState` que Axum entrega con `State<AppState>`.
+En la web, el flujo SSE se consume con `useEventos` (`web/src/lib/tiempo-real/`,
+motor-reglas R17/R18): `fetch` con `ReadableStream` y la cabecera
+`Authorization: Bearer` (nunca token en la URL), reconexión con retroceso,
+recarga al (re)conectar y revalidación de sesión/rol en cada latido. Cada
+evento solo invalida claves de TanStack Query (`clavesDeEvento`); la fase
+nunca viaja por el SSE.
 El usuario de la sesión llega con el extractor `Usuario { id, rol, clientes }`. En las rutas de lectura, `SesionClerk` valida el token antes de leer los parámetros de URL y `usuario_de_la_sesion` resuelve vínculo, rol efectivo y segundo factor después de validarlos.
 
 ---

@@ -254,13 +254,13 @@ export function useNotificacionesPlanificacion({
     },
   });
 
-  const marcando = marcarLeidaMutation.isPending || marcarTodasMutation.isPending;
-
   const query = useQuery<RespuestaPlanificaciones>({
     queryKey,
     enabled: habilitado,
     retry: false,
-    refetchInterval: marcando ? false : INTERVALO_SONDEO_MS,
+    // Motor de reglas (18, R18): las planificaciones ya no sondean; las
+    // refresca el flujo SSE (`useEventos`) y la recarga al (re)conectar.
+    refetchInterval: false,
     refetchIntervalInBackground: permisoEscritorio === "granted",
     refetchOnWindowFocus: true,
     queryFn: ({ signal }) => obtenerPlanificaciones(api, signal),

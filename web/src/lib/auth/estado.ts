@@ -12,6 +12,8 @@ export interface EstadoDeAuth {
   readonly conSesion: boolean;
   /** Cliente de /api/v2 con el token de esta sesión (R27). */
   readonly api: ClienteApi;
+  /** El mismo token, para abrir flujos que el cliente tipado no cubre (SSE, R17 de la 18). */
+  readonly obtenerToken?: (() => Promise<string | null>) | undefined;
   /** Cierra la sesión de Clerk, vacía la caché y lleva a /entrar. */
   readonly cerrarSesion: () => Promise<void>;
   /** Abre la cuenta de Clerk: contraseña y doble factor (R34). */

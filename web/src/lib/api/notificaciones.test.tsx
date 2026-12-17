@@ -74,6 +74,13 @@ async function avanzarYVaciar(ms: number) {
   });
 }
 
+async function alVolverYVaciar() {
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escritorio)", () => {
   const NotificationOriginal = globalThis.Notification;
   let visibilidad: DocumentVisibilityState = "visible";
@@ -136,7 +143,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(mockNotification).not.toHaveBeenCalled();
   });
 
-  it("R16: sondea cada 30 s, dispara toast cuando aumenta viajes_nuevos y aviso de escritorio si está oculta con permiso", async () => {
+  it("R18 (motor): sin sondeo de 30 s; al volver el foco refresca, dispara toast cuando aumenta viajes_nuevos y aviso de escritorio si está oculta con permiso", async () => {
     const mockNotification = vi.fn();
     Object.defineProperty(mockNotification, "permission", { value: "granted", configurable: true });
     Object.defineProperty(mockNotification, "requestPermission", {
@@ -179,9 +186,14 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(api).toHaveBeenCalledTimes(1);
     expect(confirmar).not.toHaveBeenCalled();
 
-    // Pestaña oculta con permiso concedido: el sondeo sigue corriendo a los 30 s.
+    // Sin intervalo: un minuto de timers no produce ninguna petición nueva
+    // (las planificaciones se refrescan por SSE/foco, R18 de la 18).
+    await avanzarYVaciar(60_000);
+    expect(api).toHaveBeenCalledTimes(1);
+
+    // Pestaña oculta con permiso concedido: al volver el foco sí refresca.
     visibilidad = "hidden";
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(api).toHaveBeenCalledTimes(2);
     expect(confirmar).toHaveBeenCalledTimes(1);
@@ -301,7 +313,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(result.current.noLeidas).toBe(1);
 
     // Empieza un sondeo lento a los 30 s.
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     expect(api).toHaveBeenCalledTimes(2);
 
     // El usuario marca como leído mientras el sondeo lento aún no responde.
@@ -490,7 +502,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
 
     await avanzarYVaciar(0);
     visibilidad = "hidden";
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
 
     expect(mockNotification).toHaveBeenCalledTimes(1);
@@ -817,8 +829,8 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     expect(result.current.error).toBe(true);
 
     fallarSondeos = false;
-    await avanzarYVaciar(30_000);
     await avanzarYVaciar(1);
+    await alVolverYVaciar();
     expect(result.current.error).toBe(false);
   });
 
@@ -862,13 +874,13 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     await avanzarYVaciar(0);
     // Sondeo con la pestaña visible: hay aviso (toast) pero no aviso de escritorio.
     visibilidad = "visible";
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(confirmar).toHaveBeenCalledTimes(1);
     expect(mockNotification).not.toHaveBeenCalled();
 
     // Otro sondeo con los mismos datos: no repite ninguno de los dos avisos.
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(confirmar).toHaveBeenCalledTimes(1);
     expect(mockNotification).not.toHaveBeenCalled();
@@ -876,7 +888,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     // Oculta y con un lote nuevo: el aviso de escritorio sale una vez, con
     // un tag que incluye el id del lote (N10).
     visibilidad = "hidden";
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(mockNotification).toHaveBeenCalledTimes(1);
     expect(mockNotification).toHaveBeenCalledWith(
@@ -886,10 +898,10 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
 
     // Otro sondeo igual no repite; uno con un lote distinto avisa otra vez
     // con otro tag, sin reemplazar el anterior.
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(mockNotification).toHaveBeenCalledTimes(1);
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(mockNotification).toHaveBeenCalledTimes(2);
     expect(mockNotification).toHaveBeenLastCalledWith(
@@ -928,7 +940,7 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
 
     // Fuerza crecimiento en el siguiente sondeo con pestaña visible primero? No: en hidden
     // el intervalo está activo porque permiso es granted.
-    await avanzarYVaciar(30_000);
+    await alVolverYVaciar();
     await avanzarYVaciar(1);
     expect(mockNotification).toHaveBeenCalledTimes(1);
     expect(mockNotification).toHaveBeenLastCalledWith(
@@ -971,10 +983,11 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     await avanzarYVaciar(0);
     expect(result.current.error).toBe(false);
 
-    // Arranca un sondeo en segundo plano.
+    // Arranca un sondeo en segundo plano (al volver el foco, sin intervalo).
     await act(async () => {
-      vi.advanceTimersByTime(30_000);
+      window.dispatchEvent(new Event("focus"));
     });
+    await avanzarYVaciar(0);
     expect(llamadasGet).toBe(2);
 
     // Pulsa marcar lote mientras el sondeo sigue pendiente; luego falla la marca.
