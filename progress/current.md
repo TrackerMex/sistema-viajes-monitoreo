@@ -1,26 +1,74 @@
-# Sesión activa
+# Sesión activa — supervisión leader (automatización cada 10 min)
 
-> Este archivo describe el estado de la sesión en curso.
-> Al cerrar la sesión, mueve este contenido a progress/history.md y deja solo esta plantilla.
-
----
-
-Sin sesión activa.
-
----
-
-_Cuando inicies una sesión, reemplaza la plantilla con:_
-
-```
-feature: <nombre de la feature>
-id: <id en feature_list.json>
-inicio: <fecha y hora>
+feature: 15 portal / 16 importar / 20 mapa / 23 mensajes (paralelo, worktrees propios)
+inicio: 2026-12-17 (relevo de Claude por límite de cuota; leader en OpenCode)
 plan:
-  - <paso 1>
-  - <paso 2>
-estado: pending / spec_ready / in_progress / done
-bloqueos: —
-spec_author: pendiente / en curso / done
-implementer: pendiente / en curso / done
-reviewer: pendiente / en curso / aprobado / rechazado
-```
+  - Cerrar 15, 16, 20, 23 con revisión independiente aprobada y fusionar a main local en orden 0015 → 0017 → 0018 → 0021/0022
+  - Seguir con la 18 motor-reglas; 17 y 21 NO se implementan sin el humano
+estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
+
+## Corrida 2026-12-17 ~12:17 (automatización)
+- Revisado: herdr w5, 3 init.sh vivos (mapa-20 63 min, mensajes-23 48 min, importar-16 32 min, todos en cargo test por contención de CPU).
+- oc3 (15): web del hallazgo L en verde (59 pruebas); suites API del portal siguen en segundo plano; commitea al terminar. Sin commit todavía.
+- Sin veredictos nuevos asentados (20: solo código aprobado; 23: CAMBIOS de la vuelta anterior, re-revisión en curso).
+- Nada despachado esta corrida: no cabe otro init.sh y cada agente tiene su turno en vuelo. Reserva: agy (re-revisión 15), sq2.
+- No asignado: tracker-sq1 (bloqueado, encargo obsoleto de la 19).
+- Nota: apareció .pnpm-store/ sin trackear en la raíz de main; revisar en limpieza posterior.
+
+## Corrida 2026-12-17 ~12:27 (automatización)
+- 15 commiteada: cf36453 (guardas hallazgo 4, R48) y d58d6d1 (hallazgo L, R53/R62). Despachada re-revisión paso 3 focalizada a tracker-agy (sin init completo: hay 2 vivos).
+- 20: agy2 asentó veredicto final CAMBIOS — init.sh cayó solo en convivencia_escritura.rs::r12 por POST /gps/ingesta (401 esperado, sin excepción en la prueba). Despachada corrección de la prueba a tracker-oc3; notas menores quedan.
+- Vivos: init 23 (58 min) e init 16 (42 min) en cargo test. oc2/agy2 reanudan solos al terminar su shell.
+- Reserva: sq2. Bloqueado intacto: sq1.
+
+## Corrida 2026-12-17 ~12:37 (automatización)
+- 20: oc3 commiteó el arreglo de convivencia (109878f). Despachada verificación focal a agy2 (suite convivencia_escritura en tracker_dev_20); init completo repetido irá cuando haya slot.
+- 23: el init de re-revisión murió a los 3600 s por timeout de la herramienta (sin fallas); oc2 lo relanzó con margen mayor, corriendo.
+- 16: el init de oc4 cayó por crash del PostgreSQL 5433 (UnexpectedEof al crear bases, en recuperación); oc4 espera y repite. Ojo: saturación bajo load alto.
+- 15: agy con Vitest verde (1064); sus suites portal siguen en fondo. Avisado: si hay mismatch de checksum en tracker_rev15, recrearla como hizo oc3 con tracker_dev_15 y repetir antes del veredicto paso 3.
+- Sin inits nuevos lanzados por el leader: 2 vivos (23, 16).
+
+## Corrida 2026-12-17 ~12:47 (automatización)
+- 15: agy asentó Re-revisión Paso 3 APROBADO sobre d58d6d1 (focalizadas: 140 portal_* + 1064 Vitest en verde). Falta ./init.sh completo en d58d6d1 (prioridad 1 de slot, agy, tracker_rev15:5435, E2E 4183) antes de fusionar.
+- 20: agy2 actualizó veredicto a PENDIENTE DE init completo (bloqueante corregido en 109878f, focal verificada). Init repetido tras el de la 15.
+- Vivos: init 23 relanzado (18 min, oc2 espera su shell) e init 16 repetido tras crash PG 5433 (6 min, oc4 trabajando).
+- Orden de fusiones a main (estricto por migraciones): 15 → 16 → 23 → 20, aunque se aprueben en otro orden. Nada despachado esta corrida: sin slot de init.
+
+## Corrida 2026-12-17 ~12:57 (automatización)
+- 23 APROBADA: oc2 asentó Veredicto final APROBADO (review_mensajes-viaje.md:142) tras init completo en verde sobre 731b67d. Su fusión espera el orden (después de 15 y 16).
+- Vivo solo el init de la 16 (299135, ~10 min, tercer intento de oc4 tras crash PG 5433). Sin slot libre: el init completo de la 15 (agy) sigue primero en cola, luego el de la 20 (agy2).
+- Reserva: oc3, sq2, oc2. Nada despachado esta corrida por la regla de un init a la vez.
+
+## Corrida 2026-12-17 ~13:07 (automatización)
+- Sin cambios mayores: el init de la 16 (oc4, tercer intento) sigue en cargo test (~20 min, sano tras el crash del PG 5433; load bajó a ~5). Sin review de la 16 todavía.
+- Cola intacta: al liberarse el slot → init completo de la 15 con agy (tracker_rev15:5435, E2E 4183, sobre d58d6d1); después init de la 20 con agy2; fusiones en orden 15 → 16 → 23 → 20.
+- Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~13:17 (automatización)
+- 16 APROBADA: oc4 asentó Veredicto APROBADO tras init completo (review_migracion-importar-informes.md). Su init ya no corre; sin inits vivos.
+- Despachado a tracker-agy: ./init.sh completo de cierre sobre d58d6d1 (tracker_rev15:5435, E2E 4183, JOBS=4). Al aprobar, fusionar 15 a main local primero (orden estricto), luego 16, 23 y el init de la 20 con agy2 en el siguiente slot.
+- Reserva: oc3, sq2, oc2, agy2 (20 pendiente de slot).
+
+## Corrida 2026-12-17 ~13:27 (automatización)
+- Init de cierre de la 15 corriendo (418253, ~10 min, solo vivo). Veredicto paso 3 completo aún no asentado.
+- Al aprobar: fusionar 15 → init harness-only en main → feature_list/STATUS (18/24) → grafo → borrar portal-15/api/target; luego 16 y 23 en orden; init de la 20 con agy2 en el slot siguiente.
+- Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~13:47 (automatización)
+- El primer init de cierre de la 15 murió por mismatch de checksum (la 0015 cambió). agy quedó blocked en su diálogo de permiso para DROP/CREATE de tracker_rev15 en tracker-pruebas-15: el leader aprobó "Yes, run command" una sola vez (base de prueba por feature, permitido; sin tocar contenedores).
+- agy recreó la base y relanzó ./init.sh completo sobre d58d6d1 (5435, E2E 4183); sigue corriendo, único init vivo. Veredicto paso 3 completo al terminar.
+- Nada más despachado: sin slot de init hasta que cierre la 15.
+
+## Corrida 2026-12-17 ~14:07 (automatización)
+- El init relanzado de la 15 volvió a morir por checksum: la recreación previa con psql no registró migraciones en _sqlx_migrations. agy quedó blocked otra vez pidiendo DROP/CREATE tracker_rev15 + sqlx migrate run; el leader aprobó una vez (opción 1).
+- agy recrea con sqlx y relanza el init completo de cierre sobre d58d6d1. Único init en curso; veredicto paso 3 completo al terminar para fusionar la 15.
+- Disco: 145 GB libres (68%); los targets se regeneraron con los inits (se borran al cerrar cada feature).
+
+## Corrida 2026-12-17 ~14:17 (automatización)
+- Init de cierre de la 15 corriendo (~8 min, único vivo, tercer intento ya con sqlx migrate correcto). Veredicto paso 3 completo aún sin asentar.
+- Nada despachado: sin slot de init hasta que cierre la 15.
+
+## Corrida 2026-12-17 ~14:27 (interactiva, a petición del humano)
+- El humano no veía agentes trabajando en herdr: solo agy tenía tarea en fondo (su estado herdr queda idle/done aunque la tarea corre). Se relaja a máx. 2 init completos en paralelo.
+- Despachado: agy2 → init completo repetido de la 20 (tracker_dev_20:5437, E2E 4188); oc2 y sq2 → previsualización de fusiones con git merge-tree (solo lectura, sin compilar).
+- 15: el init completo de agy terminó en verde (8m34s); Playwright E2E 4183 sigue en su panel. Al cerrar Playwright, agy asienta el Paso 3 completo y sigue la fusión en orden.
