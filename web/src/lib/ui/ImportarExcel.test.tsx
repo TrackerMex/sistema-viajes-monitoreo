@@ -583,6 +583,147 @@ describe("ImportarExcel", () => {
     await waitFor(() => expect(screen.queryByText("Tramos nuevos")).toBeNull());
   });
 
+  it("r29_otro_archivo_no_hereda_el_mapeo_del_anterior", async () => {
+    const { api } = await montar();
+    const encabezados1 = [...HOJAS.hojas[0]!.encabezados, "UnidadX"];
+    const encabezados2 = HOJAS.hojas[0]!.encabezados;
+    let inspecciones = 0;
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(async (ruta: string) => {
+      if (ruta.endsWith("/hojas")) {
+        inspecciones++;
+        const encabezados = inspecciones === 1 ? encabezados1 : encabezados2;
+        return {
+          data: {
+            hojas: [
+              {
+                nombre: "Hoja1",
+                fila_encabezado: 1,
+                columnas: [],
+                ejemplo: [],
+                filas: 3,
+                oculta: false,
+                encabezados,
+              },
+            ],
+            solo_lectura: false,
+          },
+        };
+      }
+      if (ruta.endsWith("/vistas-previas")) return { data: PREVIA_OK };
+      throw new Error(`Ruta no simulada: ${ruta}`);
+    });
+    await elegirArchivo("uno.xlsx");
+    const unidad = (
+      await screen.findAllByLabelText(/Unidad \(económico\)/)
+    )[0] as HTMLSelectElement;
+    fireEvent.change(unidad, { target: { value: "UnidadX" } });
+    expect(unidad.value).toBe("UnidadX");
+    await elegirArchivo("dos.xlsx");
+    const unidad2 = (
+      await screen.findAllByLabelText(/Unidad \(económico\)/)
+    )[0] as HTMLSelectElement;
+    await waitFor(() => expect(unidad2.value).toBe("Unidad"));
+  });
+
+  it("r29_encabezado_repetido_se_elige_por_columna_y_se_manda_elegida", async () => {
+    const { api } = await montar();
+    const encabezados = [
+      "Folio",
+      "Unidad",
+      "Operador",
+      "Fecha",
+      "Origen",
+      "Destino",
+      "Salida de patio",
+      "Cita de carga",
+      "Cita de carga",
+      "Descarga",
+    ];
+    const captura: { opciones: { columnas?: Record<string, number> } | null } = { opciones: null };
+    (api.POST as ReturnType<typeof vi.fn>).mockImplementation(
+      async (ruta: string, opciones?: { body?: FormData }) => {
+        if (ruta.endsWith("/hojas"))
+          return {
+            data: {
+              hojas: [
+                {
+                  nombre: "Hoja1",
+                  fila_encabezado: 1,
+                  columnas: [],
+                  ejemplo: [],
+                  filas: 3,
+                  oculta: false,
+                  encabezados,
+                },
+              ],
+              solo_lectura: false,
+            },
+          };
+        if (ruta.endsWith("/vistas-previas")) {
+          captura.opciones = JSON.parse(String(opciones?.body?.get("opciones") ?? "{}")) as {
+            columnas?: Record<string, number>;
+          };
+          return { data: PREVIA_OK };
+        }
+        throw new Error(`Ruta no simulada: ${ruta}`);
+      },
+    );
+    await elegirArchivo();
+    const cita = (await screen.findAllByLabelText(/Cita de carga/))[0] as HTMLSelectElement;
+    const opcion = Array.from(cita.options).find(
+      (o) => o.textContent === "Cita de carga (columna I)",
+    );
+    expect(opcion).toBeTruthy();
+    fireEvent.change(cita, { target: { value: opcion!.value } });
+    fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+    expect(captura.opciones?.columnas?.cita_carga).toBe(9);
+  });
+
+  it("r34_descargar_diagnosticos_muestra_el_error_y_permite_repetir", async () => {
+    const { api } = await montar({
+      previa: {
+        ...PREVIA_OK,
+        totales: { ...PREVIA_OK.totales, con_errores: 1 },
+        filas: [
+          {
+            numero: 2,
+            diagnosticos: [
+              {
+                fila: 2,
+                campo: "cita_carga",
+                gravedad: "error",
+                codigo: "orden_horarios",
+                mensaje: "Diagnóstico de prueba.",
+                correccion: "Corrige el archivo.",
+              },
+            ],
+          },
+        ],
+      },
+    });
+    let intentos = 0;
+    (api.GET as ReturnType<typeof vi.fn>).mockImplementation(async (ruta: string) => {
+      if (ruta.includes("/plantillas")) return { data: { plantillas: [], solo_lectura: false } };
+      if (ruta.includes("errores.csv")) {
+        intentos++;
+        if (intentos === 1) throw new TypeError("red caída");
+        return { data: new Blob(["a,b"], { type: "text/csv" }) };
+      }
+      throw new Error(`Ruta no simulada: ${ruta}`);
+    });
+    const urls = vi.fn(() => "blob:prueba");
+    Object.assign(URL, { createObjectURL: urls, revokeObjectURL: vi.fn() });
+    await elegirArchivo();
+    fireEvent.click(screen.getByRole("button", { name: "Validar archivo" }));
+    expect(await screen.findByText("Tramos nuevos")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar diagnósticos" }));
+    expect(await screen.findByText(/No se pudo descargar/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar diagnósticos" }));
+    await waitFor(() => expect(urls).toHaveBeenCalled());
+    expect(intentos).toBe(2);
+  });
+
   it("r29_sin_permiso_para_no_admin", async () => {
     await montar({}, "monitorista");
     expect(await screen.findByText(/No tienes permiso para esta acción/)).toBeTruthy();

@@ -38,12 +38,24 @@ export type ModoInformes = "kpis" | "informes" | "guardados";
 // Color por estado según visual-direction §3 (tokens `--color-*`): ok para
 // «A tiempo» y «En curso» (el tono ok de `estados.ts`), retraso para «Con
 // retraso», acento para lo programado y neutro para cancelados (3c/H7).
+// `etiquetaFila` va en singular para un tramo («Programado»); los indicadores
+// siguen en plural (3d/5).
 const CATEGORIAS = [
-  { id: "a_tiempo", etiqueta: "A tiempo", claseBarra: "bg-ok" },
-  { id: "con_retraso", etiqueta: "Con retraso", claseBarra: "bg-retraso" },
-  { id: "en_ruta", etiqueta: "En curso", claseBarra: "bg-ok" },
-  { id: "programados", etiqueta: "Programados", claseBarra: "bg-acento" },
-  { id: "cancelados", etiqueta: "Cancelados", claseBarra: "bg-neutro" },
+  { id: "a_tiempo", etiqueta: "A tiempo", etiquetaFila: "A tiempo", claseBarra: "bg-ok" },
+  {
+    id: "con_retraso",
+    etiqueta: "Con retraso",
+    etiquetaFila: "Con retraso",
+    claseBarra: "bg-retraso",
+  },
+  { id: "en_ruta", etiqueta: "En curso", etiquetaFila: "En curso", claseBarra: "bg-ok" },
+  {
+    id: "programados",
+    etiqueta: "Programados",
+    etiquetaFila: "Programado",
+    claseBarra: "bg-acento",
+  },
+  { id: "cancelados", etiqueta: "Cancelados", etiquetaFila: "Cancelado", claseBarra: "bg-neutro" },
 ] as const;
 
 function fechaCorta(iso: string | null | undefined): string {
@@ -57,19 +69,19 @@ function periodoTexto(desde: string | null | undefined, hasta: string | null | u
 }
 
 const COLUMNAS_EJECUTIVO: ColumnaDeInforme[] = [
-  { id: "folio", etiqueta: "Folio" },
+  { id: "folio", etiqueta: "Folio", sinPartir: true },
   { id: "economico", etiqueta: "Económico" },
   { id: "tramo", etiqueta: "Tramo" },
   { id: "ruta", etiqueta: "Ruta" },
-  { id: "salida", etiqueta: "Salida de patio", derecha: true },
-  { id: "cita", etiqueta: "Cita de carga", derecha: true },
-  { id: "salida_carga", etiqueta: "Salida de carga", derecha: true },
-  { id: "descarga", etiqueta: "Descarga", derecha: true },
+  { id: "salida", etiqueta: "Salida de patio", derecha: true, sinPartir: true },
+  { id: "cita", etiqueta: "Cita de carga", derecha: true, sinPartir: true },
+  { id: "salida_carga", etiqueta: "Salida de carga", derecha: true, sinPartir: true },
+  { id: "descarga", etiqueta: "Descarga", derecha: true, sinPartir: true },
   { id: "gps", etiqueta: "Validación GPS" },
 ];
 
 const COLUMNAS_KPIS: ColumnaDeInforme[] = [
-  { id: "folio", etiqueta: "Folio" },
+  { id: "folio", etiqueta: "Folio", sinPartir: true },
   { id: "economico", etiqueta: "Económico" },
   { id: "cliente", etiqueta: "Cliente" },
   { id: "tramo", etiqueta: "Tramo" },
@@ -300,7 +312,11 @@ export function InformesPeriodo({
       );
       descargarBlob(blob, `informe-${consultados.desde}-a-${consultados.hasta}.${formato}`);
     } catch (error) {
-      if (error instanceof ErrorDeApi) setFallo(error.message);
+      setFallo(
+        error instanceof ErrorDeApi
+          ? error.message
+          : "No se pudo descargar el informe. Vuelve a intentarlo.",
+      );
     } finally {
       enVuelo.current = false;
     }
@@ -313,7 +329,11 @@ export function InformesPeriodo({
       const blob = await descargarInforme(api, copia.id, formato);
       descargarBlob(blob, `informe-${copia.id}.${formato}`);
     } catch (error) {
-      if (error instanceof ErrorDeApi) setFallo(error.message);
+      setFallo(
+        error instanceof ErrorDeApi
+          ? error.message
+          : "No se pudo descargar el informe. Vuelve a intentarlo.",
+      );
     } finally {
       enVuelo.current = false;
     }
@@ -373,7 +393,7 @@ export function InformesPeriodo({
           fila.economico,
           fila.cliente ?? "—",
           fila.tramo_numero != null ? String(fila.tramo_numero) : "—",
-          CATEGORIAS.find((c) => c.id === fila.categoria)?.etiqueta ?? fila.estado ?? "—",
+          CATEGORIAS.find((c) => c.id === fila.categoria)?.etiquetaFila ?? fila.estado ?? "—",
         ]
       : [
           fila.folio,

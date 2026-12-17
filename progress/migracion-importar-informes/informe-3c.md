@@ -34,3 +34,16 @@ Cada rotura se repitió en una copia temporal, se comprobó que su prueba nueva 
 - Unitarias propias + `src/salida-del-build.test.ts`: 54 passed.
 - E2E propio con `E2E_PUERTO=4186`: 24 passed (1440/1024/768/390).
 - Capturas nuevas a 1440 y 390 revisadas (`importar-*`, `informes-*`, `kpis-*`, `mis-informes-*`): el control de archivo en español con la ayuda debajo, los guardados completos a 390 px y el periodo en formato `01/12/2026 a 16/12/2026` se ven correctos.
+
+## Vuelta 3d
+
+Seis detalles de `encargo-3d.md`, con prueba roja primero (6 rojas nuevas, todas con su R-id):
+
+1. **Otro archivo no hereda el mapeo (R29).** Al elegir un archivo nuevo, las correspondencias se proponen desde cero desde su primera hoja (`r29_otro_archivo_no_hereda_el_mapeo_del_anterior`).
+2. **Encabezado repetido por columna (R29).** Los encabezados repetidos se distinguen en la lista por su letra («Cita de carga (columna I)»), la persona elige la columna y esa es la que se manda en `opciones.columnas` (`r29_encabezado_repetido_se_elige_por_columna_y_se_manda_elegida`).
+3. **Descargar diagnósticos con error visible (R34).** `descargarDiagnosticos` captura el fallo, muestra el mensaje y permite repetir (`r34_descargar_diagnosticos_muestra_el_error_y_permite_repetir`). Lo mismo quedó en las descargas de informes (periodo y copia), que antes callaban los errores no tipados (`r34_descargar_el_periodo_muestra_el_error`).
+4. **Fila «Cliente, archivo y hoja» alineada (R39).** La rejilla alinea arriba (`items-start`) y el estado «Selecciona un archivo» vive dentro de la columna del archivo, así que «Hoja» ya no cae de fila. Medido en la e2e a 1440 y 1024: las tres etiquetas quedan a ±2 px, y la captura `importar-1440.png` lo muestra.
+5. **Estado de fila en singular (R30).** La tabla de KPIs dice «Programado» y «Cancelado» por tramo; los indicadores siguen en plural (`r30_estado_de_fila_en_singular_y_folio_sin_partir`).
+6. **Folio y fechas sin partir (R37).** Nueva columna `sinPartir` en `TablaDeInforme` (`whitespace-nowrap` en vez de `wrap-anywhere`), aplicada al folio y a las cuatro fechas del informe; la tabla se desplaza en su contenedor. Verificado en unitarias y con la altura del folio a 390 px en la e2e.
+
+Verificación de la vuelta: `pnpm typecheck` y `pnpm lint` limpios; unitarias propias + `src/salida-del-build.test.ts`, 60 passed; e2e propio con `E2E_PUERTO=4186`, 24 passed. Sin commit.

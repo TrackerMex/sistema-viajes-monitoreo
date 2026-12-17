@@ -31,4 +31,20 @@ describe("TablaDeInforme", () => {
     expect(contenedor?.className).toContain("overflow-x-auto");
     expect(screen.getByText("08:40").className).toContain("tabular-nums");
   });
+
+  it("R37: la columna marcada sinPartir no parte folio ni fechas", () => {
+    render(
+      <TablaDeInforme
+        titulo="Detalle sin partir"
+        columnas={[
+          { id: "folio", etiqueta: "Folio", sinPartir: true },
+          { id: "ruta", etiqueta: "Ruta" },
+        ]}
+        filas={[["TN-48340", "Patio León → Patio Querétaro"]]}
+      />,
+    );
+    const folio = screen.getByText("TN-48340");
+    expect(folio.className).toContain("whitespace-nowrap");
+    expect(folio.className).not.toContain("wrap-anywhere");
+  });
 });

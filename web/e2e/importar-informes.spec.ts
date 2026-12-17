@@ -236,6 +236,28 @@ test("R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44", 
   await instalarFeature(page, "admin");
   await page.goto("/importar");
   await expect(page.getByRole("heading", { name: "Importar" })).toBeVisible();
+  // Las tres etiquetas de la fila quedan a la misma altura (3d/4).
+  if (testInfo.project.name === "1440" || testInfo.project.name === "1024") {
+    const posiciones = await page.evaluate(() => {
+      const buscar = (texto: string) => {
+        const etiqueta = Array.from(document.querySelectorAll("label")).find((l) =>
+          l.textContent?.trim().startsWith(texto),
+        );
+        const caja = etiqueta?.getBoundingClientRect();
+        return caja ? caja.y : null;
+      };
+      return {
+        cliente: buscar("Cliente"),
+        archivo: buscar("Archivo de Excel"),
+        hoja: buscar("Hoja"),
+      };
+    });
+    expect(posiciones.cliente).not.toBeNull();
+    expect(posiciones.archivo).not.toBeNull();
+    expect(posiciones.hoja).not.toBeNull();
+    expect(Math.abs((posiciones.archivo ?? 0) - (posiciones.cliente ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((posiciones.hoja ?? 0) - (posiciones.cliente ?? 0))).toBeLessThanOrEqual(2);
+  }
   await page.locator('input[type="file"]').setInputFiles({
     name: "programacion.xlsx",
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -384,6 +406,11 @@ test("R30/R39: KPIs consulta el periodo y se captura", async ({ page }, testInfo
   await expect(page.getByText("TN-48340")).toBeVisible();
   await expect(page.locator('table[aria-label="Viajes del periodo"] tbody tr')).toHaveCount(2);
   await expect(page.getByText("TN-48341")).toBeVisible();
+  // El folio no se parte a media línea (3d/6).
+  if (testInfo.project.name === "390") {
+    const cajaFolio = await page.getByText("TN-48340").first().boundingBox();
+    expect(cajaFolio?.height ?? 99).toBeLessThan(60);
+  }
   if (testInfo.project.name === "1440" || testInfo.project.name === "390") {
     const carpeta = resolve(process.cwd(), "../progress/migracion-importar-informes");
     await page.screenshot({

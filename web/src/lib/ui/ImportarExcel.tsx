@@ -81,21 +81,56 @@ const esquemaOpciones = z.object({
   mapeo: z.record(z.string(), z.string()),
 });
 
-function mapeoAutomaticoHoja(hoja: HojaDetectada): Record<string, string> {
+function letraColumna(numero: number): string {
+  let n = numero;
+  let letra = "";
+  while (n > 0) {
+    const resto = (n - 1) % 26;
+    letra = String.fromCharCode(65 + resto) + letra;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letra;
+}
+
+interface PropuestaDeMapeo {
+  mapeo: Record<string, string>;
+  columnas: Record<string, number>;
+}
+
+function mapeoAutomaticoHoja(hoja: HojaDetectada): PropuestaDeMapeo {
   // La sugerencia del servidor (`columnas[].destino`) manda; la detección
   // local por alias cubre lo que el servidor no sugirió (contrato-listo §5).
   const mapeo: Record<string, string> = {};
+  const columnas: Record<string, number> = {};
   for (const columna of hoja.columnas ?? []) {
-    if (columna.destino) mapeo[columna.destino] = columna.encabezado;
+    if (columna.destino) {
+      mapeo[columna.destino] = columna.encabezado;
+      columnas[columna.destino] = columna.columna;
+    }
   }
   const porNombre = new Map(hoja.encabezados.map((e) => [e.trim().toLowerCase(), e]));
   for (const { destino } of DESTINOS) {
     if (mapeo[destino]) continue;
     const alias = ALIAS[destino] ?? [];
     const hallado = alias.map((a) => porNombre.get(a)).find(Boolean);
-    if (hallado) mapeo[destino] = hallado;
+    if (hallado) {
+      mapeo[destino] = hallado;
+      columnas[destino] = hoja.encabezados.indexOf(hallado) + 1;
+    }
   }
-  return mapeo;
+  return { mapeo, columnas };
+}
+
+function primerasColumnas(
+  mapeo: Record<string, string>,
+  encabezados: readonly string[],
+): Record<string, number> {
+  const columnas: Record<string, number> = {};
+  for (const [destino, encabezado] of Object.entries(mapeo)) {
+    const indice = encabezados.indexOf(encabezado);
+    if (indice >= 0) columnas[destino] = indice + 1;
+  }
+  return columnas;
 }
 
 export interface PropsDeImportarExcel {
@@ -117,6 +152,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   const [plantillaId, setPlantillaId] = useState("");
   const [nombrePlantilla, setNombrePlantilla] = useState("");
   const [mapeo, setMapeo] = useState<Record<string, string>>({});
+  const [columnasElegidas, setColumnasElegidas] = useState<Record<string, number>>({});
   const [mostrarOpcionales, setMostrarOpcionales] = useState(false);
   const [modoFiltro, setModoFiltro] = useState<"solo_fecha" | "toda_la_hoja">("solo_fecha");
   const [fechaFiltro, setFechaFiltro] = useState(() => hoyEnCdmx());
@@ -185,6 +221,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
     setHoja("");
     setPlantillaId("");
     setMapeo({});
+    setColumnasElegidas({});
     invalidarPrevia();
   };
 
@@ -206,7 +243,10 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
       const primera = inspeccion.hojas[0];
       if (primera) {
         setHoja(primera.nombre);
-        setMapeo((actual) => ({ ...mapeoAutomaticoHoja(primera), ...actual }));
+        // Otro archivo propone desde cero: nada del mapeo anterior se hereda.
+        const propuesta = mapeoAutomaticoHoja(primera);
+        setMapeo(propuesta.mapeo);
+        setColumnasElegidas(propuesta.columnas);
       }
     } catch (error) {
       if (secuenciaRef.current !== miSecuencia) return;
@@ -227,7 +267,8 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         .map((e, i) => (e === encabezado ? i + 1 : 0))
         .filter((n) => n > 0);
       if (posiciones && posiciones.length > 1 && posiciones[0]) {
-        columnas[destino] = posiciones[0];
+        const elegida = columnasElegidas[destino];
+        columnas[destino] = elegida && posiciones.includes(elegida) ? elegida : posiciones[0];
       }
     }
     formulario.append(
@@ -380,13 +421,21 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
 
   const descargarDiagnosticos = async () => {
     if (!previa) return;
-    const blob = await descargarErroresCsv(api, previa.lote_id);
-    const url = URL.createObjectURL(blob);
-    const enlace = document.createElement("a");
-    enlace.href = url;
-    enlace.download = `diagnosticos-${previa.lote_id}.csv`;
-    enlace.click();
-    URL.revokeObjectURL(url);
+    try {
+      const blob = await descargarErroresCsv(api, previa.lote_id);
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `diagnosticos-${previa.lote_id}.csv`;
+      enlace.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setFallo(
+        error instanceof ErrorDeApi
+          ? error.message
+          : "No se pudo descargar los diagnósticos. Vuelve a intentarlo.",
+      );
+    }
   };
 
   if (rol !== "admin") {
@@ -401,12 +450,26 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
   }
 
   const hojaElegida = hojas.find((h) => h.nombre === hoja);
-  const ejemploDe = (columna: string): string => {
-    // `ejemplo` es siempre string[] en el orden de `encabezados` (contrato).
+  const ejemploDe = (destino: string): string => {
+    // `ejemplo` es siempre string[] en el orden de `encabezados` (contrato);
+    // con un encabezado repetido manda la columna elegida para ese destino.
     const ejemplo = hojaElegida?.ejemplo;
+    const columna = mapeo[destino] ?? "";
     if (!ejemplo || !columna) return "—";
-    const indice = encabezadosDeHoja.indexOf(columna);
+    const elegida = columnasElegidas[destino];
+    const indice =
+      elegida && encabezadosDeHoja[elegida - 1] === columna
+        ? elegida - 1
+        : encabezadosDeHoja.indexOf(columna);
     return indice >= 0 ? (ejemplo[indice] ?? "—") : "—";
+  };
+  const valorDeSelector = (destino: string): string => {
+    const encabezado = mapeo[destino] ?? "";
+    if (!encabezado) return "";
+    const repetido = encabezadosDeHoja.filter((e) => e === encabezado).length > 1;
+    if (!repetido) return encabezado;
+    const elegida = columnasElegidas[destino] ?? encabezadosDeHoja.indexOf(encabezado) + 1;
+    return `${encabezado}\u0001${elegida}`;
   };
   const selectorColumna = (
     destino: string,
@@ -425,19 +488,32 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           ? "Falta asignar la columna."
           : undefined
       }
-      value={mapeo[destino] ?? ""}
+      value={valorDeSelector(destino)}
       onChange={(evento) => {
         const valor = evento.currentTarget.value;
-        setMapeo((actual) => ({ ...actual, [destino]: valor }));
+        const [encabezado, numero] = valor.split("\u0001");
+        setMapeo((actual) => ({ ...actual, [destino]: encabezado ?? "" }));
+        setColumnasElegidas((actual) => {
+          const siguientes = { ...actual };
+          if (numero) siguientes[destino] = Number(numero);
+          else delete siguientes[destino];
+          return siguientes;
+        });
         invalidarPrevia();
       }}
     >
       <option value="">Sin asignar</option>
-      {encabezadosDeHoja.map((encabezado) => (
-        <option key={encabezado} value={encabezado}>
-          {encabezado}
-        </option>
-      ))}
+      {encabezadosDeHoja.map((encabezado, indice) => {
+        const repetido = encabezadosDeHoja.filter((e) => e === encabezado).length > 1;
+        return (
+          <option
+            key={`${encabezado}-${indice}`}
+            value={repetido ? `${encabezado}\u0001${indice + 1}` : encabezado}
+          >
+            {repetido ? `${encabezado} (columna ${letraColumna(indice + 1)})` : encabezado}
+          </option>
+        );
+      })}
     </Campo>
   );
   const filasCorrespondencia = (
@@ -460,7 +536,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
                   {etiqueta}
                 </TableHead>
                 <TableCell>{selectorColumna(destino, etiqueta, obligatorio, true)}</TableCell>
-                <TableCell className="wrap-anywhere">{ejemploDe(mapeo[destino] ?? "")}</TableCell>
+                <TableCell className="wrap-anywhere">{ejemploDe(destino)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -474,7 +550,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
           <li key={destino} className="min-w-0">
             {selectorColumna(destino, etiqueta, obligatorio)}
             <p className="text-cuerpo-chico text-texto-2 wrap-anywhere">
-              Ejemplo: {ejemploDe(mapeo[destino] ?? "")}
+              Ejemplo: {ejemploDe(destino)}
             </p>
           </li>
         ))}
@@ -504,7 +580,7 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
         className="flex min-w-0 flex-col gap-4"
       >
         <h2 className="text-titulo-tarjeta">Cliente, archivo y hoja</h2>
-        <div className="grid min-w-0 grid-cols-1 items-end gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <Campo
             tipo="seleccion"
             etiqueta="Cliente"
@@ -520,16 +596,18 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
               </option>
             ))}
           </Campo>
-          <Campo
-            tipo="archivo"
-            etiqueta="Archivo de Excel"
-            ayuda="Solo se admite un archivo XLSX local de valores, hasta 25 MiB y 2 000 filas seleccionadas. Para otras fuentes, exporta los valores a XLSX."
-            accept=".xlsx"
-            disabled={bloqueado}
-            error={errorArchivo}
-            onChange={(evento) => void alElegirArchivo(evento.currentTarget.files?.[0] ?? null)}
-          />
-          {!archivo ? <Vacio>Selecciona un archivo de Excel.</Vacio> : null}
+          <div className="flex min-w-0 flex-col gap-2">
+            <Campo
+              tipo="archivo"
+              etiqueta="Archivo de Excel"
+              ayuda="Solo se admite un archivo XLSX local de valores, hasta 25 MiB y 2 000 filas seleccionadas. Para otras fuentes, exporta los valores a XLSX."
+              accept=".xlsx"
+              disabled={bloqueado}
+              error={errorArchivo}
+              onChange={(evento) => void alElegirArchivo(evento.currentTarget.files?.[0] ?? null)}
+            />
+            {!archivo ? <Vacio>Selecciona un archivo de Excel.</Vacio> : null}
+          </div>
           <Campo
             tipo="seleccion"
             etiqueta="Hoja"
@@ -541,7 +619,11 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
               invalidarPrevia();
               if (!plantillaId) {
                 const elegida = hojas.find((h) => h.nombre === nueva);
-                if (elegida) setMapeo(mapeoAutomaticoHoja(elegida));
+                if (elegida) {
+                  const propuesta = mapeoAutomaticoHoja(elegida);
+                  setMapeo(propuesta.mapeo);
+                  setColumnasElegidas(propuesta.columnas);
+                }
               }
             }}
           >
@@ -570,7 +652,10 @@ export function ImportarExcel({ api, rol, clientes, soloLectura = false }: Props
             onChange={(evento) => {
               setPlantillaId(evento.currentTarget.value);
               const elegida = plantillas.find((p) => String(p.id) === evento.currentTarget.value);
-              if (elegida) setMapeo(elegida.mapeo);
+              if (elegida) {
+                setMapeo(elegida.mapeo);
+                setColumnasElegidas(primerasColumnas(elegida.mapeo, encabezadosDeHoja));
+              }
               invalidarPrevia();
             }}
           >

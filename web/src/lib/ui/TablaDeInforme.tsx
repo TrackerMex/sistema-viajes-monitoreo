@@ -12,6 +12,11 @@ export interface ColumnaDeInforme {
   etiqueta: string;
   /** Alineación del encabezado y las celdas (`text-right` para cifras y horas). */
   derecha?: boolean | undefined;
+  /**
+   * La celda no se parte a media línea (folio y fechas): la tabla ya se
+   * desplaza dentro de su contenedor en pantallas angostas (3d/6).
+   */
+  sinPartir?: boolean | undefined;
 }
 
 export interface PropsDeTablaDeInforme {
@@ -51,7 +56,14 @@ export function TablaDeInforme({
                     className="flex min-w-0 items-baseline justify-between gap-3"
                   >
                     <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
-                    <dd className="min-w-0 text-right wrap-anywhere">{fila[indiceCelda]}</dd>
+                    <dd
+                      className={cn(
+                        "min-w-0 text-right",
+                        columna.sinPartir ? "whitespace-nowrap" : "wrap-anywhere",
+                      )}
+                    >
+                      {fila[indiceCelda]}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -81,7 +93,7 @@ export function TablaDeInforme({
                   <TableCell
                     key={indiceCelda}
                     className={cn(
-                      "wrap-anywhere",
+                      columnas[indiceCelda]?.sinPartir ? "whitespace-nowrap" : "wrap-anywhere",
                       columnas[indiceCelda]?.derecha && "text-right tabular-nums",
                     )}
                   >

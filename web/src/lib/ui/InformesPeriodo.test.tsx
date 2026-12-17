@@ -431,6 +431,54 @@ describe("InformesPeriodo", () => {
     expect(screen.getByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
   });
 
+  it("r30_estado_de_fila_en_singular_y_folio_sin_partir", async () => {
+    const filas = [
+      { ...PERIODO_OK.informe.detalle.filas[0], categoria: "programados", estado: "programados" },
+      { ...PERIODO_OK.informe.detalle.filas[1], categoria: "cancelados", estado: "cancelados" },
+    ];
+    await montar(
+      {
+        periodo: {
+          ...PERIODO_OK,
+          informe: {
+            ...PERIODO_OK.informe,
+            detalle: { ...PERIODO_OK.informe.detalle, filas },
+          },
+        },
+      },
+      "monitorista",
+      "kpis",
+    );
+    await consultarPeriodo();
+    const tabla = await screen.findByRole("table", { name: "Viajes del periodo" });
+    expect(within(tabla).getByText("Programado")).toBeTruthy();
+    expect(within(tabla).getByText("Cancelado")).toBeTruthy();
+    // Los indicadores siguen en plural.
+    expect(screen.getByRole("button", { name: /Programados \(/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Cancelados \(/ })).toBeTruthy();
+    // El folio no se parte: la tabla se desplaza en su contenedor.
+    const folio = within(tabla).getByText("TN-48340");
+    expect(folio.className).toContain("whitespace-nowrap");
+  });
+
+  it("r34_descargar_el_periodo_muestra_el_error", async () => {
+    const { api } = await montar();
+    await consultarPeriodo();
+    expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
+    let llamadasViajes = 0;
+    (api.GET as ReturnType<typeof vi.fn>).mockImplementation(async (ruta: string) => {
+      if (ruta === "/api/v2/viajes") {
+        llamadasViajes++;
+        if (llamadasViajes === 1) throw new TypeError("red caída");
+        return { data: new Blob(["x"], { type: "application/pdf" }) };
+      }
+      if (ruta === "/api/v2/informes") return { data: GUARDADOS };
+      throw new Error(`Ruta no simulada: ${ruta}`);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Descargar PDF" }));
+    expect(await screen.findByText(/No se pudo descargar/)).toBeTruthy();
+  });
+
   it("r38_textos_de_la_spec", async () => {
     const usuario = userEvent.setup();
     await montar({
