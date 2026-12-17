@@ -350,4 +350,73 @@ describe("R8: formato legible de eventos de bitácora", () => {
     expect(lineas).toEqual(["Items: — → Uno, Dos"]);
     for (const linea of lineas) expect(linea).not.toMatch(/[{}[\]]/);
   });
+
+  it("B5/R8: textos que empiezan con «[» o «{», GPS heredado con «[» y origen libre se muestran literales", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: null,
+        despues: {
+          notas: "[URGENTE] Llanta trasera, se avisó al cliente",
+          instrucciones: "{ver correo}",
+        },
+      }),
+    ).toEqual([
+      "Notas: — → [URGENTE] Llanta trasera, se avisó al cliente",
+      "Instrucciones: — → {ver correo}",
+    ]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "cliente_renombrado",
+        antes: { nombre: "[Norte] SA" },
+        despues: { nombre: "[Norte] SA de CV" },
+      }),
+    ).toEqual(["Nombre: [Norte] SA → [Norte] SA de CV"]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: null,
+        despues: { notas: "[1,2]" },
+      }),
+    ).toEqual(["Notas: — → [1,2]"]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "gps",
+        antes: { id: 12, gps_estado: "[Patio] Carr. 57" },
+        despues: { id: 12, gps_estado: "Carr. 57 km 180, Qro." },
+      }),
+    ).toEqual(["Estado GPS: [Patio] Carr. 57 → Carr. 57 km 180, Qro."]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "solicitud_creada",
+        antes: { origen: "PATIO_NORTE" },
+        despues: { origen: "PATIO_SUR" },
+      }),
+    ).toEqual(["Origen: PATIO_NORTE → PATIO_SUR"]);
+  });
+
+  it("M7/M12/R8: oculta tramo_activado, etiqueta Severidad y lee completo Lugar de carga", () => {
+    expect(
+      cambiosDeEvento({
+        accion: "estado_tramo",
+        antes: { id: 12, estado: "en_curso" },
+        despues: { id: 12, estado: "completado", tramo_activado: 13 },
+      }),
+    ).toEqual(["Estado: En curso → Completado"]);
+
+    expect(
+      cambiosDeEvento({
+        accion: "registrar_incidencia",
+        antes: null,
+        despues: {
+          severidad: "alta",
+          lugar_carga: "Andén 4 Norte",
+        },
+      }),
+    ).toEqual(["Severidad: — → Alta", "Lugar de carga: — → Andén 4 Norte"]);
+  });
 });

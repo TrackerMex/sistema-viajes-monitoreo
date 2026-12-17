@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("R5–R8 y R15: estructura de Bitácora", () => {
-  test("encabezado, filtros, tabla de eventos y capturas 1440 y 390", async ({
+  test("R5/R6/R15: encabezado, filtros, tabla de eventos y capturas 1440 y 390", async ({
     page,
   }, testInfo) => {
     await page.goto("/bitacora");
@@ -74,7 +74,7 @@ test.describe("R5–R8 y R15: estructura de Bitácora", () => {
 });
 
 test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde horizontal", () => {
-  test("recorrido con teclado por los filtros, buscador y objetivos de 44 × 44 px", async ({
+  test("R15: recorrido con teclado por los filtros, buscador y objetivos de 44 × 44 px", async ({
     page,
   }) => {
     await page.goto("/bitacora");
@@ -119,7 +119,7 @@ test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde hori
     }
   });
 
-  test("sin violaciones de axe completo ni desbordamiento horizontal de página", async ({
+  test("R13/R15: sin violaciones de axe completo ni desbordamiento horizontal de página", async ({
     page,
   }) => {
     await page.goto("/bitacora");
@@ -205,7 +205,7 @@ test.describe("R13 y R15: teclado, 44 × 44 px, axe completo y sin desborde hori
     }
   });
 
-  test("M1 y M6: cancelar Folio al navegar antes de 300 ms y no partir «Administrador» a 1440 px", async ({
+  test("M1/M6/R7/R13: cancelar Folio al navegar antes de 300 ms y no partir «Administrador» a 1440 px", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
