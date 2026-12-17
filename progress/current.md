@@ -143,3 +143,8 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - 20: quinto init sigue en cargo test (~37 min). Veredicto pendiente al cierre; sin slot para el init de integracion-20 aún.
 - oc4: motor-18 cableando rutas/main/openapi tras los commits de migración, dominio y job.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 ~16:13 (interactiva)
+- La 20 quedó APROBADA: quinto init de agy2 en verde (salida 0 en 39m31s, Vitest 1133/1133). Veredicto final APROBADO asentado en review-20.md (quedan 2 notas menores).
+- Despachado a oc2: init completo sobre integracion-20 (b507993) con base tracker_dev_20_integracion nueva en 5437 (20 migraciones), E2E 4189. Al pasar: el leader fusiona integracion-20 a main y cierra la 20 (21/24).
+- oc4 quedó idle tras su turno en motor-18 (revisar su cierre en la siguiente corrida).
