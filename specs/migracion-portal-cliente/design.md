@@ -112,6 +112,8 @@ API de R42; esta feature la consume con `useFase()`.
 - **Horarios:** RFC 3339 con zona explícita (`2026-12-17T08:40:00-06:00`); sin
   zona es 400. Se guardan como `timestamptz` y salen con el desplazamiento de
   `America/Mexico_City`, como en `migracion-lectura-viajes` (R4 de esa spec).
+  Enmienda técnica del 2026-12-16: un horario nuevo o cambiado cuyo día en Ciudad
+  de México no está entre los años 1 y 9999 es 400 `datos_invalidos` de ese campo.
 - **Nombres de campo en los errores:** como en el contrato, con los tramos
   contados desde 1, igual que su número (`tramos[2].cita_carga` es la cita de
   carga del tramo 2).
@@ -122,7 +124,7 @@ API de R42; esta feature la consume con `useFase()`.
 
   | Campo | Regla |
   | --- | --- |
-  | cuerpo | 64 KiB como máximo |
+  | cuerpo | 64 KiB como máximo; 1 MiB en `POST /viajes` y `PATCH /viajes/{id}`, para que 20 tramos con sus textos al tope no den 413 (Enmienda técnica del 2026-12-16) |
   | ids | enteros positivos de 64 bits |
   | `folio` | 1–100 caracteres |
   | `tramos` | 1–20 por viaje (también al agregar) |
@@ -321,11 +323,11 @@ API de R42; esta feature la consume con `useFase()`.
   le agrega « · <lugar de carga>» y después « (2)», « (3)»…, siempre dentro de
   100 caracteres. El PHP pisaba la otra ruta con su `ON DUPLICATE KEY`.
 - **Uso de una ruta (R21):** al guardar un tramo solo se registra la firma: se
-  agrega con `veces_usada` 0, se completan los campos vacíos de una activa, y una
-  oculta sigue oculta (el PHP la reactivaba: diferencia de R46). Cada alta o
-  cambio de una fila del catálogo deja su evento (`ruta_agregada`,
-  `ruta_cambiada`). La suma de `veces_usada` no la hace esta feature (ver «Para
-  las features siguientes»).
+  agrega con `veces_usada` 0, los valores no vacíos del tramo reemplazan a los de
+  una activa (Enmienda técnica del 2026-12-16: manda R21), y una oculta sigue
+  oculta (el PHP la reactivaba: diferencia de R46). Cada alta o cambio de una fila
+  del catálogo deja su evento (`ruta_agregada`, `ruta_cambiada`). La suma de
+  `veces_usada` no la hace esta feature (ver «Para las features siguientes»).
 - **Rutas frecuentes (R29):** la misma consulta de
   `handle_buscar_rutas_historial` (catálogo más tramos agregados por firma) con
   sus prioridades, sin tramos en la papelera. `q` se busca como texto (sin
