@@ -1,0 +1,1 @@
+Paridad de oc2: el 400 era mapeo incompleto de la prueba; corregido sin aflojar comparaciones, la prueba llega a la confirmación y compara la base (400 sin escribir nada). Queda roja solo en plantilla_guardar: la API exige mapeo completo al guardar, contra la spec; renglón exacto en informe-paridad.md.

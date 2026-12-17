@@ -16,6 +16,7 @@ use std::process::Command;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
+use comun::importar::{C, Libro, hoja};
 use comun::inventario;
 use comun::lectura::{ADMIN, Api, EDITOR_BAJIO, LECTOR_BAJIO, Respuesta, escenario};
 use serde_json::{Value, json};
@@ -50,11 +51,6 @@ fn foto_de_escritura(accion: &str) -> Value {
 }
 
 /// El libro real generado por `scripts/generar-libro-preview` (R8/R9).
-fn libro_de_preview() -> Vec<u8> {
-    std::fs::read(inventario::raiz().join("api/tests/fixtures/importaciones/preview-rows.xlsx"))
-        .expect("falta api/tests/fixtures/importaciones/preview-rows.xlsx")
-}
-
 fn filas_del_libro() -> Value {
     leer_json(&inventario::raiz().join("api/tests/fixtures/importaciones/filas.json"))
 }
@@ -84,7 +80,11 @@ const DESTINOS: [&str; 20] = [
 ];
 
 /// El mapeo del libro: cada encabezado que es un destino se mapea a sí mismo.
-/// `source_row` no es un dato del viaje y queda fuera.
+/// `source_row` no es un dato del viaje y queda fuera. `operador` y
+/// `salida_carga` no vienen en el libro fotografiado: el PHP los aceptaba
+/// vacíos, pero la v2 los exige mapeados (R10, destino obligatorio) y con
+/// valor por fila (R11), así que el libro que esta prueba manda sí los trae
+/// (ver `libro_para_preview`).
 fn mapeo_del_libro() -> Value {
     let mut mapeo = serde_json::Map::new();
     for encabezado in filas_del_libro()["encabezados"].as_array().unwrap() {
@@ -93,7 +93,53 @@ fn mapeo_del_libro() -> Value {
             mapeo.insert(nombre.to_string(), json!(nombre));
         }
     }
+    mapeo.insert("operador".to_string(), json!("operador"));
+    mapeo.insert("salida_carga".to_string(), json!("salida_carga"));
     Value::Object(mapeo)
+}
+
+/// El libro que se manda a la v2: las mismas filas de `filas.json` (las de la
+/// fotografía del PHP) con las dos columnas que la v2 exige mapeadas y el
+/// PHP no traía. El operador es el de la unidad del escenario (LB-201) y la
+/// salida de carga solo se completa en la fila 2, entre su cita y su
+/// descarga; las demás filas quedan como en la foto.
+fn libro_para_preview() -> Vec<u8> {
+    let datos = filas_del_libro();
+    let mut encabezados: Vec<String> = datos["encabezados"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap().to_owned())
+        .collect();
+    encabezados.push("operador".to_owned());
+    encabezados.push("salida_carga".to_owned());
+    let celda = |valor: Option<&Value>| match valor {
+        Some(Value::String(texto)) => C::from(texto.as_str()),
+        Some(Value::Number(numero)) => C::N(numero.as_f64().unwrap()),
+        _ => C::Nada,
+    };
+    let mut filas: Vec<Vec<C>> = vec![encabezados.iter().map(|e| C::from(e.as_str())).collect()];
+    for fila in datos["filas"].as_array().unwrap() {
+        let mut celdas: Vec<C> = datos["encabezados"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| celda(fila.get(e.as_str().unwrap())))
+            .collect();
+        let numero = fila["source_row"].as_i64().unwrap();
+        celdas.push(if numero == 4 {
+            C::Nada
+        } else {
+            C::from("Carlos Ramírez Vega")
+        });
+        celdas.push(if numero == 2 {
+            C::from("2026-12-12 10:00")
+        } else {
+            C::Nada
+        });
+        filas.push(celdas);
+    }
+    Libro::nuevo(&[("Hoja1", hoja(&filas))]).bytes()
 }
 
 // ── De la foto del PHP a la forma de la v2 ──────────────────────────────
@@ -442,7 +488,29 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         "plantilla_id": null,
         "version_plantilla": null,
     });
-    let libro = libro_de_preview();
+    // Foto de la base antes de la vista previa, para comparar al final lo
+    // que la confirmación dejó (o no dejó) escrito.
+    let conteo = |consulta: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(consulta)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    let (viajes_antes, tramos_antes, unidades_antes, importados_antes) = (
+        conteo("SELECT count(*) FROM viajes").await,
+        conteo("SELECT count(*) FROM viaje_tramos").await,
+        conteo("SELECT count(*) FROM unidades").await,
+        conteo("SELECT count(*) FROM import_lotes WHERE estado = 'importado'").await,
+    );
+    let operador_lb201_antes: Option<String> =
+        sqlx::query_scalar("SELECT operador FROM unidades WHERE id = 3")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let libro = libro_para_preview();
     let respuesta = enviar_multipart(
         &api,
         Some(&token_admin),
@@ -465,19 +533,28 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         .iter()
         .map(|f| f["numero"].as_i64().unwrap())
         .collect();
-    assert_eq!(numeros, [2, 3, 4, 5, 6, 7], "{vista}");
-    // La fila vacía es la 4; las 6 y 7 ya están en Tracker o en papelera.
-    assert_eq!(filas[2]["estado"], "con_errores", "fila 4");
-    assert_eq!(filas[4]["estado"], "omitida", "fila 6: {}", filas[4]);
-    assert_eq!(filas[5]["estado"], "omitida", "fila 7: {}", filas[5]);
+    // La fila 4 está vacía y se omite de la selección (R10): el PHP la
+    // contaba como error con cuatro campos; la v2 no la selecciona.
+    assert_eq!(numeros, [2, 3, 5, 6, 7], "{vista}");
+    assert!(
+        !numeros.contains(&4),
+        "la fila vacía no se selecciona: {vista}"
+    );
     // R11/R12/R13, diferencia deliberada con el PHP: el PHP dio por válidas
     // las filas 2 y 3 (sin operador, sin horarios, sin folio) y solo marcó
     // la 5 como duplicada; la v2 exige operador, horarios y folio, y marca
-    // las dos filas implicadas en un número de tramo repetido.
+    // las dos filas implicadas en un número de tramo repetido. El libro que
+    // se manda ya trae operador y salida de carga (R10/R11), pero el grupo
+    // LB-IMP-01 sigue con error: sus filas 2 y 5 repiten el tramo 1 (R13).
+    // Las 6 y 7 ya están en Tracker o en papelera (aviso), pero traen los
+    // horarios vacíos y el error de campos no se tapa con el aviso
+    // (R11/R12), así que quedan con_errores y no omitidas como en el PHP.
     for (indice, motivo) in [
-        (0, "sin operador y sin horarios (R11/R12)"),
+        (0, "número de tramo repetido con la fila 5 (R13)"),
         (1, "sin folio y sin horarios (R11)"),
-        (3, "número de tramo repetido con la fila 2 (R13)"),
+        (2, "número de tramo repetido con la fila 2 (R13)"),
+        (3, "ya importada pero sin horarios en el archivo (R11/R12)"),
+        (4, "en papelera y sin horarios en el archivo (R11/R12)"),
     ] {
         assert_eq!(
             filas[indice]["estado"], "con_errores",
@@ -492,7 +569,8 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         .map(|c| totales.get(*c).and_then(Value::as_i64).unwrap())
         .sum::<i64>();
     assert_eq!(suma, totales["seleccionadas"].as_i64().unwrap(), "{vista}");
-    assert_eq!(totales["seleccionadas"], 6, "{vista}");
+    // Seis filas físicas menos la vacía omitida (R10).
+    assert_eq!(totales["seleccionadas"], 5, "{vista}");
     // Ningún diagnóstico repite los valores de las celdas del archivo.
     for diagnostico in vista["diagnosticos"].as_array().unwrap() {
         let mensaje = diagnostico["mensaje"].as_str().unwrap();
@@ -501,6 +579,80 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
         }
     }
 
+    // ── commit ───────────────────────────────────────────────────────
+    // El PHP aplicó esta misma foto: 2 viajes y 2 tramos, incluso con filas
+    // sin operador, horarios ni folio. La v2 nunca crea un viaje así
+    // (R11/R12), así que la confirmación del libro no tiene filas nuevas que
+    // aplicar y responde 400 (diferencia deliberada, en docs/api-v2.md).
+    let lote = vista["lote_id"].as_i64().unwrap();
+    let version = vista["version"].as_str().unwrap().to_owned();
+    let respuesta = enviar_multipart(
+        &api,
+        Some(&token_admin),
+        &format!("/api/v2/importaciones/vistas-previas/{lote}/confirmaciones"),
+        &libro,
+        &opciones,
+        &[
+            ("Idempotency-Key", "6f0dc550-2379-48db-8b8c-000000000018"),
+            ("If-Match", &format!("\"{version}\"")),
+        ],
+    )
+    .await;
+    assert_eq!(
+        respuesta.estado,
+        StatusCode::BAD_REQUEST,
+        "commit: el PHP importó y la v2 no debe tener filas nuevas: {}",
+        respuesta.texto
+    );
+
+    // Lo que quedó en la base: la vista previa guardada, sin consumir, y
+    // ningún viaje, tramo, unidad ni lote importado nuevo.
+    assert_eq!(
+        conteo("SELECT count(*) FROM viajes").await,
+        viajes_antes,
+        "viajes"
+    );
+    assert_eq!(
+        conteo("SELECT count(*) FROM viaje_tramos").await,
+        tramos_antes,
+        "tramos"
+    );
+    assert_eq!(
+        conteo("SELECT count(*) FROM unidades").await,
+        unidades_antes,
+        "unidades"
+    );
+    assert_eq!(
+        conteo("SELECT count(*) FROM import_lotes WHERE estado = 'importado'").await,
+        importados_antes,
+        "lotes importados"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM viajes WHERE folio = 'LB-IMP-01'")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0,
+        "el PHP creó este viaje; la v2 no"
+    );
+    let estado_lote: String = sqlx::query_scalar("SELECT estado FROM import_lotes WHERE id = $1")
+        .bind(lote)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_ne!(
+        estado_lote, "importado",
+        "la vista sigue sin consumirse: {estado_lote}"
+    );
+    let operador_lb201_despues: Option<String> =
+        sqlx::query_scalar("SELECT operador FROM unidades WHERE id = 3")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        operador_lb201_despues, operador_lb201_antes,
+        "la ficha de LB-201 no se tocó"
+    );
     // ── plantilla_guardar ─────────────────────────────────────────────
     let foto = foto_de_escritura("plantilla_guardar");
     let pedido = &foto["solicitud"]["cuerpo"];
@@ -541,32 +693,6 @@ async fn r40_paridad_plantillas_preview_y_commit(pool: PgPool) {
     assert_eq!(nombre, "Plantilla puente");
     assert_eq!(mapeo, pedido["mapeo"]);
     assert_eq!(encabezados, pedido["encabezados"]);
-
-    // ── commit ───────────────────────────────────────────────────────
-    // El PHP aplicó esta misma foto: 2 viajes y 2 tramos, incluso con filas
-    // sin operador, horarios ni folio. La v2 nunca crea un viaje así
-    // (R11/R12), así que la confirmación del libro no tiene filas nuevas que
-    // aplicar y responde 400 (diferencia deliberada, en docs/api-v2.md).
-    let lote = vista["lote_id"].as_i64().unwrap();
-    let version = vista["version"].as_str().unwrap().to_owned();
-    let respuesta = enviar_multipart(
-        &api,
-        Some(&token_admin),
-        &format!("/api/v2/importaciones/vistas-previas/{lote}/confirmaciones"),
-        &libro,
-        &opciones,
-        &[
-            ("Idempotency-Key", "6f0dc550-2379-48db-8b8c-000000000018"),
-            ("If-Match", &format!("\"{version}\"")),
-        ],
-    )
-    .await;
-    assert_eq!(
-        respuesta.estado,
-        StatusCode::BAD_REQUEST,
-        "commit: el PHP importó y la v2 no debe tener filas nuevas: {}",
-        respuesta.texto
-    );
 }
 
 // ── R41: el contrato publicado ─────────────────────────────────────────
