@@ -91,7 +91,7 @@ web/src/
 │   ├── _monitoreo/inicio.tsx, despacho.tsx, seguimiento.tsx, viajes.index.tsx, viajes.$viajeId.tsx,
 │   │   incidencias.tsx, kpis.tsx, informes.tsx, importar.tsx, papelera.tsx, admin/…
 │   ├── _cliente.tsx              ← layout y guarda de rol (cliente_editor, cliente_lector)
-│   ├── _cliente/mis-viajes.tsx, planificar.tsx, unidades.tsx, contactos.tsx, informes.tsx
+│   ├── _cliente/mis-viajes.tsx, planificar.tsx, unidades.tsx, contactos.tsx, mis-informes.tsx
 │   └── s.$token.tsx              ← enlace público de seguimiento (sin sesión)
 ├── lib/
 │   ├── ui/                       ← componentes del sistema visual (PascalCase, en español); solo tokens

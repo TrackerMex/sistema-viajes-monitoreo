@@ -99,3 +99,48 @@ comentarios que contradigan al código en lo revisado. (No compilé: los
 - `docs/conventions.md` y `.env.example`: la feature no agrega variables de entorno (como dice el diseño); nada que anotar.
 - `AGENTS.md` §9.3: rutas `importar`, `kpis`, `informes`, `mis-informes` y los módulos `api/` de importación e informes están en el mapa.
 - `docs/architecture.md`: único detalle equivocado, el de la fila 9.
+
+## Cierre de trazabilidad (encargo-trazabilidad-oc)
+
+Solo documentos, por fila (R10–R16 intactas, del otro agente):
+
+- **`traceability.md`** (R1–R9 y R17–R41): se agregaron las citas de
+  `importaciones_guardas.rs` (`r1_r2_r3_la_matriz_de_cada_ruta_del_contrato`,
+  `r3_la_fase_apagada_…`, `r6_cabeceras_de_envio`,
+  `r6_cabecera_inventada_se_ignora_y_las_obligatorias_faltan_400`),
+  `importaciones_rls.rs` (R4/R5, `93ea699`), los archivos de huecos de la web
+  (`ImportarExcelHuecos.test.tsx`, `InformesPeriodoHuecos.test.tsx`) y el
+  commit de memoria `c4d76f4` en R9. Se quitó «débil» solo donde la prueba sí
+  cubre lo que faltaba y se leyó su cuerpo: R1 (la matriz recorre todas las
+  rutas), R3 (fase a media petición en las seis rutas), R4 (RLS sola, sin el
+  filtro de la aplicación), R6 (cabecera repetida 400 y misma clave con otro
+  contenido 409 en `r6_cabeceras_de_envio`).
+- **`tasks.md`**: marcada la casilla (1) de R3; R10–R16 sin tocar.
+- **`docs/architecture.md:94`**: la ruta de informes del cliente es
+  `mis-informes.tsx`.
+- **`design.md` (§11)**: conteo correcto de `casos.json` para la 16 — 31
+  casos: 20 de lectura (plantillas_listar 4, preview 4, obtener_informes 6,
+  obtener_informe_detalle 6; un archivo por rol) + 7 de escritura
+  (plantilla_guardar 1, commit 1, guardar_informe 3, eliminar_informe 2) +
+  4 de `sheet_descargar` (que se retira). Cada caso es un escenario × rol,
+  no un archivo: hay 193 archivos de foto en total en el árbol de paridad
+  entre todas las features.
+- **R6 (punto 5):** `EnvioArchivo` usa **el mismo extractor** de la 14/15, no
+  lee la cabecera por su cuenta: `api/src/routes/archivo.rs:46,53` llama a
+  `envio::clave`/`envio::version` (`api/src/routes/envio.rs:200,216`), que
+  exigen una sola cabecera bien formada vía `unica`. Queda citado así en R6;
+  no falta prueba aparte.
+
+Verificación (punto 6), comando y resultado:
+
+```
+$ python3 (script): por cada cita `archivo::nombre` de las filas R1–R9 y
+  R17–R41 de traceability.md, grep del nombre exacto en el árbol;
+  por cada commit citado, `git cat-file -t <hash>`.
+citas con :: revisadas: 70
+no encontradas: las 5 con segmento intermedio `::pruebas::`
+  (r18_los_cinco…, r20_los_tipos…, r26_pdf_determinista…,
+   r27_csv_entrecomilla…, r26_h5_una_palabra…) — confirmadas una por una
+  con grep en api/src/domain/informes.rs y api/src/pdf.rs: existen.
+commits citados: 25 — inexistentes: ninguno
+```

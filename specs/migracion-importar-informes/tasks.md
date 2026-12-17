@@ -25,7 +25,7 @@ Antes de portar cada acción escribir primero su caso de paridad de R40, incluso
 
 ## R3 — Capacidad de escritura común
 
-- [ ] (1) Escribir test que falla para R3 al alternar la fase antes de leer un cuerpo inválido y durante la confirmación, y ensayar recargas y sincronización en ambas fases. Verificar fase ilegible y denegación de rol antes de procesar multipart. Verificar 42501 al escribir como `tracker_servicio`, códigos 1/4/5 en comandos heredados y cambio por `tracker_cambiar_fase` antes y después del bloqueo.
+- [x] (1) Escribir test que falla para R3 al alternar la fase antes de leer un cuerpo inválido y durante la confirmación, y ensayar recargas y sincronización en ambas fases. Verificar fase ilegible y denegación de rol antes de procesar multipart. Verificar 42501 al escribir como `tracker_servicio`, códigos 1/4/5 en comandos heredados y cambio por `tracker_cambiar_fase` antes y después del bloqueo.
 - [x] (2) Implementación mínima para usar `EscrituraNativa` de la 11 tras rol y antes del cuerpo, `db::fase::confirmar_escritura(&mut tx)` antes de mutar y conservar GET puros durante convivencia.
 - [x] (3) Refactor con tests verdes.
 
