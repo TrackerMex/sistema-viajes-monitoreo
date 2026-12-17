@@ -22,6 +22,7 @@ pub mod notificaciones;
 pub mod origen_destino;
 pub mod papelera;
 pub mod refrescar;
+pub mod reglas;
 pub mod salud;
 pub mod seguimiento;
 pub mod seguimiento_publico;

@@ -2,6 +2,7 @@
 
 pub mod accesos;
 pub mod administracion;
+pub mod alertas;
 pub mod avisos_operador;
 pub mod clientes;
 pub mod comando;
@@ -29,6 +30,7 @@ pub mod papelera;
 pub mod programacion;
 pub mod recibos;
 pub mod refresco;
+pub mod reglas;
 pub mod rutas;
 pub mod salud;
 pub mod seguimiento;
