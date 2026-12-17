@@ -320,6 +320,10 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
                 // El folio normalizado de cada cliente (migracion-portal-cliente,
                 // R19, probado en esquema_indices).
                 && !(i.tabla == "viajes" && i.nombre == "idx_viajes_cliente_folio_normalizado")
+                // La lista de informes, del más reciente (migracion-importar-informes,
+                // R23, probado en esquema_indices).
+                && !(i.tabla == "informes_guardados"
+                    && i.nombre == "idx_informes_guardados_creacion")
         })
         .collect();
 
