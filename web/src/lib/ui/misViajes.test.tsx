@@ -18,7 +18,9 @@ import type { Viaje } from "../dominio/viajes";
 import {
   RUTA_CONTADOR_INCIDENCIAS,
   RUTA_FASE as fase,
+  RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
+  responderMensajesVacios,
   responderPlanificacionesVacias,
 } from "./prueba/marco";
 
@@ -32,12 +34,17 @@ const copia = (ultimo_refresco: string) => ({
   cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco, atrasado: false },
 });
 // MarcoApp pide la fase en paralelo. Se comprueba por separado para mantener
-// las aserciones de orden de los filtros y las páginas.
+// las aserciones de orden de los filtros y las páginas. La conversación del
+// viaje selecciona pidiendo sus mensajes: esa ruta se aparta igual que la
+// fase y la campana, para no mezclarla con el orden del portal.
+const mensajesDeViaje = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=100`;
+const esConversacion = (ruta: string) =>
+  /^\/api\/v2\/viajes\/\d+\/mensajes\?limite=100$/.test(ruta);
 function peticionesPortal() {
   const rutas = rutasPedidas();
   expect(rutas.filter((r) => r === fase)).toHaveLength(1);
   expect(rutas.filter((r) => r === RUTA_PLANIFICACIONES)).toHaveLength(0);
-  return rutas.filter((r) => r !== fase);
+  return rutas.filter((r) => r !== fase && r !== RUTA_MENSAJES && !esConversacion(r));
 }
 const hoy = "desde=2026-12-31&hasta=2026-12-31";
 const proximos = "desde=2027-01-01";
@@ -104,6 +111,12 @@ beforeEach(() => {
   respuestas.set(YO, yo("cliente_lector"));
   respuestas.set(fase, copia("2027-01-01T04:27:00Z"));
   respuestas.set(lista(), datos([primero, segundo]));
+  for (const id of [primero.id, segundo.id]) {
+    respuestas.set(mensajesDeViaje(id), {
+      estado: 200,
+      cuerpo: { mensajes: [], total: 0, pagina: 1, limite: 100 },
+    });
+  }
 });
 
 it("R1 R2 R6 un viaje ajeno no selecciona el primero ni permite consultar fuera de la lista del cliente", async () => {
@@ -422,12 +435,26 @@ it("R22 R24 R2 una copia nueva retira el viaje que ya no pertenece al cliente si
   sinDetalle();
   expect(document.body.textContent).not.toContain(segundo.folio);
   expect(router.state.location.search.viaje).toBe(segundo.id);
-  expect(rutasPedidas().sort()).toEqual([YO, YO, fase, fase, lista(), lista()].sort());
+  expect(rutasPedidas().sort()).toEqual(
+    [
+      YO,
+      YO,
+      fase,
+      fase,
+      RUTA_MENSAJES,
+      RUTA_MENSAJES,
+      RUTA_MENSAJES,
+      mensajesDeViaje(segundo.id),
+      lista(),
+      lista(),
+    ].sort(),
+  );
 });
 
 it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir viajes", async () => {
   respuestas.set(YO, yo("admin"));
   responderPlanificacionesVacias();
+  responderMensajesVacios();
   const { router, queryClient } = montar("/despacho");
   await region("Viaje seleccionado");
   await screen.findByText(/Solo lectura. Datos/);
@@ -442,7 +469,16 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
       .filter((url) => url !== fase)
       .sort(),
   ).toEqual(
-    [YO, lista(), RUTA_CONTADOR_INCIDENCIAS, RUTA_PLANIFICACIONES, RUTA_PLANIFICACIONES, YO].sort(),
+    [
+      YO,
+      lista(),
+      RUTA_CONTADOR_INCIDENCIAS,
+      RUTA_PLANIFICACIONES,
+      RUTA_PLANIFICACIONES,
+      RUTA_MENSAJES,
+      RUTA_MENSAJES,
+      YO,
+    ].sort(),
   );
   await act(() => router.navigate({ to: "/viajes" }));
   await screen.findByText("Esta sección es solo para el centro de monitoreo.");
@@ -458,7 +494,12 @@ it("R24 oculta la copia anterior mientras el servidor verifica la sesión", asyn
   fireEvent.focus(window);
   await screen.findByText("Cargando tu sesión…");
   expect(document.body.textContent).not.toContain(primero.folio);
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO]);
+  expect(rutasPedidas().filter((url) => url !== fase && url !== RUTA_MENSAJES)).toEqual([
+    YO,
+    lista(),
+    mensajesDeViaje(primero.id),
+    YO,
+  ]);
 });
 
 it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", async () => {
@@ -484,7 +525,14 @@ it("R24 un cambio de empresa actualiza el encabezado y la lista en ese orden", a
     expect(screen.getByRole("region", { name: resumen }).textContent).toContain(segundo.folio),
   );
   expect(document.body.textContent).not.toContain("Transportes Uno");
-  expect(rutasPedidas().filter((url) => url !== fase)).toEqual([YO, lista(), YO, lista()]);
+  expect(rutasPedidas().filter((url) => url !== fase && url !== RUTA_MENSAJES)).toEqual([
+    YO,
+    lista(),
+    mensajesDeViaje(primero.id),
+    YO,
+    lista(),
+    mensajesDeViaje(segundo.id),
+  ]);
 });
 
 it.each([YO, fase, lista()])(

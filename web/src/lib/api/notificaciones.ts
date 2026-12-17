@@ -216,7 +216,12 @@ export function useNotificacionesPlanificacion({
       queryClient.setQueryData(queryKey, respuesta);
       avisarDeNuevas(nuevas);
     },
-    onError: (_err, id, contexto) => {
+    onError: async (_err, id, contexto) => {
+      if (!activoRef.current) return;
+      if (contexto && contexto.idSesion !== idSesion) return;
+      // N16: también aquí se cancela el sondeo en curso, para que su
+      // respuesta tardía no retire el error que se acaba de mostrar.
+      await queryClient.cancelQueries({ queryKey, exact: true });
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
       setAccionFallida({ accion: "lote", id, en: Date.now() });
@@ -239,7 +244,10 @@ export function useNotificacionesPlanificacion({
       queryClient.setQueryData(queryKey, respuesta);
       avisar?.("Planificaciones marcadas como leídas.");
     },
-    onError: (_err, _variables, contexto) => {
+    onError: async (_err, _variables, contexto) => {
+      if (!activoRef.current) return;
+      if (contexto && contexto.idSesion !== idSesion) return;
+      await queryClient.cancelQueries({ queryKey, exact: true });
       if (!activoRef.current) return;
       if (contexto && contexto.idSesion !== idSesion) return;
       setAccionFallida({ accion: "todas", en: Date.now() });

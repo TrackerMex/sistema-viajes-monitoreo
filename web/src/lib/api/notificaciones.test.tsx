@@ -939,7 +939,6 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
 
   it("N14: un sondeo en curso antes del clic que responde tras fallar la marca no borra el error", async () => {
     let resolverSondeo!: (valor: RespuestaPlanificaciones) => void;
-    let resolverMarca!: () => void;
     let rechazarMarca!: (err: Error) => void;
     let llamadasGet = 0;
     const api = {
@@ -957,13 +956,11 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
       }),
       POST: vi.fn(
         async () =>
-          new Promise<never>((resolve, reject) => {
-            resolverMarca = () => resolve(undefined as never);
+          new Promise<never>((_resolve, reject) => {
             rechazarMarca = reject;
           }),
       ),
     } as unknown as ClienteApi;
-    void resolverMarca;
 
     const { Wrapper } = crearEnvoltorio();
     const { result } = renderHook(
@@ -995,6 +992,66 @@ describe("R16: useNotificacionesPlanificacion (sondeo, toast y avisos de escrito
     await avanzarYVaciar(10);
     await act(async () => {
       resolverSondeo?.(respuesta([lote({ id: 1 })]));
+    });
+    await avanzarYVaciar(1);
+    expect(result.current.error).toBe(true);
+  });
+
+  it("N16: el onError cancela el sondeo arrancado durante la marca para que su respuesta tardía no retire el error", async () => {
+    let resolverSondeo!: (valor: RespuestaPlanificaciones) => void;
+    let rechazarMarca!: (err: Error) => void;
+    let llamadasGet = 0;
+    const api = {
+      GET: vi.fn(async (_ruta: string, opciones?: { signal?: AbortSignal }) => {
+        llamadasGet += 1;
+        if (llamadasGet === 1) return { data: respuesta([lote({ id: 1 })]) };
+        return {
+          data: await new Promise<RespuestaPlanificaciones>((resolve, reject) => {
+            resolverSondeo = resolve;
+            opciones?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+        };
+      }),
+      POST: vi.fn(
+        () =>
+          new Promise<never>((_resolve, reject) => {
+            rechazarMarca = reject;
+          }),
+      ),
+    } as unknown as ClienteApi;
+
+    const { Wrapper } = crearEnvoltorio();
+    const { result } = renderHook(
+      () => useNotificacionesPlanificacion({ api, idSesion: "ses-1", habilitado: true }),
+      { wrapper: Wrapper },
+    );
+    await avanzarYVaciar(0);
+    expect(llamadasGet).toBe(1);
+
+    // La marca queda pendiente…
+    let promesaMarca!: Promise<unknown>;
+    await act(async () => {
+      promesaMarca = result.current.marcarLeida(1).catch(() => undefined);
+    });
+    // …y un foco arranca un sondeo que queda en curso durante la marca.
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await avanzarYVaciar(0);
+    expect(llamadasGet).toBe(2);
+
+    // La marca falla: el onError cancela ese sondeo antes de mostrar el error.
+    await act(async () => {
+      rechazarMarca(new Error("fallo de red"));
+      await promesaMarca;
+    });
+    expect(result.current.error).toBe(true);
+
+    // Si el onError no cancelara, esta respuesta tardía retiraría el error.
+    await act(async () => {
+      resolverSondeo(respuesta([lote({ id: 1 })]));
     });
     await avanzarYVaciar(1);
     expect(result.current.error).toBe(true);

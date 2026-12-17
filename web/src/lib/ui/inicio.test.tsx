@@ -19,7 +19,9 @@ import { CronogramaOperadores } from "./CronogramaOperadores";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
   RUTA_FASE,
+  RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
+  responderMensajesVacios,
   responderPlanificacionesVacias,
 } from "./prueba/marco";
 
@@ -104,6 +106,7 @@ beforeEach(() => {
     cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco: null, atrasado: false },
   });
   responderPlanificacionesVacias();
+  responderMensajesVacios();
   respuestas.set(kpis, { estado: 200, cuerpo: resumen });
   respuestas.set(retraso, listado(viaje));
   respuestas.set(
@@ -149,7 +152,16 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
     /ETA|km restantes|km\/h|En riesgo|Nuevo viaje|Planificar viaje|Red en vivo|Desvío sugerido|vs\.|Detenido/,
   );
   expect(rutasPedidas().sort()).toEqual(
-    [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, retraso, kpis, cronograma].sort(),
+    [
+      YO,
+      contador,
+      RUTA_FASE,
+      RUTA_PLANIFICACIONES,
+      RUTA_MENSAJES,
+      retraso,
+      kpis,
+      cronograma,
+    ].sort(),
   );
   for (const [, init] of fetchFalso.mock.calls)
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
@@ -401,7 +413,16 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
     await region("Viaje destacado");
     await region("Cronograma de viajes");
     expect(rutasPedidas().sort()).toEqual(
-      [YO, contador, RUTA_FASE, RUTA_PLANIFICACIONES, kpis, retraso, cronograma].sort(),
+      [
+        YO,
+        contador,
+        RUTA_FASE,
+        RUTA_PLANIFICACIONES,
+        RUTA_MENSAJES,
+        kpis,
+        retraso,
+        cronograma,
+      ].sort(),
     );
   },
 );

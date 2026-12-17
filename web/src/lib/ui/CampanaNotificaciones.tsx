@@ -9,6 +9,11 @@ import {
   type NotificacionPlanificacion,
   useNotificacionesPlanificacion,
 } from "../api/notificaciones";
+import {
+  type ConversacionMensaje,
+  useNotificacionesMensajes,
+} from "../api/notificaciones-mensajes";
+import { ListaMensajes } from "./CampanaMensajes";
 import type { ClienteApi } from "../auth/api";
 import { antiguedadDeDatos, fechaDeInicio } from "../dominio/fechas";
 import { cn } from "../utils";
@@ -23,9 +28,12 @@ export interface PropsDeCampanaNotificaciones {
   idSesion: string | null;
 }
 
-function etiquetaCampana(noLeidas: number): string {
-  if (noLeidas === 0) return "Planificaciones registradas por clientes";
-  return `Planificaciones registradas por clientes: ${noLeidas} sin leer`;
+function etiquetaCampana(noLeidas: number, mensajesSinLeer = 0): string {
+  const base =
+    noLeidas === 0
+      ? "Planificaciones registradas por clientes"
+      : `Planificaciones registradas por clientes: ${noLeidas} sin leer`;
+  return mensajesSinLeer > 0 ? `${base}. Mensajes: ${mensajesSinLeer} sin leer` : base;
 }
 
 function textoContador(noLeidas: number): string {
@@ -82,6 +90,10 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
     habilitado: true,
   });
 
+  // Segunda sección del mismo panel (mensajes-viaje, R12): mensajes con su
+  // propio sondeo de 30 s en primer plano, nunca un canal SSE.
+  const mensajes = useNotificacionesMensajes({ api, idSesion, habilitado: true });
+
   async function alAbrirLote(lote: NotificacionPlanificacion) {
     const sesionAlPulsar = idSesionRef.current;
     if (!soloLectura) {
@@ -109,6 +121,37 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
     });
   }
 
+  async function alAbrirConversacion(conversacion: ConversacionMensaje) {
+    const sesionAlPulsar = idSesionRef.current;
+    // Primero se navega al detalle del viaje; la marca va después, sin
+    // bloquear la navegación (si falla, sigue visible como no leída).
+    abiertoRef.current = false;
+    setAbierto(false);
+    try {
+      await navigate({
+        to: "/viajes/$viajeId",
+        params: { viajeId: String(conversacion.viaje_id) },
+      });
+    } catch {
+      return;
+    }
+    if (!montadoRef.current || idSesionRef.current !== sesionAlPulsar) return;
+    if (mensajes.soloLectura) return;
+    try {
+      await mensajes.marcarLeida(conversacion.viaje_id);
+    } catch {
+      // El error de la marca queda en el gancho y se ve al reabrir el panel.
+    }
+  }
+
+  async function alMarcarTodosMensajes() {
+    try {
+      await mensajes.marcarTodas();
+    } catch {
+      // El estado de error se muestra en la sección conservando lo mostrado.
+    }
+  }
+
   async function alMarcarTodas() {
     try {
       await marcarTodas();
@@ -132,17 +175,17 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
       <Popover.Trigger
         ref={botonRef}
         type="button"
-        aria-label={etiquetaCampana(noLeidas)}
+        aria-label={etiquetaCampana(noLeidas, mensajes.noLeidos)}
         className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-icono border border-borde-control bg-fondo text-texto-2 transition-colors outline-none hover:bg-control focus-visible:foco motion-reduce:transition-none"
       >
         <Bell aria-hidden="true" className="size-5" />
-        {noLeidas > 0 ? (
+        {noLeidas + mensajes.noLeidos > 0 ? (
           <Badge
             variant="contador"
             aria-hidden="true"
             className="absolute -top-1 -right-1 min-w-5 px-1 py-0"
           >
-            {textoContador(noLeidas)}
+            {textoContador(noLeidas + mensajes.noLeidos)}
           </Badge>
         ) : null}
       </Popover.Trigger>
@@ -287,6 +330,63 @@ export function CampanaNotificaciones({ api, idSesion }: PropsDeCampanaNotificac
                     );
                   })}
                 </ul>
+              ) : null}
+
+              <Separator />
+
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="min-w-0 text-seccion font-semibold text-texto">Mensajes</h3>
+                <Boton
+                  variante="texto"
+                  disabled={
+                    mensajes.noLeidos === 0 || mensajes.soloLectura || mensajes.marcandoLeida
+                  }
+                  cargando={mensajes.marcandoTodas}
+                  onClick={() => void alMarcarTodosMensajes()}
+                >
+                  Marcar mensajes
+                </Boton>
+              </div>
+
+              {mensajes.soloLectura ? (
+                <Aviso tono="info">
+                  Modo solo lectura: los mensajes se actualizan con la sincronización y aún no se
+                  pueden marcar como leídos.
+                </Aviso>
+              ) : null}
+
+              {mensajes.error ? (
+                <Aviso
+                  tono="error"
+                  acciones={
+                    <Boton variante="borde" onClick={() => void mensajes.reintentar()}>
+                      Reintentar mensajes
+                    </Boton>
+                  }
+                >
+                  No se pudieron cargar los mensajes. Reintenta en un momento.
+                </Aviso>
+              ) : null}
+
+              {mensajes.cargando && mensajes.conversaciones.length === 0 ? (
+                <div aria-busy="true" className="flex flex-col gap-2">
+                  <Esqueleto etiqueta="Cargando mensajes" className="h-16 w-full rounded-chip" />
+                </div>
+              ) : null}
+
+              {!mensajes.cargando && !mensajes.error && mensajes.conversaciones.length === 0 ? (
+                <p className="py-4 text-center text-cuerpo-chico text-texto-tenue">
+                  Sin mensajes sin leer.
+                </p>
+              ) : null}
+
+              {mensajes.conversaciones.length > 0 ? (
+                <ListaMensajes
+                  conversaciones={mensajes.conversaciones}
+                  ahora={ahora}
+                  deshabilitado={mensajes.marcandoLeida || mensajes.marcandoTodas}
+                  alAbrir={(conversacion) => void alAbrirConversacion(conversacion)}
+                />
               ) : null}
             </div>
 

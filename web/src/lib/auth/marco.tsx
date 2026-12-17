@@ -3,12 +3,18 @@
 // nombre del usuario, «Mi cuenta» (la cuenta de Clerk: contraseña y doble
 // factor) y «Cerrar sesión».
 import { useQuery } from "@tanstack/react-query";
-import { useContext, type ReactNode } from "react";
+import { Suspense, lazy, useContext, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
 import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { CampanaNotificaciones } from "../ui/CampanaNotificaciones";
+
+// Fuera del arranque (mensajes-viaje, R12): la campana de cliente llega en
+// su propio chunk cuando el marco del grupo cliente la monta.
+const CampanaMensajes = lazy(async () =>
+  import("../ui/CampanaMensajes").then((m) => ({ default: m.CampanaMensajes })),
+);
 import { MarcoApp } from "../ui/MarcoApp";
 import { CargandoSesion } from "./pantallas";
 import { SesionActiva, type EstadoDeAuth } from "./estado";
@@ -84,7 +90,11 @@ function MarcoDeSesion({
       campana={
         grupo === "monitoreo" ? (
           <CampanaNotificaciones api={auth.api} idSesion={auth.idSesion} />
-        ) : undefined
+        ) : (
+          <Suspense fallback={null}>
+            <CampanaMensajes api={auth.api} idSesion={auth.idSesion} />
+          </Suspense>
+        )
       }
     >
       {children}

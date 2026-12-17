@@ -9,6 +9,7 @@ import { Aviso } from "../../lib/ui/Aviso";
 import { Boton } from "../../lib/ui/Boton";
 import { Campo } from "../../lib/ui/Campo";
 import { ColaViajes } from "../../lib/ui/ColaViajes";
+import { ConversacionViaje } from "../../lib/ui/ConversacionViaje";
 import { DialogoCompartir } from "../../lib/ui/DialogoCompartir";
 import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
@@ -155,6 +156,7 @@ function MisViajes() {
                   ) : undefined
                 }
               />
+              <ConversacionViaje api={api} viajeId={viaje.id} />
               <TablaProgramadoVsReal
                 tramos={tramos}
                 tramo={busqueda.tramo}

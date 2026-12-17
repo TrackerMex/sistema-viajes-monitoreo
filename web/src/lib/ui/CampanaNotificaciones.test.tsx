@@ -10,6 +10,7 @@ import {
   type NotificacionPlanificacion,
   type RespuestaPlanificaciones,
 } from "../api/notificaciones";
+import type { ConversacionMensaje, RespuestaMensajes } from "../api/notificaciones-mensajes";
 import { falso } from "../auth/prueba/clerk-falso";
 import { YO, montar, respuestas, usarEntornoDePrueba, yo } from "../auth/prueba/entorno";
 import type { ClienteApi } from "../auth/api";
@@ -51,20 +52,41 @@ function respuesta(
   };
 }
 
+const RESPUESTA_MENSAJES_VACIA: RespuestaMensajes = {
+  conversaciones: [],
+  no_leidos: 0,
+  solo_lectura: false,
+};
+
 async function montarCampana(
   handler: (ruta: string, init?: RequestInit) => Promise<RespuestaPlanificaciones>,
+  handlerMensajes?: (ruta: string, init?: RequestInit) => Promise<RespuestaMensajes>,
 ) {
   const llamada = vi.fn((ruta: string, init?: RequestInit) => handler(ruta, init));
+  const llamadaMensajes = vi.fn((ruta: string, init?: RequestInit) =>
+    handlerMensajes ? handlerMensajes(ruta, init) : Promise.resolve(RESPUESTA_MENSAJES_VACIA),
+  );
   const api = Object.assign(llamada, {
-    GET: vi.fn(async (ruta: string, opts?: { signal?: AbortSignal }) => ({
-      data: await llamada(ruta, opts?.signal ? { signal: opts.signal } : undefined),
-    })),
-    POST: vi.fn(async (ruta: string, opts?: { body?: unknown }) => ({
-      data: await llamada(ruta, {
+    GET: vi.fn(async (ruta: string, opts?: { signal?: AbortSignal }) => {
+      if (ruta.includes("/notificaciones/mensajes")) {
+        return {
+          data: await llamadaMensajes(ruta, opts?.signal ? { signal: opts.signal } : undefined),
+        };
+      }
+      return {
+        data: await llamada(ruta, opts?.signal ? { signal: opts.signal } : undefined),
+      };
+    }),
+    POST: vi.fn(async (ruta: string, opts?: { body?: unknown }) => {
+      const init: RequestInit = {
         method: "POST",
         ...(opts?.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
-      }),
-    })),
+      };
+      if (ruta.includes("/notificaciones/mensajes")) {
+        return { data: await llamadaMensajes(ruta, init) };
+      }
+      return { data: await llamada(ruta, init) };
+    }),
   }) as unknown as ClienteApi & ReturnType<typeof vi.fn>;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -1074,8 +1096,6 @@ describe("B9 y N13 con la aplicación completa", () => {
       }),
     );
 
-    const { montar: _m } = { montar };
-    void _m;
     montar("/inicio");
     const usuario = userEvent.setup();
     await usuario.click(
@@ -1155,8 +1175,6 @@ describe("B9 y N13 con la aplicación completa", () => {
     });
     expect(postLote).toBe(postLoteAntes);
     expect(postTodas).toBe(postTodasAntes);
-    void falloLote;
-    void falloTodas;
   });
 
   it("N13 (contexto.idSesion): cambiar de cuenta monitorista con «Marcar todas» pendiente no confirma ni pisa la caché nueva", async () => {
@@ -1285,5 +1303,93 @@ describe("B9 y N13 con la aplicación completa", () => {
     });
     expect(document.body.textContent).not.toContain("Planificaciones marcadas como leídas.");
     expect(queryClient.getQueryCache().findAll({ queryKey: ["notificaciones"] })).toHaveLength(0);
+  });
+});
+
+describe("R12 (mensajes-viaje): sección «Mensajes» de monitoreo", () => {
+  const conversacion = (parcial: Partial<ConversacionMensaje> = {}): ConversacionMensaje => ({
+    viaje_id: 42,
+    folio: "TN-48340",
+    cliente: "Transportes del Norte",
+    ultimo_mensaje: {
+      id: 10,
+      autor_nombre: "Ana Ruiz",
+      origen: "cliente",
+      cuerpo: "Ya cargamos en Planta Silao.",
+      created_at: "2026-12-16T10:00:00-06:00",
+    },
+    no_leidos: 3,
+    ...parcial,
+  });
+  const mensajesDe = (conversaciones: ConversacionMensaje[]): RespuestaMensajes => ({
+    conversaciones,
+    no_leidos: conversaciones.reduce((acc, c) => acc + c.no_leidos, 0),
+    solo_lectura: false,
+  });
+
+  it("R12: el panel muestra Planificaciones y Mensajes, y abrir un aviso navega al detalle y marca solo esa conversación", async () => {
+    const posts: Array<{ ruta: string; cuerpo: unknown }> = [];
+    const { router } = await montarCampana(
+      async () => respuesta([lote()]),
+      async (ruta, init) => {
+        if (init?.method === "POST") {
+          posts.push({ ruta, cuerpo: JSON.parse(String(init.body ?? "{}")) });
+          return mensajesDe([conversacion({ no_leidos: 0 })]);
+        }
+        return mensajesDe([conversacion()]);
+      },
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer. Mensajes: 3 sin leer",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(within(panel).getByRole("heading", { name: "Planificaciones" })).toBeTruthy();
+    expect(within(panel).getByRole("heading", { name: "Mensajes" })).toBeTruthy();
+    // El cliente se ve en las dos secciones (lote y conversación).
+    expect(within(panel).getAllByText(/Transportes del Norte/)).toHaveLength(2);
+
+    await usuario.click(await within(panel).findByRole("button", { name: /TN-48340/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/viajes/42"));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({
+      ruta: "/api/v2/notificaciones/mensajes/marcar-leida",
+      cuerpo: { viaje_id: 42 },
+    });
+  });
+
+  it("R12/R13: sin mensajes la sección lo dice y las planificaciones no se vacían si la de mensajes falla", async () => {
+    await montarCampana(
+      async () => respuesta([lote()]),
+      async () => mensajesDe([]),
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    let panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(await within(panel).findByText("Sin mensajes sin leer.")).toBeTruthy();
+    expect(within(panel).getByText(/Transportes del Norte/)).toBeTruthy();
+    cleanup();
+
+    await montarCampana(
+      async () => respuesta([lote()]),
+      async () => {
+        throw new Error("mensajes rotos");
+      },
+    );
+    await usuario.click(
+      await screen.findByRole("button", {
+        name: "Planificaciones registradas por clientes: 1 sin leer",
+      }),
+    );
+    panel = await screen.findByRole("dialog", { name: /Planificaciones/i });
+    expect(await within(panel).findByText(/No se pudieron cargar los mensajes/)).toBeTruthy();
+    // Las planificaciones siguen visibles con su error-con-reintentar aparte.
+    expect(within(panel).getByText(/Transportes del Norte/)).toBeTruthy();
   });
 });
