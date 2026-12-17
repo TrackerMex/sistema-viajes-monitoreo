@@ -1,104 +1,115 @@
-# Implementación — migracion-importar-informes (parte de informes)
+# Implementación — migracion-importar-informes (borrador para cierre)
 
-El detalle de las vueltas de informes (periodo, PDF/CSV y descargas) está en
-`progress/migracion-importar-informes/informe-2.md` (secciones 2, 2b, 2d, 2i y
-2j) y en `informe-2g.md` (copias guardadas). La revisión cruzada que originó
-la 2j está en `cruce-informes.md`. Este archivo resume la parte de informes
-(R17–R28, R33, R34 y R40 en la API; R29–R39 en las pantallas de informes) al
-cierre de la feature; la parte de importación de Excel la resume su propia
-sección cuando se agregue.
+> Borrador de la vuelta de trazabilidad (encargo-trazar): lo entregado por
+> parte, las decisiones, lo que cambió fuera de la feature y lo que falta
+> por probar. Los huecos de R14, R15 y las corridas finales van marcados
+> como tales; se completan cuando tracker-oc cierre esas piezas.
 
-## Qué quedó construido
+## Qué se entregó, por parte
 
-- **Periodo (R17–R20).** Una sola pieza común
-  (`api/src/casos/informes/periodo.rs::calcular_periodo`) calcula el KPI por
-  viajes que cruzan el periodo inclusivo y el ejecutivo por la fecha local de
-  `salida_patio`, con los cinco conteos de R18, el desglose por tipo de
-  incidencia de R20 y la versión opaca de consulta. La vista es solo de
-  monitoreo (403 a roles cliente, también sin `formato`); las opciones de
-  cliente incluyen a quien solo tiene cancelados en el periodo.
-- **Copias guardadas (R21–R25).** Alta que recalcula en el servidor y compara
-  la versión, reemplazo solo de la copia nativa propia tras confirmación,
-  retiro lógico con versión y evento, y la proyección de cliente sin autor,
-  título libre, contactos, notas, instrucciones, texto libre de incidencias
-  ni el JSON interno. La identidad de la copia es autor, cliente, periodo y
-  filtros, con unicidad vigente (`0017`).
-- **Descargas (R26–R28).** PDF y CSV del periodo consultado y de las copias
-  guardadas, generados por completo antes de enviar cabeceras de éxito. El
-  periodo exige `If-Match` con la versión vista; la copia conserva su hora
-  de cálculo como referencia en el PDF. Límites: 10 000 filas, 500 páginas,
-  25 MiB y 30 s, con una sola plaza de archivo compartida (429 sin cola).
-  El nombre del archivo lleva tipo y fechas ISO, nunca el id interno. Un
-  carácter que la fuente no tiene sale como «?» y el PDF lo declara al final
-  (enmienda técnica del leader, 2026-12-17).
-- **Paridad (R40).** `api/tests/informes_paridad.rs` contrasta los cálculos y
-  el guardado/retiro contra las fotografías de escrituras y contra valores
-  calculados a mano del JavaScript de Bitácora, incluida la P6 de la 17 (el
-  seguimiento histórico coincidente y el despacho sin tramo no suman). Cada
-  diferencia deliberada va por id en `docs/api-v2.md`.
+**Contrato, migración y plantillas (parte 1).** La migración 0017 con
+lotes, diagnósticos, informes guardados y sus funciones restringidas
+`tracker_imp_*` / `tracker_informe_*`, el contrato OpenAPI publicado y
+las plantillas de mapeo por cliente con versión y evento (R7).
+
+**Lectura del libro (R8–R10).** `calamine` 0.40.0 en un proceso aparte
+con presupuestos de tiempo y memoria: un libro con fórmulas, macros,
+vínculos externos u objetos se rechaza sin procesarlo; inspección de
+hojas y encabezados por HTTP.
+
+**Revisión de filas (R11–R13, dominio).** Normalización de celdas
+(`celdas.rs`), correspondencias (`columnas.rs`) y la revisión completa
+(`revision.rs`): obligatorios, agrupación por folio/unidad/día, reglas
+de programación compartidas con la 13/15, empalmes, duplicados y
+papelera clasificados por identidad completa.
+
+**Alta del lote (R16) y diagnósticos (R27).** `aplicar()` en la
+transacción del confirmador con las funciones de la 0017: unidades
+auxiliares, viajes nuevos o ampliados, tramos pendientes, un despacho
+por tramo sin aviso de planificación, firma de ruta sin sumar usos,
+eventos y cierre del lote — todo o nada. El CSV de diagnósticos descarga
+con el mismo escape que el de informes. Firma publicada en
+`firma-aplicar.md`.
+
+**Informes (R17–R28).** La pieza común del periodo (KPI por viajes que
+cruzan, ejecutivo por salida de patio local), copias guardadas con
+recalculo y versión, retiro lógico, proyección de cliente cerrada, y
+PDF/CSV con límites (10 000 filas, 500 páginas, 25 MiB, 30 s) en
+`pdf.rs`.
+
+**Pantallas (R29–R39).** Importar con correspondencias y vista previa,
+KPIs e Informes con filtros e indicadores, Mis informes del cliente, y
+los estados (vacío, cargando, error, sin permiso, solo lectura) con
+capturas en `progress/migracion-importar-informes/`.
+
+**Paridad y contrato (R40–R41).** `informes_paridad.rs` contra las
+fotografías de escrituras y los cálculos del JS de Bitácora, con las
+diferencias deliberadas por id en `docs/api-v2.md`; el contrato
+publicado se afirma en `lectura_openapi.rs` (R41).
 
 ## Decisiones
 
-- **PDF con krilla 0.8.2 y skrifa 0.42.1** sobre la Inter 4.1 estática
-  versionada en `api/assets/` (licencia OFL 1.1 al lado): solo texto y
-  geometría de la biblioteca, glifos dibujados sin `simple-text`, sin
-  operadores concatenados ni recursos remotos. El texto del usuario se trata
-  como texto y el CSV neutraliza las fórmulas antes de entrecomillar.
-  Detalle y motivo en `docs/stack.md` §5 y en la sonda
-  `progress/migracion-importar-informes/sonda-pdf.md`.
-- **Una sola pieza común de periodo** para la vista, el PDF, el CSV y el
-  guardado: nadie recalcula por su cuenta, y la versión de consulta liga
-  filtros, usuario, alcance y todos los valores proyectados.
-- **La copia la calcula el servidor.** El PHP confiaba contadores, autor y
-  filas al navegador; v2 solo acepta título, cliente, periodo, filtros y
-  versión, y rechaza con 400 cualquier campo que imponga datos (R22).
-- **Sin descarga desde Sheets ni por URL.** El archivo entra solo como
-  `.xlsx` local; no hay peticiones salientes ni credenciales ajenas (R8/R9).
-- **Bordes contra la consulta real.** Se borraron las funciones puras
-  `cruza_periodo`/`salida_en_periodo`, que solo usaban sus propias pruebas;
-  los bordes de periodo (medianoche exacta, un segundo antes, cancelado, sin
-  salida de patio, sin fecha final) se afirman ahora sobre la SQL real.
+- La copia la calcula el servidor: el alta solo acepta título, cliente,
+  periodo, filtros y versión; filas, contadores y autor impuestos por el
+  cliente se rechazan (R22).
+- La vista del periodo es solo de monitoreo (403 también sin formato);
+  los clientes solo leen copias guardadas de sus clientes, con la
+  proyección cerrada de design §8.
+- El PDF se dibuja con `krilla` 0.8.2 + `skrifa` 0.42.1 sobre la Inter
+  4.1 versionada (OFL 1.1): sin `simple-text`, sin recursos remotos; un
+  carácter fuera de la fuente sale como «?» y el PDF lo declara al final
+  (enmienda del leader, 2026-12-17).
+- La firma de ruta y el alta usan las funciones restringidas de la 0017
+  (`tracker_imp_*`, rol dueño `tracker_importacion`); el lector de Excel
+  corre en un proceso aparte vigilado, con presupuestos de expansión,
+  estructura, tiempo y memoria antes de analizar el libro.
+- Bajo 768 px la tabla del informe se lee como tarjetas (folio y
+  económico de título, resto con etiqueta); «En curso» va en `texto`,
+  nunca en el verde de «A tiempo» (`docs/visual-direction.md`).
 
-## Resultados reales (al cierre de esta parte)
+## Cambios fuera de la feature
 
-- `informes_archivos` 10/10, `informes_periodo` 5/5, `informes_paridad` 2/2
-  e `informes_guardados` (suite de oc2) contra `tracker_dev_16`;
-  `cargo test --lib` 138/138 (incluidos los 6 de `pdf.rs` y los de dominio).
-- `cargo clippy --all-targets -- -D warnings` y `cargo fmt --check` limpios.
-- Web: `InformesPeriodo` 13/13 en unitarias, `typecheck` y `lint` limpios, y
-  `E2E_PUERTO=4186` sobre `importar-informes.spec.ts` 28/28 en los cuatro
-  anchos. La trazabilidad R17–R41 está llena en
-  `specs/migracion-importar-informes/traceability.md` (la columna del commit
-  la completa el leader).
-- Volumen medido en su vuelta: 2 000 filas de textos largos generaron el PDF
-  en ~123 ms en release (264 698 B, 125 páginas) y `pdftotext` extrajo los
-  2 000 folios exactamente una vez.
-- Mutaciones verificadas en cada vuelta (rojas y revertidas): el borde del
-  periodo en la SQL, la huella de versión sin las filas, el `If-Match`
-  opcional, la versión vacía desde la web y la ruta del PDF en el contrato.
-  Las salidas concretas están en las secciones 2d, 2i y 2j de `informe-2.md`
-  y en la nota de la prueba R41 (`lectura_openapi.rs`).
+- **Plaza común de archivos** (`api/src/plaza.rs`, de la parte 1): Excel,
+  PDF y CSV comparten la misma reserva de concurrencia (429
+  `limite` con `Retry-After`); la lectura del libro la toma por
+  operación y usuario.
+- **Diálogo aparte**: el diálogo de confirmación de importar se carga
+  como chunk separado y se precarga con el marco (`29cdce9`), para no
+  pesar en el bundle inicial.
+- **`concordancia.ts`** (`web/src/lib/dominio/concordancia.ts`): una
+  sola función para los conteos en texto («1 tramo nuevo», «0 tramos
+  nuevos»), usada por todos los textos con contador de Importar.
+- **Fuentes y dependencias nuevas**: `@fontsource-variable/inter` ya
+  estaba en el sistema de diseño; de esta feature son `calamine`
+  0.40.0 (lectura XLSX), `krilla` 0.8.2 + `skrifa` 0.42.1 y `sha1` 0.11
+  (etiqueta de la firma de ruta), con `BSD-2-Clause` agregada a
+  `api/deny.toml` por `arrayref`. La Inter estática 4.1 quedó versionada
+  en `api/assets/` con su licencia OFL.
 
-## Riesgos y pendientes conocidos
+## Seguridad del lector
 
-- **La plaza de archivo de Excel sigue siendo de la parte 1.** La de PDF/CSV
-  quedó preparada en `pdf.rs` (`adquirir_plaza_de_archivo`); cuando la
-  importación exponga la suya hay que moverla a un módulo compartido y usar
-  la misma instancia en los dos lados para que el 429 sea de verdad único.
-- **R27 (diagnósticos) sin prueba de API en este árbol.** El CSV de detalle
-  de informes sí está probado; el de errores de un lote de importación solo
-  tiene la prueba de la web (`r34_descargar_diagnosticos_…`). Anotado en la
-  trazabilidad para que no se lea como cubierto.
-- **R39 (accesibilidad) parcial.** Axe, objetivos de 44 × 44, los cuatro
-  anchos y el movimiento reducido están en el e2e; el foco visible de 2 px y
-  el retorno de foco al cerrar estos diálogos no tienen aserción propia en
-  este spec (los cubre el sistema de diseño en otros e2e).
-- **Contrato versionado.** `r27_el_contrato_de_la_web_esta_al_dia` exige
-  regenerar `web/src/lib/api/openapi.json`/`tipos.ts` tras cada cambio de
-  contrato; al cerrar esta parte esa regeneración corresponde a tracker-oc2
-  (encargo 2k), que también hace `viaje_id` opcional y usa el 409 de la
-  copia repetida en la web.
-- El servidor Postgres compartido de desarrollo (5433) se satura con tres
-  agentes en paralelo: las suites de esta feature se corren con
-  `--test-threads=1` y algún `PoolTimedOut` aislado puede repetirse sin
-  cambio de código.
+El libro nunca se procesa en el proceso de la API: una sonda separada
+fija si `calamine` distingue fórmula de valor calculado (no distingue,
+así que las fórmulas se rechazan al inspeccionar el XML); el proceso
+tiene presupuestos de expansión del paquete, estructura, tiempo y
+memoria, y un libro protegido, con macros, vínculos externos, objetos o
+fórmulas se rechaza sin crear lote. El archivo entra solo como `.xlsx`
+local de hasta 25 MiB; no se acepta URL ni se hace ninguna petición
+saliente. Los diagnósticos nunca repiten el valor de la celda.
+
+## Lo que no se probó (huecos marcados)
+
+- **R14 (vista previa) y R15 (confirmación):** en curso en este árbol;
+  sus pruebas existen pero sin commit al cierre de este borrador. La
+  trazabilidad los deja «pendiente» hasta que tengan hash. **Hueco.**
+- **Corrida final completa** (`./init.sh`, `cargo test` y `pnpm test`
+  enteros con el lector en proceso aparte y la plaza común): pendiente
+  de la integración de R14/R15. Las suites parciales corrieron por vuelta.
+  **Hueco.**
+- **Error de consulta en Informes con el vacío visible**: defecto
+  encontrado en la revisión visual, con su prueba roja en
+  `InformesPeriodoError.test.tsx` (la corrección es de tracker-oc, que
+  tiene `InformesPeriodo.tsx` en esta vuelta). **Hueco.**
+- La paridad de la importación (R40) está roja a propósito
+  (`d95dba7`) hasta que la vista previa exista sobre el libro versionado
+  `preview-rows.xlsx`.

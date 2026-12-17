@@ -197,6 +197,16 @@
   grid-template-columns: 1fr 1fr auto;
 }
 
+/* Celda de la tabla de informe en modo tarjetas (<768 px): su etiqueta de
+ * columna va por `data-etiqueta`, como título del valor a la derecha. */
+@utility celda-con-etiqueta {
+  &::before {
+    content: attr(data-etiqueta);
+    flex-shrink: 0;
+    color: var(--color-texto-2);
+  }
+}
+
 /* Ancho mínimo de la tabla de informe: por debajo de ahí se desplaza en
  * su contenedor en vez de partir las celdas. */
 @utility ancho-minimo-tabla {

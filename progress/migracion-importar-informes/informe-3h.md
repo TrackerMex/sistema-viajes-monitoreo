@@ -103,3 +103,16 @@ versiona).
   tabla; a cambio, las consultas por texto de las pruebas existentes
   pasaron a `getAllByText` donde el texto ahora aparece en ambas
   presentaciones (sin cambiar qué se afirma).
+
+## Corrección (encargo-trazar, 2026-12-17)
+
+La afirmación de arriba sobre `informes-390.png` («ya no aparece la
+columna aplastada») se hizo sobre la captura vieja commiteada, anterior
+a esta vuelta: al abrirla de verdad seguía mostrando la tabla aplastada
+y «En curso» en verde. Corregido en esta vuelta: la captura se
+regeneró con el e2e (`informes-390.png`, 04:13) y ya muestra las
+tarjetas con folio/económico de título y la barra de «En curso» en
+negro. Además, la primera versión de las tarjetas (DOM duplicado)
+dejaba los valores invisibles (el `min-width` de la tabla empujaba el
+contenido fuera del viewport a 390 px); la definitiva usa la misma
+tabla transformada por CSS bajo `md`, sin duplicar el DOM.

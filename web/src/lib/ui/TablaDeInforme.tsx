@@ -50,36 +50,6 @@ export function TablaDeInforme({
 }: PropsDeTablaDeInforme) {
   return (
     <Tarjeta tono="hoja" className="min-w-0 wrap-anywhere">
-      {tarjetas ? (
-        <ul className="flex min-w-0 flex-col gap-4 md:hidden" aria-label={`${titulo} en tarjetas`}>
-          {filas.map((fila, indice) => (
-            <li key={indice} className="min-w-0 rounded-tarjeta border border-borde p-3">
-              <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-titulo-tarjeta">
-                <span className="wrap-anywhere">{fila[0]}</span>
-                {fila[1] != null ? <span className="text-texto-2">{fila[1]}</span> : null}
-              </p>
-              <dl className="mt-2 flex flex-col gap-2">
-                {columnas.slice(2).map((columna, indiceCelda) => (
-                  <div
-                    key={columna.id}
-                    className="flex min-w-0 items-baseline justify-between gap-3"
-                  >
-                    <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
-                    <dd
-                      className={cn(
-                        "min-w-0 wrap-anywhere text-right",
-                        columna.derecha && "tabular-nums",
-                      )}
-                    >
-                      {fila[indiceCelda + 2]}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {apiladaEnMovil ? (
         <ul
           className="flex min-w-0 flex-col gap-5 sm:hidden"
@@ -109,15 +79,16 @@ export function TablaDeInforme({
           ))}
         </ul>
       ) : null}
-      <div
-        className={cn(
-          "min-w-0 overflow-x-auto",
-          apiladaEnMovil && "hidden sm:block",
-          tarjetas && "hidden md:block",
-        )}
-      >
-        <Table aria-label={titulo} className="ancho-minimo-tabla [&_td]:min-w-24 [&_th]:min-w-24">
-          <TableHeader>
+      <div className={cn("min-w-0 overflow-x-auto", apiladaEnMovil && "hidden sm:block")}>
+        <Table
+          aria-label={titulo}
+          className={cn(
+            tarjetas ? "md:ancho-minimo-tabla" : "ancho-minimo-tabla",
+            "[&_td]:min-w-24 [&_th]:min-w-24",
+            tarjetas && "max-md:block max-md:[&_td]:min-w-0 max-md:[&_th]:min-w-0",
+          )}
+        >
+          <TableHeader className={tarjetas ? "max-md:hidden" : undefined}>
             <TableRow>
               {columnas.map((columna) => (
                 <TableHead
@@ -133,19 +104,40 @@ export function TablaDeInforme({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={tarjetas ? "max-md:block max-md:space-y-3" : undefined}>
             {filas.map((fila, indice) => (
-              <TableRow key={indice}>
+              <TableRow
+                key={indice}
+                className={
+                  tarjetas
+                    ? "max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 max-md:rounded-tarjeta max-md:border max-md:border-borde max-md:p-3"
+                    : undefined
+                }
+              >
                 {fila.map((celda, indiceCelda) => (
                   <TableCell
                     key={indiceCelda}
+                    data-etiqueta={
+                      tarjetas && indiceCelda >= 2 ? columnas[indiceCelda]?.etiqueta : undefined
+                    }
                     className={cn(
                       "wrap-anywhere",
                       columnas[indiceCelda]?.anchoMinimo && "ancho-minimo-dato",
                       columnas[indiceCelda]?.derecha && "text-right tabular-nums",
+                      tarjetas &&
+                        indiceCelda === 0 &&
+                        "max-md:text-titulo-tarjeta max-md:font-medium",
+                      tarjetas && indiceCelda === 1 && "max-md:text-texto-2",
+                      tarjetas &&
+                        indiceCelda >= 2 &&
+                        "celda-con-etiqueta max-md:flex max-md:basis-full max-md:items-baseline max-md:justify-between max-md:gap-3",
                     )}
                   >
-                    {celda}
+                    {tarjetas && indiceCelda >= 2 ? (
+                      <span className="min-w-0 text-right">{celda}</span>
+                    ) : (
+                      celda
+                    )}
                   </TableCell>
                 ))}
               </TableRow>

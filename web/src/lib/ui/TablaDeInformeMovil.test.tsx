@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-// mapa-en-vivo no; migracion-importar-informes (16), R30/R37 (encargo 3h):
-// bajo 768 px cada tramo es una tarjeta (folio y económico de título, el
-// resto con su etiqueta); desde 768 la tabla se desplaza en su marco con
-// foco de teclado.
+// migracion-importar-informes (16), R30/R37 (encargo 3h): bajo 768 px la
+// misma tabla se lee como tarjetas —folio y económico de título (celdas 1
+// y 2 con ese trato), el resto con su etiqueta (`data-etiqueta` + `::before`);
+// desde 768 sigue la tabla y su marco se desplaza con foco de teclado.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ const COLUMNAS = [
 const FOLIO_LARGO = `TN-${"A".repeat(40)}`;
 
 describe("TablaDeInforme en celular", () => {
-  it("R30: bajo 768 cada tramo es una tarjeta con folio y económico de título", () => {
+  it("R30: bajo md la tabla se vuelve tarjetas con folio y económico de título", () => {
     render(
       <TablaDeInforme
         titulo="Detalle del informe ejecutivo"
@@ -34,21 +34,18 @@ describe("TablaDeInforme en celular", () => {
         ]}
       />,
     );
-    const lista = screen.getByRole("list", { name: /en tarjetas/i });
-    expect(lista.className).toContain("md:hidden");
-    // El folio se lee completo en el título de su tarjeta, sin partirse
-    // letra por renglón en el título (la clase lo permite pero el nodo
-    // trae el texto entero).
-    expect(lista.textContent).toContain(FOLIO_LARGO);
-    // El resto va con su etiqueta.
-    expect(lista.textContent).toContain("Salida de patio");
-    expect(lista.textContent).toContain("Validado");
-
-    // La tabla sigue presente para pantallas anchas, oculta bajo md.
     const tabla = screen.getByRole("table", { name: "Detalle del informe ejecutivo" });
-    const contenedorTabla = tabla.parentElement?.parentElement;
-    expect(contenedorTabla?.className).toContain("hidden");
-    expect(contenedorTabla?.className).toContain("md:block");
+    expect(tabla.className).toContain("max-md:block");
+    const encabezado = tabla.querySelector("thead");
+    expect(encabezado?.className).toContain("max-md:hidden");
+
+    const folio = screen.getByText(FOLIO_LARGO);
+    expect(folio.textContent).toBe(FOLIO_LARGO);
+    expect(folio.className).toContain("max-md:text-titulo-tarjeta");
+
+    const tramo = document.querySelector('td[data-etiqueta="Tramo"]');
+    expect(tramo?.textContent).toBe("1");
+    expect(tramo?.className).toContain("celda-con-etiqueta");
   });
 
   it("R30: el contenedor de la tabla se desplaza con foco de teclado", () => {
