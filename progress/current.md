@@ -115,3 +115,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 ~15:57 (automatización) — salud del compose
 - La 20 cayó por cuarta vez, otra vez entorno_dev r8_compose: tracker-db-1 regresó a unhealthy porque el repo creció a 18 migraciones (0017+0018) y la imagen solo trae 16 en /migraciones, mientras la base tracker tenía 16 aplicadas. Arreglo sin recrear contenedores: db/migrations copiado a /migraciones en el contenedor, 0017 y 0018 aplicadas a la base tracker con su registro sqlx (checksum SHA-384). Resultado: 18/18 y tracker-db-1 healthy estable. Lección: el healthcheck migraciones-al-dia exige resincronizar imagen o base al agregar migraciones; rebuild de la imagen queda para la 21.
 - Despachado: agy2 repite el init completo de la 20 (4.º intento, causas de entorno resueltas); oc2 previsualiza la fusión de la 20 sobre main; oc3 prepara la verificación de bloqueos de la 18 en todo-union (solo lectura).
+
+## Corrida 2026-12-17 ~16:07 (interactiva: acelerar)
+- A petición del humano: máximo paralelismo. Despachado: oc2 unión de prueba 20 en integracion-20 (resolver ~25 conflictos contra main actual conservando portal/0017/0018 y todo el mapa; regenerar contrato; focalizadas); oc4 arranque de la 18 en feat/motor-reglas (migración 0019 + dominio/casos, encargos 1-2); sq2 plan web/SSE de la 18 en todo-union (solo documento). oc3 sigue con bloqueos 18; agy2 con el init repetido de la 20 (4.º intento, único init completo vivo: los demás solo focalizadas).
+- sq1 sigue bloqueado (herdr rechaza prompts): se deja fuera.
