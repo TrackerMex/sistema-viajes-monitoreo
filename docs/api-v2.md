@@ -566,3 +566,19 @@ se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografí
 El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
 `marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.
 
+
+## Informes (16): diferencias deliberadas con el PHP fotografiado
+
+Paridad ejecutable en `api/tests/informes_paridad.rs` contra las fotografías
+de escrituras de `informe-4.md`. Cada diferencia va por id, con su motivo;
+ninguna es aceptación general: son los cambios que la spec de la 16 manda
+sobre el comportamiento heredado.
+
+| Id | PHP (fotografiado) | v2 | Motivo |
+|---|---|---|---|
+| `inf-guardar-contadores` | `guardar_informe.php` guarda los contadores, el autor y las filas que manda el navegador (`total_despachos`, `a_tiempo`, `datos_informe` como texto) | `POST /informes` solo recibe título, cliente, periodo, filtros y `version_consulta`; el servidor recalcula y compara la versión (409 si cambió) | R22: la copia no puede imponer filas ni contadores; un contador del cliente no es evidencia |
+| `inf-guardar-identidad` | Actualiza «el último» informe de la misma fecha, cliente y creador, sin versión | Identidad por autor, cliente, periodo y filtros con unicidad vigente; reemplazar exige `If-Match` con la versión de la copia | R22/P9: sin identidad estable, dos guardados pisarían la misma copia ajena |
+| `inf-eliminar-fisico` | `eliminar_informe.php` borra la fila (`DELETE`) | `DELETE /informes/{id}` retira con marca, fecha y actor; la fila y sus descargas quedan fuera de lista, detalle y archivos | R25: el retiro lógico conserva la auditoría y los viajes intactos |
+| `inf-detalle-cliente` | El detalle devuelve el JSON guardado tal cual, también a un lector (con autor y texto libre) | El cliente solo ve la proyección: título «Informe ejecutivo», sin autor, teléfonos, notas, instrucciones ni JSON interno | R21: la copia interna no es visible para roles de cliente en ningún campo |
+| `inf-sheet-descargar` | `sheet_descargar` baja un Google Sheet por URL a XLSX en base64 | No existe ninguna ruta de descarga desde Sheets ni por URL; el archivo entra solo como `.xlsx` local (`POST /importaciones/hojas`) | R8/R9 y retiro de la fila 28 de la 17: sin peticiones salientes ni credenciales ajenas |
+| `inf-periodo-gps` | La validación GPS del ejecutivo se infiere al dibujar; una fecha de validación sola puede leerse como validado | Se clasifica por conceptos (`ok`/`pending`/`na`, con la forma legada de solo seleccionados): «Validado», «Validación parcial», «No aplica», «Pendiente de validación» | R19: la fecha sola no valida; el caso «con fecha pero sin validar» queda «Pendiente de validación» |

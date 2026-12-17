@@ -94,6 +94,14 @@ pub struct DetalleDelError {
     pub code: String,
     /// Texto para el usuario, en español; nunca trae detalles internos.
     pub message: String,
+    /// Solo en el 409 de copia de informe duplicada (R22): el id de la
+    /// copia vigente para poder reemplazarla.
+    #[schema(minimum = 1)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub informe_id: Option<i64>,
+    /// Versión vigente de esa copia, para el `If-Match` del reemplazo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// Los errores que puede dar cualquier ruta con sesión (R1, R3).

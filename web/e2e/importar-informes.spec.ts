@@ -92,6 +92,7 @@ const PERIODO_OK = {
 };
 
 async function instalarFeature(page: Page, rol: string) {
+  const descargas: Array<{ formato: string; ifMatch: string | undefined }> = [];
   await instalarApiSintetica(page, { rol: rol as never });
   await page.route("**/api/v2/**", async (route) => {
     const url = new URL(route.request().url());
@@ -102,6 +103,20 @@ async function instalarFeature(page: Page, rol: string) {
         contentType: "application/json",
         body: JSON.stringify(cuerpo),
       });
+    if (ruta === "/api/v2/viajes" && url.searchParams.has("formato")) {
+      descargas.push({
+        formato: url.searchParams.get("formato") ?? "",
+        ifMatch: route.request().headers()["if-match"],
+      });
+      if (url.searchParams.get("formato") === "pdf") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/pdf",
+          body: "%PDF-1.4 informe de prueba",
+        });
+      }
+      return responder(200, {});
+    }
     if (ruta === "/api/v2/fase")
       return responder(200, {
         escritura_nativa: true,
@@ -228,6 +243,7 @@ async function instalarFeature(page: Page, rol: string) {
       });
     return route.fallback();
   });
+  return { descargas };
 }
 
 test("R29/R39: importar valida, confirma y pasa axe con controles de 44 × 44", async ({
@@ -474,4 +490,23 @@ test("R39: con movimiento reducido no hay transiciones en importar e informes", 
   );
   expect(duraciones.length).toBeGreaterThan(0);
   for (const d of duraciones) expect(d).toMatch(/^quieto /);
+});
+
+test("R26/R33: descargar el periodo consulta manda la versión consultada en If-Match", async ({
+  page,
+}) => {
+  const { descargas } = await instalarFeature(page, "monitorista");
+  await page.goto("/informes");
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+
+  const descarga = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar PDF" }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toContain("2026-12-01");
+  await expect.poll(() => descargas.length).toBe(1);
+  expect(descargas[0]?.formato).toBe("pdf");
+  expect(descargas[0]?.ifMatch).toBe('"v-consulta-1"');
 });

@@ -77,4 +77,6 @@ Diferencias con los tipos locales de la web:
 
 ## Cambios posteriores
 
-Ninguno.
+### v2 (parte 2 en curso, 2026-12-16)
+
+`GET /api/v2/viajes` acepta `vista_informe=kpis|ejecutivo` (obligatorios `desde` y `hasta`), `categoria` (`a_tiempo|con_retraso|en_ruta|programados|cancelados`) y `pagina_detalle`/`limite_detalle`. Con la vista, la respuesta trae `informe` (`InformeDePeriodo`) y `facetas.clientes` (`{cliente_id, nombre, viajes}`); sin ella, la respuesta normal no cambia. `openapi.json` y `tipos.ts` ya están regenerados con estas formas. La pieza común es `casos::informes::periodo::calcular_periodo` (firma publicada por la parte 2; la usan la vista, guardar/reemplazar y las descargas).

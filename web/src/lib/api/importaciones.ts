@@ -150,31 +150,27 @@ export async function consultarPeriodo(
   filtros: FiltrosDePeriodo,
   signal?: AbortSignal,
 ): Promise<RespuestaInformePeriodo> {
-  // Pendiente de la v2 del contrato (parte 2): `vista_informe`, `categoria`,
-  // `pagina_detalle` y `limite_detalle` aún no están en los parámetros
-  // generados de `GET /api/v2/viajes`, ni el campo `informe` en su respuesta.
-  // Se quita este cast acotado cuando se publique `contrato-listo.md` v2.
-  const consulta = {
-    vista_informe: vista,
-    desde: filtros.desde,
-    hasta: filtros.hasta,
-    ...(filtros.clientes ? { clientes: String(filtros.clientes) } : {}),
-    ...(filtros.unidad ? { unidad: filtros.unidad } : {}),
-    ...(filtros.estado ? { estado: filtros.estado } : {}),
-    ...(filtros.categoria ? { categoria: filtros.categoria } : {}),
-    pagina_detalle: filtros.paginaDetalle ?? 1,
-    limite_detalle: filtros.limiteDetalle ?? 25,
-  };
   const { data } = await api.GET("/api/v2/viajes", {
-    params: { query: consulta } as unknown as {
-      query: NonNullable<OperationsViajes["parameters"]["query"]>;
+    params: {
+      query: {
+        vista_informe: vista,
+        desde: filtros.desde,
+        hasta: filtros.hasta,
+        ...(filtros.clientes ? { clientes: String(filtros.clientes) } : {}),
+        ...(filtros.unidad ? { unidad: filtros.unidad } : {}),
+        ...(filtros.estado
+          ? { estado: filtros.estado as "planificado" | "en_curso" | "completado" | "cancelado" }
+          : {}),
+        ...(filtros.categoria ? { categoria: filtros.categoria } : {}),
+        pagina_detalle: filtros.paginaDetalle ?? 1,
+        limite_detalle: filtros.limiteDetalle ?? 25,
+      },
     },
     ...(signal ? { signal } : {}),
   });
-  return data as unknown as RespuestaInformePeriodo;
+  if (!data?.informe) throw new Error("Respuesta del periodo incompleta.");
+  return { informe: data.informe };
 }
-
-type OperationsViajes = import("./tipos").operations["listar_viajes"];
 
 export async function listarInformes(
   api: ClienteApi,
@@ -258,20 +254,22 @@ export async function descargarPeriodo(
   vista: "kpis" | "ejecutivo",
   filtros: FiltrosDePeriodo,
   formato: "pdf" | "csv",
+  versionConsulta: string,
 ): Promise<Blob> {
-  // Mismo cast pendiente de la v2 que en `consultarPeriodo`.
-  const consulta = {
-    vista_informe: vista,
-    formato,
-    desde: filtros.desde,
-    hasta: filtros.hasta,
-    ...(filtros.clientes ? { clientes: String(filtros.clientes) } : {}),
-    ...(filtros.unidad ? { unidad: filtros.unidad } : {}),
-    ...(filtros.estado ? { estado: filtros.estado } : {}),
-  };
   const { data } = await api.GET("/api/v2/viajes", {
-    params: { query: consulta } as unknown as {
-      query: NonNullable<OperationsViajes["parameters"]["query"]>;
+    params: {
+      query: {
+        vista_informe: vista,
+        formato,
+        desde: filtros.desde,
+        hasta: filtros.hasta,
+        ...(filtros.clientes ? { clientes: String(filtros.clientes) } : {}),
+        ...(filtros.unidad ? { unidad: filtros.unidad } : {}),
+        ...(filtros.estado
+          ? { estado: filtros.estado as "planificado" | "en_curso" | "completado" | "cancelado" }
+          : {}),
+      },
+      header: { "If-Match": versionConComillas(versionConsulta) },
     },
     parseAs: "blob",
   });

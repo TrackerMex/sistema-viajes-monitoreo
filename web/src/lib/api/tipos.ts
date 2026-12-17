@@ -1714,6 +1714,14 @@ export interface components {
             id: number;
             nombre: string;
         };
+        /** @description Un cliente con viajes, para el filtro de informes (16, R17). */
+        FacetaDeCliente: {
+            /** Format: int64 */
+            cliente_id: number;
+            nombre: string;
+            /** Format: int64 */
+            viajes: number;
+        };
         /** @description Una unidad con viajes, para el filtro de unidad (R11). */
         FacetaDeUnidad: {
             cliente_nombre: string;
@@ -1734,6 +1742,8 @@ export interface components {
          *     mucho 2 000 filas.
          */
         FacetasDeViajes: {
+            /** @description Solo con `vista_informe` (16, R17): clientes con viajes en la selección. */
+            clientes?: components["schemas"]["FacetaDeCliente"][] | null;
             unidades: components["schemas"]["FacetaDeUnidad"][];
         };
         /**
@@ -2134,6 +2144,7 @@ export interface components {
         /** @description `GET /api/v2/viajes` (R5). */
         ListadoDeViajes: {
             facetas?: components["schemas"]["FacetasDeViajes"] | null;
+            informe?: components["schemas"]["InformeDePeriodo"] | null;
             /** Format: int64 */
             limite: number;
             orden: components["schemas"]["OrdenDeViajes"];
@@ -9142,11 +9153,30 @@ export interface operations {
                 con_tramos?: boolean;
                 /** @description Agrega `resumen` y `facetas`. */
                 incluir_resumen?: boolean;
+                /** @description `kpis` o `ejecutivo`: agrega `informe` y `facetas.clientes` (16, R17–R19). */
+                vista_informe?: string;
+                /**
+                 * @description `pdf` o `csv`: descarga el periodo consultado en vez del listado
+                 *     (16, R26–R27; csv solo en ejecutivo). Solo monitoreo.
+                 */
+                formato?: string;
+                /**
+                 * @description Categoría de tramo del detalle (`a_tiempo`, `con_retraso`, `en_ruta`,
+                 *     `programados`, `cancelados`); solo con `vista_informe`.
+                 */
+                categoria?: string;
+                /** @description Página del detalle del informe (con `vista_informe`). */
+                pagina_detalle?: number;
+                /** @description Filas del detalle del informe por página (con `vista_informe`). */
+                limite_detalle?: number;
                 orden?: components["schemas"]["OrdenDeViajes"];
                 limite?: number;
                 pagina?: number;
             };
-            header?: never;
+            header?: {
+                /** @description `version_consulta` que vio la persona; obligatoria con `formato`, opcional en el listado normal (16, R26) */
+                "If-Match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

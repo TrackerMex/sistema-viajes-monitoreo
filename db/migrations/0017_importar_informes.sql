@@ -95,6 +95,10 @@ CREATE TABLE informes_control (
     desde           date,
     hasta           date,
     filtros         jsonb,
+    -- Para buscar y filtrar la lista en SQL sin leer el detalle (2h):
+    -- la unidad del filtro y los económicos de las filas guardadas.
+    unidad_id       bigint,
+    economicos      text[]      NOT NULL DEFAULT '{}',
     version         text        NOT NULL CHECK (version ~ '^[A-Za-z0-9_-]{1,128}$'),
     cancelados      integer,
     calculado_en    timestamptz,
@@ -135,6 +139,8 @@ CREATE TABLE informes_proyeccion (
     cancelados         integer     NOT NULL CHECK (cancelados >= 0),
     total_incidencias  integer     NOT NULL CHECK (total_incidencias >= 0),
     detalle            jsonb       NOT NULL,
+    unidad_id          bigint,
+    economicos         text[]      NOT NULL DEFAULT '{}',
     retirado_en        timestamptz,
     CONSTRAINT ck_informes_proyeccion_totales CHECK (
         a_tiempo + con_retraso + en_ruta + programados + cancelados = total_tramos
@@ -256,10 +262,11 @@ GRANT INSERT (cliente_id, created_by_usuario_id, titulo, fecha_despacho, total_d
       UPDATE (titulo, total_despachos, a_tiempo, con_retraso, en_ruta, programados,
               total_incidencias, datos_informe)
     ON informes_guardados TO tracker_importacion;
-GRANT UPDATE (version, cancelados, calculado_en, actualizado_en, retirado_en, retirado_por)
+GRANT UPDATE (version, cancelados, calculado_en, actualizado_en, retirado_en, retirado_por,
+              unidad_id, economicos)
     ON informes_control TO tracker_importacion;
 GRANT UPDATE (version, total_tramos, a_tiempo, con_retraso, en_ruta, programados, cancelados,
-              total_incidencias, detalle, retirado_en)
+              total_incidencias, detalle, retirado_en, unidad_id, economicos)
     ON informes_proyeccion TO tracker_importacion;
 
 -- Importación: solo admin, con la escritura encendida y un cliente activo.
@@ -656,12 +663,17 @@ $$;
 -- vigente con esa identidad, falla uq_informes_control_vigente (23505).
 CREATE FUNCTION tracker_informe_guardar(cliente bigint, titulo_nuevo text, periodo_desde date,
     periodo_hasta date, filtros_nuevos jsonb, version_nueva text, calculado timestamptz,
-    totales jsonb, interno text, visible jsonb) RETURNS TABLE (id bigint, creado_en timestamptz)
+    totales jsonb, interno text, visible jsonb, p_unidad bigint)
+    RETURNS TABLE (id bigint, creado_en timestamptz)
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     nuevo bigint;
     creado timestamptz;
+    econ text[];
 BEGIN
+    econ := COALESCE((SELECT array_agg(DISTINCT f->>'economico')
+                        FILTER (WHERE f->>'economico' IS NOT NULL AND f->>'economico' <> '')
+                        FROM jsonb_array_elements(interno::jsonb -> 'filas') f), '{}');
     PERFORM tracker_informe_exigir(cliente);
     IF octet_length(interno) > 16 * 1024 * 1024 OR btrim(titulo_nuevo) = '' THEN
         RAISE EXCEPTION 'La copia del informe no es válida' USING ERRCODE = 'check_violation';
@@ -674,18 +686,18 @@ BEGIN
         (totales->>'programados')::integer, (totales->>'total_incidencias')::integer, interno)
     RETURNING g.id, g.fecha_creacion INTO nuevo, creado;
     INSERT INTO informes_control (informe_id, nativo, autor_id, autor_nombre, cliente_id, desde, hasta,
-        filtros, version, cancelados, calculado_en, creado_en, actualizado_en)
+        filtros, unidad_id, economicos, version, cancelados, calculado_en, creado_en, actualizado_en)
     SELECT nuevo, true, u.id, u.nombre, cliente, periodo_desde, periodo_hasta, filtros_nuevos,
-        version_nueva, (totales->>'cancelados')::integer, calculado, creado, creado
+        p_unidad, econ, version_nueva, (totales->>'cancelados')::integer, calculado, creado, creado
       FROM usuarios u WHERE u.id = tracker_usuario_actual();
     INSERT INTO informes_proyeccion (informe_id, cliente_id, desde, hasta, version, creado_en,
         total_tramos, a_tiempo, con_retraso, en_ruta, programados, cancelados, total_incidencias,
-        detalle)
+        detalle, unidad_id, economicos)
     VALUES (nuevo, cliente, periodo_desde, periodo_hasta, version_nueva, creado,
         (totales->>'total_tramos')::integer, (totales->>'a_tiempo')::integer,
         (totales->>'con_retraso')::integer, (totales->>'en_ruta')::integer,
         (totales->>'programados')::integer, (totales->>'cancelados')::integer,
-        (totales->>'total_incidencias')::integer, visible);
+        (totales->>'total_incidencias')::integer, visible, p_unidad, econ);
     RETURN QUERY SELECT nuevo, creado;
 END
 $$;
@@ -694,12 +706,17 @@ $$;
 -- Cliente, periodo, filtros y fecha de creación no cambian. Falso si no hay una
 -- copia suya con esa versión.
 CREATE FUNCTION tracker_informe_reemplazar(informe bigint, version_esperada text, titulo_nuevo text,
-    version_nueva text, calculado timestamptz, totales jsonb, interno text, visible jsonb)
+    version_nueva text, calculado timestamptz, totales jsonb, interno text, visible jsonb,
+    p_unidad bigint)
     RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     c informes_control;
+    econ text[];
 BEGIN
+    econ := COALESCE((SELECT array_agg(DISTINCT f->>'economico')
+                        FILTER (WHERE f->>'economico' IS NOT NULL AND f->>'economico' <> '')
+                        FROM jsonb_array_elements(interno::jsonb -> 'filas') f), '{}');
     SELECT * INTO c FROM informes_control x WHERE x.informe_id = informe AND x.nativo
        AND x.autor_id = tracker_usuario_actual() AND x.retirado_en IS NULL;
     IF NOT FOUND THEN RETURN false; END IF;
@@ -708,7 +725,8 @@ BEGIN
         RAISE EXCEPTION 'La copia del informe no es válida' USING ERRCODE = 'check_violation';
     END IF;
     UPDATE informes_control x SET version = version_nueva, calculado_en = calculado,
-        cancelados = (totales->>'cancelados')::integer, actualizado_en = now()
+        cancelados = (totales->>'cancelados')::integer, actualizado_en = now(),
+        unidad_id = p_unidad, economicos = econ
      WHERE x.informe_id = informe AND x.version = version_esperada AND x.retirado_en IS NULL;
     IF NOT FOUND THEN RETURN false; END IF;
     UPDATE informes_guardados g SET titulo = titulo_nuevo,
@@ -721,7 +739,8 @@ BEGIN
         total_tramos = (totales->>'total_tramos')::integer, a_tiempo = (totales->>'a_tiempo')::integer,
         con_retraso = (totales->>'con_retraso')::integer, en_ruta = (totales->>'en_ruta')::integer,
         programados = (totales->>'programados')::integer, cancelados = (totales->>'cancelados')::integer,
-        total_incidencias = (totales->>'total_incidencias')::integer, detalle = visible
+        total_incidencias = (totales->>'total_incidencias')::integer, detalle = visible,
+        unidad_id = p_unidad, economicos = econ
      WHERE p.informe_id = informe;
     RETURN true;
 END

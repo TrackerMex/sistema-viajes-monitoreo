@@ -7375,6 +7375,59 @@
             }
           },
           {
+            "name": "vista_informe",
+            "in": "query",
+            "description": "`kpis` o `ejecutivo`: agrega `informe` y `facetas.clientes` (16, R17–R19).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "description": "`pdf` o `csv`: descarga el periodo consultado en vez del listado\n(16, R26–R27; csv solo en ejecutivo). Solo monitoreo.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Categoría de tramo del detalle (`a_tiempo`, `con_retraso`, `en_ruta`,\n`programados`, `cancelados`); solo con `vista_informe`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina_detalle",
+            "in": "query",
+            "description": "Página del detalle del informe (con `vista_informe`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite_detalle",
+            "in": "query",
+            "description": "Filas del detalle del informe por página (con `vista_informe`).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1
+            }
+          },
+          {
             "name": "orden",
             "in": "query",
             "required": false,
@@ -7402,6 +7455,18 @@
               "format": "int64",
               "maximum": 10000,
               "minimum": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "`version_consulta` que vio la persona; obligatoria con `formato`, opcional en el listado normal (16, R26)",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -11783,6 +11848,28 @@
           }
         }
       },
+      "FacetaDeCliente": {
+        "type": "object",
+        "description": "Un cliente con viajes, para el filtro de informes (16, R17).",
+        "required": [
+          "cliente_id",
+          "nombre",
+          "viajes"
+        ],
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "viajes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "FacetaDeUnidad": {
         "type": "object",
         "description": "Una unidad con viajes, para el filtro de unidad (R11).",
@@ -11848,6 +11935,16 @@
           "unidades"
         ],
         "properties": {
+          "clientes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FacetaDeCliente"
+            },
+            "description": "Solo con `vista_informe` (16, R17): clientes con viajes en la selección."
+          },
           "unidades": {
             "type": "array",
             "items": {
@@ -13123,6 +13220,17 @@
               {
                 "$ref": "#/components/schemas/FacetasDeViajes",
                 "description": "Solo con `incluir_resumen=true`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "informe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InformeDePeriodo",
+                "description": "Solo con `vista_informe=kpis|ejecutivo` (16, R17–R19)."
               },
               {
                 "type": "null"

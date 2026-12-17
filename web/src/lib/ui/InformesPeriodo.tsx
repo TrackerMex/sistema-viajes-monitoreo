@@ -151,6 +151,10 @@ export function InformesPeriodo({
   const [informe, setInforme] = useState<InformeDePeriodo | null>(null);
   const [cargando, setCargando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
+  const [falloDescarga, setFalloDescarga] = useState<{
+    mensaje: string;
+    conflicto: boolean;
+  } | null>(null);
   const [sinPermiso, setSinPermiso] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -214,6 +218,7 @@ export function InformesPeriodo({
       if (secuencia.current !== miSecuencia) return;
       setInforme(respuesta.informe);
       setConsultados(filtrosConsulta);
+      setFalloDescarga(null);
       setSinPermiso(false);
     } catch (error) {
       if (secuencia.current !== miSecuencia) return;
@@ -281,7 +286,7 @@ export function InformesPeriodo({
           desde: consultados.desde,
           hasta: consultados.hasta,
           estado: consultados.estadoFiltro || null,
-          version_consulta: informe.version_consulta,
+          version_consulta: "",
         },
         nuevaClave(),
       );
@@ -296,8 +301,9 @@ export function InformesPeriodo({
   };
 
   const descargarActual = async (formato: "pdf" | "csv") => {
-    if (enVuelo.current || !consultados || desactualizado) return;
+    if (enVuelo.current || !consultados || desactualizado || !informe?.version_consulta) return;
     enVuelo.current = true;
+    setFalloDescarga(null);
     try {
       const blob = await descargarPeriodo(
         api,
@@ -309,14 +315,30 @@ export function InformesPeriodo({
           estado: consultados.estadoFiltro || undefined,
         },
         formato,
+        informe.version_consulta,
       );
       descargarBlob(blob, `informe-${consultados.desde}-a-${consultados.hasta}.${formato}`);
     } catch (error) {
-      setFallo(
-        error instanceof ErrorDeApi
-          ? error.message
-          : "No se pudo descargar el informe. Vuelve a intentarlo.",
-      );
+      if (error instanceof ErrorDeApi && error.estado === 409) {
+        setFalloDescarga({
+          mensaje:
+            "Los datos cambiaron desde que consultaste. Vuelve a consultar para descargar el informe actual.",
+          conflicto: true,
+        });
+      } else if (
+        error instanceof ErrorDeApi &&
+        (error.estado === 413 ||
+          error.estado === 422 ||
+          error.estado === 429 ||
+          error.estado === 503)
+      ) {
+        setFalloDescarga({ mensaje: error.message, conflicto: false });
+      } else {
+        setFalloDescarga({
+          mensaje: "No se pudo descargar el informe. Vuelve a intentarlo.",
+          conflicto: false,
+        });
+      }
     } finally {
       enVuelo.current = false;
     }
@@ -596,7 +618,12 @@ export function InformesPeriodo({
                 </Boton>
                 <Boton
                   variante="borde"
-                  disabled={soloLectura || categoria !== null || desactualizado || enVuelo.current}
+                  disabled={
+                    soloLectura ||
+                    categoria !== null ||
+                    desactualizado ||
+                    !informe?.version_consulta
+                  }
                   onClick={() => void descargarActual("pdf")}
                 >
                   Descargar PDF
@@ -605,7 +632,10 @@ export function InformesPeriodo({
                   <Boton
                     variante="borde"
                     disabled={
-                      soloLectura || categoria !== null || desactualizado || enVuelo.current
+                      soloLectura ||
+                      categoria !== null ||
+                      desactualizado ||
+                      !informe?.version_consulta
                     }
                     onClick={() => void descargarActual("csv")}
                   >
@@ -613,6 +643,26 @@ export function InformesPeriodo({
                   </Boton>
                 ) : null}
               </div>
+              {falloDescarga ? (
+                <Aviso
+                  tono="error"
+                  acciones={
+                    falloDescarga.conflicto ? (
+                      <Boton
+                        variante="borde"
+                        onClick={() => {
+                          setFalloDescarga(null);
+                          void consultar(pagina, categoria);
+                        }}
+                      >
+                        Volver a consultar
+                      </Boton>
+                    ) : undefined
+                  }
+                >
+                  {falloDescarga.mensaje}
+                </Aviso>
+              ) : null}
               {copiaGuardada ? (
                 <Aviso tono="exito">
                   Informe guardado en Informes.{" "}

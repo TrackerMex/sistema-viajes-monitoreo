@@ -17,4 +17,5 @@ pub mod domain;
 pub mod error;
 pub mod importador;
 pub mod limite;
+pub mod pdf;
 pub mod routes;

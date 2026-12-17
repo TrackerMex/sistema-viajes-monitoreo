@@ -13,6 +13,7 @@ pub mod despachos;
 pub mod enlaces;
 pub mod guardar_viaje;
 pub mod incidencias;
+pub mod informes;
 pub mod kpis;
 pub mod monitoreo;
 pub mod notificaciones;

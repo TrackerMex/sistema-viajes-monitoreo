@@ -479,6 +479,39 @@ describe("InformesPeriodo", () => {
     expect(await screen.findByText(/No se pudo descargar/)).toBeTruthy();
   });
 
+  it("r33_descargar_con_version_vieja_muestra_el_cambio_y_permite_volver_a_consultar", async () => {
+    const { api } = await montar();
+    await consultarPeriodo();
+    expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
+
+    let cabeceraVista: string | undefined;
+    (api.GET as ReturnType<typeof vi.fn>).mockImplementation(
+      async (
+        ruta: string,
+        opts?: { params?: { query?: { formato?: string }; header?: Record<string, string> } },
+      ) => {
+        if (ruta === "/api/v2/viajes" && opts?.params?.query?.formato) {
+          cabeceraVista = opts?.params?.header?.["If-Match"];
+          throw new ErrorDeApi(
+            409,
+            "conflicto",
+            "Alguien cambió estos datos mientras los editabas.",
+          );
+        }
+        if (ruta === "/api/v2/viajes") return { data: PERIODO_OK };
+        if (ruta === "/api/v2/informes") return { data: GUARDADOS };
+        throw new Error(`Ruta no simulada: ${ruta}`);
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Descargar PDF" }));
+    expect(await screen.findByText(/Los datos cambiaron desde que consultaste/)).toBeTruthy();
+    // La descarga mandó la versión consultada, entrecomillada.
+    expect(cabeceraVista).toBe('"v-consulta-1"');
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a consultar" }));
+    expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
+  });
+
   it("r38_textos_de_la_spec", async () => {
     const usuario = userEvent.setup();
     await montar({

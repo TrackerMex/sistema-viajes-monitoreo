@@ -120,6 +120,13 @@ pub enum AppError {
     ArchivoInvalido(String),
     /// `tipo_no_admitido` de las rutas que reciben un libro de Excel.
     ArchivoNoAdmitido,
+    /// `conflicto` al guardar un informe cuya identidad ya tiene copia
+    /// vigente del mismo autor (R22, cruce 10): el cuerpo lleva además
+    /// `informe_id` y `version` de esa copia para poder reemplazarla.
+    InformeDuplicado {
+        id: i64,
+        version: String,
+    },
 }
 
 /// Lo que nombra un 404 del portal (migracion-portal-cliente, R3).
@@ -200,6 +207,7 @@ impl AppError {
             // Portal del cliente.
             Self::NoEncontradoDe(_) => StatusCode::NOT_FOUND,
             Self::ConflictoDelPortal
+            | Self::InformeDuplicado { .. }
             | Self::Empalme(_)
             | Self::FolioRepetido(_)
             | Self::ViajeCerrado
@@ -249,7 +257,7 @@ impl AppError {
             Self::Interno => "error_interno",
             // Portal del cliente.
             Self::NoEncontradoDe(_) => "no_encontrado",
-            Self::ConflictoDelPortal => "conflicto",
+            Self::ConflictoDelPortal | Self::InformeDuplicado { .. } => "conflicto",
             Self::Empalme(_) => "empalme",
             Self::FolioRepetido(_) => "folio_repetido",
             Self::ViajeCerrado | Self::TramoCerrado => "estado_no_permite",
@@ -320,6 +328,9 @@ impl AppError {
             Self::ConflictoDelPortal => {
                 "Alguien cambió estos datos mientras los editabas. Vuelve a cargarlos y revisa \
                  tus cambios."
+            }
+            Self::InformeDuplicado { .. } => {
+                "Ya guardaste una copia de este informe. Reemplázala para actualizarla."
             }
             Self::Empalme(con) => {
                 let recurso = if con.por_unidad {
@@ -392,6 +403,11 @@ struct Cuerpo {
 struct Detalle {
     code: &'static str,
     message: Cow<'static, str>,
+    /// Solo en el 409 de copia duplicada (cruce 10): la copia vigente.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    informe_id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
 }
 
 impl IntoResponse for AppError {
@@ -402,10 +418,16 @@ impl IntoResponse for AppError {
             } => Some(reintentar_en_segundos),
             _ => None,
         };
+        let (informe_id, version) = match &self {
+            Self::InformeDuplicado { id, version } => (Some(*id), Some(version.clone())),
+            _ => (None, None),
+        };
         let cuerpo = Cuerpo {
             error: Detalle {
                 code: self.codigo(),
                 message: self.mensaje(),
+                informe_id,
+                version,
             },
         };
         let mut respuesta = (self.estado(), Json(cuerpo)).into_response();

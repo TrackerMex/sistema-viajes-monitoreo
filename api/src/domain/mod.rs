@@ -9,6 +9,8 @@ pub mod fechas;
 pub mod horarios;
 pub mod importaciones;
 pub mod incidencias;
+pub mod informes;
+pub mod informes_heredados;
 pub mod notificaciones;
 pub mod paginacion;
 pub mod programacion;
