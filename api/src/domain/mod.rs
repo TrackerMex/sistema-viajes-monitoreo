@@ -7,6 +7,7 @@ pub mod enlaces;
 pub mod estados;
 pub mod fechas;
 pub mod horarios;
+pub mod importaciones;
 pub mod incidencias;
 pub mod notificaciones;
 pub mod paginacion;

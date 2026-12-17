@@ -15,14 +15,14 @@ use crate::domain::horarios::{Instante, TramoProgramado, fecha_local_cdmx, inici
 pub const MAXIMO_DE_TRAMOS: usize = 20;
 
 pub const OBLIGATORIO: &str = "es obligatorio";
-const CITA_ANTES: &str = "debe ser posterior a la salida de patio del tramo";
-const SALIDA_CARGA_ANTES: &str = "debe ser posterior a la cita de carga del tramo";
-const DESCARGA_ANTES: &str = "debe ser posterior a la salida de carga del tramo";
-const TRAMO_ANTERIOR: &str = "debe ser posterior a la descarga del tramo anterior";
-const REGRESO_ANTES: &str = "debe ser posterior a la descarga del tramo";
-const REGRESO_SIN_PEDIR: &str = "solo se captura si el tramo requiere regreso a origen";
-const FECHA_PASADA: &str = "no puede ser de un día anterior a hoy";
-const FUERA_DEL_CALENDARIO: &str =
+pub const CITA_ANTES: &str = "debe ser posterior a la salida de patio del tramo";
+pub const SALIDA_CARGA_ANTES: &str = "debe ser posterior a la cita de carga del tramo";
+pub const DESCARGA_ANTES: &str = "debe ser posterior a la salida de carga del tramo";
+pub const TRAMO_ANTERIOR: &str = "debe ser posterior a la descarga del tramo anterior";
+pub const REGRESO_ANTES: &str = "debe ser posterior a la descarga del tramo";
+pub const REGRESO_SIN_PEDIR: &str = "solo se captura si el tramo requiere regreso a origen";
+pub const FECHA_PASADA: &str = "no puede ser de un día anterior a hoy";
+pub const FUERA_DEL_CALENDARIO: &str =
     "debe ser de un año entre el 1 y el 9999 en hora de Ciudad de México";
 
 /// Lo que el cliente programa de un tramo, ya recortado: un texto vacío es
