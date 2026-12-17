@@ -19,6 +19,7 @@ import { DialogoBaja } from "./DialogoBaja";
 import { DialogoOperador } from "./DialogoOperador";
 import { DialogoUnidad } from "./DialogoUnidad";
 import { TablaCatalogo } from "./TablaCatalogo";
+import { Entero, partible, Telefonos } from "./textos";
 type UnidadCatalogo = components["schemas"]["Unidad"];
 type OperadorCatalogo = components["schemas"]["Operador"];
 type ClienteDelPortal = components["schemas"]["ClienteDeSesion"];
@@ -189,32 +190,26 @@ export function PantallaUnidades({ api, rol, clientes }: PropsDePantallaUnidades
             datos.unidades.length ? (
               <TablaCatalogo
                 etiqueta="Unidades del cliente"
-                encabezados={[
-                  "Económico",
-                  "Placas",
-                  "Operador",
-                  "Teléfonos",
-                  "Equipos",
-                  <span className="sr-only" key="op">
-                    Opciones
-                  </span>,
-                ]}
-                filas={datos.unidades.map((unidad) => [
-                  unidad.economico,
-                  unidad.placas?.trim() || "—",
-                  unidad.operador?.trim() || "Sin asignar",
-                  unidad.telefonos?.trim() || "—",
-                  unidad.equipos?.trim() || "—",
-                  esEditor ? (
+                encabezados={["Económico", "Placas", "Operador", "Teléfonos", "Equipos"]}
+                filas={datos.unidades.map((unidad) => ({
+                  id: unidad.id,
+                  datos: [
+                    <Entero key="economico">{unidad.economico}</Entero>,
+                    unidad.placas?.trim() || "—",
+                    unidad.operador?.trim() || "Sin asignar",
+                    <Telefonos key="telefonos">{unidad.telefonos?.trim() || "—"}</Telefonos>,
+                    unidad.equipos?.trim() || "—",
+                  ],
+                  acciones: esEditor ? (
                     <Boton
                       variante="texto"
                       disabled={operacion.deshabilitado}
                       onClick={() => abrir({ tipo: "unidad", unidad })}
                     >
-                      Editar unidad {unidad.economico}
+                      Editar unidad {partible(unidad.economico)}
                     </Boton>
                   ) : null,
-                ])}
+                }))}
               />
             ) : (
               <Vacio>Todavía no hay unidades. Agrega la primera para programar viajes.</Vacio>
@@ -249,35 +244,32 @@ export function PantallaUnidades({ api, rol, clientes }: PropsDePantallaUnidades
             datos.operadores.length ? (
               <TablaCatalogo
                 etiqueta="Operadores del cliente"
-                encabezados={[
-                  "Nombre",
-                  "Teléfonos",
-                  <span className="sr-only" key="op">
-                    Opciones
-                  </span>,
-                ]}
-                filas={datos.operadores.map((operador) => [
-                  operador.nombre,
-                  operador.telefonos?.trim() || "—",
-                  esEditor ? (
-                    <span key="acciones" className="flex flex-wrap gap-1">
+                encabezados={["Nombre", "Teléfonos"]}
+                filas={datos.operadores.map((operador) => ({
+                  id: operador.id,
+                  datos: [
+                    operador.nombre,
+                    <Telefonos key="telefonos">{operador.telefonos?.trim() || "—"}</Telefonos>,
+                  ],
+                  acciones: esEditor ? (
+                    <>
                       <Boton
                         variante="texto"
                         disabled={operacion.deshabilitado}
                         onClick={() => abrir({ tipo: "operador", operador })}
                       >
-                        Editar operador {operador.nombre}
+                        Editar operador {partible(operador.nombre)}
                       </Boton>
                       <Boton
                         variante="texto"
                         disabled={operacion.deshabilitado}
                         onClick={() => abrir({ tipo: "baja-operador", operador })}
                       >
-                        Dar de baja a {operador.nombre}
+                        Dar de baja a {partible(operador.nombre)}
                       </Boton>
-                    </span>
+                    </>
                   ) : null,
-                ])}
+                }))}
               />
             ) : (
               <Vacio>
