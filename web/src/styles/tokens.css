@@ -198,12 +198,15 @@
 }
 
 /* Celda de la tabla de informe en modo tarjetas (<768 px): su etiqueta de
- * columna va por `data-etiqueta`, como título del valor a la derecha. */
+ * columna va por `data-etiqueta`, como título del valor a la derecha. Solo
+ * bajo el corte: en escritorio la etiqueta es el encabezado de la tabla. */
 @utility celda-con-etiqueta {
-  &::before {
-    content: attr(data-etiqueta);
-    flex-shrink: 0;
-    color: var(--color-texto-2);
+  @media (width < 48rem) {
+    &::before {
+      content: attr(data-etiqueta);
+      flex-shrink: 0;
+      color: var(--color-texto-2);
+    }
   }
 }
 
@@ -215,9 +218,15 @@
 
 /* Ancho mínimo de las columnas de folio y económico de la tabla de
  * informe: un valor normal cabe en una línea sin partirse, y uno largo
- * se parte con `wrap-anywhere` dentro de su celda. */
+ * se parte con `wrap-break-word` dentro de su celda (R25/R37, 3i). En
+ * una celda el mínimo debe ganarle al `min-w-24` general de la tabla,
+ * si no el folio normal se parte por el guion a 1440. */
 @utility ancho-minimo-dato {
   min-width: 8rem;
+
+  &:is(td, th) {
+    min-width: 8.5rem;
+  }
 }
 
 /* Trazo de 1.75 en todos los íconos de Lucide: la propiedad gana al atributo stroke-width. */

@@ -44,11 +44,26 @@ describe("TablaDeInforme", () => {
       />,
     );
     const folio = screen.getByText("TN-48340");
-    // Sin atajos: el folio se parte con wrap-anywhere si crece y su
-    // columna tiene el ancho mínimo que mantiene uno normal en una línea.
+    // Un folio normal cabe en una línea a 1440 (encargo 3i) con
+    // `wrap-break-word` (R25 prohíbe `nowrap`); uno largo sí se parte
+    // dentro de su celda (R37), sin truncarse.
     expect(folio.className).toContain("ancho-minimo-dato");
-    expect(folio.className).toContain("wrap-anywhere");
-    expect(folio.className).not.toContain("sin-partir");
+    expect(folio.className).toContain("wrap-break-word");
     expect(folio.className).not.toContain("whitespace-nowrap");
+
+    cleanup();
+    render(
+      <TablaDeInforme
+        titulo="Detalle con folio largo"
+        columnas={[
+          { id: "folio", etiqueta: "Folio", anchoMinimo: true },
+          { id: "ruta", etiqueta: "Ruta" },
+        ]}
+        filas={[[`TN-${"A".repeat(40)}`, "Patio León → Patio Querétaro"]]}
+      />,
+    );
+    const largo = screen.getByText(`TN-${"A".repeat(40)}`);
+    expect(largo.className).toContain("wrap-break-word");
+    expect(largo.className).not.toContain("whitespace-nowrap");
   });
 });

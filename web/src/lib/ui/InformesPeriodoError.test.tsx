@@ -229,6 +229,12 @@ async function consultarPeriodo() {
 }
 
 describe("InformesPeriodo con error de consulta", () => {
+  it("r34_sin_consultar_muestra_elegir_periodo_y_no_el_vacio_de_filtros", async () => {
+    await montar({});
+    expect(await screen.findByText("Elige un periodo y consulta.")).toBeTruthy();
+    expect(screen.queryByText("No hay tramos para estos filtros.")).toBeNull();
+  });
+
   it("r34_error_sin_datos_no_muestra_el_vacio", async () => {
     await montar({
       errorPeriodo: new ErrorDeApi(503, "base_no_disponible", "La base no está disponible."),

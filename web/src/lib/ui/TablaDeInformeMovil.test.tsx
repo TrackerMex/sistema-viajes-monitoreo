@@ -48,6 +48,26 @@ describe("TablaDeInforme en celular", () => {
     expect(tramo?.className).toContain("celda-con-etiqueta");
   });
 
+  it("R37: el encabezado no se parte y un folio normal cabe en una línea a 1440", () => {
+    render(
+      <TablaDeInforme
+        titulo="Detalle del informe ejecutivo"
+        columnas={COLUMNAS}
+        tarjetas
+        filas={[["TN-48340", "101", "1", "León → Querétaro", "16/12/2026 08:40", "Validado"]]}
+      />,
+    );
+    const encabezadoEconomico = screen.getByRole("columnheader", { name: "Económico" });
+    // Sin `wrap-anywhere` heredado: «Económico» es una palabra y se lee
+    // entera en su columna (R25 prohíbe `nowrap`; el ancho mínimo la sostiene).
+    expect(encabezadoEconomico.className).not.toContain("wrap-anywhere");
+    expect(encabezadoEconomico.className).not.toContain("whitespace-nowrap");
+    const folio = screen.getByText("TN-48340");
+    // `break-word`: un folio normal no se parte, uno largo sí (R37).
+    expect(folio.className).toContain("wrap-break-word");
+    expect(folio.className).not.toContain("wrap-anywhere");
+  });
+
   it("R30: el contenedor de la tabla se desplaza con foco de teclado", () => {
     render(
       <TablaDeInforme

@@ -14,8 +14,8 @@ export interface ColumnaDeInforme {
   derecha?: boolean | undefined;
   /**
    * Ancho mínimo con nombre para datos cortos que suelen caber en una
-   * línea (folio, económico): si crecen, se parten con `wrap-anywhere`
-   * dentro de su celda, sin truncar (3g).
+   * línea (folio, económico): si crecen, se parten con `wrap-break-word`
+   * dentro de su celda, sin truncar (3g/3i).
    */
   anchoMinimo?: boolean | undefined;
 }
@@ -49,7 +49,7 @@ export function TablaDeInforme({
   tarjetas = false,
 }: PropsDeTablaDeInforme) {
   return (
-    <Tarjeta tono="hoja" className="min-w-0 wrap-anywhere">
+    <Tarjeta tono="hoja" className="min-w-0">
       {apiladaEnMovil ? (
         <ul
           className="flex min-w-0 flex-col gap-5 sm:hidden"
@@ -66,7 +66,8 @@ export function TablaDeInforme({
                     <dt className="shrink-0 text-texto-2">{columna.etiqueta}</dt>
                     <dd
                       className={cn(
-                        "min-w-0 wrap-anywhere text-right",
+                        "min-w-0 text-right",
+                        columna.anchoMinimo ? "wrap-break-word" : "wrap-anywhere",
                         columna.anchoMinimo && "ancho-minimo-dato",
                       )}
                     >
@@ -84,7 +85,9 @@ export function TablaDeInforme({
           aria-label={titulo}
           className={cn(
             tarjetas ? "md:ancho-minimo-tabla" : "ancho-minimo-tabla",
-            "[&_td]:min-w-24 [&_th]:min-w-24",
+            // `min-w-28` (no 24): con 96 px el folio normal `TN-48340`
+            // no cabe y se parte por el guion a 1440 (3i, R37).
+            "[&_td]:min-w-28 [&_th]:min-w-28",
             tarjetas && "max-md:block max-md:[&_td]:min-w-0 max-md:[&_th]:min-w-0",
           )}
         >
@@ -121,7 +124,10 @@ export function TablaDeInforme({
                       tarjetas && indiceCelda >= 2 ? columnas[indiceCelda]?.etiqueta : undefined
                     }
                     className={cn(
-                      "wrap-anywhere",
+                      // El folio normal no se parte a 1440 (su min-content es
+                      // el folio entero); uno largo sí se parte dentro de su
+                      // celda al no caber (R37), sin truncarse.
+                      columnas[indiceCelda]?.anchoMinimo ? "wrap-break-word" : "wrap-anywhere",
                       columnas[indiceCelda]?.anchoMinimo && "ancho-minimo-dato",
                       columnas[indiceCelda]?.derecha && "text-right tabular-nums",
                       tarjetas &&

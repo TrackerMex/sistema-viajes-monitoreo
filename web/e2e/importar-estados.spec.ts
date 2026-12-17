@@ -376,3 +376,22 @@ test("R15/R29: el diálogo de confirmación se ve antes de aplicar y se captura"
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("R9/R30: la etiqueta de las tarjetas solo existe bajo 768 px", async ({ page }, testInfo) => {
+  await instalarFeature(page, "monitorista");
+  await page.goto("/informes");
+  await page.getByLabel(/^Desde/).fill("2026-12-01");
+  await page.getByLabel(/^Hasta/).fill("2026-12-16");
+  await page.getByRole("button", { name: "Consultar" }).click();
+  await expect(page.getByRole("button", { name: /Total \(5\)/ })).toBeVisible();
+  await page.waitForTimeout(600);
+  const contenido = await page.evaluate(() => {
+    const td = document.querySelector('td[data-etiqueta="Ruta"]');
+    return td ? getComputedStyle(td, "::before").content : "sin-td";
+  });
+  if (testInfo.project.name === "390") {
+    expect(contenido).toContain("Ruta");
+  } else {
+    expect(contenido).toBe("none");
+  }
+});

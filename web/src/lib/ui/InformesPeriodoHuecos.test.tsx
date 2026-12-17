@@ -5,7 +5,7 @@
 // la carga, y «Sin validación GPS» con gps nulo. Archivo nuevo: no toca las
 // pruebas existentes ni el componente.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -104,6 +104,11 @@ interface Opciones {
   guardados?: () => unknown;
   errorGuardar?: Error | null;
   errorRetirar?: Error | null;
+  /**
+   * Como el cliente real (`con-clerk.tsx`): un 503 solo_lectura bloquea la
+   * escritura común y la pantalla lo recibe por la prop `soloLectura`.
+   */
+  alResponderSoloLectura?: boolean;
 }
 
 async function montarConRouter(ui: ReactNode) {
@@ -127,10 +132,26 @@ async function montar(
   rol = "monitorista",
   modo: ModoInformes = "informes",
 ) {
-  const control = {
+  const control: {
+    trasBorrar: boolean;
+    errorGuardar: Error | null;
+    errorRetirar: Error | null;
+    aplicarSoloLectura?: (() => void) | undefined;
+    restaurarEscritura?: (() => void) | undefined;
+  } = {
     trasBorrar: false,
     errorGuardar: opciones.errorGuardar ?? null,
     errorRetirar: opciones.errorRetirar ?? null,
+  };
+  const alExplotar = (error: Error | null) => {
+    if (
+      opciones.alResponderSoloLectura &&
+      error instanceof ErrorDeApi &&
+      error.codigo === "solo_lectura"
+    ) {
+      control.aplicarSoloLectura?.();
+    }
+    if (error) throw error;
   };
   const api = {
     GET: vi.fn(async (ruta: string, init?: { params?: { query?: Record<string, unknown> } }) => {
@@ -151,7 +172,7 @@ async function montar(
     }),
     POST: vi.fn(async (ruta: string) => {
       if (ruta === "/api/v2/informes") {
-        if (control.errorGuardar) throw control.errorGuardar;
+        alExplotar(control.errorGuardar);
         return { data: { ...GUARDADOS.informes[0] } };
       }
       throw new Error(`Ruta no simulada: ${ruta}`);
@@ -159,21 +180,30 @@ async function montar(
     PUT: vi.fn(async () => ({ data: {} })),
     DELETE: vi.fn(async (ruta: string) => {
       if (ruta === "/api/v2/informes/{id}") {
-        if (control.errorRetirar) throw control.errorRetirar;
+        alExplotar(control.errorRetirar);
         control.trasBorrar = true;
         return { data: { id: 9, retirado_en: "2026-12-16T18:00:00-06:00" } };
       }
       throw new Error(`Ruta no simulada: ${ruta}`);
     }),
   };
-  await montarConRouter(
-    <Confirmaciones>
+  function ConFase() {
+    const [soloLectura, setSoloLectura] = useState(false);
+    control.aplicarSoloLectura = () => setSoloLectura(true);
+    control.restaurarEscritura = () => setSoloLectura(false);
+    return (
       <InformesPeriodo
         api={api as unknown as ClienteApi}
         rol={rol}
         clientes={CLIENTES}
         modo={modo}
+        soloLectura={soloLectura}
       />
+    );
+  }
+  await montarConRouter(
+    <Confirmaciones>
+      <ConFase />
     </Confirmaciones>,
   );
   return { api: api as unknown as ClienteApi & typeof api, control };
@@ -321,7 +351,7 @@ describe("InformesPeriodo huecos R31–R32 (arreglos 4i)", () => {
       "solo_lectura",
       "La aplicación está en modo de solo lectura.",
     );
-    const { api } = await montar({ errorGuardar: error503 });
+    const { api } = await montar({ errorGuardar: error503, alResponderSoloLectura: true });
     await consultarPeriodo();
     expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Título del informe/), {
@@ -348,7 +378,11 @@ describe("InformesPeriodo huecos R31–R32 (arreglos 4i)", () => {
       "solo_lectura",
       "La aplicación está en modo de solo lectura.",
     );
-    const { api } = await montar({ errorRetirar: error503 }, "monitorista", "guardados");
+    const { api } = await montar(
+      { errorRetirar: error503, alResponderSoloLectura: true },
+      "monitorista",
+      "guardados",
+    );
     fireEvent.click((await screen.findAllByRole("button", { name: "Retirar" }))[0]!);
     const dialogo = await screen.findByRole("dialog");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Retirar informe" }));
@@ -373,6 +407,53 @@ describe("InformesPeriodo huecos R31–R32 (arreglos 4i)", () => {
     ).toBeNull();
   });
 
+  it("R32: un cliente en «No hay informes guardados.» vuelve a Mis viajes, no a monitoreo", async () => {
+    await montar(
+      { guardados: () => ({ informes: [], total: 0, pagina: 1, limite: 25, solo_lectura: false }) },
+      "cliente_lector",
+      "guardados",
+    );
+    expect(await screen.findByText("No hay informes guardados.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver" }).getAttribute("href")).toBe("/mis-viajes");
+  });
+
+  it("R31: la vuelta de solo lectura habilita los botones sin recargar", async () => {
+    const error503 = new ErrorDeApi(
+      503,
+      "solo_lectura",
+      "La aplicación está en modo de solo lectura.",
+    );
+    const { control } = await montar({ errorGuardar: error503, alResponderSoloLectura: true });
+    await consultarPeriodo();
+    expect(await screen.findByRole("button", { name: /Total \(5\)/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Título del informe/), {
+      target: { value: "Informe de diciembre" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar informe" }));
+    expect(
+      await screen.findByText(
+        /No se pueden guardar cambios: la aplicación está en modo de solo lectura/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Guardar informe" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    await act(async () => {
+      control.restaurarEscritura?.();
+    });
+    expect(
+      screen.queryByText(
+        /No se pueden guardar cambios: la aplicación está en modo de solo lectura/,
+      ),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar informe" })).not.toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
   it("R32: «No hay informes guardados.» ofrece «Volver» y ningún vacío lleva ícono de éxito", async () => {
     await montar(
       { guardados: () => ({ informes: [], total: 0, pagina: 1, limite: 25, solo_lectura: false }) },
@@ -380,7 +461,7 @@ describe("InformesPeriodo huecos R31–R32 (arreglos 4i)", () => {
       "guardados",
     );
     expect(await screen.findByText("No hay informes guardados.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Volver" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver" }).getAttribute("href")).toBe("/inicio");
     const vacio = screen.getByText("No hay informes guardados.").closest("div");
     expect(
       vacio?.querySelector("svg.lucide-circle-check") ?? vacio?.querySelector(".text-ok"),
