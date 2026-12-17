@@ -13,6 +13,7 @@ pub mod incidencias;
 pub mod mapa;
 pub mod notificaciones;
 pub mod paginacion;
+pub mod programacion;
 pub mod refresco;
 pub mod roles;
 pub mod viajes;

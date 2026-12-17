@@ -1,6 +1,6 @@
 ---
 feature: "migracion-portal-cliente"
-status: draft # draft | approved
+status: approved # draft | approved
 tags: [harness, spec]
 ---
 
@@ -105,13 +105,25 @@ API de R42; esta feature la consume con `useFase()`.
   (R8) → caso de uso en la transacción de usuario, que empieza con
   `confirmar_escritura`. Las claves repetidas en el
   JSON se rechazan con un deserializador propio (serde_json se queda con la última
-  sin avisar).
+  sin avisar). Los campos reservados se buscan en el texto recibido, antes de
+  leerlo: un decimal o una clave repetida, que no se pueden leer, también dan 403
+  si el cuerpo trae uno. Solo en las rutas del portal (`SinCamposDeMonitoreo` en
+  `routes/mod.rs`): monitoreo usa los mismos extractores y sí escribe esos campos.
+- **Acceso que cambia a media petición (R1, R3, R6):** si la escritura falla con un
+  500 o con el 409 de un cambio que no tocó filas, `catalogos::del_editor` vuelve a
+  leer el rol y los clientes en otra transacción. Sin rol responde 403
+  `sin_acceso`; con otro rol, 403 `sin_permiso`; sin uno de sus clientes, el 404
+  de R3. Con el mismo acceso, el error se queda como estaba. El `42501` de
+  PostgreSQL no sirve para decidirlo: es el mismo si el usuario perdió su rol que
+  si a una migración le faltó un permiso, y ese segundo caso es un 500 nuestro.
 
 ### 2. Contrato de escritura (R5, R8, R9, R11, R25, R35, R39)
 
 - **Horarios:** RFC 3339 con zona explícita (`2026-12-17T08:40:00-06:00`); sin
   zona es 400. Se guardan como `timestamptz` y salen con el desplazamiento de
   `America/Mexico_City`, como en `migracion-lectura-viajes` (R4 de esa spec).
+  Enmienda técnica del 2026-12-16: un horario nuevo o cambiado cuyo día en Ciudad
+  de México no está entre los años 1 y 9999 es 400 `datos_invalidos` de ese campo.
 - **Nombres de campo en los errores:** como en el contrato, con los tramos
   contados desde 1, igual que su número (`tramos[2].cita_carga` es la cita de
   carga del tramo 2).
@@ -122,7 +134,7 @@ API de R42; esta feature la consume con `useFase()`.
 
   | Campo | Regla |
   | --- | --- |
-  | cuerpo | 64 KiB como máximo |
+  | cuerpo | 64 KiB como máximo; 1 MiB en `POST /viajes` y `PATCH /viajes/{id}`, para que 20 tramos con sus textos al tope no den 413 (Enmienda técnica del 2026-12-16) |
   | ids | enteros positivos de 64 bits |
   | `folio` | 1–100 caracteres |
   | `tramos` | 1–20 por viaje (también al agregar) |
@@ -255,11 +267,13 @@ API de R42; esta feature la consume con `useFase()`.
   `SECURITY DEFINER` pequeñas, una por operación de fila, que son de esta feature:
   `tracker_prog_insertar_viaje`, `tracker_prog_insertar_tramo`,
   `tracker_prog_actualizar_tramo`, `tracker_prog_actualizar_folio`,
-  `tracker_prog_insertar_despacho`, `tracker_prog_actualizar_despacho`,
+  `tracker_prog_actualizar_fechas`, `tracker_prog_insertar_despacho`,
+  `tracker_prog_actualizar_despacho`,
   `tracker_prog_registrar_ruta` y `tracker_prog_ocultar_ruta`. Su dueño es un rol
   `NOLOGIN` sin `BYPASSRLS` ni propiedad de tablas, con los privilegios de columna
-  justos; `search_path` fijo (`pg_catalog, public`), nombres calificados y
-  `EXECUTE` solo para `tracker_app`. Cada una comprueba
+  justos; `search_path` fijo (`pg_catalog, public, pg_temp`, con `pg_temp` al
+  final para que una tabla temporal no reemplace a una real) y `EXECUTE` solo para
+  `tracker_app`. Cada una comprueba
   `tracker_rol_actual() = 'cliente_editor'`, que el cliente esté en
   `tracker_clientes_del_usuario()`, que el viaje o tramo no esté en la papelera y
   su estado, y solo recibe columnas programadas y de ruta: la regla de oro queda
@@ -281,7 +295,8 @@ API de R42; esta feature la consume con `useFase()`.
   `cliente_id`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo`
   y `regla_proponente`). La migración de esta feature solo habilita, para el
   origen sesión de un `cliente_editor` como actor y de sus clientes, las acciones
-  del portal: `viaje_creado`, `tramo_creado`, `tramo_corregido`,
+  del portal: `viaje_creado`, `viaje_corregido` (las fechas del viaje, si un
+  tramo agregado o corregido las mueve: R22), `tramo_creado`, `tramo_corregido`,
   `folio_corregido`, `despacho_creado`, `despacho_corregido`, `unidad_creada`,
   `unidad_reactivada`, `unidad_cambiada`, `operador_creado`, `operador_cambiado`,
   `operador_baja`, `contacto_creado`, `contacto_cambiado`, `contacto_baja`,
@@ -295,6 +310,14 @@ API de R42; esta feature la consume con `useFase()`.
   petición con sesión (R25 de la 11). Las lecturas nuevas se prueban también con
   el rol de la API, como pide esa R25. Las pruebas de permisos y políticas de `migracion-auth-roles` (R14–R17
   de esa spec) se actualizan con cada permiso nuevo y su motivo.
+- **Tablas temporales (R48):** si `search_path` no nombra `pg_temp`, PostgreSQL lo
+  busca antes que nada, así que con SQL directo una tabla temporal
+  `accesos_efectivos` daba otro rol y otros clientes a la sesión. Se cierra dos
+  veces: la migración pone `pg_temp` al final en las guardas de las migraciones
+  anteriores que no lo tenían (las cinco de la 0004, `tracker_origen_visible` de la
+  0005 y `tracker_huella_papelera` de la 0010) y retira `TEMPORARY` a `PUBLIC` en la
+  base en que corre. Solo el importador usa tablas temporales, y corre como el
+  dueño de la base, que conserva el permiso.
 - **R48 por rol:** la prueba entra con SQL directo en la transacción de usuario
   de cada rol y comprueba que cada uno falla fuera de su camino: `monitorista` y
   `admin` reciben `42501` al llamar a `tracker_prog_*`; `cliente_lector`, `42501`
@@ -316,16 +339,26 @@ API de R42; esta feature la consume con `useFase()`.
   `planificador_campos_editados` (la lista de campos, como el PHP); si cambia la
   fecha de la salida de patio, cambia `fecha_programada` con la revisión de R20 y
   se vuelve a resolver el vínculo (R27).
+- **Un despacho que difiere de su tramo (R25):** monitoreo y el PHP también cambian
+  el despacho. `tracker_prog_actualizar_despacho` recibe los nombres de las
+  columnas que la petición cambia y solo escribe esas. El evento y
+  `planificador_campos_editados` salen de comparar el despacho consigo mismo, no
+  con el tramo; si el despacho ya tenía esos valores, no se toca ni deja evento.
+  `fecha_programada` va en el evento si cambia, pero no en
+  `planificador_campos_editados`, que solo lista lo que se captura (como el PHP).
 - **Catálogo:** la etiqueta es «<origen> → <destino>» recortada a 100 caracteres,
   como el PHP; si otra firma del cliente ya la tiene (es `UNIQUE` por cliente), se
   le agrega « · <lugar de carga>» y después « (2)», « (3)»…, siempre dentro de
   100 caracteres. El PHP pisaba la otra ruta con su `ON DUPLICATE KEY`.
 - **Uso de una ruta (R21):** al guardar un tramo solo se registra la firma: se
-  agrega con `veces_usada` 0, se completan los campos vacíos de una activa, y una
-  oculta sigue oculta (el PHP la reactivaba: diferencia de R46). Cada alta o
-  cambio de una fila del catálogo deja su evento (`ruta_agregada`,
-  `ruta_cambiada`). La suma de `veces_usada` no la hace esta feature (ver «Para
-  las features siguientes»).
+  agrega con `veces_usada` 0, los valores no vacíos del tramo reemplazan a los
+  de una activa (Enmienda técnica del 2026-12-16: manda R21), también `origen`,
+  `lugar_carga` y `destino`, que pueden cambiar de mayúsculas o acentos con la
+  misma firma, y una oculta sigue oculta (el PHP la reactivaba: diferencia de
+  R46). Una firma de más de 700 caracteres o de 2 600 bytes no entra al
+  catálogo. Cada alta o cambio de una fila del catálogo deja su evento
+  (`ruta_agregada`, `ruta_cambiada`). La suma de `veces_usada` no la hace esta
+  feature (ver «Para las features siguientes»).
 - **Rutas frecuentes (R29):** la misma consulta de
   `handle_buscar_rutas_historial` (catálogo más tramos agregados por firma) con
   sus prioridades, sin tramos en la papelera. `q` se busca como texto (sin
@@ -450,6 +483,23 @@ API de R42; esta feature la consume con `useFase()`.
 - No se repite ningún valor recibido en un error (R5). Correos y teléfonos de
   contactos son datos personales: no van a las trazas.
 - Ninguna variable de entorno nueva.
+
+## Piezas que la 13 no entregó (enmienda técnica del 2026-12-16)
+
+Aprobada por el leader con la aprobación general del humano del 2026-12-16. Este
+diseño las da por hechas, pero al comprobar el código no existen. Las crea esta
+feature, con el contrato que describe cada sección:
+
+- la guarda `UsuarioEditor` en `api/src/routes/auth.rs` (§1), junto a
+  `UsuarioMonitoreo`, `UsuarioAdmin` y `UsuarioCliente`;
+- `api/tests/fixtures/programacion/casos.json`, los casos compartidos por
+  `domain/horarios.rs` y el esquema de Zod (§3);
+- el `Campo` multilínea en `web/src/lib/ui/Campo.tsx` (§10): hoy cada pantalla usa su propio `textarea`;
+- `@tanstack/react-form` 1.33.6 y `zod` 4.6.7 en `web/package.json` (§10), ya
+  aprobados en `docs/stack.md` §5.
+
+`domain/horarios.rs`, `db/programacion.rs`, `db/recibos.rs`, `db/eventos.rs`,
+`Toast`, `Casilla` y la grabación de escrituras sí existen.
 
 ## Supuestos
 

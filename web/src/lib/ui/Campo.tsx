@@ -10,7 +10,7 @@ import { Input } from "./shadcn/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./shadcn/input-group";
 import { NativeSelect } from "./shadcn/native-select";
 
-export type TipoCampo = "texto" | "fecha" | "hora" | "seleccion" | "busqueda";
+export type TipoCampo = "texto" | "fecha" | "hora" | "seleccion" | "busqueda" | "multilinea";
 
 /** Lo que pone Campo en el control: no se pasa desde fuera. */
 type Propias = "type" | "className" | "required" | "disabled" | "aria-invalid" | "aria-describedby";
@@ -18,9 +18,9 @@ type Propias = "type" | "className" | "required" | "disabled" | "aria-invalid" |
 interface Comunes {
   etiqueta: string;
   /** Bajo la etiqueta, en texto-tenue (R14). */
-  ayuda?: string;
+  ayuda?: string | undefined;
   /** Debajo del control; sin texto no hay estado de error (R15). */
-  error?: string;
+  error?: string | undefined;
   obligatorio?: boolean;
   disabled?: boolean;
   className?: string;
@@ -28,7 +28,7 @@ interface Comunes {
 
 interface DeTexto extends Comunes, Omit<ComponentProps<"input">, Propias> {
   tipo: "texto" | "fecha" | "hora";
-  etiquetaOculta?: undefined;
+  etiquetaOculta?: boolean | undefined;
 }
 
 interface DeBusqueda extends Comunes, Omit<ComponentProps<"input">, Propias> {
@@ -43,7 +43,12 @@ interface DeSeleccion extends Comunes, Omit<ComponentProps<"select">, Propias> {
   etiquetaOculta?: undefined;
 }
 
-export type PropsDeCampo = DeTexto | DeBusqueda | DeSeleccion;
+interface DeMultilinea extends Comunes, Omit<ComponentProps<"textarea">, Propias> {
+  tipo: "multilinea";
+  etiquetaOculta?: undefined;
+}
+
+export type PropsDeCampo = DeTexto | DeBusqueda | DeSeleccion | DeMultilinea;
 
 const TIPO_DE_INPUT = { texto: "text", fecha: "date", hora: "time", busqueda: "search" } as const;
 
@@ -68,6 +73,16 @@ export function Campo(props: PropsDeCampo) {
   if (props.tipo === "seleccion") {
     const { tipo: _t, etiqueta: _e, ayuda: _a, error: _r, obligatorio: _o, ...nativas } = props;
     control = <NativeSelect {...nativas} {...delControl} className={undefined} />;
+  } else if (props.tipo === "multilinea") {
+    const { tipo: _t, etiqueta: _e, ayuda: _a, error: _r, obligatorio: _o, ...nativas } = props;
+    control = (
+      <textarea
+        {...nativas}
+        {...delControl}
+        rows={props.rows ?? 3}
+        className="min-h-11 w-full min-w-0 rounded-campo border border-borde-control bg-fondo px-3 py-2 text-cuerpo text-texto transition-colors outline-none placeholder:text-texto-tenue focus-visible:foco disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-control disabled:text-texto-tenue aria-invalid:border-retraso motion-reduce:transition-none"
+      />
+    );
   } else {
     const {
       tipo,

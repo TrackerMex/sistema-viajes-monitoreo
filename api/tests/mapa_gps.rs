@@ -15,6 +15,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use serde_json::{Value, json};
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{Acquire, PgPool};
 use tower::ServiceExt;
 use tracker_api::clerk::http::ClienteHttp;
@@ -645,6 +646,13 @@ async fn r3_una_pasada_cancelada_no_deja_la_llave_tomada(pool: PgPool) {
     .fetch_one(&pool)
     .await
     .unwrap();
+    // Con una sola conexión, lo que sigue a la cancelación espera a que sqlx la
+    // devuelva con su transacción ya deshecha.
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
     // Se cancela a media purga: muchos lotes de uno.
     let cancelada = tokio::time::timeout(
         Duration::from_millis(20),
@@ -655,10 +663,12 @@ async fn r3_una_pasada_cancelada_no_deja_la_llave_tomada(pool: PgPool) {
         cancelada.is_err(),
         "la pasada debía seguir en curso al cancelarse"
     );
-    // Ninguna sesión conserva la llave de la purga.
+    // Ninguna sesión de esta base conserva la llave: `pg_locks` es de todo el
+    // servidor y otras pruebas purgan a la vez en la suya.
     let tomadas: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM pg_locks \
-          WHERE locktype = 'advisory' AND granted AND objid::bigint = $1",
+          WHERE locktype = 'advisory' AND granted AND objid::bigint = $1 \
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
     )
     .bind(retencion::LLAVE_ADVISORY)
     .fetch_one(&pool)

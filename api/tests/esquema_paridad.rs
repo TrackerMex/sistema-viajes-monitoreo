@@ -317,6 +317,9 @@ async fn r1_las_mismas_claves_unicas_e_indices_con_su_nombre(pool: PgPool) {
                 && !INDICES_DE_PRODUCCION.contains(&i.nombre.as_str())
                 // Índice parcial propio de la lectura del día (R25, probado en esquema_indices).
                 && !(i.tabla == "viajes" && i.nombre == "idx_viajes_fin")
+                // El folio normalizado de cada cliente (migracion-portal-cliente,
+                // R19, probado en esquema_indices).
+                && !(i.tabla == "viajes" && i.nombre == "idx_viajes_cliente_folio_normalizado")
         })
         .collect();
 

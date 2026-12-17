@@ -22,10 +22,10 @@ use crate::db::sesion::TransaccionDeUsuario;
 use crate::domain::estados::{EstadoTramo, instante_valido};
 use crate::domain::fechas::Fecha;
 use crate::domain::horarios::{
-    Ocupacion, TramoProgramado, ocupacion, ocupacion_dias_completos, se_empalman,
-    validar_programacion,
+    Ocupacion, TramoProgramado, ocupacion, ocupacion_dias_completos, ocupacion_estimada,
+    se_empalman, validar_programacion,
 };
-use crate::error::AppError;
+use crate::error::{AppError, Empalmado};
 
 /// La identidad que ocupan los recursos de un viaje, ya leída bajo la RLS
 /// de la transacción.
@@ -181,7 +181,7 @@ async fn ids_de_despachos(
     Ok(ids)
 }
 
-pub(super) async fn bloquear_asesor(
+pub(crate) async fn bloquear_asesor(
     tx: &mut TransaccionDeUsuario,
     clave: &str,
 ) -> Result<(), AppError> {
@@ -219,7 +219,7 @@ async fn claves_de_texto(
     .await
 }
 
-async fn bloquear_texto(
+pub(crate) async fn bloquear_texto(
     tx: &mut TransaccionDeUsuario,
     recurso: &str,
     cliente: i64,
@@ -236,11 +236,11 @@ async fn bloquear_texto(
     Ok(())
 }
 
-fn clave_unidad(unidad_id: i64) -> String {
+pub(crate) fn clave_unidad(unidad_id: i64) -> String {
     format!("unidad:{unidad_id}")
 }
 
-fn clave_operador(operador_id: i64) -> String {
+pub(crate) fn clave_operador(operador_id: i64) -> String {
     format!("operador:{operador_id}")
 }
 
@@ -340,6 +340,190 @@ async fn bloquear_conjunto(
     let despachos = ids_de_despachos(tx, viaje_id, incluir_papelera).await?;
     if despachos != despachos_inicial {
         return Err(AppError::Conflicto);
+    }
+    Ok(())
+}
+
+// ── Empalmes (migracion-portal-cliente, R17, R18, R28 y R37) ─────────────
+
+/// Qué comparten dos viajes que se empalman.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Motivo {
+    Unidad,
+    Operador,
+}
+
+/// Un viaje activo que ocupa la unidad o el operador en un intervalo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Empalme {
+    pub viaje_id: i64,
+    pub folio: String,
+    pub estado: String,
+    pub unidad_id: i64,
+    pub economico: String,
+    pub operador_id: Option<i64>,
+    pub operador: Option<String>,
+    pub inicio: i64,
+    pub fin: i64,
+    pub motivo: Motivo,
+    /// Le faltan horarios: se tomó por días completos.
+    pub estimada: bool,
+}
+
+impl Empalme {
+    /// El 409 de R17, que dice qué está ocupado y por cuál viaje.
+    pub fn error(self) -> AppError {
+        let por_unidad = self.motivo == Motivo::Unidad;
+        AppError::Empalme(Box::new(Empalmado {
+            por_unidad,
+            nombre: if por_unidad {
+                self.economico
+            } else {
+                self.operador.unwrap_or_default()
+            },
+            folio: self.folio,
+        }))
+    }
+}
+
+/// Un viaje activo con su ocupación.
+struct Ocupado {
+    viaje_id: i64,
+    folio: String,
+    estado: String,
+    unidad_id: i64,
+    economico: String,
+    operador_id: Option<i64>,
+    operador: Option<String>,
+    ocupacion: Ocupacion,
+}
+
+/// Los viajes activos (Términos) de la unidad o de las unidades con ese
+/// operador, por id. Un viaje de otro cliente no existe para esta consulta.
+async fn ocupados(
+    tx: &mut TransaccionDeUsuario,
+    unidad_id: Option<i64>,
+    operador_id: Option<i64>,
+    excluir_viaje: Option<i64>,
+) -> Result<Vec<Ocupado>, AppError> {
+    let filas = sqlx::query(
+        "SELECT v.id, v.folio, v.estado::text AS estado, v.unidad_id, u.economico, \
+                o.id AS operador_id, coalesce(o.nombre, u.operador) AS operador, \
+                to_char(v.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, \
+                to_char(v.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, vt.tramo_numero, \
+                extract(epoch from vt.salida_patio)::bigint AS salida_patio, \
+                extract(epoch from vt.cita_carga)::bigint AS cita_carga, \
+                extract(epoch from vt.salida_carga)::bigint AS salida_carga, \
+                extract(epoch from vt.descarga_programada)::bigint AS descarga, \
+                extract(epoch from vt.regreso_origen_programado)::bigint AS regreso \
+         FROM viajes v \
+         JOIN unidades u ON u.id = v.unidad_id AND u.cliente_id = v.cliente_id \
+         LEFT JOIN operadores o ON o.id = u.operador_id AND o.cliente_id = u.cliente_id \
+         JOIN viaje_tramos vt ON vt.viaje_id = v.id AND vt.eliminado_at IS NULL \
+           AND vt.estado <> 'cancelado' \
+         WHERE v.eliminado_at IS NULL AND v.estado IN ('planificado', 'en_curso') \
+           AND v.id IS DISTINCT FROM $3 AND (v.unidad_id = $1 OR u.operador_id = $2) \
+           AND (tracker_es_monitoreo() OR v.cliente_id = ANY(tracker_clientes_del_usuario())) \
+         ORDER BY v.id, vt.tramo_numero, vt.id",
+    )
+    .bind(unidad_id)
+    .bind(operador_id)
+    .bind(excluir_viaje)
+    .fetch_all(tx.conexion())
+    .await?;
+
+    let mut viajes = Vec::new();
+    for grupo in
+        filas.chunk_by(|a, b| a.try_get::<i64, _>("id").ok() == b.try_get::<i64, _>("id").ok())
+    {
+        let mut tramos = Vec::with_capacity(grupo.len());
+        for fila in grupo {
+            tramos.push(TramoProgramado {
+                numero: fila.try_get("tramo_numero")?,
+                cancelado: false,
+                salida_patio: fila.try_get("salida_patio")?,
+                cita_carga: fila.try_get("cita_carga")?,
+                salida_carga: fila.try_get("salida_carga")?,
+                descarga: fila.try_get("descarga")?,
+                regreso: fila.try_get("regreso")?,
+            });
+        }
+        let fila = &grupo[0];
+        let fecha = |texto: String| Fecha::desde_texto(&texto).ok_or(AppError::Interno);
+        let desde = fecha(fila.try_get("fecha_inicio")?)?;
+        let hasta = fila
+            .try_get::<Option<String>, _>("fecha_fin")?
+            .map(fecha)
+            .transpose()?;
+        let Some(ocupacion) = ocupacion_estimada(&tramos, desde, hasta) else {
+            continue;
+        };
+        viajes.push(Ocupado {
+            viaje_id: fila.try_get("id")?,
+            folio: fila.try_get("folio")?,
+            estado: fila.try_get("estado")?,
+            unidad_id: fila.try_get("unidad_id")?,
+            economico: fila.try_get("economico")?,
+            operador_id: fila.try_get("operador_id")?,
+            operador: fila.try_get("operador")?,
+            ocupacion,
+        });
+    }
+    Ok(viajes)
+}
+
+/// Los viajes activos que se empalman con `intervalo` por la unidad o por el
+/// operador, por inicio de ocupación e id. Con los dos motivos a la vez, es la
+/// unidad. No bloquea: cada escritura la repite con sus bloqueos tomados (R10).
+pub async fn empalmes(
+    tx: &mut TransaccionDeUsuario,
+    unidad_id: Option<i64>,
+    operador_id: Option<i64>,
+    intervalo: &Ocupacion,
+    excluir_viaje: Option<i64>,
+) -> Result<Vec<Empalme>, AppError> {
+    let mut lista: Vec<Empalme> = ocupados(tx, unidad_id, operador_id, excluir_viaje)
+        .await?
+        .into_iter()
+        .filter(|viaje| se_empalman(&viaje.ocupacion, intervalo))
+        .map(|viaje| Empalme {
+            motivo: if Some(viaje.unidad_id) == unidad_id {
+                Motivo::Unidad
+            } else {
+                Motivo::Operador
+            },
+            viaje_id: viaje.viaje_id,
+            folio: viaje.folio,
+            estado: viaje.estado,
+            unidad_id: viaje.unidad_id,
+            economico: viaje.economico,
+            operador_id: viaje.operador_id,
+            operador: viaje.operador,
+            inicio: viaje.ocupacion.desde,
+            fin: viaje.ocupacion.hasta,
+            estimada: !viaje.ocupacion.completa,
+        })
+        .collect();
+    lista.sort_by_key(|empalme| (empalme.inicio, empalme.viaje_id));
+    Ok(lista)
+}
+
+/// Antes de asignar `operador_id` a la unidad (R18 y R37): ningún viaje activo
+/// de la unidad puede empalmarse con uno que ese operador ya tiene en otra.
+/// Requiere los bloqueos de la unidad y del operador.
+pub async fn comprobar_operador_de_unidad(
+    tx: &mut TransaccionDeUsuario,
+    unidad_id: i64,
+    operador_id: i64,
+) -> Result<(), AppError> {
+    for viaje in ocupados(tx, Some(unidad_id), None, None).await? {
+        let ocupado = empalmes(tx, None, Some(operador_id), &viaje.ocupacion, None)
+            .await?
+            .into_iter()
+            .find(|empalme| empalme.unidad_id != unidad_id);
+        if let Some(empalme) = ocupado {
+            return Err(empalme.error());
+        }
     }
     Ok(())
 }

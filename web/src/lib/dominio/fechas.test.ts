@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { antiguedadDeDatos, formatearFechaHora, horaDeLosDatos } from "./fechas";
+import {
+  aRfc3339,
+  antiguedadDeDatos,
+  desplazamientoCdmx,
+  diferenciaDias,
+  formatearFechaHora,
+  horaDeLosDatos,
+  hoyEnCdmx,
+  partesEnCdmx,
+  sumarDias,
+} from "./fechas";
 
 describe("formatearFechaHora", () => {
   it("R12: muestra un timestamptz en America/Mexico_City (2026-12-11T15:30:00Z → 11/12/2026 09:30)", () => {
@@ -21,6 +31,51 @@ describe("formatearFechaHora", () => {
 
   it("R12: respeta el desfase que trae el texto (-06:00 de los DATETIME legacy)", () => {
     expect(formatearFechaHora("2026-12-11T09:30:00-06:00")).toBe("11/12/2026 09:30");
+  });
+});
+
+describe("R53/R56: RFC 3339 con la zona de la fecha (America/Mexico_City)", () => {
+  it("R53: arma el RFC 3339 con el desplazamiento de CDMX de esa fecha", () => {
+    expect(aRfc3339("2026-12-17", "08:40")).toBe("2026-12-17T08:40:00-06:00");
+    expect(desplazamientoCdmx("2026-12-17")).toBe("-06:00");
+  });
+
+  it("R53: el desplazamiento sale de la fecha (horario de verano histórico, UTC-5)", () => {
+    expect(aRfc3339("2022-06-15", "10:30")).toBe("2022-06-15T10:30:00-05:00");
+  });
+
+  it("R55/REV-B: una hora fuera de 00:00–23:59 no arma un instante válido", () => {
+    expect(aRfc3339("2026-12-16", "24:00")).toBeNull();
+    expect(aRfc3339("2026-12-16", "99:99")).toBeNull();
+    expect(aRfc3339("2026-12-16", "23:59")).toBe("2026-12-16T23:59:00-06:00");
+    expect(aRfc3339("2026-12-16", "00:00")).toBe("2026-12-16T00:00:00-06:00");
+  });
+
+  it("R53: fecha u hora incompleta no arma un instante", () => {
+    expect(aRfc3339("", "08:40")).toBeNull();
+    expect(aRfc3339("2026-12-17", "")).toBeNull();
+    expect(aRfc3339("17/12/2026", "08:40")).toBeNull();
+  });
+
+  it("R56: «hoy» es el día en CDMX aunque el equipo esté en otra zona (medianoche)", () => {
+    // 05:30 UTC del 16 es 23:30 del 15 en CDMX; en un equipo al este de UTC ya es 16.
+    expect(hoyEnCdmx(new Date("2026-12-16T05:30:00Z"))).toBe("2026-12-15");
+    expect(hoyEnCdmx(new Date("2026-12-16T06:05:00Z"))).toBe("2026-12-16");
+  });
+
+  it("R61: partir un instante en fecha y hora de CDMX, también cruzando medianoche", () => {
+    expect(partesEnCdmx("2026-12-17T01:30:00Z")).toEqual({ fecha: "2026-12-16", hora: "19:30" });
+    expect(partesEnCdmx("2026-12-17T08:40:00-06:00")).toEqual({
+      fecha: "2026-12-17",
+      hora: "08:40",
+    });
+  });
+
+  it("R61: sumar días mueve la fecha civil sin tocar la hora", () => {
+    expect(sumarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(sumarDias("2026-12-17", -2)).toBe("2026-12-15");
+    expect(diferenciaDias("2026-12-15", "2026-12-18")).toBe(3);
+    expect(diferenciaDias("2026-12-18", "2026-12-15")).toBe(-3);
   });
 });
 

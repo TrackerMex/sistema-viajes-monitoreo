@@ -182,8 +182,10 @@ test("R1 R2 R3 R4 R8 R9 R10 R11 R16 R17: portal cliente, regiones, axe AA, contr
   // R3: encabezado con miga del único cliente y sin selector de vista ni botones de escritura.
   await expect(page.getByRole("heading", { level: 1, name: "Mis viajes" })).toBeVisible();
   await expect(page.getByText("Logística Bajío").first()).toBeVisible();
+  // R50 (migracion-portal-cliente): el editor sí ve «Planificar viaje».
+  await expect(page.getByRole("link", { name: "Planificar viaje" }).first()).toBeVisible();
   await expect(page.locator("body")).not.toContainText(
-    /Vista cliente|Ir a monitoreo|Planificar viaje|Nuevo viaje|Escribir a monitoreo|Ver en mapa|GEO-02|GEO-04|Nota interna/i,
+    /Vista cliente|Ir a monitoreo|Nuevo viaje|Escribir a monitoreo|Ver en mapa|GEO-02|GEO-04|Nota interna/i,
   );
 
   // R4 y R5: región «Viajes de la empresa».

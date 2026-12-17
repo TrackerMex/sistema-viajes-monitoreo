@@ -2,7 +2,9 @@
 //! de la misma transacción que la mutación y su recibo de idempotencia.
 
 use serde_json::Value;
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::error::BoxDynError;
+use sqlx::postgres::PgArguments;
+use sqlx::{Arguments, Postgres, QueryBuilder};
 
 use crate::db::formato::{instante, patron_que_contiene};
 use crate::db::sesion::TransaccionDeUsuario;
@@ -43,11 +45,52 @@ fn contiene_datos_reservados(valor: &Value) -> bool {
                         | "telefonos"
                         | "teléfono"
                         | "teléfonos"
+                        | "correo"
+                        | "correos"
                 )
             }) || contiene_datos_reservados(valor)
         }),
         _ => false,
     }
+}
+
+/// El `INSERT` de un evento de un viaje, con los datos del propio viaje.
+macro_rules! insertar_evento {
+    () => {
+        "INSERT INTO bitacora_eventos
+            (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id,
+             cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo)
+         SELECT $1::text::uuid, u.id, u.nombre, $2, $3, $4,
+                v.cliente_id, v.id, v.folio, $6, $7::text::jsonb, $8::text::jsonb, $9
+           FROM viajes v
+           JOIN usuarios u ON u.id = tracker_usuario_actual()
+          WHERE v.id = $5 AND (tracker_es_monitoreo()
+                OR v.cliente_id = ANY(tracker_clientes_del_usuario()))"
+    };
+}
+
+fn argumentos(operacion: &str, evento: &Evento) -> Result<PgArguments, sqlx::Error> {
+    if [&evento.antes, &evento.despues]
+        .into_iter()
+        .flatten()
+        .any(contiene_datos_reservados)
+    {
+        return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
+    }
+    let mut argumentos = PgArguments::default();
+    let mut agregar = || -> Result<(), BoxDynError> {
+        argumentos.add(operacion)?;
+        argumentos.add(&evento.accion)?;
+        argumentos.add(&evento.entidad)?;
+        argumentos.add(evento.entidad_id)?;
+        argumentos.add(evento.viaje_id)?;
+        argumentos.add(evento.tramo_numero)?;
+        argumentos.add(evento.antes.as_ref().map(Value::to_string))?;
+        argumentos.add(evento.despues.as_ref().map(Value::to_string))?;
+        argumentos.add(&evento.motivo)
+    };
+    agregar().map_err(sqlx::Error::Encode)?;
+    Ok(argumentos)
 }
 
 /// El llamador ya confirmó la fase y bloqueó el viaje. Un error, incluida
@@ -57,38 +100,80 @@ pub async fn registrar(
     operacion: &str,
     evento: &Evento,
 ) -> Result<i64, sqlx::Error> {
-    if evento.antes.as_ref().is_some_and(contiene_datos_reservados)
-        || evento
-            .despues
-            .as_ref()
-            .is_some_and(contiene_datos_reservados)
+    sqlx::query_scalar_with(
+        concat!(insertar_evento!(), " RETURNING id"),
+        argumentos(operacion, evento)?,
+    )
+    .fetch_one(tx.conexion())
+    .await
+}
+
+/// Como `registrar`, para un `cliente_editor` (migracion-portal-cliente, R7):
+/// sin `RETURNING`, porque escribe eventos pero no los lee.
+pub async fn registrar_del_editor(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &Evento,
+) -> Result<(), sqlx::Error> {
+    let filas = sqlx::query_with(insertar_evento!(), argumentos(operacion, evento)?)
+        .execute(tx.conexion())
+        .await?
+        .rows_affected();
+    if filas == 1 {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
+}
+
+/// Un evento de los catálogos del cliente: unidad, operador, contacto o ruta
+/// (migracion-portal-cliente, R7). No pertenece a ningún viaje.
+pub struct EventoDeCatalogo<'a> {
+    pub accion: &'a str,
+    pub entidad: &'a str,
+    pub entidad_id: i64,
+    pub cliente_id: i64,
+    pub antes: Option<Value>,
+    pub despues: Option<Value>,
+}
+
+/// Sin `RETURNING`: el cliente_editor escribe eventos, pero no los lee.
+pub async fn registrar_en_catalogo(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &EventoDeCatalogo<'_>,
+) -> Result<(), sqlx::Error> {
+    if [&evento.antes, &evento.despues]
+        .into_iter()
+        .flatten()
+        .any(contiene_datos_reservados)
     {
         return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
     }
-
-    sqlx::query_scalar(
+    let filas = sqlx::query(
         "INSERT INTO bitacora_eventos
-            (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id,
-             cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo)
-         SELECT $1::text::uuid, u.id, u.nombre, $2, $3, $4,
-                v.cliente_id, v.id, v.folio, $6, $7::text::jsonb, $8::text::jsonb, $9
-           FROM viajes v
-           JOIN usuarios u ON u.id = tracker_usuario_actual()
-          WHERE v.id = $5 AND (tracker_es_monitoreo()
-                OR v.cliente_id = ANY(tracker_clientes_del_usuario()))
-         RETURNING id",
+            (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id, cliente_id,
+             antes, despues)
+         SELECT $1::text::uuid, u.id, u.nombre, $2, $3, $4, c.id, $6::text::jsonb, $7::text::jsonb
+           FROM usuarios u, clientes c
+          WHERE u.id = tracker_usuario_actual() AND c.id = $5
+            AND (tracker_es_monitoreo() OR c.id = ANY(tracker_clientes_del_usuario()))",
     )
     .bind(operacion)
-    .bind(&evento.accion)
-    .bind(&evento.entidad)
+    .bind(evento.accion)
+    .bind(evento.entidad)
     .bind(evento.entidad_id)
-    .bind(evento.viaje_id)
-    .bind(evento.tramo_numero)
+    .bind(evento.cliente_id)
     .bind(evento.antes.as_ref().map(Value::to_string))
     .bind(evento.despues.as_ref().map(Value::to_string))
-    .bind(&evento.motivo)
-    .fetch_one(tx.conexion())
-    .await
+    .execute(tx.conexion())
+    .await?
+    .rows_affected();
+    if filas == 1 {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
 }
 
 /// El histórico de seguimiento puede carecer de cliente o despacho.
@@ -200,13 +285,21 @@ fn construir_pagina_global(
     .push(instante("p.instante"))
     .push(
         " AS instante, e.actor_id, e.actor_nombre, e.accion, e.entidad, e.entidad_id,
-                   e.cliente_id, c.nombre AS cliente_nombre, u.nombre AS entidad_nombre,
+                   e.cliente_id, c.nombre AS cliente_nombre,
+                   COALESCE(u.nombre, un.economico, op.nombre, ct.nombre,
+                            NULLIF(btrim(rc.etiqueta), '')) AS entidad_nombre,
                    e.viaje_id, e.folio, e.tramo_numero, e.antes, e.despues, e.motivo,
                    e.regla_proponente
             FROM pagina p
             JOIN bitacora_eventos e ON e.id = p.id
             LEFT JOIN clientes c ON c.id = e.cliente_id
             LEFT JOIN usuarios u ON e.entidad = 'usuario' AND u.id = e.entidad_id
+            LEFT JOIN unidades un ON e.entidad = 'unidad' AND un.id = e.entidad_id
+            LEFT JOIN operadores op ON e.entidad = 'operador' AND op.id = e.entidad_id
+            LEFT JOIN directorio_monitoreo ct
+                   ON e.entidad = 'contacto' AND ct.id = e.entidad_id
+            LEFT JOIN tramos_catalogo rc
+                   ON e.entidad IN ('ruta', 'tramo_catalogo') AND rc.id = e.entidad_id
         )
         SELECT (SELECT count(*) FROM visibles),
                COALESCE(jsonb_agg(to_jsonb(detalle) - 'original'

@@ -11,6 +11,8 @@ pub mod inventario;
 pub mod lectura;
 pub mod legacy;
 pub mod maria;
+pub mod portal;
+pub mod programar;
 
 use std::collections::BTreeSet;
 

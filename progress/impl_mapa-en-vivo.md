@@ -45,7 +45,7 @@ El detalle está en `progress/mapa-en-vivo/`: `informe-1.md` e `informe-2.md` (A
 
 | Archivo | Cambio |
 |---|---|
-| `routes/envio.rs` (14) | Su lector de JSON se comparte con el receptor y ahora acepta decimales |
+| `routes/envio.rs` (14) | Su lector de JSON se comparte con el receptor, el único que admite decimales. Las demás rutas los rechazan con el nombre del campo, como pide la 15 |
 | `routes/web.rs`, `routes/cabeceras.rs` | Política de contenido para los mosaicos y el worker |
 | `VistaPublica`, `DialogoCompartir` (19) | Detalles de su revisión, y la ETA sigue el reloj de la pantalla |
 | `Segmentado` (9) | Acepta opciones de texto y su propio nombre accesible |
@@ -58,8 +58,21 @@ El detalle está en `progress/mapa-en-vivo/`: `informe-1.md` e `informe-2.md` (A
 **Pruebas ya aprobadas que cambiaron:**
 
 - Las de Inicio, Despacho, Viajes y Mis viajes prohibían «ETA», «km/h» o «Red en vivo», o esperaban seis columnas, porque eso llegaba con esta feature. Ahora los exigen, y la lista de peticiones de cada pantalla incluye la del mapa.
-- `auth_rls.rs` espera seis políticas de alta en `bitacora_eventos` en vez de cinco: la nueva es la de ubicaciones.
+- `auth_rls.rs` espera siete políticas de alta en `bitacora_eventos`: se suman la del portal (15) y la de ubicaciones.
 - `convivencia_web.rs` espera la política de contenido con OpenFreeMap.
+
+## Unión con la 15
+
+Se unió `feat/migracion-portal-cliente` en `1dfa716`. Chocaron los ocho archivos previstos; ninguna línea que agregó cada rama se perdió y el contrato regenerado tiene las 71 rutas y los 142 esquemas de las dos.
+
+Sin chocar se habían roto dos cosas, ya corregidas:
+
+- **Decimales.** El receptor de GPS había abierto el lector de JSON a los decimales y con eso dejaba de actuar el 400 de la 15. Ahora solo el receptor los admite, con su prueba en `envio.rs`.
+- **Apoyo de pruebas de la 15.** Le faltaba la configuración del GPS y no compilaba.
+
+Aparte, `mapa_gps::r3_una_pasada_cancelada_no_deja_la_llave_tomada` fallaba por sí misma: contaba llaves de todo el servidor y otras pruebas purgan a la vez en su propia base. Fallaba 21 de 25 veces con las demás de la purga y ninguna sola. Ahora mira solo su base: 0 de 25, y sigue fallando si la llave pasa a ser de sesión.
+
+La 15 queda como `spec_ready` en esta rama, igual que en la 23, porque `init.sh` admite una sola feature en curso. Su estado final llega con su cierre.
 
 ## Comandos y resultados
 
@@ -74,9 +87,10 @@ La corrida completa se hace una sola vez, después de unir `feat/migracion-porta
 
 ## Abierto
 
+- **Quién declara el equipo GPS de una unidad.** Hay que decidirlo antes de conectar al proveedor. El receptor busca la unidad por `economico` o `equipos`, y desde la 15 el cliente edita los dos. Probado en la base con datos sintéticos: si B escribe el equipo de A, los reportes de A se rechazan por ambiguos; si nadie lo había cargado en la unidad de A, sus posiciones se guardan como de B. Recomiendo que el receptor solo acepte equipos confirmados por monitoreo. Con el proveedor apagado no afecta.
 - **No hay cómo dar de alta un lugar.** R6 solo corrige los que existen y nada los llena. Sin eso, en producción todas las rutas saldrán sin kilómetros ni ETA. Recomiendo una lista de lugares pendientes sacada de los viajes, con alta desde monitoreo, antes de conectar al proveedor.
 - **SSE de R7.** Se actualiza cada 30 segundos. El canal en vivo lo agrega la segunda de la 18 y la 20 que llegue a `main`.
 - **Posición en (0, 0).** Se guarda, porque la spec solo pide rangos. Conviene rechazarla al conocer al proveedor.
 - **Coordenadas de un lugar ajeno.** Un editor de cliente puede verlas si escribe el nombre exacto del lugar en un tramo suyo. No ve de quién es.
-- **Paquete principal de la web: 489.91 kB**, con límite de 495. La 16 carga aparte el diálogo de compartir y baja 36 kB al unirse.
+- **Paquete principal de la web: 492.73 kB** con la 15 unida, con límite de 495. La 16 carga aparte el diálogo de compartir y baja 36 kB al unirse.
 - **A 1440 px** la línea de ruta de la ficha puede dejar «rest.» solo en el segundo renglón.

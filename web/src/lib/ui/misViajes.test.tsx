@@ -231,13 +231,68 @@ it.each(["cliente_editor", "cliente_lector"] as const)(
     expect(nav.queryByRole("link", { name: "Despacho" })).toBeNull();
     const titulo = screen.getByRole("heading", { name: "Mis viajes", level: 1 });
     expect(titulo.closest("header")?.textContent).toMatch(/Transportes Uno/i);
-    expect(document.body.textContent).not.toMatch(
-      /Vista cliente|Ir a monitoreo|Planificar viaje|732801|842902/,
-    );
+    expect(document.body.textContent).not.toMatch(/Vista cliente|Ir a monitoreo|732801|842902/);
+    // R50/R61/R62 (migracion-portal-cliente): solo el editor ve «Planificar
+    // viaje» en la navegación y en el encabezado, y las acciones del viaje.
+    if (rol === "cliente_editor") {
+      expect(screen.getAllByRole("link", { name: "Planificar viaje" })).toHaveLength(2);
+      expect(screen.getByRole("link", { name: "Duplicar viaje" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Agregar tramo" })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("link", { name: "Planificar viaje" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Duplicar viaje" })).toBeNull();
+    }
     expect(peticionesPortal()).toEqual([YO, lista(), mapaDe(primero.id)]);
     const peticion = fetchFalso.mock.calls.find(([url]) => url === lista())?.[1];
     expect(peticion?.method).toBe("GET");
     expect(new Headers(peticion?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
+  },
+);
+
+it("R62: con un tramo corregible hoy, «Corregir programación» aparece y apunta al modo corregir", async () => {
+  respuestas.set(YO, yo("cliente_editor"));
+  // En CDMX hoy es 2026-12-31 (ahora = 2027-01-01T04:30Z): el tramo trae su día de captura.
+  const corregible: Viaje = {
+    ...primero,
+    tramos: (primero.tramos ?? []).map((tramo) => ({ ...tramo, dia_captura: "2026-12-31" })),
+  };
+  respuestas.set(lista(), datos([corregible, segundo]));
+  montar("/mis-viajes");
+  await region(resumen);
+  const enlace = screen.getByRole("link", { name: "Corregir programación" });
+  expect(enlace.getAttribute("href")).toContain(`/planificar?viaje=${primero.id}`);
+  expect(enlace.getAttribute("href")).toContain("modo=corregir");
+});
+
+it.each([
+  { estado: "planificado" as const, esperado: true },
+  { estado: "en_curso" as const, esperado: true },
+  { estado: "completado" as const, esperado: false },
+  { estado: "cancelado" as const, esperado: false },
+])(
+  "R61/R62: en estado «$estado», Agregar tramo y Corregir programación = $esperado",
+  async ({ estado, esperado }) => {
+    respuestas.set(YO, yo("cliente_editor"));
+    const viajeEstado: Viaje = {
+      ...primero,
+      estado,
+      tramos: (primero.tramos ?? []).map((t) => ({
+        ...t,
+        estado: "pendiente" as const,
+        dia_captura: "2026-12-31",
+      })),
+    };
+    respuestas.set(lista(), datos([viajeEstado]));
+    montar("/mis-viajes");
+    await region(resumen);
+    expect(screen.getByRole("link", { name: "Duplicar viaje" })).toBeTruthy();
+    if (esperado) {
+      expect(screen.getByRole("link", { name: "Agregar tramo" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Corregir programación" })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("link", { name: "Agregar tramo" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Corregir programación" })).toBeNull();
+    }
   },
 );
 

@@ -1,7 +1,13 @@
-//! Casos de uso de lectura de viajes (specs/migracion-lectura-viajes, R5–R13).
+//! Casos de uso de viajes: la lectura (specs/migracion-lectura-viajes,
+//! R5–R13) y lo que programa el cliente (specs/migracion-portal-cliente,
+//! R11–R27).
 
+pub mod agregar_tramo;
+pub mod corregir_programacion;
 pub mod listar_viajes;
 pub mod obtener_viaje;
+mod programacion;
+pub mod programar_viaje;
 
 use std::collections::HashMap;
 
@@ -23,6 +29,9 @@ pub struct ViajeLeido {
 pub struct TramoLeido {
     pub tramo: FilaTramo,
     pub incidencias: Vec<FilaIncidencia>,
+    /// Solo en el detalle: su día de captura, si tiene despacho vinculado
+    /// (migracion-portal-cliente, R43).
+    pub dia_captura: Option<Option<String>>,
 }
 
 /// Fases 2 a 4 del listado (y del detalle): los viajes de `ids`, en ese
@@ -71,7 +80,11 @@ pub(crate) async fn armar(
             tramos_por_viaje
                 .entry(tramo.viaje_id)
                 .or_default()
-                .push(TramoLeido { tramo, incidencias });
+                .push(TramoLeido {
+                    tramo,
+                    incidencias,
+                    dia_captura: None,
+                });
         }
     }
 

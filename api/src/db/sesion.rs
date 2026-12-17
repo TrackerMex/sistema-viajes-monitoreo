@@ -43,6 +43,21 @@ pub async fn acceso_por_clerk(
     }))
 }
 
+/// El rol efectivo y los clientes que el usuario tiene ahora, que pueden no
+/// ser los que tenía al empezar la petición.
+pub async fn acceso_vigente(
+    pool: &PgPool,
+    usuario: &Usuario,
+) -> Result<(Option<Rol>, Vec<i64>), sqlx::Error> {
+    let mut tx = transaccion_de_lectura(pool, usuario).await?;
+    let (rol, clientes): (Option<String>, Vec<i64>) =
+        sqlx::query_as("SELECT tracker_rol_actual()::text, tracker_clientes_del_usuario()")
+            .fetch_one(tx.conexion())
+            .await?;
+    tx.commit().await?;
+    Ok((rol.and_then(|rol| rol.parse().ok()), clientes))
+}
+
 pub struct TransaccionDeUsuario {
     tx: Transaction<'static, Postgres>,
 }

@@ -7,9 +7,9 @@
 //!   el segundo factor para monitoreo (403 `doble_factor_requerido`, R11).
 //!   Las lecturas verifican primero el token y los parámetros de URL y luego
 //!   resuelven el mismo usuario con `usuario_de_la_sesion` (R7).
-//! - Las guardas `UsuarioMonitoreo`, `UsuarioAdmin` y `UsuarioCliente`
-//!   envuelven a `Usuario` y responden 403 `sin_permiso` a los demás roles
-//!   (R12). Una ruta de monitoreo pide su guarda en la firma.
+//! - Las guardas `UsuarioMonitoreo`, `UsuarioAdmin`, `UsuarioCliente` y
+//!   `UsuarioEditor` envuelven a `Usuario` y responden 403 `sin_permiso` a
+//!   los demás roles (R12). Una ruta de monitoreo pide su guarda en la firma.
 
 use axum::Json;
 use axum::extract::{FromRequestParts, State};
@@ -96,6 +96,11 @@ pub struct UsuarioAdmin(pub Usuario);
 #[derive(Debug, Clone)]
 pub struct UsuarioCliente(pub Usuario);
 
+/// Pasa solo `cliente_editor`, el único que escribe en el portal del cliente
+/// (migracion-portal-cliente, R1).
+#[derive(Debug, Clone)]
+pub struct UsuarioEditor(pub Usuario);
+
 /// `Usuario`, si su rol cumple `pasa`; si no, 403 `sin_permiso`.
 async fn con_guarda(
     partes: &mut Parts,
@@ -135,6 +140,16 @@ impl FromRequestParts<AppState> for UsuarioCliente {
 
     async fn from_request_parts(partes: &mut Parts, estado: &AppState) -> Result<Self, AppError> {
         con_guarda(partes, estado, Rol::es_cliente).await.map(Self)
+    }
+}
+
+impl FromRequestParts<AppState> for UsuarioEditor {
+    type Rejection = AppError;
+
+    async fn from_request_parts(partes: &mut Parts, estado: &AppState) -> Result<Self, AppError> {
+        con_guarda(partes, estado, |rol| rol == Rol::ClienteEditor)
+            .await
+            .map(Self)
     }
 }
 

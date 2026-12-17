@@ -2105,6 +2105,455 @@
       ]
     },
     {
+      "id": "POST planificador:src/api/viajes.php?action=crear",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0301",
+            "fecha_inicio": "2030-03-04",
+            "unidad_id": 3,
+            "operador_id": 2,
+            "tramos": [
+              {
+                "ruta": "LEO-QRO",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Patio Querétaro",
+                "instrucciones": "Entregar en andén 3.",
+                "salida_patio": "2030-03-04 06:00:00",
+                "cita_carga": "2030-03-04 07:00:00",
+                "salida_carga": "2030-03-04 08:30:00",
+                "descarga_programada": "2030-03-04 12:00:00",
+                "requiere_regreso_origen": 0
+              },
+              {
+                "ruta": "",
+                "origen": "Patio Querétaro",
+                "lugar_carga": "",
+                "destino": "Bodega Irapuato",
+                "instrucciones": "",
+                "salida_patio": "2030-03-04 13:00:00",
+                "cita_carga": "2030-03-04 14:00:00",
+                "salida_carga": "2030-03-04 15:00:00",
+                "descarga_programada": "2030-03-04 18:00:00",
+                "requiere_regreso_origen": 1,
+                "regreso_origen_programado": "2030-03-04 21:00:00"
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        },
+        {
+          "caso": "editor-operador-de-otra-unidad",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0302",
+            "fecha_inicio": "2030-03-06",
+            "unidad_id": 4,
+            "operador_id": 2,
+            "tramos": [
+              {
+                "ruta": "LEO-AGS",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Almacén Aguascalientes",
+                "instrucciones": "",
+                "salida_patio": "2030-03-06 06:00:00",
+                "cita_carga": "2030-03-06 07:00:00",
+                "salida_carga": "2030-03-06 08:30:00",
+                "descarga_programada": "2030-03-06 12:00:00",
+                "requiere_regreso_origen": 0
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        },
+        {
+          "caso": "editor-unidad-nueva",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0303",
+            "fecha_inicio": "2030-03-06",
+            "economico": "LB-210",
+            "placas": "GTO2100",
+            "operador_id": 3,
+            "telefonos": "4775550210",
+            "equipos": "GPS-77210",
+            "tramos": [
+              {
+                "ruta": "LEO-AGS",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Almacén Aguascalientes",
+                "instrucciones": "",
+                "salida_patio": "2030-03-06 06:00:00",
+                "cita_carga": "2030-03-06 07:00:00",
+                "salida_carga": "2030-03-06 08:30:00",
+                "descarga_programada": "2030-03-06 12:00:00",
+                "requiere_regreso_origen": 0
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        },
+        {
+          "caso": "editor-unidad-dada-de-baja",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0304",
+            "fecha_inicio": "2030-03-06",
+            "economico": "lb-209",
+            "operador_id": 3,
+            "telefonos": "4775550209",
+            "tramos": [
+              {
+                "ruta": "LEO-AGS",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Almacén Aguascalientes",
+                "instrucciones": "",
+                "salida_patio": "2030-03-06 06:00:00",
+                "cita_carga": "2030-03-06 07:00:00",
+                "salida_carga": "2030-03-06 08:30:00",
+                "descarga_programada": "2030-03-06 12:00:00",
+                "requiere_regreso_origen": 0
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        },
+        {
+          "caso": "editor-folio-repetido",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0203",
+            "fecha_inicio": "2030-03-06",
+            "unidad_id": 3,
+            "operador_id": 2,
+            "tramos": [
+              {
+                "ruta": "LEO-AGS",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Almacén Aguascalientes",
+                "instrucciones": "",
+                "salida_patio": "2030-03-06 06:00:00",
+                "cita_carga": "2030-03-06 07:00:00",
+                "salida_carga": "2030-03-06 08:30:00",
+                "descarga_programada": "2030-03-06 12:00:00",
+                "requiere_regreso_origen": 0
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        },
+        {
+          "caso": "lector",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "folio": "LB-0305",
+            "fecha_inicio": "2030-03-06",
+            "unidad_id": 3,
+            "operador_id": 2,
+            "tramos": [
+              {
+                "ruta": "LEO-AGS",
+                "origen": "Patio León",
+                "lugar_carga": "Planta Silao",
+                "destino": "Almacén Aguascalientes",
+                "instrucciones": "",
+                "salida_patio": "2030-03-06 06:00:00",
+                "cita_carga": "2030-03-06 07:00:00",
+                "salida_carga": "2030-03-06 08:30:00",
+                "descarga_programada": "2030-03-06 12:00:00",
+                "requiere_regreso_origen": 0
+              }
+            ]
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/viajes.php?action=agregar_tramo",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "viaje_id": 6,
+            "tramo": {
+              "ruta": "AGS-LEO",
+              "origen": "Almacén Aguascalientes",
+              "lugar_carga": "Almacén Aguascalientes",
+              "destino": "Patio León",
+              "instrucciones": "Retorno vacío.",
+              "salida_patio": "2030-03-05 06:00:00",
+              "cita_carga": "2030-03-05 07:00:00",
+              "salida_carga": "2030-03-05 08:00:00",
+              "descarga_programada": "2030-03-05 12:00:00",
+              "requiere_regreso_origen": 0
+            }
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=actualizar_despacho",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "despacho_id": 14,
+            "destino": "Bodega Calvillo",
+            "instrucciones": "Llamar antes de llegar.",
+            "cita_carga": "2026-12-11 21:30:00"
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"],
+          "capturado_hoy": 14
+        },
+        {
+          "caso": "editor-folio",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "despacho_id": 14,
+            "folio": "LB-0299"
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"],
+          "capturado_hoy": 14
+        },
+        {
+          "caso": "editor-otro-dia",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "despacho_id": 14,
+            "destino": "Bodega Calvillo"
+          },
+          "tablas": ["unidades", "viajes", "viaje_tramos", "despachos", "tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=actualizar_unidad",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "unidad_id": 3,
+            "economico_nuevo": "LB-301",
+            "placas": "GTO3010",
+            "telefonos": "4775550301",
+            "equipos": ""
+          },
+          "tablas": ["unidades"]
+        },
+        {
+          "caso": "editor-operador",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "unidad_id": 4,
+            "operador_id": 2
+          },
+          "tablas": ["unidades"]
+        },
+        {
+          "caso": "editor-economico-de-una-baja",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "unidad_id": 4,
+            "economico_nuevo": "LB-209"
+          },
+          "tablas": ["unidades"]
+        },
+        {
+          "caso": "editor-unidad-dada-de-baja",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "unidad_id": 5,
+            "placas": "GTO2090"
+          },
+          "tablas": ["unidades"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/viajes.php?action=crear_operador",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "nombre": "  Fernanda Ríos  ",
+            "telefonos": "4775550199"
+          },
+          "tablas": ["operadores"]
+        },
+        {
+          "caso": "editor-repetido",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "nombre": "carlos ramirez vega"
+          },
+          "tablas": ["operadores"]
+        }
+      ]
+    },
+    {
+      "id": "PUT planificador:src/api/viajes.php?action=actualizar_operador",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "operador_id": 2,
+            "nombre": "Carlos Ramírez Vélez",
+            "telefonos": ""
+          },
+          "tablas": ["operadores", "unidades"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=eliminar_operador",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "operador_id": 3
+          },
+          "tablas": ["operadores", "unidades"]
+        }
+      ]
+    },
+    {
+      "id": "DELETE planificador:src/api/viajes.php?action=ocultar_ruta_historial",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "id": 2
+          },
+          "tablas": ["tramos_catalogo"]
+        },
+        {
+          "caso": "editor-ya-oculta",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "id": 3
+          },
+          "tablas": ["tramos_catalogo"]
+        },
+        {
+          "caso": "editor-del-historial",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "cliente_id": 2,
+            "ruta": "LEO-AGS",
+            "origen": "Patio León",
+            "lugar_carga": "Planta Silao",
+            "destino": "Almacén Aguascalientes"
+          },
+          "tablas": ["tramos_catalogo"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/planificador.php?action=write#tipo=directorio_monitoreo",
+      "casos": [
+        {
+          "caso": "editor-alta",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "rows": [
+              [
+                "Logística Bajío",
+                "Sofía Luna",
+                "Jefa de tráfico",
+                "Seguridad",
+                "Critica, Relevante",
+                "4775550001, 4775550002",
+                "SOFIA.LUNA@example.com",
+                "Realizar Llamada Telefónica, Enviar Correo",
+                "Turno de noche",
+                "TRUE"
+              ]
+            ]
+          },
+          "tablas": ["directorio_monitoreo"]
+        },
+        {
+          "caso": "editor-cambio",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "rows": [
+              [
+                "Logística Bajío",
+                "Roberto García",
+                "Gerente de almacén",
+                "Almacén",
+                "Normal",
+                "4775000003",
+                "almacen@example.com",
+                "Confirmar arribos",
+                "",
+                "TRUE"
+              ]
+            ]
+          },
+          "tablas": ["directorio_monitoreo"]
+        },
+        {
+          "caso": "lector",
+          "usuario": "lector-un-cliente",
+          "cuerpo": {
+            "rows": [
+              [
+                "Logística Bajío",
+                "Sofía Luna",
+                "Jefa de tráfico",
+                "Seguridad",
+                "Normal",
+                "4775550001",
+                "sofia.luna@example.com",
+                "",
+                "",
+                "TRUE"
+              ]
+            ]
+          },
+          "tablas": ["directorio_monitoreo"]
+        }
+      ]
+    },
+    {
+      "id": "POST planificador:src/api/planificador.php?action=delete_contact",
+      "casos": [
+        {
+          "caso": "editor",
+          "usuario": "editor-un-cliente",
+          "cuerpo": {
+            "id": 3
+          },
+          "tablas": ["directorio_monitoreo"]
+        }
+      ]
+    },
+    {
       "id": "POST bitacora:src/admin/clientes.php",
       "casos": [
         {

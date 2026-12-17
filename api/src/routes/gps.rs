@@ -136,7 +136,7 @@ pub async fn recibir(
     let bytes = to_bytes(peticion.into_body(), MAX_BYTES_CUERPO)
         .await
         .map_err(|_| AppError::CuerpoGrande)?;
-    let valor = super::envio::leer_json(&bytes, false)?;
+    let valor = super::envio::leer_json_con_decimales(&bytes)?;
     let cuerpo: ReporteDePosicion = serde_json::from_value(valor).map_err(|_| cuerpo_invalido())?;
     // 4. Validación de dominio contra el reloj del servidor.
     let ahora = estado

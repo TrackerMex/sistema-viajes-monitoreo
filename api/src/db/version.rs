@@ -11,6 +11,10 @@ use crate::db::sesion::TransaccionDeUsuario;
 /// campos sin depender de TimeZone (CDMX en el GET y la del pool al guardar).
 /// Orden explícito en cada colección. Un evento nuevo, incluso una mera
 /// nota que no toca el viaje, también invalida la versión anterior.
+///
+/// Un rol cliente solo obtiene la de sus viajes (migracion-portal-cliente,
+/// R9). Como no lee la bitácora, en la suya los eventos no cuentan: es igual
+/// al leer y al escribir, pero no es la que ve monitoreo.
 pub async fn viaje(
     tx: &mut TransaccionDeUsuario,
     viaje_id: i64,
@@ -30,7 +34,8 @@ pub async fn viaje(
              (SELECT max(e.id) FROM bitacora_eventos e
                 WHERE e.viaje_id = v.id AND e.cliente_id = v.cliente_id AND e.entidad = ANY($2))
          ))), 'hex')
-         FROM viajes v WHERE v.id = $1 AND (SELECT tracker_es_monitoreo())",
+         FROM viajes v WHERE v.id = $1
+           AND (tracker_es_monitoreo() OR v.cliente_id = ANY(tracker_clientes_del_usuario()))",
     )
     .bind(viaje_id)
     .bind(super::viajes::ENTIDADES_DEL_VIAJE)

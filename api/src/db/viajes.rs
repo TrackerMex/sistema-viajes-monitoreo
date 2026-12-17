@@ -588,6 +588,49 @@ pub async fn tramos_de(
         .await
 }
 
+/// El despacho vinculado de un tramo, según el resolvedor de escritura de la
+/// 13 (`tracker_destino_edicion`): único en los dos sentidos y fuera de la
+/// papelera.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct Vinculado {
+    pub tramo_id: i64,
+    pub despacho_id: i64,
+    /// El día de captura del tramo, `AAAA-MM-DD` (migracion-portal-cliente,
+    /// Términos).
+    pub dia_captura: String,
+    /// `planificador_campos_editados`: un arreglo JSON, como lo deja el PHP.
+    pub campos_editados: Option<String>,
+}
+
+/// Los tramos del viaje fuera de la papelera que tienen despacho vinculado.
+pub async fn vinculados(
+    tx: &mut TransaccionDeUsuario,
+    viaje: i64,
+    clientes: &FiltroDeCliente,
+) -> Result<Vec<Vinculado>, sqlx::Error> {
+    let mut sql = QueryBuilder::<Postgres>::new(format!(
+        "SELECT t.id AS tramo_id, d.id AS despacho_id, \
+           d.planificador_campos_editados AS campos_editados, {} AS dia_captura \
+         FROM viajes v JOIN viaje_tramos t ON t.viaje_id = v.id AND t.eliminado_at IS NULL \
+         JOIN despachos d ON d.cliente_id = v.cliente_id \
+           AND d.unidad_id = v.unidad_id AND d.folio = v.folio \
+           AND d.tramo_numero = t.tramo_numero AND d.eliminado_at IS NULL \
+           AND d.fecha_programada = COALESCE( \
+             (t.salida_patio AT TIME ZONE 'America/Mexico_City')::date, v.fecha_inicio) \
+         CROSS JOIN LATERAL tracker_destino_edicion(d) x \
+         WHERE x.tramo = t.id AND v.id = ",
+        fecha(
+            "COALESCE((d.planificador_creado_at AT TIME ZONE 'America/Mexico_City')::date, \
+               d.fecha_programada)"
+        ),
+    ));
+    sql.push_bind(viaje);
+    de_los_clientes(&mut sql, clientes);
+    sql.build_query_as::<Vinculado>()
+        .fetch_all(tx.conexion())
+        .await
+}
+
 /// Fase 4: las incidencias de los tramos de `tramos`, por tramo, `fecha` e
 /// `id` (R12). Solo las del mismo viaje que su tramo, de un viaje de
 /// `clientes`.

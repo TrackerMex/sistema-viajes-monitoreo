@@ -109,6 +109,79 @@ export function hoyEnCdmx(ahora: Date = new Date()) {
   return fechaCorta.format(ahora);
 }
 
+const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+
+/** ¿`HH:mm` (con segundos opcionales) cae entre 00:00 y 23:59? (REV-B/11). */
+export function esHoraValida(hora: string): boolean {
+  return RE_HORA.test(hora);
+}
+
+/** ¿`AAAA-MM-DD` es una fecha civil real? */
+export function esFechaValida(fecha: string): boolean {
+  if (!RE_FECHA.test(fecha)) return false;
+  return sumarDias(fecha, 0) === fecha;
+}
+
+/** Suma días civiles a una fecha `AAAA-MM-DD` sin pasar por la zona del equipo. */
+export function sumarDias(fecha: string, dias: number): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const copia = new Date(Date.UTC(anio ?? 0, (mes ?? 1) - 1, (dia ?? 1) + dias));
+  return copia.toISOString().slice(0, 10);
+}
+
+/** Días civiles de `desde` a `hasta` (positivo si `hasta` es posterior). */
+export function diferenciaDias(desde: string, hasta: string): number {
+  const ms = (texto: string) => {
+    const [anio, mes, dia] = texto.split("-").map(Number);
+    return Date.UTC(anio ?? 0, (mes ?? 1) - 1, dia ?? 1);
+  };
+  return Math.round((ms(hasta) - ms(desde)) / 86_400_000);
+}
+
+const formatoDesplazamiento = new Intl.DateTimeFormat("en-US", {
+  timeZone: ZONA_HORARIA,
+  timeZoneName: "longOffset",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+});
+
+/**
+ * Desplazamiento de America/Mexico_City en esa fecha (`-06:00`), calculado con
+ * `Intl` para la fecha dada: no es un desfase fijo ni el del equipo (R53).
+ * El instante de referencia es el mediodía UTC, que en CDMX cae el mismo día
+ * civil tanto con -06:00 como con el -05:00 histórico.
+ */
+export function desplazamientoCdmx(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const referencia = new Date(Date.UTC(anio ?? 0, (mes ?? 1) - 1, dia ?? 1, 18));
+  const nombre = mapaPartes(formatoDesplazamiento, referencia).get("timeZoneName") ?? "";
+  const hallado = /^GMT([+-])(\d{2}):(\d{2})$/.exec(nombre);
+  if (hallado) return `${hallado[1] === "-" ? "-" : "+"}${hallado[2]}:${hallado[3]}`;
+  return nombre === "GMT" ? "+00:00" : "-06:00";
+}
+
+/** Arma el RFC 3339 de una fecha y hora capturadas, con la zona de la fecha. */
+export function aRfc3339(fecha: string, hora: string): string | null {
+  if (!esFechaValida(fecha) || !RE_HORA.test(hora)) return null;
+  const conSegundos = hora.length === 5 ? `${hora}:00` : hora;
+  return `${fecha}T${conSegundos}${desplazamientoCdmx(fecha)}`;
+}
+
+/** Parte un instante en fecha (`AAAA-MM-DD`) y hora (`HH:mm`) de CDMX. */
+export function partesEnCdmx(instante: Date | string): { fecha: string; hora: string } {
+  const fecha = aFecha(instante);
+  if (Number.isNaN(fecha.getTime())) return { fecha: "", hora: "" };
+  return { fecha: fechaCorta.format(fecha), hora: horaDe(fecha) };
+}
+
+function horaDe(fecha: Date): string {
+  const partes = mapaPartes(formatoHora, fecha);
+  return `${partes.get("hour") ?? ""}:${partes.get("minute") ?? ""}`;
+}
+
 /** fecha_inicio es un día civil de CDMX. Convertirlo desde UTC lo
  * desplazaría al día anterior. */
 export function fechaDeInicio(fecha: string): string {

@@ -65,6 +65,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
             "ajeno",
             "solicitudes",
             "administracion",
+            "programacion",
         ]
         .into_iter()
         .fold(sql.to_owned(), |texto, rol| {
@@ -103,31 +104,41 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         .await
         .unwrap();
 
-    // R25–R28. La cesión de funciones no debe dejar SET, herencia
-    // ni capacidad de crear objetos al dueño de las operaciones.
-    let permisos = propio("SELECT pg_has_role('tracker_owner','tracker_solicitudes','SET')
-            OR pg_has_role('tracker_owner','tracker_solicitudes','USAGE')
-            OR has_schema_privilege('tracker_solicitudes','public','CREATE')
-            OR (SELECT count(*) FROM pg_proc WHERE proowner='tracker_solicitudes'::regrole AND prosecdef)<>3");
-    assert!(
-        !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
-            .fetch_one(&mut *tx)
-            .await
-            .unwrap()
-    );
-    // Lo mismo para las operaciones de administración (R18 de la 14).
-    let permisos = propio(
-        "SELECT pg_has_role('tracker_owner','tracker_administracion','SET')
-            OR pg_has_role('tracker_owner','tracker_administracion','USAGE')
-            OR has_schema_privilege('tracker_administracion','public','CREATE')
-            OR (SELECT count(*) FROM pg_proc WHERE proowner='tracker_administracion'::regrole AND prosecdef)<>8",
-    );
-    assert!(
-        !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
-            .fetch_one(&mut *tx)
-            .await
-            .unwrap()
-    );
+    // R25–R28, y las funciones del portal del cliente (0015) y de la
+    // administración (0012). La cesión de funciones no debe dejar SET,
+    // herencia ni capacidad de crear objetos al dueño de las operaciones.
+    for (rol, funciones) in [
+        ("tracker_solicitudes", 3),
+        ("tracker_programacion", 9),
+        ("tracker_administracion", 8),
+    ] {
+        let permisos = propio(&format!(
+            "SELECT pg_has_role('tracker_owner','{rol}','SET')
+            OR pg_has_role('tracker_owner','{rol}','USAGE')
+            OR has_schema_privilege('{rol}','public','CREATE')
+            OR (SELECT count(*) FROM pg_proc WHERE proowner='{rol}'::regrole AND prosecdef)<>{funciones}"
+        ));
+        assert!(
+            !sqlx::query_scalar::<_, bool>(AssertSqlSafe(permisos.as_str()))
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap(),
+            "{rol}"
+        );
+    }
+    // El dueño importa con tablas temporales (importador/destino.rs), también
+    // sin ser superusuario. Nadie más las crea (0015, R48 del portal).
+    let temporales: Vec<String> = sqlx::query_scalar(AssertSqlSafe(propio(
+        "SELECT rolname::text FROM pg_roles
+          WHERE rolname IN ('tracker_owner', 'tracker_api', 'tracker_servicio', 'tracker_app',
+                'tracker_importador', 'tracker_solicitudes', 'tracker_administracion',
+                'tracker_programacion', 'tracker_ajeno')
+            AND has_database_privilege(oid, current_database(), 'TEMPORARY')",
+    )))
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(temporales, [propio("tracker_owner")]);
     // Con un dueño que no es superusuario, sus permisos bastan y no sobran.
     let mut ensayo = tx.begin().await.unwrap();
     sqlx::raw_sql(AssertSqlSafe(propio(
@@ -171,6 +182,7 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         ]
     );
     ensayo.rollback().await.unwrap();
+
     // El enlace público (0016): su función lee como el dueño de las tablas,
     // que tampoco es superusuario, y la llama el login de la API.
     let mut ensayo = tx.begin().await.unwrap();
@@ -218,6 +230,10 @@ async fn r25_reaplicar_rechaza_roles_con_permisos_ajenos_sin_corregirlos(pool: P
         ),
         (
             "GRANT tracker_solicitudes TO tracker_owner WITH SET FALSE, INHERIT TRUE",
+            &arranque,
+        ),
+        (
+            "GRANT tracker_programacion TO tracker_owner WITH SET TRUE, INHERIT FALSE",
             &arranque,
         ),
         ("ALTER ROLE tracker_owner CREATEDB", &arranque),

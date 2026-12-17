@@ -15,8 +15,11 @@ import { Route as MonitoreoRouteImport } from './routes/_monitoreo'
 import { Route as DobleFactorRouteImport } from './routes/doble-factor'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as SinAccesoRouteImport } from './routes/sin-acceso'
+import { Route as ClienteContactosRouteImport } from './routes/_cliente/contactos'
 import { Route as ClienteMisSolicitudesRouteImport } from './routes/_cliente/mis-solicitudes'
 import { Route as ClienteMisViajesRouteImport } from './routes/_cliente/mis-viajes'
+import { Route as ClientePlanificarRouteImport } from './routes/_cliente/planificar'
+import { Route as ClienteUnidadesRouteImport } from './routes/_cliente/unidades'
 import { Route as MonitoreoAdminRouteImport } from './routes/_monitoreo/admin'
 import { Route as MonitoreoBitacoraRouteImport } from './routes/_monitoreo/bitacora'
 import { Route as MonitoreoDespachoRouteImport } from './routes/_monitoreo/despacho'
@@ -60,6 +63,11 @@ const SinAccesoRoute = SinAccesoRouteImport.update({
   path: '/sin-acceso',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClienteContactosRoute = ClienteContactosRouteImport.update({
+  id: '/contactos',
+  path: '/contactos',
+  getParentRoute: () => ClienteRoute,
+} as any)
 const ClienteMisSolicitudesRoute = ClienteMisSolicitudesRouteImport.update({
   id: '/mis-solicitudes',
   path: '/mis-solicitudes',
@@ -68,6 +76,16 @@ const ClienteMisSolicitudesRoute = ClienteMisSolicitudesRouteImport.update({
 const ClienteMisViajesRoute = ClienteMisViajesRouteImport.update({
   id: '/mis-viajes',
   path: '/mis-viajes',
+  getParentRoute: () => ClienteRoute,
+} as any)
+const ClientePlanificarRoute = ClientePlanificarRouteImport.update({
+  id: '/planificar',
+  path: '/planificar',
+  getParentRoute: () => ClienteRoute,
+} as any)
+const ClienteUnidadesRoute = ClienteUnidadesRouteImport.update({
+  id: '/unidades',
+  path: '/unidades',
   getParentRoute: () => ClienteRoute,
 } as any)
 const MonitoreoAdminRoute = MonitoreoAdminRouteImport.update({
@@ -147,8 +165,11 @@ export interface FileRoutesByFullPath {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/contactos': typeof ClienteContactosRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/planificar': typeof ClientePlanificarRoute
+  '/unidades': typeof ClienteUnidadesRoute
   '/admin': typeof MonitoreoAdminRouteWithChildren
   '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
@@ -169,8 +190,11 @@ export interface FileRoutesByTo {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/contactos': typeof ClienteContactosRoute
   '/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/mis-viajes': typeof ClienteMisViajesRoute
+  '/planificar': typeof ClientePlanificarRoute
+  '/unidades': typeof ClienteUnidadesRoute
   '/bitacora': typeof MonitoreoBitacoraRoute
   '/despacho': typeof MonitoreoDespachoRoute
   '/incidencias': typeof MonitoreoIncidenciasRoute
@@ -193,8 +217,11 @@ export interface FileRoutesById {
   '/doble-factor': typeof DobleFactorRoute
   '/entrar': typeof EntrarRoute
   '/sin-acceso': typeof SinAccesoRoute
+  '/_cliente/contactos': typeof ClienteContactosRoute
   '/_cliente/mis-solicitudes': typeof ClienteMisSolicitudesRoute
   '/_cliente/mis-viajes': typeof ClienteMisViajesRoute
+  '/_cliente/planificar': typeof ClientePlanificarRoute
+  '/_cliente/unidades': typeof ClienteUnidadesRoute
   '/_monitoreo/admin': typeof MonitoreoAdminRouteWithChildren
   '/_monitoreo/bitacora': typeof MonitoreoBitacoraRoute
   '/_monitoreo/despacho': typeof MonitoreoDespachoRoute
@@ -217,8 +244,11 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/contactos'
     | '/mis-solicitudes'
     | '/mis-viajes'
+    | '/planificar'
+    | '/unidades'
     | '/admin'
     | '/bitacora'
     | '/despacho'
@@ -239,8 +269,11 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/contactos'
     | '/mis-solicitudes'
     | '/mis-viajes'
+    | '/planificar'
+    | '/unidades'
     | '/bitacora'
     | '/despacho'
     | '/incidencias'
@@ -262,8 +295,11 @@ export interface FileRouteTypes {
     | '/doble-factor'
     | '/entrar'
     | '/sin-acceso'
+    | '/_cliente/contactos'
     | '/_cliente/mis-solicitudes'
     | '/_cliente/mis-viajes'
+    | '/_cliente/planificar'
+    | '/_cliente/unidades'
     | '/_monitoreo/admin'
     | '/_monitoreo/bitacora'
     | '/_monitoreo/despacho'
@@ -334,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SinAccesoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_cliente/contactos': {
+      id: '/_cliente/contactos'
+      path: '/contactos'
+      fullPath: '/contactos'
+      preLoaderRoute: typeof ClienteContactosRouteImport
+      parentRoute: typeof ClienteRoute
+    }
     '/_cliente/mis-solicitudes': {
       id: '/_cliente/mis-solicitudes'
       path: '/mis-solicitudes'
@@ -346,6 +389,20 @@ declare module '@tanstack/react-router' {
       path: '/mis-viajes'
       fullPath: '/mis-viajes'
       preLoaderRoute: typeof ClienteMisViajesRouteImport
+      parentRoute: typeof ClienteRoute
+    }
+    '/_cliente/planificar': {
+      id: '/_cliente/planificar'
+      path: '/planificar'
+      fullPath: '/planificar'
+      preLoaderRoute: typeof ClientePlanificarRouteImport
+      parentRoute: typeof ClienteRoute
+    }
+    '/_cliente/unidades': {
+      id: '/_cliente/unidades'
+      path: '/unidades'
+      fullPath: '/unidades'
+      preLoaderRoute: typeof ClienteUnidadesRouteImport
       parentRoute: typeof ClienteRoute
     }
     '/_monitoreo/admin': {
@@ -450,13 +507,19 @@ declare module '@tanstack/react-router' {
 }
 
 interface ClienteRouteChildren {
+  ClienteContactosRoute: typeof ClienteContactosRoute
   ClienteMisSolicitudesRoute: typeof ClienteMisSolicitudesRoute
   ClienteMisViajesRoute: typeof ClienteMisViajesRoute
+  ClientePlanificarRoute: typeof ClientePlanificarRoute
+  ClienteUnidadesRoute: typeof ClienteUnidadesRoute
 }
 
 const ClienteRouteChildren: ClienteRouteChildren = {
+  ClienteContactosRoute: ClienteContactosRoute,
   ClienteMisSolicitudesRoute: ClienteMisSolicitudesRoute,
   ClienteMisViajesRoute: ClienteMisViajesRoute,
+  ClientePlanificarRoute: ClientePlanificarRoute,
+  ClienteUnidadesRoute: ClienteUnidadesRoute,
 }
 
 const ClienteRouteWithChildren =
