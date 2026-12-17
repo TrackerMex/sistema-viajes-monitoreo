@@ -86,6 +86,10 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "viaje_mensajes",
     "viaje_mensaje_lecturas",
     "viaje_avisos_operador",
+    // motor-reglas (0019): solo monitoreo; las reglas, solo admin las escribe.
+    "reglas",
+    "alertas",
+    "acciones_propuestas",
 ];
 
 /// Las tablas importadas que desde la 0017 solo lee `admin`, y las copias
@@ -120,6 +124,7 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
             "antes",
             "despues",
             "motivo",
+            "regla_proponente",
         ],
     ),
     (
@@ -274,6 +279,21 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
     ),
     ("papelera_operaciones", &["restaurada_at"]),
     ("viaje_mensaje_lecturas", &["ultimo_mensaje_id"]),
+    // motor-reglas (0019): admin edita umbral/activa; monitoreo decide
+    // acciones y cierra alertas. El job escribe por funciones acotadas.
+    ("reglas", &["umbral", "activa", "updated_at"]),
+    ("alertas", &["estado", "resuelta_por", "resuelta_en"]),
+    (
+        "acciones_propuestas",
+        &[
+            "estado",
+            "parametros",
+            "version",
+            "decidido_por",
+            "decidido_en",
+            "motivo_descarte",
+        ],
+    ),
     ("estados_incidencia", &["estado", "version", "anulada"]),
     (
         "enlaces",
@@ -997,8 +1017,10 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         // La quinta es `evento_portal` de migracion-portal-cliente (0015) y la
         // sexta `evento_enlace` del enlace público (0016): en la unión van las dos.
         // La 0017 agrega `evento_importacion` y `evento_informe`; las de
-        // mensajes-viaje (0018) son `evento_mensaje` y `evento_aviso_operador`.
-        ("bitacora_eventos", 10),
+        // mensajes-viaje (0018) son `evento_mensaje` y `evento_aviso_operador`;
+        // motor-reglas (0019) agrega `evento_regla`, `evento_alerta` y
+        // `evento_accion`.
+        ("bitacora_eventos", 13),
         ("import_plantillas_excel", 1),
         ("viaje_mensajes", 1),
         ("viaje_mensaje_lecturas", 1),

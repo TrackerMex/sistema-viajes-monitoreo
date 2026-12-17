@@ -566,3 +566,16 @@ Las tres tablas son nativas: el importador no las conoce y no tienen FK, como la
   `motor-reglas`: `SECURITY DEFINER` del dueño de las tablas y solo para `tracker_servicio`. Escribe
   el mensaje y su evento en la transacción de quien llama. Aplica la visibilidad de
   `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.
+
+## 0019_motor_reglas.sql
+Reglas con umbral editable, alertas con dedupe por alcance y acciones propuestas (`motor-reglas`).
+Las tres tablas son nativas, con RLS de monitoreo (y `admin` para escribir reglas).
+
+- **`reglas`** trae las 4 iniciales decididas (N43); solo cambian `umbral` y `activa`.
+- **`alertas`** tiene una única parcial en (`regla_id`, `alcance`) donde `activa`: el mismo disparo no duplica (R5).
+- **`acciones_propuestas`** es única por `alerta_id` y lleva `version` para el `If-Match` (R13/R14).
+- **`tracker_motor_crear_disparo` / `tracker_motor_resolver_alerta`** son las funciones acotadas del job:
+  `SECURITY DEFINER`, `EXECUTE` solo a `tracker_servicio`, y escriben su evento con actor nulo y regla.
+- **`tracker_publicar_aviso_de_accion`** ejecuta el `avisar_cliente` aprobado desde la sesión sin abrir
+  `tracker_publicar_aviso_regla` (0018) a `tracker_app`.
+- **Eventos.** `regla`, `alerta` y `accion` tienen su restricción y su política, sin tocar las ajenas.

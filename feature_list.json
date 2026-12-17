@@ -302,7 +302,7 @@
   {
     "id": 18,
     "name": "motor-reglas",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P3",
     "description": "Fase 5. Reglas con umbral editable, alertas y acciones propuestas que una persona aprueba, edita o descarta; job cada minuto y SSE.",
     "acceptance_criteria": [
