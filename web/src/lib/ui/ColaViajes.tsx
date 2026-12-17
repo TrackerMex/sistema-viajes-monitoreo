@@ -13,6 +13,8 @@ export interface PropsDeColaViajes {
   viajes: readonly Viaje[];
   seleccionado: number;
   alSeleccionar: (id: number) => void;
+  /** Alertas activas por viaje (motor-reglas, R16); sin resumen, 0. */
+  resumen?: Record<string, { activas: number }> | undefined;
 }
 
 function horaEtiquetada(viaje: Viaje, tramo: Tramo | undefined): string {
@@ -21,13 +23,20 @@ function horaEtiquetada(viaje: Viaje, tramo: Tramo | undefined): string {
   return cita ? "Cita " + hora(cita) : "Sin hora registrada";
 }
 
-export function ColaViajes({ viajes, seleccionado, alSeleccionar }: PropsDeColaViajes) {
+export function ColaViajes({ viajes, seleccionado, alSeleccionar, resumen }: PropsDeColaViajes) {
   const ahora = new Date();
   return (
     <ul className="flex flex-col gap-3 scroll-smooth motion-reduce:scroll-auto max-md:flex-row max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:pb-2">
       {viajes.map((viaje) => {
         const tramo = tramoEnCurso(viaje.tramos);
-        const estado = estadoViaje(viaje, tramo, ahora);
+        const estado = estadoViaje(
+          viaje,
+          tramo,
+          ahora,
+          undefined,
+          30,
+          resumen?.[String(viaje.id)]?.activas ?? 0,
+        );
         const activa = viaje.id === seleccionado;
         return (
           <li key={viaje.id} className="min-w-0 max-md:w-72 max-md:shrink-0 max-md:snap-start">

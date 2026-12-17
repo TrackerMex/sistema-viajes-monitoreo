@@ -10,9 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 
 export interface PropsDeTabla {
   viajes: readonly Viaje[];
+  /** Alertas activas por viaje (motor-reglas, R16); sin resumen, 0. */
+  resumen?: Record<string, { activas: number }> | undefined;
 }
 
-export function Tabla({ viajes }: PropsDeTabla) {
+export function Tabla({ viajes, resumen }: PropsDeTabla) {
   const ahora = new Date();
 
   return (
@@ -31,7 +33,14 @@ export function Tabla({ viajes }: PropsDeTabla) {
         <TableBody>
           {viajes.map((viaje) => {
             const tramo = tramoEnCurso(viaje.tramos);
-            const estado = estadoViaje(viaje, tramo, ahora);
+            const estado = estadoViaje(
+              viaje,
+              tramo,
+              ahora,
+              undefined,
+              30,
+              resumen?.[String(viaje.id)]?.activas ?? 0,
+            );
             const operador = viaje.operador?.trim() || "Sin asignar";
             const cita =
               viaje.estado === "completado" ? viaje.ultima_descarga : tramo?.descarga_programada;

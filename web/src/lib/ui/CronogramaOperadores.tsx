@@ -12,11 +12,20 @@ const colores = {
   neutro: "bg-neutro text-blanco",
   programado: "bg-acento text-blanco",
   retraso: "bg-retraso text-blanco",
+  riesgo: "bg-riesgo text-blanco",
 };
 const posicion = (minutos: number) => Math.max(0, Math.min(100, ((minutos - 360) / 720) * 100));
-function Barra({ viaje, ahora }: { viaje: Viaje; ahora: Date }) {
+function Barra({
+  viaje,
+  ahora,
+  alertasActivas,
+}: {
+  viaje: Viaje;
+  ahora: Date;
+  alertasActivas?: number | undefined;
+}) {
   const tramo = tramoEnCurso(viaje.tramos);
-  const estado = estadoViaje(viaje, tramo, ahora);
+  const estado = estadoViaje(viaje, tramo, ahora, undefined, 30, alertasActivas ?? 0);
   const hoy = hoyEnCdmx(ahora);
   function porcentaje(valor: string) {
     const dia = hoyEnCdmx(new Date(valor));
@@ -93,8 +102,16 @@ interface PropsDeCronograma {
   ahora: Date;
   titulo: string;
   enlace: { a: string; texto: string };
+  /** Alertas activas por viaje (motor-reglas, R16); sin resumen, 0. */
+  resumen?: Record<string, { activas: number }> | undefined;
 }
-export function CronogramaOperadores({ viajes, ahora, titulo, enlace }: PropsDeCronograma) {
+export function CronogramaOperadores({
+  viajes,
+  ahora,
+  titulo,
+  enlace,
+  resumen,
+}: PropsDeCronograma) {
   const minuto = minutosDelDia(ahora);
   return (
     <Tarjeta aria-label={titulo} className="@container wrap-break-word">
@@ -121,7 +138,12 @@ export function CronogramaOperadores({ viajes, ahora, titulo, enlace }: PropsDeC
         </div>
       </div>
       {viajes.map((v) => (
-        <Barra key={v.id} viaje={v} ahora={ahora} />
+        <Barra
+          key={v.id}
+          viaje={v}
+          ahora={ahora}
+          alertasActivas={resumen?.[String(v.id)]?.activas}
+        />
       ))}
     </Tarjeta>
   );
