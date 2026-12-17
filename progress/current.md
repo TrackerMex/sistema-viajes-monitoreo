@@ -148,3 +148,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - La 20 quedó APROBADA: quinto init de agy2 en verde (salida 0 en 39m31s, Vitest 1133/1133). Veredicto final APROBADO asentado en review-20.md (quedan 2 notas menores).
 - Despachado a oc2: init completo sobre integracion-20 (b507993) con base tracker_dev_20_integracion nueva en 5437 (20 migraciones), E2E 4189. Al pasar: el leader fusiona integracion-20 a main y cierra la 20 (21/24).
 - oc4 quedó idle tras su turno en motor-18 (revisar su cierre en la siguiente corrida).
+
+## Corrida 2026-12-17 ~16:20 (interactiva: acelerar)
+- A petición del humano: máximo paralelismo. Despachado: oc4 web de la 18 en motor-18 (encargos 3-4 + web-sse-plan); oc3 revisión independiente de la API de la 18 ya commiteada (solo lectura + focalizadas reglas_*/entorno_dev, veredicto en review-motor-api.md); agy2 auditoría de la unión b507993 (solo lectura); sq2 actualización documental para la 17 en todo-union; agy plan de revisión final de la 18 (review-plan.md). oc2 sigue con el init completo sobre integracion-20.
