@@ -160,6 +160,11 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
             "tramo_ids",
         ],
     ),
+    // R11 de migracion-notificaciones: `tracker_app` marca su lectura propia.
+    (
+        "notificacion_lecturas",
+        &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
+    ),
 ];
 
 /// Tablas con `UPDATE` acotado por columnas para `tracker_app` de monitoreo.
@@ -213,6 +218,11 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("tramos_catalogo", &["veces_usada", "ultima_vez_usada"]),
+    // R11 de migracion-notificaciones: `tracker_app` actualiza su lectura propia.
+    (
+        "notificacion_lecturas",
+        &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
+    ),
 ];
 
 /// Lo único que `tracker_app` lee de `enlaces`: todo menos `token_hash`
@@ -375,7 +385,14 @@ async fn r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias(poo
             }
             continue;
         }
-        let esperado: BTreeSet<String> = if TABLAS_CON_INSERT_COMPLETO.contains(&tabla.as_str()) {
+        let esperado: BTreeSet<String> = if tabla == "notificacion_lecturas" {
+            // R11 de migracion-notificaciones: SELECT, INSERT y UPDATE de tabla.
+            BTreeSet::from([
+                "SELECT".to_owned(),
+                "INSERT".to_owned(),
+                "UPDATE".to_owned(),
+            ])
+        } else if TABLAS_CON_INSERT_COMPLETO.contains(&tabla.as_str()) {
             BTreeSet::from(["SELECT".to_owned(), "INSERT".to_owned()])
         } else if tabla == "enlaces" {
             // Por columnas: todas menos token_hash.
@@ -855,6 +872,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         ("recibos_escritura", 1),
         ("cierres_de_tramo", 1),
         ("viaje_reaperturas", 1),
+        ("notificacion_lecturas", 1),
     ];
     for (tabla, esperadas) in politicas_insert {
         let conteo: i64 = sqlx::query_scalar(
@@ -879,6 +897,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "estados_incidencia",
         "papelera_operaciones",
         "enlaces",
+        "notificacion_lecturas",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \

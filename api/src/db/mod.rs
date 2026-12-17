@@ -12,6 +12,7 @@ pub mod fase;
 pub mod formato;
 pub mod incidencias;
 pub mod monitoreo;
+pub mod notificaciones;
 pub mod operador;
 pub mod origen_destino;
 pub mod papelera;

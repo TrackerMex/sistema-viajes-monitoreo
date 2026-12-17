@@ -35,7 +35,7 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
 
 - **R1**: WHEN llega una petición a `GET /api/v2/bitacora` THE SYSTEM SHALL:
   - validar la sesión con el extractor `Usuario` (`migracion-auth-roles`), respondiendo `401 sin_sesion` o `403 doble_factor_requerido` cuando falte;
-  - rechazar con `403 sin_acceso` a cualquier rol cliente (`cliente_editor`, `cliente_lector`) sin consultar `bitacora_eventos`;
+  - rechazar con `403 sin_permiso` a cualquier rol cliente (`cliente_editor`, `cliente_lector`) sin consultar `bitacora_eventos` (enmienda técnica del 2026-12-16: es el código de la guarda común `UsuarioMonitoreo`; `sin_acceso` queda para cuentas sin vínculo o sin rol);
   - permitir el acceso únicamente a `admin` y `monitorista`, ejecutando la consulta dentro de la transacción de usuario (`SET LOCAL ROLE tracker_app`) donde RLS de `bitacora_eventos` (`tracker_es_monitoreo()`) refuerza el aislamiento;
   - responder con `Content-Type: application/json` y `Cache-Control: no-store`, y `405` ante métodos distintos de `GET`.
 - **R2**: IF `GET /api/v2/bitacora` recibe un parámetro de URL desconocido, repetido, vacío o fuera de formato THEN THE SYSTEM SHALL responder `400 datos_invalidos` con el formato de `migracion-lectura-viajes` R2 sin consultar la base. Los parámetros válidos son:
@@ -46,7 +46,7 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
   - `incluir_facetas`: `true` o `false`;
   - `limite`: entero de 1 a 500 (por omisión 50); `pagina`: entero de 1 a 10 000 (por omisión 1).
 - **R3**: IF PostgreSQL no responde o falla la consulta en `GET /api/v2/bitacora` THEN THE SYSTEM SHALL responder como `AppError::de_la_base` (`503 base_no_disponible` o `500 error_interno`) sin exponer SQL, nombres de tablas ni trazas al cliente.
-- **R4**: WHEN `admin` o `monitorista` pide `GET /api/v2/bitacora` THE SYSTEM SHALL devolver `200` con `{ "eventos": [...], "total", "pagina", "limite" }` (y `facetas` si `incluir_facetas=true`), incluyendo tanto eventos de viajes como eventos administrativos sin `viaje_id` y con la misma visibilidad de campos para ambos roles de monitoreo, filtrando por todos los criterios enviados a la vez (`desde` y `hasta` en `America/Mexico_City`, `folio` sin distinguir mayúsculas ni acentos y con `%`, `_`, `\` escapados como texto literal, `cliente`, `usuario` y `tipo`), ordenado por `instante DESC, id DESC`. Cada evento incluye `id`, `instante` (RFC 3339 en `America/Mexico_City`), `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo` y `regla_proponente`.
+- **R4**: WHEN `admin` o `monitorista` pide `GET /api/v2/bitacora` THE SYSTEM SHALL devolver `200` con `{ "eventos": [...], "total", "pagina", "limite" }` (y `facetas` si `incluir_facetas=true`), incluyendo tanto eventos de viajes como eventos administrativos sin `viaje_id` y con la misma visibilidad de campos para ambos roles de monitoreo, filtrando por todos los criterios enviados a la vez (`desde` y `hasta` en `America/Mexico_City`, `folio` sin distinguir mayúsculas ni acentos y con `%`, `_`, `\` escapados como texto literal, `cliente`, `usuario` y `tipo`), ordenado por `instante DESC, id DESC`. Cada evento incluye `id`, `instante` (RFC 3339 en `America/Mexico_City`), `actor_id`, `actor_nombre`, `accion`, `entidad`, `entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`, `antes`, `despues`, `motivo` y `regla_proponente`; y, si la entidad es una cuenta de usuario que todavía existe, `entidad_nombre` con su nombre, nunca su correo (enmienda técnica del leader, 2026-12-16).
 
 ### Navegación, encabezado y filtros en la web (`/_monitoreo/bitacora`)
 
@@ -60,7 +60,7 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
   - «Hora»: `instante` formateado en `America/Mexico_City` con `tabular-nums`;
   - «Folio»: `EnlaceBoton` (variante `enlace`) con el `folio` hacia el detalle del viaje cuando `viaje_id` existe, o «—» cuando no hay viaje asociado;
   - «Cliente»: `cliente_nombre` (o «—» si no aplica);
-  - «Evento»: etiqueta legible de `accion`, `tramo_numero` si existe y `regla_proponente` si una regla propuso el cambio;
+  - «Evento»: etiqueta legible de `accion`, `tramo_numero` si existe y `regla_proponente` si una regla propuso el cambio, y el nombre de la cuenta afectada si el evento es de un usuario (`entidad_nombre`; enmienda técnica del leader, 2026-12-16);
   - «Usuario»: `Avatar` de iniciales y `actor_nombre`;
   - «Cambios»: resumen legible de `antes`, `despues` y `motivo`, escapando todo texto literalmente (sin interpretar HTML).
 - **R9**: WHEN `total` es mayor que los eventos mostrados en `/bitacora` THE SYSTEM SHALL ofrecer paginación («Página anterior» / «Página siguiente» o «Mostrar más») sincronizada con `pagina` en la URL, y mostrar el conteo `"{total} eventos"`.
@@ -90,3 +90,4 @@ Reusa `Tabla` y `Filtros` de `pantalla-despacho` (8), y `Esqueleto`, `Vacio`,
 ## Aprobación
 
 - [x] Aprobado por humano (fecha: 2026-12-16) — aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3): las preguntas quedaron decididas con la recomendación de `progress/preguntas-negocio.md`
+- [x] Enmienda técnica del 2026-12-16 (código `sin_permiso` de R1) aprobada por el leader con la aprobación general del humano del 2026-12-16 (AGENTS.md §3)

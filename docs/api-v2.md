@@ -6,7 +6,7 @@ los originales en PHP, ver el [inventario](api-legacy.md).
 
 ## Contrato común
 
-Las ocho rutas aceptan GET con `Authorization: Bearer <token de Clerk>`. Devuelven JSON
+Las rutas de lectura aceptan GET con `Authorization: Bearer <token de Clerk>`. Devuelven JSON
 con `Cache-Control: no-store`. Primero se verifica la sesión, luego los parámetros y
 después el acceso en PostgreSQL. Los roles `admin` y `monitorista` requieren segundo factor.
 Los roles `cliente_lector` y `cliente_editor` ven únicamente sus clientes activos, incluso
@@ -14,12 +14,12 @@ si solicitan otros en los filtros. Si la intersección es vacía, la colección 
 
 | Entrada | Formato |
 |---|---|
-| `cliente`, `unidad` e id de viaje | Solo dígitos, de 1 a 9 223 372 036 854 775 807 |
+| `cliente`, `usuario`, `unidad` e id de viaje | Solo dígitos, de 1 a 9 223 372 036 854 775 807 |
 | `clientes`, `despachos` | De 1 a 100 ids separados por comas. Se deduplican |
 | `desde`, `hasta` | Día real `AAAA-MM-DD`, límites inclusivos y en orden |
 | `pagina`, `limite` | Página de 1 a 10 000 y tamaño de 1 a 500. Por omisión 1 y 50 |
 | Banderas | `true` o `false` |
-| `q`, `monitorista` | De 1 a 100 caracteres tras quitar los espacios de los extremos |
+| `q`, `monitorista`, `folio` | De 1 a 100 caracteres tras quitar los espacios de los extremos |
 | `lector` | Correo de 3 a 255 caracteres con una arroba |
 
 En las colecciones paginadas, `total` cuenta todas las coincidencias. Una página posterior
@@ -47,6 +47,7 @@ El cuerpo tiene la forma `{"error":{"code":"sin_sesion","message":"…"}}`.
 |---|---|---|
 | `/viajes` | `clientes`, `unidad`, `desde`, `hasta`, `estado`, `q`, `monitorista`, `solo_activos`, `con_incidencias`, `con_retraso`, `incluir_cancelados`, `con_tramos`, `incluir_resumen`, `orden`, `pagina`, `limite` | `viajes[]`, `total`, `pagina`, `limite`, `orden` y opcionalmente `resumen` y `facetas` |
 | `/viajes/{id}` | Id de viaje en la ruta. `pagina_eventos`, `limite_eventos` | `viaje` con sus tramos e incidencias. Para monitoreo también `version` y `eventos` |
+| `/bitacora` | `desde`, `hasta`, `folio`, `cliente`, `usuario`, `tipo`, `incluir_facetas`, `pagina`, `limite` | Solo monitoreo. `eventos[]`, `total`, `pagina`, `limite` y, si se piden, `facetas` |
 | `/unidades` | `cliente` obligatorio. Si falta, 400 | `unidades[]` activas por económico e id. Un cliente ajeno o inexistente produce lista vacía |
 | `/kpis/hoy` | `clientes` | `fecha` local, `viajes` con el resumen del día, `tramos_en_curso` e `incidencias` con `total`, `alta`, `media`, `baja` |
 | `/despachos` | `clientes`, `desde`, `hasta`, `lector`, `pagina`, `limite` | `despachos[]`, `total`, `pagina`, `limite` |
@@ -111,6 +112,29 @@ internas de incidencias y eventos. En el detalle se omite también la versión
 de monitoreo. Enviar parámetros válidos de paginación de eventos como cliente
 no modifica la respuesta ni revela conteos. El filtro `monitorista` sigue
 devolviendo 403 antes de calcular resúmenes y facetas.
+
+### Bitácora general
+
+`GET /api/v2/bitacora` da a `admin` y `monitorista` la misma vista de todos los eventos.
+Ambos roles de cliente reciben `403 sin_permiso`. El orden es `instante DESC, id DESC`.
+Los filtros se combinan. `desde` y `hasta` abarcan días completos de Ciudad de México.
+`folio` busca un fragmento literal sin distinguir mayúsculas ni acentos. Los caracteres
+`%`, `_` y `\` son literales. `cliente` y `usuario` comparan los ids del cliente y del
+actor. `tipo` compara la acción exacta (de 1 a 80 caracteres).
+
+Cada evento contiene `id`, `instante`, `actor_id`, `actor_nombre`, `accion`, `entidad`,
+`entidad_id`, `cliente_id`, `cliente_nombre`, `viaje_id`, `folio`, `tramo_numero`,
+`antes`, `despues`, `motivo`, `regla_proponente` y, opcionalmente, `entidad_nombre`
+(solo cuando `entidad` es `"usuario"` y la cuenta sigue existiendo: devuelve su nombre
+actual, nunca el correo). Los campos sin valor viajan como
+`null`, incluidos `viaje_id` y `folio` en eventos administrativos. Se conserva el
+nombre histórico del actor. El nombre del cliente es el actual, si existe.
+
+Solo `incluir_facetas=true` añade `facetas`. Cada lista contiene hasta 500 opciones
+distintas de todo el historial, con independencia de la página y los filtros.
+`clientes` y `usuarios` llevan `id` y `nombre`, ordenados por nombre e id. Para un
+usuario con varios nombres se toma el del último evento. `tipos` contiene las acciones
+en orden alfabético. Se excluyen los ids nulos de los selectores.
 
 ### Incidencias
 
@@ -395,3 +419,44 @@ rol, fase, ruta, cabeceras, cuerpo y viaje. El GET sigue abierto en convivencia;
 
 Cada cambio deja `enlace_creado`, `enlace_actualizado` o `enlace_revocado` en `bitacora_eventos`, con permisos y
 vencimiento, sin el token ni la URL. Guardar lo mismo y abrir el enlace no dejan evento.
+
+## Planificaciones registradas por clientes
+
+Las cuatro rutas de `/notificaciones/planificaciones` requieren una sesión de
+`admin` o `monitorista` con segundo factor. No admiten parámetros de consulta.
+Responden con `Cache-Control: no-store`. Las marcas son por usuario y no requieren
+`If-Match` ni `Idempotency-Key`.
+
+| Método y sufijo | Cuerpo y efecto |
+|---|---|
+| GET sin sufijo | Devuelve los lotes de los últimos 14 días. Nunca detecta viajes ni modifica lecturas. |
+| POST `/marcar-leida` | `{"id":42}` marca un lote. Si el id positivo no existe, devuelve 200 sin insertar una lectura. |
+| POST `/marcar-leidas` | `{"ids":[42,43]}` toma los primeros 100 enteros positivos. Un id repetido se marca una sola vez. |
+| POST `/marcar-todas` | Sin cuerpo o con `{}` marca todos los lotes de la ventana, incluidos los que no aparecen en la lista. |
+
+Cada respuesta 200 contiene `notificaciones`, `no_leidas` y `solo_lectura`.
+Las marcas devuelven el listado actualizado. Se muestran hasta 30 lotes de
+`planificacion_registrada`, del más reciente al más antiguo por `registrado_at`,
+con desempate por id descendente. El contador incluye todos los lotes sin leer
+desde hace 14 días, con el instante inicial incluido.
+
+Cada lote lleva `id`, `cliente_id`, `cliente`, `creador` (nombre, correo o
+`null`), `lote_fecha`, `total_viajes`, `viajes_nuevos`, `leida`,
+`fecha_viaje_desde`, `fecha_viaje_hasta` y `registrado_at`. Los extremos del
+intervalo pueden ser `null` en datos importados. Al marcar se guarda el total
+del momento. Si crece, la diferencia vuelve a aparecer como viajes nuevos
+y el lote queda sin leer para quien aún no conoce esos viajes.
+
+La API responde 401 `sin_sesion` o 403 `sin_acceso`, `sin_permiso` (roles
+cliente) o `doble_factor_requerido` antes de comprobar la fase. En convivencia
+o ante una fase desconocida el listado indica `solo_lectura: true`. Las tres
+marcas devuelven 503 `solo_lectura` antes de leer el cuerpo. Con escritura activa,
+un id ausente o inválido, una lista sin enteros positivos o un cuerpo incorrecto
+producen 400 `datos_invalidos`. Se acepta JSON de hasta 64 KiB (413 al excederlo,
+415 para otro tipo de contenido).
+
+En la paridad con `src/notificaciones/planificaciones.php`, `data` pasa a
+`notificaciones`, `registrado_at` usa RFC 3339 en Ciudad de México y la fase
+se añade a la respuesta. Se conservan los estados HTTP de las cuatro fotografías.
+El detector corre por separado cada 30 segundos. Los POST reemplazan las acciones
+`marcar_leida`, `marcar_leidas` y `marcar_todas` del PHP.
