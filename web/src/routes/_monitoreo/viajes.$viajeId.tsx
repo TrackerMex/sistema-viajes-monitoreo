@@ -8,6 +8,8 @@ import { rutaDeTramo, tramoEnCurso } from "../../lib/dominio/viajes";
 import { AccionesEstadoViaje } from "../../lib/ui/AccionesEstadoViaje";
 import { DialogoCompartir } from "../../lib/ui/DialogoCompartir";
 import { CapturaSeguimiento } from "../../lib/ui/CapturaSeguimiento";
+import { ConversacionViaje } from "../../lib/ui/ConversacionViaje";
+import { DialogoAvisoOperador } from "../../lib/ui/DialogoAvisoOperador";
 import { BitacoraViaje } from "../../lib/ui/BitacoraViaje";
 import { EnviarPapelera } from "../../lib/ui/EnviarPapelera";
 import { RegistrarIncidencia } from "../../lib/ui/RegistrarIncidencia";
@@ -169,6 +171,7 @@ function Consulta({ id }: { id: number }) {
               folio={viaje.folio}
               subtitulo={`${viaje.folio} · ${rutaDeTramo(elegido)}`}
             />
+            <DialogoAvisoOperador api={api} viajeId={viaje.id} />
             {elegido && abierto && viaje.version ? (
               <RegistrarIncidencia
                 key={elegido.id}
@@ -195,6 +198,7 @@ function Consulta({ id }: { id: number }) {
                 void navegar({ search: { tramo: numero }, resetScroll: false })
               }
             />
+            <ConversacionViaje api={api} viajeId={viaje.id} />
             {elegido && viaje.version && (
               <section
                 key={elegido.id}

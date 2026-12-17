@@ -16,6 +16,7 @@ pub mod importaciones;
 pub mod incidencias;
 pub mod informes;
 pub mod kpis;
+pub mod mensajes;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod origen_destino;

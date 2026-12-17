@@ -4562,6 +4562,289 @@
         }
       }
     },
+    "/api/v2/notificaciones/mensajes": {
+      "get": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "Las conversaciones con mensajes sin leer de la otra parte: para monitoreo,\nlos del cliente; para un cliente, los de monitoreo y los de una regla.",
+        "operationId": "listar_mensajes_sin_leer",
+        "responses": {
+          "200": {
+            "description": "Mensajes sin leer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajesSinLeer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/notificaciones/mensajes/marcar-leida": {
+      "post": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "Marca como leída la conversación de un viaje y devuelve lo que queda sin\nleer. Sin `Idempotency-Key`: repetirla no cambia nada.",
+        "operationId": "marcar_mensajes_del_viaje",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaDeMensajes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Lo que queda sin leer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajesSinLeer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El viaje no existe, está en la papelera o es de otro cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/notificaciones/mensajes/marcar-todas": {
+      "post": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "Marca como leídas todas las conversaciones hasta el mensaje visto.",
+        "operationId": "marcar_todos_los_mensajes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaDeTodasMensajes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Lo que queda sin leer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajesSinLeer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: el cuerpo trae un campo de más, o `hasta` ausente o menor que 1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/notificaciones/planificaciones": {
       "get": {
         "tags": [
@@ -7937,6 +8220,148 @@
         }
       }
     },
+    "/api/v2/viajes/{id}/avisos-operador": {
+      "post": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "Registra un aviso al operador y devuelve el enlace que abre WhatsApp con el\ntexto. Solo monitoreo: un rol cliente recibe 403 `sin_permiso`.",
+        "operationId": "avisar_operador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvisoNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Aviso registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDeAviso"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El viaje no existe o está en la papelera, o el tramo no es de ese viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la clave ya se usó con otros datos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/viajes/{id}/enlaces": {
       "get": {
         "tags": [
@@ -8497,6 +8922,262 @@
           },
           "409": {
             "description": "Conflicto de versión, estado o envío",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Más de 64 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Se requiere JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/viajes/{id}/mensajes": {
+      "get": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "La conversación del viaje. Sin `antes_de`, sus mensajes más recientes; con\nél, los más recientes anteriores a ese mensaje. Siempre en orden cronológico.",
+        "operationId": "listar_mensajes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Cuántos mensajes. Por defecto, 50",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "antes_de",
+            "in": "query",
+            "description": "`id` de un mensaje de este viaje. Otro responde 400",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensajes del viaje",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversacionDeViaje"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El viaje no existe, está en la papelera o es de otro cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`error_interno`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`base_no_disponible` (PostgreSQL no responde) o\n`autenticacion_no_disponible` (sin llaves de Clerk para verificar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "mensajes"
+        ],
+        "summary": "Envía un mensaje. Pueden los cuatro roles, también `cliente_lector`. Repetir\nla misma clave devuelve el mismo mensaje. Un mensaje no se edita ni se borra.",
+        "operationId": "enviar_mensaje",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID de este envío",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MensajeNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Mensaje enviado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajeDeViaje"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o\nfuera de su formato. El mensaje nombra el primero y su regla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`sin_sesion`: sin token de Clerk válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o\n`doble_factor_requerido` (monitoreo sin segundo factor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El viaje no existe, está en la papelera o es de otro cliente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeLaApi"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflicto`: la clave ya se usó con otros datos",
             "content": {
               "application/json": {
                 "schema": {
@@ -10108,6 +10789,70 @@
         },
         "additionalProperties": false
       },
+      "AvisoAlOperador": {
+        "type": "object",
+        "description": "Un aviso ya registrado. No repite el teléfono: solo va en `wa_me_url`.",
+        "required": [
+          "id",
+          "viaje_id",
+          "tramo_id",
+          "operador",
+          "mensaje",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mensaje": {
+            "type": "string"
+          },
+          "operador": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nombre del operador, si el viaje lo tiene."
+          },
+          "tramo_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AvisoNuevo": {
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "properties": {
+          "mensaje": {
+            "type": "string",
+            "description": "De 1 a 1 000 caracteres, sin contar los espacios de los lados.",
+            "maxLength": 1000,
+            "minLength": 1
+          },
+          "tramo_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "El tramo del que habla el aviso, si es de uno solo.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "BandejaSolicitudes": {
         "type": "object",
         "required": [
@@ -10789,6 +11534,68 @@
           }
         },
         "additionalProperties": false
+      },
+      "ConversacionDeViaje": {
+        "type": "object",
+        "description": "Los mensajes más recientes, en orden cronológico.",
+        "required": [
+          "mensajes",
+          "total",
+          "hay_anteriores",
+          "limite"
+        ],
+        "properties": {
+          "hay_anteriores": {
+            "type": "boolean",
+            "description": "Hay mensajes antes del primero de esta respuesta: pídelos con\n`antes_de` igual al `id` de ese primero."
+          },
+          "limite": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mensajes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MensajeDeViaje"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Todos los mensajes del viaje."
+          }
+        }
+      },
+      "ConversacionSinLeer": {
+        "type": "object",
+        "required": [
+          "viaje_id",
+          "folio",
+          "cliente",
+          "ultimo_mensaje",
+          "no_leidos"
+        ],
+        "properties": {
+          "cliente": {
+            "type": "string",
+            "description": "Nombre del cliente."
+          },
+          "folio": {
+            "type": "string"
+          },
+          "no_leidos": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sin leer de este viaje."
+          },
+          "ultimo_mensaje": {
+            "$ref": "#/components/schemas/UltimoMensaje"
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "CorreccionDeViaje": {
         "type": "object",
@@ -13359,6 +14166,42 @@
           }
         }
       },
+      "MarcaDeMensajes": {
+        "type": "object",
+        "required": [
+          "viaje_id",
+          "hasta"
+        ],
+        "properties": {
+          "hasta": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id del mensaje más nuevo que la persona tenía en pantalla; la marca\nllega hasta ahí y nunca lo pasa (R8).",
+            "minimum": 1
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "MarcaDeTodasMensajes": {
+        "type": "object",
+        "required": [
+          "hasta"
+        ],
+        "properties": {
+          "hasta": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id del mensaje más nuevo que la persona tenía en pantalla; la marca\nllega hasta ahí y nunca lo pasa (R8).",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "MarcaPlanificacion": {
         "type": "object",
         "required": [
@@ -13390,6 +14233,90 @@
           }
         },
         "additionalProperties": false
+      },
+      "MensajeDeViaje": {
+        "type": "object",
+        "required": [
+          "id",
+          "viaje_id",
+          "autor_nombre",
+          "origen",
+          "cuerpo",
+          "regla_proponente",
+          "created_at"
+        ],
+        "properties": {
+          "autor_nombre": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cuerpo": {
+            "type": "string",
+            "description": "Texto literal: la web no lo interpreta como HTML."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "origen": {
+            "$ref": "#/components/schemas/OrigenDeMensaje"
+          },
+          "regla_proponente": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Clave de la regla, solo con `origen` = `regla`."
+          },
+          "viaje_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MensajeNuevo": {
+        "type": "object",
+        "required": [
+          "cuerpo"
+        ],
+        "properties": {
+          "cuerpo": {
+            "type": "string",
+            "description": "De 1 a 2 000 caracteres, sin contar los espacios de los lados.",
+            "maxLength": 2000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "MensajesSinLeer": {
+        "type": "object",
+        "required": [
+          "conversaciones",
+          "no_leidos",
+          "solo_lectura"
+        ],
+        "properties": {
+          "conversaciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversacionSinLeer"
+            },
+            "description": "Hasta 50, de la que tiene el mensaje más reciente a la más antigua."
+          },
+          "no_leidos": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Mensajes sin leer en total, también los de conversaciones que no caben."
+          },
+          "solo_lectura": {
+            "type": "boolean",
+            "description": "`true` durante la convivencia: todavía no se puede marcar como leído."
+          }
+        }
       },
       "MotivoDeEmpalme": {
         "type": "string",
@@ -13650,6 +14577,15 @@
         "enum": [
           "nativo",
           "heredado"
+        ]
+      },
+      "OrigenDeMensaje": {
+        "type": "string",
+        "description": "Quién escribió un mensaje.",
+        "enum": [
+          "monitoreo",
+          "cliente",
+          "regla"
         ]
       },
       "OrigenDeRol": {
@@ -13998,6 +14934,23 @@
           }
         },
         "additionalProperties": false
+      },
+      "RespuestaDeAviso": {
+        "type": "object",
+        "required": [
+          "aviso",
+          "wa_me_url"
+        ],
+        "properties": {
+          "aviso": {
+            "$ref": "#/components/schemas/AvisoAlOperador"
+          },
+          "wa_me_url": {
+            "type": "string",
+            "description": "Abre WhatsApp con el texto escrito. Tracker no envía nada.",
+            "example": "https://wa.me/<digitos>?text=<mensaje>"
+          }
+        }
       },
       "RespuestaDeEnlace": {
         "type": "object",
@@ -15228,6 +16181,36 @@
           }
         },
         "additionalProperties": false
+      },
+      "UltimoMensaje": {
+        "type": "object",
+        "description": "El último mensaje de la otra parte.",
+        "required": [
+          "id",
+          "autor_nombre",
+          "origen",
+          "cuerpo",
+          "created_at"
+        ],
+        "properties": {
+          "autor_nombre": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cuerpo": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "origen": {
+            "$ref": "#/components/schemas/OrigenDeMensaje"
+          }
+        }
       },
       "Unidad": {
         "type": "object",

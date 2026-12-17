@@ -2,6 +2,7 @@
 
 pub mod accesos;
 pub mod administracion;
+pub mod avisos_operador;
 pub mod clientes;
 pub mod comando;
 pub mod contactos;
@@ -17,6 +18,8 @@ pub mod importaciones_plantillas;
 pub mod incidencias;
 pub mod informes_guardados;
 pub mod informes_periodo;
+pub mod mensajes;
+pub mod mensajes_lecturas;
 pub mod monitoreo;
 pub mod notificaciones;
 pub mod operador;

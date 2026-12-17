@@ -525,6 +525,49 @@ rol, fase, ruta, cabeceras, cuerpo y viaje. El GET sigue abierto en convivencia;
 Cada cambio deja `enlace_creado`, `enlace_actualizado` o `enlace_revocado` en `bitacora_eventos`, con permisos y
 vencimiento, sin el token ni la URL. Guardar lo mismo y abrir el enlace no dejan evento.
 
+## Mensajes del viaje y aviso al operador (`mensajes-viaje`)
+
+Cada viaje tiene una conversación entre monitoreo y su cliente. Escriben los cuatro roles, también `cliente_lector`;
+`admin` y `monitorista` con segundo factor. Un mensaje no se edita ni se borra: los demás métodos dan 405, con `Allow`.
+El orden de las comprobaciones es: sesión, rol, fase, viaje, cabeceras y cuerpo. Las lecturas siguen abiertas en
+convivencia; las escrituras contestan 503 `solo_lectura`.
+
+| Método y ruta | Parámetros o cuerpo | Cabecera | Éxito |
+|---|---|---|---|
+| `GET /viajes/{id}/mensajes` | `limite` (1 a 100, 50 por omisión), `antes_de` (`id` de un mensaje del viaje) | — | 200 `{mensajes, total, hay_anteriores, limite}` |
+| `POST /viajes/{id}/mensajes` | `{cuerpo}`, de 1 a 2000 caracteres | `Idempotency-Key` | 201 con el mensaje |
+| `POST /viajes/{id}/avisos-operador` | `{mensaje, tramo_id?}`, `mensaje` de 1 a 1000 caracteres | `Idempotency-Key` | 201 `{aviso, wa_me_url}`. Solo monitoreo |
+| `GET /notificaciones/mensajes` | — | — | 200 `{conversaciones, no_leidos, solo_lectura}` |
+| `POST /notificaciones/mensajes/marcar-leida` | `{viaje_id, hasta}` | — | 200 con lo que queda sin leer. `hasta` (obligatorio, ≥1) es el último mensaje visto: la marca llega hasta ahí y nunca lo pasa (R8) |
+| `POST /notificaciones/mensajes/marcar-todas` | `{hasta}` | — | 200 con lo que queda sin leer, con el mismo `hasta` por viaje |
+
+- **Conversación.** Trae los mensajes más recientes en orden cronológico. Si `hay_anteriores`, pide los demás con
+  `antes_de` igual al `id` del primero. `origen` es `monitoreo`, `cliente` o `regla`; sale del rol de quien escribe. Solo
+  con `regla` viene `regla_proponente`, y `autor_nombre` es el nombre visible de la regla.
+- **Aviso al operador.** Tracker no envía nada: guarda el aviso y devuelve el enlace `https://wa.me/<digitos>?text=…`
+  para abrirlo en WhatsApp. Usa el primer número del operador asignado a la unidad. Si no hay operador o no tiene
+  teléfono, el primero de la unidad. Un número de México queda en `52` y 10 dígitos, también si trae `044`, `045`, `01` o
+  `+52 1`. Uno de otro país lleva `+` (uno de 11 dígitos que empieza con 1 sin `+` da 400, R6). Una extensión escrita con letras
+  (`ext. 12`) se descarta; pegada solo con dígitos da 400. Un teléfono del operador que no sirve da 400; no se cambia por
+  el de la unidad. `aviso` no repite el teléfono.
+- **Campana.** Cuenta los mensajes de la otra parte: para monitoreo, los del cliente; para un cliente, los de monitoreo
+  y los de una regla. Trae hasta 50 conversaciones, y `no_leidos` suma también las que no caben. Solo aparecen viajes que
+  se pueden abrir en el detalle.
+- **Marcas.** Son por usuario y nunca retroceden. Llegan hasta el `hasta` pedido (el último mensaje visto) y nunca lo pasan; un mensaje que llega después vuelve a contar.
+- **Reintentos.** Repetir la clave con los mismos datos devuelve el mismo mensaje o aviso, sin otro evento.
+
+| Estado | `code` | Cuándo |
+|---|---|---|
+| 400 | `datos_invalidos` | Campo desconocido, nulo o de otro tipo, texto vacío o largo, `antes_de` de otro viaje, sin teléfono de 10 a 15 dígitos, clave ausente o que no es UUID |
+| 403 | `sin_permiso` | Un rol cliente en `avisos-operador`, o quien perdió su acceso a media petición |
+| 404 | `no_encontrado` | El viaje no existe, es de otro cliente, está en la papelera o no se ve en el detalle; o `tramo_id` no es un tramo vigente de ese viaje |
+| 409 | `conflicto` | La clave se usó con otros datos |
+| 413, 415 | `cuerpo_demasiado_grande`, `tipo_no_admitido` | Más de 64 KiB, o un cuerpo que no es JSON |
+
+Cada envío deja `mensaje_enviado` (con el `origen`) o `aviso_operador_whatsapp` (con el tramo) en `bitacora_eventos`, sin
+el texto, el teléfono ni la URL. Salen en la bitácora general. No salen en la del viaje ni cambian su versión: un mensaje
+no invalida un formulario abierto. Marcar como leído no deja evento.
+
 ## Planificaciones registradas por clientes
 
 Las cuatro rutas de `/notificaciones/planificaciones` requieren una sesión de

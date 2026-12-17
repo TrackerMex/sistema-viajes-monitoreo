@@ -11,6 +11,7 @@ pub mod importaciones;
 pub mod incidencias;
 pub mod informes;
 pub mod informes_heredados;
+pub mod mensajes;
 pub mod notificaciones;
 pub mod paginacion;
 pub mod programacion;

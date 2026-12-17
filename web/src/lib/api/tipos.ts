@@ -522,6 +522,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notificaciones/mensajes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Las conversaciones con mensajes sin leer de la otra parte: para monitoreo,
+         *     los del cliente; para un cliente, los de monitoreo y los de una regla.
+         */
+        get: operations["listar_mensajes_sin_leer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/mensajes/marcar-leida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca como leída la conversación de un viaje y devuelve lo que queda sin
+         *     leer. Sin `Idempotency-Key`: repetirla no cambia nada.
+         */
+        post: operations["marcar_mensajes_del_viaje"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notificaciones/mensajes/marcar-todas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca como leídas todas las conversaciones hasta el mensaje visto. */
+        post: operations["marcar_todos_los_mensajes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notificaciones/planificaciones": {
         parameters: {
             query?: never;
@@ -952,6 +1009,26 @@ export interface paths {
         patch: operations["corregir_programacion"];
         trace?: never;
     };
+    "/api/v2/viajes/{id}/avisos-operador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra un aviso al operador y devuelve el enlace que abre WhatsApp con el
+         *     texto. Solo monitoreo: un rol cliente recibe 403 `sin_permiso`.
+         */
+        post: operations["avisar_operador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/viajes/{id}/enlaces": {
         parameters: {
             query?: never;
@@ -990,6 +1067,30 @@ export interface paths {
          */
         put: operations["estado_viaje"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/viajes/{id}/mensajes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * La conversación del viaje. Sin `antes_de`, sus mensajes más recientes; con
+         *     él, los más recientes anteriores a ese mensaje. Siempre en orden cronológico.
+         */
+        get: operations["listar_mensajes"];
+        put?: never;
+        /**
+         * Envía un mensaje. Pueden los cuatro roles, también `cliente_lector`. Repetir
+         *     la misma clave devuelve el mismo mensaje. Un mensaje no se edita ni se borra.
+         */
+        post: operations["enviar_mensaje"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1222,6 +1323,29 @@ export interface components {
         AvanceIncidencia: {
             estado: components["schemas"]["EstadoIncidencia"];
         };
+        /** @description Un aviso ya registrado. No repite el teléfono: solo va en `wa_me_url`. */
+        AvisoAlOperador: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            mensaje: string;
+            /** @description Nombre del operador, si el viaje lo tiene. */
+            operador: string | null;
+            /** Format: int64 */
+            tramo_id: number | null;
+            /** Format: int64 */
+            viaje_id: number;
+        };
+        AvisoNuevo: {
+            /** @description De 1 a 1 000 caracteres, sin contar los espacios de los lados. */
+            mensaje: string;
+            /**
+             * Format: int64
+             * @description El tramo del que habla el aviso, si es de uno solo.
+             */
+            tramo_id?: number;
+        };
         BandejaSolicitudes: {
             /** Format: int64 */
             limite: number;
@@ -1409,6 +1533,35 @@ export interface components {
              *     `)`), con al menos 7 dígitos.
              */
             telefonos?: string[];
+        };
+        /** @description Los mensajes más recientes, en orden cronológico. */
+        ConversacionDeViaje: {
+            /**
+             * @description Hay mensajes antes del primero de esta respuesta: pídelos con
+             *     `antes_de` igual al `id` de ese primero.
+             */
+            hay_anteriores: boolean;
+            /** Format: int64 */
+            limite: number;
+            mensajes: components["schemas"]["MensajeDeViaje"][];
+            /**
+             * Format: int64
+             * @description Todos los mensajes del viaje.
+             */
+            total: number;
+        };
+        ConversacionSinLeer: {
+            /** @description Nombre del cliente. */
+            cliente: string;
+            folio: string;
+            /**
+             * Format: int64
+             * @description Sin leer de este viaje.
+             */
+            no_leidos: number;
+            ultimo_mensaje: components["schemas"]["UltimoMensaje"];
+            /** Format: int64 */
+            viaje_id: number;
         };
         /**
          * @description Cuerpo de `PATCH /api/v2/viajes/{id}` (R25): el folio, los tramos o los
@@ -2191,6 +2344,24 @@ export interface components {
             /** Format: int64 */
             viajes_nuevos: number;
         };
+        MarcaDeMensajes: {
+            /**
+             * Format: int64
+             * @description Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+             *     llega hasta ahí y nunca lo pasa (R8).
+             */
+            hasta: number;
+            /** Format: int64 */
+            viaje_id: number;
+        };
+        MarcaDeTodasMensajes: {
+            /**
+             * Format: int64
+             * @description Id del mensaje más nuevo que la persona tenía en pantalla; la marca
+             *     llega hasta ahí y nunca lo pasa (R8).
+             */
+            hasta: number;
+        };
         MarcaPlanificacion: {
             /** Format: int64 */
             id: number;
@@ -2198,6 +2369,35 @@ export interface components {
         MarcasPlanificaciones: {
             /** @description Se toman los primeros 100 enteros positivos. */
             ids: number[];
+        };
+        MensajeDeViaje: {
+            autor_nombre: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Texto literal: la web no lo interpreta como HTML. */
+            cuerpo: string;
+            /** Format: int64 */
+            id: number;
+            origen: components["schemas"]["OrigenDeMensaje"];
+            /** @description Clave de la regla, solo con `origen` = `regla`. */
+            regla_proponente: string | null;
+            /** Format: int64 */
+            viaje_id: number;
+        };
+        MensajeNuevo: {
+            /** @description De 1 a 2 000 caracteres, sin contar los espacios de los lados. */
+            cuerpo: string;
+        };
+        MensajesSinLeer: {
+            /** @description Hasta 50, de la que tiene el mensaje más reciente a la más antigua. */
+            conversaciones: components["schemas"]["ConversacionSinLeer"][];
+            /**
+             * Format: int64
+             * @description Mensajes sin leer en total, también los de conversaciones que no caben.
+             */
+            no_leidos: number;
+            /** @description `true` durante la convivencia: todavía no se puede marcar como leído. */
+            solo_lectura: boolean;
         };
         /**
          * @description Por qué se empalma un viaje.
@@ -2303,6 +2503,11 @@ export interface components {
         /** @enum {string} */
         OrigenDeInforme: "nativo" | "heredado";
         /**
+         * @description Quién escribió un mensaje.
+         * @enum {string}
+         */
+        OrigenDeMensaje: "monitoreo" | "cliente" | "regla";
+        /**
          * @description De dónde sale el rol efectivo de una cuenta.
          * @enum {string}
          */
@@ -2401,6 +2606,14 @@ export interface components {
         Reapertura: {
             motivo: string;
             tramos: number[];
+        };
+        RespuestaDeAviso: {
+            aviso: components["schemas"]["AvisoAlOperador"];
+            /**
+             * @description Abre WhatsApp con el texto escrito. Tracker no envía nada.
+             * @example https://wa.me/<digitos>?text=<mensaje>
+             */
+            wa_me_url: string;
         };
         RespuestaDeEnlace: {
             enlace: components["schemas"]["EnlaceDelViaje"];
@@ -2815,6 +3028,16 @@ export interface components {
             salida_carga: string;
             /** Format: date-time */
             salida_patio: string;
+        };
+        /** @description El último mensaje de la otra parte. */
+        UltimoMensaje: {
+            autor_nombre: string;
+            /** Format: date-time */
+            created_at: string;
+            cuerpo: string;
+            /** Format: int64 */
+            id: number;
+            origen: components["schemas"]["OrigenDeMensaje"];
         };
         /** @description Una unidad activa. */
         Unidad: {
@@ -6835,6 +7058,278 @@ export interface operations {
             };
         };
     };
+    listar_mensajes_sin_leer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mensajes sin leer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensajesSinLeer"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_mensajes_del_viaje: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcaDeMensajes"];
+            };
+        };
+        responses: {
+            /** @description Lo que queda sin leer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensajesSinLeer"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El viaje no existe, está en la papelera o es de otro cliente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    marcar_todos_los_mensajes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarcaDeTodasMensajes"];
+            };
+        };
+        responses: {
+            /** @description Lo que queda sin leer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensajesSinLeer"];
+                };
+            };
+            /** @description `datos_invalidos`: el cuerpo trae un campo de más, o `hasta` ausente o menor que 1 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     planificaciones: {
         parameters: {
             query?: never;
@@ -9607,6 +10102,125 @@ export interface operations {
             };
         };
     };
+    avisar_operador: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvisoNuevo"];
+            };
+        };
+        responses: {
+            /** @description Aviso registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDeAviso"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El viaje no existe o está en la papelera, o el tramo no es de ese viaje */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la clave ya se usó con otros datos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     ver_enlace: {
         parameters: {
             query?: never;
@@ -10090,6 +10704,215 @@ export interface operations {
                 };
             };
             /** @description Conflicto de versión, estado o envío */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_mensajes: {
+        parameters: {
+            query?: {
+                /** @description Cuántos mensajes. Por defecto, 50 */
+                limite?: number;
+                /** @description `id` de un mensaje de este viaje. Otro responde 400 */
+                antes_de?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mensajes del viaje */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversacionDeViaje"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El viaje no existe, está en la papelera o es de otro cliente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    enviar_mensaje: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID de este envío */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MensajeNuevo"];
+            };
+        };
+        responses: {
+            /** @description Mensaje enviado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensajeDeViaje"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description El viaje no existe, está en la papelera o es de otro cliente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `conflicto`: la clave ya se usó con otros datos */
             409: {
                 headers: {
                     [name: string]: unknown;

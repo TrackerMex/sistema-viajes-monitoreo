@@ -98,3 +98,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 - El humano no veía agentes trabajando en herdr: solo agy tenía tarea en fondo (su estado herdr queda idle/done aunque la tarea corre). Se relaja a máx. 2 init completos en paralelo.
 - Despachado: agy2 → init completo repetido de la 20 (tracker_dev_20:5437, E2E 4188); oc2 y sq2 → previsualización de fusiones con git merge-tree (solo lectura, sin compilar).
 - 15: el init completo de agy terminó en verde (8m34s); Playwright E2E 4183 sigue en su panel. Al cerrar Playwright, agy asienta el Paso 3 completo y sigue la fusión en orden.
+
+## Corrida 2026-12-17 ~15:37 (automatización)
+- Fusión de la 23 en curso: 9 conflictos resueltos por unión (módulos db/domain/comun, README 0017+0018, bitacora.ts/test con ambas etiquetas, auth_rls con conteo bitacora_eventos=10 y tablas de mensajes+importar); openapi/tipos regenerados con pnpm generar:api. Focalizadas (auth_rls, mensajes_avisos, mensajes_campana, bitacora.test) corriendo en segundo plano; el commit de merge va al pasar.
+- 20: agy2 repite el init completo sobre aedcca0 (esquema_paridad ya corregido por oc3); sigue en cargo test.

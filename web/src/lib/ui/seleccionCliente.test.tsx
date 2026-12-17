@@ -16,8 +16,13 @@ usarEntornoDePrueba();
 
 const tiempo = "2026-12-17T05:50:00Z";
 const fase = "/api/v2/fase";
+const mensajes = "/api/v2/notificaciones/mensajes";
 beforeEach(() => {
   vi.setSystemTime(new Date(tiempo));
+  respuestas.set(mensajes, {
+    estado: 200,
+    cuerpo: { conversaciones: [], no_leidos: 0, solo_lectura: true },
+  });
   respuestas.set(fase, {
     estado: 200,
     cuerpo: {
@@ -29,6 +34,13 @@ beforeEach(() => {
   });
 });
 const lista = "/api/v2/viajes?con_tramos=true&limite=50&pagina=1";
+const conversacion = (id: number) => `/api/v2/viajes/${id}/mensajes?limite=50`;
+function responderConversacion(id: number) {
+  respuestas.set(conversacion(id), {
+    estado: 200,
+    cuerpo: { mensajes: [], total: 0, pagina: 1, limite: 100 },
+  });
+}
 function tramo(numero: number, viaje: number): Tramo {
   return {
     id: numero + viaje,
@@ -87,6 +99,8 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
     estado: 200,
     cuerpo: { viajes: [viaje(907155, "Norte"), viaje(907168, "Sur")], total: 2 },
   });
+  responderConversacion(907155);
+  responderConversacion(907168);
   const { router } = montar("/mis-viajes?viaje=907155&tramo=2");
   await screen.findByText("Usa el andén 2", {}, { timeout: 4000 });
   expect(document.body.textContent).toContain("Aviso 2");
@@ -99,7 +113,9 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
   expect(router.state.location.searchStr).toBe("?viaje=907168");
   expect(document.body.textContent).toContain("Aviso 1");
   expect(document.body.textContent).not.toContain("Aviso 2");
-  expect(rutasPedidas().sort()).toEqual([YO, lista, fase].sort());
+  expect(rutasPedidas().sort()).toEqual(
+    [YO, lista, fase, mensajes, conversacion(907155), conversacion(907168)].sort(),
+  );
 });
 
 it("R1 R4 R13 los filtros externos no amplían la consulta de un cliente", async () => {
@@ -109,12 +125,13 @@ it("R1 R4 R13 los filtros externos no amplían la consulta de un cliente", async
   await screen.findByText(
     "No tienes viajes programados todavía. Cuando se registre uno para tu empresa, aparecerá aquí.",
   );
-  expect(rutasPedidas().sort()).toEqual([YO, lista, fase].sort());
+  expect(rutasPedidas().sort()).toEqual([YO, lista, fase, mensajes].sort());
 });
 
 it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa anterior", async () => {
   respuestas.set(YO, yo("cliente_lector"));
   respuestas.set(lista, { estado: 200, cuerpo: { viajes: [viaje(101, "PRIMERO")], total: 1 } });
+  responderConversacion(101);
   montar("/mis-viajes");
   await screen.findByRole("region", { name: "Resumen del viaje" }, { timeout: 4000 });
   expect(document.body.textContent).toContain("PRIMERO");
@@ -136,6 +153,11 @@ it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa
       total: 1,
     },
   });
+  respuestas.set(mensajes, {
+    estado: 200,
+    cuerpo: { conversaciones: [], no_leidos: 0, solo_lectura: true },
+  });
+  responderConversacion(202);
   respuestas.set(fase, {
     estado: 200,
     cuerpo: { escritura_nativa: true, solo_lectura: false, ultimo_refresco: null, atrasado: false },
@@ -148,6 +170,6 @@ it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa
   expect(document.body.textContent).not.toContain("Transportes Uno");
   expect(screen.queryByText(/Solo lectura. Datos/)).toBeNull();
   const rutas = rutasPedidas();
-  expect(rutas.slice(0, 3).sort()).toEqual([YO, lista, fase].sort());
-  expect(rutas.slice(3).sort()).toEqual([YO, lista, fase].sort());
+  expect(rutas.slice(0, 5).sort()).toEqual([YO, lista, fase, mensajes, conversacion(101)].sort());
+  expect(rutas.slice(5).sort()).toEqual([YO, lista, fase, mensajes, conversacion(202)].sort());
 });

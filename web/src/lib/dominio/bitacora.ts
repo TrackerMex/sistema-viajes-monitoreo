@@ -80,6 +80,14 @@ export const ETIQUETAS_ACCION: Record<string, string> = {
   informe_guardado: "Informe guardado",
   informe_reemplazado: "Informe reemplazado",
   informe_retirado: "Informe retirado",
+  // Mensajes por viaje y aviso al operador (mensajes-viaje, R9)
+  mensaje_enviado: "Mensaje enviado",
+  aviso_operador_whatsapp: "Aviso al operador por WhatsApp",
+};
+
+const ETIQUETAS_ENTIDAD: Record<string, string> = {
+  mensaje: "Mensaje",
+  aviso_operador: "Aviso al operador",
 };
 
 const ETIQUETAS_CAMPO: Record<string, string> = {
@@ -164,6 +172,9 @@ const ETIQUETAS_ORIGEN: Record<string, string> = {
   nativo: "Nativo",
   viaje: "Viaje",
   seguimiento: "Seguimiento",
+  monitoreo: "Monitoreo",
+  cliente: "Cliente",
+  regla: "Aviso de monitoreo",
 };
 
 const ETIQUETAS_SEVERIDAD: Record<string, string> = {
@@ -204,11 +215,37 @@ export function etiquetaDeAccion(accion: string): string {
   return textoLegible(accion);
 }
 
+/** Convierte un código de `entidad` en etiqueta legible en español; tolera desconocidas. */
+export function etiquetaDeEntidad(entidad: string): string {
+  return ETIQUETAS_ENTIDAD[entidad] ?? textoLegible(entidad);
+}
+
+/** Autor visible del evento: persona si existe; si no, la regla proponente. */
+export function autorDeEvento(evento: {
+  actor_nombre?: string | null | undefined;
+  regla_proponente?: string | null | undefined;
+}): string {
+  const persona = evento.actor_nombre?.trim();
+  if (persona) return persona;
+  const regla = evento.regla_proponente?.trim();
+  if (regla) return regla;
+  return "Sistema";
+}
+
 function etiquetaDeCampo(clave: string): string {
   return ETIQUETAS_CAMPO[clave] ?? textoLegible(clave);
 }
 
-const CAMPOS_OCULTOS = new Set(["token", "token_hash", "url"]);
+const CAMPOS_OCULTOS = new Set([
+  "token",
+  "token_hash",
+  "url",
+  "cuerpo",
+  "wa_me_url",
+  "url_whatsapp",
+  "telefono",
+]);
+const CAMPOS_PRIVADOS_MENSAJE = new Set(["mensaje", "texto", "telefonos"]);
 
 function esIdInterno(clave: string): boolean {
   // Token, huella y URL del enlace público nunca se muestran (unión 19, R12):
@@ -376,6 +413,12 @@ export function cambiosDeEvento(evento: EventoCambios): string[] {
     const claves = [...new Set([...antesPorClave.keys(), ...despuesPorClave.keys()])];
     const lineas: string[] = [];
     for (const clave of claves) {
+      if (
+        (evento.accion === "mensaje_enviado" || evento.accion === "aviso_operador_whatsapp") &&
+        CAMPOS_PRIVADOS_MENSAJE.has(clave)
+      ) {
+        continue;
+      }
       const listaAntes = antesPorClave.get(clave) ?? [];
       const listaDespues = despuesPorClave.get(clave) ?? [];
       const total = Math.max(listaAntes.length, listaDespues.length);

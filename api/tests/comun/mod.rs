@@ -73,6 +73,18 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "lo que ven los clientes de una copia de informe (0017)",
     ),
     (
+        "viaje_mensajes",
+        "conversación de un viaje, de la app nueva (0018). No se importa del PHP",
+    ),
+    (
+        "viaje_mensaje_lecturas",
+        "hasta dónde leyó cada usuario la conversación (0018)",
+    ),
+    (
+        "viaje_avisos_operador",
+        "avisos de monitoreo al operador por WhatsApp (0018)",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),

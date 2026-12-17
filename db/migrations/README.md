@@ -544,3 +544,25 @@ Importación desde Excel y copias guardadas de informes (`migracion-importar-inf
 - **Despachos importados:** `source_system = 'importacion'` y sin `planificador_creado_at`.
 - **Eventos:** `ck_bitacora_eventos_importar_informes` cierra las acciones y los campos de
   `plantilla`, `lote` e `informe`. No caben el nombre del archivo, el título ni los encabezados.
+## 0018_mensajes_viaje.sql
+
+La conversación de un viaje, el aviso al operador y lo que cada quien leyó (`mensajes-viaje`).
+Las tres tablas son nativas: el importador no las conoce y no tienen FK, como las demás desde 0007.
+
+- **`viaje_mensajes`** no se edita ni se borra: `tracker_app` no recibe `UPDATE` ni `DELETE`, ni
+  para un `admin`. La RLS fija `origen` según el rol de quien envía y exige que `cliente_id` sea el
+  del viaje. `created_at` usa el reloj y no el inicio de la transacción: quien escribe toma antes el
+  bloqueo `viaje:<id>`, así que la hora y el id siguen el mismo orden dentro de un viaje.
+- **`viaje_mensaje_lecturas`** guarda el último mensaje leído por usuario y viaje. La fila tiene que
+  ser propia y el viaje seguir a la vista: las dos condiciones a la vez.
+- **`viaje_avisos_operador`** es solo de monitoreo y el único lugar con el teléfono del aviso.
+- **Recibos:** `recibo_propio` y `guardar_recibo_propio` (0007) admiten también a `cliente_lector`,
+  que envía mensajes.
+- **Eventos.** Las entidades `mensaje` y `aviso_operador` tienen su restricción y su política; ni el
+  texto, ni el teléfono, ni la URL caben en ellos. No usan la entidad `viaje` porque el último evento
+  de esa entidad es parte de la versión del viaje (`db/version.rs`): cada mensaje de un cliente
+  daría un 409 a quien tuviera abierto un formulario en monitoreo.
+- **`tracker_publicar_aviso_regla(viaje, regla, nombre, cuerpo)`** es el punto de extensión de
+  `motor-reglas`: `SECURITY DEFINER` del dueño de las tablas y solo para `tracker_servicio`. Escribe
+  el mensaje y su evento en la transacción de quien llama. Aplica la visibilidad de
+  `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.

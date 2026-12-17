@@ -1,5 +1,7 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarPlus } from "lucide-react";
+import { useEffect } from "react";
 
 import { useViajesPaginados } from "../../lib/api/viajes";
 import { hoyEnCdmx } from "../../lib/dominio/fechas";
@@ -9,6 +11,7 @@ import { Aviso } from "../../lib/ui/Aviso";
 import { Boton } from "../../lib/ui/Boton";
 import { Campo } from "../../lib/ui/Campo";
 import { ColaViajes } from "../../lib/ui/ColaViajes";
+import { ConversacionViaje } from "../../lib/ui/ConversacionViaje";
 import { DialogoCompartir } from "../../lib/ui/DialogoCompartir";
 import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { EncabezadoPagina } from "../../lib/ui/EncabezadoPagina";
@@ -25,6 +28,28 @@ export const Route = createFileRoute("/_cliente/mis-viajes")({
   validateSearch: validarPortal,
 });
 
+// R22/R24 + R12: viajes que alguna vez trajo la lista de una consulta, por
+// QueryClient (sobrevive al remontaje de la ruta cuando la copia se
+// refresca) y por parámetros de la consulta. Si el viaje pedido estuvo en
+// la lista y una copia nueva lo retira, no se resucita pidiendo el detalle;
+// si nunca estuvo (p. ej. el aviso de la campana enlaza a la segunda
+// página), sí se pide por su id.
+const enListaPorCliente = new WeakMap<object, Map<string, Set<number>>>();
+
+function idsEnLista(queryClient: object, claveLista: string): Set<number> {
+  let porConsulta = enListaPorCliente.get(queryClient);
+  if (!porConsulta) {
+    porConsulta = new Map();
+    enListaPorCliente.set(queryClient, porConsulta);
+  }
+  let ids = porConsulta.get(claveLista);
+  if (!ids) {
+    ids = new Set();
+    porConsulta.set(claveLista, ids);
+  }
+  return ids;
+}
+
 function MisViajes() {
   const {
     auth: { api },
@@ -39,7 +64,48 @@ function MisViajes() {
   const { consulta, viajes, total } = lista;
   // Un enlace a otra página no debe presentar el primer viaje como si fuera el solicitado.
   const seleccionado = busqueda.viaje ?? viajes[0]?.id;
-  const viaje = viajes.find((v) => v.id === seleccionado);
+  const enLista = viajes.find((v) => v.id === seleccionado);
+  // R12: el viaje de un aviso de la campana puede no estar entre los ya
+  // cargados (primera página u otra consulta). Cuando la lista ya respondió
+  // y no lo trae, se pide por su id y se muestra su detalle y su
+  // conversación igual que si estuviera en la lista. Pero si el viaje sí
+  // venía en la primera respuesta de esta consulta y una copia nueva lo
+  // retira de la lista (R22/R24), no se resucita pidiendo el detalle: esas
+  // primeras ids se recuerdan por consulta.
+  const queryClient = useQueryClient();
+  const claveLista = JSON.stringify(parametros);
+  useEffect(() => {
+    if (!consulta.isSuccess) return;
+    const ids = idsEnLista(queryClient, claveLista);
+    for (const pagina of consulta.data?.pages ?? []) {
+      for (const v of pagina.viajes) ids.add(v.id);
+    }
+  }, [claveLista, consulta.data, consulta.isSuccess, queryClient]);
+  const retiradoPorCopia =
+    busqueda.viaje !== undefined &&
+    (enListaPorCliente.get(queryClient)?.get(claveLista)?.has(busqueda.viaje) ?? false);
+  const pideSolicitado =
+    busqueda.viaje !== undefined &&
+    !enLista &&
+    !retiradoPorCopia &&
+    !consulta.isPending &&
+    consulta.isSuccess;
+  const solicitado = useQuery({
+    queryKey: ["viaje", "solicitado", busqueda.viaje],
+    enabled: pideSolicitado,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET("/api/v2/viajes/{id}", {
+        params: { path: { id: String(busqueda.viaje) } },
+        signal,
+      });
+      if (!data?.viaje || data.viaje.id !== busqueda.viaje) {
+        throw new Error("Respuesta de viaje incompleta.");
+      }
+      return data.viaje;
+    },
+  });
+  const viaje = enLista ?? (solicitado.data?.id === seleccionado ? solicitado.data : undefined);
   const tramos = viaje?.tramos ?? [];
   const tramo = tramos.find((t) => t.tramo_numero === busqueda.tramo) ?? tramoEnCurso(tramos);
   const miga = clientes.length === 1 && clientes[0] ? clientes[0].nombre : "PORTAL DEL CLIENTE";
@@ -140,7 +206,7 @@ function MisViajes() {
           </ListaViajesPaginada>
         </section>
         <div className="flex min-w-0 flex-col gap-5 md:col-span-7 lg:col-span-8 xl:col-span-9">
-          {consulta.isPending ? (
+          {consulta.isPending || (pideSolicitado && solicitado.isPending) ? (
             <Esqueleto etiqueta="Cargando viaje seleccionado" className="min-h-144" />
           ) : viaje ? (
             <>
@@ -161,6 +227,7 @@ function MisViajes() {
                   ) : undefined
                 }
               />
+              <ConversacionViaje api={api} viajeId={viaje.id} />
               <TablaProgramadoVsReal
                 tramos={tramos}
                 tramo={busqueda.tramo}
@@ -212,9 +279,9 @@ function MisViajes() {
                   </Boton>
                 }
               >
-                {consulta.hasNextPage
-                  ? "El viaje seleccionado no está entre los viajes cargados. Usa «Mostrar más» para continuar."
-                  : "No encontramos ese viaje en esta lista."}
+                {solicitado.isError || !consulta.hasNextPage
+                  ? "No encontramos ese viaje en esta lista."
+                  : "El viaje seleccionado no está entre los viajes cargados. Usa «Mostrar más» para continuar."}
               </Aviso>
             )
           )}
