@@ -8,9 +8,11 @@ pub mod listar_mensajes;
 pub mod notificaciones_mensajes;
 pub mod publicar_aviso_regla;
 
+use sqlx::PgPool;
+
 use crate::db::enlaces::cliente_del_viaje;
 use crate::db::mensajes as db;
-use crate::db::sesion::TransaccionDeUsuario;
+use crate::db::sesion::{TransaccionDeUsuario, transaccion_de_lectura};
 use crate::domain::roles::Usuario;
 use crate::domain::viajes::FiltroDeCliente;
 use crate::error::AppError;
@@ -36,6 +38,16 @@ async fn exigir_viaje(
     cliente_del_viaje(tx, viaje, &FiltroDeCliente::para(usuario, None))
         .await?
         .ok_or(AppError::NoEncontrado)
+}
+
+/// Comprueba el viaje antes de leer el cuerpo de un envío: el 404 va antes que
+/// cualquier error del contenido (R3). Es una lectura aparte para no retener
+/// bloqueos mientras llega el cuerpo; quien escribe lo comprueba otra vez.
+pub async fn comprobar_viaje(pool: &PgPool, usuario: &Usuario, viaje: i64) -> Result<(), AppError> {
+    let mut tx = transaccion_de_lectura(pool, usuario).await?;
+    exigir_viaje(&mut tx, usuario, viaje).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 /// El error de una escritura. Si la RLS la rechaza (`42501`) o un

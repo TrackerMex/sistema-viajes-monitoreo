@@ -386,6 +386,7 @@ async fn r3_el_cuerpo_lleva_de_1_a_2000_caracteres_y_ningun_campo_mas(pool: PgPo
         json!({"cuerpo": ""}),
         json!({"cuerpo": " \n\t "}),
         json!({"cuerpo": "ñ".repeat(2001)}),
+        json!({"cuerpo": "a\0b"}),
         json!({"cuerpo": null}),
         json!({"cuerpo": 5}),
         json!({"cuerpo": ["hola"]}),
@@ -425,6 +426,43 @@ async fn r3_un_viaje_que_no_se_ve_da_el_mismo_404_sin_guardar_nada(pool: PgPool)
                     )
                 );
             }
+        }
+    }
+    nada_guardado(&pool).await;
+}
+
+/// El orden de R3 es fase, viaje y cuerpo. Un viaje ajeno y uno que no existe
+/// contestan igual aunque el envío esté mal, y el cuerpo no se llega a leer.
+#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
+async fn r3_r6_el_viaje_se_comprueba_antes_que_el_contenido(pool: PgPool) {
+    let api = preparar(&pool).await;
+    let grande = format!(r#"{{"cuerpo":"{}"}}"#, "a".repeat(70_000));
+    let casos = [
+        (Con::Clave(1), "{}", 400, "datos_invalidos"),
+        (Con::Clave(1), r#"{"cuerpo":"#, 400, "datos_invalidos"),
+        (Con::Nada, r#"{"cuerpo":"a"}"#, 400, "datos_invalidos"),
+        (
+            Con::Clave(1),
+            grande.as_str(),
+            413,
+            "cuerpo_demasiado_grande",
+        ),
+    ];
+    for (usuario, ruta_de, ajeno) in [
+        (LECTOR_BAJIO, mensajes as fn(i64) -> String, DEL_NORTE),
+        (MONITORISTA, avisos, 999_998),
+    ] {
+        for (con, cuerpo, estado, codigo) in casos {
+            for viaje in [ajeno, 999_999] {
+                let ruta = ruta_de(viaje);
+                let cuerpo = cuerpo.to_owned();
+                let respuesta = enviar_crudo(&api, usuario, Method::POST, &ruta, con, cuerpo).await;
+                rechazada(&respuesta, 404, "no_encontrado");
+            }
+            // Con el viaje a la vista, cada error es el suyo.
+            let (ruta, cuerpo) = (ruta_de(DE_BAJIO), cuerpo.to_owned());
+            let respuesta = enviar_crudo(&api, usuario, Method::POST, &ruta, con, cuerpo).await;
+            rechazada(&respuesta, estado, codigo);
         }
     }
     nada_guardado(&pool).await;
@@ -1215,6 +1253,27 @@ async fn r9_rechaza_textos_invalidos_viajes_ocultos_y_la_convivencia(pool: PgPoo
         ),
         (
             AvisoDeRegla {
+                cuerpo: "a\0b",
+                ..bueno
+            },
+            "cuerpo",
+        ),
+        (
+            AvisoDeRegla {
+                regla: "a\0b",
+                ..bueno
+            },
+            "regla",
+        ),
+        (
+            AvisoDeRegla {
+                nombre: "a\0b",
+                ..bueno
+            },
+            "nombre",
+        ),
+        (
+            AvisoDeRegla {
                 regla: " ",
                 ..bueno
             },
@@ -1299,10 +1358,34 @@ async fn r9_solo_el_servicio_puede_firmar_como_una_regla(pool: PgPool) {
     nada_guardado(&pool).await;
 }
 
-/// Una tabla temporal con el nombre de una real no desvía a la función.
+/// Una tabla temporal con el nombre de una real no desvía a la función. Hay dos
+/// barreras: nadie de la API puede crearla (0015) y, si alguien devolviera el
+/// permiso, la función busca al final en `pg_temp`.
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r9_una_tabla_temporal_no_engana_a_la_funcion(pool: PgPool) {
     preparar(&pool).await;
+    for rol in [
+        "SET LOCAL ROLE tracker_servicio",
+        "SET LOCAL ROLE tracker_app",
+    ] {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query(rol).execute(&mut *tx).await.unwrap();
+        let error = sqlx::query("CREATE TEMP TABLE viajes (id bigint)")
+            .execute(&mut *tx)
+            .await
+            .unwrap_err();
+        let codigo = error.as_database_error().and_then(|base| base.code());
+        assert_eq!(codigo.as_deref(), Some("42501"), "{rol}");
+    }
+
+    sql(
+        &pool,
+        "DO $$ BEGIN \
+             EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO tracker_servicio', \
+                            current_database()); \
+         END $$",
+    )
+    .await;
     let mut tx = de_servicio(&pool).await;
     sqlx::raw_sql(
         "CREATE TEMP TABLE viaje_mensajes (id bigint GENERATED ALWAYS AS IDENTITY, \
@@ -1319,6 +1402,16 @@ async fn r9_una_tabla_temporal_no_engana_a_la_funcion(pool: PgPool) {
     .execute(&mut *tx)
     .await
     .unwrap();
+    // Sin esto la prueba pasaría aunque las temporales no taparan a las reales.
+    let tapadas: bool = sqlx::query_scalar(
+        "SELECT bool_and(to_regclass(tabla) <> to_regclass('public.' || tabla)) \
+           FROM unnest(ARRAY['viaje_mensajes', 'viajes', 'capacidad_escritura', \
+                             'bitacora_eventos']) tabla",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert!(tapadas);
     let id: Option<i64> =
         sqlx::query_scalar("SELECT tracker_publicar_aviso_regla(5, 'r', 'Regla', 'x')")
             .fetch_one(&mut *tx)

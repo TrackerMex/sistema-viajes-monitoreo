@@ -120,6 +120,7 @@ async fn r6_valida_mensaje_y_tramo_id_en_cuerpo(pool: PgPool) {
     for (i, cuerpo) in [
         json!({ "mensaje": "   " }),
         json!({ "mensaje": largo_1001 }),
+        json!({ "mensaje": "a\0b" }),
         json!({ "mensaje": "Hola", "tramo_id": null }),
         json!({ "mensaje": "Hola", "tramo_id": 0 }),
         json!({ "mensaje": "Hola", "extra": 1 }),
@@ -346,7 +347,9 @@ async fn r6_telefonos_de_la_ficha_que_no_sirven_dan_400_y_no_500(pool: PgPool) {
     let api = preparar(&pool).await;
     sql(&pool, "UPDATE unidades SET telefonos = NULL").await;
     for (n, (telefonos, digitos)) in [
-        ("044 477 123 4567", None),
+        ("477 123 4567 12", None),
+        ("044 477 123 4567", Some("524771234567")),
+        ("+52 1 477 123 4567", Some("524771234567")),
         ("0123456789", None),
         ("123", None),
         ("", None),

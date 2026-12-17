@@ -529,8 +529,8 @@ vencimiento, sin el token ni la URL. Guardar lo mismo y abrir el enlace no dejan
 
 Cada viaje tiene una conversación entre monitoreo y su cliente. Escriben los cuatro roles, también `cliente_lector`;
 `admin` y `monitorista` con segundo factor. Un mensaje no se edita ni se borra: los demás métodos dan 405, con `Allow`.
-El orden de las comprobaciones es: sesión, rol, fase, ruta, cabeceras, viaje y contenido. Las lecturas siguen abiertas
-en convivencia; las escrituras contestan 503 `solo_lectura`.
+El orden de las comprobaciones es: sesión, rol, fase, viaje, cabeceras y cuerpo. Las lecturas siguen abiertas en
+convivencia; las escrituras contestan 503 `solo_lectura`.
 
 | Método y ruta | Parámetros o cuerpo | Cabecera | Éxito |
 |---|---|---|---|
@@ -546,8 +546,10 @@ en convivencia; las escrituras contestan 503 `solo_lectura`.
   con `regla` viene `regla_proponente`, y `autor_nombre` es el nombre visible de la regla.
 - **Aviso al operador.** Tracker no envía nada: guarda el aviso y devuelve el enlace `https://wa.me/<digitos>?text=…`
   para abrirlo en WhatsApp. Usa el primer número del operador asignado a la unidad. Si no hay operador o no tiene
-  teléfono, el primero de la unidad. A un número de 10 dígitos sin `+` le agrega `52`, y descarta las extensiones. Un
-  teléfono del operador que no sirve da 400; no se cambia por el de la unidad. `aviso` no repite el teléfono.
+  teléfono, el primero de la unidad. Un número de México queda en `52` y 10 dígitos, también si trae `044`, `045`, `01` o
+  `+52 1`. Uno de otro país lleva `+`, salvo los de 11 dígitos que empiezan con 1. Una extensión escrita con letras
+  (`ext. 12`) se descarta; pegada solo con dígitos da 400. Un teléfono del operador que no sirve da 400; no se cambia por
+  el de la unidad. `aviso` no repite el teléfono.
 - **Campana.** Cuenta los mensajes de la otra parte: para monitoreo, los del cliente; para un cliente, los de monitoreo
   y los de una regla. Trae hasta 50 conversaciones, y `no_leidos` suma también las que no caben. Solo aparecen viajes que
   se pueden abrir en el detalle.

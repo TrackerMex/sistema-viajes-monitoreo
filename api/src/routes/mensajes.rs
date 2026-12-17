@@ -1,11 +1,10 @@
 //! Conversación de un viaje, aviso al operador y campana de mensajes
 //! (mensajes-viaje, R1–R8). Los cuatro roles conversan; solo monitoreo avisa al
-//! operador. La guarda de rol va antes que la fase y la fase antes que el
-//! cuerpo.
+//! operador. El orden es rol, fase, viaje y, al final, cabeceras y cuerpo.
 
 use axum::{
     Json, Router,
-    extract::{Path, RawQuery, Request, State, rejection::PathRejection},
+    extract::{FromRequest, Path, RawQuery, Request, State, rejection::PathRejection},
     http::StatusCode,
     middleware,
     routing::{get, post},
@@ -24,6 +23,7 @@ use super::{
 };
 use crate::casos::mensajes::{
     avisar_operador::avisar_operador,
+    comprobar_viaje,
     enviar_mensaje::enviar_mensaje,
     listar_mensajes::{Pagina, listar_mensajes},
     notificaciones_mensajes::{Marca, SinLeer, listar_sin_leer, marcar_leidos},
@@ -272,6 +272,19 @@ fn viaje_de(ruta: Result<Path<String>, PathRejection>) -> Result<i64, AppError> 
     parametros::id_de_la_ruta(ruta).ok_or(AppError::NoEncontrado)
 }
 
+/// Lee el envío solo si el viaje está a la vista (R3, R6).
+async fn envio_al_viaje(
+    estado: &AppState,
+    usuario: &Usuario,
+    ruta: Result<Path<String>, PathRejection>,
+    peticion: Request,
+) -> Result<(i64, EnvioDeAlta), AppError> {
+    let viaje = viaje_de(ruta)?;
+    comprobar_viaje(&estado.pool, usuario, viaje).await?;
+    let envio = EnvioDeAlta::from_request(peticion, estado).await?;
+    Ok((viaje, envio))
+}
+
 // ── Rutas ───────────────────────────────────────────────────────────────
 
 /// La conversación del viaje. Sin `antes_de`, sus mensajes más recientes; con
@@ -320,9 +333,9 @@ pub async fn enviar(
     usuario: Usuario,
     _fase: EscrituraNativa,
     ruta: Result<Path<String>, PathRejection>,
-    envio: EnvioDeAlta,
+    peticion: Request,
 ) -> Result<(StatusCode, Json<MensajeDeViaje>), AppError> {
-    let viaje = viaje_de(ruta)?;
+    let (viaje, envio) = envio_al_viaje(&estado, &usuario, ruta, peticion).await?;
     let mensaje = enviar_mensaje(&estado.pool, &usuario, viaje, envio.clave, &envio.cuerpo).await?;
     Ok((StatusCode::CREATED, Json(mensaje.into())))
 }
@@ -347,9 +360,9 @@ pub async fn avisar(
     UsuarioMonitoreo(usuario): UsuarioMonitoreo,
     _fase: EscrituraNativa,
     ruta: Result<Path<String>, PathRejection>,
-    envio: EnvioDeAlta,
+    peticion: Request,
 ) -> Result<(StatusCode, Json<RespuestaDeAviso>), AppError> {
-    let viaje = viaje_de(ruta)?;
+    let (viaje, envio) = envio_al_viaje(&estado, &usuario, ruta, peticion).await?;
     let aviso = avisar_operador(&estado.pool, &usuario, viaje, envio.clave, &envio.cuerpo).await?;
     Ok((StatusCode::CREATED, Json(aviso.into())))
 }
