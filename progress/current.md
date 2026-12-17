@@ -102,3 +102,12 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 ~15:37 (automatización)
 - Fusión de la 23 en curso: 9 conflictos resueltos por unión (módulos db/domain/comun, README 0017+0018, bitacora.ts/test con ambas etiquetas, auth_rls con conteo bitacora_eventos=10 y tablas de mensajes+importar); openapi/tipos regenerados con pnpm generar:api. Focalizadas (auth_rls, mensajes_avisos, mensajes_campana, bitacora.test) corriendo en segundo plano; el commit de merge va al pasar.
 - 20: agy2 repite el init completo sobre aedcca0 (esquema_paridad ya corregido por oc3); sigue en cargo test.
+
+## Corrida 2026-12-17 ~15:47 (automatización) — CIERRE DE LA 23
+- Focalizadas de la fusión en verde: auth_rls 16, mensajes_avisos 13, mensajes_campana 15. bitacora.test.ts no cargaba por un cierre faltante en la unión (it de importar sin su }); corregido e inserto: 29/29 en verde.
+- Merge de la 23 commiteado (b118df5) tras resolver los 9 conflictos por unión y regenerar openapi/tipos. Cierre: feature_list done, STATUS 20/24 (bcd71db), grafo regenerado, borrados mensajes-23/api/target y la caché ~/.cache/tracker-copias/mensajes-23. Disco: 272 GB libres (39% usado).
+- 20: tercer init de agy2 corriendo (~17 min, suites de integración pasando); veredicto final al terminar. Después sigue la 18.
+
+## Corrida 2026-12-17 ~15:57 (automatización)
+- 20: tercer init de agy2 sigue en cargo test (~18 min, único vivo). Veredicto final pendiente de esa corrida; al aprobar, fusión de la 20 a main (resolverá contra el portal ya corregido en main) y arranque de la 18.
+- Nada despachado esta corrida.
