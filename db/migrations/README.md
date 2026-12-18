@@ -595,3 +595,12 @@ de la reversa (`migracion-corte`).
   `corte_cambios`. Las tres tablas no tienen privilegios para `tracker_app` ni `tracker_servicio` ni
   FK al catálogo importable.
 - **`corte_recibos_reversa`** es único por ventana: el mismo paquete (misma huella) no se reaplica.
+
+## 0024_limpieza.sql
+
+Retiro de las tablas del importador y de la sincronización (`migracion-limpieza`).
+
+- **`migration_map` e `importador_corridas`** ya nadie las usa (sin tocar `0002_importador.sql`).
+- **`tracker_ultimo_refresco()`** devuelve NULL: `GET /api/v2/fase` conserva su forma con
+  `ultimo_refresco` nulo y `atrasado` falso.
+- **`tocar_updated_at()`** se conserva: la usan los disparadores de las tablas vivas de `0001_base.sql`.
