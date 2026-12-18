@@ -418,3 +418,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #62)
 - 21: init de revisión de oc3 sigue (~17 min). Veredicto al cerrar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #63)
+- 21: oc3 preparó tracker_dev_21 con la 0024, quitó el resto vacío de legacy/ y lanzó el init desacoplado; verifica en ligero R3/R4/R7/R8 mientras corre.
+- Nada despachado esta corrida.
