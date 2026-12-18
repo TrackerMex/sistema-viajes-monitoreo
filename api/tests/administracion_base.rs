@@ -5,17 +5,14 @@
 
 mod comun;
 
-use comun::importador::correr_bien;
 use comun::lectura::{
     ADMIN, EDITOR_BAJIO, LECTOR_BAJIO, LECTOR_DOS_CLIENTES, MONITORISTA, escenario,
 };
-use comun::maria::{self, BaseMaria};
 use sqlx::PgPool;
 use tracker_api::db::operador::{self, EventoDeOperador};
 use tracker_api::db::sesion::{TransaccionDeUsuario, transaccion_de_usuario};
 use tracker_api::db::vinculos;
 use tracker_api::domain::roles::{Rol, Usuario};
-use tracker_api::importador::Modo;
 
 async fn sql(pool: &PgPool, texto: &'static str) {
     sqlx::raw_sql(texto).execute(pool).await.unwrap();
@@ -407,56 +404,4 @@ async fn r16_admin_y_monitorista_leen_los_eventos_administrativos_y_ningun_clien
         .await
         .unwrap();
     assert_eq!(filas, "[]");
-}
-
-#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r18_importar_completo_e_incremental_siguen_y_sus_filas_son_legacy(pool: PgPool) {
-    let base = BaseMaria::nueva(maria::CON_SEED).await;
-    correr_bien(Modo::Completo, &pool, &base).await;
-    // Lo que hace el PHP durante la convivencia: un alta y un cambio de clave.
-    base.ejecutar(
-        "INSERT INTO usuarios (email, password_hash, nombre, role) \
-              VALUES ('nuevo@bitacora.local', 'hash-nuevo', 'Nuevo', 'lector'); \
-         UPDATE usuarios SET password_hash = 'hash-cambiado', updated_at = NOW() + INTERVAL 1 MINUTE \
-          WHERE id = 1;",
-    )
-    .await;
-    correr_bien(Modo::Incremental, &pool, &base).await;
-    let (filas, legacy, sin_hash, cambiado): (i64, i64, i64, String) = sqlx::query_as(
-        "SELECT count(*), count(*) FILTER (WHERE origen = 'legacy'), \
-                count(*) FILTER (WHERE password_hash IS NULL), \
-                max(password_hash) FILTER (WHERE id = 1) FROM usuarios",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!((legacy, sin_hash), (filas, 0));
-    assert!(filas > 1);
-    assert_eq!(cambiado, "hash-cambiado");
-    correr_bien(Modo::Completo, &pool, &base).await;
-}
-
-/// Los comandos heredados (`clerk importar` y `sincronizar`) no tratan a una
-/// ficha nativa como un usuario que el PHP borró.
-#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r18_la_sincronizacion_heredada_no_ve_las_fichas_nativas(pool: PgPool) {
-    escenario(&pool).await;
-    sql(
-        &pool,
-        "INSERT INTO usuarios (id, email, nombre, role, origen) \
-              VALUES (50, 'nativa@bitacora.local', 'Nativa', 'editor', 'nativo'); \
-         INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) VALUES (50, 'user_nativa'), \
-                (60, 'user_borrado');",
-    )
-    .await;
-    let mut conn = pool.acquire().await.unwrap();
-    let ids: Vec<i64> = vinculos::para_sincronizar(&mut conn)
-        .await
-        .unwrap()
-        .iter()
-        .map(|u| u.usuario_id)
-        .collect();
-    assert_eq!(ids, [1, 2, 3, 4, 5, 6, 8, 60]);
-    assert!(vinculos::uno(&mut conn, 50).await.unwrap().is_none());
-    assert!(vinculos::uno(&mut conn, 60).await.unwrap().is_some());
 }

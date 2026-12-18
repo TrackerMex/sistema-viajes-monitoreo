@@ -9,7 +9,7 @@ mod comun;
 use std::time::Duration;
 
 use comun::clerk::{ClerkFalso, InvitacionFalsa, MARCADOR_CLERK, clave_secreta_de_prueba};
-use comun::importador::{binario, todo};
+use comun::{binario, todo};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tracker_api::clerk::backend::{ClienteClerk, es_id_de_usuario};

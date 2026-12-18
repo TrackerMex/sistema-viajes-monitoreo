@@ -13,13 +13,11 @@ use axum::http::{Request, StatusCode, header};
 use axum::routing::get;
 use axum::{Json, Router};
 use comun::clerk::{JwksLocal, RelojDePrueba, estado, llave_principal, reclamos};
-use comun::importador::correr_bien;
-use comun::maria::{self, BaseMaria};
+use comun::lectura::escenario;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use tracker_api::domain::roles::Usuario;
-use tracker_api::importador::Modo;
 use tracker_api::routes::auth::{UsuarioAdmin, UsuarioCliente, UsuarioMonitoreo};
 use tracker_api::routes::router;
 
@@ -396,8 +394,7 @@ fn foto(caso: &str) -> Value {
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r13_el_escenario_importado_entra_como_dice_la_tabla(pool: PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    correr_bien(Modo::Completo, &pool, &base).await;
+    escenario(&pool).await;
     let api = Api::nueva(pool.clone()).await;
 
     let casos = [

@@ -9,13 +9,10 @@ mod comun;
 
 use std::collections::BTreeSet;
 
-use comun::importador::correr_bien;
-use comun::maria::{self, BaseMaria};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{AssertSqlSafe, Connection, Executor, PgConnection, PgPool};
 use tracker_api::db::sesion::transaccion_de_usuario;
 use tracker_api::domain::roles::{Rol, Usuario};
-use tracker_api::importador::Modo;
 
 /// Las 15 tablas con cliente (R16), con la columna que lo nombra.
 const TABLAS_CON_CLIENTE: &[(&str, &str)] = &[
@@ -771,10 +768,9 @@ const SOLO_CLIENTE_INACTIVO: i64 = 8;
 /// cada tabla, y una de cada tabla con `cliente_id` NULL donde se puede.
 const FILAS_EXTRA: &str = include_str!("fixtures/auth/filas_extra.sql");
 
-/// Importa el escenario con la fecha ancla y le suma lo de R17.
+/// Siembra el escenario en PostgreSQL y le suma lo de R17.
 async fn preparar_dos_clientes(pool: &PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    correr_bien(Modo::Completo, pool, &base).await;
+    comun::lectura::escenario(pool).await;
     sqlx::raw_sql(FILAS_EXTRA).execute(pool).await.unwrap();
     assert_cobertura(pool).await;
 }
@@ -1419,20 +1415,4 @@ async fn r18_el_importador_conserva_el_updated_at_con_tracker_importando(pool: P
         cliente_1(&pool).await,
         ("Cambiado a escondidas".to_owned(), updated_at)
     );
-}
-
-#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r18_el_importador_termina_con_codigo_0_con_rls_activado(pool: PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    // correr_bien exige código 0: las huellas cuadraron.
-    correr_bien(Modo::Completo, &pool, &base).await;
-    base.ejecutar("UPDATE clientes SET nombre = 'Logística del Bajío' WHERE id = 2")
-        .await;
-    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
-    assert!(reporte.texto().contains("clientes"), "{}", reporte.texto());
-    let nombre: String = sqlx::query_scalar("SELECT nombre::text FROM clientes WHERE id = 2")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(nombre, "Logística del Bajío");
 }

@@ -10,8 +10,8 @@ mod comun;
 use std::process::Output;
 use std::time::Duration;
 
-use comun::importador::{binario, todo};
 use comun::lectura::{BAJIO, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, escenario};
+use comun::{binario, todo};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tracker_api::db::sesion::transaccion_de_usuario;

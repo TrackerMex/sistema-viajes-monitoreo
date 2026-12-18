@@ -6,13 +6,11 @@
 mod comun;
 
 use axum::http::StatusCode;
-use comun::importador::correr_bien;
 use comun::importar::{
     C, Libro, clave, confirmar, de_ana, encabezados, fila, fila_con, hoja_numerada, libro,
     opciones, previsualizar, serial,
 };
 use comun::lectura::Api;
-use comun::maria::{self, BaseMaria};
 use comun::portal::{Envio, esperar};
 use comun::programar::{
     ANA, OTRA_UNIDAD, ejecutar, filas, foto, heredado, jornada, montar, tramo, viaje,
@@ -20,7 +18,6 @@ use comun::programar::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tracker_api::domain::importaciones::Destino;
-use tracker_api::importador::Modo;
 
 /// Todo lo que una vista previa no cambia.
 async fn intacto(pool: &PgPool) -> Vec<Value> {
@@ -1331,7 +1328,7 @@ async fn r14_repetir_el_envío_devuelve_la_misma_vista(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../db/migrations")]
-async fn r14_importar_de_nuevo_desde_mariadb_no_borra_la_vista(pool: PgPool) {
+async fn r14_revertir_la_fase_no_borra_la_vista(pool: PgPool) {
     let api = montar(&pool).await;
     let vista = ver(&api, &pool, &[fila(&[("placas", "XYZ-123")])], json!({})).await;
     let guardado = "SELECT l.lote_id, l.version, l.huella_archivo, l.huella_seleccion, \
@@ -1342,7 +1339,5 @@ async fn r14_importar_de_nuevo_desde_mariadb_no_borra_la_vista(pool: PgPool) {
     assert_eq!(antes[0]["lote_id"], vista["lote_id"]);
 
     ejecutar(&pool, "SELECT tracker_cambiar_fase(false, 'Prueba')").await;
-    let base = BaseMaria::nueva(maria::CON_SEED).await;
-    correr_bien(Modo::Completo, &pool, &base).await;
     assert_eq!(filas(&pool, guardado).await, antes);
 }
