@@ -339,7 +339,7 @@
   {
     "id": 20,
     "name": "mapa-en-vivo",
-    "status": "spec_ready",
+    "status": "done",
     "priority": "P3",
     "description": "Ubicaciones y posiciones GPS con PostGIS, ingesta del proveedor GPS, ETA y pantalla de Seguimiento en vivo con MapLibre. Depende de que el proveedor dé acceso a las posiciones.",
     "acceptance_criteria": [
