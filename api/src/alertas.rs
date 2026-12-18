@@ -1,13 +1,5 @@
 //! Alertas sin cuerpos, cabeceras, valores de consulta ni excepciones de terceros.
-use crate::{
-    clerk::http::ClienteHttp,
-    db::{estado_copia, formato::segundos},
-    domain::{
-        ciclo::AlertaCiclo,
-        refresco::{Aviso, VigiaAtraso},
-    },
-    error::AppError,
-};
+use crate::{clerk::http::ClienteHttp, error::AppError};
 use axum::{
     Router,
     extract::{MatchedPath, Request},
@@ -122,8 +114,6 @@ pub fn iniciar() -> Result<Guardia, &'static str> {
 }
 
 enum Alerta<'a> {
-    Ciclo(AlertaCiclo),
-    Atraso(Option<u64>),
     Peticion {
         metodo: &'static str,
         plantilla: &'a str,
@@ -137,27 +127,6 @@ impl Emisor {
             ..Default::default()
         };
         let (nivel, texto, componente, modo, codigo) = match alerta {
-            Alerta::Ciclo(c) => (
-                if c.es_aviso() {
-                    Level::Warning
-                } else {
-                    Level::Error
-                },
-                c.mensaje(),
-                c.componente(),
-                c.modo(),
-                c.codigo().map(|n| n.to_string()),
-            ),
-            Alerta::Atraso(minutos) => (
-                Level::Warning,
-                minutos.map_or_else(
-                    || "refresco atrasado, sin copia correcta".into(),
-                    |n| format!("refresco atrasado, {n} minutos"),
-                ),
-                "servidor",
-                "refresco",
-                None,
-            ),
             Alerta::Peticion { metodo, plantilla } => {
                 evento.tags.insert("metodo".into(), metodo.into());
                 evento.tags.insert("ruta".into(), plantilla.into());
@@ -184,12 +153,6 @@ impl Emisor {
         } else {
             tracing::error!(componente,modo,?codigo,version=%self.version,"{texto}");
         }
-    }
-}
-
-pub fn emitir_ciclo(alerta: AlertaCiclo) {
-    if let Some(emisor) = EMISOR.get() {
-        emisor.emitir(Alerta::Ciclo(alerta));
     }
 }
 
@@ -223,27 +186,6 @@ pub fn proteger(app: Router, emisor: Emisor) -> Router {
     }))
 }
 
-pub async fn vigilar(
-    pool: sqlx::PgPool,
-    emisor: Emisor,
-    reloj: Arc<dyn crate::clerk::verificador::Reloj>,
-) {
-    let mut vigia = VigiaAtraso::default();
-    let mut intervalo = tokio::time::interval(Duration::from_secs(60));
-    intervalo.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    loop {
-        intervalo.tick().await;
-        let Ok((activa, ultima)) = estado_copia::para_servicio(&pool).await else {
-            tracing::warn!("no se pudo consultar la hora del refresco");
-            continue;
-        };
-        match vigia.evaluar(activa, ultima, segundos(reloj.ahora())) {
-            Some(Aviso::Atraso(minutos)) => emisor.emitir(Alerta::Atraso(minutos)),
-            Some(Aviso::Recuperada) => tracing::info!("el refresco está al día"),
-            None => {}
-        }
-    }
-}
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod pruebas {
@@ -341,108 +283,5 @@ mod pruebas {
         ] {
             assert!(!texto.contains(privado), "se filtró {privado}");
         }
-    }
-
-    #[tokio::test]
-    async fn r17_ciclo_y_atraso_solo_emiten_sus_plantillas_seguras() {
-        let (emisor, memoria) = emisor_con_memoria();
-        let alertas = [
-            AlertaCiclo::Migraciones,
-            AlertaCiclo::ConexionMaria,
-            AlertaCiclo::PermisosMaria,
-            AlertaCiclo::Completo(1),
-            AlertaCiclo::Importador(3),
-            AlertaCiclo::Corte,
-            AlertaCiclo::Omitidas("viajes", 7),
-            AlertaCiclo::Clerk(2),
-            AlertaCiclo::Usuarios(std::collections::BTreeMap::from([("error", 2)])),
-        ];
-        for alerta in alertas {
-            emisor.emitir(Alerta::Ciclo(alerta));
-        }
-
-        // El reloj de atraso, sin base: hace 33 minutos avisa con los minutos;
-        // sin copia avisa sin minutos; con la escritura encendida, nunca.
-        let ahora = 1_797_012_000.0;
-        let mut vigia = VigiaAtraso::default();
-        let aviso = vigia.evaluar(false, Some(ahora - 33.0 * 60.0), ahora);
-        assert_eq!(aviso, Some(Aviso::Atraso(Some(33))));
-        if let Some(Aviso::Atraso(minutos)) = aviso {
-            emisor.emitir(Alerta::Atraso(minutos));
-        }
-        let mut vigia = VigiaAtraso::default();
-        let aviso = vigia.evaluar(false, None, ahora);
-        assert_eq!(aviso, Some(Aviso::Atraso(None)));
-        if let Some(Aviso::Atraso(minutos)) = aviso {
-            emisor.emitir(Alerta::Atraso(minutos));
-        }
-        assert_eq!(vigia.evaluar(true, None, ahora), None);
-
-        let texto = texto_de(&memoria);
-        for esperado in [
-            "no se pudieron aplicar las migraciones del refresco",
-            "no se pudieron consultar los permisos de MariaDB",
-            "cuenta de MariaDB con permisos de escritura",
-            "importador incremental con código 2 y completo con código 1",
-            "importador incremental con código 3",
-            "importador con código 5, el corte ya se realizó",
-            "aumentaron las filas omitidas en viajes=7",
-            "sincronización con Clerk con código 2",
-            "error=2",
-            "refresco atrasado, 33 minutos",
-            "refresco atrasado, sin copia correcta",
-            "importador",
-            "clerk",
-            "refresco",
-            "servidor",
-            "incremental",
-            "completo",
-            "omisiones",
-            "sincronizar",
-            "arranque",
-            "build-prueba",
-        ] {
-            assert!(texto.contains(esperado), "{esperado}");
-        }
-        // Ninguna plantilla lleva correos, hashes ni valores de la prueba.
-        for privado in ["example.invalid", "$2y$", "secreto", "consulta-oculta"] {
-            assert!(!texto.contains(privado), "se filtró {privado}");
-        }
-    }
-
-    #[sqlx::test(migrator = "crate::db::MIGRATOR")]
-    async fn r17_atraso_lee_la_marca_de_importador_corridas_sin_filtrar(
-        pool: sqlx::PgPool,
-    ) -> Result<(), sqlx::Error> {
-        // La última corrida correcta empezó hace 34 min y su marca quedó hace
-        // 33; el resumen lleva sentinelas que no deben llegar a la alerta.
-        sqlx::query(
-            "INSERT INTO importador_corridas \
-             (modo, iniciada_at, terminada_at, codigo_salida, marca_origen, resumen) \
-             VALUES ('incremental', now() - interval '34 minutes', \
-                     now() - interval '33 minutes', 0, now() - interval '33 minutes', $1::jsonb)",
-        )
-        .bind(r#"{"correo":"secreto@example.invalid","hash":"$2y$10$hashsecreto"}"#)
-        .execute(&pool)
-        .await?;
-
-        let (encendida, ultimo) = crate::db::estado_copia::para_servicio(&pool).await?;
-        assert!(!encendida, "la capacidad nace apagada");
-        let ultimo = ultimo.expect("la corrida correcta deja marca");
-
-        let (emisor, memoria) = emisor_con_memoria();
-        let mut vigia = VigiaAtraso::default();
-        let aviso = vigia.evaluar(encendida, Some(ultimo), ultimo + 33.0 * 60.0);
-        assert_eq!(aviso, Some(Aviso::Atraso(Some(33))));
-        if let Some(Aviso::Atraso(minutos)) = aviso {
-            emisor.emitir(Alerta::Atraso(minutos));
-        }
-
-        let texto = texto_de(&memoria);
-        assert!(texto.contains("refresco atrasado, 33 minutos"));
-        for privado in ["secreto@example.invalid", "$2y$10$hashsecreto", "$2y$"] {
-            assert!(!texto.contains(privado), "se filtró {privado}");
-        }
-        Ok(())
     }
 }

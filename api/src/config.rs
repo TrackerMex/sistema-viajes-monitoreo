@@ -9,7 +9,6 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::str::FromStr;
 
 use sqlx::ConnectOptions;
-use sqlx::mysql::{MySqlConnectOptions, MySqlSslMode};
 use sqlx::postgres::PgConnectOptions;
 
 /// Sin `API_ADDR`, la API escucha solo en local. En un contenedor se usa
@@ -180,7 +179,6 @@ fn sin_ruta_ni_extras(url: &url::Url) -> bool {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ErrorConfig {
-    TlsMaria,
     /// Falta una variable obligatoria o está vacía.
     Falta(&'static str),
     /// La variable existe, pero su valor no sirve.
@@ -193,7 +191,6 @@ pub enum ErrorConfig {
 impl fmt::Display for ErrorConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::TlsMaria=>f.write_str("LEGACY_DATABASE_URL: fuera del equipo local, la conexión a MariaDB va con TLS (ssl-mode=verify_identity)."),
             Self::Falta(variable) => {
                 write!(f, "falta la variable de entorno obligatoria {variable}")
             }
@@ -239,60 +236,6 @@ impl Config {
             direccion,
             clerk,
             gps,
-        })
-    }
-}
-
-/// Configuración de `tracker-api importar` (migracion-importador, R2): las
-/// dos bases. El servidor no la pide; solo el subcomando.
-pub struct ConfigImportador {
-    /// PostgreSQL de destino, de `DATABASE_URL`.
-    pub destino: PgConnectOptions,
-    /// MariaDB legacy de origen, de `LEGACY_DATABASE_URL` (solo lectura).
-    pub origen: MySqlConnectOptions,
-    /// Contraseñas de las dos URL: solo para tacharlas de un mensaje de
-    /// error, por si una biblioteca llegara a repetirlas (R3).
-    pub secretos: Vec<String>,
-}
-
-// A mano para que ninguna de las dos URL llegue a un log.
-impl fmt::Debug for ConfigImportador {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ConfigImportador").finish_non_exhaustive()
-    }
-}
-
-impl ConfigImportador {
-    /// Lee la configuración de las variables de entorno del proceso.
-    pub fn desde_entorno() -> Result<Self, ErrorConfig> {
-        Self::desde(|variable| std::env::var(variable).ok())
-    }
-
-    /// Lee la configuración con `leer`. No se conecta a ninguna base.
-    pub fn desde(leer: impl Fn(&str) -> Option<String>) -> Result<Self, ErrorConfig> {
-        let database_url =
-            valor(&leer, "DATABASE_URL").ok_or(ErrorConfig::Falta("DATABASE_URL"))?;
-        let destino = conexion_postgres(&database_url)?.disable_statement_logging();
-        let legacy_url =
-            valor(&leer, "LEGACY_DATABASE_URL").ok_or(ErrorConfig::Falta("LEGACY_DATABASE_URL"))?;
-        let origen = conexion_mariadb(&legacy_url)?.disable_statement_logging();
-        let secretos = [&database_url, &legacy_url]
-            .into_iter()
-            .filter_map(|url| clave_de_url(url))
-            .flat_map(|clave| {
-                // Las bibliotecas usan la clave ya decodificada (`%40` → `@`).
-                let decodificada = decodificar_porcentajes(&clave);
-                [
-                    Some(clave.clone()),
-                    (decodificada != clave).then_some(decodificada),
-                ]
-            })
-            .flatten()
-            .collect();
-        Ok(Self {
-            destino,
-            origen,
-            secretos,
         })
     }
 }
@@ -362,39 +305,6 @@ pub fn base_de_operador(
     Ok(conexion_postgres(&database_url)?.disable_statement_logging())
 }
 
-/// La contraseña de `esquema://usuario:clave@servidor/…`, si la hay.
-fn clave_de_url(url: &str) -> Option<String> {
-    let (_, resto) = url.split_once("://")?;
-    let autoridad = resto.split('/').next()?;
-    let (usuario_y_clave, _) = autoridad.rsplit_once('@')?;
-    let (_, clave) = usuario_y_clave.split_once(':')?;
-    (!clave.is_empty()).then(|| clave.to_owned())
-}
-
-/// `%XX` → el byte que representa (como lo hace el parseo de URL de SQLx).
-fn decodificar_porcentajes(texto: &str) -> String {
-    let bytes = texto.as_bytes();
-    let mut salida = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = bytes
-            .get(i + 1..i + 3)
-            .and_then(|par| std::str::from_utf8(par).ok())
-            .and_then(|par| u8::from_str_radix(par, 16).ok());
-        match (bytes[i], hex) {
-            (b'%', Some(byte)) => {
-                salida.push(byte);
-                i += 3;
-            }
-            (byte, _) => {
-                salida.push(byte);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&salida).into_owned()
-}
-
 /// Valor de la variable sin espacios alrededor; vacía cuenta como ausente.
 fn valor(leer: &impl Fn(&str) -> Option<String>, variable: &str) -> Option<String> {
     leer(variable)
@@ -412,31 +322,4 @@ fn conexion_postgres(url: &str) -> Result<PgConnectOptions, ErrorConfig> {
         return Err(invalida("debe empezar con postgres:// o postgresql://"));
     }
     PgConnectOptions::from_str(url).map_err(|_| invalida("no es una URL de conexión válida"))
-}
-
-/// Como `conexion_postgres`, para la MariaDB legacy. El motivo nunca repite
-/// la URL.
-fn conexion_mariadb(url: &str) -> Result<MySqlConnectOptions, ErrorConfig> {
-    let invalida = |motivo: &str| ErrorConfig::Invalida {
-        variable: "LEGACY_DATABASE_URL",
-        motivo: motivo.to_owned(),
-    };
-    if !(url.starts_with("mysql://") || url.starts_with("mariadb://")) {
-        return Err(invalida("debe empezar con mysql:// o mariadb://"));
-    }
-    let opciones = MySqlConnectOptions::from_str(url)
-        .map_err(|_| invalida("no es una URL de conexión válida"))?;
-    if !matches!(
-        opciones.get_host(),
-        "127.0.0.1" | "localhost" | "[::1]" | "::1"
-    ) {
-        match opciones.get_ssl_mode() {
-            MySqlSslMode::VerifyCa | MySqlSslMode::VerifyIdentity => {}
-            MySqlSslMode::Required => tracing::warn!(
-                "MariaDB usa TLS sin verificar el certificado. Usar ssl-mode=verify_identity."
-            ),
-            _ => return Err(ErrorConfig::TlsMaria),
-        }
-    }
-    Ok(opciones)
 }

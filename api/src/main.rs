@@ -1,7 +1,6 @@
 //! Arranque de la API: configuración, trazas, pool de PostgreSQL y servidor
 //! HTTP. Con un subcomando como primer argumento, en vez del servidor corre
-//! un comando de operador: `importar` (`tracker_api::importador`),
-//! `accesos` (`tracker_api::cli::accesos`), `clerk`
+//! un comando de operador: `accesos` (`tracker_api::cli::accesos`), `clerk`
 //! (`tracker_api::cli::clerk`) u `openapi` (el contrato de `/api/v2` en la
 //! salida estándar, sin leer el entorno ni conectarse a nada).
 
@@ -17,9 +16,8 @@ use tracker_api::alertas;
 use tracker_api::clerk::backend::ClienteClerk;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::cli::{accesos, clerk, gps, refrescar, reversa};
-use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
-use tracker_api::importador::{self, Opciones, USO};
+use tracker_api::cli::{accesos, clerk, gps};
+use tracker_api::config::{Config, ConfigClerkCli, base_de_operador};
 use tracker_api::routes::eventos::relevar;
 use tracker_api::routes::openapi::documento_en_json;
 use tracker_api::routes::{AppState, router};
@@ -38,21 +36,12 @@ async fn iniciar() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
     match argumentos.split_first() {
         None => servidor().await,
-        Some((subcomando, resto)) if subcomando == "refrescar" => {
-            tracing_subscriber::fmt()
-                .with_writer(std::io::stderr)
-                .with_env_filter(EnvFilter::new("tracker_api=info"))
-                .init();
-            refrescar::ejecutar(resto).await
-        }
         Some((subcomando, [])) if subcomando == "salud" => {
             tracker_api::cli::salud::ejecutar().await
         }
-        Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some((subcomando, resto)) if subcomando == "gps" => gps(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
-        Some((subcomando, resto)) if subcomando == "reversa" => reversa_cmd(resto).await,
         Some((subcomando, resto)) if subcomando == "openapi" && resto.is_empty() => {
             match documento_en_json() {
                 Ok(documento) => {
@@ -67,13 +56,10 @@ async fn iniciar() -> ExitCode {
         }
         Some(_) => {
             eprintln!(
-                "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       \
-                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}\n       {}\n       {}",
+                "tracker-api: argumento no válido\nuso: tracker-api | {} {} tracker-api openapi\n       {}",
                 accesos::USO,
                 clerk::USO,
-                refrescar::USO,
-                gps::USO,
-                reversa::USO
+                gps::USO
             );
             ExitCode::FAILURE
         }
@@ -191,89 +177,6 @@ async fn gps(argumentos: &[String]) -> ExitCode {
     ExitCode::from(resultado.codigo)
 }
 
-/// `tracker-api reversa …` (migracion-corte, R10, R31–R35): primero los
-/// argumentos, luego el entorno y al final la base.
-async fn reversa_cmd(argumentos: &[String]) -> ExitCode {
-    let orden = match reversa::leer_argumentos(argumentos) {
-        Ok(orden) => orden,
-        Err(error) => {
-            eprintln!("tracker-api reversa: {error}\nuso: {}", reversa::USO);
-            return ExitCode::FAILURE;
-        }
-    };
-    let opciones = match base_de_operador(|variable| std::env::var(variable).ok()) {
-        Ok(opciones) => opciones,
-        Err(error) => {
-            eprintln!("tracker-api reversa: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let pool = PgPoolOptions::new()
-        .max_connections(1)
-        .acquire_timeout(Duration::from_secs(10))
-        .connect_lazy_with(opciones);
-    let resultado = reversa::correr(orden, &pool).await;
-    print!("{}", resultado.salida);
-    if !resultado.error.is_empty() {
-        eprintln!("tracker-api reversa: {}", resultado.error);
-    }
-    pool.close().await;
-    ExitCode::from(resultado.codigo)
-}
-
-/// `tracker-api importar …`: una corrida del importador (R1–R3). La salida
-/// estándar lleva el resumen; las trazas van a la de error.
-async fn importar(argumentos: &[String]) -> ExitCode {
-    // Antes de conectarse a nada (R2): primero los argumentos, luego el entorno.
-    let orden = match importador::leer_argumentos(argumentos) {
-        Ok(orden) => orden,
-        Err(error) => {
-            eprintln!("tracker-api importar: {error}\nuso: {USO}");
-            return ExitCode::FAILURE;
-        }
-    };
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
-
-    let config = match ConfigImportador::desde_entorno() {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("tracker-api importar: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let opciones = Opciones {
-        modo: orden.modo,
-        destino: config.destino,
-        origen: config.origen,
-        secretos: config.secretos,
-    };
-    let reporte = importador::correr(&opciones).await;
-    print!("{}", reporte.texto());
-    let mut codigo = reporte.codigo_salida;
-    if let Some(ruta) = orden.reporte {
-        let escrito = serde_json::to_string_pretty(&reporte)
-            .map_err(std::io::Error::other)
-            .and_then(|json| std::fs::write(&ruta, json + "\n"));
-        if let Err(error) = escrito {
-            eprintln!(
-                "tracker-api importar: no se pudo escribir el reporte en {}: {error}",
-                ruta.display()
-            );
-            // La corrida ya terminó; si fue correcta, el reporte en disco falta.
-            if codigo == 0 {
-                codigo = 1;
-            }
-        }
-    }
-    ExitCode::from(codigo)
-}
-
 async fn servidor() -> ExitCode {
     // Antes que nada: sin configuración válida no se arranca (R11).
     let config = match Config::desde_entorno() {
@@ -344,11 +247,6 @@ async fn servidor() -> ExitCode {
         http,
         Arc::new(RelojDelSistema),
     ));
-    let vigia = tokio::spawn(alertas::vigilar(
-        pool.clone(),
-        guardia.emisor.clone(),
-        Arc::new(RelojDelSistema),
-    ));
     let detector = tokio::spawn({
         let pool = pool.clone();
         async move {
@@ -403,7 +301,6 @@ async fn servidor() -> ExitCode {
     motor.abort();
     relevo_eventos.abort();
 
-    vigia.abort();
     guardia.cerrar().await;
     if let Err(error) = resultado {
         tracing::error!(%error, "el servidor HTTP se detuvo con error");
