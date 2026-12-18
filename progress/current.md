@@ -257,3 +257,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #18)
 - 18: tercer init de revisión de agy sigue (~30 min). Veredicto al terminar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #19)
+- 18: el tercer init de agy murió/terminó sin veredicto nuevo y lo relanzó (nuevo PID, ~4 min). oc4 trabaja sobre eventos.rs en el mismo worktree (turnos cortos coordinados vía commits previos).
+- Nada despachado esta corrida.
