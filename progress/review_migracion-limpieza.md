@@ -30,6 +30,58 @@ verde; el init se detuvo en ese fallo, así que las suites posteriores a
      con `user_escenario<id>` (`comun/lectura.rs:45`). Después, repetir
      `./init.sh` completo hasta el final.
 
+## Segunda corrida — cierre (sobre `fa74df8`)
+
+Fecha: 2026-12-18
+Versión revisada: `fa74df8` (rama `feat/migracion-limpieza`), tras el arreglo de
+tracker-oc4 al único bloqueante de la primera corrida.
+Base: `tracker_dev_17`·`tracker_dev_21` en el PostgreSQL de 5433 (la de la 21,
+recreada y migrada con la `0024` antes de la primera corrida) · Playwright no alcanzado.
+
+**VEREDICTO FINAL: CAMBIOS** — el bloqueante anterior quedó corregido y
+verificado, pero esta corrida encontró otro fallo real en una prueba que la
+limpieza no adaptó.
+
+### Evidencia de la segunda corrida
+
+- **`./init.sh` completo sobre `fa74df8`** (`DATABASE_URL=…5433/tracker_dev_21
+  CARGO_BUILD_JOBS=4 E2E_PUERTO=4191`, desacoplado con log fuera del repo):
+  **FALLÓ con exit `101`** en la etapa de tests, en
+  `convivencia_estado` (abajo). Antes de detenerse: entorno, dependencias,
+  coherencia y build en verde, y 17 suites de `cargo test` en verde
+  (incluidas `auth_usuario` **7/7**, con `r13_el_escenario_importado…` ya en
+  verde gracias al `ON CONFLICT` de `fa74df8`). Vitest, Playwright y auditoría
+  no se alcanzaron en esta corrida. El árbol quedó limpio (sin cambios de
+  código; el init no dejó archivos modificados).
+
+### Nuevo hallazgo bloqueante
+
+1. **`api/tests/convivencia_estado.rs::r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconocida`
+   usa `importador_corridas`, que la `0024` retira**:
+   - Evidencia: `42P01 relation "importador_corridas" does not exist` al
+     ejecutar `DELETE FROM importador_corridas` (`convivencia_estado.rs:75`;
+     también `:89` y `:101`), porque `db/migrations/0024_limpieza.sql:15`
+     hace `DROP TABLE IF EXISTS importador_corridas`.
+   - La prueba es de la época de convivencia (distingue copia atrasada y
+     desconocida manipulando la tabla de corridas), pero tras la limpieza
+     `GET /api/v2/fase` siempre devuelve `ultimo_refresco` nulo y `atrasado`
+     falso, y ese comportamiento ya lo cubre la prueba adaptada
+     `convivencia_fase.rs::r20_r25_tras_la_limpieza_el_ultimo_refresco_es_siempre_nulo`
+     (`convivencia_fase.rs:208`, que incluso afirma que la tabla ya no está).
+   - **Arreglo sugerido (no aplicado: esta revisión no edita código):** adaptar
+     `r20_…` de `convivencia_estado` a la limpieza — conservar sus primeras
+     aserciones (método, sesión, rol y `no-store` sin caché) y quitar la
+     manipulación de `importador_corridas` y las expectativas de
+     atrasada/desconocida, o retirar la prueba si `convivencia_fase` ya cubre
+     lo que queda — y repetir `./init.sh` completo hasta el final.
+
+El resto de la verificación de la primera corrida sigue vigente (árbol sin
+piezas del stack viejo, `stack-check` y `skills-lock verify` en verde,
+paridad focalizada 57/57, criterios de producción en la checklist del
+humano); lo único que cambia el veredicto es este fallo real de esta corrida.
+
+---
+
 ## Evidencia de esta corrida
 
 - **`./init.sh` completo** (`DATABASE_URL=…5433/tracker_dev_21 CARGO_BUILD_JOBS=4
