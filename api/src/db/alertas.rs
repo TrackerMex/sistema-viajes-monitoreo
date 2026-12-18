@@ -496,29 +496,23 @@ pub async fn resolver_por_decision(
 }
 
 /// Quita las supresiones cuya condición ya no se cumple en esta pasada
-/// (R14): el job la llama con los disparos vigentes tras aplicarlos.
+/// (R14): el job la llama con los disparos vigentes tras aplicarlos. El
+/// borrado va por la función acotada de la 0025: como `tracker_servicio`
+/// el job no recibe DELETE directo sobre `motor_supresiones`.
 pub async fn limpiar_supresiones(
     tx: &mut Transaction<'_, Postgres>,
     disparos: &[Disparo],
 ) -> Result<(), sqlx::Error> {
-    let vigentes: BTreeSet<(String, String)> = disparos
-        .iter()
-        .map(|d| (d.regla.clone(), d.alcance.clone()))
-        .collect();
-    let filas: Vec<(i64, String, String)> = sqlx::query_as(
-        "SELECT s.regla_id, r.clave, s.alcance FROM motor_supresiones s \
-           JOIN reglas r ON r.id = s.regla_id",
-    )
-    .fetch_all(&mut **tx)
-    .await?;
-    for (regla_id, clave, alcance) in filas {
-        if !vigentes.contains(&(clave, alcance.clone())) {
-            sqlx::query("DELETE FROM motor_supresiones WHERE regla_id = $1 AND alcance = $2")
-                .bind(regla_id)
-                .bind(alcance)
-                .execute(&mut **tx)
-                .await?;
-        }
+    let mut claves: Vec<String> = Vec::with_capacity(disparos.len());
+    let mut alcances: Vec<String> = Vec::with_capacity(disparos.len());
+    for disparo in disparos {
+        claves.push(disparo.regla.clone());
+        alcances.push(disparo.alcance.clone());
     }
+    sqlx::query("SELECT tracker_motor_limpiar_supresiones($1, $2)")
+        .bind(&claves)
+        .bind(&alcances)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }

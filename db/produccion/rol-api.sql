@@ -57,7 +57,12 @@ BEGIN
               WHERE d.classid = 'pg_class'::regclass AND d.objid = t.oid AND d.deptype = 'e'
           )
           AND (
-              (t.relname <> 'capacidad_escritura'
+              -- Fuera de sesión solo se lee la capacidad y, desde la 0025, lo
+              -- que los jobs en segundo plano leen como `tracker_servicio`
+              -- (heredado por `tracker_api`): notificaciones, reglas, alertas,
+              -- viajes y viaje_tramos. Ninguna escritura directa.
+              (t.relname NOT IN ('capacidad_escritura', 'notificaciones', 'reglas',
+                                 'alertas', 'viajes', 'viaje_tramos')
                AND has_any_column_privilege('tracker_api', t.oid, 'SELECT'))
               OR has_any_column_privilege('tracker_api', t.oid, 'INSERT, UPDATE')
               OR has_table_privilege('tracker_api', t.oid, 'DELETE, TRUNCATE')

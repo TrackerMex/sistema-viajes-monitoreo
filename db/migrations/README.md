@@ -604,3 +604,15 @@ Retiro de las tablas del importador y de la sincronización (`migracion-limpieza
 - **`tracker_ultimo_refresco()`** devuelve NULL: `GET /api/v2/fase` conserva su forma con
   `ultimo_refresco` nulo y `atrasado` falso.
 - **`tocar_updated_at()`** se conserva: la usan los disparadores de las tablas vivas de `0001_base.sql`.
+
+## 0025_permisos_servicio.sql
+
+Permisos mínimos de `tracker_servicio` para los jobs en segundo plano
+(detector de planificaciones de la 12 y motor de reglas de la 18).
+
+- **`SELECT` para el servicio** en `notificaciones`, `reglas`, `alertas`, `viajes` y `viaje_tramos`:
+  son las lecturas directas de las pasadas fuera de sesión; las escrituras siguen por las funciones
+  `SECURITY DEFINER` ya concedidas.
+- **`tracker_motor_limpiar_supresiones(claves, alcances)`**: la limpieza de supresiones del motor
+  pasa a función acotada del dueño; el servicio no recibe DELETE directo.
+- Sin secuencias para el servicio (ningún job inserta directo) y sin cambios para `tracker_app`.
