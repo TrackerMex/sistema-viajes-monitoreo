@@ -270,15 +270,14 @@ mod pruebas {
             "7".into(),
             "--destino".into(),
             "ensayo".into(),
-        ])
-        .unwrap();
+        ]);
         assert_eq!(
             orden,
-            Orden::Exportar {
+            Ok(Orden::Exportar {
                 ventana_id: 7,
                 destino: "ensayo".into(),
                 salida: "p.json".into()
-            }
+            })
         );
     }
 }

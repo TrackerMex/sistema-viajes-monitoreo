@@ -2,6 +2,8 @@
 //! confirmada, se simula sobre una copia, se aplica dos veces sin duplicar
 //! y se verifica conciliada; lo sin destino queda como anexo (R33).
 
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 mod comun;
 
 use comun::maria::{self, BaseMaria};
@@ -105,11 +107,10 @@ async fn r32_r34_simular_aplicar_dos_veces_y_verificar(pool: PgPool) {
         paquete.anexos
     );
     assert!(
-        paquete
+        !paquete
             .anexos
             .iter()
-            .any(|a| a.tabla == "clientes" && a.clave == "9004")
-            == false,
+            .any(|a| a.tabla == "clientes" && a.clave == "9004"),
         "la baja compensada sí tiene destino (DELETE)"
     );
 

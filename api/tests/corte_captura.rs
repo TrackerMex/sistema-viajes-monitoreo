@@ -2,6 +2,8 @@
 //! activa, conserva la secuencia completa (altas, cambios y bajas, también
 //! compensadas) y cubre toda tabla mutable clasificada.
 
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use sqlx::PgPool;
 use tracker_api::db::corte;
 

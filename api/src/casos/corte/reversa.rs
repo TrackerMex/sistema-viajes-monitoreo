@@ -269,20 +269,19 @@ pub async fn aplicar(
     if !paquete.huella_cuadra() {
         return Err(ErrorReversa::HuellaNoCuadra);
     }
-    if registrar_recibo {
-        if let Some((destino_previo, huella_previa)) = corte::recibo(pool_pg, paquete.ventana_id)
+    if registrar_recibo
+        && let Some((destino_previo, huella_previa)) = corte::recibo(pool_pg, paquete.ventana_id)
             .await
             .map_err(|e| ErrorReversa::Base(e.to_string()))?
-        {
-            if huella_previa == paquete.huella && destino_previo == paquete.destino {
-                return Ok(ResumenAplicacion {
-                    operaciones: paquete.operaciones.len(),
-                    bajas: paquete.bajas.len(),
-                    ya_aplicado: true,
-                });
-            }
-            return Err(ErrorReversa::ReciboDeOtroPaquete);
+    {
+        if huella_previa == paquete.huella && destino_previo == paquete.destino {
+            return Ok(ResumenAplicacion {
+                operaciones: paquete.operaciones.len(),
+                bajas: paquete.bajas.len(),
+                ya_aplicado: true,
+            });
         }
+        return Err(ErrorReversa::ReciboDeOtroPaquete);
     }
     let maria = MySqlPool::connect(url_maria)
         .await
