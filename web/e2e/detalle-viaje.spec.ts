@@ -133,6 +133,53 @@ function viajeDeDetalle(conIncidencias = true): Viaje {
   };
 }
 
+const ESTILO_MINIMO = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+};
+
+async function instalarMapa(page: Page) {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(ESTILO_MINIMO),
+    });
+  });
+  await page.route(/\/api\/v2\/viajes\/\d+\/mapa$/, async (route) => {
+    const ruta = new URL(route.request().url()).pathname;
+    const id = Number(/(\d+)\/mapa$/.exec(ruta)?.[1] ?? 0);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viaje_id: id,
+        folio: "TN-48291",
+        economico: "TN-101",
+        estado_viaje: "en_curso",
+        con_retraso: true,
+        geocodificado: true,
+        aviso_ruta: null,
+        gps: {
+          lat: 21.1236,
+          lng: -101.6821,
+          velocidad: 72.5,
+          rumbo: 135,
+          detenido: false,
+          ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+        },
+        eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        km_restantes: 184.2,
+        avance_pct: 64,
+        paradas: [],
+        traza_real: [],
+        tramo_programado: [],
+      }),
+    });
+  });
+}
+
 async function instalarDetalle(
   page: Page,
   opciones: {
@@ -145,6 +192,7 @@ async function instalarDetalle(
     rol: opciones.rol ?? "monitorista",
     viajes: opciones.viaje ? [opciones.viaje] : viajesDeOperacion(),
   });
+  await instalarMapa(page);
   await page.route(DETALLE_API, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -198,6 +246,10 @@ test("R1 R6 R7 R9 R10 R12 R14 R17 R19 R20: /viajes/123?tramo=2, estructura, Prog
   await expect(tarjeta).toContainText("Juan Pérez");
   await expect(tarjeta).toContainText("Cita");
   await expect(tarjeta).toContainText("Sin GPS");
+  // R12 (mapa-en-vivo): el mapa del trayecto con leyenda y ETA.
+  const mapaViaje = page.getByRole("region", { name: "Mapa del viaje" });
+  await expect(mapaViaje).toBeVisible();
+  await expect(mapaViaje).toContainText("ETA");
   const imgTracto = tarjeta.locator('img[src="/tracto.webp"]');
   await expect(imgTracto).toHaveAttribute("alt", "");
 

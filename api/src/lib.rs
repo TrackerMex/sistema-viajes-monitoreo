@@ -16,6 +16,7 @@ pub mod db;
 pub mod domain;
 pub mod error;
 pub mod excel;
+pub mod gps;
 pub mod importador;
 pub mod limite;
 pub mod pdf;

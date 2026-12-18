@@ -10,12 +10,20 @@ use tower_http::set_header::SetResponseHeaderLayer;
 pub fn csp_de_la_web(nonce: &str, emisor: &str) -> String {
     format!(
         "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; \
-         style-src 'self' 'nonce-{nonce}'; img-src 'self' data: https://img.clerk.com; \
-         font-src 'self'; connect-src 'self' {emisor}; frame-src https://challenges.cloudflare.com; \
-         worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; \
-         frame-ancestors 'none'"
+         style-src 'self' 'nonce-{nonce}'; \
+         img-src 'self' data: blob: https://img.clerk.com https://tiles.openfreemap.org; \
+         font-src 'self'; connect-src 'self' {emisor} https://tiles.openfreemap.org; \
+         frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; \
+         object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     )
 }
+
+/// Los Web Workers (.mjs) heredan su propia CSP de la respuesta del script, no
+/// del documento. Sin esto reciben `default-src 'none'` y no pueden cargar
+/// teselas vectoriales (.pbf) desde OpenFreeMap.
+pub const CSP_DEL_WORKER: &str = "default-src 'none'; script-src 'self'; \
+    connect-src 'self' https://tiles.openfreemap.org; \
+    worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'";
 
 fn comprimible(_: StatusCode, _: Version, cabeceras: &HeaderMap, _: &Extensions) -> bool {
     let tipo = cabeceras

@@ -86,6 +86,8 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "viaje_mensajes",
     "viaje_mensaje_lecturas",
     "viaje_avisos_operador",
+    "ubicaciones",
+    "posiciones_gps",
 ];
 
 /// Las tablas importadas que desde la 0017 solo lee `admin`, y las copias
@@ -285,6 +287,11 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
             "vence_el",
             "revocado_en",
         ],
+    ),
+    // R6 de mapa-en-vivo: verificar y corregir un lugar.
+    (
+        "ubicaciones",
+        &["etiqueta", "punto", "fuente", "verificado"],
     ),
     (
         "viaje_tramos",
@@ -994,11 +1001,10 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     pool: PgPool,
 ) {
     let politicas_insert: &[(&str, i64)] = &[
-        // La quinta es `evento_portal` de migracion-portal-cliente (0015) y la
-        // sexta `evento_enlace` del enlace público (0016): en la unión van las dos.
-        // La 0017 agrega `evento_importacion` y `evento_informe`; las de
-        // mensajes-viaje (0018) son `evento_mensaje` y `evento_aviso_operador`.
-        ("bitacora_eventos", 10),
+        // `evento_portal` (0015), `evento_enlace` (0016), `evento_importacion` y
+        // `evento_informe` (0017), `evento_mensaje` y `evento_aviso_operador`
+        // (0018) y `evento_ubicacion` (0021), sobre las cuatro base.
+        ("bitacora_eventos", 11),
         ("import_plantillas_excel", 1),
         ("viaje_mensajes", 1),
         ("viaje_mensaje_lecturas", 1),
@@ -1044,6 +1050,7 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
         "notificacion_lecturas",
         "import_plantillas_excel",
         "viaje_mensaje_lecturas",
+        "ubicaciones",
     ] {
         let conteo: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 \

@@ -1,0 +1,1 @@
+Correcciones del receptor GPS y la purga entregadas en `informe-8.md`: IP real tras el proxy con la pieza de la 19, cuotas separadas para el proveedor y los fallos, mínimo de 32 caracteres del secreto con `GPS_PROVEEDOR=http`, limitador acotado, llave de purga por transacción, lector JSON estricto y las pruebas que faltaban; `mapa_gps` 14/14 y seis mutaciones detectadas.

@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   LayoutGrid,
+  MapPinned,
   Package,
   Send,
   ShieldCheck,
@@ -24,6 +25,7 @@ import type { Destino } from "./ui/MarcoApp";
 export const DESTINOS_DE_MONITOREO: Destino[][] = [
   [
     { nombre: "Inicio", a: "/inicio", icono: LayoutGrid },
+    { nombre: "Seguimiento en vivo", a: "/seguimiento", icono: MapPinned },
     { nombre: "Viajes", a: "/viajes", icono: Package },
     { nombre: "Despacho", a: "/despacho", icono: Send },
     { nombre: "Incidencias", a: "/incidencias", icono: CircleAlert },

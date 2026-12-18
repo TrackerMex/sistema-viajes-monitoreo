@@ -14,9 +14,9 @@
 //! lee `token_hash` fuera de la función.
 
 use serde_json::Value;
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, PgConnection, PgPool, Postgres, Transaction};
 
-use crate::error::AppError;
+use crate::db::mapa::{FilaLugares, FilaMedidas};
 
 /// El viaje recortado que devuelve la función, con sus tramos en JSON.
 #[derive(Debug, Clone, PartialEq, FromRow)]
@@ -32,23 +32,49 @@ pub struct FilaPublica {
     pub tramos: Value,
 }
 
+/// El mapa del viaje de un enlace, como lo devuelve `tracker_enlace_mapa`.
+#[derive(Debug, Clone, PartialEq, FromRow)]
+pub struct FilaMapaPublico {
+    #[sqlx(flatten)]
+    pub lugares: FilaLugares,
+    #[sqlx(flatten)]
+    pub medidas: FilaMedidas,
+}
+
+/// La transacción de una petición pública: con el rol de servicio, de solo
+/// lectura, con la misma foto para la vista y su mapa, y con la zona horaria
+/// de las rutas de lectura.
+pub async fn transaccion(pool: &PgPool) -> Result<Transaction<'static, Postgres>, sqlx::Error> {
+    pool.begin_with(
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL ROLE tracker_servicio; \
+         SET LOCAL TIME ZONE 'America/Mexico_City'",
+    )
+    .await
+}
+
 /// Busca el enlace por la huella sha256 (hex) de su token, como servicio.
-pub async fn por_huella(pool: &PgPool, huella: &str) -> Result<Option<FilaPublica>, AppError> {
-    let mut tx = pool.begin().await?;
-    sqlx::query("SET LOCAL ROLE tracker_servicio")
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("SET LOCAL TIME ZONE 'America/Mexico_City'")
-        .execute(&mut *tx)
-        .await?;
-    let fila = sqlx::query_as::<_, FilaPublica>(
+pub async fn por_huella(
+    conexion: &mut PgConnection,
+    huella: &str,
+) -> Result<Option<FilaPublica>, sqlx::Error> {
+    sqlx::query_as::<_, FilaPublica>(
         "SELECT folio, economico, estado, con_retraso, mostrar_operador, \
                 mostrar_horarios, mostrar_mapa, operador_nombre, tramos \
          FROM tracker_enlace_publico($1)",
     )
     .bind(huella)
-    .fetch_optional(&mut *tx)
-    .await?;
-    tx.rollback().await?;
-    Ok(fila)
+    .fetch_optional(conexion)
+    .await
+}
+
+/// El mapa del mismo enlace (mapa-en-vivo, R12). La función comprueba otra vez
+/// que esté activo, que tenga `mostrar_mapa` y que el viaje esté en curso.
+pub async fn mapa_por_huella(
+    conexion: &mut PgConnection,
+    huella: &str,
+) -> Result<Option<FilaMapaPublico>, sqlx::Error> {
+    sqlx::query_as::<_, FilaMapaPublico>("SELECT * FROM tracker_enlace_mapa($1)")
+        .bind(huella)
+        .fetch_optional(conexion)
+        .await
 }

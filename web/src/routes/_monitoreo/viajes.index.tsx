@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useSeguimientoVivo } from "../../lib/api/mapa";
 import { useViajesPaginados } from "../../lib/api/viajes";
 import { alCambiarFiltro, filtrosViajes, validarListado } from "../../lib/dominio/filtrosViajes";
 import { BuscadorViajes } from "../../lib/ui/BuscadorViajes";
@@ -24,6 +25,14 @@ function Viajes() {
   const navegar = Route.useNavigate();
   const ahora = useAhora();
   const lista = useViajesPaginados(api, busqueda);
+  const vivo = useSeguimientoVivo(api);
+  const etas: Record<number, string | null> | undefined = vivo.data
+    ? Object.fromEntries(
+        vivo.data.unidades
+          .filter((u) => u.viaje_id != null)
+          .map((u) => [u.viaje_id as number, u.eta ?? null]),
+      )
+    : undefined;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <EncabezadoPagina
@@ -82,7 +91,7 @@ function Viajes() {
           busqueda={busqueda}
           limpiar={() => void navegar({ search: {} })}
         >
-          {lista.viajes.length > 0 && <Tabla viajes={lista.viajes} />}
+          {lista.viajes.length > 0 && <Tabla viajes={lista.viajes} etas={etas} />}
         </ListaViajesPaginada>
       </section>
     </div>

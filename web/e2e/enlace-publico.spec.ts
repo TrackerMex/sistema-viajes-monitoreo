@@ -213,6 +213,7 @@ test("R8/R16: el 404 muestra el Vacio de enlace vencido", async ({ page }) => {
   });
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText("Este enlace venció o no está disponible.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("R9/R16: el 429 dice cuánto esperar y «Reintentar» se habilita al terminar la espera", async ({
@@ -232,6 +233,7 @@ test("R9/R16: el 429 dice cuánto esperar y «Reintentar» se habilita al termin
   });
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText(/Espera un minuto y vuelve a intentarlo\./)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const boton = page.getByRole("button", { name: /Reintentar en \d+ s/ });
   await expect(boton).toBeVisible();
   await expect(boton).toBeDisabled();
@@ -266,6 +268,7 @@ test("R16: la caída de red ofrece reintentar", async ({ page }) => {
   await page.goto(`/s/${TOKEN}`);
   await expect(page.getByText(/No se pudo cargar el seguimiento/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("detalles-4/3: con diagonal final también abre la vista pública sin sesión ni Clerk", async ({
@@ -441,4 +444,115 @@ test("R18: la lista de peticiones a la API es exactamente la de la vista públic
   // Sin fase, sin sesión y sin ninguna otra ruta: el conjunto exacto de
   // rutas pedidas es solo la pública (en desarrollo puede repetirse).
   expect([...new Set(rutas)]).toEqual([`GET /api/v2/s/${TOKEN}`]);
+});
+
+test("E: el encabezado enfocado tras reintentar lleva el contorno de 2 px en acento", async ({
+  page,
+}) => {
+  let caida = true;
+  await page.route("**/api/v2/s/**", async (route) => {
+    if (caida) {
+      await route.abort("failed");
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VIAJE_PUBLICO),
+    });
+  });
+  await page.goto(`/s/${TOKEN}`);
+  await expect(page.getByText(/No se pudo cargar el seguimiento/)).toBeVisible();
+  caida = false;
+  const reintentar = page.getByRole("button", { name: "Reintentar" });
+  await reintentar.focus();
+  // Por teclado: el foco programático del encabezado solo se pinta con :focus-visible.
+  await page.keyboard.press("Enter");
+  const encabezado = page.getByRole("heading", { level: 1 });
+  await expect(encabezado).toBeFocused();
+  const estilo = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const e = getComputedStyle(el);
+    const sonda = document.createElement("span");
+    sonda.style.color = "var(--color-acento)";
+    document.body.appendChild(sonda);
+    const acento = getComputedStyle(sonda).color;
+    sonda.remove();
+    return { ancho: e.outlineWidth, estilo: e.outlineStyle, color: e.outlineColor, acento };
+  });
+  expect(estilo.ancho).toBe("2px");
+  expect(estilo.estilo).toBe("solid");
+  // El color del contorno puede venir animándose al recibir el foco.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => getComputedStyle(document.activeElement as HTMLElement).outlineColor),
+    )
+    .toBe(estilo.acento);
+});
+
+test("R12 (20, 4d/7): con `mapa` el enlace dibuja el mapa sin velocidad, rumbo ni detenido aunque la respuesta los trajera", async ({
+  page,
+}) => {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        version: 8,
+        sources: {},
+        layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+      }),
+    });
+  });
+  await page.route("**/api/v2/s/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...VIAJE_PUBLICO,
+        mapa: {
+          geocodificado: true,
+          aviso_ruta: null,
+          gps: {
+            lat: 21.1236,
+            lng: -101.6821,
+            ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+            velocidad: 88,
+            rumbo: 200,
+            detenido: true,
+          },
+          eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+          km_restantes: 184.2,
+          avance_pct: 64,
+          paradas: [{ tipo: "destino", etiqueta: "Patio Querétaro", lat: 20.5888, lng: -100.3899 }],
+        },
+      }),
+    });
+  });
+
+  await page.goto(`/s/${TOKEN}`);
+
+  const mapa = page.getByRole("region", { name: "Mapa del viaje" });
+  await expect(mapa).toBeVisible();
+  await expect(mapa).toContainText("ETA");
+  const lienzo = page.locator("canvas.maplibregl-canvas").first();
+  await expect(lienzo).toBeVisible();
+  const marcador = page.getByRole("button", { name: "101, Con retraso" });
+  await expect(marcador).toBeVisible();
+  const cajaLienzo = await lienzo.boundingBox();
+  const cajaMarcador = await marcador.boundingBox();
+  expect(cajaLienzo).toBeTruthy();
+  expect(cajaMarcador).toBeTruthy();
+  expect(cajaMarcador!.x).toBeGreaterThanOrEqual(cajaLienzo!.x);
+  expect(cajaMarcador!.x + cajaMarcador!.width).toBeLessThanOrEqual(
+    cajaLienzo!.x + cajaLienzo!.width,
+  );
+  const leyenda = mapa.getByRole("list", { name: "Leyenda del mapa" });
+  await expect(leyenda).toContainText("En tiempo");
+  await expect(leyenda).toContainText("Con retraso");
+  await expect(leyenda).not.toContainText("Sin GPS");
+  await expect(leyenda).not.toContainText("Detenido");
+  await expect(leyenda).not.toContainText("En riesgo");
+  await expect(page.locator("body")).not.toContainText(/km\/h|88 km|Sin GPS/);
+  await expect(page.getByText("Detenido", { exact: true })).toHaveCount(0);
 });

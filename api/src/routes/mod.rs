@@ -14,10 +14,12 @@ pub mod enlaces;
 mod envio;
 pub mod escritura;
 pub mod fase;
+pub mod gps;
 pub mod importaciones;
 pub mod incidencias;
 pub mod informes;
 pub mod kpis;
+pub mod mapa;
 pub mod mensajes;
 pub mod monitoreo;
 pub mod notificaciones;
@@ -34,6 +36,7 @@ pub mod salud;
 pub mod seguimiento;
 pub mod seguimiento_publico;
 pub mod solicitudes;
+pub mod ubicaciones;
 pub mod unidades;
 pub mod viajes;
 pub mod web;
@@ -59,6 +62,8 @@ pub struct AppState {
     /// «Ahora» de las rutas de lectura (retrasos y hoy): el del sistema en
     /// producción, uno fijo en las pruebas (migracion-lectura-viajes, R10).
     pub reloj: Arc<dyn Reloj>,
+    /// El receptor de GPS: modo, secreto y límite (mapa-en-vivo, R2).
+    pub gps: Arc<crate::gps::ConfigGpsRuntime>,
 }
 
 /// Todas las rutas de la API, bajo `/api/v2`.
@@ -68,6 +73,8 @@ pub fn router(state: AppState) -> Router {
     let lectura = Router::new()
         .route("/api/v2/bitacora", get(bitacora::listar))
         .route("/api/v2/incidencias", get(incidencias::listar))
+        .route("/api/v2/viajes/{id}/mapa", get(mapa::del_viaje))
+        .route("/api/v2/seguimiento-vivo", get(mapa::en_vivo))
         .route("/api/v2/empalmes", get(empalmes::listar))
         .route(
             "/api/v2/numeros-emergencia",
@@ -100,6 +107,8 @@ pub fn router(state: AppState) -> Router {
         .merge(informes::rutas())
         // Una sola reserva para leer libros y generar archivos.
         .layer(Extension(Plaza::default()))
+        .merge(ubicaciones::rutas())
+        .merge(gps::rutas())
         .with_state(state)
 }
 

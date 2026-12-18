@@ -20,7 +20,7 @@ use tower_http::services::ServeDir;
 
 use crate::config::ErrorConfig;
 use crate::error::AppError;
-use crate::routes::cabeceras::csp_de_la_web;
+use crate::routes::cabeceras::{CSP_DEL_WORKER, csp_de_la_web};
 
 const MARCADOR: &str = "__TRACKER_CSP_NONCE__";
 
@@ -258,6 +258,12 @@ async fn servir_base(State(web): State<Arc<Web>>, peticion: Request) -> Result<R
             header::CACHE_CONTROL,
             axum::http::HeaderValue::from_static(cache),
         );
+        if asset && ruta.extension().and_then(|ext| ext.to_str()) == Some("mjs") {
+            respuesta.headers_mut().insert(
+                header::CONTENT_SECURITY_POLICY,
+                axum::http::HeaderValue::from_static(CSP_DEL_WORKER),
+            );
+        }
     }
     Ok(respuesta)
 }

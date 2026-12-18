@@ -593,3 +593,48 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
     expect(await screen.findByRole("button", { name: "Compartir seguimiento" })).toBeTruthy();
   });
 });
+
+describe("detalles A y B: el foco del diálogo no se pierde", () => {
+  it("A: al cancelar la confirmación de baja el foco vuelve a «Desactivar enlace»", async () => {
+    montar({ enlace: ENLACE });
+    const dialogo = await abrirDialogo();
+    await dialogo.findByLabelText(/Enlace público/);
+    fireEvent.click(dialogo.getByRole("button", { name: "Desactivar enlace" }));
+    const cancelar = dialogo.getByRole("button", { name: "Cancelar" });
+    await waitFor(() => expect(document.activeElement).toBe(cancelar));
+    fireEvent.click(cancelar);
+    const desactivar = await dialogo.findByRole("button", { name: "Desactivar enlace" });
+    await waitFor(() => expect(document.activeElement).toBe(desactivar));
+  });
+
+  it("B: tras «Guardar cambios» el foco no queda en body", async () => {
+    montar({ enlace: ENLACE });
+    const dialogo = await abrirDialogo();
+    const enlace = await dialogo.findByLabelText(/Enlace público/);
+    const usuario = userEvent.setup();
+    await usuario.click(dialogo.getByRole("switch", { name: "Nombre del operador" }));
+    const guardar = dialogo.getByRole("button", { name: "Guardar cambios" }) as HTMLButtonElement;
+    await waitFor(() => expect(guardar.disabled).toBe(false));
+    await usuario.click(guardar);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).toBe(enlace);
+  });
+
+  it("B: un 404 al guardar deja el foco en el aviso, no en body", async () => {
+    montar({
+      enlace: ENLACE,
+      alMutar: async () => {
+        throw new ErrorDeApi(404, "no_encontrado", "No encontramos ese viaje.");
+      },
+    });
+    const dialogo = await abrirDialogo();
+    await dialogo.findByLabelText(/Enlace público/);
+    const usuario = userEvent.setup();
+    await usuario.click(dialogo.getByRole("switch", { name: "Nombre del operador" }));
+    const guardar = dialogo.getByRole("button", { name: "Guardar cambios" }) as HTMLButtonElement;
+    await waitFor(() => expect(guardar.disabled).toBe(false));
+    await usuario.click(guardar);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement?.textContent).toContain("Ese enlace ya no está activo.");
+  });
+});

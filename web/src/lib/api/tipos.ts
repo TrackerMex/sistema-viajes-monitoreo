@@ -271,6 +271,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/gps/ingesta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /api/v2/gps/ingesta`: guarda un reporte del proveedor de GPS (R2). */
+        post: operations["recibir_posicion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/importaciones/hojas": {
         parameters: {
             query?: never;
@@ -867,6 +884,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/seguimiento-vivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `GET /api/v2/seguimiento-vivo`: las unidades activas que puede ver el
+         *     usuario, con su última posición (R4, R5).
+         */
+        get: operations["seguimiento_vivo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/solicitudes-edicion": {
         parameters: {
             query?: never;
@@ -933,6 +970,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ubicaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listar_ubicaciones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ubicaciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["actualizar_ubicacion"];
         trace?: never;
     };
     "/api/v2/unidades": {
@@ -1066,6 +1135,23 @@ export interface paths {
          *     JSON de hasta 64 KiB. Reintentar la misma operación con ambas cabeceras originales.
          */
         put: operations["estado_viaje"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/viajes/{id}/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /api/v2/viajes/{id}/mapa`: el mapa de un viaje (R4, R5). */
+        get: operations["mapa_del_viaje"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1474,7 +1560,7 @@ export interface components {
          * @description `code` estable de un error (docs/conventions.md, «Manejo de errores»).
          * @enum {string}
          */
-        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "limite" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "limite_excedido" | "tipo_no_admitido" | "archivo_invalido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
+        CodigoDeError: "datos_invalidos" | "sin_sesion" | "sin_acceso" | "doble_factor_requerido" | "sin_permiso" | "no_encontrado" | "limite" | "limite_excedido" | "gps_no_autorizado" | "metodo_no_permitido" | "solo_lectura" | "conflicto" | "empalme" | "folio_repetido" | "estado_no_permite" | "sin_despacho" | "fuera_de_ventana" | "operador_repetido" | "operador_asignado" | "operador_requerido" | "unidad_repetida" | "version_requerida" | "ficha_actualizada" | "cliente_ya_existe" | "correo_ya_registrado" | "cliente_inactivo" | "sin_cliente_activo" | "reservado_al_operador" | "ultimo_admin" | "cuerpo_demasiado_grande" | "tipo_no_admitido" | "archivo_invalido" | "autenticacion_no_disponible" | "base_no_disponible" | "error_interno";
         ColumnaDetectada: {
             /**
              * Format: int64
@@ -2344,6 +2430,54 @@ export interface components {
             /** Format: int64 */
             viajes_nuevos: number;
         };
+        /** @description El mapa del viaje en curso (mapa-en-vivo, R12). Nunca trae el recorrido. */
+        MapaDelEnlace: {
+            /**
+             * Format: int32
+             * @description De 0 a 100.
+             */
+            avance_pct?: number | null;
+            /** @description El texto para mostrar cuando `geocodificado` es `false`. */
+            aviso_ruta?: string | null;
+            /**
+             * Format: date-time
+             * @description Llegada estimada al destino del tramo en curso.
+             */
+            eta?: string | null;
+            /** @description El origen y el destino del tramo en curso tienen coordenadas. */
+            geocodificado: boolean;
+            gps?: components["schemas"]["PosicionDelEnlace"] | null;
+            /** Format: double */
+            km_restantes?: number | null;
+            paradas: components["schemas"]["ParadaDelMapa"][];
+        };
+        MapaDelViaje: {
+            /**
+             * Format: int32
+             * @description De 0 a 100.
+             */
+            avance_pct?: number | null;
+            /** @description El texto para mostrar cuando `geocodificado` es `false`. */
+            aviso_ruta?: string | null;
+            con_retraso: boolean;
+            economico: string;
+            estado_viaje: components["schemas"]["EstadoDeViaje"];
+            /** Format: date-time */
+            eta?: string | null;
+            folio: string;
+            /** @description El origen y el destino del tramo en curso tienen coordenadas. */
+            geocodificado: boolean;
+            gps?: components["schemas"]["PosicionGps"] | null;
+            /** Format: double */
+            km_restantes?: number | null;
+            paradas: components["schemas"]["ParadaDelMapa"][];
+            /** @description `[lng, lat]` de lo que falta: de la posición (o el origen) al destino. */
+            tramo_programado: number[][];
+            /** @description `[lng, lat]` del recorrido real, en orden: 500 puntos como mucho. */
+            traza_real: number[][];
+            /** Format: int64 */
+            viaje_id: number;
+        };
         MarcaDeMensajes: {
             /**
              * Format: int64
@@ -2554,6 +2688,24 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        /** @description Un lugar del tramo en curso con coordenadas. */
+        ParadaDelMapa: {
+            /** @description El texto que tiene el viaje. */
+            etiqueta: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            tipo: components["schemas"]["TipoDeParadaDelMapa"];
+        };
+        PeticionActualizarUbicacion: {
+            etiqueta: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            verificado: boolean;
+        };
         /** @description Las correspondencias guardadas de un cliente. */
         PlantillaDeImportacion: {
             /** Format: date-time */
@@ -2587,6 +2739,42 @@ export interface components {
             };
             nombre?: string;
         };
+        /**
+         * @description La última posición de la unidad durante este viaje. Sin velocidad, rumbo
+         *     ni si está detenida.
+         */
+        PosicionDelEnlace: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: date-time */
+            ts: string;
+        };
+        /**
+         * @description El último reporte de una unidad, por viejo que sea: con más de 30 minutos
+         *     la pantalla lo muestra como «Sin GPS».
+         */
+        PosicionGps: {
+            /** @description 2 km/h o menos en un reporte de 30 minutos o menos. */
+            detenido: boolean;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /**
+             * Format: double
+             * @description Grados desde el norte, de 0 a 360.
+             */
+            rumbo: number;
+            /** Format: date-time */
+            ts: string;
+            /**
+             * Format: double
+             * @description Kilómetros por hora.
+             */
+            velocidad: number;
+        };
         ProgramaSolicitado: {
             cita_carga?: string | null;
             descarga_programada?: string | null;
@@ -2607,6 +2795,34 @@ export interface components {
             motivo: string;
             tramos: number[];
         };
+        ReporteAceptado: {
+            /** @description Siempre `true`, también si el reporte ya se había recibido. */
+            aceptado: boolean;
+        };
+        /** @description Un reporte de posición. */
+        ReporteDePosicion: {
+            /** @description El económico de la unidad o uno de sus equipos. */
+            economico_o_equipo: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /**
+             * Format: double
+             * @description Grados desde el norte.
+             */
+            rumbo: number;
+            /**
+             * Format: date-time
+             * @description RFC 3339 con desfase: de hace 30 días a 5 minutos en el futuro.
+             */
+            ts: string;
+            /**
+             * Format: double
+             * @description Kilómetros por hora.
+             */
+            velocidad: number;
+        };
         RespuestaDeAviso: {
             aviso: components["schemas"]["AvisoAlOperador"];
             /**
@@ -2617,6 +2833,9 @@ export interface components {
         };
         RespuestaDeEnlace: {
             enlace: components["schemas"]["EnlaceDelViaje"];
+        };
+        RespuestaDeUbicaciones: {
+            ubicaciones: components["schemas"]["Ubicacion"][];
         };
         Restauracion: {
             /** @description Operación devuelta por la lista y confirmada en su totalidad. */
@@ -2835,6 +3054,15 @@ export interface components {
             tramo_numero?: number | null;
             unidad: string;
         };
+        SeguimientoEnVivo: {
+            /**
+             * Format: date-time
+             * @description El «ahora» con el que se calculó la respuesta.
+             */
+            actualizado_at: string;
+            /** @description Por económico. */
+            unidades: components["schemas"]["UnidadEnVivo"][];
+        };
         /**
          * @description Severidad de una incidencia.
          * @enum {string}
@@ -2868,6 +3096,8 @@ export interface components {
             valores_actuales: unknown;
             valores_aplicados?: unknown;
         };
+        /** @enum {string} */
+        TipoDeParadaDelMapa: "origen" | "parada" | "destino";
         /** @description `seleccionadas = nuevas + omitidas + con_errores`. */
         TotalesDeVistaPrevia: {
             /**
@@ -3029,6 +3259,18 @@ export interface components {
             /** Format: date-time */
             salida_patio: string;
         };
+        Ubicacion: {
+            etiqueta: string;
+            fuente: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            texto_normalizado: string;
+            verificado: boolean;
+        };
         /** @description El último mensaje de la otra parte. */
         UltimoMensaje: {
             autor_nombre: string;
@@ -3059,6 +3301,34 @@ export interface components {
              *     su operador.
              */
             version: string;
+        };
+        /** @description Una unidad activa. Los campos del viaje son del que tiene en curso. */
+        UnidadEnVivo: {
+            /**
+             * Format: int32
+             * @description De 0 a 100.
+             */
+            avance_pct?: number | null;
+            cliente: string;
+            /** Format: int64 */
+            cliente_id: number;
+            con_retraso: boolean;
+            economico: string;
+            estado_viaje?: components["schemas"]["EstadoDeViaje"] | null;
+            /**
+             * Format: date-time
+             * @description Llegada estimada al destino del tramo en curso.
+             */
+            eta?: string | null;
+            folio?: string | null;
+            gps?: components["schemas"]["PosicionGps"] | null;
+            /** Format: double */
+            km_restantes?: number | null;
+            operador?: string | null;
+            /** Format: int64 */
+            unidad_id: number;
+            /** Format: int64 */
+            viaje_id?: number | null;
         };
         UnidadGuardada: {
             unidad: components["schemas"]["Unidad"];
@@ -3175,6 +3445,7 @@ export interface components {
             economico: string;
             estado: string;
             folio: string;
+            mapa?: components["schemas"]["MapaDelEnlace"] | null;
             mostrar_mapa: boolean;
             operador?: string | null;
             /** Format: int64 */
@@ -5144,6 +5415,93 @@ export interface operations {
              * @description `base_no_disponible` (PostgreSQL no responde) o
              *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
              */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    recibir_posicion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReporteDePosicion"];
+            };
+        };
+        responses: {
+            /** @description Reporte aceptado; repetirlo no lo duplica */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteAceptado"];
+                };
+            };
+            /** @description `datos_invalidos`: un campo fuera de su regla, o una unidad que no se reconoce */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `gps_no_autorizado`: secreto ausente o incorrecto, o receptor apagado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `cuerpo_demasiado_grande`: más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `tipo_no_admitido`: no es JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `limite_excedido`, con `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `base_no_disponible` */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -8887,6 +9245,80 @@ export interface operations {
             };
         };
     };
+    seguimiento_vivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Las unidades visibles y su última posición */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeguimientoEnVivo"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
     listar: {
         parameters: {
             query?: {
@@ -9268,6 +9700,185 @@ export interface operations {
                 };
             };
             /** @description Se requiere JSON */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    listar_ubicaciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ubicaciones ordenadas (no verificadas primero) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaDeUbicaciones"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    actualizar_ubicacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la ubicación */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeticionActualizarUbicacion"];
+            };
+        };
+        responses: {
+            /** @description Ubicación actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ubicacion"];
+                };
+            };
+            /** @description Datos inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Ubicación no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description Más de 64 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description No es JSON */
             415: {
                 headers: {
                     [name: string]: unknown;
@@ -10723,6 +11334,92 @@ export interface operations {
             };
             /** @description Se requiere JSON */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `error_interno`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `base_no_disponible` (PostgreSQL no responde) o
+             *     `autenticacion_no_disponible` (sin llaves de Clerk para verificar).
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+        };
+    };
+    mapa_del_viaje: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id del viaje */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posición, recorrido y ruta del viaje */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaDelViaje"];
+                };
+            };
+            /**
+             * @description `datos_invalidos`: un parámetro de URL desconocido, repetido, vacío o
+             *     fuera de su formato. El mensaje nombra el primero y su regla.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `sin_sesion`: sin token de Clerk válido. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /**
+             * @description `sin_acceso` (sin vínculo, usuario inactivo o sin rol efectivo) o
+             *     `doble_factor_requerido` (monitoreo sin segundo factor).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDeLaApi"];
+                };
+            };
+            /** @description `no_encontrado`: no existe, está en la papelera o es de otro cliente */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

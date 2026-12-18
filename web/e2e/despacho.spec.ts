@@ -6,6 +6,53 @@ import { hoyEnCdmx, instalarApiSintetica, viajesDeOperacion } from "./api-sintet
 
 test.use({ timezoneId: "UTC" });
 
+const ESTILO_MINIMO = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "fondo", type: "background", paint: { "background-color": "#f4f4f5" } }],
+};
+
+async function instalarMapa(page: Page) {
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(ESTILO_MINIMO),
+    });
+  });
+  await page.route(/\/api\/v2\/viajes\/\d+\/mapa$/, async (route) => {
+    const ruta = new URL(route.request().url()).pathname;
+    const id = Number(/(\d+)\/mapa$/.exec(ruta)?.[1] ?? 0);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viaje_id: id,
+        folio: "TN-48291",
+        economico: "TN-101",
+        estado_viaje: "en_curso",
+        con_retraso: true,
+        geocodificado: true,
+        aviso_ruta: null,
+        gps: {
+          lat: 21.1236,
+          lng: -101.6821,
+          velocidad: 72.5,
+          rumbo: 135,
+          detenido: false,
+          ts: new Date(Date.now() - 5 * 60_000).toISOString(),
+        },
+        eta: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+        km_restantes: 184.2,
+        avance_pct: 64,
+        paradas: [],
+        traza_real: [],
+        tramo_programado: [],
+      }),
+    });
+  });
+}
+
 function region(page: Page, nombre: string) {
   return page.getByRole("region", { name: nombre, exact: true });
 }
@@ -147,6 +194,7 @@ test("R1 R4: el indicador de Inicio conserva los viajes en curso con retraso de 
 test.describe("Despacho", () => {
   test.beforeEach(async ({ page }) => {
     await instalarApiSintetica(page, { viajes: viajesDeOperacion() });
+    await instalarMapa(page);
   });
 
   test("R3 R4 R5 R6 R14 R15: cola, resumen, turno y acciones en cada ancho, contraste AA", async ({
@@ -181,9 +229,10 @@ test.describe("Despacho", () => {
       "href",
       "/viajes/101",
     );
+    await expect(page.getByRole("region", { name: "Mapa de despacho" })).toBeVisible();
     await expect(
       page.getByText("El mapa de despacho llegará con la integración de GPS en vivo."),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(turno.getByRole("link", { name: "Ver viajes" })).toHaveAttribute(
       "href",
       "/viajes",

@@ -497,6 +497,7 @@ async fn api_con_reloj(pool: &PgPool, instante: &str) -> (Api, Arc<RelojDePrueba
         pool: pool.clone(),
         verificador: jwks.verificador(reloj_de_tokens.clone()),
         reloj: reloj.clone(),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
     });
     let api = Api {
         app,

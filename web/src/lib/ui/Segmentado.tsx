@@ -4,28 +4,36 @@
 // opción elegida va en fondo con borde acento, no solo con color.
 import { Tabs, TabsList, TabsTrigger } from "./shadcn/tabs";
 
-export interface OpcionDeSegmentado {
-  valor: number;
+export interface OpcionDeSegmentado<T extends string | number = number> {
+  valor: T;
   texto: string;
 }
 
-export interface PropsDeSegmentado {
-  opciones: OpcionDeSegmentado[];
-  valor: number;
-  alCambiar: (numero: number) => void;
+export interface PropsDeSegmentado<T extends string | number = number> {
+  opciones: readonly OpcionDeSegmentado<T>[];
+  valor: T;
+  alCambiar: (valor: T) => void;
+  etiqueta?: string | undefined;
 }
 
-export function Segmentado({ opciones, valor, alCambiar }: PropsDeSegmentado) {
+export function Segmentado<T extends string | number = number>({
+  opciones,
+  valor,
+  alCambiar,
+  etiqueta = "Tramos",
+}: PropsDeSegmentado<T>) {
   return (
     <Tabs
       value={String(valor)}
       onValueChange={(siguiente) => {
-        const elegido = Number(siguiente);
-        if (Number.isInteger(elegido) && elegido !== valor) alCambiar(elegido);
+        const encontrada = opciones.find((o) => String(o.valor) === siguiente);
+        if (encontrada && encontrada.valor !== valor) {
+          alCambiar(encontrada.valor);
+        }
       }}
     >
       <TabsList
-        aria-label="Tramos"
+        aria-label={etiqueta}
         render={(props) => <fieldset {...props} role={undefined} />}
         className="flex h-auto min-h-11 flex-wrap items-center gap-1 rounded-pildora bg-control p-1"
       >

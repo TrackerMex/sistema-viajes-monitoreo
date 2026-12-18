@@ -23,6 +23,14 @@ import {
 } from "./prueba/marco";
 
 vi.mock("@clerk/react", async () => (await import("../auth/prueba/clerk-falso")).moduloFalso);
+
+vi.mock("./MapaTracker", async () => {
+  const { createElement: h } = await import("react");
+  const Mapa = (props: { etiqueta?: string | undefined }) =>
+    h("section", { "aria-label": props.etiqueta ?? "Mapa" });
+  return { default: Mapa, MapaTracker: Mapa, LEYENDA_MAPA: [], ICONO_ESTADO_MAPA: {} };
+});
+
 usarEntornoDePrueba();
 
 const ahora = "2026-12-16T17:00:00Z";
@@ -83,6 +91,27 @@ beforeEach(() => {
   responderPlanificacionesVacias();
   responderMensajesVacios();
   respuestas.set(lista(), datos([viaje, segundo]));
+  for (const id of [1, 2]) {
+    respuestas.set("/api/v2/viajes/" + id + "/mapa", {
+      estado: 200,
+      cuerpo: {
+        viaje_id: id,
+        folio: "V-100",
+        economico: "E-70",
+        estado_viaje: "en_curso",
+        con_retraso: false,
+        geocodificado: true,
+        aviso_ruta: null,
+        gps: null,
+        eta: null,
+        km_restantes: null,
+        avance_pct: null,
+        paradas: [],
+        traza_real: [],
+        tramo_programado: [],
+      },
+    });
+  }
 });
 
 it.each([
@@ -101,10 +130,18 @@ it.each([
       nav.getByRole("link", { name: titulo, current: "page" }).querySelector("svg.lucide-" + icono),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Buscar viaje/ })).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente|ETA/);
+    expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente/);
     await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
     expect(rutasPedidas().sort()).toEqual(
-      [YO, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, lista()].sort(),
+      [
+        YO,
+        fase,
+        contador,
+        RUTA_PLANIFICACIONES,
+        RUTA_MENSAJES,
+        lista(),
+        ...(ruta === "/despacho" ? ["/api/v2/viajes/1/mapa"] : ["/api/v2/seguimiento-vivo"]),
+      ].sort(),
     );
     for (const [, init] of fetchFalso.mock.calls)
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
@@ -145,13 +182,11 @@ it("R3 R4 R5 R6 la cola selecciona sin recargar y conserva el turno y las reserv
       .getByRole("link", { name: "Ver viajes" })
       .getAttribute("href"),
   ).toBe("/viajes");
-  expect(
-    screen.getByText("El mapa de despacho llegará con la integración de GPS en vivo."),
-  ).toBeTruthy();
+  expect(await region("Mapa de despacho")).toBeTruthy();
   expect((await region("Acciones propuestas")).textContent).toContain(
     "No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas.",
   );
-  expect(rutasSinMarco()).toEqual([YO, lista()]);
+  expect(rutasSinMarco()).toEqual([YO, lista(), "/api/v2/viajes/1/mapa", "/api/v2/viajes/2/mapa"]);
 });
 it.each([
   "solo_activos=true",
@@ -219,8 +254,13 @@ it.each([
   "cliente_id=1&cliente_id=2",
 ])("R4 R7 C8 descarta %s antes de consultar", async (params) => {
   montar("/despacho?" + params);
-  await waitFor(() => expect(rutasSinMarco().length).toBeGreaterThan(1));
-  expect(rutasSinMarco()).toEqual([YO, lista()]);
+  await waitFor(() => expect(rutasSinMarco()).toContain("/api/v2/viajes/1/mapa"));
+  expect(rutasSinMarco().slice(0, 2)).toEqual([YO, lista()]);
+  expect(
+    rutasSinMarco().every((ruta) =>
+      [YO, lista(), "/api/v2/viajes/1/mapa", "/api/v2/viajes/2/mapa"].includes(ruta),
+    ),
+  ).toBeTruthy();
   expect((await region("Viaje seleccionado")).textContent).toContain("V-100");
 });
 for (const [ruta, mas] of [
@@ -241,10 +281,14 @@ for (const [ruta, mas] of [
           : screen.getAllByRole("link", { name: /V-\d/ });
       expect(filas()).toHaveLength(1);
       respuestas.set(lista("", 2), datos([viaje, segundo]));
-      fireEvent.click(boton("Reintentar"));
+      fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
       await waitFor(() => expect(filas()).toHaveLength(2));
       expect(screen.queryByRole("button", { name: mas })).toBeNull();
-      expect(rutasSinMarco()).toEqual([YO, lista(), lista("", 2), lista("", 2)]);
+      expect(rutasSinMarco()).toEqual(
+        ruta === "/despacho"
+          ? [YO, lista(), "/api/v2/viajes/1/mapa", lista("", 2), lista("", 2)]
+          : [YO, lista(), "/api/v2/seguimiento-vivo", lista("", 2), lista("", 2)],
+      );
     },
   );
   it("R10 " + ruta + " reserva espacio durante la carga inicial", async () => {
@@ -314,7 +358,7 @@ it("R7 la búsqueda numérica conserva el valor de la URL sin comillas añadidas
 it("R7 C8 la tabla descarta q repetido y los filtros ajenos al listado", async () => {
   montar("/viajes?q=123&q=456&con_retraso=true&viaje=9&estado=en_curso");
   await waitFor(() => expect(rutasSinMarco().length).toBeGreaterThan(1));
-  expect(rutasSinMarco()).toEqual([YO, lista()]);
+  expect(rutasSinMarco()).toEqual([YO, lista(), "/api/v2/seguimiento-vivo"]);
   await screen.findByRole("table");
 });
 it("R12 un 401 devuelve al acceso sin reintentar el listado", async () => {
@@ -335,5 +379,5 @@ it("R22 R24 R5 el cambio de copia recarga la cola una vez y retira el enlace del
   await screen.findByText(/El viaje seleccionado no está disponible/);
   expect(screen.queryByRole("link", { name: "Ver viaje" })).toBeNull();
   expect(rutasPedidas().filter((ruta) => ruta === fase)).toHaveLength(2);
-  expect(rutasSinMarco()).toEqual([YO, lista(), YO, lista()]);
+  expect(rutasSinMarco()).toEqual([YO, lista(), "/api/v2/viajes/2/mapa", YO, lista()]);
 });

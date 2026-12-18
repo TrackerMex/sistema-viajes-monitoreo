@@ -20,11 +20,12 @@ use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
 use crate::casos::seguimiento_publico::ver_publico::{
-    self, HorariosPublicos, TramoPublico, VistaPublica,
+    self, HorariosPublicos, MapaPublico, TramoPublico, VistaPublica,
 };
 use crate::error::AppError;
 use crate::limite::{Decision, LimitePublico};
 use crate::routes::AppState;
+use crate::routes::mapa::ParadaDelMapa;
 use crate::routes::respuestas::ErrorDeLaApi;
 
 /// Horarios de un tramo: solo con `mostrar_horarios` (R7). Sin el permiso el
@@ -92,6 +93,53 @@ impl From<TramoPublico> for Tramo {
     }
 }
 
+/// La última posición de la unidad durante este viaje. Sin velocidad, rumbo
+/// ni si está detenida.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PosicionDelEnlace {
+    pub lat: f64,
+    pub lng: f64,
+    #[schema(format = DateTime)]
+    pub ts: String,
+}
+
+/// El mapa del viaje en curso (mapa-en-vivo, R12). Nunca trae el recorrido.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MapaDelEnlace {
+    /// El origen y el destino del tramo en curso tienen coordenadas.
+    pub geocodificado: bool,
+    /// El texto para mostrar cuando `geocodificado` es `false`.
+    pub aviso_ruta: Option<String>,
+    /// `null` si la unidad no ha reportado durante el viaje.
+    pub gps: Option<PosicionDelEnlace>,
+    /// Llegada estimada al destino del tramo en curso.
+    #[schema(format = DateTime)]
+    pub eta: Option<String>,
+    pub km_restantes: Option<f64>,
+    /// De 0 a 100.
+    #[schema(maximum = 100)]
+    pub avance_pct: Option<u8>,
+    pub paradas: Vec<ParadaDelMapa>,
+}
+
+impl From<MapaPublico> for MapaDelEnlace {
+    fn from(mapa: MapaPublico) -> Self {
+        Self {
+            geocodificado: mapa.lugares.geocodificado(),
+            aviso_ruta: mapa.lugares.aviso().map(str::to_owned),
+            gps: mapa.recorrido.posicion.map(|posicion| PosicionDelEnlace {
+                lat: posicion.lat,
+                lng: posicion.lng,
+                ts: posicion.ts,
+            }),
+            eta: mapa.eta,
+            km_restantes: mapa.recorrido.km_restantes,
+            avance_pct: mapa.recorrido.avance_pct,
+            paradas: mapa.lugares.paradas().into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
 /// La vista pública: folio y económico, estado y ruta por tramo; el operador
 /// solo con su permiso. Nunca ids internos, placas ni teléfonos (R7).
 #[derive(Debug, Serialize, ToSchema)]
@@ -104,6 +152,8 @@ pub struct VistaDelEnlace {
     pub mostrar_mapa: bool,
     pub tramo_en_curso: Option<i64>,
     pub tramos: Vec<Tramo>,
+    /// `null` sin `mostrar_mapa` o si el viaje no está en curso.
+    pub mapa: Option<MapaDelEnlace>,
 }
 
 impl From<VistaPublica> for VistaDelEnlace {
@@ -117,6 +167,7 @@ impl From<VistaPublica> for VistaDelEnlace {
             mostrar_mapa: vista.mostrar_mapa,
             tramo_en_curso: vista.tramo_en_curso,
             tramos: vista.tramos.into_iter().map(Tramo::from).collect(),
+            mapa: vista.mapa.map(MapaDelEnlace::from),
         }
     }
 }
@@ -199,7 +250,8 @@ pub async fn ver(
     let Some(token) = token.filter(|token| formato_valido(token)) else {
         return Err(AppError::EnlaceNoDisponible);
     };
-    let vista = ver_publico::ver_publico(&estado.pool, &huella(&token)).await?;
+    let ahora = estado.reloj.ahora();
+    let vista = ver_publico::ver_publico(&estado.pool, &huella(&token), ahora).await?;
     Ok(Json(VistaDelEnlace::from(vista)))
 }
 

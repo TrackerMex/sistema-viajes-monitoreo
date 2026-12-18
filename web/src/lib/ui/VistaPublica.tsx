@@ -2,7 +2,7 @@
 // sin Clerk y sin consultar la fase. Vive fuera de la ruta para que el
 // code-splitting deje su grafo en el chunk de la ruta y no en el principal.
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { components } from "../api/tipos";
 import {
@@ -12,16 +12,21 @@ import {
   type TramoPublico,
 } from "../api/publico";
 import { estadoViaje } from "../dominio/estados";
-import { hora } from "../dominio/fechas";
+import { hora, textoEta } from "../dominio/fechas";
 import { tramoEnCurso } from "../dominio/viajes";
 import { Avatar } from "./Avatar";
 import { Aviso } from "./Aviso";
 import { Boton } from "./Boton";
 import { ChipEstado } from "./ChipEstado";
 import { Esqueleto } from "./Esqueleto";
+import { Empty } from "./shadcn/empty";
 import { PantallaDePaso } from "./PantallaDePaso";
 import { TablaProgramadoVsReal, type TramoDeTabla } from "./TablaProgramadoVsReal";
 import { Vacio } from "./Vacio";
+import { kilometros } from "../dominio/kilometros";
+import { useAhora } from "../useAhora";
+
+const MapaTracker = lazy(() => import("./MapaTracker"));
 
 type EstadoDeViaje = components["schemas"]["EstadoDeViaje"];
 type EstadoDeTramo = components["schemas"]["EstadoDeTramo"];
@@ -84,6 +89,7 @@ export function VistaPublica({ token }: { token: string }) {
   const [resultado, setResultado] = useState<ResultadoPublico>({ estado: "cargando" });
   const [intentos, setIntentos] = useState(0);
   const [tramoElegido, setTramoElegido] = useState<number | undefined>(undefined);
+  const ahora = useAhora();
   // Lo que falta de la espera del 429, en segundos; «Reintentar» espera a 0.
   const [restante, setRestante] = useState(0);
   // Dos pulsaciones seguidas son una sola petición (correccion-4/H3).
@@ -146,8 +152,9 @@ export function VistaPublica({ token }: { token: string }) {
   const estadoChip = viaje
     ? viaje.estado === "en_curso" && !viaje.con_retraso
       ? // R10 enmendado: quien recibe el enlace no puede hacer nada con el dato
-        // de GPS; un viaje en curso sin retraso dice «En curso», nunca «Sin GPS».
-        { tono: "ok" as const, icono: Check, texto: "En curso" }
+        // de GPS; un viaje en curso sin retraso dice lo mismo que su
+        // marcador en el mapa («En tiempo», 4c/3), nunca «Sin GPS».
+        { tono: "ok" as const, icono: Check, texto: "En tiempo" }
       : estadoViaje(
           {
             estado: (["planificado", "en_curso", "completado", "cancelado"].includes(viaje.estado)
@@ -156,7 +163,7 @@ export function VistaPublica({ token }: { token: string }) {
             con_retraso: viaje.con_retraso,
           },
           { salida_patio_real: tramoEnCursoPublico?.horarios?.salida_patio_real ?? null },
-          new Date(),
+          ahora,
         )
     : null;
   const conHorarios = Boolean(viaje?.tramos[0]?.horarios);
@@ -171,29 +178,43 @@ export function VistaPublica({ token }: { token: string }) {
         {resultado.estado === "cargando" ? (
           <Esqueleto etiqueta="Cargando el seguimiento" className="min-h-64" />
         ) : resultado.estado === "no_encontrado" ? (
-          <Vacio>Este enlace venció o no está disponible.</Vacio>
+          <Empty>
+            <h1 className="text-titulo-pagina font-medium text-texto">
+              Este enlace venció o no está disponible.
+            </h1>
+          </Empty>
         ) : resultado.estado === "limite" ? (
-          <Aviso
-            tono="error"
-            acciones={
-              <Boton variante="borde" disabled={restante > 0} onClick={reintentar}>
-                {restante > 0 ? `Reintentar en ${restante} s` : "Reintentar"}
-              </Boton>
-            }
-          >
-            Espera un minuto y vuelve a intentarlo.
-          </Aviso>
+          <div className="flex min-w-0 flex-col gap-4">
+            <h1 className="text-titulo-pagina font-medium text-texto wrap-anywhere">
+              Demasiadas solicitudes
+            </h1>
+            <Aviso
+              tono="error"
+              acciones={
+                <Boton variante="borde" disabled={restante > 0} onClick={reintentar}>
+                  {restante > 0 ? `Reintentar en ${restante} s` : "Reintentar"}
+                </Boton>
+              }
+            >
+              Espera un minuto y vuelve a intentarlo.
+            </Aviso>
+          </div>
         ) : resultado.estado === "error" ? (
-          <Aviso
-            tono="error"
-            acciones={
-              <Boton variante="borde" onClick={reintentar}>
-                Reintentar
-              </Boton>
-            }
-          >
-            No se pudo cargar el seguimiento. Revisa tu conexión y vuelve a intentarlo.
-          </Aviso>
+          <div className="flex min-w-0 flex-col gap-4">
+            <h1 className="text-titulo-pagina font-medium text-texto wrap-anywhere">
+              No se pudo cargar el seguimiento
+            </h1>
+            <Aviso
+              tono="error"
+              acciones={
+                <Boton variante="borde" onClick={reintentar}>
+                  Reintentar
+                </Boton>
+              }
+            >
+              Revisa tu conexión y vuelve a intentarlo.
+            </Aviso>
+          </div>
         ) : viaje && estadoChip ? (
           <div className="flex min-w-0 flex-col gap-5">
             <div className="flex min-w-0 flex-col gap-2">
@@ -201,7 +222,7 @@ export function VistaPublica({ token }: { token: string }) {
                 <h1
                   ref={encabezadoRef}
                   tabIndex={-1}
-                  className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere"
+                  className="min-w-0 text-titulo-pagina font-medium text-texto wrap-anywhere focus-visible:foco"
                 >
                   {rutaDe(tramoEnCursoPublico ?? { tramo_numero: 1 })}
                 </h1>
@@ -228,7 +249,57 @@ export function VistaPublica({ token }: { token: string }) {
               ) : null}
             </div>
 
-            {viaje.mostrar_mapa ? <Vacio>El mapa en vivo todavía no está disponible.</Vacio> : null}
+            {(() => {
+              const mapa = viaje.mapa ?? null;
+              // Privacidad (R12): el mapa solo existe con permiso y el viaje
+              // en curso; sin el dato del contrato queda el estado vacío.
+              if (!viaje.mostrar_mapa || viaje.estado !== "en_curso") return null;
+              if (!mapa) return <Vacio>El mapa en vivo todavía no está disponible.</Vacio>;
+              const etaTexto = mapa.eta ? `ETA ${textoEta(mapa.eta, ahora)}` : null;
+              const kmTexto =
+                mapa.km_restantes != null ? `${kilometros(mapa.km_restantes)} km restantes` : null;
+              return (
+                <div>
+                  <section aria-label="Mapa del viaje" className="flex min-w-0 flex-col gap-3">
+                    {mapa.aviso_ruta ? <Aviso tono="info">{mapa.aviso_ruta}</Aviso> : null}
+                    <Suspense
+                      fallback={
+                        <Esqueleto etiqueta="Cargando el mapa del viaje" className="min-h-72" />
+                      }
+                    >
+                      <MapaTracker
+                        etiqueta="Mapa interactivo"
+                        altura="320px"
+                        marcadores={
+                          mapa.gps
+                            ? [
+                                {
+                                  id: viaje.folio,
+                                  economico: viaje.economico,
+                                  estadoTexto: viaje.con_retraso ? "Con retraso" : "En tiempo",
+                                  tono: viaje.con_retraso ? "retraso" : "ok",
+                                  lat: mapa.gps.lat,
+                                  lng: mapa.gps.lng,
+                                },
+                              ]
+                            : []
+                        }
+                        paradas={mapa.paradas}
+                        geocodificado={mapa.geocodificado}
+                        conRetraso={viaje.con_retraso}
+                        estados={["ok", "retraso"]}
+                        mensajeSinPuntos="Este viaje todavía no tiene posición."
+                      />
+                    </Suspense>
+                    {etaTexto || kmTexto ? (
+                      <p className="text-cuerpo-chico text-texto-2 tabular-nums">
+                        {[etaTexto, kmTexto].filter(Boolean).join(" · ")}
+                      </p>
+                    ) : null}
+                  </section>
+                </div>
+              );
+            })()}
 
             {conHorarios ? (
               <TablaProgramadoVsReal

@@ -19,6 +19,7 @@ describe("R8: formato legible de eventos de bitácora", () => {
     expect(etiquetaDeAccion("nota_agregada")).toBe("Nota agregada");
     expect(etiquetaDeAccion("seguimiento")).toBe("Seguimiento");
     expect(etiquetaDeAccion("gps")).toBe("GPS actualizado");
+    expect(etiquetaDeAccion("ubicacion_actualizada")).toBe("Ubicación actualizada");
     expect(etiquetaDeAccion("estado_viaje")).toBe("Estado del viaje");
     expect(etiquetaDeAccion("estado_tramo")).toBe("Estado del tramo");
     expect(etiquetaDeAccion("uso_ruta")).toBe("Uso de ruta");

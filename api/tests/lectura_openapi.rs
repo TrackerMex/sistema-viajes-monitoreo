@@ -47,6 +47,9 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "/api/v2/admin/clientes",
         "/api/v2/admin/usuarios",
         "/api/v2/viajes/{id}/enlaces",
+        "/api/v2/viajes/{id}/mapa",
+        "/api/v2/seguimiento-vivo",
+        "/api/v2/ubicaciones",
         "/api/v2/openapi.json",
     ] {
         let operacion = &rutas[ruta]["get"];
@@ -90,6 +93,8 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
         "sin_permiso",
         "no_encontrado",
         "limite",
+        "limite_excedido",
+        "gps_no_autorizado",
         "metodo_no_permitido",
         "autenticacion_no_disponible",
         "base_no_disponible",
@@ -97,6 +102,33 @@ fn r26_openapi_31_con_operaciones_unicas_sesion_parametros_y_errores() {
     ] {
         assert!(codigos.contains(&json!(codigo)), "{codigo}");
     }
+}
+
+/// mapa-en-vivo, R2: el receptor no usa la sesión de Clerk. Y ningún
+/// `operationId` se repite, tampoco entre métodos: con uno repetido no se
+/// pueden generar los tipos de la web.
+#[test]
+fn r2_el_receptor_de_gps_pide_su_secreto_y_ninguna_operacion_se_repite() {
+    let contrato: Value = serde_json::from_str(&contrato_cli()).unwrap();
+    let receptor = &contrato["paths"]["/api/v2/gps/ingesta"]["post"];
+    assert_eq!(receptor["security"], json!([{"gps": []}]));
+    let esquema = &contrato["components"]["securitySchemes"]["gps"];
+    assert_eq!(esquema["in"], "header");
+    assert_eq!(esquema["name"], "X-Tracker-Gps-Token");
+
+    let mut ids = HashSet::new();
+    for (ruta, metodos) in contrato["paths"].as_object().unwrap() {
+        for (metodo, operacion) in metodos.as_object().unwrap() {
+            let Some(id) = operacion["operationId"].as_str() else {
+                continue;
+            };
+            assert!(
+                ids.insert(id),
+                "operationId repetido: {id} ({metodo} {ruta})"
+            );
+        }
+    }
+    assert!(ids.len() > 40, "solo se leyeron {} operaciones", ids.len());
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]

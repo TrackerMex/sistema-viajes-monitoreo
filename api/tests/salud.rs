@@ -36,6 +36,7 @@ fn estado(pool: PgPool) -> AppState {
         pool,
         verificador: Arc::new(verificador),
         reloj: Arc::new(RelojDelSistema),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
     }
 }
 

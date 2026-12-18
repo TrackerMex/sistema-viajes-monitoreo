@@ -1,7 +1,8 @@
 // Resumen del viaje seleccionado en Mis viajes (pantalla-mis-viajes, R8):
 // tarjeta normal con miga, ruta del tramo activo, estado, operador, Cita y
-// la línea de avance; sin tracto ni mapa y sin ETA (llega con mapa-en-vivo).
-// El slot `acciones` lo pone el padre (p. ej. «Compartir seguimiento», 19).
+// la línea de avance. El slot `acciones` lo pone el padre (p. ej.
+// «Compartir seguimiento», 19). El mapa del trayecto vive en
+// `SeccionMapaDelViaje.tsx` (mapa-en-vivo, R12).
 import type { ReactNode } from "react";
 
 import { estadoViaje, ETIQUETAS_ESTADO_INCIDENCIA } from "../dominio/estados";

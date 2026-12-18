@@ -544,6 +544,7 @@ Importación desde Excel y copias guardadas de informes (`migracion-importar-inf
 - **Despachos importados:** `source_system = 'importacion'` y sin `planificador_creado_at`.
 - **Eventos:** `ck_bitacora_eventos_importar_informes` cierra las acciones y los campos de
   `plantilla`, `lote` e `informe`. No caben el nombre del archivo, el título ni los encabezados.
+
 ## 0018_mensajes_viaje.sql
 
 La conversación de un viaje, el aviso al operador y lo que cada quien leyó (`mensajes-viaje`).
@@ -566,3 +567,35 @@ Las tres tablas son nativas: el importador no las conoce y no tienen FK, como la
   `motor-reglas`: `SECURITY DEFINER` del dueño de las tablas y solo para `tracker_servicio`. Escribe
   el mensaje y su evento en la transacción de quien llama. Aplica la visibilidad de
   `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.
+
+## 0021_mapa_en_vivo.sql
+
+Lugares fijos y posiciones GPS (`mapa-en-vivo`). `ubicaciones` y `posiciones_gps` son nativas: el
+importador no las conoce, no tienen FK y se escriben también durante la convivencia.
+
+- **`ubicaciones.texto_normalizado`** es el texto del tramo en minúsculas, sin acentos y con un solo
+  espacio. `tracker_normalizar_lugar` es la única que lo calcula y una restricción obliga a usarla.
+- **`posiciones_gps.cliente_id`** es el cliente de la unidad al recibir el reporte. Si la unidad
+  cambia de cliente, el nuevo no ve el historial anterior.
+- **Índices.** `uq_posiciones_gps_unidad_ts (unidad_id, ts DESC)` impide repetir un reporte y sirve
+  para leer del más nuevo al más viejo. `idx_posiciones_gps_ultima (unidad_id, cliente_id, ts DESC)`
+  da la última posición sin recorrer el historial, también de una unidad que cambió de cliente.
+- **Permisos.** Un cliente lee las posiciones de sus clientes y ninguna ubicación; monitoreo lee todo
+  y corrige ubicaciones por columnas. Nadie con sesión escribe posiciones.
+- **`tracker_tramo_en_curso` y `tracker_ventana_del_viaje`** son la única definición del tramo del que
+  sale la ETA y del intervalo en que una posición es del viaje. La comparten las rutas con sesión y
+  el enlace público.
+- **`tracker_lugares_de_tramos`** es `SECURITY DEFINER` para que un cliente tenga las coordenadas de
+  sus propios tramos sin leer `ubicaciones`. Comprueba ella misma de quién es cada tramo.
+- **`tracker_registrar_posicion`, `tracker_purgar_posiciones` y `tracker_enlace_mapa`** corren sin
+  sesión: son `SECURITY DEFINER` y solo las ejecuta `tracker_servicio`, que sigue sin permisos sobre
+  las tablas. Los 90 días de la purga están en la función y nunca cuentan desde una hora futura.
+- **`gps_equipos` (0022).** Qué unidad lleva cada equipo GPS, confirmado por un operador con
+  `tracker-api gps`. Sin RLS abierta para ningún rol de sesión: solo el comando de operador (rol
+  dueño) y la ingesta la leen. `tracker_registrar_posicion` empareja primero el equipo confirmado
+  (y solo desde su confirmación); lo declarado en `unidades.equipos` sin confirmar no empareja
+  nada, ni siquiera como económico. Sus eventos (`gps_equipo_vinculado`/`desvinculado`) los cierra
+  `ck_bitacora_eventos_gps_equipo`: sin cliente, viaje ni folio, solo
+  `{"equipo", "economico"}` antes/después.
+- **Eventos.** `ck_bitacora_eventos_ubicacion` cierra los campos del evento de una ubicación, que no
+  tiene cliente, viaje ni folio. `evento_ubicacion` no mira la fase.

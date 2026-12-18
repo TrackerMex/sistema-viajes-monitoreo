@@ -252,65 +252,88 @@ pub(super) fn version(h: &HeaderMap) -> Result<String, AppError> {
 
 // Un Value estándar descartaría en silencio las claves repetidas, incluso
 // dentro de gps_estado. Normalizar desde el borde también estabiliza la huella.
-struct Campo(Value);
-struct Lector;
-impl<'de> Deserialize<'de> for Campo {
+// Los decimales solo entran donde la ruta los pide (`DECIMALES`).
+struct Campo<const DECIMALES: bool>(Value);
+struct Lector<const DECIMALES: bool>;
+impl<'de, const DECIMALES: bool> Deserialize<'de> for Campo<DECIMALES> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        d.deserialize_any(Lector)
+        d.deserialize_any(Lector::<DECIMALES>)
     }
 }
-impl<'de> Visitor<'de> for Lector {
-    type Value = Campo;
+impl<'de, const DECIMALES: bool> Visitor<'de> for Lector<DECIMALES> {
+    type Value = Campo<DECIMALES>;
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("un campo de escritura")
     }
-    fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Self::Value, A::Error> {
         let mut m = serde_json::Map::new();
         while let Some(k) = a.next_key::<String>()? {
             if m.contains_key(&k) {
                 return Err(de::Error::custom("clave repetida"));
             }
-            m.insert(k, a.next_value::<Campo>()?.0);
+            m.insert(k, a.next_value::<Self::Value>()?.0);
         }
         Ok(Campo(Value::Object(m)))
     }
-    fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Campo, A::Error> {
+    fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Self::Value, A::Error> {
         let mut elementos = Vec::new();
-        while let Some(c) = a.next_element::<Campo>()? {
+        while let Some(c) = a.next_element::<Self::Value>()? {
             elementos.push(c.0);
         }
         Ok(Campo(Value::Array(elementos)))
     }
-    fn visit_str<E: de::Error>(self, s: &str) -> Result<Campo, E> {
+    fn visit_str<E: de::Error>(self, s: &str) -> Result<Self::Value, E> {
         if s.contains('\0') {
             return Err(E::custom("texto inválido"));
         }
         Ok(Campo(s.trim().into()))
     }
-    fn visit_unit<E>(self) -> Result<Campo, E> {
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
         Ok(Campo(Value::Null))
     }
-    fn visit_bool<E>(self, b: bool) -> Result<Campo, E> {
+    fn visit_bool<E>(self, b: bool) -> Result<Self::Value, E> {
         Ok(Campo(b.into()))
     }
-    fn visit_i64<E>(self, n: i64) -> Result<Campo, E> {
+    fn visit_i64<E>(self, n: i64) -> Result<Self::Value, E> {
         Ok(Campo(n.into()))
     }
-    fn visit_u64<E>(self, n: u64) -> Result<Campo, E> {
+    fn visit_u64<E>(self, n: u64) -> Result<Self::Value, E> {
         Ok(Campo(n.into()))
     }
-}
-pub(super) fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
-    match serde_json::from_slice::<Campo>(datos) {
-        Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Ok(Value::Object(m)),
-        _ => Err(decimal(datos).unwrap_or_else(|| {
-            AppError::datos("cuerpo", "usa un objeto JSON no vacío sin claves repetidas")
-        })),
+    fn visit_f64<E: de::Error>(self, n: f64) -> Result<Self::Value, E> {
+        if DECIMALES {
+            Ok(Campo(n.into()))
+        } else {
+            Err(E::custom("número decimal"))
+        }
     }
 }
 
-/// Ningún campo admite decimales. Si eso fue lo que falló, el 400 nombra el
-/// campo en vez de culpar al cuerpo (migracion-portal-cliente, R5).
+pub(super) fn leer_json(datos: &[u8], admite_vacio: bool) -> Result<Value, AppError> {
+    objeto::<false>(datos, admite_vacio)
+        .ok_or_else(|| decimal(datos).unwrap_or_else(cuerpo_invalido))
+}
+
+/// Como [`leer_json`], con decimales: las coordenadas del receptor de GPS
+/// (mapa-en-vivo, R2).
+pub(super) fn leer_json_con_decimales(datos: &[u8]) -> Result<Value, AppError> {
+    objeto::<true>(datos, false).ok_or_else(cuerpo_invalido)
+}
+
+fn objeto<const DECIMALES: bool>(datos: &[u8], admite_vacio: bool) -> Option<Value> {
+    match serde_json::from_slice::<Campo<DECIMALES>>(datos) {
+        Ok(Campo(Value::Object(m))) if admite_vacio || !m.is_empty() => Some(Value::Object(m)),
+        _ => None,
+    }
+}
+
+fn cuerpo_invalido() -> AppError {
+    AppError::datos("cuerpo", "usa un objeto JSON no vacío sin claves repetidas")
+}
+
+/// Fuera del receptor de GPS, ningún campo admite decimales. Si eso fue lo que
+/// falló, el 400 nombra el campo en vez de culpar al cuerpo
+/// (migracion-portal-cliente, R5).
 fn decimal(datos: &[u8]) -> Option<AppError> {
     fn buscar(valor: &Value, ruta: &str) -> Option<String> {
         match valor {
@@ -357,6 +380,18 @@ mod pruebas {
             leer_json(br#"{"motivo":" bien ","tramos":[1,2]}"#, false).ok(),
             Some(serde_json::json!({"tramos":[1,2],"motivo":"bien"}))
         );
+    }
+
+    #[test]
+    fn r5_solo_el_receptor_de_gps_admite_decimales() {
+        let reporte = br#"{"lat":20.5,"punto":{"lng":-101.25}}"#;
+        let error = leer_json(reporte, false).expect_err("debe rechazarse");
+        assert!(error.mensaje().contains("lat"), "{}", error.mensaje());
+        assert_eq!(
+            leer_json_con_decimales(reporte).ok(),
+            Some(serde_json::json!({"lat": 20.5, "punto": {"lng": -101.25}}))
+        );
+        assert!(leer_json_con_decimales(br#"{"lat":20.5,"lat":21.5}"#).is_err());
     }
 
     #[test]

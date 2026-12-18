@@ -17,7 +17,7 @@ use tracker_api::alertas;
 use tracker_api::clerk::backend::ClienteClerk;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::cli::{accesos, clerk, refrescar};
+use tracker_api::cli::{accesos, clerk, gps, refrescar};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::openapi::documento_en_json;
@@ -49,6 +49,7 @@ async fn iniciar() -> ExitCode {
         }
         Some((subcomando, resto)) if subcomando == "importar" => importar(resto).await,
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
+        Some((subcomando, resto)) if subcomando == "gps" => gps(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
         Some((subcomando, resto)) if subcomando == "openapi" && resto.is_empty() => {
             match documento_en_json() {
@@ -65,10 +66,11 @@ async fn iniciar() -> ExitCode {
         Some(_) => {
             eprintln!(
                 "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       \
-                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}",
+                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}\n       {}",
                 accesos::USO,
                 clerk::USO,
-                refrescar::USO
+                refrescar::USO,
+                gps::USO
             );
             ExitCode::FAILURE
         }
@@ -156,6 +158,36 @@ async fn accesos(argumentos: &[String]) -> ExitCode {
     ExitCode::from(resultado.codigo)
 }
 
+/// `tracker-api gps …` (R2, enmienda del 2026-12-17): primero los
+/// argumentos, luego el entorno y al final la base.
+async fn gps(argumentos: &[String]) -> ExitCode {
+    let orden = match gps::leer_argumentos(argumentos) {
+        Ok(orden) => orden,
+        Err(error) => {
+            eprintln!("tracker-api gps: {error}\nuso: {}", gps::USO);
+            return ExitCode::FAILURE;
+        }
+    };
+    let opciones = match base_de_operador(|variable| std::env::var(variable).ok()) {
+        Ok(opciones) => opciones,
+        Err(error) => {
+            eprintln!("tracker-api gps: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(10))
+        .connect_lazy_with(opciones);
+    let resultado = gps::correr(orden, &pool).await;
+    print!("{}", resultado.salida);
+    if !resultado.error.is_empty() {
+        eprintln!("tracker-api gps: {}", resultado.error);
+    }
+    pool.close().await;
+    ExitCode::from(resultado.codigo)
+}
+
 /// `tracker-api importar …`: una corrida del importador (R1–R3). La salida
 /// estándar lleva el resumen; las trazas van a la de error.
 async fn importar(argumentos: &[String]) -> ExitCode {
@@ -218,6 +250,11 @@ async fn servidor() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // El proveedor falso `.falso` es solo para pruebas: nunca en producción.
+    if config.gps.modo == tracker_api::config::ModoProveedorGps::Falso {
+        eprintln!("tracker-api no arrancó: GPS_PROVEEDOR=falso solo sirve en pruebas");
+        return ExitCode::FAILURE;
+    }
 
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -291,10 +328,15 @@ async fn servidor() -> ExitCode {
             }
         }
     });
+    // Retención de posiciones GPS (R3): corre siempre, también en convivencia.
+    let retencion = tracker_api::gps::retencion::lanzar(pool.clone());
     let app = router(AppState {
         pool,
         verificador,
         reloj: Arc::new(RelojDelSistema),
+        gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::desde_config(
+            &config.gps,
+        )),
     });
     let app = tracker_api::routes::web::montar(app, web);
     let app = alertas::proteger(app, guardia.emisor.clone());
@@ -305,6 +347,7 @@ async fn servidor() -> ExitCode {
     )
     .with_graceful_shutdown(senal_de_apagado())
     .await;
+    retencion.abort();
     detector.abort();
 
     vigia.abort();
