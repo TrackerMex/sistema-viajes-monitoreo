@@ -395,6 +395,13 @@ fn foto(caso: &str) -> Value {
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
 async fn r13_el_escenario_importado_entra_como_dice_la_tabla(pool: PgPool) {
     escenario(&pool).await;
+    // La foto es del escenario tal como se importaba: sin decisiones de rol
+    // (la siembra PostgreSQL sí las trae, de `comun::lectura`). Se retiran
+    // solo en esta prueba para cotejar la tabla de la foto.
+    sqlx::query("DELETE FROM decisiones_rol")
+        .execute(&pool)
+        .await
+        .unwrap();
     let api = Api::nueva(pool.clone()).await;
 
     let casos = [
@@ -415,12 +422,15 @@ async fn r13_el_escenario_importado_entra_como_dice_la_tabla(pool: PgPool) {
             .fetch_one(&pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) VALUES ($1, $2)")
-            .bind(id)
-            .bind(format!("user_escenario{id}"))
-            .execute(&pool)
-            .await
-            .unwrap();
+        sqlx::query(
+            "INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) VALUES ($1, $2) \
+             ON CONFLICT (usuario_id) DO NOTHING",
+        )
+        .bind(id)
+        .bind(format!("user_escenario{id}"))
+        .execute(&pool)
+        .await
+        .unwrap();
         ids.push((caso, id, correo));
     }
 
