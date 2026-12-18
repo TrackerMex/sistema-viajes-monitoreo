@@ -353,3 +353,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #45)
 - 17: oc3 asentó CAMBIOS con un solo bloqueante de formato (rustfmt en domain/corte.rs:222,234,244); todo lo demás verde en su init (cargo test completo, Vitest 1301/1301, criterios locales cumplidos según su tabla; producción queda checklist). Despachado el arreglo de formato a oc4; tras su commit, oc3 repetirá el init completo.
+
+## Corrida 2026-12-17 (automatización v2 #46)
+- 17: oc4 commiteó el formato (9c4ad65). Despachada a oc3 la segunda corrida completa (init + Playwright + auditoría, etapas que no alcanzó la primera) y veredicto final en review_migracion-corte.md.
