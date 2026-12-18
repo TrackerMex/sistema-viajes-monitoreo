@@ -334,3 +334,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #40)
 - 17: init de revisión de oc3 sigue (~13 min). Veredicto al cerrar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #41)
+- 17: init de revisión de oc3 sigue (~23 min). Veredicto al cerrar.
+- Nada despachado esta corrida.
