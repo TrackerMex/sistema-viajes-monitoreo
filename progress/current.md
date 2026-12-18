@@ -356,3 +356,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #46)
 - 17: oc4 commiteó el formato (9c4ad65). Despachada a oc3 la segunda corrida completa (init + Playwright + auditoría, etapas que no alcanzó la primera) y veredicto final en review_migracion-corte.md.
+
+## Corrida 2026-12-17 (automatización v2 #47)
+- 17: segunda corrida de revisión de oc3 en curso (~10 min, único init vivo) sobre 9c4ad65. Veredicto final al cerrar.
+- Nada despachado esta corrida.
