@@ -233,3 +233,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #12) — CIERRE DE LA 20
 - La unión integracion-20 cerró su init en verde (informe de oc2) y la auditoría de agy2 fue sin hallazgos bloqueantes. Fusionada a main (c44632c, sin conflictos): feature_list done, STATUS 21/24 (1a37eb7), grafo regenerado, borrados mapa-20/api/target, integracion-20/api/target y la caché mapa-20-integracion. Disco 45% usado.
 - 18: agy asentó CAMBIOS en su segunda revisión (bc09cf1): falta la Parte 2 de API (rutas/casos definitivos, en_riesgo, SSE real, R19), 3 fallos en DialogoAvisoOperador.test, trazabilidad y formato del README. Despachada la implementación completa a oc4 con esos hallazgos.
+
+## Corrida 2026-12-17 (automatización v2 #13)
+- 18: oc4 implementa la Parte 2 (commits de esquema nativo sin FK/ci_ai; casos/reglas y db en curso).
+- Preparación 17 en paralelo (solo docs): sq2 inventario de equivalencia endpoint por endpoint en todo-union; oc2 plan del ensayo local de corte. La implementación de la 17 arranca cuando la 18 cierre.
