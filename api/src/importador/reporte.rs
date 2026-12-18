@@ -64,6 +64,17 @@ pub struct ResumenTabla {
     pub motivo_recarga: Option<String>,
     /// `None` si la corrida terminó antes de verificar.
     pub huella_cuadra: Option<bool>,
+    /// Suma de la huella del origen y de PostgreSQL por separado
+    /// (migracion-corte, R18): el acta del corte exige ambas sumas, no solo
+    /// el booleano conjunto. `None` si no se verificó o no aplica.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suma_origen: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suma_destino: Option<String>,
+    /// Si la comparación de JSON por clave cuadró; `None` si no se verificó
+    /// o la tabla no lleva comparación de JSON.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub json_cuadra: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

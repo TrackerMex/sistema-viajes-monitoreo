@@ -106,6 +106,18 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "acciones que una persona aprueba, edita o descarta (0019)",
     ),
     (
+        "corte_ventanas",
+        "ventana de corte del ensayo y la única autoridad (0023)",
+    ),
+    (
+        "corte_cambios",
+        "captura transaccional de la ventana nativa para la reversa (0023)",
+    ),
+    (
+        "corte_recibos_reversa",
+        "recibo único del paquete de reversa aplicado por ventana (0023)",
+    ),
+    (
         "motor_supresiones",
         "alcances descartados que no redisparan hasta limpiarse (0019)",
     ),

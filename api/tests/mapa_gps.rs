@@ -57,6 +57,7 @@ fn estado(pool: PgPool, gps: ConfigGpsRuntime) -> AppState {
         verificador: Arc::new(verificador),
         reloj: Arc::new(RelojDelSistema),
         gps: Arc::new(gps),
+        eventos: tokio::sync::broadcast::channel(16).0,
     }
 }
 

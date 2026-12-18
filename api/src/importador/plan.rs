@@ -282,6 +282,9 @@ pub fn armar(origen: &EsquemaOrigen, pg: &EsquemaPg, modo: Modo, reporte: &mut R
             recargada: estrategia == Estrategia::Recarga,
             motivo_recarga: None,
             huella_cuadra: None,
+            suma_origen: None,
+            suma_destino: None,
+            json_cuadra: None,
         });
         tablas.push(TablaPlan {
             nombre: nombre.to_owned(),

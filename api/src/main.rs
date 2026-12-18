@@ -17,7 +17,7 @@ use tracker_api::alertas;
 use tracker_api::clerk::backend::ClienteClerk;
 use tracker_api::clerk::http::ClienteHttp;
 use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
-use tracker_api::cli::{accesos, clerk, gps, refrescar};
+use tracker_api::cli::{accesos, clerk, gps, refrescar, reversa};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
 use tracker_api::routes::eventos::relevar;
@@ -52,6 +52,7 @@ async fn iniciar() -> ExitCode {
         Some((subcomando, resto)) if subcomando == "accesos" => accesos(resto).await,
         Some((subcomando, resto)) if subcomando == "gps" => gps(resto).await,
         Some((subcomando, resto)) if subcomando == "clerk" => clerk(resto).await,
+        Some((subcomando, resto)) if subcomando == "reversa" => reversa_cmd(resto).await,
         Some((subcomando, resto)) if subcomando == "openapi" && resto.is_empty() => {
             match documento_en_json() {
                 Ok(documento) => {
@@ -67,11 +68,12 @@ async fn iniciar() -> ExitCode {
         Some(_) => {
             eprintln!(
                 "tracker-api: argumento no válido\nuso: tracker-api | {USO}\n       {}\n       \
-                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}\n       {}",
+                 {}\n       tracker-api openapi\n       tracker-api salud\n       {}\n       {}\n       {}",
                 accesos::USO,
                 clerk::USO,
                 refrescar::USO,
-                gps::USO
+                gps::USO,
+                reversa::USO
             );
             ExitCode::FAILURE
         }
@@ -184,6 +186,36 @@ async fn gps(argumentos: &[String]) -> ExitCode {
     print!("{}", resultado.salida);
     if !resultado.error.is_empty() {
         eprintln!("tracker-api gps: {}", resultado.error);
+    }
+    pool.close().await;
+    ExitCode::from(resultado.codigo)
+}
+
+/// `tracker-api reversa …` (migracion-corte, R10, R31–R35): primero los
+/// argumentos, luego el entorno y al final la base.
+async fn reversa_cmd(argumentos: &[String]) -> ExitCode {
+    let orden = match reversa::leer_argumentos(argumentos) {
+        Ok(orden) => orden,
+        Err(error) => {
+            eprintln!("tracker-api reversa: {error}\nuso: {}", reversa::USO);
+            return ExitCode::FAILURE;
+        }
+    };
+    let opciones = match base_de_operador(|variable| std::env::var(variable).ok()) {
+        Ok(opciones) => opciones,
+        Err(error) => {
+            eprintln!("tracker-api reversa: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(10))
+        .connect_lazy_with(opciones);
+    let resultado = reversa::correr(orden, &pool).await;
+    print!("{}", resultado.salida);
+    if !resultado.error.is_empty() {
+        eprintln!("tracker-api reversa: {}", resultado.error);
     }
     pool.close().await;
     ExitCode::from(resultado.codigo)

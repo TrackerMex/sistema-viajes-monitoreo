@@ -9,6 +9,7 @@ pub mod catalogos;
 pub mod clerk;
 pub mod consultar_empalmes;
 pub mod consultar_fase;
+pub mod corte;
 pub mod despachos;
 pub mod enlaces;
 pub mod guardar_viaje;

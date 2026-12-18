@@ -7,6 +7,7 @@ pub mod avisos_operador;
 pub mod clientes;
 pub mod comando;
 pub mod contactos;
+pub mod corte;
 pub mod despachos;
 pub mod enlaces;
 pub mod estado_copia;

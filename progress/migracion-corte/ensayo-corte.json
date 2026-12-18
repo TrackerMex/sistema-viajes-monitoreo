@@ -1,0 +1,236 @@
+{
+  "ensayo": "corte local con datos sintéticos (migracion-corte)",
+  "ventana": 1,
+  "tiempos_s": {
+    "bases_creadas": 1,
+    "migraciones": 4,
+    "importar": 5,
+    "congelacion": 5,
+    "escrituras_nativas": 5,
+    "reversa_exportar": 8,
+    "reversa_simular": 10,
+    "reversa_aplicar": 11
+  },
+  "importacion": {
+    "codigo_salida": 0,
+    "modo": "completo",
+    "tablas": 29,
+    "conteos": {
+      "clientes": {
+        "origen": 2,
+        "postgres": 2,
+        "suma_origen": "906318305119756394",
+        "suma_destino": "906318305119756394",
+        "huella_cuadra": true
+      },
+      "usuarios": {
+        "origen": 3,
+        "postgres": 3,
+        "suma_origen": "2202166781385165940",
+        "suma_destino": "2202166781385165940",
+        "huella_cuadra": true
+      },
+      "unidades": {
+        "origen": 3,
+        "postgres": 3,
+        "suma_origen": "2657741623633186045",
+        "suma_destino": "2657741623633186045",
+        "huella_cuadra": true
+      },
+      "usuario_clientes": {
+        "origen": 3,
+        "postgres": 3,
+        "suma_origen": "1683138471873481750",
+        "suma_destino": "1683138471873481750",
+        "huella_cuadra": true
+      },
+      "usuario_tabs": {
+        "origen": 13,
+        "postgres": 13,
+        "suma_origen": "9687535363963344627",
+        "suma_destino": "9687535363963344627",
+        "huella_cuadra": true
+      },
+      "viajes": {
+        "origen": 4,
+        "postgres": 4,
+        "suma_origen": "2854367602347617625",
+        "suma_destino": "2854367602347617625",
+        "huella_cuadra": true
+      },
+      "viaje_tramos": {
+        "origen": 11,
+        "postgres": 11,
+        "suma_origen": "7070331645736999366",
+        "suma_destino": "7070331645736999366",
+        "huella_cuadra": true
+      },
+      "viaje_incidencias": {
+        "origen": 1,
+        "postgres": 1,
+        "suma_origen": "533477424359056522",
+        "suma_destino": "533477424359056522",
+        "huella_cuadra": true
+      },
+      "viaje_reaperturas": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "despachos": {
+        "origen": 11,
+        "postgres": 11,
+        "suma_origen": "4757684477373243092",
+        "suma_destino": "4757684477373243092",
+        "huella_cuadra": true
+      },
+      "despacho_lectores": {
+        "origen": 2,
+        "postgres": 2,
+        "suma_origen": "1564378613291517767",
+        "suma_destino": "1564378613291517767",
+        "huella_cuadra": true
+      },
+      "seguimiento_despacho": {
+        "origen": 1,
+        "postgres": 1,
+        "suma_origen": "74995627599909829",
+        "suma_destino": "74995627599909829",
+        "huella_cuadra": true
+      },
+      "seguimiento_incidencias": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "despacho_origen_destino": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "solicitudes_edicion_tramo": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "tramos_catalogo": {
+        "origen": 1,
+        "postgres": 1,
+        "suma_origen": "1122704644746681404",
+        "suma_destino": "1122704644746681404",
+        "huella_cuadra": true
+      },
+      "import_plantillas_excel": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "import_lotes": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "import_lote_errores": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "informes_guardados": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "directorio_monitoreo": {
+        "origen": 2,
+        "postgres": 2,
+        "suma_origen": "1004436329628953003",
+        "suma_destino": "1004436329628953003",
+        "huella_cuadra": true
+      },
+      "contactos": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "numeros_emergencia_estado": {
+        "origen": 3,
+        "postgres": 3,
+        "suma_origen": "2585448502798517379",
+        "suma_destino": "2585448502798517379",
+        "huella_cuadra": true
+      },
+      "migration_map": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "notificaciones": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "notificacion_viajes": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "notificacion_lecturas": {
+        "origen": 0,
+        "postgres": 0,
+        "suma_origen": "0",
+        "suma_destino": "0",
+        "huella_cuadra": true
+      },
+      "notificaciones_estado": {
+        "origen": 1,
+        "postgres": 1,
+        "suma_origen": "529566144414997893",
+        "suma_destino": "529566144414997893",
+        "huella_cuadra": true
+      },
+      "operadores": {
+        "origen": 2,
+        "postgres": 2,
+        "suma_origen": "314591164545975433",
+        "suma_destino": "314591164545975433",
+        "huella_cuadra": true
+      }
+    }
+  },
+  "congelacion_simulada": "usuario de solo SELECT rechazado al escribir (R15 local)",
+  "reversa": {
+    "huella": "15b9054531e9377bd0576e499dbdd8d5c95d86507cbfdacec1ea64f99d0c4f6d",
+    "operaciones": 4,
+    "bajas": 1,
+    "anexos": 1,
+    "cliente_9001_en_destino": 1,
+    "cliente_9004_borrado_en_destino": 0,
+    "economico_9002": "TN-CORTE-2",
+    "usuario_clerk_9006_en_destino": 0
+  },
+  "resultado": "verde: conteos y sumas cuadran, reversa simulada y aplicada dos veces sin duplicar"
+}

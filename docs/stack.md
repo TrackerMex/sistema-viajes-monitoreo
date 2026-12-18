@@ -170,7 +170,7 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 | `login.php` + JWT/sesión PHP | Clerk para autenticar + `auth` en Axum que verifica el token de Clerk y carga rol y clientes desde PostgreSQL | reemplazar (autenticación) · adaptar (roles) | auth | [Clerk: verificación manual del JWT](https://clerk.com/docs/guides/sessions/manual-jwt-verification) · [migrar usuarios](https://clerk.com/docs/guides/development/migrating/custom-source) |
 | `index.html` con JS sin framework y Tailwind CDN | React + Vite + TanStack + Tailwind 4 | reescribir | web | [Tailwind con Vite](https://tailwindcss.com/docs/installation/using-vite) |
 | Chart.js, dayjs, SheetJS, jsPDF en el navegador | gráficas en la web; Excel y PDF en el servidor (`calamine` y `krilla`) | reescribir | informes | `progress/migracion-importar-informes/sonda-pdf.md` |
-| Google Sheets y webhooks de Make | por decidir: exportación o retiro | sin equivalente | integraciones | decisión humana en `migracion-corte` |
+| Google Sheets y webhooks de Make | **retirados en el corte** (decisión del leader 2026-12-17 por delegación; ver `docs/corte-decisiones.md`) | sin equivalente | integraciones | `migracion-corte` |
 | Apache + `.htaccess` | binario Axum que sirve API y `web/dist` | reescribir | despliegue | — |
 
 ### 6.2 Estrategia
