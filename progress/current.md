@@ -410,3 +410,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #60)
 - 21: oc4 cerró su entrega local (trazabilidad e informe 40cdfe7, grafo 8c037d5, clippy cbce721, fix volumes 486538e); pendiente solo producción según su informe. Despachada la revisión independiente a oc3 (init completo en tracker_dev_21, criterios §6.6 locales; skills a verificar contra prep-inventario).
+
+## Corrida 2026-12-18 (automatización v2 #61)
+- 21: init de revisión de oc3 corriendo (~7 min, único vivo) sobre 486538e. Veredicto al cerrar; al aprobar, el leader fusiona feat/migracion-limpieza y cierra la feature con criterio honesto (producción en checklist).
+- Nada despachado esta corrida.
