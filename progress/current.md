@@ -326,3 +326,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #38)
 - 17: oc4 commiteó ensayo local completo con conteos (a27318d), reversa CLI completa (2044665) y decisiones Sheets/Make + retiros + trazabilidad (0f98bab). Despachada la revisión independiente a oc3 (espera cierre limpio de oc4, init completo propio, veredicto en progress/review_migracion-corte.md).
+
+## Corrida 2026-12-17 (automatización v2 #39)
+- 17: oc4 cerró su entrega (19ecca3 style/clippy). oc3 corre el init completo de revisión en corte-17; veredicto al terminar. Al aprobar: fusión local, criterio done honesto (producción queda en checklist) y arranque de la 21.
+- Nada despachado esta corrida.
