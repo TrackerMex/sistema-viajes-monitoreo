@@ -1,5 +1,31 @@
 # review: motor-reglas
 
+## Segunda corrida (sobre `ec68e2e`)
+
+Fecha: 2026-12-18
+Versión revisada: `ec68e2e` (`feat/motor-reglas`, worktree `motor-18`)
+Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
+
+**Veredicto: CAMBIOS**
+
+El arreglo de `ec68e2e` (`EscrituraNativa` antes del cuerpo en `acciones.rs` y `reglas.rs`) sí resolvió `convivencia_escritura`, pero `./init.sh` volvió a fallar más adelante en `esquema_paridad`, y siguen pendientes los bloqueantes del resto de la feature (Parte 2 de la API, Vitest `DialogoAvisoOperador.test.tsx`, formato en `db/migrations/README.md`, `traceability.md` y `docs/architecture.md`).
+
+### Evidencia de esta segunda corrida
+
+- **`./init.sh` completo** (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18" CARGO_BUILD_JOBS=4 ./init.sh`): **FALLÓ** (exit `101`, 28m16s):
+  - `convivencia_escritura`: **2 passed, 0 failed** (`r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas` ahora en verde).
+  - `esquema_paridad`: **17 passed, 6 failed** (`r1_las_migraciones_crean_las_mismas_tablas_que_01_schema`, `r1_cada_tabla_tiene_las_mismas_columnas`, `r1_las_mismas_claves_primarias`, `r1_las_mismas_claves_foraneas_con_su_on_delete`, `r1_las_mismas_claves_unicas_e_indices_con_su_nombre`, `r7_las_columnas_unicas_o_buscadas_por_texto_usan_ci_ai`): `0019_motor_reglas.sql` agregó `reglas`, `alertas` y `acciones_propuestas` sin registrarlas como tablas nativas en `api/tests/esquema_paridad.rs` (ni resolver `alertas.alcance` / `reglas.clave` en `r7`).
+- **Siguen abiertos respecto a `bc09cf1`** (`ec68e2e` solo tocó `api/src/routes/acciones.rs` y `api/src/routes/reglas.rs`):
+  1. Parte 2 de la API sin implementar (manejadores provisionales con `AppError::Interno`, sin `casos/reglas/`, sin `en_riesgo` en `GET /api/v2/viajes`, sin SSE real ni R19, sin `reglas_rutas.rs`/`reglas_acciones.rs`/`reglas_sse.rs`).
+  2. Vitest (`DialogoAvisoOperador.test.tsx`: 3 fallos en `R11: DialogoAvisoOperador`).
+  3. `bash scripts/format --check`: `db/migrations/README.md` sin formato en `oxfmt`.
+  4. `specs/motor-reglas/traceability.md` sigue en `draft` con `R1`–`R26` en `pendiente` (C5).
+  5. `docs/architecture.md` sin actualizar.
+
+---
+
+## Primera corrida (sobre `bc09cf1`)
+
 Fecha: 2026-12-18
 Versión revisada: `bc09cf1` (`feat/motor-reglas`, worktree `motor-18`)
 Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
