@@ -1,5 +1,25 @@
 # review: motor-reglas
 
+## Cierre (sobre `1e60207`)
+
+Fecha: 2026-12-18
+Versión revisada: `1e60207` (rama `feat/motor-reglas`, worktree `motor-18`)
+Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
+
+**VEREDICTO FINAL: APROBADO**
+
+### Evidencia completa
+
+- **`./init.sh` completo sobre `3a592ba`** (corrida de agy): **VERDE** (código de salida `0`), con contrato OpenAPI regenerado y `specs/motor-reglas/traceability.md` cerrado en `approved` (R1–R26).
+- **Focalizadas verificadas por el líder**: `convivencia_escritura` **2/2**, `importaciones_paridad` **3/3**, `lectura_openapi` **8/8**, `DialogoAvisoOperador.test.tsx` **11/11** y `scripts/format --check` **OK**.
+- **La corrección de oc4** (`1e60207`): las expectativas e2e heredadas de `inicio.spec.ts`, `despacho.spec.ts` y `viajes.spec.ts` ahora esperan el panel del motor (R20), el 6.º KPI «En riesgo» y el filtro «En riesgo» (R16); su Playwright completo dio **544 passed, 0 failed**.
+- **Playwright completo de esta verificación independiente** (`E2E_PUERTO=4183 pnpm --dir web test:e2e`, sobre `1e60207`): **VERDE** (exit `0`, 12.2 min: **544 passed, 0 failed, 72 skipped**), el mismo conteo que la corrida de oc4. Las capturas regeneradas se restauraron con `git restore 'progress/**/*.png'`.
+- La revisión de la API de la parte 1 quedó asentada en `progress/motor-reglas/review-motor-api.md`: **aprobada**, con observaciones menores no bloqueantes (alertas de reglas desactivadas, normalización de lugar en `citas_empalmadas`, `NULL` silencioso de `tracker_publicar_aviso_de_accion` para la parte 2, trazabilidad que venía en pendiente, `GRANT UPDATE` amplio a `tracker_app`).
+
+El único hallazgo bloqueante de la cuarta corrida (expectativas e2e heredadas) quedó corregido en `1e60207` y confirmado verde por dos corridas completas e independientes. No quedan hallazgos abiertos de esta revisión.
+
+---
+
 ## Cuarta corrida (sobre `3a592ba`, reescrita con evidencia de esta corrida)
 
 Fecha: 2026-12-18
