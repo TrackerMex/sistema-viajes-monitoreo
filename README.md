@@ -36,47 +36,47 @@ Los dos modos pueden coexistir. Los cambios de 5175 duran mientras esa instancia
 
 ## Dónde está cada cosa
 
-| Archivo o carpeta                                              | Para qué sirve                                                                                                                         |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`                                                    | Punto de entrada para personas y agentes: mapa del harness y, en §9, dominio, regla de oro, stack, estructura, comandos y convenciones |
-| `CLAUDE.md`                                                    | Rol `leader` para Claude Code; importa `AGENTS.md`                                                                                     |
-| `STATUS.md`, `feature_list.json`, `progress/`                  | Estado del proyecto y de cada feature (ciclo SDD)                                                                                      |
-| `specs/<feature>/`                                             | Requisitos EARS, diseño, tareas y trazabilidad de cada feature                                                                         |
-| `docs/product.md`, `docs/stack.md`, `docs/visual-direction.md` | Producto, decisión de stack y plan de migración, dirección visual (requieren aprobación humana)                                        |
-| `docs/PLAN.md`, `docs/DISENO.md`, `docs/PROMPTS.md`            | Plan del equipo, detalle de componentes visuales y prompts por fase                                                                    |
-| `docs/referencia/`                                             | Prototipo navegable (`prototipo/TrackerMex-Prototipo.html`) y capturas de cada pantalla                                                |
-| `docs/api-legacy.md`                                             | Inventario histórico de los 84 endpoints PHP (la app heredada se retiró en `migracion-limpieza`; la etiqueta git `pre-limpieza-legacy` conserva el último árbol con `legacy/`) |
+| Archivo o carpeta                                              | Para qué sirve                                                                                                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENTS.md`                                                    | Punto de entrada para personas y agentes: mapa del harness y, en §9, dominio, regla de oro, stack, estructura, comandos y convenciones                                         |
+| `CLAUDE.md`                                                    | Rol `leader` para Claude Code; importa `AGENTS.md`                                                                                                                             |
+| `STATUS.md`, `feature_list.json`, `progress/`                  | Estado del proyecto y de cada feature (ciclo SDD)                                                                                                                              |
+| `specs/<feature>/`                                             | Requisitos EARS, diseño, tareas y trazabilidad de cada feature                                                                                                                 |
+| `docs/product.md`, `docs/stack.md`, `docs/visual-direction.md` | Producto, decisión de stack y plan de migración, dirección visual (requieren aprobación humana)                                                                                |
+| `docs/PLAN.md`, `docs/DISENO.md`, `docs/PROMPTS.md`            | Plan del equipo, detalle de componentes visuales y prompts por fase                                                                                                            |
+| `docs/referencia/`                                             | Prototipo navegable (`prototipo/TrackerMex-Prototipo.html`) y capturas de cada pantalla                                                                                        |
+| `docs/api-legacy.md`                                           | Inventario histórico de los 84 endpoints PHP (la app heredada se retiró en `migracion-limpieza`; la etiqueta git `pre-limpieza-legacy` conserva el último árbol con `legacy/`) |
 
 ## Dónde nos quedamos
 
 La migración quedó completa en local (24/24): todas las features están aprobadas, fusionadas a `main` y sin el stack heredado. El [estado del proyecto](STATUS.md) resume el cierre y la [checklist de producción](progress/pendiente-humano-final.md) marca lo único que falta: Clerk real, el proveedor GPS, la ventana del corte con datos reales y el apagado del PHP con el archivo de la MariaDB.
 
-| #   | Feature                         | Qué es                                                                                        | Estado        |
-| --- | ------------------------------- | --------------------------------------------------------------------------------------------- | ------------- |
-| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI       | ✅            |
-| 2   | `migracion-importador`          | Copia de los datos heredados → PostgreSQL, completa e incremental, con verificación por tabla | ✅            |
-| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar              | ✅            |
-| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                       | ✅            |
-| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                         | ✅            |
-| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP                | ✅            |
-| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo    | ✅            |
-| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                                | ✅            |
-| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                      | ✅            |
-| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                            | ✅            |
-| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                                | ✅            |
-| 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                                  | ✅ |
-| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                           | ✅ |
-| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                           | ✅ |
-| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                             | ✅ |
-| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                             | ✅ |
-| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                                | ✅ |
-| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura                     | ✅ |
-| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                         | ✅ |
-| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                     | ✅ |
-| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (el acceso del proveedor queda en la checklist)                                                   | ✅ |
-| 23  | `mensajes-viaje`                | Conversación por viaje monitoreo ↔ cliente y aviso al operador por WhatsApp                   | ✅ |
-| 24  | `pantalla-bitacora`             | Página de bitácora de toda la operación para monitoreo                                        | ✅ |
-| 21  | `migracion-limpieza`            | Cerrar la migración: respaldo archivado y retiro del stack heredado                           | ✅ |
+| #   | Feature                         | Qué es                                                                                        | Estado |
+| --- | ------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
+| 1   | `migracion-preparacion`         | Monorepo `api/` (Rust) + `web/` (React), esquema en PostgreSQL, bases de desarrollo, CI       | ✅     |
+| 2   | `migracion-importador`          | Copia de los datos heredados → PostgreSQL, completa e incremental, con verificación por tabla | ✅     |
+| 3   | `migracion-inventario-legacy`   | Inventario de los 84 endpoints PHP y fotografías de sus respuestas para comparar              | ✅     |
+| 3b  | `migracion-esquema-produccion`  | Alinear PostgreSQL y el importador con la estructura real de producción                       | ✅     |
+| 4   | `migracion-auth-roles`          | Login con Clerk, roles, doble factor para monitoreo y RLS por cliente                         | ✅     |
+| 5   | `migracion-lectura-viajes`      | API de lectura: viajes, tramos, incidencias, unidades y KPIs, igual que el PHP                | ✅     |
+| 6   | `sistema-de-diseno`             | Tokens y componentes base de la web sobre shadcn/ui, con la estructura del prototipo nuevo    | ✅     |
+| 7   | `pantalla-inicio`               | Inicio del centro de monitoreo                                                                | ✅     |
+| 8   | `pantalla-despacho`             | Despacho en solo lectura                                                                      | ✅     |
+| 9   | `pantalla-detalle-viaje`        | Detalle de viaje: programado contra real por tramo                                            | ✅     |
+| 10  | `pantalla-mis-viajes`           | Mis viajes, portal del cliente                                                                | ✅     |
+| 11  | `migracion-convivencia-lectura` | Lectura en local con dos perfiles y ensayo de sincronización                                  | ✅     |
+| 12  | `migracion-notificaciones`      | Avisos de «planificación registrada» para monitoreo                                           | ✅     |
+| 13  | `migracion-escritura-monitoreo` | Reales, estados, reaperturas, incidencias, papelera                                           | ✅     |
+| 14  | `migracion-administracion`      | Usuarios, clientes y asignaciones                                                             | ✅     |
+| 15  | `migracion-portal-cliente`      | El cliente crea y duplica viajes, unidades, operadores, contactos                             | ✅     |
+| 16  | `migracion-importar-informes`   | Importar Excel, informes y PDF                                                                | ✅     |
+| 17  | `migracion-corte`               | Corte: las escrituras pasan a la app nueva y el PHP queda en solo lectura                     | ✅     |
+| 18  | `motor-reglas`                  | Reglas, alertas y acciones propuestas                                                         | ✅     |
+| 19  | `enlace-publico-seguimiento`    | Enlace público de seguimiento de un viaje                                                     | ✅     |
+| 20  | `mapa-en-vivo`                  | GPS, mapa y ETA (el acceso del proveedor queda en la checklist)                               | ✅     |
+| 23  | `mensajes-viaje`                | Conversación por viaje monitoreo ↔ cliente y aviso al operador por WhatsApp                   | ✅     |
+| 24  | `pantalla-bitacora`             | Página de bitácora de toda la operación para monitoreo                                        | ✅     |
+| 21  | `migracion-limpieza`            | Cerrar la migración: respaldo archivado y retiro del stack heredado                           | ✅     |
 
 **Cómo se verá:** el prototipo navegable está en `docs/referencia/prototipo/TrackerMex-Prototipo.html`
 (ábrelo con doble clic) y hay una captura por pantalla en `docs/referencia/capturas/`. Los
