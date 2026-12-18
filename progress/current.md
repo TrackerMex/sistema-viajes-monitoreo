@@ -213,3 +213,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #7)
 - Unión 20: init sigue (~52 min, bajo contención con el init del motor). Motor 18: init de revisión sigue (~29 min). Ambos agentes esperan su shell.
 - Nada despachado (2 inits vivos).
+
+## Corrida 2026-12-17 (automatización v2 #8)
+- Motor 18: el init de revisión de agy cayó en convivencia_escritura::r12 — PATCH /acciones/1 da 422 antes de la revisión de fase (debe ser 503 solo_lectura). agy documenta la evidencia completa (Vitest/Playwright en curso). Despachada la corrección a oc4: fase antes de validar en todas las escrituras del motor + focalizadas.
+- Unión 20: init de oc2 sigue (~62 min, ya pasó el timeout de herramienta anterior sin morir).
