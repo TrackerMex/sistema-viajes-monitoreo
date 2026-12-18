@@ -228,7 +228,7 @@ function MisViajes() {
                   ) : undefined
                 }
               />
-<ConversacionViaje api={api} viajeId={viaje.id} />
+              <ConversacionViaje api={api} viajeId={viaje.id} />
               <SeccionMapaDelViaje api={api} viajeId={viaje.id} />
               <TablaProgramadoVsReal
                 tramos={tramos}

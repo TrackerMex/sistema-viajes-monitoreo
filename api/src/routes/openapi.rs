@@ -25,8 +25,8 @@ use crate::routes::respuestas::ErroresDeLectura;
 use crate::routes::{AppState, solicitudes};
 use crate::routes::{
     auth, contactos, despachos, empalmes, enlaces, fase, gps, importaciones, informes, kpis, mapa,
-    monitoreo, numeros_emergencia, operadores, origen_destino, programacion, rutas_frecuentes, salud,
-    seguimiento, seguimiento_publico, ubicaciones, unidades, viajes,
+    monitoreo, numeros_emergencia, operadores, origen_destino, programacion, rutas_frecuentes,
+    salud, seguimiento, seguimiento_publico, ubicaciones, unidades, viajes,
 };
 
 /// Nombre del esquema de seguridad: el token de sesión de Clerk.

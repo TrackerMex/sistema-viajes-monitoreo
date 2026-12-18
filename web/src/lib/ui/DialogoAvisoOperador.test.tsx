@@ -139,7 +139,9 @@ async function abrirDialogo() {
 }
 
 async function campoListo(): Promise<HTMLTextAreaElement> {
-  const campo = screen.getByLabelText("Mensaje para el operador") as HTMLTextAreaElement;
+  // El diálogo se carga diferido (Dialogo perezoso de la 20): se espera a
+  // que su chunk aparezca en vez de buscar el campo al instante.
+  const campo = (await screen.findByLabelText("Mensaje para el operador")) as HTMLTextAreaElement;
   await waitFor(() => expect(campo.disabled).toBe(false));
   return campo;
 }

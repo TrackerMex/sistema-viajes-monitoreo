@@ -166,7 +166,7 @@ beforeEach(() => {
     cuerpo: { escritura_nativa: false, solo_lectura: true, ultimo_refresco: null, atrasado: false },
   });
   responderPlanificacionesVacias();
-responderMensajesVacios();
+  responderMensajesVacios();
   respuestas.set(vivo, { estado: 200, cuerpo: cuerpoVivo });
   respuestas.set(kpis, { estado: 200, cuerpo: resumen });
   respuestas.set(retraso, listado(viaje));
@@ -213,7 +213,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
     /En riesgo|Nuevo viaje|Planificar viaje|Desvío sugerido|vs\./,
   );
   expect(rutasPedidas().sort()).toEqual(
-[
+    [
       YO,
       contador,
       RUTA_FASE,
@@ -223,7 +223,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
       kpis,
       cronograma,
       vivo,
-    ].sort()
+    ].sort(),
   );
   for (const [, init] of fetchFalso.mock.calls)
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");
@@ -510,7 +510,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
     await region("Viaje destacado");
     await region("Cronograma de viajes");
     expect(rutasPedidas().sort()).toEqual(
-[
+      [
         YO,
         contador,
         RUTA_FASE,
@@ -520,7 +520,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
         retraso,
         cronograma,
         vivo,
-      ].sort()
+      ].sort(),
     );
   },
 );

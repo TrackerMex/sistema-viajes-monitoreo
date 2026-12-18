@@ -525,6 +525,7 @@ importador no la conoce y no tiene FK hacia `viajes` ni `usuarios`, como las dem
 ## 0017_importar_informes.sql
 
 Importación desde Excel y copias guardadas de informes (`migracion-importar-informes`).
+
 - **Rol `tracker_importacion`:** dueño de las funciones, como `tracker_programacion` (0015): sin
   login, sin tablas y con RLS. Sin permiso sobre columnas reales, GPS, `estado`,
   `operador_monitoreo` ni de la papelera, y sin `DELETE`. `db/produccion/arranque.sql` lo admite.
@@ -543,9 +544,12 @@ Importación desde Excel y copias guardadas de informes (`migracion-importar-inf
 - **Despachos importados:** `source_system = 'importacion'` y sin `planificador_creado_at`.
 - **Eventos:** `ck_bitacora_eventos_importar_informes` cierra las acciones y los campos de
   `plantilla`, `lote` e `informe`. No caben el nombre del archivo, el título ni los encabezados.
+
 ## 0018_mensajes_viaje.sql
+
 La conversación de un viaje, el aviso al operador y lo que cada quien leyó (`mensajes-viaje`).
 Las tres tablas son nativas: el importador no las conoce y no tienen FK, como las demás desde 0007.
+
 - **`viaje_mensajes`** no se edita ni se borra: `tracker_app` no recibe `UPDATE` ni `DELETE`, ni
   para un `admin`. La RLS fija `origen` según el rol de quien envía y exige que `cliente_id` sea el
   del viaje. `created_at` usa el reloj y no el inicio de la transacción: quien escribe toma antes el
@@ -563,9 +567,12 @@ Las tres tablas son nativas: el importador no las conoce y no tienen FK, como la
   `motor-reglas`: `SECURITY DEFINER` del dueño de las tablas y solo para `tracker_servicio`. Escribe
   el mensaje y su evento en la transacción de quien llama. Aplica la visibilidad de
   `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.
+
 ## 0021_mapa_en_vivo.sql
+
 Lugares fijos y posiciones GPS (`mapa-en-vivo`). `ubicaciones` y `posiciones_gps` son nativas: el
 importador no las conoce, no tienen FK y se escriben también durante la convivencia.
+
 - **`ubicaciones.texto_normalizado`** es el texto del tramo en minúsculas, sin acentos y con un solo
   espacio. `tracker_normalizar_lugar` es la única que lo calcula y una restricción obliga a usarla.
 - **`posiciones_gps.cliente_id`** es el cliente de la unidad al recibir el reporte. Si la unidad

@@ -133,7 +133,7 @@ it.each([
     expect(document.body.textContent).not.toMatch(/Nuevo viaje|Vista cliente/);
     await screen.findByText("Solo lectura. Datos de las 10:57 (hace 3 min).");
     expect(rutasPedidas().sort()).toEqual(
-[
+      [
         YO,
         fase,
         contador,
@@ -141,7 +141,7 @@ it.each([
         RUTA_MENSAJES,
         lista(),
         ...(ruta === "/despacho" ? ["/api/v2/viajes/1/mapa"] : ["/api/v2/seguimiento-vivo"]),
-      ].sort()
+      ].sort(),
     );
     for (const [, init] of fetchFalso.mock.calls)
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-de-prueba-1");

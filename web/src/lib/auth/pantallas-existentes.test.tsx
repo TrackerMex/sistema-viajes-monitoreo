@@ -163,7 +163,7 @@ describe("R33: layouts con MarcoApp", () => {
       "monitorista",
       "/inicio",
       "Inicio",
-[
+      [
         "Inicio",
         "Seguimiento en vivo",
         "Viajes",
@@ -173,7 +173,7 @@ describe("R33: layouts con MarcoApp", () => {
         "KPIs",
         "Informes",
         "Papelera",
-      ]
+      ],
     ],
     // R50/R65/R67: el lector ve también Unidades y Contactos (consulta).
     [

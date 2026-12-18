@@ -114,7 +114,7 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
   expect(document.body.textContent).toContain("Aviso 1");
   expect(document.body.textContent).not.toContain("Aviso 2");
   expect(rutasPedidas().sort()).toEqual(
-[
+    [
       YO,
       lista,
       fase,
@@ -123,7 +123,7 @@ it("R2 R6 R8 R9 R11 al cambiar de viaje restablece el tramo activo y oculta dato
       conversacion(907168),
       "/api/v2/viajes/907155/mapa",
       "/api/v2/viajes/907168/mapa",
-    ].sort()
+    ].sort(),
   );
 });
 
@@ -179,7 +179,7 @@ it("R1 R2 al cambiar la sesión de Clerk no reaprovecha los viajes ni la empresa
   expect(document.body.textContent).not.toContain("Transportes Uno");
   expect(screen.queryByText(/Solo lectura. Datos/)).toBeNull();
   const rutas = rutasPedidas();
-expect(rutas.slice(0, 6).sort()).toEqual(
+  expect(rutas.slice(0, 6).sort()).toEqual(
     [YO, lista, fase, mensajes, conversacion(101), "/api/v2/viajes/101/mapa"].sort(),
   );
   expect(rutas.slice(6).sort()).toEqual(
