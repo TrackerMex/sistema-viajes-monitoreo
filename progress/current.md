@@ -323,3 +323,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #37)
 - 17: oc4 creó feat/migracion-corte desde main (4563732) y ya commiteó la migración 0020 (captura de ventana, plazos, cotejo y conciliación), la captura 0023 tras 0021/0022 y el reporte del importador con ambas sumas. Sigue con ensayo/reversa/decisiones.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #38)
+- 17: oc4 commiteó ensayo local completo con conteos (a27318d), reversa CLI completa (2044665) y decisiones Sheets/Make + retiros + trazabilidad (0f98bab). Despachada la revisión independiente a oc3 (espera cierre limpio de oc4, init completo propio, veredicto en progress/review_migracion-corte.md).
