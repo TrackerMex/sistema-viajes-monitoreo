@@ -286,3 +286,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #26)
 - 18: cuarta corrida de revisión de agy en curso (~10 min, único init vivo) sobre 3a592ba con el contrato ya regenerado. Veredicto al terminar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #27)
+- 18: la cuarta corrida de agy terminó su ./init.sh completo EN VERDE sobre 3a592ba (salida 0 en 16m01s; importaciones_paridad 3/3, lectura_openapi 8/8, reglas_* 28/28, Vitest 1231/1231). Playwright completo (616) en curso en su panel; al cerrar asienta veredicto (se espera APROBADO) y sigue la fusión a main (22/24).
+- Nada despachado esta corrida.
