@@ -371,3 +371,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #50)
 - 17: el segundo intento de init de oc3 también murió sin veredicto (~30 min, patrón timeout); va en el tercer intento. Se le indicó lanzar desacoplado con nohup+log y monitorear por sondeo para que ningún timeout de herramienta lo mate.
+
+## Corrida 2026-12-18 (automatización v2 #51)
+- 17: el init desacoplado de oc3 (run3, log en ~/.cache/tracker-copias/corte17-init-run3.log) terminó en verde exit 0. Playwright completo en curso también desacoplado (corte17-playwright.log). Al cerrar: veredicto segunda corrida en review_migracion-corte.md; si APROBADO (criterios locales), fusión local y done honesto (producción en checklist).
+- Nada despachado esta corrida.
