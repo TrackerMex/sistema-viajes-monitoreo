@@ -245,3 +245,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #15)
 - 18: oc4 commiteó la Parte 2 completa (casos eac388d, rutas/en_riesgo/SSE/R19 9033bb9, trazabilidad+arquitectura 3ff911d). Despachada a agy la tercera revisión final con init completo en motor-18; al aprobar, fusión y cierre 22/24.
 - agy2 terminó prep-inventario.md de la 21 en todo-union.
+
+## Corrida 2026-12-17 (automatización v2 #16)
+- 18: tercer init de revisión de agy en curso (~10 min, único vivo) sobre la Parte 2 ya commiteada. Al aprobar: fusión a main y cierre 22/24; si sale CAMBIOS, correcciones a oc4.
+- Nada despachado esta corrida.
