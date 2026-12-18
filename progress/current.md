@@ -221,3 +221,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #9)
 - 18: oc4 commiteó la corrección (ec68e2e, fase antes de validar, R25) y el veredicto CAMBIOS de agy quedó asentado (ff95f6e). Despachada a agy la repetición del init completo de revisión (segundo init en paralelo).
 - Unión 20: init de oc2 sigue (~72 min, único formato ya corregido en árbol sin commitear; se commitea con el informe al cerrar).
+
+## Corrida 2026-12-17 (automatización v2 #10)
+- Unión 20: init sigue (~82 min, contención con el init del motor). Motor 18: init repetido de agy en curso (~10 min).
+- Nada despachado (2 inits vivos).
