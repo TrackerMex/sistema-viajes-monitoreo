@@ -399,3 +399,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #57)
 - 21: oc4 sigue adaptando suites a los retiros (sin commits nuevos desde ecbdde4); legacy/ aún presente en limpieza-21.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #58)
+- 21: oc4 commiteó la adaptación de pruebas sin importador (1e025ac) y reescribe tracker-local/init.config sin MariaDB legacy (compose de ensayo/fixtures/línea base eliminados del árbol en curso).
+- Nada despachado esta corrida.
