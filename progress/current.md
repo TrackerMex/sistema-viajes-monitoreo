@@ -273,3 +273,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #22)
 - 18: oc4 commiteó fixes SSE (703d4d5 respuesta sin expect/supresión tras descartar/conteos acotados, bc1d5de style). El init de agy sigue sobre la corrida anterior; su veredicto puede venir ya superado por estos fixes — si sale CAMBIOS por código anterior, agy repetirá focalizada de lo corregido sin init completo nuevo si basta.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #23)
+- 18: la tercera sección del review de agy cita bc09cf1 con evidencia idéntica a la segunda corrida, pese a correr sobre HEAD posterior (Parte 2 commiteada en 9033bb9/eac388d, fix de fase ec68e2e, formato b35382d). Se le pidió rehacer la sección con la salida real de su corrida + focalizadas de confirmación (convivencia_escritura, DialogoAvisoOperador, format --check) sobre bc1d5de.
