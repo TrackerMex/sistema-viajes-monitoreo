@@ -1,44 +1,37 @@
 # review: motor-reglas
 
-## Tercera corrida (sobre `3ff911d`)
+## Tercera corrida (sobre `bc1d5de` / `cf52315`)
 
 Fecha: 2026-12-18
-Versión revisada: `3ff911d` (`b35382d` + `5a78f6d` + `eac388d` + `9033bb9` + `3ff911d`, rama `feat/motor-reglas`, worktree `motor-18`)
+Versión revisada: `bc1d5de` (confirmado también sobre `cf52315`, rama `feat/motor-reglas`, worktree `motor-18`)
 Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
 
 **Veredicto: CAMBIOS**
 
-Quedaron resueltos todos los hallazgos anteriores (Parte 2 completa en `casos/reglas/`, rutas definitivas, `en_riesgo`, SSE real y R19, paridad de esquema, Vitest, formato en `db/migrations/README.md`, `docs/architecture.md` y trazabilidad R1–R26), pero `./init.sh` completo falló en el contrato OpenAPI porque tras `9033bb9` no se regeneró `web/src/lib/api/openapi.json` ni `web/src/lib/api/tipos.ts` (`pnpm generar:api` en `web/`).
+Quedaron resueltos todos los hallazgos de la primera y segunda corrida (`Parte 2` completa en `casos/reglas/`, rutas definitivas, `en_riesgo`, SSE real y R19 en `9033bb9`+`eac388d`, `convivencia_escritura` 2/2, `esquema_paridad` 23/23, `DialogoAvisoOperador.test.tsx` 11/11, formato en `db/migrations/README.md`, `docs/architecture.md` y trazabilidad R1–R26 en `3ff911d`), pero `./init.sh` completo falló en el contrato OpenAPI porque tras `9033bb9` no se regeneró `web/src/lib/api/openapi.json` ni `web/src/lib/api/tipos.ts` (`pnpm generar:api` en `web/`).
 
 ### Evidencia de esta tercera corrida
 
-- **`./init.sh` completo** (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18" CARGO_BUILD_JOBS=4 ./init.sh`): **FALLÓ** (exit `101`, 36m26s):
+- **`./init.sh` completo** (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18" CARGO_BUILD_JOBS=4 ./init.sh`, salida de `3441`): **FALLÓ** (exit `101`, 36m26s):
   - `cargo build` + `vite build`: verde.
-  - `cargo test`: falló en `importaciones_paridad::r41_contrato_coincide_con_lo_publicado` (`2 passed; 1 failed`), porque el esquema OpenAPI emitido por la API difiere de `web/src/lib/api/openapi.json`. *(Nota: una corrida previa de `./init.sh` sobre `3ff911d` había fallado por `PoolTimedOut` al entrar `tracker-db-1` en recuperación; una vez recuperado, se repitió `./init.sh` completo desde cero hasta llegar a este fallo real).*
-- **Contrato OpenAPI y RLS** (`cargo test --test auth_rls --test lectura_openapi`):
   - `auth_rls`: **16 passed, 0 failed**.
-  - `lectura_openapi`: **7 passed, 1 failed** (`r27_el_contrato_de_la_web_esta_al_dia`: `ejecuta pnpm generar:api en web/`).
-- **Suites de la feature (`reglas_*`)**: **28 passed, 0 failed** en total:
-  - `reglas_acciones`: **6 passed, 0 failed**
-  - `reglas_aislamiento`: **6 passed, 0 failed**
-  - `reglas_evaluacion`: **6 passed, 0 failed**
-  - `reglas_rutas`: **6 passed, 0 failed**
-  - `reglas_sse`: **4 passed, 0 failed**
-- **Vitest completo (`pnpm --dir web test`)**: **114 passed, 0 failed** (**1231 passed, 0 failed** en 58.25s; `DialogoAvisoOperador.test.tsx` ya en verde).
-- **Playwright focalizado (`E2E_PUERTO=4183 pnpm --dir web test:e2e e2e/motor-reglas.spec.ts`)**: **8 passed, 0 failed** (17.0s). Capturas restauradas con `git restore`.
-- **Lint / Typecheck / Formato / Stack / Auditoría**:
-  - `cargo clippy --all-targets -- -D warnings`: verde.
-  - `oxlint --deny-warnings`: `0 warnings, 0 errors` (350 archivos).
-  - `tsc --noEmit`: verde.
+  - `convivencia_escritura`: **2 passed, 0 failed** (reconfirmado sobre `cf52315`).
+  - `entorno_dev`: **7 passed, 0 failed**.
+  - `esquema_paridad`: **23 passed, 0 failed**.
+  - `importaciones_paridad`: **2 passed, 1 failed** (`r41_contrato_coincide_con_lo_publicado`: el esquema OpenAPI emitido por la API difiere de `web/src/lib/api/openapi.json`).
+- **Confirmación focalizada sobre `cf52315` (`HEAD`)**:
+  - `cargo test --test convivencia_escritura --test lectura_openapi`: `convivencia_escritura` **2 passed, 0 failed**; `lectura_openapi` **7 passed, 1 failed** (`r27_el_contrato_de_la_web_esta_al_dia`: `ejecuta pnpm generar:api en web/`).
+  - `pnpm --dir web test DialogoAvisoOperador.test.tsx`: **11 passed, 0 failed** (y suite completa Vitest: **114 passed, 0 failed**, **1231 passed, 0 failed** en 58.25s).
   - `bash scripts/format --check`: verde (`OK formato al día`; `oxfmt` 648, `rustfmt` 358, `shfmt` 2).
-  - `bash scripts/stack-check`: verde.
-  - `bash scripts/audit-deps`: verde (`0` vulnerabilidades sobre `high`).
+- **Suites de la feature (`reglas_*`)**: **28 passed, 0 failed** (`reglas_acciones`: 6, `reglas_aislamiento`: 6, `reglas_evaluacion`: 6, `reglas_rutas`: 6, `reglas_sse`: 4).
+- **Playwright focalizado (`E2E_PUERTO=4183 pnpm --dir web test:e2e e2e/motor-reglas.spec.ts`)**: **8 passed, 0 failed** (17.0s). Capturas restauradas con `git restore`.
+- **Lint / Typecheck / Stack / Auditoría**: `cargo clippy --all-targets -- -D warnings`, `oxlint --deny-warnings` (`0 warnings, 0 errors` en 350 archivos), `tsc --noEmit`, `bash scripts/stack-check` y `bash scripts/audit-deps` (`0` vulnerabilidades sobre `high`) en verde.
 
 ### Único hallazgo bloqueante pendiente
 
 1. **Contrato OpenAPI/TS desactualizado (`C9`, `R1`–`R3`, `R9`–`R17`):**
    - `9033bb9` actualizó rutas y parámetros en Rust (incluido `en_riesgo` en `GET /api/v2/viajes`) sin ejecutar `pnpm generar:api` en `web/`, por lo que fallan `importaciones_paridad::r41_contrato_coincide_con_lo_publicado` y `lectura_openapi::r27_el_contrato_de_la_web_esta_al_dia`.
-   - Acción requerida: ejecutar `pnpm --dir web generar:api`, verificar `tsc --noEmit` + `./init.sh` completo en verde (incluyendo `esquema_paridad` y las suites posteriores) y revisar que `specs/motor-reglas/traceability.md` quede con `status: approved` si corresponde al cierre.
+   - Acción requerida: ejecutar `pnpm --dir web generar:api`, verificar `tsc --noEmit` + `./init.sh` completo en verde (incluyendo todas las suites posteriores a `importaciones_paridad`) y revisar que `specs/motor-reglas/traceability.md` pase de `status: draft` a `status: approved` si corresponde al cierre.
 
 ---
 
