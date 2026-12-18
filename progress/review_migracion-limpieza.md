@@ -14,6 +14,44 @@ verde; el init se detuvo en ese fallo, así que las suites posteriores a
 
 ---
 
+## Tercera corrida — cierre (sobre `1c6b7e0`)
+
+Fecha: 2026-12-18
+Versión revisada: `1c6b7e0` (rama `feat/migracion-limpieza`), tras el arreglo de
+tracker-oc4 a la sonda de roles (`1c6b7e0`: exceptúa `capacidad_escritura`,
+legible por diseño según `rol-api.sql:60`).
+Base: `tracker_dev_21` en el PostgreSQL de 5433 · Playwright: `E2E_PUERTO=4191`.
+
+**VEREDICTO FINAL: APROBADO**
+
+### Evidencia de la tercera corrida
+
+- **`./init.sh` completo sobre `1c6b7e0`** (`DATABASE_URL=…5433/tracker_dev_21
+  CARGO_BUILD_JOBS=4 E2E_PUERTO=4191`, desacoplado con log fuera del repo):
+  **VERDE, exit `0`** — build, `cargo test` completo (etapa «Tests pasados»
+  en 584 s, con `auth_usuario`, `convivencia_estado` y `convivencia_rol_api`
+  en verde: los dos bloqueantes de las corridas anteriores cerrados),
+  Vitest completo (**1301 passed**), lint, formato, typecheck y auditoría de
+  dependencias (0 vulnerabilidades sobre el umbral). El init no incluye
+  Playwright en sus etapas, así que este se corrió aparte, abajo.
+- **Playwright completo** (`E2E_PUERTO=4191 pnpm --dir web test:e2e`, 13.3 min):
+  **591 passed, 0 failed, 77 skipped** (exit `0`). Las capturas regeneradas se
+  restauraron con `git restore 'progress/**/*.png'` (el árbol quedó limpio
+  salvo este archivo).
+- Lo demás de la verificación sigue como en la primera corrida: árbol sin las
+  piezas del stack viejo (`legacy/` y `.gitmodules` fuera, sin importador ni
+  sincronización, sin referencias vivas a `LEGACY_*` en los archivos de R7),
+  `stack-check` sin avisos, paridad focalizada 57/57, 0 skills que
+  desinstalar (`skills-lock verify` en verde, `stack-profile` en
+  `mode: normal`), métrica del detalle documentada con aceptación en la
+  checklist de producción, y los criterios de producción (PHP apagado,
+  MariaDB archivada) registrados como checklist del humano, sin bloquear
+  este veredicto local.
+
+No quedan hallazgos abiertos de esta revisión.
+
+---
+
 ## Segunda corrida (sobre `fa74df8` + arreglo de `e8636bc`)
 
 Fecha: 2026-12-18
