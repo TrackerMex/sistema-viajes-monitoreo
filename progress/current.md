@@ -379,3 +379,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #52)
 - 17: Playwright completo de oc3 en curso (~528/616 pasando, sin fallos hasta ahí). Al cerrar: reescribe la segunda corrida con veredicto final; si APROBADO, el leader fusiona feat/migracion-corte a main con el criterio done honesto (producción en checklist).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #53) — CIERRE DE LA 17
+- 17 fusionada a main (7958824, sin conflictos), cerrada 23/24 (f6d2908 + a79a535 STATUS corregido y harness en verde): alcance local aprobado (ensayo sintético, reversa, decisiones Sheets/Make, retiros); producción en checklist (precedente de la 11). Disco 37% usado.
+- Despachada a oc4 la implementación local de la 21 en feat/migracion-limpieza (retirar sync/importador, legacy/ fuera, skills con skills-lock, stack-check/paridad/métricas/mapas; PHP/MariaDB producción intactos).
