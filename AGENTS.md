@@ -77,9 +77,8 @@ aquí, no se duplica.
 | `docs/DISENO.md` | Detalle de cada componente del sistema visual «centro de control claro» (los tokens están en `docs/visual-direction.md`) | Antes de una pantalla |
 | `docs/PROMPTS.md` | Prompts por fase que escribió el equipo; contexto para `spec_author` | Al escribir la spec de una fase |
 | `docs/referencia/` | Prototipo navegable adoptado el 2026-12-15 (`prototipo/`) y una captura por pantalla y diálogo (`capturas/`); su `README.md` dice qué captura mirar en cada feature. Referencia visual, no código a copiar | Antes de una pantalla |
-| `legacy/bitacora`, `legacy/planificador` | Los dos repos PHP como submódulos de **solo lectura** | Antes de portar un endpoint: leer su versión PHP |
-| `docs/api-legacy.md` | Inventario de cada archivo y endpoint PHP: entrada, tablas, respuesta, roles, filtro por cliente, marcas de seguridad y feature que lo porta | Antes de portar un endpoint, y para decidir retiros en `migracion-corte` |
-| `api/tests/fixtures/paridad/` | Fotografías de las respuestas del PHP (`casos.json`, `escenario.sql` y una carpeta por endpoint), grabadas con `scripts/grabar-fixtures` | Al escribir la prueba de paridad de una lectura (`docs/verification.md`, «Paridad con PHP») |
+| `docs/api-legacy.md` | Inventario histórico de cada archivo y endpoint PHP (retirado en `migracion-limpieza`): entrada, tablas, respuesta, roles, filtro por cliente, marcas de seguridad y feature que lo porta | Como historia del proyecto |
+| `api/tests/fixtures/paridad/` | Fotografías congeladas de las respuestas del PHP y su siembra directa en PostgreSQL (`escenario_postgres.sql`) | Regresión de paridad sobre PostgreSQL (`docs/verification.md`, «Paridad con PHP») |
 
 ---
 
@@ -246,15 +245,13 @@ Antes de terminar:
 
 ## 9. Proyecto: Tracker — Bitácora + Planificador unificados
 
-Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Une dos apps PHP que
-hoy comparten una MariaDB 12.3 en Hostinger (base `u558294948_bitacora_dev`, que es la de producción pese al nombre):
+Plataforma de monitoreo logístico de TRACKER MEXICO GPS. Reemplazó las dos
+apps PHP (Bitácora y Planificador de Flotas) en el corte de `migracion-corte`;
+`migracion-limpieza` retiró su código, su base y el importador. El historial
+de aquella época queda en `docs/api-legacy.md` y en `progress/`; la etiqueta
+git `pre-limpieza-legacy` conserva el último árbol con `legacy/`.
 
-- **Bitácora** (`legacy/bitacora`, repo TrackerMex/Bitacora, rama `feat/paginacion-notificaciones`): la usa el centro de monitoreo (admin y monitoristas GEO-01…GEO-06) y los clientes en modo lectura.
-- **Planificador de Flotas** (`legacy/planificador`, repo AlexisSM377/planificador-flotas, rama `main`): con él el cliente captura viajes, tramos y horarios programados.
-
-La app nueva usa **PostgreSQL**. Mientras PHP siga en producción, MariaDB es la
-fuente de los datos: la app nueva lee una copia importada, y las escrituras
-pasan a la app nueva en un solo corte (`docs/stack.md` §6.2).
+La app usa **PostgreSQL** como única base y única autoridad de escritura.
 
 Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · producto: `docs/product.md` · sistema visual: `docs/visual-direction.md` (tokens) y `docs/DISENO.md` (componentes) · prompts por fase: `docs/PROMPTS.md`.
 
@@ -272,7 +269,7 @@ Plan: `docs/PLAN.md` · decisión de stack y migración: `docs/stack.md` · prod
 | Capa | Tecnología |
 |---|---|
 | API | Rust estable (fijado en `api/rust-toolchain.toml`), Axum 0.8, Tokio, SQLx 0.9 con PostgreSQL (consultas verificadas en compilación, `sqlx migrate`) |
-| Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy). MariaDB 12.3 legacy solo como origen del importador hasta `migracion-limpieza` |
+| Base | PostgreSQL 18 + PostGIS 3.7 (Dokploy) |
 | Autenticación | Clerk plan Pro (decisiones del 2026-12-14/15): `@clerk/react` en la web, doble factor obligatorio para monitoreo; Axum verifica el token de Clerk con JWKS. Clerk solo dice quién es el usuario: rol, clientes, regla de oro y RLS viven en PostgreSQL |
 | Seguridad | tower-http (CORS por lista blanca, límites, compresión, trazas); sesión de Clerk: el token solo en `Authorization: Bearer`, verificado con el JWKS en caché (sin cookie propia ni CSRF); contraseñas en Clerk (los bcrypt del PHP se importan con `tracker-api clerk`); RLS por cliente con `SET LOCAL ROLE tracker_app` en cada petición con sesión |
 | Web | React 19 + Vite, TanStack Router (rutas por archivo) y TanStack Query, TypeScript estricto, Tailwind 4 con los tokens de `docs/visual-direction.md`, componentes de **shadcn/ui** tematizados con esos tokens (decisión del humano del 2026-12-15; CLI fijado, `pnpm exec shadcn` desde `web/`, solo el registro oficial; skill `shadcn`), TanStack Table y Form + Zod |
@@ -296,7 +293,6 @@ api/                 Rust (crate binario); capas en docs/architecture.md
   src/routes/        un módulo por recurso: auth, viajes, tramos, incidencias, unidades, operadores, contactos, kpis, reglas, seguimiento_publico, mensajes, bitacora, importaciones, informes
   src/clerk/         verificador del token de Clerk (JWKS) y cliente de su Backend API
   src/cli/           argumentos y salida de los comandos de operador (accesos, clerk)
-  src/importador/    MariaDB → Postgres (se retira en migracion-limpieza)
   src/excel/         proceso lector del libro XLSX, aparte del servidor (paquete, proceso e hijo vigilante)
   src/pdf.rs, src/plaza.rs   PDF/CSV de los informes y la plaza común de archivos (Excel, PDF y CSV)
   tests/             integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
@@ -308,8 +304,7 @@ web/                 React + Vite
   src/lib/api/       tipos generados y cliente
   src/lib/auth/      Clerk, cliente de /api/v2 con el token, sesión (GET /api/v2/auth/yo) y guardas
   src/routes/entrar.tsx, sin-acceso.tsx, doble-factor.tsx   inicio de sesión de Clerk y sus avisos
-db/migrations/       SQL numerado para PostgreSQL; 0001_base.sql = esquema de legacy/bitacora traducido + operadores del Planificador
-legacy/              los dos repos viejos, SOLO lectura (submódulos). No se editan.
+db/migrations/       SQL numerado para PostgreSQL; 0001_base.sql = esquema heredado traducido + operadores del Planificador
 docs/
 ```
 
@@ -318,8 +313,8 @@ docs/
 Existen a partir de `migracion-preparacion`:
 
 ```bash
-docker compose -f compose.dev.yml up -d --wait db legacy-db  # Postgres (con las migraciones aplicadas) + MariaDB con el seed de legacy/bitacora/docker/db/02_seed.sql
-docker compose -f compose.dev.yml down -v                    # borra las bases; hazlo si cambiaste una migración en tu rama o la imagen de legacy-db (hoy mariadb:12.3.4)
+docker compose -f compose.dev.yml up -d --wait db   # Postgres (con las migraciones aplicadas)
+docker compose -f compose.dev.yml down -v                    # borra la base; hazlo si cambiaste una migración en tu rama
 cd api && cargo run                                     # API en :8080; necesita CLERK_ISSUER en el entorno (CLERK_AUTHORIZED_PARTIES la pone .cargo/config.toml)
 cd api && cargo test                                    # pruebas (necesita las bases de dev arriba)
 cd api && cargo clippy -- -D warnings && cargo fmt --check
@@ -327,25 +322,11 @@ cd api && cargo sqlx prepare                            # después de cambiar co
 cd api && cargo run -- openapi                         # contrato OpenAPI 3.1 sin iniciar el servidor
 cd web && pnpm generar:api                              # regenera openapi.json y tipos.ts desde Rust
 cd api && cargo run --release --example medir_lectura -- --dia 2026-12-11 --peticiones 200 # solo con DATABASE_URL de tracker_volumen local, docs/stack.md §6.3
-cd api && cargo run -- importar completo                # MariaDB legacy → PostgreSQL (o incremental; --reporte <ruta.json>)
-cd api && cargo run -- refrescar [--cada <minutos>]     # copia y sincronización durante la convivencia
 cd api && cargo run -- salud                            # comprueba la API local por HTTP
-bash scripts/ensayo-convivencia                         # ensayo aislado con datos sintéticos
-bash scripts/convivencia-verificar <url>                # verificar un despliegue autorizado
 cd api && cargo run -- accesos lista [--pendientes]     # usuarios con su rol legacy, rol efectivo y origen (los pendientes de revisión)
 cd api && cargo run -- accesos asignar <usuario_id> <rol> --por <nombre> [--nota <texto>]   # decisión humana de rol (los clientes salen de usuario_clientes)
 cd api && cargo run -- accesos desactivar <usuario_id> --por <nombre> [--nota <texto>]   # estado de una cuenta admin (o reactivar); las demás se cambian en Administración
-cd api && cargo run -- clerk importar --usuario <id> [--simular]   # un usuario a Clerk con su bcrypt (necesita CLERK_SECRET_KEY en el entorno)
-cd api && cargo run -- clerk sincronizar [--simular]   # altas, bajas, correos y contraseñas de usuarios → Clerk, hasta el corte
-cd api && cargo run -- clerk invitar --usuario <id> --control <id> --por <nombre>   # tras el corte; también vincular (--clerk <user_…>), reconciliar y correo (--correo <nuevo>): docs/despliegue.md
-bash scripts/clerk-prueba-real                          # prueba #[ignore] contra la instancia de desarrollo de Clerk (--help)
-bash scripts/estructura-produccion <volcado.sql>        # regenera db/dev/produccion/estructura.sql (solo CREATE/ALTER TABLE); el volcado de producción nunca entra al repo
-bash scripts/volumen-sintetico --crear                  # volumen sintético en la base bitacora_volumen de legacy-db (--help: parámetros)
-docker compose -f compose.dev.yml -f compose.linea-base.yml up -d --wait bitacora planificador   # PHP legacy sobre el volumen (127.0.0.1:8081 y :8082)
-bash scripts/linea-base-php                             # línea base del PHP: p50/p95 y memoria en reposo (subcomandos medir e importador: --help)
-bash scripts/grabar-fixtures [--verificar]             # fotografías del PHP contra compose.fixtures.yml (--verificar: regraba aparte y compara)
-cd api && cargo test --test legacy_grabacion -- --ignored   # pruebas que graban contra compose.fixtures.yml (necesitan Docker)
-docker compose -f compose.dev.yml -f compose.linea-base.yml rm -sf bitacora planificador          # apaga el PHP sin tocar las bases
+cd api && cargo run -- clerk invitar --usuario <id> --control <id> --por <nombre>   # también vincular (--clerk <user_…>), reconciliar y correo (--correo <nuevo>): docs/despliegue.md
 cd web && pnpm dev                                      # web en :5173 con proxy a :8080 y muestra de componentes en /muestra.html
 cd web && pnpm typecheck && pnpm lint && pnpm test      # tsc + oxlint + vitest
 cd web && pnpm test:e2e                                 # Playwright contra dev
@@ -359,10 +340,10 @@ Detalle en `docs/conventions.md`. Lo esencial:
 - Código e identificadores en español cuando son del dominio (`viaje`, `tramo`, `cita_carga`); infraestructura en inglés está bien.
 - Toda consulta lleva el filtro de cliente para roles de cliente, y RLS lo refuerza. Si una ruta no lo tiene, es un bug de seguridad: escribe la prueba que lo demuestre.
 - Nada de `unwrap()` en rutas. Errores con un tipo `AppError` que mapea a JSON `{ error: { code, message } }`.
-- Fechas: `timestamptz` en base y `America/Mexico_City` hacia el usuario. El importador convierte los `DATETIME` legacy (guardados con `-06:00` fijo).
+- Fechas: `timestamptz` en base y `America/Mexico_City` hacia el usuario.
 - El color comunica estado, nunca adorna (ver `docs/visual-direction.md`). Estados siempre con texto además de color.
 - Los textos de la interfaz van en español de México.
-- Antes de portar un endpoint, lee su versión PHP en `legacy/` y escribe primero la prueba de paridad.
+- La paridad histórica se conserva como regresión: las fotografías JSON contra PostgreSQL sembrado directo (ver `docs/verification.md`).
 
 ### 9.6 Cómo trabajar aquí
 

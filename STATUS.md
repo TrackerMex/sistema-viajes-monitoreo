@@ -2,7 +2,7 @@
 
 **Última actualización**: 2026-12-17
 **Features completadas**: 23/24 (`feature_list.json`)
-**Siguiente entrega local** — la 21 (limpieza) en local; la producción (ventana del corte, PHP y MariaDB) queda en la checklist del humano (`progress/pendiente-humano-final.md`). [Continuar con Claude Code](#continuar-con-claude-code)
+**Siguiente entrega local** — la 21 (limpieza) en local; la producción (ventana del corte y apagado del PHP) queda en la checklist del humano (`progress/pendiente-humano-final.md`). [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -19,11 +19,10 @@ seguimiento en vivo y acciones propuestas por reglas.
 ## Cómo arrancar
 
 ```bash
-git submodule update --init      # legacy/bitacora y legacy/planificador (solo lectura)
 ./init.sh --harness-only         # estado del harness
 ```
 
-Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
+Los comandos de la app (`docker compose -f compose.dev.yml up -d db`,
 `cargo run`, `pnpm dev`) existen a partir de `migracion-preparacion`
 (ver `AGENTS.md` §9.4).
 
@@ -232,7 +231,7 @@ implementar 5 y 6 en paralelo.
 
 **Para seguir en otro equipo:** `git clone --recurse-submodules
 git@github.com:TrackerMex/sistema-viajes-monitoreo.git`, luego `bash scripts/setup-tools`
-(instala lo que falte), `docker compose -f compose.dev.yml up -d --wait db legacy-db` y
+(instala lo que falte), `docker compose -f compose.dev.yml up -d --wait db` y
 `./init.sh`. Las variables locales salen de `.env.example`; las claves de Clerk se ponen
 a mano y nunca se suben.
 

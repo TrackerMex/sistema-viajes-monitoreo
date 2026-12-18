@@ -1,7 +1,7 @@
 ---
-status: migrating    # pending | proposed | approved | kept | migrating
-mode: migration      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
-fingerprint: 877337610  # bash scripts/detect-stack --fingerprint, al aprobar
+status: approved    # pending | proposed | approved | kept | completed (migracion terminada: ver §6.6)
+mode: existing      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
+fingerprint: 3857434259  # bash scripts/detect-stack --fingerprint
 updated: 2026-12-11
 tags: [harness, stack]
 ---
