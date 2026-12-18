@@ -90,6 +90,7 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "reglas",
     "alertas",
     "acciones_propuestas",
+    "motor_supresiones",
 ];
 
 /// Las tablas importadas que desde la 0017 solo lee `admin`, y las copias
@@ -245,6 +246,7 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
         "notificacion_lecturas",
         &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
     ),
+    ("motor_supresiones", &["regla_id", "alcance"]),
     // migracion-importar-informes (0017): las plantillas, que escribe admin.
     (
         "import_plantillas_excel",
@@ -530,7 +532,15 @@ async fn r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias(poo
             }
             continue;
         }
-        let esperado: BTreeSet<String> = if tabla == "notificacion_lecturas" {
+        let esperado: BTreeSet<String> = if tabla == "motor_supresiones" {
+            // R14 de motor-reglas: el descarte suprime el redisparo hasta
+            // que la condición se limpia (INSERT/DELETE de la sesión).
+            BTreeSet::from([
+                "SELECT".to_owned(),
+                "INSERT".to_owned(),
+                "DELETE".to_owned(),
+            ])
+        } else if tabla == "notificacion_lecturas" {
             // R11 de migracion-notificaciones: SELECT, INSERT y UPDATE de tabla.
             BTreeSet::from([
                 "SELECT".to_owned(),
