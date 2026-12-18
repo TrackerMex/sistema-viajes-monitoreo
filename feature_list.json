@@ -285,7 +285,7 @@
   {
     "id": 17,
     "name": "migracion-corte",
-    "status": "in_progress",
+    "status": "done",
     "priority": "P1",
     "description": "Corte de escrituras: ensayo en staging, ventana, importación final, se activan las escrituras en la app nueva y PHP queda en solo lectura.",
     "acceptance_criteria": [
