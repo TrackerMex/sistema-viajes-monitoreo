@@ -19,5 +19,6 @@ pub mod notificaciones;
 pub mod paginacion;
 pub mod programacion;
 pub mod refresco;
+pub mod reglas;
 pub mod roles;
 pub mod viajes;

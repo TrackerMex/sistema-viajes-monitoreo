@@ -568,34 +568,16 @@ Las tres tablas son nativas: el importador no las conoce y no tienen FK, como la
   el mensaje y su evento en la transacción de quien llama. Aplica la visibilidad de
   `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.
 
-## 0021_mapa_en_vivo.sql
+## 0019_motor_reglas.sql
 
-Lugares fijos y posiciones GPS (`mapa-en-vivo`). `ubicaciones` y `posiciones_gps` son nativas: el
-importador no las conoce, no tienen FK y se escriben también durante la convivencia.
+Reglas con umbral editable, alertas con dedupe por alcance y acciones propuestas (`motor-reglas`).
+Las tres tablas son nativas, con RLS de monitoreo (y `admin` para escribir reglas).
 
-- **`ubicaciones.texto_normalizado`** es el texto del tramo en minúsculas, sin acentos y con un solo
-  espacio. `tracker_normalizar_lugar` es la única que lo calcula y una restricción obliga a usarla.
-- **`posiciones_gps.cliente_id`** es el cliente de la unidad al recibir el reporte. Si la unidad
-  cambia de cliente, el nuevo no ve el historial anterior.
-- **Índices.** `uq_posiciones_gps_unidad_ts (unidad_id, ts DESC)` impide repetir un reporte y sirve
-  para leer del más nuevo al más viejo. `idx_posiciones_gps_ultima (unidad_id, cliente_id, ts DESC)`
-  da la última posición sin recorrer el historial, también de una unidad que cambió de cliente.
-- **Permisos.** Un cliente lee las posiciones de sus clientes y ninguna ubicación; monitoreo lee todo
-  y corrige ubicaciones por columnas. Nadie con sesión escribe posiciones.
-- **`tracker_tramo_en_curso` y `tracker_ventana_del_viaje`** son la única definición del tramo del que
-  sale la ETA y del intervalo en que una posición es del viaje. La comparten las rutas con sesión y
-  el enlace público.
-- **`tracker_lugares_de_tramos`** es `SECURITY DEFINER` para que un cliente tenga las coordenadas de
-  sus propios tramos sin leer `ubicaciones`. Comprueba ella misma de quién es cada tramo.
-- **`tracker_registrar_posicion`, `tracker_purgar_posiciones` y `tracker_enlace_mapa`** corren sin
-  sesión: son `SECURITY DEFINER` y solo las ejecuta `tracker_servicio`, que sigue sin permisos sobre
-  las tablas. Los 90 días de la purga están en la función y nunca cuentan desde una hora futura.
-- **`gps_equipos` (0022).** Qué unidad lleva cada equipo GPS, confirmado por un operador con
-  `tracker-api gps`. Sin RLS abierta para ningún rol de sesión: solo el comando de operador (rol
-  dueño) y la ingesta la leen. `tracker_registrar_posicion` empareja primero el equipo confirmado
-  (y solo desde su confirmación); lo declarado en `unidades.equipos` sin confirmar no empareja
-  nada, ni siquiera como económico. Sus eventos (`gps_equipo_vinculado`/`desvinculado`) los cierra
-  `ck_bitacora_eventos_gps_equipo`: sin cliente, viaje ni folio, solo
-  `{"equipo", "economico"}` antes/después.
-- **Eventos.** `ck_bitacora_eventos_ubicacion` cierra los campos del evento de una ubicación, que no
-  tiene cliente, viaje ni folio. `evento_ubicacion` no mira la fase.
+- **`reglas`** trae las 4 iniciales decididas (N43); solo cambian `umbral` y `activa`.
+- **`alertas`** tiene una única parcial en (`regla_id`, `alcance`) donde `activa`: el mismo disparo no duplica (R5).
+- **`acciones_propuestas`** es única por `alerta_id` y lleva `version` para el `If-Match` (R13/R14).
+- **`tracker_motor_crear_disparo` / `tracker_motor_resolver_alerta`** son las funciones acotadas del job:
+  `SECURITY DEFINER`, `EXECUTE` solo a `tracker_servicio`, y escriben su evento con actor nulo y regla.
+- **`tracker_publicar_aviso_de_accion`** ejecuta el `avisar_cliente` aprobado desde la sesión sin abrir
+  `tracker_publicar_aviso_regla` (0018) a `tracker_app`.
+- **Eventos.** `regla`, `alerta` y `accion` tienen su restricción y su política, sin tocar las ajenas.

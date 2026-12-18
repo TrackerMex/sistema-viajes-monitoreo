@@ -35,6 +35,7 @@ import { Route as MonitoreoSolicitudesEdicionRouteImport } from './routes/_monit
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as MonitoreoAdminIndexRouteImport } from './routes/_monitoreo/admin/index'
 import { Route as MonitoreoAdminClientesRouteImport } from './routes/_monitoreo/admin/clientes'
+import { Route as MonitoreoAdminReglasRouteImport } from './routes/_monitoreo/admin/reglas'
 import { Route as MonitoreoAdminUsuariosRouteImport } from './routes/_monitoreo/admin/usuarios'
 import { Route as MonitoreoViajesIndexRouteImport } from './routes/_monitoreo/viajes.index'
 import { Route as MonitoreoViajesViajeIdRouteImport } from './routes/_monitoreo/viajes.$viajeId'
@@ -168,6 +169,11 @@ const MonitoreoAdminClientesRoute = MonitoreoAdminClientesRouteImport.update({
   path: '/clientes',
   getParentRoute: () => MonitoreoAdminRoute,
 } as any)
+const MonitoreoAdminReglasRoute = MonitoreoAdminReglasRouteImport.update({
+  id: '/reglas',
+  path: '/reglas',
+  getParentRoute: () => MonitoreoAdminRoute,
+} as any)
 const MonitoreoAdminUsuariosRoute = MonitoreoAdminUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
+  '/admin/reglas': typeof MonitoreoAdminReglasRoute
   '/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/admin/': typeof MonitoreoAdminIndexRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/admin/clientes': typeof MonitoreoAdminClientesRoute
+  '/admin/reglas': typeof MonitoreoAdminReglasRoute
   '/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/admin': typeof MonitoreoAdminIndexRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/_monitoreo/solicitudes-edicion': typeof MonitoreoSolicitudesEdicionRoute
   '/s/$token': typeof STokenRoute
   '/_monitoreo/admin/clientes': typeof MonitoreoAdminClientesRoute
+  '/_monitoreo/admin/reglas': typeof MonitoreoAdminReglasRoute
   '/_monitoreo/admin/usuarios': typeof MonitoreoAdminUsuariosRoute
   '/_monitoreo/viajes/$viajeId': typeof MonitoreoViajesViajeIdRoute
   '/_monitoreo/admin/': typeof MonitoreoAdminIndexRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/solicitudes-edicion'
     | '/s/$token'
     | '/admin/clientes'
+    | '/admin/reglas'
     | '/admin/usuarios'
     | '/viajes/$viajeId'
     | '/admin/'
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/solicitudes-edicion'
     | '/s/$token'
     | '/admin/clientes'
+    | '/admin/reglas'
     | '/admin/usuarios'
     | '/viajes/$viajeId'
     | '/admin'
@@ -358,6 +369,7 @@ export interface FileRouteTypes {
     | '/_monitoreo/solicitudes-edicion'
     | '/s/$token'
     | '/_monitoreo/admin/clientes'
+    | '/_monitoreo/admin/reglas'
     | '/_monitoreo/admin/usuarios'
     | '/_monitoreo/viajes/$viajeId'
     | '/_monitoreo/admin/'
@@ -558,6 +570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonitoreoAdminClientesRouteImport
       parentRoute: typeof MonitoreoAdminRoute
     }
+    '/_monitoreo/admin/reglas': {
+      id: '/_monitoreo/admin/reglas'
+      path: '/reglas'
+      fullPath: '/admin/reglas'
+      preLoaderRoute: typeof MonitoreoAdminReglasRouteImport
+      parentRoute: typeof MonitoreoAdminRoute
+    }
     '/_monitoreo/admin/usuarios': {
       id: '/_monitoreo/admin/usuarios'
       path: '/usuarios'
@@ -605,12 +624,14 @@ const ClienteRouteWithChildren =
 
 interface MonitoreoAdminRouteChildren {
   MonitoreoAdminClientesRoute: typeof MonitoreoAdminClientesRoute
+  MonitoreoAdminReglasRoute: typeof MonitoreoAdminReglasRoute
   MonitoreoAdminUsuariosRoute: typeof MonitoreoAdminUsuariosRoute
   MonitoreoAdminIndexRoute: typeof MonitoreoAdminIndexRoute
 }
 
 const MonitoreoAdminRouteChildren: MonitoreoAdminRouteChildren = {
   MonitoreoAdminClientesRoute: MonitoreoAdminClientesRoute,
+  MonitoreoAdminReglasRoute: MonitoreoAdminReglasRoute,
   MonitoreoAdminUsuariosRoute: MonitoreoAdminUsuariosRoute,
   MonitoreoAdminIndexRoute: MonitoreoAdminIndexRoute,
 }

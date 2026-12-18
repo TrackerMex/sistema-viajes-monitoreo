@@ -123,7 +123,13 @@ impl Api {
         super::importar::usar_el_lector();
         let jwks = JwksLocal::con_la_principal().await;
         let reloj_de_tokens = RelojDePrueba::nuevo();
-        let app = router(estado(pool, jwks.verificador(reloj_de_tokens.clone())));
+        let estado = estado(pool.clone(), jwks.verificador(reloj_de_tokens.clone()));
+        // El relevo NOTIFY → broadcast de las pruebas (motor-reglas, R17).
+        tokio::spawn(tracker_api::routes::eventos::relevar(
+            pool,
+            estado.eventos.clone(),
+        ));
+        let app = router(estado);
         Self {
             app,
             jwks,

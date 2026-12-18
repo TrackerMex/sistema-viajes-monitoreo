@@ -20,6 +20,7 @@ const PESTANAS = [
   { texto: "Resumen", a: "/admin" },
   { texto: "Usuarios", a: "/admin/usuarios" },
   { texto: "Clientes", a: "/admin/clientes" },
+  { texto: "Reglas", a: "/admin/reglas" },
 ] as const;
 
 function Administracion() {

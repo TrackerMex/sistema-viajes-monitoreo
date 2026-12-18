@@ -14,6 +14,7 @@ import {
 import type { Viaje } from "../dominio/viajes";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
+  RUTA_EVENTOS,
   RUTA_FASE as fase,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
@@ -139,6 +140,7 @@ it.each([
         contador,
         RUTA_PLANIFICACIONES,
         RUTA_MENSAJES,
+        RUTA_EVENTOS,
         lista(),
         ...(ruta === "/despacho" ? ["/api/v2/viajes/1/mapa"] : ["/api/v2/seguimiento-vivo"]),
       ].sort(),
@@ -183,8 +185,10 @@ it("R3 R4 R5 R6 la cola selecciona sin recargar y conserva el turno y las reserv
       .getAttribute("href"),
   ).toBe("/viajes");
   expect(await region("Mapa de despacho")).toBeTruthy();
-  expect((await region("Acciones propuestas")).textContent).toContain(
-    "No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas.",
+  // Motor de reglas (18, R8/R20): el panel provisional se reemplazó por el
+  // del motor; en solo lectura muestra su aviso.
+  expect((await region("Acciones propuestas del motor")).textContent).toContain(
+    "Las acciones propuestas llegan con el motor de reglas.",
   );
   expect(rutasSinMarco()).toEqual([YO, lista(), "/api/v2/viajes/1/mapa", "/api/v2/viajes/2/mapa"]);
 });

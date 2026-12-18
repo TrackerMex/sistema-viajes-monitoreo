@@ -88,6 +88,11 @@ const TABLAS_NATIVAS_CON_RLS: &[&str] = &[
     "viaje_avisos_operador",
     "ubicaciones",
     "posiciones_gps",
+    // motor-reglas (0019): solo monitoreo; las reglas, solo admin las escribe.
+    "reglas",
+    "alertas",
+    "acciones_propuestas",
+    "motor_supresiones",
 ];
 
 /// Las tablas importadas que desde la 0017 solo lee `admin`, y las copias
@@ -122,6 +127,7 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
             "antes",
             "despues",
             "motivo",
+            "regla_proponente",
         ],
     ),
     (
@@ -242,6 +248,7 @@ const COLUMNAS_INSERT_PERMITIDAS: &[(&str, &[&str])] = &[
         "notificacion_lecturas",
         &["usuario_id", "notificacion_id", "viajes_leidos", "leida_at"],
     ),
+    ("motor_supresiones", &["regla_id", "alcance"]),
     // migracion-importar-informes (0017): las plantillas, que escribe admin.
     (
         "import_plantillas_excel",
@@ -276,6 +283,21 @@ const COLUMNAS_UPDATE_PERMITIDAS: &[(&str, &[&str])] = &[
     ),
     ("papelera_operaciones", &["restaurada_at"]),
     ("viaje_mensaje_lecturas", &["ultimo_mensaje_id"]),
+    // motor-reglas (0019): admin edita umbral/activa; monitoreo decide
+    // acciones y cierra alertas. El job escribe por funciones acotadas.
+    ("reglas", &["umbral", "activa", "updated_at"]),
+    ("alertas", &["estado", "resuelta_por", "resuelta_en"]),
+    (
+        "acciones_propuestas",
+        &[
+            "estado",
+            "parametros",
+            "version",
+            "decidido_por",
+            "decidido_en",
+            "motivo_descarte",
+        ],
+    ),
     ("estados_incidencia", &["estado", "version", "anulada"]),
     (
         "enlaces",
@@ -517,7 +539,15 @@ async fn r14_tracker_app_solo_lee_las_26_tablas_y_el_catalogo_de_emergencias(poo
             }
             continue;
         }
-        let esperado: BTreeSet<String> = if tabla == "notificacion_lecturas" {
+        let esperado: BTreeSet<String> = if tabla == "motor_supresiones" {
+            // R14 de motor-reglas: el descarte suprime el redisparo hasta
+            // que la condición se limpia (INSERT/DELETE de la sesión).
+            BTreeSet::from([
+                "SELECT".to_owned(),
+                "INSERT".to_owned(),
+                "DELETE".to_owned(),
+            ])
+        } else if tabla == "notificacion_lecturas" {
             // R11 de migracion-notificaciones: SELECT, INSERT y UPDATE de tabla.
             BTreeSet::from([
                 "SELECT".to_owned(),
@@ -1003,8 +1033,9 @@ async fn r16_las_tablas_y_columnas_de_escritura_tienen_politicas_rls_para_tracke
     let politicas_insert: &[(&str, i64)] = &[
         // `evento_portal` (0015), `evento_enlace` (0016), `evento_importacion` y
         // `evento_informe` (0017), `evento_mensaje` y `evento_aviso_operador`
-        // (0018) y `evento_ubicacion` (0021), sobre las cuatro base.
-        ("bitacora_eventos", 11),
+        // (0018), las del motor `evento_regla`, `evento_alerta` y `evento_accion`
+        // (0019) y `evento_ubicacion` (0021), sobre las cuatro base: 14.
+        ("bitacora_eventos", 14),
         ("import_plantillas_excel", 1),
         ("viaje_mensajes", 1),
         ("viaje_mensaje_lecturas", 1),

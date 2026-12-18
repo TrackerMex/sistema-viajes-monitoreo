@@ -16,6 +16,7 @@ import type { Viaje } from "../dominio/viajes";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
   RUTA_FASE as fase,
+  RUTA_EVENTOS,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
   responderMensajesVacios,
@@ -162,6 +163,7 @@ it("R1 R6 R7 R8 R14 R19 pide el detalle con token y muestra el folio, unidad y c
       contador,
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       conversacion,
       mapaDetalle,
     ].sort(),
@@ -225,7 +227,7 @@ it("R3 reserva cabecera, tarjeta y tabla mientras se consulta la fase", async ()
   await screen.findByText("Cargando el viaje");
   expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3);
   expect(rutasPedidas().sort()).toEqual(
-    [YO, detalle, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES].sort(),
+    [YO, detalle, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, RUTA_EVENTOS].sort(),
   );
 });
 it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", async () => {
@@ -250,6 +252,7 @@ it("R4 el reintento conserva el foco en otro fallo y repite solo el detalle", as
       contador,
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       conversacion,
       detalle,
       detalle,
@@ -268,8 +271,8 @@ it.each(["812345", "0", "-2", "abc", "1.2", "1e3", "9007199254740993"])(
     expect(document.body.textContent).not.toMatch(/812345|T-901|mensaje de la API/);
     expect(rutasPedidas().sort()).toEqual(
       (id === "812345"
-        ? [YO, fase, detalle, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES]
-        : [YO, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES]
+        ? [YO, fase, detalle, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, RUTA_EVENTOS]
+        : [YO, fase, contador, RUTA_PLANIFICACIONES, RUTA_MENSAJES, RUTA_EVENTOS]
       ).sort(),
     );
   },
@@ -298,6 +301,7 @@ it("R9 el tramo inválido usa el activo y cambiarlo conserva el viaje en caché"
       contador,
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       conversacion,
       mapaDetalle,
     ].sort(),
@@ -353,6 +357,8 @@ it("R22 R24 R9 una copia nueva actualiza el detalle una vez y mantiene el tramo 
       RUTA_MENSAJES,
       RUTA_MENSAJES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
+      RUTA_EVENTOS,
       conversacion,
       conversacion,
       detalle,

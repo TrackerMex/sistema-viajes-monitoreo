@@ -73,6 +73,7 @@ sqlx = { version = "=0.9.1", default-features = false, features = [
 tokio = { version = "=1.54.1", features = [
   "macros",
   "net",
+  "sync",
   # Leer el libro en un proceso aparte (migracion-importar-informes, R9).
   "process",
   "rt-multi-thread",
@@ -80,6 +81,12 @@ tokio = { version = "=1.54.1", features = [
   "signal",
   "time",
 ] }
+# motor-reglas (R17): el flujo SSE se apoya en tokio-stream sobre el canal
+# broadcast de tokio (`sync`). Ya estaba en Cargo.lock: no agrega crates.
+tokio-stream = "=0.1.19"
+# motor-reglas (R17): el flujo SSE se arma con `stream::unfold` sobre el
+# canal broadcast y el latido. Ya estaba en Cargo.lock: no agrega crates.
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 tracing = "=0.1.44"
 # Salida de las trazas de `tracing` (nivel con RUST_LOG); del mismo proyecto tokio-rs.
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }

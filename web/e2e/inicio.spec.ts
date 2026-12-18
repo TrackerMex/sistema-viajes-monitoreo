@@ -12,7 +12,8 @@ import { RESUMEN_HOY, instalarApiSintetica } from "./api-sintetica";
 const REGIONES = [
   "Indicadores de hoy",
   "Viaje destacado",
-  "Resumen de hoy",
+  // Motor de reglas (18, R20): el panel reemplaza al «Resumen de hoy».
+  "Acciones propuestas del motor",
   "Cronograma de viajes",
 ] as const;
 
@@ -143,6 +144,8 @@ test.describe("R20: estructura del Inicio", () => {
       }),
     ).toBeVisible();
     await expect(indicadores.getByRole("button", { name: /Incidencias: 9/ })).toBeVisible();
+    // Sexto KPI del motor (18, R16): en convivencia no hay motor y va en 0.
+    await expect(indicadores.getByRole("button", { name: /En riesgo: 0/ })).toBeVisible();
 
     // El destacado muestra el tramo en curso (el segundo), no el primero.
     const destacado = page.getByRole("region", { name: "Viaje destacado" });
@@ -218,7 +221,9 @@ test.describe("R18: responsive", () => {
       expect(cajaNav?.y ?? 0).toBeGreaterThan(844 - 120);
       expect(cuarto.y).toBeGreaterThan(primero.y + 10);
       const destacado = await page.getByRole("region", { name: "Viaje destacado" }).boundingBox();
-      const resumen = await page.getByRole("region", { name: "Resumen de hoy" }).boundingBox();
+      const resumen = await page
+        .getByRole("region", { name: "Acciones propuestas del motor" })
+        .boundingBox();
       expect(destacado && resumen && resumen.y > destacado.y).toBe(true);
     } else {
       // Riel lateral: desde 768 px se ve el riel y no la barra inferior.
@@ -238,7 +243,7 @@ test.describe("R19: teclado y objetivos", () => {
     await expect(page.getByRole("button", { name: "Buscar viaje, unidad…" })).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Indicadores de hoy" }).getByRole("button"),
-    ).toHaveCount(5);
+    ).toHaveCount(6);
     await expect(
       page
         .getByRole("region", { name: "Viaje destacado" })

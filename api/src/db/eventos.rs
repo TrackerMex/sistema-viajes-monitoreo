@@ -4,7 +4,7 @@
 use serde_json::Value;
 use sqlx::error::BoxDynError;
 use sqlx::postgres::PgArguments;
-use sqlx::{Arguments, Postgres, QueryBuilder};
+use sqlx::{Arguments, PgPool, Postgres, QueryBuilder};
 
 use crate::db::formato::{instante, patron_que_contiene};
 use crate::db::sesion::TransaccionDeUsuario;
@@ -106,6 +106,77 @@ pub async fn registrar(
     )
     .fetch_one(tx.conexion())
     .await
+}
+
+/// Un evento del motor de reglas (motor-reglas, R2/R12): como `Evento` pero
+/// con la regla que lo propuso y viaje opcional (una alerta de GEO y la
+/// edición de una regla no pertenecen a un viaje).
+pub struct EventoConRegla {
+    pub accion: String,
+    pub entidad: String,
+    pub entidad_id: i64,
+    pub viaje_id: Option<i64>,
+    pub tramo_numero: Option<i32>,
+    pub antes: Option<Value>,
+    pub despues: Option<Value>,
+    pub motivo: Option<String>,
+    pub regla: Option<String>,
+}
+
+/// Como `registrar`, con `regla_proponente` (dudas.md 2: sin cambiar la
+/// firma de `registrar`). Lo llaman los casos del motor en su transacción.
+pub async fn registrar_con_regla(
+    tx: &mut TransaccionDeUsuario,
+    operacion: &str,
+    evento: &EventoConRegla,
+) -> Result<i64, sqlx::Error> {
+    if [&evento.antes, &evento.despues]
+        .into_iter()
+        .flatten()
+        .any(contiene_datos_reservados)
+    {
+        return Err(sqlx::Error::Protocol("Campo reservado en el evento".into()));
+    }
+    let mut argumentos = PgArguments::default();
+    let mut agregar = || -> Result<(), BoxDynError> {
+        argumentos.add(operacion)?;
+        argumentos.add(&evento.accion)?;
+        argumentos.add(&evento.entidad)?;
+        argumentos.add(evento.entidad_id)?;
+        argumentos.add(evento.viaje_id)?;
+        argumentos.add(evento.tramo_numero)?;
+        argumentos.add(evento.antes.as_ref().map(Value::to_string))?;
+        argumentos.add(evento.despues.as_ref().map(Value::to_string))?;
+        argumentos.add(&evento.motivo)?;
+        argumentos.add(&evento.regla)
+    };
+    agregar().map_err(sqlx::Error::Encode)?;
+    sqlx::query_scalar_with(
+        "INSERT INTO bitacora_eventos
+            (operacion_id, actor_id, actor_nombre, accion, entidad, entidad_id,
+             cliente_id, viaje_id, folio, tramo_numero, antes, despues, motivo,
+             regla_proponente)
+         SELECT $1::text::uuid, u.id, u.nombre, $2, $3, $4,
+                v.cliente_id, $5, v.folio, $6, $7::text::jsonb, $8::text::jsonb, $9, $10
+           FROM usuarios u
+           LEFT JOIN viajes v ON v.id = $5
+          WHERE u.id = tracker_usuario_actual()
+         RETURNING id",
+        argumentos,
+    )
+    .fetch_one(tx.conexion())
+    .await
+}
+
+/// Publica una carga JSON por `NOTIFY` tras confirmar la transacción que la
+/// originó (motor-reglas, R17): cada réplica escucha el canal
+/// `tracker_eventos` y lo relay a sus suscriptores SSE.
+pub async fn notificar(pool: &PgPool, carga: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_notify('tracker_eventos', $1)")
+        .bind(carga)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Como `registrar`, para un `cliente_editor` (migracion-portal-cliente, R7):

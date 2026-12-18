@@ -306,6 +306,8 @@ pub fn estado(pool: PgPool, verificador: Arc<Verificador>) -> AppState {
         verificador,
         reloj: reloj_en_fecha_ancla(),
         gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
+        // Canal del motor vacío en las pruebas (motor-reglas, R17).
+        eventos: tokio::sync::broadcast::channel(16).0,
     }
 }
 

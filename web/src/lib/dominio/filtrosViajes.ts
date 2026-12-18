@@ -3,13 +3,20 @@ export const filtrosViajes = [
   { valor: "todos", texto: "Todos", params: {} },
   { valor: "activos", texto: "Activos", params: { solo_activos: true } },
   { valor: "con_retraso", texto: "Con retraso", params: { con_retraso: true } },
+  // Motor de reglas (R16): viajes con alerta activa y sin retraso. El
+  // parámetro `en_riesgo` lo implementa la lista de viajes (parte 2 de la 18).
+  { valor: "en_riesgo", texto: "En riesgo", params: { en_riesgo: true } },
   { valor: "con_incidencias", texto: "Con incidencias", params: { con_incidencias: true } },
   { valor: "programados", texto: "Programados", params: { estado: "planificado" } },
   { valor: "en_curso", texto: "En curso", params: { estado: "en_curso" } },
   { valor: "completados", texto: "Completados", params: { estado: "completado" } },
 ] as const;
 export const filtrosCola = filtrosViajes.filter(
-  ({ valor }) => valor === "todos" || valor === "con_retraso" || valor === "programados",
+  ({ valor }) =>
+    valor === "todos" ||
+    valor === "con_retraso" ||
+    valor === "en_riesgo" ||
+    valor === "programados",
 );
 
 type Filtro = (typeof filtrosViajes)[number]["valor"];
@@ -27,6 +34,7 @@ export interface BusquedaViajes {
   solo_activos?: true;
   con_retraso?: true;
   con_incidencias?: true;
+  en_riesgo?: true;
 }
 
 export function clientesValidos(clientes: unknown) {
@@ -84,6 +92,7 @@ function validar(params: Record<string, unknown>, cola: boolean) {
     if (params.solo_activos === true) resultado.solo_activos = true;
     if (params.con_retraso === true) resultado.con_retraso = true;
     if (params.con_incidencias === true) resultado.con_incidencias = true;
+    if (params.en_riesgo === true) resultado.en_riesgo = true;
   }
   return resultado;
 }
@@ -107,6 +116,7 @@ export function parametrosViajes(busqueda: BusquedaViajes) {
     solo_activos,
     con_retraso,
     con_incidencias,
+    en_riesgo,
   } = busqueda;
   return {
     ...(cliente_id || clientes ? { clientes: String(cliente_id ?? clientes) } : {}),
@@ -118,5 +128,6 @@ export function parametrosViajes(busqueda: BusquedaViajes) {
     ...(solo_activos ? { solo_activos } : {}),
     ...(con_retraso ? { con_retraso } : {}),
     ...(con_incidencias ? { con_incidencias } : {}),
+    ...(en_riesgo ? { en_riesgo } : {}),
   };
 }

@@ -19,6 +19,7 @@ import { CronogramaOperadores } from "./CronogramaOperadores";
 import {
   RUTA_CONTADOR_INCIDENCIAS as contador,
   RUTA_FASE,
+  RUTA_EVENTOS,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
   responderMensajesVacios,
@@ -183,26 +184,24 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
   ).toBeTruthy();
   expect(screen.getByText("MARTES, 15 DE DICIEMBRE · 11:58 H · CDMX")).toBeTruthy();
   const fila = within(await region("Indicadores de hoy"));
-  expect(fila.getAllByRole("button")).toHaveLength(5);
+  expect(fila.getAllByRole("button")).toHaveLength(6);
   for (const [nombre, cantidad] of [
     ["Viajes activos", 6],
     ["En ruta", 4],
     ["Completados", 3],
     ["Con retraso", 1],
+    // Motor de reglas (18, R16): en convivencia no hay motor y el KPI va en 0.
+    ["En riesgo", 0],
     ["Incidencias", 2],
   ]) {
     expect(
       fila.getByRole("button", { name: new RegExp("^" + nombre + ": " + cantidad) }),
     ).toBeTruthy();
   }
-  const panel = await region("Resumen de hoy");
-  for (const texto of [
-    "1 viaje con retraso en curso",
-    "2 incidencias (1 alta)",
-    "4 tramos en curso",
-    "Las acciones propuestas llegan con el motor de reglas.",
-  ])
-    expect(panel.textContent).toContain(texto);
+  // El panel del motor (18, R20) reemplaza al «Resumen de hoy» provisional:
+  // en solo lectura muestra el mismo aviso que traía aquel.
+  const panel = await region("Acciones propuestas del motor");
+  expect(panel.textContent).toContain("Las acciones propuestas llegan con el motor de reglas.");
   const turnos = within(await region("Cronograma de viajes"));
   for (const texto of ["06:00", "18:00", "ahora", "F-123", "F-444", "F-555"])
     expect(turnos.getByText(texto)).toBeTruthy();
@@ -210,7 +209,9 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
     "/despacho",
   );
   expect(document.body.textContent).not.toMatch(
-    /En riesgo|Nuevo viaje|Planificar viaje|Desvío sugerido|vs\./,
+    // Ni el mapa (ETA/km/h/Detenido/Red en vivo) ni el motor («En riesgo»)
+    // se prohíben ya: son las funciones 20 y 18. Quedan los inventos ajenos.
+    /Nuevo viaje|Planificar viaje|Desvío sugerido|vs\./,
   );
   expect(rutasPedidas().sort()).toEqual(
     [
@@ -219,6 +220,7 @@ it("R2 R4 R9 R10 R11 R21 muestra datos de hoy con sesión y evita cifras o contr
       RUTA_FASE,
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       retraso,
       kpis,
       cronograma,
@@ -516,6 +518,7 @@ it.each(["0", "1,2,x", "1,9223372036854775808", "1&clientes=2", Array(101).fill(
         RUTA_FASE,
         RUTA_PLANIFICACIONES,
         RUTA_MENSAJES,
+        RUTA_EVENTOS,
         kpis,
         retraso,
         cronograma,

@@ -17,6 +17,7 @@ import {
 import type { Viaje } from "../dominio/viajes";
 import {
   RUTA_CONTADOR_INCIDENCIAS,
+  RUTA_EVENTOS,
   RUTA_FASE as fase,
   RUTA_MENSAJES,
   RUTA_PLANIFICACIONES,
@@ -605,6 +606,7 @@ it("R24 R29 una copia con cambio de rol retira monitoreo antes de volver a pedir
       RUTA_PLANIFICACIONES,
       RUTA_MENSAJES,
       RUTA_MENSAJES,
+      RUTA_EVENTOS,
       YO,
       mapaDe(primero.id),
     ].sort(),

@@ -20,6 +20,7 @@ use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
 use tracker_api::cli::{accesos, clerk, gps, refrescar};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
+use tracker_api::routes::eventos::relevar;
 use tracker_api::routes::openapi::documento_en_json;
 use tracker_api::routes::{AppState, router};
 
@@ -330,6 +331,23 @@ async fn servidor() -> ExitCode {
     });
     // Retención de posiciones GPS (R3): corre siempre, también en convivencia.
     let retencion = tracker_api::gps::retencion::lanzar(pool.clone());
+    // Motor de reglas (motor-reglas, R4): pasada cada minuto como el
+    // detector de planificaciones; el canal SSE vive en el estado.
+    let motor = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            let mut intervalo = tokio::time::interval(Duration::from_secs(60));
+            intervalo.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                intervalo.tick().await;
+                tracker_api::casos::reglas::pasada_periodica(&pool, SystemTime::now()).await;
+            }
+        }
+    });
+    let (canal_eventos, _receptor_inicial) = tokio::sync::broadcast::channel(256);
+    // Relevo NOTIFY → broadcast para que el SSE vea eventos de todas las
+    // réplicas (R17); si la escucha falla, el servidor sigue sin SSE.
+    let relevo_eventos = tokio::spawn(relevar(pool.clone(), canal_eventos.clone()));
     let app = router(AppState {
         pool,
         verificador,
@@ -337,6 +355,7 @@ async fn servidor() -> ExitCode {
         gps: Arc::new(tracker_api::gps::ConfigGpsRuntime::desde_config(
             &config.gps,
         )),
+        eventos: canal_eventos,
     });
     let app = tracker_api::routes::web::montar(app, web);
     let app = alertas::proteger(app, guardia.emisor.clone());
@@ -349,6 +368,8 @@ async fn servidor() -> ExitCode {
     .await;
     retencion.abort();
     detector.abort();
+    motor.abort();
+    relevo_eventos.abort();
 
     vigia.abort();
     guardia.cerrar().await;

@@ -151,6 +151,7 @@ async fn medir() -> Result<u8, String> {
         verificador,
         reloj: std::sync::Arc::new(RelojFijo(instante)),
         gps: std::sync::Arc::new(tracker_api::gps::ConfigGpsRuntime::apagado()),
+        eventos: tokio::sync::broadcast::channel(16).0,
     };
     let escucha = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

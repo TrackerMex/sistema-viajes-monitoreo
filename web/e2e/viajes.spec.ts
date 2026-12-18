@@ -11,6 +11,10 @@ const TODOS = ["TN-48291", "TN-48305", "TN-48311", "LB-31077"];
 const FILTROS = [
   ["Activos", "activos", "solo_activos", "true", TODOS.slice(0, 3)],
   ["Con retraso", "con_retraso", "con_retraso", "true", ["TN-48291"]],
+  // Motor de reglas (18, R16): la API sintética no implementa `en_riesgo`
+  // (ignora el parámetro y devuelve todos); el filtro real se prueba en la
+  // API (`reglas_rutas`). Aquí se verifica que la web lo manda y sincroniza.
+  ["En riesgo", "en_riesgo", "en_riesgo", "true", TODOS],
   ["Con incidencias", "con_incidencias", "con_incidencias", "true", ["TN-48311"]],
   ["Programados", "programados", "estado", "planificado", ["TN-48311"]],
   ["En curso", "en_curso", "estado", "en_curso", ["TN-48291", "TN-48305"]],
@@ -100,7 +104,7 @@ test("R7 R8 R13 R15: tabla, tramo activo, horas de CDMX y contraste AA", async (
   await expect(page).toHaveURL((url) => url.pathname === "/viajes");
 });
 
-test("R7: los siete filtros sincronizan aria-pressed, URL, GET y folios visibles", async ({
+test("R7: los ocho filtros sincronizan aria-pressed, URL, GET y folios visibles", async ({
   page,
 }) => {
   await instalarApiSintetica(page, { viajes: viajesDeOperacion() });

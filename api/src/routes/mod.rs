@@ -1,7 +1,9 @@
 //! INFRASTRUCTURE: rutas HTTP con Axum. Un módulo por recurso; los handlers
 //! no escriben SQL: llaman a `casos`.
 
+pub mod acciones;
 pub mod administracion;
+pub mod alertas;
 mod archivo;
 pub mod auth;
 pub mod bitacora;
@@ -13,6 +15,7 @@ pub mod empalmes;
 pub mod enlaces;
 mod envio;
 pub mod escritura;
+pub mod eventos;
 pub mod fase;
 pub mod gps;
 pub mod importaciones;
@@ -30,6 +33,7 @@ pub mod origen_destino;
 pub mod papelera;
 pub mod parametros;
 pub mod programacion;
+pub mod reglas;
 pub mod respuestas;
 pub mod rutas_frecuentes;
 pub mod salud;
@@ -64,6 +68,9 @@ pub struct AppState {
     pub reloj: Arc<dyn Reloj>,
     /// El receptor de GPS: modo, secreto y límite (mapa-en-vivo, R2).
     pub gps: Arc<crate::gps::ConfigGpsRuntime>,
+    /// Canal de invalidación del motor (motor-reglas, R17): en las pruebas
+    /// se construye vacío, sin envíos.
+    pub eventos: eventos::CanalEventos,
 }
 
 /// Todas las rutas de la API, bajo `/api/v2`.
@@ -105,6 +112,10 @@ pub fn router(state: AppState) -> Router {
         .merge(seguimiento_publico::rutas())
         .merge(importaciones::rutas())
         .merge(informes::rutas())
+        .merge(reglas::rutas())
+        .merge(alertas::rutas())
+        .merge(acciones::rutas())
+        .merge(eventos::rutas())
         // Una sola reserva para leer libros y generar archivos.
         .layer(Extension(Plaza::default()))
         .merge(ubicaciones::rutas())

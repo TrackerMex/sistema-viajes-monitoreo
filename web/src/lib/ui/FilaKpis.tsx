@@ -1,7 +1,17 @@
 import { useNavigate } from "@tanstack/react-router";
 import { conteo, type KpisDeHoy } from "../dominio/viajes";
 
-export function FilaKpis({ datos, clientes }: { datos: KpisDeHoy; clientes?: string | undefined }) {
+export function FilaKpis({
+  datos,
+  clientes,
+  enRiesgo,
+}: {
+  datos: KpisDeHoy;
+  clientes?: string | undefined;
+  /** Total del filtro `en_riesgo` de la lista (motor-reglas, R16): el mismo
+   * número que abre la lista, nunca uno calculado aquí. */
+  enRiesgo?: number | undefined;
+}) {
   const navegar = useNavigate();
   const { viajes, incidencias, fecha } = datos;
   const indicadores = [
@@ -33,6 +43,7 @@ export function FilaKpis({ datos, clientes }: { datos: KpisDeHoy; clientes?: str
       { estado: "en_curso", con_retraso: true },
       "Ver viajes en curso con retraso",
     ],
+    ["En riesgo", enRiesgo ?? 0, "con alerta activa", { en_riesgo: true }, "Ver viajes en riesgo"],
     [
       "Incidencias",
       incidencias.total,
@@ -42,7 +53,7 @@ export function FilaKpis({ datos, clientes }: { datos: KpisDeHoy; clientes?: str
     ],
   ] as const;
   return (
-    <section aria-label="Indicadores de hoy" className="grid grid-cols-3 gap-y-4 lg:grid-cols-5">
+    <section aria-label="Indicadores de hoy" className="grid grid-cols-3 gap-y-4 lg:grid-cols-6">
       {indicadores.map(([nombre, valor, contexto, filtro, accion]) => (
         <button
           key={nombre}

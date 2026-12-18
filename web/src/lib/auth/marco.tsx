@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Suspense, lazy, useContext, useRef, type ReactNode } from "react";
 
 import { useAhora, useFase, useRevisandoSesion } from "../api/fase";
+import { useEventos } from "../tiempo-real/useEventos";
 import { destinosDeCliente, destinosDeMonitoreo } from "../navegacion";
 import { EstadoDatos } from "../ui/EstadoDatos";
 import { CampanaNotificaciones } from "../ui/CampanaNotificaciones";
@@ -49,6 +50,15 @@ function MarcoDeSesion({
   const fase = useFase(auth.api);
   const ahora = useAhora();
   const revisando = useRevisandoSesion();
+  // Motor de reglas (R17/R18): el flujo SSE invalida las consultas del
+  // monitoreo; solo en el grupo de monitoreo y con la sesión activa.
+  useEventos({
+    obtenerToken: auth.obtenerToken ?? (async () => null),
+    habilitado: grupo === "monitoreo" && !revisando,
+    idSesion: auth.idSesion,
+    alSinSesion: () => void auth.cerrarSesion(),
+    vigente: () => grupo === "monitoreo",
+  });
   // La cola de viaje da el total de activas incluso al pedir solo una fila.
   // Una escritura invalida la misma familia de consultas que usa la pantalla.
   const contador = useQuery({

@@ -13,7 +13,9 @@ import { EnlaceBoton } from "../../lib/ui/EnlaceBoton";
 import { ErrorDeConsulta } from "../../lib/ui/ErrorDeConsulta";
 import { Esqueleto } from "../../lib/ui/Esqueleto";
 import { FilaKpis } from "../../lib/ui/FilaKpis";
-import { PanelOperativo } from "../../lib/ui/PanelOperativo";
+import { PanelReglas } from "../../lib/ui/PanelReglas";
+import { activasDe, useResumenAlertas } from "../../lib/api/reglas";
+import { useFase } from "../../lib/api/fase";
 import { TarjetaViajeDestacado } from "../../lib/ui/TarjetaViajeDestacado";
 import { Vacio } from "../../lib/ui/Vacio";
 
@@ -101,6 +103,39 @@ function Inicio() {
     retry: false,
     queryFn: ({ signal }) => viajesDeHoy(api, hoy, clientes, "cronograma", signal),
   });
+  // Motor de reglas (R16): alertas activas de los viajes visibles y el total
+  // del mismo filtro `en_riesgo` que abre la lista de Despacho. En
+  // convivencia no se consulta: no hay motor (R8).
+  const fase = useFase(api);
+  const idsVisibles = fase.soloLectura
+    ? []
+    : [
+        ...(destacado.data ? [destacado.data.id] : []),
+        ...(cronograma.data?.viajes.map((viaje) => viaje.id) ?? []),
+      ];
+  const resumen = useResumenAlertas(api, idsVisibles);
+  const enRiesgo = useQuery({
+    queryKey: ["viajes", "en-riesgo", hoy, clientes],
+    enabled: !fase.soloLectura,
+    retry: false,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET("/api/v2/viajes", {
+        params: {
+          // `en_riesgo` llega al contrato con la parte 2 de la API (18).
+          query: {
+            desde: hoy,
+            hasta: hoy,
+            limite: 1,
+            ...(clientes ? { clientes } : {}),
+            en_riesgo: true,
+          } as never,
+        },
+        signal,
+      });
+      return data?.total ?? 0;
+    },
+  });
   const errorViajes = "No se pudieron cargar los viajes de hoy.";
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -118,7 +153,7 @@ function Inicio() {
           reintentar={() => void kpis.refetch()}
         />
       ) : (
-        <FilaKpis datos={kpis.data} clientes={clientes} />
+        <FilaKpis datos={kpis.data} clientes={clientes} enRiesgo={enRiesgo.data} />
       )}
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="grid min-w-0 lg:col-span-2">
@@ -136,16 +171,13 @@ function Inicio() {
               ahora={ahora}
               folioComoEnlace
               enVivo={vivo.data?.unidades.find((u) => u.viaje_id === destacado.data?.id) ?? null}
+              alertasActivas={activasDe(resumen.data, destacado.data.id)}
             />
           ) : (
             <SinViajes sinProgramados={cronograma.data?.total === 0} />
           )}
         </div>
-        {kpis.isPending ? (
-          <Esqueleto etiqueta="Cargando resumen" className="min-h-96" />
-        ) : kpis.isSuccess ? (
-          <PanelOperativo datos={kpis.data} recibido={new Date(kpis.dataUpdatedAt)} />
-        ) : null}
+        <PanelReglas api={api} />
       </div>
       <RedEnVivo api={api} />
       {cronograma.isPending ? (
@@ -158,6 +190,7 @@ function Inicio() {
         />
       ) : cronograma.data.total > 0 ? (
         <CronogramaOperadores
+          resumen={resumen.data}
           titulo="Cronograma de viajes"
           enlace={{ a: "/despacho", texto: "Abrir despacho" }}
           viajes={cronograma.data.viajes}

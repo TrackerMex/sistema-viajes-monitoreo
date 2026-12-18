@@ -64,12 +64,15 @@ export function TarjetaViajeDestacado({
   ahora,
   folioComoEnlace,
   enVivo,
+  alertasActivas,
 }: {
   viaje: Viaje;
   ahora: Date;
   folioComoEnlace: boolean;
   /** Posición y ETA en vivo de este viaje (R12); sin ella manda lo manual. */
   enVivo?: UnidadSeguimientoVivo | null | undefined;
+  /** Alertas activas del motor para este viaje (R16); sin dato, 0. */
+  alertasActivas?: number | undefined;
 }) {
   const tramo = tramoEnCurso(viaje.tramos);
   // El agregado puede excluir cancelados y la papelera deja huecos en la numeración.
@@ -77,7 +80,7 @@ export function TarjetaViajeDestacado({
   const total = folioComoEnlace ? viaje.total_tramos : visibles.length;
   const numeracionContinua = visibles.every((t, i) => t.tramo_numero === i + 1);
   const cantidad = total === 1 ? "1 tramo visible" : total + " tramos visibles";
-  const estado = estadoViaje(viaje, tramo, ahora);
+  const estado = estadoViaje(viaje, tramo, ahora, undefined, 30, alertasActivas ?? 0);
   return (
     <Tarjeta aria-label="Viaje destacado" className="wrap-break-word">
       <div className="flex flex-wrap items-center justify-between gap-2">

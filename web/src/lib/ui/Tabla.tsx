@@ -15,9 +15,11 @@ export interface PropsDeTabla {
    * está siempre (4b/6): sin este dato o mientras carga se pinta «—».
    */
   etas?: Readonly<Record<number, string | null>> | undefined;
+  /** Alertas activas por viaje (motor-reglas, R16); sin resumen, 0. */
+  resumen?: Record<string, { activas: number }> | undefined;
 }
 
-export function Tabla({ viajes, etas }: PropsDeTabla) {
+export function Tabla({ viajes, etas, resumen }: PropsDeTabla) {
   const ahora = new Date();
 
   return (
@@ -37,7 +39,14 @@ export function Tabla({ viajes, etas }: PropsDeTabla) {
         <TableBody>
           {viajes.map((viaje) => {
             const tramo = tramoEnCurso(viaje.tramos);
-            const estado = estadoViaje(viaje, tramo, ahora);
+            const estado = estadoViaje(
+              viaje,
+              tramo,
+              ahora,
+              undefined,
+              30,
+              resumen?.[String(viaje.id)]?.activas ?? 0,
+            );
             const operador = viaje.operador?.trim() || "Sin asignar";
             const cita =
               viaje.estado === "completado" ? viaje.ultima_descarga : tramo?.descarga_programada;

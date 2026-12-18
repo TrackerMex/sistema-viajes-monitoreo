@@ -93,6 +93,7 @@ function ConSesion({ router, queryClient, recargar, limite }: PropsDeConSesion) 
       get conSesion() {
         return !cerrada && isSignedIn === true && sessionId !== null;
       },
+      obtenerToken: () => getToken(),
       api: crearClienteApi({
         obtenerToken: () => getToken(),
         alPerderLaSesion: () => cerrar("sesion_vencida"),

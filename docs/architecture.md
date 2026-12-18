@@ -55,14 +55,20 @@ api/src/
 │   └── reglas/          ←   motor de reglas: evaluar(entrada) → Vec<Disparo>
 ├── casos/               ← APPLICATION: un archivo por caso de uso
 │   ├── auth/, accesos/, clerk/    (sesión actual, revisión de roles, sincronización con Clerk)
+│   ├── reglas/          ←   motor-reglas: evaluar_reglas (job), listar/regla,
+│   │                        resumen, aprobar/editar/descartar acción, actualizar_regla
 │   └── viajes/registrar_real.rs   (valida con domain, escribe con db, registra evento)
 ├── db/                  ← INFRASTRUCTURE: consultas SQLx por recurso
 │   ├── sesion.rs        ←   transacción de usuario: SET LOCAL ROLE tracker_app + tracker.usuario_id (RLS)
+│   ├── reglas.rs        ←   reglas del motor: lectura y edición (admin)
+│   ├── alertas.rs       ←   `crate::db::alertas` (no confundir con el emisor de Sentry,
+│   │                        `crate::alertas`): entradas del job, disparos, listados y decisiones
 │   └── viajes.rs, tramos.rs, eventos.rs, accesos.rs, vinculos.rs, …
 ├── routes/              ← INFRASTRUCTURE: handlers Axum, extractor Usuario y guardas
 │                           (UsuarioMonitoreo, UsuarioAdmin, UsuarioCliente), DTO serde + utoipa
 │   └── auth.rs, viajes.rs, tramos.rs, incidencias.rs, unidades.rs, operadores.rs,
-│       contactos.rs, kpis.rs, reglas.rs, seguimiento_publico.rs, salud.rs
+│       contactos.rs, kpis.rs, reglas.rs, alertas.rs, acciones.rs, eventos.rs,
+│       seguimiento_publico.rs, salud.rs
 └── importador/          ← INFRASTRUCTURE: MariaDB → Postgres (solo hasta migracion-limpieza)
 api/tests/               ← integración contra Postgres de prueba, paridad con PHP, aislamiento por cliente
 db/migrations/           ← SQL numerado para `sqlx migrate` (0001_base.sql = esquema legacy traducido)
@@ -77,6 +83,18 @@ token (`clerk/verificador.rs`) y el extractor `Usuario` busca el vínculo en
 Toda consulta de una ruta con sesión corre en la transacción de
 `db/sesion.rs`, así RLS filtra por los clientes del usuario aunque la
 consulta lo olvide.
+
+Motor de reglas (`motor-reglas`): el job de `main.rs` corre cada 60 s como
+`tracker_servicio` (sin `SET LOCAL ROLE tracker_app`), toma el lado
+compartido del bloqueo de fase y escribe solo por las funciones acotadas
+`SECURITY DEFINER` de la 0019; el dominio (`domain/reglas/`) evalúa sin
+SQL y la única parcial activa de `alertas` hace el dedupe. Tras cada
+commit, lo confirmado se publica por `NOTIFY tracker_eventos`: un relevo
+en `main.rs` lo reparte al canal `broadcast` de `AppState` y `GET
+/api/v2/eventos` lo sirve como SSE a monitoreo (latido 15 s con
+revalidación de sesión/rol; en las pruebas el canal se construye vacío).
+La web invalida queries con `useEventos` (`web/src/lib/tiempo-real/`); la
+fase nunca viaja por el SSE.
 
 ### Web (`web/`, SPA estática)
 

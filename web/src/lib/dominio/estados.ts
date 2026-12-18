@@ -1,8 +1,18 @@
-import { Ban, CalendarDays, Check, CircleCheck, Clock3, Warehouse, WifiOff } from "lucide-react";
+import {
+  Ban,
+  CalendarDays,
+  Check,
+  CircleCheck,
+  Clock3,
+  TriangleAlert,
+  Warehouse,
+  WifiOff,
+} from "lucide-react";
 import type { Tramo, Viaje } from "./viajes";
 
 const estados = {
   retraso: { texto: "Con retraso", tono: "retraso", icono: Clock3 },
+  riesgo: { texto: "En riesgo", tono: "riesgo", icono: TriangleAlert },
   en_curso: { texto: "En tiempo", tono: "ok", icono: Check },
   pendiente: { texto: "Programado", tono: "programado", icono: CalendarDays },
   completado: { texto: "Completado", tono: "ok", icono: CircleCheck },
@@ -31,8 +41,14 @@ export function estadoViaje(
   ahora: Date,
   ultimoReporte?: Date,
   umbralMinutos = 30,
+  // Motor de reglas (R16): alertas activas del viaje según el resumen del
+  // motor. Sin retraso manda «En riesgo»; con retraso ya producido, manda
+  // «Con retraso». Por omisión, ninguna: las pantallas que no lo piden
+  // conservan su comportamiento anterior.
+  alertasActivas = 0,
 ) {
   if (viaje.con_retraso) return estados.retraso;
+  if (alertasActivas > 0 && viaje.estado !== "cancelado") return estados.riesgo;
   if (viaje.estado === "planificado") return estados.pendiente;
   if (viaje.estado !== "en_curso") return estados[viaje.estado];
   const edad = ahora.getTime() - (ultimoReporte?.getTime() ?? NaN);

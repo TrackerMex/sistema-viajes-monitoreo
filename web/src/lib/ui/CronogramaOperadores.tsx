@@ -16,19 +16,22 @@ const colores = {
   neutro: "bg-neutro text-blanco",
   programado: "bg-acento text-blanco",
   retraso: "bg-retraso text-blanco",
+  riesgo: "bg-riesgo text-blanco",
 };
 const posicion = (minutos: number) => Math.max(0, Math.min(100, ((minutos - 360) / 720) * 100));
 function Barra({
   viaje,
   ahora,
   unidad,
+  alertasActivas,
 }: {
   viaje: Viaje;
   ahora: Date;
   unidad?: UnidadSeguimientoVivo | undefined;
+  alertasActivas?: number | undefined;
 }) {
   const tramo = tramoEnCurso(viaje.tramos);
-  const estado = estadoViaje(viaje, tramo, ahora);
+  const estado = estadoViaje(viaje, tramo, ahora, undefined, 30, alertasActivas ?? 0);
   const hoy = hoyEnCdmx(ahora);
   function porcentaje(valor: string) {
     const dia = hoyEnCdmx(new Date(valor));
@@ -121,6 +124,8 @@ interface PropsDeCronograma {
   enlace: { a: string; texto: string };
   /** Unidades en vivo para pintar ETA/km por viaje (R12); opcional. */
   unidades?: readonly UnidadSeguimientoVivo[] | undefined;
+  /** Alertas activas por viaje (motor-reglas, R16); sin resumen, 0. */
+  resumen?: Record<string, { activas: number }> | undefined;
 }
 export function CronogramaOperadores({
   viajes,
@@ -128,6 +133,7 @@ export function CronogramaOperadores({
   titulo,
   enlace,
   unidades,
+  resumen,
 }: PropsDeCronograma) {
   const minuto = minutosDelDia(ahora);
   return (
@@ -160,6 +166,7 @@ export function CronogramaOperadores({
           viaje={v}
           ahora={ahora}
           unidad={unidades?.find((u) => u.viaje_id === v.id)}
+          alertasActivas={resumen?.[String(v.id)]?.activas}
         />
       ))}
     </Tarjeta>
