@@ -38,4 +38,5 @@ services:
       start_period: 60s
       start_interval: 1s
 
+volumes:
   db_data:
