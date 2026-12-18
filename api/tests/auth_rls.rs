@@ -756,13 +756,13 @@ const CLIENTE_INACTIVO: i64 = 3;
 /// - 3 (`lector`, clientes A y B): `cliente_lector` automático, de A y de B;
 /// - 4 (`lector`, cliente B): `cliente_lector` automático, de B;
 /// - 7 (`lector` inactivo): sin rol efectivo;
-/// - 8 (`lector`, solo el cliente inactivo), con la decisión `cliente_lector`.
+/// - 9 (`lector`, solo el cliente inactivo), con la decisión `cliente_lector`.
 const MONITORISTA: i64 = 1;
 const LECTOR_DE_A: i64 = 2;
 const DE_A_Y_B: i64 = 3;
 const LECTOR_DE_B: i64 = 4;
 const INACTIVO: i64 = 7;
-const SOLO_CLIENTE_INACTIVO: i64 = 8;
+const SOLO_CLIENTE_INACTIVO: i64 = 9;
 
 /// Filas que el escenario no trae, para que A y B tengan al menos una en
 /// cada tabla, y una de cada tabla con `cliente_id` NULL donde se puede.
@@ -973,12 +973,21 @@ async fn decidir(pool: &PgPool, usuario_id: i64, rol: &str) {
 async fn preparar_usuarios(pool: &PgPool) {
     sqlx::raw_sql(
         "INSERT INTO usuarios (id, email, password_hash, nombre, role, activo) \
-         VALUES (8, 'solo.inactivo@example.com', 'x', 'Solo Cliente Inactivo', 'lector', true); \
-         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (8, 3);",
+         VALUES (9, 'solo.inactivo@example.com', 'x', 'Solo Cliente Inactivo', 'lector', true); \
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (9, 3);",
     )
     .execute(pool)
     .await
     .unwrap();
+    // La siembra ya trae decisiones de 1 y 2 (admin/monitorista del escenario);
+    // aquí mandan las de R17.
+    sqlx::query("DELETE FROM decisiones_rol WHERE usuario_id IN ($1, $2, $3)")
+        .bind(MONITORISTA)
+        .bind(LECTOR_DE_A)
+        .bind(5)
+        .execute(pool)
+        .await
+        .unwrap();
     decidir(pool, MONITORISTA, "monitorista").await;
     decidir(pool, LECTOR_DE_A, "cliente_lector").await;
     decidir(pool, SOLO_CLIENTE_INACTIVO, "cliente_lector").await;

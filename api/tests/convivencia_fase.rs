@@ -205,18 +205,16 @@ async fn r12_la_tarea_en_cola_lee_la_fase_confirmada_despues_de_la_espera(pool: 
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r20_r25_solo_la_marca_del_ultimo_exito_por_inicio(pool: PgPool) {
-    let vacia: bool = sqlx::query_scalar("SELECT tracker_ultimo_refresco() IS NULL")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert!(vacia);
-    pool.execute(
-        "INSERT INTO importador_corridas(modo, iniciada_at, terminada_at, codigo_salida, marca_origen, resumen)
-         VALUES ('incremental','2026-12-12 11:00Z','2026-12-12 11:05Z',0,'2026-12-12 11:01Z','{}'),
-                ('completo','2026-12-12 10:00Z','2026-12-12 10:05Z',0,'2026-12-12 10:01Z','{}'),
-                ('incremental','2026-12-12 12:00Z','2026-12-12 12:05Z',1,NULL,'{}')",
-    ).await.unwrap();
+async fn r20_r25_tras_la_limpieza_el_ultimo_refresco_es_siempre_nulo(pool: PgPool) {
+    // migracion-limpieza (0024): sin importador ni refresco, la marca dejó de
+    // existir; la tabla de corridas ya no está y la función devuelve NULL
+    // para ambos roles. `GET /fase` conserva la forma (R3).
+    let sin_tabla: bool =
+        sqlx::query_scalar("SELECT to_regclass('public.importador_corridas') IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(sin_tabla, "importador_corridas se retiró en 0024");
     for rol in [
         "SET LOCAL ROLE tracker_app",
         "SET LOCAL ROLE tracker_servicio",
@@ -224,18 +222,10 @@ async fn r20_r25_solo_la_marca_del_ultimo_exito_por_inicio(pool: PgPool) {
         let mut tx = pool.begin().await.unwrap();
         tx.execute(rol).await.unwrap();
         assert!(
-            sqlx::query_scalar::<_, bool>(
-                "SELECT tracker_ultimo_refresco() = '2026-12-12 11:01Z'::timestamptz"
-            )
-            .fetch_one(&mut *tx)
-            .await
-            .unwrap()
-        );
-        codigo(
-            tx.execute("SELECT resumen FROM importador_corridas")
+            sqlx::query_scalar::<_, bool>("SELECT tracker_ultimo_refresco() IS NULL")
+                .fetch_one(&mut *tx)
                 .await
-                .unwrap_err(),
-            "42501",
+                .unwrap()
         );
         tx.rollback().await.unwrap();
     }
