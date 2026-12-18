@@ -282,3 +282,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #25)
 - 18: oc4 regeneró el contrato (f30f2a4) y cerró la trazabilidad en approved (3a592ba). Despachada a agy la cuarta corrida de revisión final con init completo; al aprobar, el leader fusiona feat/motor-reglas a main y cierra la 18 (22/24).
+
+## Corrida 2026-12-17 (automatización v2 #26)
+- 18: cuarta corrida de revisión de agy en curso (~10 min, único init vivo) sobre 3a592ba con el contrato ya regenerado. Veredicto al terminar.
+- Nada despachado esta corrida.
