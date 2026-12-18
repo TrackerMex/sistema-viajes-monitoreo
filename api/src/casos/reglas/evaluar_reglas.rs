@@ -9,6 +9,7 @@ use std::time::SystemTime;
 
 use sqlx::PgPool;
 
+use crate::casos::reglas::emitir;
 use crate::db::{alertas, fase, formato::segundos, reglas};
 use crate::domain::reglas::{ConfigRegla, evaluar};
 use crate::error::AppError;
@@ -52,8 +53,30 @@ pub async fn evaluar_reglas(pool: &PgPool, ahora: SystemTime) -> Result<Resultad
     let creadas = alertas::aplicar_disparos(&mut tx, &disparos).await?;
     let activas = alertas::activas(&mut *tx).await?;
     let resueltas = alertas::resolver_limpias(&mut tx, &activas, &disparos).await?;
+    alertas::limpiar_supresiones(&mut tx, &disparos).await?;
+    let cantidad_creadas = creadas.len() as i64;
+    let cantidad_resueltas = resueltas.len() as i64;
     tx.commit().await?;
-    Ok(ResultadoPasada { creadas, resueltas })
+
+    // SSE (R17): se emite tras confirmar, nunca dentro de la transacción.
+    for (alerta_id, accion_id, disparo) in &creadas {
+        emitir(
+            pool,
+            "alerta",
+            Some(*alerta_id),
+            *accion_id,
+            disparo.viaje_id,
+            None,
+        )
+        .await;
+    }
+    for alerta in &resueltas {
+        emitir(pool, "alerta", Some(alerta.id), None, None, None).await;
+    }
+    Ok(ResultadoPasada {
+        creadas: cantidad_creadas,
+        resueltas: cantidad_resueltas,
+    })
 }
 
 /// R4 (tolerancia): una pasada que falla por la base deja su traza y el

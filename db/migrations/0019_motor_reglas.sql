@@ -111,19 +111,31 @@ CREATE TABLE acciones_propuestas (
 
 CREATE INDEX idx_acciones_estado_creada ON acciones_propuestas (estado, creada_en, id);
 
+-- Descartar una propuesta cierra su alerta y la condición no vuelve a
+-- disparar hasta limpiarse y reaparecer (R14): mientras el alcance siga en
+-- esta tabla, el disparo se suprime; el job la borra en la pasada en que la
+-- condición ya no se cumple.
+CREATE TABLE motor_supresiones (
+    regla_id bigint NOT NULL,
+    alcance  text COLLATE ci_ai NOT NULL,
+    PRIMARY KEY (regla_id, alcance)
+);
+
 -- ----------------------------------------------------------------------------
 -- 4. Permisos y RLS (R26)
 -- ----------------------------------------------------------------------------
-REVOKE ALL ON reglas, alertas, acciones_propuestas FROM PUBLIC;
-GRANT SELECT ON reglas, alertas, acciones_propuestas TO tracker_app;
+REVOKE ALL ON reglas, alertas, acciones_propuestas, motor_supresiones FROM PUBLIC;
+GRANT SELECT ON reglas, alertas, acciones_propuestas, motor_supresiones TO tracker_app;
 GRANT UPDATE (umbral, activa, updated_at) ON reglas TO tracker_app;
 GRANT UPDATE (estado, resuelta_por, resuelta_en) ON alertas TO tracker_app;
 GRANT UPDATE (estado, parametros, version, decidido_por, decidido_en, motivo_descarte)
     ON acciones_propuestas TO tracker_app;
+GRANT INSERT, DELETE ON motor_supresiones TO tracker_app;
 
 ALTER TABLE reglas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alertas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE acciones_propuestas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE motor_supresiones ENABLE ROW LEVEL SECURITY;
 
 -- Solo monitoreo ve las reglas; solo `admin` efectivo las toca.
 CREATE POLICY reglas_mira_monitoreo ON reglas FOR SELECT TO tracker_app
@@ -143,6 +155,13 @@ CREATE POLICY acciones_mira_monitoreo ON acciones_propuestas FOR SELECT TO track
 CREATE POLICY acciones_decide_monitoreo ON acciones_propuestas FOR UPDATE TO tracker_app
     USING ((SELECT tracker_es_monitoreo()))
     WITH CHECK ((SELECT tracker_es_monitoreo()));
+
+CREATE POLICY supresiones_mira_monitoreo ON motor_supresiones FOR SELECT TO tracker_app
+    USING ((SELECT tracker_es_monitoreo()));
+CREATE POLICY supresiones_escribe_monitoreo ON motor_supresiones FOR INSERT TO tracker_app
+    WITH CHECK ((SELECT tracker_es_monitoreo()));
+CREATE POLICY supresiones_borra_monitoreo ON motor_supresiones FOR DELETE TO tracker_app
+    USING ((SELECT tracker_es_monitoreo()));
 
 -- ----------------------------------------------------------------------------
 -- 5. Funciones acotadas del job
@@ -172,6 +191,10 @@ BEGIN
     SELECT r.id, r.nombre INTO regla FROM reglas r
      WHERE r.clave = p_clave AND r.activa;
     IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (SELECT FROM motor_supresiones s
+                WHERE s.regla_id = regla.id AND s.alcance = p_alcance) THEN
         RETURN NULL;
     END IF;
     IF p_viaje IS NOT NULL THEN

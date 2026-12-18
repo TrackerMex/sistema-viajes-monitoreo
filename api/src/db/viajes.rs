@@ -133,7 +133,7 @@ pub struct ConteosDelDia {
 // ── Fragmentos ──────────────────────────────────────────────────────────
 
 /// Tramo `t` visible del viaje `v` (Términos, «Tramo visible»).
-fn tramo_visible(t: &str, con_cancelados: bool) -> String {
+pub(crate) fn tramo_visible(t: &str, con_cancelados: bool) -> String {
     let estado = if con_cancelados {
         String::new()
     } else {
@@ -159,7 +159,7 @@ fn tramo_con_retraso(t: &str) -> String {
 }
 
 /// Viaje `v` con retraso (R10).
-fn viaje_con_retraso(con_cancelados: bool) -> String {
+pub(crate) fn viaje_con_retraso(con_cancelados: bool) -> String {
     format!(
         "(v.estado <> 'cancelado' AND EXISTS (SELECT 1 FROM viaje_tramos tr WHERE {} AND {}))",
         tramo_visible("tr", con_cancelados),
@@ -330,6 +330,23 @@ fn filtrar(
     if filtros.con_retraso {
         consulta.push(" AND ");
         consulta.push(viaje_con_retraso(cancelados));
+    }
+    // Motor de reglas (R16): en riesgo = no cancelado, con alerta activa y
+    // sin retraso ya producido (el retraso ocurrido gana a la predicción).
+    if let Some(en_riesgo) = filtros.en_riesgo {
+        let activas = "EXISTS (SELECT 1 FROM alertas a \
+                        WHERE a.viaje_id = v.id AND a.estado = 'activa')";
+        if en_riesgo {
+            consulta.push(format!(
+                " AND v.estado <> 'cancelado' AND {activas} AND NOT {}",
+                viaje_con_retraso(cancelados)
+            ));
+        } else {
+            consulta.push(format!(
+                " AND NOT (v.estado <> 'cancelado' AND {activas} AND NOT {})",
+                viaje_con_retraso(cancelados)
+            ));
+        }
     }
 }
 

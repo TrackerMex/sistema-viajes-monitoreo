@@ -94,6 +94,10 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "acciones que una persona aprueba, edita o descarta (0019)",
     ),
     (
+        "motor_supresiones",
+        "alcances descartados que no redisparan hasta limpiarse (0019)",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),
