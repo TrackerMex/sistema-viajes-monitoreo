@@ -368,3 +368,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #49)
 - 17: segunda corrida de oc3 sigue (~30 min). Veredicto final al cerrar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #50)
+- 17: el segundo intento de init de oc3 también murió sin veredicto (~30 min, patrón timeout); va en el tercer intento. Se le indicó lanzar desacoplado con nohup+log y monitorear por sondeo para que ningún timeout de herramienta lo mate.
