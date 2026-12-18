@@ -225,3 +225,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #10)
 - Unión 20: init sigue (~82 min, contención con el init del motor). Motor 18: init repetido de agy en curso (~10 min).
 - Nada despachado (2 inits vivos).
+
+## Corrida 2026-12-17 (automatización v2 #11)
+- Unión 20: init sigue (~92 min, contención con el init del motor). Motor 18: init repetido de agy sigue (~20 min).
+- Nada despachado (2 inits vivos).
