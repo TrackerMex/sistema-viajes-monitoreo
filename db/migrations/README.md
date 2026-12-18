@@ -582,7 +582,7 @@ Las tres tablas son nativas, con RLS de monitoreo (y `admin` para escribir regla
   `tracker_publicar_aviso_regla` (0018) a `tracker_app`.
 - **Eventos.** `regla`, `alerta` y `accion` tienen su restricción y su política, sin tocar las ajenas.
 
-## 0020_corte.sql
+## 0023_corte.sql
 
 Ventana de corte, captura transaccional de la ventana nativa y recibo único
 de la reversa (`migracion-corte`).

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 0020_corte — ventana de corte, captura transaccional de la ventana nativa
+-- 0023_corte — ventana de corte, captura transaccional de la ventana nativa
 -- y recibo único de la reversa (migracion-corte, R10, R13, R24, R31–R34).
 --
 -- 1. `corte_ventanas`: una ventana de corte por entorno. Solo existe durante
