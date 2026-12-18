@@ -350,3 +350,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #44)
 - 17: el init de revisión de oc3 va en su tercer intento (los dos anteriores murieron sin veredicto, patrón de timeout de herramienta; el actual lleva ~9 min).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #45)
+- 17: oc3 asentó CAMBIOS con un solo bloqueante de formato (rustfmt en domain/corte.rs:222,234,244); todo lo demás verde en su init (cargo test completo, Vitest 1301/1301, criterios locales cumplidos según su tabla; producción queda checklist). Despachado el arreglo de formato a oc4; tras su commit, oc3 repetirá el init completo.
