@@ -330,3 +330,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #39)
 - 17: oc4 cerró su entrega (19ecca3 style/clippy). oc3 corre el init completo de revisión en corte-17; veredicto al terminar. Al aprobar: fusión local, criterio done honesto (producción queda en checklist) y arranque de la 21.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #40)
+- 17: init de revisión de oc3 sigue (~13 min). Veredicto al cerrar.
+- Nada despachado esta corrida.
