@@ -375,3 +375,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #51)
 - 17: el init desacoplado de oc3 (run3, log en ~/.cache/tracker-copias/corte17-init-run3.log) terminó en verde exit 0. Playwright completo en curso también desacoplado (corte17-playwright.log). Al cerrar: veredicto segunda corrida en review_migracion-corte.md; si APROBADO (criterios locales), fusión local y done honesto (producción en checklist).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #52)
+- 17: Playwright completo de oc3 en curso (~528/616 pasando, sin fallos hasta ahí). Al cerrar: reescribe la segunda corrida con veredicto final; si APROBADO, el leader fusiona feat/migracion-corte a main con el criterio done honesto (producción en checklist).
+- Nada despachado esta corrida.
