@@ -14,7 +14,7 @@ axum = { version = "=0.8.9", features = ["multipart"] }
 # migracion-auth-roles: leer la cabecera del token de Clerk antes de verificarlo
 # (alg y kid; `alg: none` no lo acepta el tipo de jsonwebtoken). La misma
 # versión que usa jsonwebtoken: no agrega crates.
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 # migracion-auth-roles: HTTPS hacia Clerk (JWKS y Backend API). El cliente
 # de hyper (hyper-util, ya en Cargo.lock por axum) con rustls, el proveedor
 # ring y los certificados del sistema (rustls-native-certs; la imagen
