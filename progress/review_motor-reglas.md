@@ -1,0 +1,63 @@
+# review: motor-reglas
+
+Fecha: 2026-12-18
+Versión revisada: `bc09cf1` (`feat/motor-reglas`, worktree `motor-18`)
+Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
+Plan seguido: `progress/motor-reglas/review-plan.md` y `progress/motor-reglas/bloqueos-resueltos.md`
+
+**Veredicto: CAMBIOS**
+
+La Parte 1 de la API (`0019_motor_reglas.sql`, `domain/reglas/`, job `evaluar_reglas`, aislamiento RLS) y la interfaz web (Partes 3 y 4) avanzaron y pasan sus pruebas focalizadas, pero la feature **no está completa ni pasa `./init.sh`**: falta implementar la Parte 2 de la API (rutas definitivas, `casos/reglas/`, `en_riesgo` en viajes, SSE real y R19), Vitest falla en 3 pruebas de `DialogoAvisoOperador.test.tsx`, `./init.sh` falla en `convivencia_escritura`, `scripts/format --check` falla en `db/migrations/README.md` y `specs/motor-reglas/traceability.md` sigue en `pendiente`.
+
+---
+
+## Evidencia ejecutada
+
+- **`./init.sh` completo** (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18" CARGO_BUILD_JOBS=4 ./init.sh`): **FALLÓ** (exit `101`, 38m21s):
+  - `cargo build` + `vite build`: verde.
+  - `cargo test`: abortó en `convivencia_escritura::r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas` (`PATCH /api/v2/acciones/1, usuario 1`: devolvió `(422, Null)` en lugar de `(503, solo_lectura)`).
+- **Suites Rust focalizadas** (`cargo test --test reglas_evaluacion --test reglas_aislamiento --test entorno_dev`): **19 passed, 0 failed** (`entorno_dev`: 7/7, `reglas_aislamiento`: 6/6, `reglas_evaluacion`: 6/6).
+- **Vitest completo (`pnpm --dir web test`)**: **FALLÓ** (exit `1`, 69.13s): **113 passed, 1 failed (114 files)**; **1228 passed, 3 failed (1231 tests)**. Las 3 fallas están en `web/src/lib/ui/DialogoAvisoOperador.test.tsx` (`Unable to find a label with the text of: Mensaje para el operador`).
+- **Playwright focalizado (`E2E_PUERTO=4183 pnpm --dir web test:e2e e2e/motor-reglas.spec.ts`)**: **8 passed, 0 failed** (25.7s). Capturas restauradas tras la corrida con `git restore`.
+- **Lint / Typecheck / Stack / Auditoría / Formato**:
+  - `cargo clippy --all-targets -- -D warnings`: verde.
+  - `oxlint --deny-warnings`: `0 warnings, 0 errors` (350 archivos).
+  - `tsc --noEmit`: verde.
+  - `bash scripts/stack-check`: verde (`OK higiene del stack sin avisos`).
+  - `bash scripts/audit-deps`: verde (`0` vulnerabilidades sobre `high` en `Cargo.lock` y `pnpm-lock.yaml`; `composer` no instalado).
+  - `bash scripts/format --check`: **FALLÓ** (`oxfmt`: `db/migrations/README.md` sin formato; `rustfmt` 347 archivos y `shfmt` 2 archivos OK).
+
+---
+
+## Hallazgos bloqueantes (impiden aprobar)
+
+1. **Parte 2 de la API sin implementar (`R1`–`R3`, `R9`–`R17`, `R19`):**
+   - `api/src/routes/{reglas,alertas,acciones,eventos}.rs` siguen siendo los manejadores provisionales de la Parte 1 que devuelven `Err(AppError::Interno)` (como también anota `progress/impl_motor-reglas.md`).
+   - En `api/src/casos/reglas/` solo existe `evaluar_reglas.rs`; faltan `listar_acciones`, `listar_alertas`, `resumen_alertas`, `aprobar_accion`, `editar_accion`, `descartar_accion` y `actualizar_regla`.
+   - Falta el parámetro aditivo `en_riesgo` en `api/src/domain/viajes.rs` y `api/src/routes/viajes.rs` (`GET /api/v2/viajes?en_riesgo=true/false`, R11/R16).
+   - Falta el flujo SSE real en `GET /api/v2/eventos` (R17: latido cada 15 s, revalidación de sesión/rol, rechazo de credenciales en URL con 400) y la emisión de `planificacion` tras el commit del detector de notificaciones (R19).
+   - Faltan las suites `api/tests/reglas_rutas.rs`, `reglas_acciones.rs` y `reglas_sse.rs`.
+2. **Falla de `./init.sh` en `convivencia_escritura` (`R3`, `R25`):**
+   - `r12_todas_las_escrituras_de_openapi_rechazan_sin_tocar_filas` falló sobre `bc09cf1` porque las rutas provisionales de `acciones.rs` y `reglas.rs` no tenían `EscrituraNativa` antes del cuerpo (`PATCH /api/v2/acciones/1` respondió `422` en lugar de `503 solo_lectura`). *(Nota: durante la revisión aparecieron cambios sin commitear en `api/src/routes/acciones.rs` y `api/src/routes/reglas.rs` añadiendo `_escritura: EscrituraNativa`, que no forman parte de `bc09cf1`).*
+3. **Falla en Vitest (`web/src/lib/ui/DialogoAvisoOperador.test.tsx`):**
+   - 3 pruebas del bloque `R11: DialogoAvisoOperador` fallan al no encontrar la etiqueta `"Mensaje para el operador"`. Debe quedar `0 failed` en la suite completa de Vitest.
+4. **Trazabilidad incompleta (C5):**
+   - `specs/motor-reglas/traceability.md` tiene `status: draft` y todas las filas `R1`–`R26` en `pendiente`.
+5. **Formato (C10) y entregables documentales:**
+   - `bash scripts/format --check` falla en `db/migrations/README.md` (`oxfmt`).
+   - `docs/architecture.md` aún no documenta `domain/reglas/`, `casos/reglas/`, `routes/{reglas,alertas,acciones,eventos}.rs`, `db/reglas.rs`, `crate::db::alertas`, el job en `main.rs` ni el canal SSE en `AppState`.
+
+---
+
+## Checklist C1–C11 (resumen)
+
+- [x] **C1** Estructura base del arnés presente; [ ] `./init.sh` verde (falló).
+- [x] **C2** Estado coherente (`motor-reglas` en `in_progress`).
+- [ ] **C3** Arquitectura: Parte 1 cumple (`domain/reglas/` puro, `crate::db::alertas`, `0019_motor_reglas.sql`), falta `casos/reglas/` y rutas definitivas de Parte 2.
+- [ ] **C4/C5** TDD y trazabilidad: `R4`–`R8`, `R26` (API) y `R8`, `R16`, `R18`, `R20`–`R24` (web) tienen pruebas; faltan pruebas de Parte 2 y llenar `specs/motor-reglas/traceability.md`.
+- [x] **C6** `specs/motor-reglas/requirements.md` aprobado (`2026-12-16`).
+- [x] **C7** `PanelOperativo` reemplazado y sondeo 30 s de planificaciones retirado en `notificaciones.ts` sin tocar mensajes de 23.
+- [ ] **C8** Seguridad: `audit-deps`, `0019` (`tracker_servicio` + `tracker_publicar_aviso_de_accion` + RLS) y `docs/security.md` bien en Parte 1; falta cierre de extractores/SSE/aprobar de Parte 2.
+- [ ] **C9** `stack-check` verde y `Cargo.toml` con `tokio`/`tokio-stream` (`sync`); falta `docs/architecture.md` y `en_riesgo` en API.
+- [ ] **C10** `oxfmt` falla en `db/migrations/README.md`.
+- [x] **C11** Playwright `motor-reglas.spec.ts` (8/8) verifica estructura, 44 px, axe y capturas `motor-1440.png` / `motor-390.png` (el puente con `mapa-en-vivo` (20) queda pendiente de fusión con la 20).
