@@ -269,3 +269,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #21)
 - 18: init relanzado de agy sigue (~24 min); oc4 con ajustes sin commitear en eventos.rs y reglas_sse.rs. Veredicto al cerrar; cualquier resto va como corrección corta y repetición final.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #22)
+- 18: oc4 commiteó fixes SSE (703d4d5 respuesta sin expect/supresión tras descartar/conteos acotados, bc1d5de style). El init de agy sigue sobre la corrida anterior; su veredicto puede venir ya superado por estos fixes — si sale CAMBIOS por código anterior, agy repetirá focalizada de lo corregido sin init completo nuevo si basta.
+- Nada despachado esta corrida.
