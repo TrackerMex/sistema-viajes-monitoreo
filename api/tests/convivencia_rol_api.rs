@@ -384,7 +384,7 @@ async fn comprobar_permisos(api: &PgPool, nombre: &str) {
         }
         let tablas: Vec<String> = sqlx::query_scalar(
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' \
-             AND tablename NOT IN ('_sqlx_migrations', 'spatial_ref_sys') ORDER BY tablename",
+             AND tablename NOT IN ('_sqlx_migrations', 'spatial_ref_sys', 'capacidad_escritura') ORDER BY tablename",
         )
         .fetch_all(api)
         .await
