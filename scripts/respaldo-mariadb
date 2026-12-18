@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Respaldo verificado de MariaDB (migracion-limpieza, R2 — parte local).
+#
+# Genera el volcado completo de una base MariaDB, calcula su SHA-256, lo
+# restaura en una base temporal aislada y compara los conteos por tabla.
+# Localmente se ensaya contra el `legacy-db` de compose.dev.yml con bases
+# sintéticas; en producción lo corre el humano sobre la MariaDB congelada
+# (la salida y el archivo quedan fuera del repo: aquí solo se guarda la
+# evidencia de conteos en progress/migracion-limpieza/respaldo-local.json).
+#
+# Uso: scripts/respaldo-mariadb [--base NOMBRE] [--salida RUTA]
+set -euo pipefail
+
+base="bitacora"
+salida="progress/migracion-limpieza/respaldo-local.json"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --base) base=$2; shift 2 ;;
+        --salida) salida=$2; shift 2 ;;
+        *) echo "respaldo-mariadb: opción desconocida: $1" >&2; exit 2 ;;
+    esac
+done
+
+contenedor="tracker-legacy-db-1"
+dicho=$(mktemp)
+trap 'rm -f "$dicho"; docker exec "$contenedor" mariadb -uroot -proot -e "DROP DATABASE IF EXISTS respaldo_prueba;" >/dev/null 2>&1 || true' EXIT
+
+echo "== respaldo-mariadb: volcado de $base"
+docker exec "$contenedor" mariadb-dump -uroot -proot --single-transaction --routines --triggers --events "$base" > "$dicho"
+hash=$(sha256sum "$dicho" | cut -d' ' -f1)
+bytes=$(wc -c < "$dicho")
+echo "   sha256 $hash ($bytes bytes)"
+
+echo "== respaldo-mariadb: restauración en base temporal aislada"
+docker exec "$contenedor" mariadb -uroot -proot -e "DROP DATABASE IF EXISTS respaldo_prueba; CREATE DATABASE respaldo_prueba CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" >/dev/null
+docker exec -i "$contenedor" mariadb -uroot -proot respaldo_prueba < "$dicho" >/dev/null
+
+python3 - "$contenedor" "$base" "$hash" "$bytes" "$salida" <<'PY'
+import json, subprocess, sys
+
+contenedor, base, hash_, bytes_, salida = sys.argv[1:6]
+
+def conteos(db):
+    sql = (
+        "SELECT TABLE_NAME FROM information_schema.TABLES "
+        f"WHERE TABLE_SCHEMA = '{db}' AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME"
+    )
+    tablas = subprocess.run(
+        ["docker", "exec", contenedor, "mariadb", "-uroot", "-proot", "-N", "-e", sql],
+        capture_output=True, text=True, check=True,
+    ).stdout.split()
+    resultado = {}
+    for tabla in tablas:
+        salida_sql = subprocess.run(
+            ["docker", "exec", contenedor, "mariadb", "-uroot", "-proot", "-N",
+             "-e", f"SELECT COUNT(*) FROM `{db}`.`{tabla}`"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        resultado[tabla] = int(salida_sql)
+    return resultado
+
+origen = conteos(base)
+restaurado = conteos("respaldo_prueba")
+if origen != restaurado:
+    print("FALLO: los conteos del respaldo restaurado difieren del origen:", file=sys.stderr)
+    for tabla in sorted(set(origen) | set(restaurado)):
+        if origen.get(tabla) != restaurado.get(tabla):
+            print(f"  {tabla}: origen={origen.get(tabla)} restaurado={restaurado.get(tabla)}", file=sys.stderr)
+    sys.exit(1)
+
+evidencia = {
+    "procedimiento": "respaldo-mariadb (migracion-limpieza, R2 local)",
+    "base": base,
+    "sha256": hash_,
+    "bytes": int(bytes_),
+    "tablas": len(origen),
+    "conteos": origen,
+    "resultado": "verde: restauración aislada con conteos idénticos por tabla",
+}
+import pathlib
+pathlib.Path(salida).parent.mkdir(parents=True, exist_ok=True)
+json.dump(evidencia, open(salida, "w"), ensure_ascii=False, indent=2)
+print(f"OK: {len(origen)} tablas restauradas con conteos idénticos; evidencia en {salida}")
+PY
