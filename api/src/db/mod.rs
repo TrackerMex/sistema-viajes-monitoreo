@@ -31,7 +31,6 @@ pub mod origen_destino;
 pub mod papelera;
 pub mod programacion;
 pub mod recibos;
-pub mod refresco;
 pub mod reglas;
 pub mod rutas;
 pub mod salud;

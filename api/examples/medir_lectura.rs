@@ -33,15 +33,9 @@ use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tracker_api::routes::{AppState, router};
 
-// El reloj de las pruebas de paridad depende de la fecha de MariaDB. Este
-// ejemplo solo usa el reloj de tokens y no abre conexiones al origen.
-#[allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
-#[path = "../tests/comun/maria.rs"]
-mod maria;
-
-fn variable(nombre: &str) -> String {
-    std::env::var(nombre).unwrap_or_else(|_| panic!("falta {nombre}"))
-}
+// La fecha ancla del escenario de paridad (2026-12-11 12:00:00 -06:00), la
+// misma constante que `comun::FECHA_ANCLA` en las pruebas.
+pub const FECHA_ANCLA: i64 = 1_797_012_000;
 
 #[allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 #[path = "../tests/comun/clerk.rs"]

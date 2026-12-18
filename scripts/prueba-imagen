@@ -63,7 +63,7 @@ if existe "$dockerfile"; then
       contiene "$dockerfile" 'COPY --from=web .* /app/web'
   }
   comprueba "R1: copia solo el binario y la salida de la web" r1_copias
-  comprueba "R1: la imagen no declara HEALTHCHECK (lo hereda el refresco)" \
+  comprueba "R1: la imagen no declara HEALTHCHECK" \
     no_contiene "$dockerfile" '^HEALTHCHECK'
   comprueba "R1: ningún ARG secreto entra a la construcción" \
     no_contiene "$dockerfile" '^ARG .*(SECRET|PASSWORD|TOKEN|PRIVATE)'
@@ -105,37 +105,34 @@ compose="compose.produccion.yml"
 comprueba "R4: existe compose.produccion.yml" existe "$compose"
 if existe "$compose"; then
   servicios="$(awk '/^services:/{s=1; next} /^[^ ]/{s=0} s && /^  [a-z]/{print $1}' "$compose")"
-  comprueba "R4: solo hay dos servicios (servidor y refresco)" \
-    test "$servicios" = "$(printf 'servidor:\nrefresco:')"
-  comprueba "R4: los dos usan la misma imagen TRACKER_IMAGEN" \
-    test "$(grep -c 'image: ${TRACKER_IMAGEN}' "$compose")" -eq 2
+  comprueba "R4: solo hay un servicio (servidor; el refresco salió en migracion-limpieza)" \
+    test "$servicios" = "servidor:"
+  comprueba "R4: usa la imagen TRACKER_IMAGEN" \
+    test "$(grep -c 'image: ${TRACKER_IMAGEN}' "$compose")" -eq 1
   comprueba "R4: ninguno publica puertos" \
     no_contiene "$compose" '^[[:space:]]+ports:'
   r4_endurecimiento() {
-    test "$(grep -c 'read_only: true' "$compose")" -eq 2 &&
-      test "$(grep -c 'cap_drop:' "$compose")" -eq 2 &&
+    test "$(grep -c 'read_only: true' "$compose")" -eq 1 &&
+      test "$(grep -c 'cap_drop:' "$compose")" -eq 1 &&
       contiene "$compose" 'no-new-privileges:true'
   }
-  comprueba "R4: los dos con read_only, sin capacidades y sin privilegios nuevos" \
+  comprueba "R4: con read_only, sin capacidades y sin privilegios nuevos" \
     r4_endurecimiento
   r4_limites() {
-    test "$(grep -c 'mem_limit:' "$compose")" -eq 2 &&
-      test "$(grep -c 'restart: unless-stopped' "$compose")" -eq 2
+    test "$(grep -c 'mem_limit:' "$compose")" -eq 1 &&
+      test "$(grep -c 'restart: unless-stopped' "$compose")" -eq 1
   }
-  comprueba "R4: los dos con límite de memoria y restart unless-stopped" \
+  comprueba "R4: con límite de memoria y restart unless-stopped" \
     r4_limites
-  comprueba "R4: el refresco corre cada REFRESCO_CADA_MINUTOS (5 por omisión)" \
-    contiene "$compose" 'refrescar.*--cada.*\$\{REFRESCO_CADA_MINUTOS:-5\}'
 
   servidor="$(awk '/^  servidor:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
-  refresco="$(awk '/^  refresco:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
   servidor_variables() {
     contiene_texto "$servidor" 'SERVIDOR_DATABASE_URL' &&
       contiene_texto "$servidor" 'CLERK_ISSUER' &&
       contiene_texto "$servidor" 'CLERK_AUTHORIZED_PARTIES: https://' &&
-      no_contiene_texto "$servidor" 'LEGACY_DATABASE_URL|CLERK_SECRET_KEY'
+      no_contiene_texto "$servidor" 'CLERK_SECRET_KEY'
   }
-  comprueba "R4: servidor recibe solo sus variables (sin LEGACY ni CLERK_SECRET_KEY)" \
+  comprueba "R4: servidor recibe solo sus variables (sin CLERK_SECRET_KEY)" \
     servidor_variables
   # enlace-publico-seguimiento R9: sin esta variable el límite por IP cuenta
   # a todos con la dirección de Traefik. Es opcional: vacía por omisión.
@@ -148,17 +145,8 @@ if existe "$compose"; then
   }
   comprueba "R2 (mapa): servidor recibe las variables del GPS (apagado por omisión)" \
     servidor_gps
-  refresco_variables() {
-    contiene_texto "$refresco" 'REFRESCO_DATABASE_URL' &&
-      contiene_texto "$refresco" 'LEGACY_DATABASE_URL' &&
-      contiene_texto "$refresco" 'CLERK_SECRET_KEY'
-  }
-  comprueba "R4: refresco recibe solo sus variables (con LEGACY y CLERK_SECRET_KEY)" \
-    refresco_variables
   comprueba "R4: servidor tiene chequeo de salud tracker-api salud" \
     contiene_texto "$servidor" 'test: \["CMD", "/app/tracker-api", "salud"\]'
-  comprueba "R4: refresco no tiene chequeo de salud" \
-    no_contiene_texto "$refresco" 'healthcheck:'
   traefik_ok() {
     contiene "$compose" 'entrypoints=websecure' &&
       contiene "$compose" 'tls.certresolver=letsencrypt' &&
@@ -237,11 +225,8 @@ fi
 # permitido más pesado, ~128 MiB cada uno; el grupo consumió 257M.
 if existe "$compose"; then
   servidor="$(awk '/^  servidor:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
-  refresco="$(awk '/^  refresco:/{s=1; next} /^  [a-z]/{s=0} s' "$compose")"
   comprueba "R16: servidor con mem_limit 1g (API + envíos + dos lectores)" \
     contiene_texto "$servidor" '^[[:space:]]+mem_limit: 1g'
-  comprueba "R16: refresco se queda en 256m (no lee libros)" \
-    contiene_texto "$refresco" '^[[:space:]]+mem_limit: 256m'
   r16_sin_escritura() {
     ! grep -rnE 'File::create|create_dir_all|NamedTempFile|tempfile|/tmp/' \
       api/src/excel api/src/pdf.rs api/src/plaza.rs >/dev/null 2>&1

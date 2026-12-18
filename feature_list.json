@@ -356,7 +356,7 @@
   {
     "id": 21,
     "name": "migracion-limpieza",
-    "status": "spec_ready",
+    "status": "in_progress",
     "priority": "P3",
     "description": "Apagar PHP, retirar la sincronización y el importador, archivar MariaDB y quitar legacy/.",
     "acceptance_criteria": [

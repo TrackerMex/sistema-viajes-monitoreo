@@ -1,8 +1,0 @@
-[submodule "legacy/bitacora"]
-	path = legacy/bitacora
-	url = git@github.com:TrackerMex/Bitacora.git
-	branch = feat/paginacion-notificaciones
-[submodule "legacy/planificador"]
-	path = legacy/planificador
-	url = git@github.com:AlexisSM377/planificador-flotas.git
-	branch = main

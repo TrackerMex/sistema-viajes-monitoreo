@@ -290,10 +290,10 @@ impl Reloj for RelojFijo {
 }
 
 /// El reloj de la API en la fecha ancla de las fotografías: 2026-12-11
-/// 12:00:00 -06:00 (`maria::FECHA_ANCLA`; migracion-lectura-viajes).
+/// 12:00:00 -06:00 (`FECHA_ANCLA`; migracion-lectura-viajes).
 pub fn reloj_en_fecha_ancla() -> Arc<RelojFijo> {
     Arc::new(RelojFijo(
-        UNIX_EPOCH + Duration::from_secs(super::maria::FECHA_ANCLA.unsigned_abs()),
+        UNIX_EPOCH + Duration::from_secs(super::FECHA_ANCLA.unsigned_abs()),
     ))
 }
 

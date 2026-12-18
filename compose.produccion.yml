@@ -1,5 +1,5 @@
-# Despliegue en Dokploy (migracion-convivencia-lectura, R4): dos servicios de
-# la misma imagen. PostgreSQL lo administra Dokploy y no va aquí, así que
+# Despliegue en Dokploy: el servicio «servidor» de la imagen única.
+# PostgreSQL lo administra Dokploy y no va aquí, así que
 # detener o borrar este compose nunca borra datos. El dominio y las
 # credenciales llegan por variables del entorno de Dokploy (sin valores aquí).
 name: tracker
@@ -26,7 +26,7 @@ services:
     # dos lectores con tope de 384 MiB cada uno (pico repetido ~128 MiB,
     # con una lectura aislada de 312 MiB) + un PDF (~25 MiB) ≈ 882 MiB;
     # 1g deja que el tope del código corte antes que el cgroup. Con 256m
-    # el grupo moría por OOM. El refresco no lee libros y va en 256m.
+    # el grupo moría por OOM.
     mem_limit: 1g
     restart: unless-stopped
     healthcheck:
@@ -53,25 +53,5 @@ services:
       - traefik.http.middlewares.tracker-http-redirect.redirectscheme.permanent=true
       - traefik.http.services.tracker.loadbalancer.server.port=8080
 
-  refresco:
-    image: ${TRACKER_IMAGEN}
-    command: ["refrescar", "--cada", "${REFRESCO_CADA_MINUTOS:-5}"]
-    environment:
-      DATABASE_URL: ${REFRESCO_DATABASE_URL}
-      LEGACY_DATABASE_URL: ${LEGACY_DATABASE_URL}
-      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      RUST_LOG: ${RUST_LOG:-info}
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 256m
-    restart: unless-stopped
-    networks:
-      - dokploy-network
-
-networks:
   dokploy-network:
     external: true

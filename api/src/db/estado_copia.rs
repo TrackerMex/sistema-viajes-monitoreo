@@ -1,6 +1,5 @@
 //! La función autorizada devuelve únicamente la marca del último éxito.
 use crate::db::sesion::TransaccionDeUsuario;
-use sqlx::PgPool;
 
 pub async fn para_usuario(
     tx: &mut TransaccionDeUsuario,
@@ -12,8 +11,4 @@ pub async fn para_usuario(
     )
     .fetch_one(tx.conexion())
     .await
-}
-
-pub async fn para_servicio(pool: &PgPool) -> Result<(bool, Option<f64>), sqlx::Error> {
-    sqlx::query_as("SELECT encendida, extract(epoch FROM tracker_ultimo_refresco())::float8 FROM capacidad_escritura WHERE unica").fetch_one(pool).await
 }

@@ -6,9 +6,8 @@
 # contraseña dentro de una URL de MariaDB o PostgreSQL y el DSN de Sentry.
 #
 # Lo único permitido son las credenciales de desarrollo de compose.dev.yml
-# (tracker/tracker, bitacora/bitacora y root/root de legacy-db) contra la
-# máquina local, que aparecen en .env.example, .cargo/config.toml y las
-# pruebas: no son secretos. Además, tres falsos positivos comprobados, cada
+# (tracker/tracker) contra la máquina local, que aparecen en .env.example,
+# .cargo/config.toml y las pruebas: no son secretos. Además, tres falsos positivos comprobados, cada
 # uno con su regla, su ruta y su patrón exactos (los [[allowlists]] del final)
 # y su fila en «Riesgos aceptados» de docs/security.md. Nada más se permite
 # sin esa fila.
@@ -30,12 +29,7 @@ keywords = ["mysql://", "mariadb://", "postgres://", "postgresql://"]
 [[rules.allowlists]]
 description = "Credenciales de desarrollo de compose.dev.yml contra la máquina local"
 regexTarget = "match"
-regexes = [
-  '''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''',
-  '''^mysql://bitacora:bitacora@localhost$''',
-  # LEGACY_ADMIN_DATABASE_URL de .cargo/config.toml (solo pruebas del importador).
-  '''^mysql://root:root@localhost$''',
-]
+regexes = ['''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''']
 
 [[rules]]
 id = "dsn-de-sentry"
@@ -100,4 +94,4 @@ targetRules = ["credencial-en-url-de-base"]
 condition = "AND"
 paths = ['''^scripts/tracker-local$''']
 regexTarget = "match"
-regexes = ['''^postgres://tracker:tracker@\$pg$''', '''^mysql://bitacora:bitacora@\$maria$''']
+regexes = ['''^postgres://tracker:tracker@\$pg$''']

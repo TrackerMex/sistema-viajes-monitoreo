@@ -10,11 +10,8 @@
 //! lo común, y hay un archivo por trámite.
 
 pub mod cambiar_correo;
-pub mod importar_usuario;
 pub mod invitar_ficha;
-mod reconciliar;
 pub mod reconciliar_baneo;
-pub mod sincronizar_usuarios;
 pub mod tramite;
 pub mod vincular_ficha;
 

@@ -9,11 +9,16 @@ mod comun;
 use comun::lectura::{ADMIN, Api, EDITOR_BAJIO};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Acquire, AssertSqlSafe, Executor, PgPool};
-use tracker_api::importador::catalogo::TABLAS;
 
 const ARRANQUE: &str = include_str!("../../db/produccion/arranque.sql");
 const ROL_API: &str = include_str!("../../db/produccion/rol-api.sql");
-const PRIVADAS: [&str; 3] = ["importador_corridas", "vinculos_clerk", "decisiones_rol"];
+const PRIVADAS: [&str; 5] = [
+    "vinculos_clerk",
+    "decisiones_rol",
+    "corte_ventanas",
+    "corte_cambios",
+    "corte_recibos_reversa",
+];
 
 async fn probar_arranque(pool: &PgPool) {
     // El cambio de dueño solo dura en esta transacción de la base de prueba.
@@ -377,7 +382,15 @@ async fn comprobar_permisos(api: &PgPool, nombre: &str) {
         ] {
             sin_permiso(api, en_sesion, sql.into()).await;
         }
-        for tabla in PRIVADAS.into_iter().chain(TABLAS) {
+        let tablas: Vec<String> = sqlx::query_scalar(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' \
+             AND tablename NOT IN ('_sqlx_migrations', 'spatial_ref_sys', 'capacidad_escritura') ORDER BY tablename",
+        )
+        .fetch_all(api)
+        .await
+        .unwrap();
+        for tabla in PRIVADAS.iter().map(|s| s.to_string()).chain(tablas) {
+            let tabla = tabla.as_str();
             if !en_sesion || PRIVADAS.contains(&tabla) {
                 sin_permiso(api, en_sesion, format!("SELECT * FROM {tabla} LIMIT 0")).await;
                 sin_permiso(

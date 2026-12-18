@@ -151,7 +151,7 @@ async fn r8_rls_y_la_busqueda_por_clerk_usan_el_mismo_rol_efectivo(pool: PgPool)
 
 use std::time::Duration;
 
-use comun::importador::{binario, todo};
+use comun::{binario, todo};
 
 /// Hash que no debe salir nunca en la salida (R9).
 const HASH_MARCADOR: &str = "hash-marcador-que-nunca-se-imprime";

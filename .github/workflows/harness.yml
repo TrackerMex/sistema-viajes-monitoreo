@@ -3,7 +3,7 @@
 # - En cada PR y push a main: ./init.sh completo (gates de spec y trazabilidad,
 #   skills verificadas, secretos, build, tests, lint, formato, typecheck y
 #   auditoría de api/ y web/ con cargo audit y pnpm audit). Así los gates se
-#   cumplen también fuera del agente. legacy/ no se audita en los PR.
+#   cumplen también fuera del agente.
 #   Antes, y también bloqueando: zizmor sobre .github/, gitleaks sobre todo el
 #   historial y cargo-deny sobre api/ (docs/security.md, «Controles mínimos»).
 # - Las acciones van fijadas por SHA, con su versión en un comentario
@@ -66,9 +66,6 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # C4 y C5 revisan el historial de commits
-          # legacy/ trae el seed de MariaDB y el PHP que cita la prueba de
-          # paridad. checkout reescribe las URL SSH de .gitmodules a HTTPS.
-          submodules: true
           # Ningún paso usa el token después del checkout: no se guarda en
           # .git/config, donde lo leería cualquier script del job.
           persist-credentials: false
@@ -144,15 +141,15 @@ jobs:
           cargo deny --manifest-path api/Cargo.toml --locked check
 
       # ── Bases de datos ─────────────────────────────────────────────
-      - name: Postgres 18 + PostGIS 3.7 y MariaDB 12.3.4 (compose.dev.yml)
-        run: docker compose -f compose.dev.yml up -d --wait db legacy-db
+      - name: Postgres 18 + PostGIS 3.7 (compose.dev.yml)
+        run: docker compose -f compose.dev.yml up -d --wait db
 
       - name: Verify harness, build and tests
         run: bash ./init.sh
 
       - name: Registros de las bases si algo falló
         if: failure()
-        run: docker compose -f compose.dev.yml logs db legacy-db
+        run: docker compose -f compose.dev.yml logs db
 
   imagen:
     name: Imagen de producción (GHCR)
@@ -206,7 +203,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          submodules: true # composer audit de legacy/ (Composer viene en el runner)
           persist-credentials: false
 
       - name: pnpm (versión de packageManager en package.json)
@@ -229,16 +225,6 @@ jobs:
           if [ "${instalada##* }" != "$CARGO_AUDIT_VERSION" ]; then
             cargo install cargo-audit --version "$CARGO_AUDIT_VERSION" --locked --force
           fi
-
-      # legacy/ solo avisa (docs/security.md, «Dependencias de legacy/»): son
-      # los repos PHP en producción y se corrigen allí, no aquí. --strict hace
-      # que la falta de composer también deje aviso en vez de pasar callada.
-      - name: Audit legacy/ (solo avisa)
-        run: |
-          for repo in legacy/bitacora legacy/planificador; do
-            bash scripts/audit-deps --strict "$repo" ||
-              echo "::warning title=Auditoría de $repo::avisos de seguridad o falta composer; se corrigen en el repo original (docs/security.md)"
-          done
 
       # api/ y web/ bloquean: la misma auditoría que init.sh en cada PR.
       - name: Audit api/ y web/ (bloquea)

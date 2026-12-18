@@ -1,7 +1,7 @@
 ---
-status: migrating    # pending | proposed | approved | kept | migrating
-mode: migration      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
-fingerprint: 877337610  # bash scripts/detect-stack --fingerprint, al aprobar
+status: approved    # pending | proposed | approved | kept | completed (migracion terminada: ver §6.6)
+mode: existing      # idea (desde cero) | existing (proyecto con base) | migration (migrar a un stack elegido)
+fingerprint: 3857434259  # bash scripts/detect-stack --fingerprint
 updated: 2026-12-11
 tags: [harness, stack]
 ---
@@ -205,8 +205,8 @@ Las features ya están en `feature_list.json` como `pending`, en este orden. Cad
 
 | Métrica | Línea base (peso en `migracion-preparacion`; latencia y memoria en `migracion-importador`) | Al terminar |
 |---|---|---|
-| Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | 35.49 ms (nota 4) |
-| Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | 2.99 ms (nota 4) |
+| Latencia p95 del listado de viajes del día | 122 ms (p50 118 ms), `obtener_viajes.php`, primera página de 50 con tramos y resumen del día pico; volumen sintético (nota 2) | 56.39 ms (nota 5; nota 4 midió 35.49 ms el 2026-12-16) |
+| Latencia p95 del detalle de viaje | 4 ms (p50 3 ms), `api/viajes.php?action=obtener` del Planificador; volumen sintético (nota 2) | 7.21 ms (nota 5; nota 4 midió 2.99 ms el 2026-12-16) — **diferencia documentada**: peor que la línea base del PHP; su aceptación queda en la checklist de producción de la 21 (§6.6) |
 | Peso del frontend al cargar (KB comprimidos) | Bitácora: ~1 030 KB (`index.html` 178 KB + 852 KB de JS de CDN); Planificador: `index.html` 45 KB más su CDN (nota 1) | 388.1 KB en la prueba local del 16 de diciembre de 2026. Carga fría de `/inicio` en Chromium a 1440 px con la web de Playwright servida por Rust. Se sumaron los `encodedBodySize` de 16 recursos locales (816.0 KB descomprimidos), sin respuestas de la API y con Clerk simulado. Pendiente medir con Clerk real. |
 | Memoria en reposo del servidor | Bitácora 24.5 MiB, Planificador 17.7 MiB (contenedor PHP + Apache tras 5 min sin tráfico; nota 2) | Servidor Rust en reposo: `VmHWM` ~37 MiB (binario `--release`, 2026-12-17). Con la 16: el lector del libro permitido más pesado (23.6 MB, ~98 MiB descomprimidos, 2 000 filas) midió ~128 MiB por proceso (dos a la vez, ~250 MiB) y su tope quedó en 384 MiB (pico repetido ~128 MiB y una lectura aislada de 312 MiB); un PDF cercano a 500 páginas, ~22 MiB, y un CSV de 10 000 filas, ~13 MiB (en el proceso de la API). Con un millón de celdas los picos fueron menores (27–116 MiB según el tipo de celda) y un `Filas` exitoso de ~16 MiB de respuesta midió ~59 MiB. Los topes deben sumar (API ~37 MiB + 2 envíos de 26 MiB + 2 lectores a su tope de 384 MiB + un PDF ~25 MiB ≈ 882 MiB): el grupo API + los dos peores libros consumió 284.7M bajo `systemd-run` y murió por OOM con 256M, así que `servidor` quedó en `mem_limit: 1g` y `refresco` en 256m (`compose.produccion.yml`). Detalle en `progress/migracion-importar-informes/informe-memoria.md` |
 | Importador con el volumen (no es del PHP: para `migracion-convivencia-lectura`) | `completo` 22.0 s y 21.6 s, pico 30 MiB; `incremental` sin cambios 10.7 s y 10.4 s, pico 27 MiB (nota 3) | El 2026-12-16, con la ventana nueva de despachos y unidades, el incremental sin cambios tardó 11.2 s con 14 MiB de pico y código 0. Medición local con el mismo volumen sintético mientras corrían otras pruebas. Pendiente medir en producción. |
@@ -272,6 +272,20 @@ Notas de la línea base (peso medido el 2026-12-11 en `migracion-preparacion`; l
    con HTTP sobre TCP. El listado de 50 con tramos y resumen dio p50 de 34.19 ms y p95
    de 35.49 ms. Los 200 detalles distintos dieron p50 de 2.31 ms y p95 de 2.99 ms.
    Son percentiles por rango más cercano en desarrollo, sin tráfico de producción.
+5. **Remedición de cierre** (2026-12-18, `migracion-limpieza`, R6). Mismo método
+    de la nota 4, antes de retirar el importador: volumen sintético regenerado
+    con `bash scripts/volumen-sintetico --crear` (73 154 viajes en
+    `bitacora_volumen`), importación completa a la base local `tracker_volumen`
+    tras aplicar las migraciones, `ANALYZE`, y
+    `DATABASE_URL=postgres://tracker:tracker@localhost:5433/tracker_volumen cargo run --release --example medir_lectura -- --dia 2026-12-11 --peticiones 200`
+    (dos corridas: listado p50/p95 53.18/56.39 ms y 53.27/56.18 ms; detalle
+    p50/p95 6.18/7.21 ms y 6.27/7.55 ms, 200 viajes distintos). El listado sigue
+    muy por debajo de la línea base del PHP (122 ms); el detalle quedó por
+    encima de los 4 ms del PHP y de la nota 4 (2.99 ms), diferencia que se
+    documenta aquí y debe aceptar el responsable antes de cerrar (§6.6). El
+    build de `web/` de esa fecha suma 1 254.7 KB comprimidos (gzip -9) sobre
+    todo `dist/` (mapa y todas las rutas incluidos; no es comparable con la
+    carga fría de `/inicio` de la fila de peso).
 
 ### 6.4 Fases
 

@@ -8,10 +8,8 @@ use std::collections::BTreeMap;
 use sqlx::{Connection, PgConnection};
 
 use crate::casos::clerk::cambiar_correo::cambiar_correo;
-use crate::casos::clerk::importar_usuario::{Importacion, NoImportable, importar_usuario};
 use crate::casos::clerk::invitar_ficha::invitar_ficha;
 use crate::casos::clerk::reconciliar_baneo::reconciliar_baneo;
-use crate::casos::clerk::sincronizar_usuarios::{Sincronizacion, sincronizar_usuarios};
 use crate::casos::clerk::tramite::{Falla, Tramite, normalizar_correo};
 use crate::casos::clerk::vincular_ficha::vincular_ficha;
 use crate::casos::clerk::{Detencion, Linea};
@@ -19,9 +17,7 @@ use crate::clerk::backend::{ClienteClerk, es_id_de_usuario};
 use crate::config::ConfigClerkCli;
 use crate::db;
 
-pub const USO: &str = "tracker-api clerk importar --usuario <id> [--simular]
-       tracker-api clerk sincronizar [--simular]
-       tracker-api clerk invitar --usuario <id> --control <id> --por <nombre>
+pub const USO: &str = "tracker-api clerk invitar --usuario <id> --control <id> --por <nombre>
        tracker-api clerk vincular --usuario <id> --clerk <user_…> --control <id> --por <nombre>
        tracker-api clerk reconciliar --usuario <id> --control <id> --por <nombre>
        tracker-api clerk correo --usuario <id> --correo <nuevo> --control <id> --por <nombre>
@@ -33,18 +29,8 @@ const MAXIMO_POR: usize = 100;
 /// Lo que pidió el operador.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Orden {
-    Importar {
-        usuario_id: i64,
-        simular: bool,
-    },
-    Sincronizar {
-        simular: bool,
-    },
     /// Un trámite de la app nueva: solo con la escritura nativa encendida.
-    Tramitar {
-        tramite: Tramite,
-        accion: Accion,
-    },
+    Tramitar { tramite: Tramite, accion: Accion },
 }
 
 /// Qué trámite.
@@ -59,11 +45,7 @@ pub enum Accion {
 /// Lee los argumentos que siguen a `clerk`. No lee el entorno.
 pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
     let Some((subcomando, resto)) = argumentos.split_first() else {
-        return Err(
-            "falta el subcomando (importar, sincronizar, invitar, vincular, reconciliar o \
-             correo)"
-                .to_owned(),
-        );
+        return Err("falta el subcomando (invitar, vincular, reconciliar o correo)".to_owned());
     };
     if matches!(
         subcomando.as_str(),
@@ -71,31 +53,7 @@ pub fn leer_argumentos(argumentos: &[String]) -> Result<Orden, String> {
     ) {
         return leer_tramite(subcomando, resto);
     }
-    let mut simular = false;
-    let mut usuario: Option<i64> = None;
-    let mut opciones = resto.iter();
-    while let Some(opcion) = opciones.next() {
-        match (subcomando.as_str(), opcion.as_str()) {
-            (_, "--simular") if !simular => simular = true,
-            ("importar", "--usuario") if usuario.is_none() => {
-                let id = opciones
-                    .next()
-                    .and_then(|texto| texto.parse::<i64>().ok())
-                    .filter(|id| *id > 0)
-                    .ok_or("--usuario necesita un id de usuario")?;
-                usuario = Some(id);
-            }
-            _ => return Err("argumento no válido o repetido".to_owned()),
-        }
-    }
-    match subcomando.as_str() {
-        "importar" => Ok(Orden::Importar {
-            usuario_id: usuario.ok_or("falta --usuario <id>")?,
-            simular,
-        }),
-        "sincronizar" => Ok(Orden::Sincronizar { simular }),
-        _ => Err("subcomando desconocido".to_owned()),
-    }
+    Err("subcomando desconocido".to_owned())
 }
 
 /// Las opciones de un trámite, en cualquier orden y cada una una vez. Los
@@ -180,20 +138,6 @@ fn linea(linea: &Linea) -> String {
     )
 }
 
-fn resumen(lineas: &[Linea]) -> String {
-    let mut conteos: BTreeMap<&str, usize> = BTreeMap::new();
-    for linea in lineas {
-        for resultado in &linea.resultados {
-            *conteos.entry(resultado.clave()).or_default() += 1;
-        }
-    }
-    let partes: Vec<String> = conteos
-        .iter()
-        .map(|(clave, cuantos)| format!("{clave} {cuantos}"))
-        .collect();
-    format!("resumen: {}", partes.join(", "))
-}
-
 fn detencion(detencion: &Detencion) -> Resultado {
     let error = match detencion {
         Detencion::ClerkNoResponde(detalle) => format!(
@@ -209,13 +153,6 @@ fn detencion(detencion: &Detencion) -> Resultado {
 pub async fn correr(orden: Orden, config: &ConfigClerkCli, clerk: &ClienteClerk) -> Resultado {
     match orden {
         Orden::Tramitar { tramite, accion } => tramitar(&tramite, &accion, config, clerk).await,
-        Orden::Importar {
-            usuario_id,
-            simular,
-        } => correr_heredada(Heredada::Importar(usuario_id), simular, config, clerk).await,
-        Orden::Sincronizar { simular } => {
-            correr_heredada(Heredada::Sincronizar, simular, config, clerk).await
-        }
     }
 }
 
@@ -296,92 +233,4 @@ fn no_tramitado(usuario_id: i64, accion: &Accion, falla: &Falla) -> Resultado {
         },
         Falla::Detencion(otra) => detencion(otra),
     }
-}
-
-/// Los comandos de la convivencia.
-enum Heredada {
-    Importar(i64),
-    Sincronizar,
-}
-
-/// Se conecta, toma el bloqueo (R24) y recorre los usuarios. Cada línea se
-/// imprime en cuanto su usuario termina.
-async fn correr_heredada(
-    orden: Heredada,
-    simular: bool,
-    config: &ConfigClerkCli,
-    clerk: &ClienteClerk,
-) -> Resultado {
-    let fase = match db::comando::tomar_para_comando(&config.base).await {
-        Ok(fase) => fase,
-        Err(salida) => {
-            return Resultado {
-                codigo: salida.codigo(),
-                error: salida.to_string(),
-            };
-        }
-    };
-    let mut conn = fase.conexion;
-    if let Some(salida) = sin_bloqueo(&mut conn).await {
-        return salida;
-    }
-    if simular {
-        println!("simulación: no se cambia nada en Clerk ni en la base");
-    }
-    let resultado = match orden {
-        Heredada::Importar(usuario_id) => {
-            match importar_usuario(clerk, &mut conn, usuario_id, simular).await {
-                Ok(Importacion::Hecha(hecha)) => {
-                    println!("{}", linea(&hecha));
-                    Resultado {
-                        codigo: if hecha.tiene_error() { 2 } else { 0 },
-                        error: String::new(),
-                    }
-                }
-                Ok(Importacion::NoImportable(motivo)) => {
-                    let motivo = match motivo {
-                        NoImportable::NoExiste => "no existe",
-                        NoImportable::Inactivo => "está inactivo",
-                        NoImportable::YaVinculado => {
-                            "ya tiene vínculo con Clerk; usa tracker-api clerk sincronizar"
-                        }
-                    };
-                    Resultado {
-                        codigo: 2,
-                        error: format!("el usuario {usuario_id} {motivo}. No se cambió nada."),
-                    }
-                }
-                Err(error) => detencion(&error),
-            }
-        }
-        Heredada::Sincronizar => {
-            let al_terminar = |hecha: &Linea| println!("{}", linea(hecha));
-            match sincronizar_usuarios(clerk, &mut conn, simular, al_terminar).await {
-                Ok(Sincronizacion::Hecha(lineas)) => {
-                    println!("{}", resumen(&lineas));
-                    Resultado {
-                        codigo: if lineas.iter().any(Linea::tiene_error) {
-                            2
-                        } else {
-                            0
-                        },
-                        error: String::new(),
-                    }
-                }
-                Ok(Sincronizacion::SinVinculos) => Resultado {
-                    codigo: 1,
-                    error: "Primero importa y prueba un usuario con `tracker-api clerk importar \
-                            --usuario <id>`"
-                        .to_owned(),
-                },
-                Ok(Sincronizacion::Detenida(lineas, error)) => {
-                    println!("{}", resumen(&lineas));
-                    detencion(&error)
-                }
-                Err(error) => detencion(&Detencion::Base(error)),
-            }
-        }
-    };
-    let _ = conn.close().await;
-    resultado
 }

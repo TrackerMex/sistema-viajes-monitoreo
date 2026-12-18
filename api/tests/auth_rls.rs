@@ -9,13 +9,10 @@ mod comun;
 
 use std::collections::BTreeSet;
 
-use comun::importador::correr_bien;
-use comun::maria::{self, BaseMaria};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{AssertSqlSafe, Connection, Executor, PgConnection, PgPool};
 use tracker_api::db::sesion::transaccion_de_usuario;
 use tracker_api::domain::roles::{Rol, Usuario};
-use tracker_api::importador::Modo;
 
 /// Las 15 tablas con cliente (R16), con la columna que lo nombra.
 const TABLAS_CON_CLIENTE: &[(&str, &str)] = &[
@@ -759,22 +756,21 @@ const CLIENTE_INACTIVO: i64 = 3;
 /// - 3 (`lector`, clientes A y B): `cliente_lector` automático, de A y de B;
 /// - 4 (`lector`, cliente B): `cliente_lector` automático, de B;
 /// - 7 (`lector` inactivo): sin rol efectivo;
-/// - 8 (`lector`, solo el cliente inactivo), con la decisión `cliente_lector`.
+/// - 9 (`lector`, solo el cliente inactivo), con la decisión `cliente_lector`.
 const MONITORISTA: i64 = 1;
 const LECTOR_DE_A: i64 = 2;
 const DE_A_Y_B: i64 = 3;
 const LECTOR_DE_B: i64 = 4;
 const INACTIVO: i64 = 7;
-const SOLO_CLIENTE_INACTIVO: i64 = 8;
+const SOLO_CLIENTE_INACTIVO: i64 = 9;
 
 /// Filas que el escenario no trae, para que A y B tengan al menos una en
 /// cada tabla, y una de cada tabla con `cliente_id` NULL donde se puede.
 const FILAS_EXTRA: &str = include_str!("fixtures/auth/filas_extra.sql");
 
-/// Importa el escenario con la fecha ancla y le suma lo de R17.
+/// Siembra el escenario en PostgreSQL y le suma lo de R17.
 async fn preparar_dos_clientes(pool: &PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    correr_bien(Modo::Completo, pool, &base).await;
+    comun::lectura::escenario(pool).await;
     sqlx::raw_sql(FILAS_EXTRA).execute(pool).await.unwrap();
     assert_cobertura(pool).await;
 }
@@ -977,12 +973,21 @@ async fn decidir(pool: &PgPool, usuario_id: i64, rol: &str) {
 async fn preparar_usuarios(pool: &PgPool) {
     sqlx::raw_sql(
         "INSERT INTO usuarios (id, email, password_hash, nombre, role, activo) \
-         VALUES (8, 'solo.inactivo@example.com', 'x', 'Solo Cliente Inactivo', 'lector', true); \
-         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (8, 3);",
+         VALUES (9, 'solo.inactivo@example.com', 'x', 'Solo Cliente Inactivo', 'lector', true); \
+         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (9, 3);",
     )
     .execute(pool)
     .await
     .unwrap();
+    // La siembra ya trae decisiones de 1 y 2 (admin/monitorista del escenario);
+    // aquí mandan las de R17.
+    sqlx::query("DELETE FROM decisiones_rol WHERE usuario_id IN ($1, $2, $3)")
+        .bind(MONITORISTA)
+        .bind(LECTOR_DE_A)
+        .bind(5)
+        .execute(pool)
+        .await
+        .unwrap();
     decidir(pool, MONITORISTA, "monitorista").await;
     decidir(pool, LECTOR_DE_A, "cliente_lector").await;
     decidir(pool, SOLO_CLIENTE_INACTIVO, "cliente_lector").await;
@@ -1419,20 +1424,4 @@ async fn r18_el_importador_conserva_el_updated_at_con_tracker_importando(pool: P
         cliente_1(&pool).await,
         ("Cambiado a escondidas".to_owned(), updated_at)
     );
-}
-
-#[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r18_el_importador_termina_con_codigo_0_con_rls_activado(pool: PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    // correr_bien exige código 0: las huellas cuadraron.
-    correr_bien(Modo::Completo, &pool, &base).await;
-    base.ejecutar("UPDATE clientes SET nombre = 'Logística del Bajío' WHERE id = 2")
-        .await;
-    let reporte = correr_bien(Modo::Incremental, &pool, &base).await;
-    assert!(reporte.texto().contains("clientes"), "{}", reporte.texto());
-    let nombre: String = sqlx::query_scalar("SELECT nombre::text FROM clientes WHERE id = 2")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(nombre, "Logística del Bajío");
 }

@@ -80,16 +80,6 @@ impl From<Fila> for UsuarioParaClerk {
     }
 }
 
-const SELECCION: &str = "SELECT coalesce(u.id, v.usuario_id) AS usuario_id, \
-            u.email::text AS correo, u.password_hash::text AS hash, u.activo, \
-            v.clerk_user_id, v.correo_enviado::text AS correo_enviado, \
-            v.huella_clave::text AS huella_clave, v.baneado \
-       FROM usuarios u \
-       FULL JOIN vinculos_clerk v ON v.usuario_id = u.id";
-
-/// También las filas sin usuario: son vínculos de uno que el PHP borró.
-const HEREDADA: &str = "u.origen IS DISTINCT FROM 'nativo'";
-
 /// Toma el bloqueo de las corridas de `tracker-api clerk` en esta conexión,
 /// hasta que se cierre. `false` si otra corrida lo tiene.
 pub async fn tomar_bloqueo(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
@@ -99,41 +89,6 @@ pub async fn tomar_bloqueo(conn: &mut PgConnection) -> Result<bool, sqlx::Error>
         .await
 }
 
-pub async fn hay_vinculos(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM vinculos_clerk)")
-        .fetch_one(conn)
-        .await
-}
-
-/// Los activos y los vinculados, por id. Una ficha nativa no entra: no tiene
-/// hash que copiar y su vínculo es del canal de operador (administración, R8).
-pub async fn para_sincronizar(
-    conn: &mut PgConnection,
-) -> Result<Vec<UsuarioParaClerk>, sqlx::Error> {
-    let consulta = format!(
-        "{SELECCION} WHERE (u.activo OR v.usuario_id IS NOT NULL) AND {HEREDADA} ORDER BY 1"
-    );
-    let filas: Vec<Fila> = sqlx::query_as(sqlx::AssertSqlSafe(consulta))
-        .fetch_all(conn)
-        .await?;
-    Ok(filas.into_iter().map(UsuarioParaClerk::from).collect())
-}
-
-/// El usuario `id`, con su vínculo si lo tiene. `None` si no existe ni
-/// tiene vínculo, o si es una ficha nativa.
-pub async fn uno(
-    conn: &mut PgConnection,
-    id: i64,
-) -> Result<Option<UsuarioParaClerk>, sqlx::Error> {
-    let consulta = format!("{SELECCION} WHERE coalesce(u.id, v.usuario_id) = $1 AND {HEREDADA}");
-    let fila: Option<Fila> = sqlx::query_as(sqlx::AssertSqlSafe(consulta))
-        .bind(id)
-        .fetch_optional(conn)
-        .await?;
-    Ok(fila.map(UsuarioParaClerk::from))
-}
-
-/// Guarda (o reemplaza) el vínculo de `usuario_id` tal como quedó en Clerk.
 pub async fn guardar(
     conn: &mut PgConnection,
     usuario_id: i64,

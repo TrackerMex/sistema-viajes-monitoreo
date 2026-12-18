@@ -23,7 +23,7 @@ REQUIRED_ENV_VARS=()
 #   AUDIT_CMD="bash scripts/audit-deps"   # usa red; ver scripts/audit-deps --help
 # tracker: api/ (Rust, sin workspace de Cargo: --manifest-path) y web/ (React,
 # workspace de pnpm en la raíz). TEST_CMD necesita las bases de desarrollo:
-#   docker compose -f compose.dev.yml up -d --wait db legacy-db
+#   docker compose -f compose.dev.yml up -d --wait db
 # Los tipos de api/ los revisa el compilador en BUILD_CMD.
 INSTALL_CMD="pnpm install --frozen-lockfile"
 BUILD_CMD="cargo build --locked --manifest-path api/Cargo.toml && pnpm --dir web build"
@@ -36,10 +36,8 @@ TYPECHECK_CMD="pnpm --dir web typecheck"
 # entero en init.sh y en CI: rustfmt para api/ y oxfmt para web/.
 FORMAT_CMD="bash scripts/format --check"
 # Rutas propias que no se formatean (patrones separados por espacios):
-# legacy/ son los repos viejos (submódulos de solo lectura): nunca se formatean.
 # web/src/routeTree.gen.ts lo regenera el plugin de TanStack Router con su estilo.
-# db/dev/produccion/estructura.sql lo genera scripts/estructura-produccion: no se edita a mano.
-FORMAT_EXCLUDE="legacy/* docs/referencia/* web/src/routeTree.gen.ts db/dev/produccion/estructura.sql"
+FORMAT_EXCLUDE="docs/referencia/* web/src/routeTree.gen.ts"
 
 # Mapas del proyecto (skill docs-project-maps). Opcional: si no se definen,
 # scripts/project-maps usa estos valores. Cambiar GRAPH_BUILD_CMD para incluir
@@ -58,9 +56,7 @@ FORMAT_EXCLUDE="legacy/* docs/referencia/* web/src/routeTree.gen.ts db/dev/produ
 # (y por tanto la entrega y la revisión). AUDIT_LEVEL por defecto: high.
 # tracker audita solo lo propio, y los dos auditores bloquean: cargo audit
 # (api/Cargo.lock) y pnpm audit (pnpm-lock.yaml de la raíz, que cubre web/).
-# No usa scripts/audit-deps porque este audita todo composer.lock que
-# encuentra, también los de legacy/. legacy/ se audita aparte cada semana y
-# solo avisa (docs/security.md, «Dependencias de legacy/»). Un riesgo aceptado
+# Un riesgo aceptado
 # de api/ o web/ se ignora en su auditor: [advisories] ignore de
 # .cargo/audit.toml o auditConfig.ignoreGhsas de pnpm-workspace.yaml.
 AUDIT_CMD='cargo audit --file api/Cargo.lock && pnpm audit --audit-level "${AUDIT_LEVEL:-high}"'

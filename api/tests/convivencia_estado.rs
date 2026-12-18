@@ -56,7 +56,11 @@ async fn r3_salud_solo_acepta_200_local_en_tres_segundos() {
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconocida(pool: PgPool) {
+async fn r20_fase_pide_sesion_no_se_cachea_y_tras_la_limpieza_no_hay_atraso(pool: PgPool) {
+    // Tras `migracion-limpieza` ya no hay copia que pueda atrasarse: la
+    // manipulación de `importador_corridas` salió con la tabla (0024) y la
+    // marca nula la cubre `convivencia_fase::r20_r25_tras_la_limpieza_*`.
+    // Aquí quedan método, sesión, rol y no-store de `GET /api/v2/fase`.
     escenario(&pool).await;
     let api = Api::nueva(pool.clone()).await;
     let ruta = "/api/v2/fase";
@@ -72,37 +76,15 @@ async fn r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconoc
         api.get(ruta, SIN_CLIENTES).await.estado,
         StatusCode::FORBIDDEN
     );
-    sqlx::query("DELETE FROM importador_corridas")
-        .execute(&pool)
-        .await
-        .unwrap();
     for usuario in [ADMIN, MONITORISTA, LECTOR_BAJIO, EDITOR_BAJIO] {
         let r = api.get(ruta, usuario).await;
         assert_eq!(r.estado, StatusCode::OK);
         assert_eq!(r.cabecera(header::CACHE_CONTROL), "no-store");
         assert_eq!(
             r.json(),
-            json!({"escritura_nativa":false,"solo_lectura":true,"ultimo_refresco":null,"atrasado":true})
+            json!({"escritura_nativa":false,"solo_lectura":true,"ultimo_refresco":null,"atrasado":false})
         );
     }
-    sqlx::query(
-        "INSERT INTO importador_corridas
-            (modo, iniciada_at, terminada_at, codigo_salida, marca_origen, resumen)
-         VALUES
-            ('completo', now(), now(), 0, '2026-12-11 11:45:00-06', '{}'),
-            ('incremental', now(), now(), 1, NULL, '{}')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    let r = api.ok(ruta, ADMIN).await;
-    assert_eq!(r["ultimo_refresco"], "2026-12-11T11:45:00-06:00");
-    assert_eq!(r["atrasado"], false);
-    sqlx::query("UPDATE importador_corridas SET marca_origen=marca_origen-interval '1 second'")
-        .execute(&pool)
-        .await
-        .unwrap();
-    assert_eq!(api.ok(ruta, ADMIN).await["atrasado"], true);
     sqlx::query("SELECT tracker_cambiar_fase(true,'prueba')")
         .execute(&pool)
         .await
@@ -110,6 +92,7 @@ async fn r20_fase_pide_sesion_no_se_cachea_y_distingue_copia_atrasada_y_desconoc
     let r = api.ok(ruta, ADMIN).await;
     assert_eq!(r["solo_lectura"], false);
     assert_eq!(r["escritura_nativa"], true);
+    assert_eq!(r["ultimo_refresco"], json!(null));
     assert_eq!(r["atrasado"], false);
     sqlx::query("DELETE FROM capacidad_escritura")
         .execute(&pool)

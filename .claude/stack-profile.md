@@ -1,8 +1,8 @@
 ---
 status: approved      # proposed | approved
 exposure: internal    # public (indexable, se propone SEO) | internal | unknown
-fingerprint: 207586731  # salida de: bash scripts/detect-stack --fingerprint
-mode: migration       # normal | migration (stack destino de docs/stack.md)
+fingerprint: 3857434259  # salida de: bash scripts/detect-stack --fingerprint
+mode: normal       # normal | migration (stack destino de docs/stack.md)
 updated: 2026-12-15
 ---
 
@@ -36,13 +36,11 @@ updated: 2026-12-15
 
 ## Stack detectado
 
-Hoy `detect-stack` solo ve el origen dentro de `legacy/` (submódulos de solo
-lectura). En modo migración se cubre el **destino**.
+La migración terminó en `migracion-limpieza`: `detect-stack` ve solo el
+**destino**.
 
 | Categoría | Tecnología | Evidencia |
 |---|---|---|
-| lang (origen) | php | legacy/bitacora/composer.json — no se buscan skills |
-| infra (origen) | docker, docker-compose | legacy/bitacora/Dockerfile, legacy/planificador/docker-compose.yml |
 | framework | axum 0.8 (Rust 1.100, Tokio, SQLx 0.9, tower-http, utoipa) | destino: docs/stack.md |
 | framework | react 19 + vite 8 + TanStack Router/Query/Table/Form | destino: docs/stack.md |
 | ui | tailwind 4, maplibre-gl 6 | destino: docs/stack.md |
@@ -115,7 +113,7 @@ React + PostgreSQL): aplican diseño visual, frontend, backend y base de datos.
 
 ## Para desinstalar al terminar la migración
 
-Ninguna temporal propuesta. No hay skills del origen instaladas.
+Ninguna temporal propuesta. No hay skills del origen instaladas. (Cerrado en `migracion-limpieza`: `mode: normal` y `skills-lock verify` sin bajas.)
 
 | Skill | Motivo |
 |---|---|

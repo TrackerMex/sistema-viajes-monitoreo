@@ -6,11 +6,6 @@
 # Detalle de cada variable: docs/conventions.md («Variables de entorno»).
 [env]
 DATABASE_URL = "postgres://tracker:tracker@localhost:5433/tracker"
-LEGACY_DATABASE_URL = "mysql://bitacora:bitacora@localhost:3307/bitacora"
-# Solo para las pruebas del importador: la cuenta root de legacy-db, con la que
-# cada prueba crea su propia base MariaDB y un usuario con solo SELECT. La
-# aplicación nunca la lee.
-LEGACY_ADMIN_DATABASE_URL = "mysql://root:root@localhost:3307/"
 # Origen de la web de desarrollo (pnpm dev), aceptado en el `azp` del token de
 # Clerk (migracion-auth-roles, R5). CLERK_ISSUER no va aquí: depende de la
 # instancia de Clerk de cada quien y se define en el entorno.

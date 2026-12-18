@@ -7,14 +7,12 @@ use axum::{
     http::{Method, Request, header},
 };
 use comun::{
-    importador::{correr_bien, filas},
+    filas,
     lectura::{ADMIN, Api, EDITOR_BAJIO, LECTOR_BAJIO, MONITORISTA, escenario},
-    maria::{self, BaseMaria},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
-use tracker_api::importador::Modo;
 
 const COLA: &str = "/api/v2/incidencias";
 const DETALLE: &str = "/api/v2/viajes/5";
@@ -73,32 +71,20 @@ async fn guardar(
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
-async fn r17_importar_dos_veces_sin_materializar_ni_inventar_historial(pool: PgPool) {
+async fn r17_escenario_sin_materializar_ni_inventar_historial(pool: PgPool) {
     escenario(&pool).await;
     let api = Api::nueva(pool.clone()).await;
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    let mut primera = None;
-    for modo in [
-        Modo::Completo,
-        Modo::Completo,
-        Modo::Incremental,
-        Modo::Incremental,
-    ] {
-        correr_bien(modo, &pool, &base).await;
-        let viaje = api.ok(COLA, ADMIN).await;
-        let seguimiento = api.ok(&format!("{COLA}?origen=seguimiento"), ADMIN).await;
-        for cola in [&viaje, &seguimiento] {
-            assert!(cola["total"].as_i64().unwrap() > 0);
-            for fila in cola["incidencias"].as_array().unwrap() {
-                assert_eq!(fila["estado"], "abierta");
-                assert_eq!(fila["importada"], true);
-            }
+    let viaje = api.ok(COLA, ADMIN).await;
+    let seguimiento = api.ok(&format!("{COLA}?origen=seguimiento"), ADMIN).await;
+    for cola in [&viaje, &seguimiento] {
+        assert!(cola["total"].as_i64().unwrap() > 0);
+        for fila in cola["incidencias"].as_array().unwrap() {
+            assert_eq!(fila["estado"], "abierta");
+            assert_eq!(fila["importada"], true);
         }
-        let datos = (viaje, seguimiento);
-        assert_eq!(&datos, primera.get_or_insert_with(|| datos.clone()));
-        assert_eq!(filas(&pool, "bitacora_eventos").await, 0);
-        assert_eq!(filas(&pool, "estados_incidencia").await, 0);
     }
+    assert_eq!(filas(&pool, "bitacora_eventos").await, 0);
+    assert_eq!(filas(&pool, "estados_incidencia").await, 0);
 }
 
 #[sqlx::test(migrator = "tracker_api::db::MIGRATOR")]
