@@ -3501,7 +3501,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -3585,7 +3585,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -3594,7 +3594,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description solo_lectura durante la convivencia (al escribir) */
+            /** @description solo_lectura durante la convivencia */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3674,7 +3674,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -3683,7 +3683,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description solo_lectura durante la convivencia (al escribir) */
+            /** @description solo_lectura durante la convivencia */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -3767,7 +3767,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -3776,7 +3776,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description solo_lectura durante la convivencia (al escribir) */
+            /** @description solo_lectura durante la convivencia */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4798,7 +4798,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -4857,7 +4857,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -5829,7 +5829,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -9344,7 +9344,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -9425,7 +9425,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDeLaApi"];
                 };
             };
-            /** @description error_interno (provisional de la parte 1) */
+            /** @description error_interno */
             500: {
                 headers: {
                     [name: string]: unknown;

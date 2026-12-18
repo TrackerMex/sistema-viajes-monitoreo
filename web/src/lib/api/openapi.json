@@ -105,7 +105,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -216,7 +216,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -226,7 +226,7 @@
             }
           },
           "503": {
-            "description": "solo_lectura durante la convivencia (al escribir)",
+            "description": "solo_lectura durante la convivencia",
             "content": {
               "application/json": {
                 "schema": {
@@ -327,7 +327,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -337,7 +337,7 @@
             }
           },
           "503": {
-            "description": "solo_lectura durante la convivencia (al escribir)",
+            "description": "solo_lectura durante la convivencia",
             "content": {
               "application/json": {
                 "schema": {
@@ -448,7 +448,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -458,7 +458,7 @@
             }
           },
           "503": {
-            "description": "solo_lectura durante la convivencia (al escribir)",
+            "description": "solo_lectura durante la convivencia",
             "content": {
               "application/json": {
                 "schema": {
@@ -1627,7 +1627,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -1698,7 +1698,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -2921,7 +2921,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -6943,7 +6943,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
@@ -7044,7 +7044,7 @@
             }
           },
           "500": {
-            "description": "error_interno (provisional de la parte 1)",
+            "description": "error_interno",
             "content": {
               "application/json": {
                 "schema": {
