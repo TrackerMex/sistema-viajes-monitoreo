@@ -205,3 +205,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #5)
 - Unión 20: init de oc2 sigue (~32 min, único formato ya corregido en árbol sin commitear). Motor 18: init de revisión final de agy en curso (~9 min, segundo en paralelo). Al pasar ambos: fusión de la 20 primero, cierre 21/24; luego 18 (22/24).
 - Nada despachado esta corrida (límite de 2 inits alcanzado).
+
+## Corrida 2026-12-17 (automatización v2 #6)
+- Unión 20: init sigue (~42 min). Motor 18: init de revisión final de agy sigue (~19 min). Ambos agentes esperan su shell en segundo plano.
+- Nada despachado (2 inits vivos = límite).
