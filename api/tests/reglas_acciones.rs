@@ -124,10 +124,7 @@ async fn viaje_con_tramo(
 
 async fn accion_pendiente(api: &Api, tipo: &str) -> Value {
     let lista = api
-        .ok(
-            &format!("/api/v2/acciones?estado=pendiente&limite=50"),
-            MONITORISTA,
-        )
+        .ok("/api/v2/acciones?estado=pendiente&limite=50", MONITORISTA)
         .await;
     lista["acciones"]
         .as_array()
@@ -537,11 +534,11 @@ async fn r12_citas_empalmadas_una_accion_por_viaje_sin_mezclar_clientes(pool: Pg
         .filter(|a| a["regla"] == "citas_empalmadas")
         .collect();
     assert_eq!(de_citas.len(), 2, "{lista}");
-    let propia = de_citas
+    let propia = (*de_citas
         .iter()
         .find(|a| a["viaje_id"] == viaje_a)
-        .expect("falta la acción del viaje A")
-        .clone();
+        .expect("falta la acción del viaje A"))
+    .clone();
     // Su borrador solo trae datos de su viaje: nada del otro folio.
     let mensaje = propia["parametros"]["mensaje"].as_str().unwrap();
     assert!(mensaje.contains("Planta Silao"), "{mensaje}");
