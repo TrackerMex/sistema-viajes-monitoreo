@@ -403,3 +403,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #58)
 - 21: oc4 commiteó la adaptación de pruebas sin importador (1e025ac) y reescribe tracker-local/init.config sin MariaDB legacy (compose de ensayo/fixtures/línea base eliminados del árbol en curso).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #59)
+- 21: oc4 commiteó el retiro de mysql/compose legacy/scripts de convivencia (b905fc1), docs sin referencias vivas (7677e01) y el retiro de submódulos legacy + .gitmodules tras etiqueta pre-limpieza-legacy (e088b29). Sigue adaptando pruebas (choque de id de siembra en auth_rls/convivencia_fase).
+- Nada despachado esta corrida.
