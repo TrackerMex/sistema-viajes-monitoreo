@@ -12,6 +12,63 @@ verde; el init se detuvo en ese fallo, así que las suites posteriores a
 `auth_usuario` en el orden de `cargo test` no se ejecutaron en esta corrida
 (salvo las focalizadas de paridad que corrí aparte, abajo).
 
+---
+
+## Segunda corrida (sobre `fa74df8` + arreglo de `e8636bc`)
+
+Fecha: 2026-12-18
+Versión revisada: `e8636bc` (rama `feat/migracion-limpieza`), tras el arreglo de
+tracker-oc4 al bloqueante de la primera corrida (`fa74df8`, vínculos
+idempotentes).
+Base: `tracker_dev_21` en el PostgreSQL de 5433 (recreada y migrada con la
+`0024` antes de la primera corrida; la misma plantilla sirvió para esta).
+
+**VEREDICTO FINAL: CAMBIOS** — el bloqueante anterior quedó corregido y
+verificado, pero esta corrida encontró otro fallo real, también en una prueba
+adaptada por la limpieza.
+
+### Evidencia de la segunda corrida
+
+- **`auth_usuario` ya pasa**: en esta corrida la suite fue **7/7** (incluida
+  `r13_el_escenario_importado_entra_como_dice_la_tabla`), gracias al
+  `ON CONFLICT (usuario_id) DO NOTHING` de `fa74df8`. El hallazgo de la
+  primera corrida está cerrado.
+- **`./init.sh` completo sobre `e8636bc`** (`DATABASE_URL=…5433/tracker_dev_21
+  CARGO_BUILD_JOBS=4 E2E_PUERTO=4191`, desacoplado con log fuera del repo):
+  **FALLÓ con exit `101`** en la etapa de tests, en `convivencia_rol_api`
+  (abajo). Antes de detenerse: entorno, dependencias, coherencia y build en
+  verde, y 17 suites de `cargo test` en verde. Vitest, el gate de formato,
+  Playwright y la auditoría no se alcanzaron en esta corrida; el arreglo de
+  formato de oc4 (`e8636bc` es solo la prueba de `convivencia_estado`; el
+  formato de `domain/corte.rs` viene de `9c4ad65` de la 17 y aquí no se
+  re-verificó por el gate) no se juzga con esta corrida. El árbol quedó limpio.
+
+### Nuevo hallazgo bloqueante
+
+1. **`api/tests/convivencia_rol_api.rs::r25_r11_dos_aplicaciones_router_real_y_permisos_con_y_sin_sesion`**
+   falla en `sin_permiso` (`convivencia_rol_api.rs:329`): alguna sentencia de
+   la sonda **sí se concedió** (`rows_affected: 0`) donde la prueba exige `42501`.
+   - **Causa:** la adaptación de la limpieza (`1e025ac`) reemplazó el catálogo
+     cerrado `TABLAS` del importador por **todas** las tablas de `pg_tables`
+     (`convivencia_rol_api.rs:385`), y entre ellas está `capacidad_escritura`,
+     que el rol limitado sí puede leer por diseño: hereda `tracker_servicio`
+     (`db/produccion/rol-api.sql:11`) y la `0006` concede `SELECT` sobre
+     `capacidad_escritura` a `tracker_servicio` (`0006_convivencia.sql:32`);
+     el propio `rol-api.sql:60` exceptúa esa tabla («Fuera de una sesión solo
+     se lee la capacidad»). El `SELECT … LIMIT 0` de la sonda tiene éxito con
+     0 filas y `expect_err` se cae. Determinista: se reprodujo corriendo la
+     prueba sola (1 passed, 1 failed, dos veces).
+   - **Arreglo sugerido (no aplicado: esta revisión no edita código):** excluir
+     `capacidad_escritura` de la lista de `pg_tables` de la sonda en
+     `comprobar_permisos` (como ya se excluyen `_sqlx_migrations` y
+     `spatial_ref_sys` en `:386`), que es la misma excepción que declara
+     `rol-api.sql:60`; y repetir `./init.sh` completo hasta el final.
+
+El resto del veredicto de la primera corrida sigue vigente (criterios §6.6 en
+local, paridad 57/57 en focalizadas, `stack-check` y `skills-lock` en verde,
+producción en la checklist del humano); lo único que cambia es este fallo,
+real y de esta corrida.
+
 ## Hallazgo bloqueante
 
 1. **`api/tests/auth_usuario.rs::r13_el_escenario_importado_entra_como_dice_la_tabla`
