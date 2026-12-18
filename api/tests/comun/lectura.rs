@@ -24,12 +24,9 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
-use tracker_api::importador::Modo;
 use tracker_api::routes::router;
 
 use super::clerk::{JwksLocal, RelojDePrueba, estado, llave_principal, reclamos};
-use super::importador::correr_bien;
-use super::maria::{self, BaseMaria};
 
 pub const ADMIN: i64 = 1;
 pub const MONITORISTA: i64 = 2;
@@ -48,30 +45,16 @@ pub fn clerk_de(id: i64) -> String {
     format!("user_escenario{id}")
 }
 
-/// Carga el escenario en MariaDB con la fecha ancla, lo importa completo a
-/// `pool` y prepara a los usuarios: el lector del cliente 1 (8), vínculo de
-/// Clerk para los siete y las decisiones de rol de `admin`, `monitorista` y
-/// `cliente_editor`.
+/// Siembra el escenario directo en PostgreSQL (migracion-limpieza, R5):
+/// `escenario_postgres.sql` es la misma siembra que antes se cargaba en
+/// MariaDB y se importaba, ya con el lector del cliente 1 (8), los vínculos
+/// de Clerk y las decisiones de rol de `admin`, `monitorista` y
+/// `cliente_editor` preparados. Sin MariaDB ni importador.
 pub async fn escenario(pool: &PgPool) {
-    let base = BaseMaria::en_fecha_ancla(maria::CON_ESCENARIO).await;
-    correr_bien(Modo::Completo, pool, &base).await;
-    drop(base);
-    sqlx::raw_sql(
-        "INSERT INTO usuarios (id, email, password_hash, nombre, role) \
-         SELECT 8, 'lector.norte@bitacora.local', password_hash, 'Lector Norte', 'lector' \
-           FROM usuarios WHERE id = 3; \
-         INSERT INTO usuario_clientes (usuario_id, cliente_id) VALUES (8, 1); \
-         INSERT INTO vinculos_clerk (usuario_id, clerk_user_id) \
-         SELECT id, 'user_escenario' || id FROM usuarios WHERE id BETWEEN 1 AND 8 AND id <> 7; \
-         INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por) \
-         SELECT id, d.rol::rol_usuario, role, 'Prueba de lectura' \
-           FROM usuarios \
-           JOIN (VALUES (1, 'admin'), (2, 'monitorista'), (5, 'cliente_editor')) \
-                AS d (usuario, rol) ON d.usuario = usuarios.id;",
-    )
-    .execute(pool)
-    .await
-    .expect("no se pudieron preparar los usuarios del escenario");
+    sqlx::raw_sql(include_str!("../fixtures/paridad/escenario_postgres.sql"))
+        .execute(pool)
+        .await
+        .expect("no se pudo sembrar el escenario en PostgreSQL");
 }
 
 /// Una respuesta de la API.
