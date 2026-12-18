@@ -1,8 +1,8 @@
 # tracker — Status
 
 **Última actualización**: 2026-12-17
-**Features completadas**: 22/24 (`feature_list.json`)
-**Siguiente entrega local** — la 17 (corte) y la 21 (limpieza), ambas ejecutadas en local; la producción queda en la checklist del humano (`progress/pendiente-humano-final.md`). [Continuar con Claude Code](#continuar-con-claude-code)
+**Features completadas**: 23/24 (`feature_list.json`)
+**Siguiente entrega local** — la 21 (limpieza) en local; la producción (ventana del corte, PHP y MariaDB) queda en la checklist del humano (`progress/pendiente-humano-final.md`). [Continuar con Claude Code](#continuar-con-claude-code)
 **En producción**: no
 
 ---
@@ -68,7 +68,8 @@ Los comandos de la app (`docker compose -f compose.dev.yml up -d db legacy-db`,
 - Mensajes por viaje (23) aprobada y fusionada a `main` local el 2026-12-17: conversación monitoreo↔cliente con campana y marcas por último mensaje visto, y aviso al operador por WhatsApp con enlace `wa.me`. [Revisión](progress/review_mensajes-viaje.md).
 - Mapa en vivo (20) aprobada y fusionada a `main` local el 2026-12-17: seguimiento en vivo con MapLibre, receptor GPS por equipo confirmado e ingesta de posiciones; el enlace público muestra el mapa siguiendo el tramo en curso. [Revisión](progress/mapa-en-vivo/review-20.md).
 - Motor de reglas (18) aprobada y fusionada a `main` local el 2026-12-17: reglas con umbral editable, alertas y acciones propuestas que una persona aprueba, edita o descarta, job por minuto, canal SSE y aviso al cliente por la conversación del viaje. [Revisión](progress/review_motor-reglas.md).
-- Las 2 funcionalidades restantes tienen especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
+- Corte de migración (17) aprobada y fusionada a `main` local el 2026-12-18 en su alcance local: ensayo completo con datos sintéticos y conteos verificados, reversa probada, decisiones de Sheets/Make y retiros por endpoint asentados; la ventana productiva queda en la checklist del humano. [Revisión](progress/review_migracion-corte.md).
+- La funcionalidad restante tiene especificación aprobada y, salvo las que ya están en curso, su reparto de trabajo en `progress/<feature>/`. Por decisión del usuario, el despliegue y las pruebas con datos reales de R27 y R28 permanecen en el [control de lanzamiento](progress/produccion-pendiente.md).
 - Inventario del PHP en `docs/api-legacy.md`: 84 endpoints (45 Bitácora, 39
   Planificador) con su feature de destino y marcas de seguridad; 190 fotografías
   de 35 lecturas para las pruebas de paridad (`api/tests/fixtures/paridad/`).
@@ -126,6 +127,8 @@ Pendientes fuera de este repo:
 ---
 
 ## Última sesión
+
+**2026-12-18** — Corte (17) fusionada a `main` local tras la aprobación (init completo y Playwright en verde; ensayo sintético, reversa y decisiones verificados en local). La ventana productiva queda en la checklist del humano; sigue la 21 en local.
 
 **2026-12-17** — Motor de reglas (18) fusionada a `main` local tras la aprobación con evidencia real (init completo en verde, contrato regenerado, Playwright completo 544/0 y specs heredados actualizados). Siguen la 17 y la 21 en local.
 
