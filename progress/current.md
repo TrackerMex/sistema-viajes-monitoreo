@@ -290,3 +290,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #27)
 - 18: la cuarta corrida de agy terminó su ./init.sh completo EN VERDE sobre 3a592ba (salida 0 en 16m01s; importaciones_paridad 3/3, lectura_openapi 8/8, reglas_* 28/28, Vitest 1231/1231). Playwright completo (616) en curso en su panel; al cerrar asienta veredicto (se espera APROBADO) y sigue la fusión a main (22/24).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #28)
+- 18: init completo ya en verde (reportado por agy); Playwright completo (616) sigue corriendo en su panel. Al cerrar: veredicto final en review_motor-reglas.md, commit de solo ese archivo, y el leader fusiona feat/motor-reglas a main (esperar conflictos menores en feature_list/STATUS/openapi; regenerar contrato tras fusionar).
+- Nada despachado esta corrida.
