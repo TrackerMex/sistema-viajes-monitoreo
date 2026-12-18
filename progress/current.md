@@ -425,3 +425,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #64)
 - 21: oc3 asentó CAMBIOS con un solo bloqueante (auth_usuario r13: INSERT duplicado contra la siembra del fixture escenario_postgres.sql, 23505 vinculos_clerk_pkey), todo lo demás verde/focalizado. Despachado a oc4 el arreglo idempotente ON CONFLICT DO NOTHING en ese INSERT (sin tocar el fixture) + suite en verde; tras su commit, oc3 repetirá el init completo.
+
+## Corrida 2026-12-18 (automatización v2 #65)
+- 21: oc4 commiteó el arreglo idempotente de r13 (fa74df8). Despachada a oc3 la segunda corrida completa de revisión (init desacoplado + Playwright + auditoría) y veredicto final en review_migracion-limpieza.md. Al aprobar: fusión a main y cierre honesto de la 21 (24/24 con producción en checklist).
