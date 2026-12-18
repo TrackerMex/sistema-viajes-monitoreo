@@ -237,3 +237,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #13)
 - 18: oc4 implementa la Parte 2 (commits de esquema nativo sin FK/ci_ai; casos/reglas y db en curso).
 - Preparación 17 en paralelo (solo docs): sq2 inventario de equivalencia endpoint por endpoint en todo-union; oc2 plan del ensayo local de corte. La implementación de la 17 arranca cuando la 18 cierre.
+
+## Corrida 2026-12-17 (automatización v2 #14)
+- 18: oc4 sigue en la Parte 2 (casos/reglas, db, R19 en curso; sin commits nuevos desde 19:09).
+- 17 prep: sq2 terminó inventario-equivalencia.md y oc2 ensayo-plan.md en todo-union. Despachado a agy2 el inventario prep de la 21 (skills temporales, referencias legacy/importador, checklist §6.6).
