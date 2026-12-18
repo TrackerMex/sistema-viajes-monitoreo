@@ -422,3 +422,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #63)
 - 21: oc3 preparó tracker_dev_21 con la 0024, quitó el resto vacío de legacy/ y lanzó el init desacoplado; verifica en ligero R3/R4/R7/R8 mientras corre.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #64)
+- 21: oc3 asentó CAMBIOS con un solo bloqueante (auth_usuario r13: INSERT duplicado contra la siembra del fixture escenario_postgres.sql, 23505 vinculos_clerk_pkey), todo lo demás verde/focalizado. Despachado a oc4 el arreglo idempotente ON CONFLICT DO NOTHING en ese INSERT (sin tocar el fixture) + suite en verde; tras su commit, oc3 repetirá el init completo.
