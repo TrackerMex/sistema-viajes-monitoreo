@@ -311,3 +311,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #33)
 - 18: oc4 commiteó los specs e2e actualizados (1e60207) con Playwright completo 544 passed, 0 failed. Despachada a oc3 la verificación final independiente (repetir Playwright completo) y el veredicto final en review_motor-reglas.md (+ commitear review-motor-api.md). Al aprobar: fusión a main y cierre 22/24.
+
+## Corrida 2026-12-17 (automatización v2 #34)
+- 18: oc3 repite el Playwright completo como verificación independiente (en curso); al cerrar asienta el veredicto final y commitea review + review-motor-api. Si aprueba: fusión a main y cierre 22/24 en la siguiente corrida.
+- Nada despachado esta corrida.
