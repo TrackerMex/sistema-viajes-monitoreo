@@ -304,3 +304,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #31)
 - 18: oc3 reescribió la cuarta corrida con evidencia real: init completo en verde (agy) y focalizadas verdes, PERO Playwright completo falló en 21 pruebas heredadas (inicio/despacho/viajes specs esperan la UI previa al PanelReglas R20 y al KPI/filtro En riesgo R16). Único bloqueante: actualizar esas expectativas + documentar en impl_motor-reglas.md. Despachado a oc4; tras su commit, oc3 verificará Playwright completo y asentará veredicto final.
+
+## Corrida 2026-12-17 (automatización v2 #32)
+- 18: oc4 actualizó inicio/despacho/viajes specs e impl_motor-reglas.md (sin commitear) y corre el Playwright completo de verificación. Al commitear en verde: oc3 repetirá Playwright focalizado/completo y asentará veredicto final para fusionar.
+- Nada despachado esta corrida.
