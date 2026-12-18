@@ -4,6 +4,7 @@
 use super::{
     AppState,
     auth::UsuarioMonitoreo,
+    escritura::EscrituraNativa,
     respuestas::{ErrorDeLaApi, sin_cache},
 };
 use crate::error::AppError;
@@ -150,6 +151,8 @@ pub async fn listar(
 )]
 pub async fn editar(
     _monitoreo: UsuarioMonitoreo,
+    // Fase antes que el cuerpo (R25): apagada responde 503 sin validar nada.
+    _escritura: EscrituraNativa,
     State(_estado): State<AppState>,
     Path(_id): Path<i64>,
     _cabeceras: HeaderMap,
@@ -168,6 +171,7 @@ pub async fn editar(
 )]
 pub async fn aprobar(
     _monitoreo: UsuarioMonitoreo,
+    _escritura: EscrituraNativa,
     State(_estado): State<AppState>,
     Path(_id): Path<i64>,
     _cabeceras: HeaderMap,
@@ -186,6 +190,7 @@ pub async fn aprobar(
 )]
 pub async fn descartar(
     _monitoreo: UsuarioMonitoreo,
+    _escritura: EscrituraNativa,
     State(_estado): State<AppState>,
     Path(_id): Path<i64>,
     _cabeceras: HeaderMap,

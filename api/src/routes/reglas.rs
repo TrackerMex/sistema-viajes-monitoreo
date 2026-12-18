@@ -4,6 +4,7 @@
 use super::{
     AppState,
     auth::UsuarioAdmin,
+    escritura::EscrituraNativa,
     respuestas::{ErrorDeLaApi, sin_cache, solo_get},
 };
 use crate::error::AppError;
@@ -129,6 +130,8 @@ enum RespuestasEdicionRegla {
 )]
 pub async fn actualizar(
     _admin: UsuarioAdmin,
+    // Fase antes que el cuerpo (R25): apagada responde 503 sin validar nada.
+    _escritura: EscrituraNativa,
     State(_estado): State<AppState>,
     Path(_clave): Path<String>,
     Json(_cuerpo): Json<EditarRegla>,
