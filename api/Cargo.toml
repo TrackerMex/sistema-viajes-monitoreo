@@ -60,13 +60,12 @@ sha2 = { version = "=0.11.3", default-features = false }
 # SHA-1 de la firma de ruta al aplicar un lote (migracion-importar-informes,
 # R16): el mismo que trae el PHP para la etiqueta del catálogo.
 sha1 = "=0.11.0"
-# postgres: la base de la API. mysql: el importador lee la MariaDB legacy
-# (migracion-importador) con consultas en tiempo de ejecución, sin macros.
+# Solo PostgreSQL: el driver de MariaDB salió en migracion-limpieza con
+# el importador (R4).
 sqlx = { version = "=0.9.1", default-features = false, features = [
   "runtime-tokio",
   "tls-rustls-ring-native-roots",
   "postgres",
-  "mysql",
   "macros",
   "migrate",
 ] }
@@ -115,10 +114,6 @@ async-compression = { version = "=0.4.54", features = ["tokio", "brotli", "gzip"
 # Para llamar al Router en las pruebas sin abrir un puerto (oneshot). Ya es
 # dependencia de axum: no agrega crates al Cargo.lock.
 tower = { version = "=0.5.3", features = ["util"] }
-# Inventario legacy (migracion-inventario-legacy): expresiones regulares sobre
-# el texto de los PHP (API meta::Regex). Ya estaba en Cargo.lock (por
-# tracing-subscriber): no agrega crates. sha2 pasó a dependencia normal.
-regex-automata = "=0.4.19"
 # migracion-auth-roles: llaves RSA generadas al empezar cada prueba (ninguna
 # llave privada se versiona). Ya llega por jsonwebtoken; con sus features por
 # defecto suma pkcs1, pkcs8 y spki para pasar la llave a jsonwebtoken (DER).

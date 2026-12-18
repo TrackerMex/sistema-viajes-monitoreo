@@ -64,10 +64,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 echo "Preparando bases aisladas con viajes de prueba…"
-compose up -d --wait --wait-timeout 180 db legacy-db
+compose up -d --wait --wait-timeout 180 db
 pg=$(compose port db 5432)
-maria=$(compose port legacy-db 3306)
-[[ $pg =~ ^127\.0\.0\.1:[0-9]+$ && $maria =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 1
+[[ $pg =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 1
 psql_local() {
   compose exec -T db psql -Xq -v ON_ERROR_STOP=1 -U tracker -d tracker_local
 }
@@ -78,7 +77,6 @@ DO $$
 BEGIN
     IF current_database() <> 'tracker_local' OR current_user <> 'tracker'
        OR (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM false
-       OR EXISTS (SELECT FROM importador_corridas)
        OR EXISTS (SELECT FROM viajes)
        OR EXISTS (SELECT FROM bitacora_eventos) THEN
         RAISE EXCEPTION 'Monitoreo necesita una base local nueva y en modo lectura';
@@ -87,20 +85,15 @@ END
 $$;
 SQL
 fi
-{
-  echo "SET time_zone = '-06:00';"
-  cat api/tests/fixtures/importador/planificador.sql
-  echo
-  cat api/tests/fixtures/paridad/escenario.sql
-} | compose exec -T legacy-db mariadb -ubitacora -pbitacora bitacora
 
 # Solo hay conexiones a las dos bases de este proceso. No se heredan variables
 # de producción ni se necesita cargar un archivo de configuración del usuario.
 dueno="postgres://tracker:tracker@$pg/tracker_local"
 DATABASE_URL="$dueno" cargo build --locked --manifest-path api/Cargo.toml --bin tracker-api
 binario=api/target/debug/tracker-api
-env -i PATH="$PATH" DATABASE_URL="$dueno" LEGACY_DATABASE_URL="mysql://bitacora:bitacora@$maria/bitacora" \
-  "$binario" importar completo
+# Siembra directa en PostgreSQL (migracion-limpieza, R5): el mismo escenario
+# de paridad, sin MariaDB ni importador.
+psql_local < api/tests/fixtures/paridad/escenario_postgres.sql
 
 clave=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
 {
@@ -110,7 +103,7 @@ clave=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
   printf "\nALTER ROLE tracker_api PASSWORD '%s';\n" "$clave"
 } | psql_local
 
-# El dueño local enciende la fase tras comprobar la importación + perfiles.
+# El dueño local enciende la fase tras comprobar la siembra + perfiles.
 # El servidor conserva su rol restringido y valida cada escritura.
 if [[ $modo == monitoreo ]]; then
   psql_local <<'SQL'
@@ -118,10 +111,9 @@ DO $$
 BEGIN
     IF current_database() <> 'tracker_local' OR current_user <> 'tracker'
        OR (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM false
-       OR NOT EXISTS (SELECT FROM importador_corridas WHERE modo = 'completo' AND codigo_salida = 0)
        OR NOT EXISTS (SELECT FROM vinculos_clerk WHERE usuario_id = 2 AND clerk_user_id = 'user_escenario2')
        OR NOT EXISTS (SELECT FROM vinculos_clerk WHERE usuario_id = 4 AND clerk_user_id = 'user_escenario4') THEN
-        RAISE EXCEPTION 'Falta el escenario importado de monitoreo local';
+        RAISE EXCEPTION 'Falta el escenario sembrado de monitoreo local';
     END IF;
     PERFORM tracker_cambiar_fase(true, 'tracker-local --monitoreo');
     IF (SELECT encendida FROM capacidad_escritura WHERE unica) IS DISTINCT FROM true THEN
