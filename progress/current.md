@@ -265,3 +265,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #20)
 - 18: init relanzado de agy en curso (~14 min); oc4 con ajuste sin commitear en routes/eventos.rs. Veredicto al cerrar; si trae CAMBIOS menores, correcciones cortas y repetición.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #21)
+- 18: init relanzado de agy sigue (~24 min); oc4 con ajustes sin commitear en eventos.rs y reglas_sse.rs. Veredicto al cerrar; cualquier resto va como corrección corta y repetición final.
+- Nada despachado esta corrida.
