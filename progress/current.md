@@ -315,3 +315,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #34)
 - 18: oc3 repite el Playwright completo como verificación independiente (en curso); al cerrar asienta el veredicto final y commitea review + review-motor-api. Si aprueba: fusión a main y cierre 22/24 en la siguiente corrida.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #36) — CIERRE DE LA 18
+- La 18 quedó fusionada a main (merge 09b7ed9 de oc4 con los 24 conflictos resueltos conservando mapa+motor, contrato regenerado y focalizadas en verde sobre tracker_dev_20_integracion con la 0019 aplicada). Cierre: feature_list done, STATUS 22/24 (4563732), grafo regenerado, borrados motor-18/api/target y la caché target-motor18. Disco 36% usado.
+- Despachada a oc4 la implementación local de la 17 en feat/migracion-corte (worktree corte-17): ensayo sintético completo, reversa probada, decisiones Sheets/Make y retiros por endpoint, traceability al día. Revisor independiente después (oc3).
