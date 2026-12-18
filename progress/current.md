@@ -437,3 +437,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #68)
 - 21: segunda corrida de oc3 en CAMBIOS por un fallo real nuevo y acotado: convivencia_rol_api::r25... exige 42501 en todas las tablas pero capacidad_escritura sí es legible por el rol limitado por diseño (rol-api.sql:60). Despachada a oc4 la exclusión de esa tabla en la sonda de comprobar_permisos + suite en verde; tras su commit, oc3 repetirá el init completo (tercera corrida).
+
+## Corrida 2026-12-18 (automatización v2 #69)
+- 21: oc4 commiteó la exclusión de capacidad_escritura en la sonda (1c6b7e0). Despachada a oc3 la tercera corrida completa de revisión (init desacoplado + Playwright + auditoría) y veredicto final en review_migracion-limpieza.md. Al aprobar: fusión a main y cierre honesto de la 21 (24/24 local; producción en checklist).
