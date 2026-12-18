@@ -276,3 +276,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #23)
 - 18: la tercera sección del review de agy cita bc09cf1 con evidencia idéntica a la segunda corrida, pese a correr sobre HEAD posterior (Parte 2 commiteada en 9033bb9/eac388d, fix de fase ec68e2e, formato b35382d). Se le pidió rehacer la sección con la salida real de su corrida + focalizadas de confirmación (convivencia_escritura, DialogoAvisoOperador, format --check) sobre bc1d5de.
+
+## Corrida 2026-12-17 (automatización v2 #24)
+- 18: tercera corrida de agy asentada con evidencia real (551da14): todo resuelto (Parte 2, convivencia, esquema, DialogoAviso 11/11, Vitest 1231/1231, formato) EXCEPTO el contrato OpenAPI/TS sin regenerar tras 9033bb9 (importaciones_paridad r41 + lectura_openapi r27). Despachada la regeneración + verificación focal + traceability status a oc4; tras su commit, agy repetirá el init completo.
