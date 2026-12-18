@@ -395,3 +395,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #56)
 - 21: oc4 adapta las suites al retiro del importador/sync (accesos, auth, calidad, clerk) con borrados en curso; legacy/ aún presente en limpieza-21 (retiro posterior en su orden).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #57)
+- 21: oc4 sigue adaptando suites a los retiros (sin commits nuevos desde ecbdde4); legacy/ aún presente en limpieza-21.
+- Nada despachado esta corrida.
