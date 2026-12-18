@@ -175,11 +175,11 @@ pub async fn eventos(
         }
     });
 
-    Ok(Response::builder()
+    Response::builder()
         .header(header::CONTENT_TYPE, "text/event-stream")
         .header(header::CACHE_CONTROL, "no-store")
         .body(Body::from_stream(flujo))
-        .expect("la respuesta SSE siempre es válida"))
+        .map_err(|_| AppError::Interno)
 }
 
 async fn vigente(st: &EstadoFlujo) -> bool {

@@ -137,9 +137,17 @@ async fn r17_un_disparo_del_job_llega_como_evento_alerta(pool: PgPool) {
     .unwrap();
     evaluar_reglas(&pool, ahora()).await.unwrap();
 
-    let bloque = siguiente_bloque(&mut flujo, &mut acumulado)
-        .await
-        .expect("el disparo debió llegar como evento SSE");
+    // Pueden llegar latidos antes que el evento si la pasada tardó: se leen
+    // bloques hasta el de la alerta.
+    let mut bloque = String::new();
+    for _ in 0..10 {
+        bloque = siguiente_bloque(&mut flujo, &mut acumulado)
+            .await
+            .expect("el disparo debió llegar como evento SSE");
+        if bloque.contains("event: alerta") {
+            break;
+        }
+    }
     assert!(bloque.contains("event: alerta"), "{bloque}");
     assert!(bloque.contains(&viaje.to_string()), "{bloque}");
 }

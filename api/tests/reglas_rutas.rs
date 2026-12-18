@@ -386,7 +386,7 @@ async fn r11_r16_resumen_y_filtro_en_riesgo(pool: PgPool) {
     // El listado de viajes filtra igual (R16): riesgo sí, retraso no entra.
     let lista = api
         .ok(
-            &format!("/api/v2/viajes?en_riesgo=true&limite=50&q=TN-RIESGO"),
+            "/api/v2/viajes?en_riesgo=true&limite=50&q=TN-RIESGO",
             MONITORISTA,
         )
         .await;
