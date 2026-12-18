@@ -27,6 +27,7 @@ ON CONFLICT (usuario_id) DO NOTHING;
 INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por)
 SELECT id, 'monitorista'::rol_usuario, role, 'Entorno local'
 FROM usuarios
-WHERE id = 2;
+WHERE id = 2
+ON CONFLICT (usuario_id) DO NOTHING;
 
 COMMIT;
