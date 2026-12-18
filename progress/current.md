@@ -391,3 +391,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #55)
 - 21: oc4 commiteó remedición §6.3 + ensayo de respaldo MariaDB (c99f944), retiro de refrescar/importar/clerk heredado/reversa (bbb4a7c, cableado d4ce7cd) y migración 0024 que retira las tablas del importador (ecbdde4). Sigue en curso.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #56)
+- 21: oc4 adapta las suites al retiro del importador/sync (accesos, auth, calidad, clerk) con borrados en curso; legacy/ aún presente en limpieza-21 (retiro posterior en su orden).
+- Nada despachado esta corrida.
