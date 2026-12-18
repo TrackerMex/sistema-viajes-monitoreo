@@ -294,3 +294,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #28)
 - 18: init completo ya en verde (reportado por agy); Playwright completo (616) sigue corriendo en su panel. Al cerrar: veredicto final en review_motor-reglas.md, commit de solo ese archivo, y el leader fusiona feat/motor-reglas a main (esperar conflictos menores en feature_list/STATUS/openapi; regenerar contrato tras fusionar).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #29)
+- 18: la cuarta sección de agy repite evidencia vieja de bc09cf1 pese a que su init sobre 3a592ba terminó en verde (16m01s, salida 0) y el leader verificó focalizadas en verde (convivencia 2/2, contrato 3/3+8/8, DialogoAviso 11/11, formato OK). Despachado a oc3: Playwright completo (616) en motor-18 + reescribir la sección con evidencia real y veredicto correcto, commiteando solo el review.
