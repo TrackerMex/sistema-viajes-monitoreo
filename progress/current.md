@@ -444,3 +444,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #70)
 - 21: tercera corrida de oc3 en curso (~10 min, único init vivo) sobre 1c6b7e0. Veredicto final al cerrar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #71)
+- 21: init de la tercera corrida de oc3 ya terminó (sin proceso init vivo); Playwright completo en curso (~5 min). Veredicto final al cerrar.
+- Nada despachado esta corrida.
