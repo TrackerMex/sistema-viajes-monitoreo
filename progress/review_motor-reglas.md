@@ -1,28 +1,25 @@
 # review: motor-reglas
 
-## Cuarta corrida (sobre `3a592ba`)
+## Cuarta corrida (sobre `3a592ba`, reescrita con evidencia de esta corrida)
 
 Fecha: 2026-12-18
-Versión revisada: `3a592ba` (`f30f2a4` + `3a592ba`, rama `feat/motor-reglas`, worktree `motor-18`)
+Versión revisada: `3a592ba` (rama `feat/motor-reglas`, worktree `motor-18`; esta sección se reescribió sobre la corrida ejecutada aquí, no sobre la copia anterior)
 Base de prueba: `postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18` · Playwright: `E2E_PUERTO=4183`
 
 **Veredicto: CAMBIOS**
 
-`./init.sh` completo ya pasa en verde (código `0`, contrato OpenAPI regenerado y `specs/motor-reglas/traceability.md` cerrado en `approved`), pero la suite completa de Playwright (`pnpm --dir web test:e2e`) falla en **21 pruebas** de `inicio.spec.ts`, `despacho.spec.ts` y `viajes.spec.ts` porque esas pruebas e2e heredadas siguen esperando los textos/conteos anteriores al reemplazo del panel provisional, el 6.º KPI («En riesgo») y el filtro «En riesgo».
+El init completo sobre `3a592ba` terminó en verde (corrida de agy) y las focalizadas que verificó el líder en shell normal también, pero **el Playwright completo de esta corrida falló en 21 pruebas** de `inicio.spec.ts`, `despacho.spec.ts` y `viajes.spec.ts`: esas pruebas e2e heredadas siguen esperando los textos y conteos anteriores al panel del motor (R20), al 6.º KPI «En riesgo» y al filtro «En riesgo» (R16).
 
 ### Evidencia de esta cuarta corrida
 
-- **`./init.sh` completo** (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5433/tracker_dev_18" CARGO_BUILD_JOBS=4 ./init.sh`): **VERDE** (código de salida `0`, 16m01s):
-  - `cargo build` + `vite build`: verde.
-  - `cargo test` completo (`0 failed`): incluyendo `auth_rls` (16/16), `convivencia_escritura` (2/2), `entorno_dev` (7/7), `esquema_paridad` (23/23), `importaciones_paridad` (3/3), `lectura_openapi` (8/8) y las 5 suites `reglas_*` (**28/28**: `reglas_acciones` 6, `reglas_aislamiento` 6, `reglas_evaluacion` 6, `reglas_rutas` 6, `reglas_sse` 4).
-  - Vitest completo (`pnpm --dir web test`): **114 passed, 0 failed** (**1231 passed, 0 failed** en 54.16s).
-  - `clippy`, `oxlint --deny-warnings` (`0 warnings, 0 errors` en 350 archivos), `scripts/format --check` (`OK formato al día`; `oxfmt` 648, `rustfmt` 358, `shfmt` 2), `tsc --noEmit` y `scripts/audit-deps` (`0` vulnerabilidades sobre `high`) en verde.
-- **Playwright completo (`E2E_PUERTO=4183 pnpm --dir web test:e2e`)**: **FALLÓ** (exit `1`, 16.7m: **523 passed, 21 failed, 72 skipped**):
-  - `web/e2e/despacho.spec.ts:152` (4 anchos: `1440`, `1024`, `768`, `390`): espera en `Acciones propuestas` el texto provisional `"No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas."` (reemplazado por `PanelReglas`, R20).
-  - `web/e2e/despacho.spec.ts:278` (4 anchos) y `web/e2e/viajes.spec.ts:101` (4 anchos): esperan 7 filtros en `button[aria-pressed]` y reciben 8 al haberse añadido `"En riesgo"`.
-  - `web/e2e/inicio.spec.ts:24` (4 anchos) y `:111` (`390` px): esperan la región `"Resumen de hoy"` (reemplazada por `PanelReglas`, R20).
-  - `web/e2e/inicio.spec.ts:148` (4 anchos): espera `5` botones en `Indicadores de hoy` y recibe `6` (por el KPI `"En riesgo"`, R16).
-  - Capturas restauradas después con `git restore 'progress/**/*.png'`.
+- **`./init.sh` completo sobre `3a592ba`** (corrida de agy): **VERDE** (código de salida `0`), con el contrato OpenAPI regenerado y `specs/motor-reglas/traceability.md` cerrado en `approved`.
+- **Focalizadas verificadas por el líder en shell normal**: `convivencia_escritura` **2/2**, `importaciones_paridad` **3/3**, `lectura_openapi` **8/8**, `DialogoAvisoOperador.test.tsx` **11/11** y `scripts/format --check` **OK**.
+- **Playwright completo de esta corrida** (`E2E_PUERTO=4183 pnpm --dir web test:e2e`, 16.7 min): **FALLÓ** (exit `1`: **523 passed, 21 failed, 72 skipped**). Los 21 fallos, con nombre:
+  - `web/e2e/despacho.spec.ts:152` (4 anchos: `1440`, `1024`, `768`, `390`; «R3 R4 R5 R6 R14 R15: cola, resumen, turno y acciones en cada ancho, contraste AA»): espera el texto provisional `"No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas."`, reemplazado por `PanelReglas` (R20).
+  - `web/e2e/despacho.spec.ts:278` (4 anchos; «R4: filtros de la cola conservan cliente, fechas y búsqueda del enlace») y `web/e2e/viajes.spec.ts:101` (4 anchos; «R7: los siete filtros…»): esperan 7 filtros en `button[aria-pressed]` y reciben 8 al añadirse `"En riesgo"` (R16).
+  - `web/e2e/inicio.spec.ts:24` (4 anchos; «R20: estructura del Inicio») y `:111` (solo `390` px; «R18: responsive»): esperan la región `"Resumen de hoy"`, reemplazada por `PanelReglas` (R20).
+  - `web/e2e/inicio.spec.ts:148` (4 anchos; «R19: teclado y objetivos»): espera `5` botones en `Indicadores de hoy` y recibe `6` por el KPI `"En riesgo"` (R16).
+  - Capturas regeneradas por la corrida restauradas después con `git restore 'progress/**/*.png'` (el árbol quedó limpio salvo este archivo).
 
 ### Único hallazgo bloqueante pendiente
 
