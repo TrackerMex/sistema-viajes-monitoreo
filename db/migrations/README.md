@@ -581,3 +581,17 @@ Las tres tablas son nativas, con RLS de monitoreo (y `admin` para escribir regla
 - **`tracker_publicar_aviso_de_accion`** ejecuta el `avisar_cliente` aprobado desde la sesión sin abrir
   `tracker_publicar_aviso_regla` (0018) a `tracker_app`.
 - **Eventos.** `regla`, `alerta` y `accion` tienen su restricción y su política, sin tocar las ajenas.
+
+## 0020_corte.sql
+
+Ventana de corte, captura transaccional de la ventana nativa y recibo único
+de la reversa (`migracion-corte`).
+
+- **`corte_ventanas`** es el registro de la ventana del ensayo o del corte real; la app normal no lo
+  crea. Solo mientras hay una ventana `activa` el disparador captura.
+- **`corte_cambios`** guarda tabla, clave en JSON, acción e imágenes anterior/nueva con el `txid`
+  que confirmó. Sin ventana activa no guarda nada: la carga del importador no se registra.
+- **`tracker_corte_capturar`** es `SECURITY DEFINER` con `search_path` fijo y solo inserta en
+  `corte_cambios`. Las tres tablas no tienen privilegios para `tracker_app` ni `tracker_servicio` ni
+  FK al catálogo importable.
+- **`corte_recibos_reversa`** es único por ventana: el mismo paquete (misma huella) no se reaplica.

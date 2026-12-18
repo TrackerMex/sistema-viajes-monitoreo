@@ -3,6 +3,7 @@
 
 pub mod administracion;
 pub mod ciclo;
+pub mod corte;
 pub mod enlaces;
 pub mod estados;
 pub mod eta;
