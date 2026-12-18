@@ -1,0 +1,78 @@
+# Revisión independiente — migracion-limpieza (21)
+
+Revisor: tracker-oc3 (solo lectura y corridas; sin editar código de la app).
+Versión revisada: `486538e` (rama `feat/migracion-limpieza`), tras el cierre de
+tracker-oc4 (árbol limpio y agente idle confirmados antes de lanzar la corrida
+pesada). Base: `tracker_dev_21` en el PostgreSQL de 5433, recreada vacía y
+migrada con el migrador del árbol (incluida la `0024`) antes del init.
+
+**Veredicto: CAMBIOS** — un solo hallazgo bloqueante, en una prueba adaptada
+en esta misma feature (`auth_usuario` r13). Todo lo demás verificado quedó en
+verde; el init se detuvo en ese fallo, así que las suites posteriores a
+`auth_usuario` en el orden de `cargo test` no se ejecutaron en esta corrida
+(salvo las focalizadas de paridad que corrí aparte, abajo).
+
+## Hallazgo bloqueante
+
+1. **`api/tests/auth_usuario.rs::r13_el_escenario_importado_entra_como_dice_la_tabla`
+   falla siempre contra la siembra actual**: en `auth_usuario.rs:418` inserta
+   en `vinculos_clerk` los vínculos de los cinco casos, pero
+   `escenario()` ya los siembra desde el fixture
+   `api/tests/fixtures/paridad/escenario_postgres.sql:305-311` (el volcado en
+   PostgreSQL trae la tabla completa), así que el segundo INSERT choca:
+   `23505 duplicate key value violates unique constraint
+   "vinculos_clerk_pkey" (Key (usuario_id)=(4) already exists)`, en la corrida
+   del init de esta revisión.
+   - **Arreglo sugerido (no aplicado: esta revisión no edita código):** que el
+     INSERT de r13 sea idempotente (`ON CONFLICT (usuario_id) DO NOTHING`) o
+     que no inserte los vínculos que la siembra ya trae; lo segundo toca el
+     fixture compartido y puede romper a las demás suites que se autentican
+     con `user_escenario<id>` (`comun/lectura.rs:45`). Después, repetir
+     `./init.sh` completo hasta el final.
+
+## Evidencia de esta corrida
+
+- **`./init.sh` completo** (`DATABASE_URL=…5433/tracker_dev_21 CARGO_BUILD_JOBS=4
+  E2E_PUERTO=4191`, sin recrear contenedores; lanzado desacoplado con log fuera
+  del repo): **FALLÓ con exit `101`** en la etapa de tests, en
+  `auth_usuario` (hallazgo arriba). Antes de detenerse: entorno, dependencias,
+  coherencia del harness y build en verde, y las suites de `cargo test`
+  anteriores a `auth_usuario` en verde. Vitest, Playwright y auditoría no se
+  alcanzaron en esta corrida.
+- **Paridad focalizada corrida aparte, en verde** (57 pruebas, sobre
+  `tracker_dev_21`): `lectura_paridad` 3, `notificaciones_paridad` 1,
+  `monitoreo_paridad` 4, `monitoreo_escrituras_php` 12,
+  `administracion_paridad` 2, `portal_cliente_paridad` 27,
+  `importaciones_paridad` 3, `informes_paridad` 2 y `entorno_dev` 3.
+- **`bash scripts/stack-check`: sin avisos** (pnpm fijado, Node fijado,
+  imágenes con versión, higiene del stack).
+- **Skills:** `bash scripts/skills-lock verify` en verde y, como asienta el
+  prep-inventario de la preparación, **0 bajas requeridas**: no hay ninguna
+  skill temporal ni del origen instalada (las 13 externas son del stack
+  destino, todas `Temporal: no`); `.claude/stack-profile.md` ya está en
+  `mode: normal`. Nada que desinstalar: el punto de skills no es hallazgo.
+
+## Criterios de `docs/stack.md` §6.6, uno por uno
+
+| Criterio | Verificación local |
+|---|---|
+| Sin piezas del stack viejo (`legacy/` y `.gitmodules` fuera, sin sincronización ni importador) | **Cumplido en el árbol**: `git ls-files` sin `legacy/` ni `.gitmodules` (quedaba solo el directorio vacío en disco, ya retirado); no existen `api/src/importador/`, `cli/refrescar.rs`, `compose.linea-base/fixtures/ensayo.yml` ni los scripts de la convivencia; `sqlx` sin la feature `mysql` y sin `regex-automata` en `api/Cargo.toml`; `tracker-api refrescar/importar/clerk importar/clerk sincronizar` fuera del despacho de `main.rs`. |
+| Sin referencias vivas a la base heredada en modo normal | **Cumplido en los archivos vivos que lista R7** (grep sin resultados en `api/Cargo.toml`, `.env.example`, `.cargo/config.toml`, CI, `.gitleaks.toml`, `docs/{conventions,security,verification,despliegue}.md`, `README.md`, `STATUS.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/stack-profile.md`); la historia se conserva en `docs/api-legacy.md`, `docs/PLAN.md`, `docs/PROMPTS.md`, `progress/` y `specs/`. `GET /api/v2/fase` conserva su forma con `ultimo_refresco` nulo (migración `0024`; su prueba vive en `convivencia_fase.rs`, no alcanzada por el init de esta corrida). |
+| `bash scripts/stack-check` sin avisos | **Cumplido**: corrido en esta revisión, sin avisos. |
+| Tests de paridad en verde (regresión) | **Cumplido**: las 9 suites focalizadas de arriba, 57/57, sin MariaDB (la siembra va directa en PostgreSQL desde `escenario_postgres.sql`). |
+| Métricas iguales o mejores que la línea base (o diferencia aceptada) | **Cumplido en local con una diferencia documentada**: listado p95 56.39 ms < 122 ms de la línea base; **detalle p95 7.21 ms > 4 ms de la línea base del PHP**, diferencia documentada en `docs/stack.md` §6.3 (nota 5) y en la fila de la métrica, cuya aceptación queda en la checklist de producción (§6.6); peso de carga fría de `/inicio` 388.1 KB < 1 030 KB de la Bitácora; memoria en reposo ~37 MiB de pico del binario (contra 24.5/17.7 MiB de PHP+Apache: es el proceso completo de la app nueva, no solo el servidor de lecturas). La aceptación escrita de la diferencia del detalle es de la checklist del humano, abajo. |
+| Skills temporales y del stack viejo desinstaladas; mapas regenerados | **Cumplido**: 0 bajas que desinstalar (`skills-lock verify` en verde, ninguna temporal del origen instalada según el prep-inventario), `stack-profile` en `mode: normal` y grafo regenerado en `8c037d5`. |
+
+## Solo para producción (checklist del humano; no bloquean este veredicto)
+
+- **PHP apagado y MariaDB archivada**: las 14 días de estabilidad tras el
+  corte, el volcado completo de la MariaDB de producción con SHA-256 y
+  restauración aislada verificada, el archivo cifrado por 1 año fuera del
+  servidor, el aviso a clientes con 7 días y la redirección temporal de 30
+  días. En local solo quedó el ensayo sintético (`respaldo-local.json`,
+  28 tablas restauradas), que no sustituye al respaldo real.
+- **La aceptación escrita de la diferencia del detalle** (7.21 ms contra
+  4 ms de línea base, §6.3 nota 5) por el responsable, antes de cerrar la 21.
+- El resto de la checklist de producción de `docs/corte-decisiones.md`
+  (ventana, congelación y cierre efectivos en Hostinger/Dokploy, cese en
+  Apps Script/Make y firmas).
