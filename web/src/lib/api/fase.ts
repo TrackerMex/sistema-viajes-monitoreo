@@ -173,7 +173,13 @@ export function useFase(apiExplicita?: ClienteApi): FaseDeLaApp {
 
   const { escritura_nativa, solo_lectura, ultimo_refresco, atrasado } = query.data;
   const estado: EstadoFase =
-    ultimo_refresco === null ? "sin_copia" : atrasado ? "atrasado" : "al_dia";
+    escritura_nativa && !query.data.bloqueada
+      ? "al_dia"
+      : ultimo_refresco === null
+        ? "sin_copia"
+        : atrasado
+          ? "atrasado"
+          : "al_dia";
 
   return {
     escrituraNativa: escritura_nativa && !query.data.bloqueada,

@@ -63,13 +63,13 @@ describe("R22 y R23: EstadoDatos", () => {
     expect(regionViva?.textContent).toBe(anuncioInicial);
   });
 
-  it("R23: sin copia muestra Hourglass y texto exacto", () => {
+  it("R23: solo lectura muestra Hourglass y texto exacto", () => {
     const { container } = render(
       <EstadoDatos estado="sin_copia" ultimoRefresco={null} ahora={new Date()} />,
     );
     const caja = container.querySelector('[data-slot="estado-datos"]');
     expect(caja?.querySelector("p")?.textContent).toBe(
-      "Solo lectura. Todavía no hay una copia de los datos.",
+      "Solo lectura. La escritura está apagada en este arranque.",
     );
     expect(clases(caja?.querySelector("svg"))).toContain("lucide-hourglass");
   });

@@ -24,15 +24,15 @@ function textoVisible(
     case "error":
       return "No se pudo consultar el estado de los datos.";
     case "sin_copia":
-      return "Solo lectura. Todavía no hay una copia de los datos.";
+      return "Solo lectura. La escritura está apagada en este arranque.";
     case "atrasado":
       return ultimoRefresco
         ? `Solo lectura. Los datos tienen atraso: la última copia es ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedadDeDatos(ultimoRefresco, ahora)}).`
-        : "Solo lectura. Todavía no hay una copia de los datos.";
+        : "Solo lectura. La escritura está apagada en este arranque.";
     case "al_dia":
       return ultimoRefresco
         ? `Solo lectura. Datos ${horaDeLosDatos(ultimoRefresco, ahora)} (${antiguedadDeDatos(ultimoRefresco, ahora)}).`
-        : "Solo lectura. Todavía no hay una copia de los datos.";
+        : null;
   }
 }
 
@@ -45,7 +45,7 @@ function textoAnunciado(estado: EstadoFase): string {
     case "atrasado":
       return "Solo lectura. Los datos tienen atraso.";
     case "sin_copia":
-      return "Solo lectura. Todavía no hay una copia de los datos.";
+      return "Solo lectura. La escritura está apagada en este arranque.";
     case "error":
       return "No se pudo consultar el estado de los datos.";
     case "cargando":
