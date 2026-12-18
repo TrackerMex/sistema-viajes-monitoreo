@@ -95,6 +95,39 @@ binario=api/target/debug/tracker-api
 # de paridad, sin MariaDB ni importador.
 psql_local < api/tests/fixtures/paridad/escenario_postgres.sql
 
+# El volcado trae las fechas congeladas del día en que se generó; se desplazan
+# todas las columnas de fecha del escenario para que el «hoy» de la demo sea
+# el día actual en CDMX (como hacía la siembra con CURDATE() en MariaDB).
+psql_local <<'SQL'
+DO $$
+DECLARE
+    delta integer;
+    rec record;
+BEGIN
+    -- El volcado se generó con «hoy» = 2026-12-11 (CURDATE() de la siembra
+    -- original en MariaDB); ese es el ancla que se desplaza al día actual.
+    delta := (now() AT TIME ZONE 'America/Mexico_City')::date
+        - DATE '2026-12-11';
+    IF delta IS NOT NULL AND delta <> 0 THEN
+        FOR rec IN
+            SELECT table_name, column_name, data_type
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name <> '_sqlx_migrations'
+              AND data_type IN ('date', 'timestamp with time zone',
+                                'timestamp without time zone')
+        LOOP
+            EXECUTE format('UPDATE %I SET %I = %I + %s',
+                           rec.table_name, rec.column_name, rec.column_name,
+                           CASE WHEN rec.data_type = 'date'
+                                THEN delta::text || ' * interval ''1 day'''
+                                ELSE delta::text || ' * interval ''1 day''' END);
+        END LOOP;
+    END IF;
+END
+$$;
+SQL
+
 clave=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
 {
   cat db/dev/perfiles-locales.sql
