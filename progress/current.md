@@ -346,3 +346,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #43)
 - 17: init relanzado de oc3 sigue corriendo (~13 min). Veredicto al cerrar.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #44)
+- 17: el init de revisión de oc3 va en su tercer intento (los dos anteriores murieron sin veredicto, patrón de timeout de herramienta; el actual lleva ~9 min).
+- Nada despachado esta corrida.
