@@ -35,6 +35,24 @@
   `error_interno` tras las guardas): las pruebas web usan API simulada y
   la e2e instala sus respuestas con `page.route`.
 
+## Expectativas e2e heredadas actualizadas (cuarta corrida)
+
+- `inicio.spec.ts`: la región «Resumen de hoy» dejó de existir al montarse
+  `PanelReglas` en su lugar (R20) y la fila de KPIs tiene seis botones con
+  «En riesgo» (R16, en 0 en convivencia). Se esperan la región
+  «Acciones propuestas del motor», el botón «En riesgo: 0» y 6 objetivos.
+- `despacho.spec.ts`: el texto provisional de la tarjeta de acciones se
+  reemplazó por el aviso del panel en solo lectura (R20) y la cola suma el
+  filtro «En riesgo» entre «Con retraso» y «Programados» (R16); por eso la
+  página ya puede contener el texto «En riesgo» y salió de la lista de
+  textos prohibidos.
+- `viajes.spec.ts`: los filtros de la tabla son ocho. El nuevo,
+  «En riesgo», manda `en_riesgo=true` y sincroniza URL y `aria-pressed`;
+  la API sintética compartida no implementa ese filtro (lo ignora y
+  devuelve todos los folios), así que su expectativa de folios es la lista
+  completa. El filtrado real se prueba en la API
+  (`reglas_rutas.rs::r11_r16_resumen_y_filtro_en_riesgo`).
+
 ## Capturas
 
 `web/e2e/motor-reglas.spec.ts` captura el diálogo a 1440 y 390 px en

@@ -157,7 +157,7 @@ test.describe("Despacho", () => {
     const cola = region(page, "Cola de viajes");
     const resumen = region(page, "Viaje seleccionado");
     const turno = region(page, "Turno de operadores");
-    const acciones = region(page, "Acciones propuestas");
+    const acciones = region(page, "Acciones propuestas del motor");
     await expect(cola).toContainText(/Cola de viajes\s*4/i);
     const primera = tarjeta(page, "TN-48291");
     await expect(primera).toHaveAttribute("aria-current", "true");
@@ -188,13 +188,10 @@ test.describe("Despacho", () => {
       "href",
       "/viajes",
     );
-    await expect(acciones).toContainText(
-      "No hay acciones propuestas todavía. Las sugerencias automáticas llegarán con el motor de reglas.",
-    );
+    // Motor de reglas (18, R20): en solo lectura el panel muestra su aviso.
+    await expect(acciones).toContainText("Las acciones propuestas llegan con el motor de reglas.");
     await expect(acciones.getByRole("button")).toHaveCount(0);
-    await expect(page.locator("body")).not.toContainText(
-      /En riesgo|Aprobar desvío|Cambiar la ruta/,
-    );
+    await expect(page.locator("body")).not.toContainText(/Aprobar desvío|Cambiar la ruta/);
 
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const [izq, centro, abajo, der] = await Promise.all([
@@ -288,7 +285,8 @@ test.describe("Despacho", () => {
     await expect(tarjeta(page, "TN-48311")).toHaveAttribute("aria-current", "true");
     await expect(tarjeta(page, "TN-48305")).toHaveCount(0);
     const filtros = region(page, "Cola de viajes").locator("button[aria-pressed]");
-    await expect(filtros).toHaveText(["Todos", "Con retraso", "Programados"]);
+    // Motor de reglas (18, R16): la cola suma el filtro «En riesgo».
+    await expect(filtros).toHaveText(["Todos", "Con retraso", "En riesgo", "Programados"]);
     for (const [nombre, filtro, folio, parametro, valor] of [
       ["Con retraso", "con_retraso", "TN-48291", "con_retraso", "true"],
       ["Programados", "programados", "TN-48311", "estado", "planificado"],
