@@ -21,7 +21,8 @@ END
 $$;
 
 INSERT INTO vinculos_clerk (usuario_id, clerk_user_id)
-VALUES (2, 'user_escenario2'), (4, 'user_escenario4');
+VALUES (2, 'user_escenario2'), (4, 'user_escenario4')
+ON CONFLICT (usuario_id) DO NOTHING;
 
 INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por)
 SELECT id, 'monitorista'::rol_usuario, role, 'Entorno local'
