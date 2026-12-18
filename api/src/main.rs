@@ -20,6 +20,7 @@ use tracker_api::clerk::verificador::{RelojDelSistema, Verificador};
 use tracker_api::cli::{accesos, clerk, refrescar};
 use tracker_api::config::{Config, ConfigClerkCli, ConfigImportador, base_de_operador};
 use tracker_api::importador::{self, Opciones, USO};
+use tracker_api::routes::eventos::relevar;
 use tracker_api::routes::openapi::documento_en_json;
 use tracker_api::routes::{AppState, router};
 
@@ -305,6 +306,9 @@ async fn servidor() -> ExitCode {
         }
     });
     let (canal_eventos, _receptor_inicial) = tokio::sync::broadcast::channel(256);
+    // Relevo NOTIFY → broadcast para que el SSE vea eventos de todas las
+    // réplicas (R17); si la escucha falla, el servidor sigue sin SSE.
+    let relevo_eventos = tokio::spawn(relevar(pool.clone(), canal_eventos.clone()));
     let app = router(AppState {
         pool,
         verificador,
@@ -322,6 +326,7 @@ async fn servidor() -> ExitCode {
     .await;
     detector.abort();
     motor.abort();
+    relevo_eventos.abort();
 
     vigia.abort();
     guardia.cerrar().await;

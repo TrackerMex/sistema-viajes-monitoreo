@@ -1,16 +1,25 @@
-//! Acciones propuestas del motor (motor-reglas, R9, R12–R15). Provisional
-//! de la parte 1: la guarda de monitoreo ya responde 401/403; aprobar,
-//! editar y descartar los implementa la parte 2.
+//! Acciones propuestas del motor (motor-reglas, R9, R12–R15): listar,
+//! editar, aprobar y descartar, siempre con la fase consultada antes del
+//! cuerpo (R25) y el evento SSE tras el commit (R17).
 use super::{
     AppState,
     auth::UsuarioMonitoreo,
+    envio::{clave, version},
     escritura::EscrituraNativa,
+    notificaciones::cuerpo,
+    parametros::{Formato, Parametro, TEXTO},
     respuestas::{ErrorDeLaApi, sin_cache},
 };
-use crate::error::AppError;
+use crate::{
+    casos::reglas::{
+        FiltrosDeAcciones, aprobar_accion, descartar_accion, editar_accion, emitir, listar_acciones,
+    },
+    db::alertas::AccionFila,
+    error::AppError,
+};
 use axum::{
     Json, Router,
-    extract::{Path, RawQuery, State},
+    extract::{Path, RawQuery, Request, State},
     http::HeaderMap,
     middleware,
     routing::{get, post},
@@ -39,6 +48,7 @@ pub struct Accion {
     pub folio: Option<String>,
     #[schema(required)]
     pub tramo_numero: Option<i64>,
+    // (viajes.tramo_numero es bigint; la bitácora guarda i32 aparte)
     pub tipo: String,
     pub parametros: serde_json::Value,
     pub estado: String,
@@ -51,6 +61,27 @@ pub struct Accion {
     pub version: i64,
     #[schema(format = DateTime)]
     pub creada_en: String,
+}
+
+impl From<AccionFila> for Accion {
+    fn from(fila: AccionFila) -> Self {
+        Self {
+            id: fila.id,
+            alerta_id: fila.alerta_id,
+            regla: fila.regla,
+            viaje_id: fila.viaje_id,
+            folio: fila.folio,
+            tramo_numero: fila.tramo_numero,
+            tipo: fila.tipo,
+            parametros: fila.parametros,
+            estado: fila.estado,
+            decidido_por: fila.decidido_por,
+            decidido_en: fila.decidido_en,
+            motivo_descarte: fila.motivo_descarte,
+            version: fila.version,
+            creada_en: fila.creada_en,
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -72,6 +103,49 @@ pub struct DescartarAccion {
     pub motivo: Option<String>,
 }
 
+const LIMITE: Parametro = (
+    "limite",
+    Formato::Entero {
+        minimo: 1,
+        maximo: 500,
+        regla: "debe ser un número del 1 al 500",
+    },
+);
+const PAGINA: Parametro = (
+    "pagina",
+    Formato::Entero {
+        minimo: 1,
+        maximo: 10_000,
+        regla: "debe ser un número del 1 al 10000",
+    },
+);
+
+fn cuerpo_json<T: serde::de::DeserializeOwned>(datos: &[u8]) -> Result<T, AppError> {
+    let invalido = || AppError::datos("cuerpo", "se requiere un objeto JSON válido");
+    if !datos.trim_ascii_start().starts_with(b"{") {
+        return Err(invalido());
+    }
+    serde_json::from_slice(datos).map_err(|_| invalido())
+}
+
+fn version_de(h: &HeaderMap) -> Result<i64, AppError> {
+    version(h)?
+        .parse()
+        .map_err(|_| AppError::datos("If-Match", "se requiere una versión válida"))
+}
+
+async fn avisar(estado: &AppState, accion: &AccionFila) {
+    emitir(
+        &estado.pool,
+        "accion",
+        Some(accion.alerta_id),
+        Some(accion.id),
+        accion.viaje_id,
+        None,
+    )
+    .await;
+}
+
 #[derive(IntoResponses)]
 #[allow(dead_code)]
 enum RespuestasListaAcciones {
@@ -87,7 +161,7 @@ enum RespuestasListaAcciones {
     /// sin_permiso, sin_acceso o doble_factor_requerido
     #[response(status = 403)]
     SinPermiso(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
 }
@@ -113,10 +187,10 @@ enum RespuestasAccion {
     /// conflicto (versión desactualizada o acción no pendiente)
     #[response(status = 409)]
     Conflicto(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
-    /// solo_lectura durante la convivencia (al escribir)
+    /// solo_lectura durante la convivencia
     #[response(status = 503)]
     SoloLectura(ErrorDeLaApi),
 }
@@ -133,11 +207,39 @@ enum RespuestasAccion {
     responses(RespuestasListaAcciones)
 )]
 pub async fn listar(
-    _monitoreo: UsuarioMonitoreo,
-    State(_estado): State<AppState>,
-    RawQuery(_consulta): RawQuery,
+    monitoreo: UsuarioMonitoreo,
+    State(estado): State<AppState>,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Json<ListaAcciones>, AppError> {
-    Err(AppError::Interno)
+    let p = super::parametros::leer(
+        consulta.as_deref(),
+        &[
+            (
+                "estado",
+                Formato::UnoDe {
+                    opciones: &["pendiente", "aprobada", "descartada"],
+                    regla: "debe ser pendiente, aprobada o descartada",
+                },
+            ),
+            ("regla", TEXTO),
+            ("viaje", Formato::Id),
+            LIMITE,
+            PAGINA,
+        ],
+    )?;
+    let paginacion = p.paginacion();
+    let filtros = FiltrosDeAcciones {
+        estado: p.texto("estado").map(str::to_owned),
+        regla: p.texto("regla").map(str::to_owned),
+        viaje: p.id("viaje"),
+        limite: paginacion.limite,
+        pagina: paginacion.pagina,
+    };
+    let (filas, total) = listar_acciones(&estado.pool, &monitoreo.0, &filtros).await?;
+    Ok(Json(ListaAcciones {
+        acciones: filas.into_iter().map(Accion::from).collect(),
+        total,
+    }))
 }
 
 #[utoipa::path(
@@ -150,15 +252,20 @@ pub async fn listar(
     responses(RespuestasAccion)
 )]
 pub async fn editar(
-    _monitoreo: UsuarioMonitoreo,
+    monitoreo: UsuarioMonitoreo,
     // Fase antes que el cuerpo (R25): apagada responde 503 sin validar nada.
     _escritura: EscrituraNativa,
-    State(_estado): State<AppState>,
-    Path(_id): Path<i64>,
-    _cabeceras: HeaderMap,
-    Json(_cuerpo): Json<EditarAccion>,
+    State(estado): State<AppState>,
+    Path(id): Path<i64>,
+    req: Request,
 ) -> Result<Json<Accion>, AppError> {
-    Err(AppError::Interno)
+    let cabeceras = req.headers().clone();
+    let version = version_de(&cabeceras)?;
+    let datos = cuerpo(req).await?;
+    let entrada: EditarAccion = cuerpo_json(&datos)?;
+    let fila = editar_accion(&estado.pool, &monitoreo.0, id, version, &entrada.parametros).await?;
+    avisar(&estado, &fila).await;
+    Ok(Json(fila.into()))
 }
 
 #[utoipa::path(
@@ -170,13 +277,16 @@ pub async fn editar(
     responses(RespuestasAccion)
 )]
 pub async fn aprobar(
-    _monitoreo: UsuarioMonitoreo,
+    monitoreo: UsuarioMonitoreo,
     _escritura: EscrituraNativa,
-    State(_estado): State<AppState>,
-    Path(_id): Path<i64>,
-    _cabeceras: HeaderMap,
+    State(estado): State<AppState>,
+    Path(id): Path<i64>,
+    cabeceras: HeaderMap,
 ) -> Result<Json<Accion>, AppError> {
-    Err(AppError::Interno)
+    let clave = clave(&cabeceras)?;
+    let fila = aprobar_accion(&estado.pool, &monitoreo.0, id, &clave, estado.reloj.ahora()).await?;
+    avisar(&estado, &fila).await;
+    Ok(Json(fila.into()))
 }
 
 #[utoipa::path(
@@ -189,12 +299,22 @@ pub async fn aprobar(
     responses(RespuestasAccion)
 )]
 pub async fn descartar(
-    _monitoreo: UsuarioMonitoreo,
+    monitoreo: UsuarioMonitoreo,
     _escritura: EscrituraNativa,
-    State(_estado): State<AppState>,
-    Path(_id): Path<i64>,
-    _cabeceras: HeaderMap,
-    Json(_cuerpo): Json<DescartarAccion>,
+    State(estado): State<AppState>,
+    Path(id): Path<i64>,
+    req: Request,
 ) -> Result<Json<Accion>, AppError> {
-    Err(AppError::Interno)
+    let cabeceras = req.headers().clone();
+    let version = version_de(&cabeceras)?;
+    let datos = cuerpo(req).await?;
+    let motivo: Option<String> = if datos.is_empty() {
+        None
+    } else {
+        Some(cuerpo_json::<DescartarAccion>(&datos)?.motivo)
+    }
+    .flatten();
+    let fila = descartar_accion(&estado.pool, &monitoreo.0, id, version, motivo.as_deref()).await?;
+    avisar(&estado, &fila).await;
+    Ok(Json(fila.into()))
 }

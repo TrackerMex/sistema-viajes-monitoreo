@@ -1,12 +1,15 @@
 //! Alertas del motor y resumen por viaje (motor-reglas, R10, R11, R16).
-//! Provisional de la parte 1: la guarda de monitoreo ya responde 401/403;
-//! el contenido lo implementa la parte 2.
 use super::{
     AppState,
     auth::UsuarioMonitoreo,
+    parametros::{Formato, Parametro, TEXTO},
     respuestas::{ErrorDeLaApi, sin_cache, solo_get},
 };
-use crate::error::AppError;
+use crate::{
+    casos::reglas::{FiltrosDeAlertas, listar_alertas, resumen_alertas},
+    db::alertas::AlertaFila,
+    error::AppError,
+};
 use axum::{
     Json, Router,
     extract::{RawQuery, State},
@@ -52,6 +55,24 @@ pub struct Alerta {
     pub resuelta_en: Option<String>,
 }
 
+impl From<AlertaFila> for Alerta {
+    fn from(fila: AlertaFila) -> Self {
+        Self {
+            id: fila.id,
+            regla: fila.regla,
+            alcance: fila.alcance,
+            viaje_id: fila.viaje_id,
+            folio: fila.folio,
+            tramo_id: fila.tramo_id,
+            datos: fila.datos,
+            estado: fila.estado,
+            resuelta_por: fila.resuelta_por,
+            creada_en: fila.creada_en,
+            resuelta_en: fila.resuelta_en,
+        }
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct ListaAlertas {
     pub alertas: Vec<Alerta>,
@@ -70,6 +91,23 @@ pub struct ResumenAlertas {
     pub por_viaje: BTreeMap<String, ResumenPorViaje>,
 }
 
+const LIMITE: Parametro = (
+    "limite",
+    Formato::Entero {
+        minimo: 1,
+        maximo: 500,
+        regla: "debe ser un número del 1 al 500",
+    },
+);
+const PAGINA: Parametro = (
+    "pagina",
+    Formato::Entero {
+        minimo: 1,
+        maximo: 10_000,
+        regla: "debe ser un número del 1 al 10000",
+    },
+);
+
 #[derive(IntoResponses)]
 #[allow(dead_code)]
 enum RespuestasAlertas {
@@ -85,7 +123,7 @@ enum RespuestasAlertas {
     /// sin_permiso, sin_acceso o doble_factor_requerido
     #[response(status = 403)]
     SinPermiso(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
 }
@@ -102,11 +140,39 @@ enum RespuestasAlertas {
     responses(RespuestasAlertas)
 )]
 pub async fn listar(
-    _monitoreo: UsuarioMonitoreo,
-    State(_estado): State<AppState>,
-    RawQuery(_consulta): RawQuery,
+    monitoreo: UsuarioMonitoreo,
+    State(estado): State<AppState>,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Json<ListaAlertas>, AppError> {
-    Err(AppError::Interno)
+    let p = super::parametros::leer(
+        consulta.as_deref(),
+        &[
+            (
+                "estado",
+                Formato::UnoDe {
+                    opciones: &["activa", "resuelta"],
+                    regla: "debe ser activa o resuelta",
+                },
+            ),
+            ("regla", TEXTO),
+            ("viaje", Formato::Id),
+            LIMITE,
+            PAGINA,
+        ],
+    )?;
+    let paginacion = p.paginacion();
+    let filtros = FiltrosDeAlertas {
+        estado: p.texto("estado").unwrap_or("activa").to_owned(),
+        regla: p.texto("regla").map(str::to_owned),
+        viaje: p.id("viaje"),
+        limite: paginacion.limite,
+        pagina: paginacion.pagina,
+    };
+    let (filas, total) = listar_alertas(&estado.pool, &monitoreo.0, &filtros).await?;
+    Ok(Json(ListaAlertas {
+        alertas: filas.into_iter().map(Alerta::from).collect(),
+        total,
+    }))
 }
 
 #[derive(IntoResponses)]
@@ -124,7 +190,7 @@ enum RespuestasResumen {
     /// sin_permiso, sin_acceso o doble_factor_requerido
     #[response(status = 403)]
     SinPermiso(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
 }
@@ -137,9 +203,41 @@ enum RespuestasResumen {
     responses(RespuestasResumen)
 )]
 pub async fn resumen(
-    _monitoreo: UsuarioMonitoreo,
-    State(_estado): State<AppState>,
-    RawQuery(_consulta): RawQuery,
+    monitoreo: UsuarioMonitoreo,
+    State(estado): State<AppState>,
+    RawQuery(consulta): RawQuery,
 ) -> Result<Json<ResumenAlertas>, AppError> {
-    Err(AppError::Interno)
+    let p = super::parametros::leer(consulta.as_deref(), &[("viajes", TEXTO)])?;
+    let texto = p.texto("viajes").ok_or_else(|| {
+        AppError::datos("viajes", "indica entre 1 y 100 viajes separados por coma")
+    })?;
+    let mut ids = Vec::new();
+    for parte in texto.split(',') {
+        let parte = parte.trim();
+        let id: i64 = parte
+            .parse()
+            .map_err(|_| AppError::datos("viajes", "cada viaje debe ser un id válido"))?;
+        if id < 1 {
+            return Err(AppError::datos(
+                "viajes",
+                "cada viaje debe ser un id válido",
+            ));
+        }
+        ids.push(id);
+    }
+    let filas = resumen_alertas(&estado.pool, &monitoreo.0, &ids, estado.reloj.ahora()).await?;
+    Ok(Json(ResumenAlertas {
+        por_viaje: filas
+            .into_iter()
+            .map(|r| {
+                (
+                    r.viaje_id.to_string(),
+                    ResumenPorViaje {
+                        activas: r.activas,
+                        en_riesgo: r.en_riesgo,
+                    },
+                )
+            })
+            .collect(),
+    }))
 }

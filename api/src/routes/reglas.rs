@@ -1,16 +1,20 @@
-//! Reglas del motor (motor-reglas, R1–R3). Provisional de la parte 1: las
-//! guardas ya responden 401/403 como en lectura; el cuerpo lo implementa la
-//! parte 2.
+//! Reglas del motor (motor-reglas, R1–R3): solo `admin` las lista y las
+//! edita; la edición confirma la fase antes de tocar el cuerpo (R25).
 use super::{
     AppState,
     auth::UsuarioAdmin,
     escritura::EscrituraNativa,
+    notificaciones::cuerpo,
     respuestas::{ErrorDeLaApi, sin_cache, solo_get},
 };
-use crate::error::AppError;
+use crate::{
+    casos::reglas::{self, EdicionRegla, actualizar_regla},
+    db::reglas::ReglaFila,
+    error::AppError,
+};
 use axum::{
     Json, Router,
-    extract::{Path, RawQuery, State},
+    extract::{Path, RawQuery, Request, State},
     middleware,
     routing::get,
 };
@@ -38,6 +42,21 @@ pub struct Regla {
     pub unidad: String,
     pub activa: bool,
     pub severidad: String,
+}
+
+impl From<ReglaFila> for Regla {
+    fn from(fila: ReglaFila) -> Self {
+        Self {
+            clave: fila.clave,
+            nombre: fila.nombre,
+            descripcion: fila.descripcion,
+            condicion: fila.condicion,
+            umbral: fila.umbral,
+            unidad: fila.unidad,
+            activa: fila.activa,
+            severidad: fila.severidad,
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -71,7 +90,7 @@ enum RespuestasReglas {
     /// no_encontrado (la clave no existe)
     #[response(status = 404)]
     NoEncontrado(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
     /// solo_lectura durante la convivencia (al editar)
@@ -87,13 +106,15 @@ enum RespuestasReglas {
     responses(RespuestasReglas)
 )]
 pub async fn listar(
-    _admin: UsuarioAdmin,
-    State(_estado): State<AppState>,
+    admin: UsuarioAdmin,
+    State(estado): State<AppState>,
     RawQuery(consulta): RawQuery,
 ) -> Result<Json<ListaReglas>, AppError> {
     super::parametros::leer(consulta.as_deref(), &[])?;
-    // Provisional (parte 1): la lista llega con la parte 2.
-    Err(AppError::Interno)
+    let filas = reglas::listar_reglas(&estado.pool, &admin.0).await?;
+    Ok(Json(ListaReglas {
+        reglas: filas.into_iter().map(Regla::from).collect(),
+    }))
 }
 
 #[derive(IntoResponses)]
@@ -114,7 +135,7 @@ enum RespuestasEdicionRegla {
     /// no_encontrado (la clave no existe)
     #[response(status = 404)]
     NoEncontrado(ErrorDeLaApi),
-    /// error_interno (provisional de la parte 1)
+    /// error_interno
     #[response(status = 500)]
     Interno(ErrorDeLaApi),
     /// solo_lectura durante la convivencia
@@ -129,13 +150,35 @@ enum RespuestasEdicionRegla {
     responses(RespuestasEdicionRegla)
 )]
 pub async fn actualizar(
-    _admin: UsuarioAdmin,
+    admin: UsuarioAdmin,
     // Fase antes que el cuerpo (R25): apagada responde 503 sin validar nada.
     _escritura: EscrituraNativa,
-    State(_estado): State<AppState>,
-    Path(_clave): Path<String>,
-    Json(_cuerpo): Json<EditarRegla>,
+    State(estado): State<AppState>,
+    Path(clave): Path<String>,
+    req: Request,
 ) -> Result<Json<Regla>, AppError> {
-    // Provisional (parte 1): la edición llega con la parte 2.
-    Err(AppError::Interno)
+    let datos = cuerpo(req).await?;
+    if datos.is_empty() {
+        return Err(AppError::datos(
+            "cuerpo",
+            "indica el umbral o la activa de la regla",
+        ));
+    }
+    let edicion: EditarRegla = serde_json::from_slice(&datos).map_err(|_| {
+        AppError::datos(
+            "cuerpo",
+            "se requiere un objeto JSON válido para editar la regla",
+        )
+    })?;
+    let guardada = actualizar_regla(
+        &estado.pool,
+        &admin.0,
+        &clave,
+        EdicionRegla {
+            umbral: edicion.umbral,
+            activa: edicion.activa,
+        },
+    )
+    .await?;
+    Ok(Json(guardada.into()))
 }

@@ -189,6 +189,9 @@ pub struct FiltrosDeViajes {
     pub con_incidencias: bool,
     pub con_retraso: bool,
     pub incluir_cancelados: bool,
+    /// Motor de reglas (R16): `Some(true)` solo viajes en riesgo (alerta
+    /// activa sin retraso), `Some(false)` los que no lo están.
+    pub en_riesgo: Option<bool>,
 }
 
 impl FiltrosDeViajes {

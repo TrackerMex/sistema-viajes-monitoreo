@@ -537,6 +537,7 @@ const PARAMETROS_DEL_LISTADO: &[Parametro] = &[
     ("solo_activos", Formato::Bandera),
     ("con_incidencias", Formato::Bandera),
     ("con_retraso", Formato::Bandera),
+    ("en_riesgo", Formato::Bandera),
     ("incluir_cancelados", Formato::Bandera),
     ("con_tramos", Formato::Bandera),
     ("incluir_resumen", Formato::Bandera),
@@ -674,6 +675,7 @@ pub async fn listar(
             solo_activos: bandera("solo_activos"),
             con_incidencias: bandera("con_incidencias"),
             con_retraso: bandera("con_retraso"),
+            en_riesgo: p.bandera("en_riesgo"),
             incluir_cancelados: bandera("incluir_cancelados"),
         },
         orden: p
