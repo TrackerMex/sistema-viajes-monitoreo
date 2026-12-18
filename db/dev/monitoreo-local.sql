@@ -17,12 +17,14 @@ BEGIN
     END IF;
 
     INSERT INTO vinculos_clerk (usuario_id, clerk_user_id)
-    VALUES (1, 'user_escenario1'), (5, 'user_escenario5');
+    VALUES (1, 'user_escenario1'), (5, 'user_escenario5')
+    ON CONFLICT (usuario_id) DO NOTHING;
 
     INSERT INTO decisiones_rol (usuario_id, rol, rol_legacy_al_decidir, decidido_por)
     SELECT id, (CASE id WHEN 1 THEN 'admin' ELSE 'cliente_editor' END)::rol_usuario,
            role, 'Entorno local de monitoreo'
-    FROM usuarios WHERE id IN (1, 5);
+    FROM usuarios WHERE id IN (1, 5)
+    ON CONFLICT (usuario_id) DO NOTHING;
 
     -- Un viaje con recursos exclusivos. Ayer se capturó la programación
     -- de hoy, por lo que el editor puede solicitar cambios en este despacho.
