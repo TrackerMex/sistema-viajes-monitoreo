@@ -440,3 +440,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #69)
 - 21: oc4 commiteó la exclusión de capacidad_escritura en la sonda (1c6b7e0). Despachada a oc3 la tercera corrida completa de revisión (init desacoplado + Playwright + auditoría) y veredicto final en review_migracion-limpieza.md. Al aprobar: fusión a main y cierre honesto de la 21 (24/24 local; producción en checklist).
+
+## Corrida 2026-12-18 (automatización v2 #70)
+- 21: tercera corrida de oc3 en curso (~10 min, único init vivo) sobre 1c6b7e0. Veredicto final al cerrar.
+- Nada despachado esta corrida.
