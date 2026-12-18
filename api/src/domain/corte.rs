@@ -222,19 +222,25 @@ pub fn instante_a_legado(texto: &str) -> String {
 /// no es `AAAA-MM-DDTHH:MM:SS` con fracción opcional y `Z`/`±HH:MM` final.
 fn parsear_instante(texto: &str) -> Option<i64> {
     let b = texto.as_bytes();
-    if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+    if b.len() < 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || b[10] != b'T'
+        || b[13] != b':'
+        || b[16] != b':'
+    {
         return None;
     }
-    let numero = |desde: usize, hasta: usize| -> Option<i64> {
-        texto.get(desde..hasta)?.parse().ok()
-    };
+    let numero =
+        |desde: usize, hasta: usize| -> Option<i64> { texto.get(desde..hasta)?.parse().ok() };
     let anio = numero(0, 4)?;
     let mes = numero(5, 7)?;
     let dia = numero(8, 10)?;
     let hora = numero(11, 13)?;
     let minuto = numero(14, 16)?;
     let segundo = numero(17, 19)?;
-    if !(1..=12).contains(&mes) || dia == 0 || dia > 31 || hora > 23 || minuto > 59 || segundo > 60 {
+    if !(1..=12).contains(&mes) || dia == 0 || dia > 31 || hora > 23 || minuto > 59 || segundo > 60
+    {
         return None;
     }
     let mut resto = &texto[19..];
@@ -244,7 +250,10 @@ fn parsear_instante(texto: &str) -> Option<i64> {
     }
     let desfase: i64 = if resto == "Z" {
         0
-    } else if resto.len() == 6 && (resto.starts_with('+') || resto.starts_with('-')) && resto.as_bytes()[3] == b':' {
+    } else if resto.len() == 6
+        && (resto.starts_with('+') || resto.starts_with('-'))
+        && resto.as_bytes()[3] == b':'
+    {
         let h: i64 = resto[1..3].parse().ok()?;
         let m: i64 = resto[4..6].parse().ok()?;
         let signo = if resto.starts_with('-') { -1 } else { 1 };
@@ -365,17 +374,31 @@ mod pruebas {
     #[test]
     fn r24_r28_sin_aprobacion_o_con_fallo_nunca_se_autoriza_seguir() {
         assert_eq!(decidir(true, false, false, true), DecisionVentana::Seguir);
-        assert_eq!(decidir(true, false, false, false), DecisionVentana::MantenerPausa);
+        assert_eq!(
+            decidir(true, false, false, false),
+            DecisionVentana::MantenerPausa
+        );
         assert_eq!(decidir(true, true, false, true), DecisionVentana::Volver);
         assert_eq!(decidir(false, false, false, true), DecisionVentana::Volver);
-        assert_eq!(decidir(true, false, true, true), DecisionVentana::Contingencia);
-        assert_eq!(decidir(false, true, true, false), DecisionVentana::Contingencia);
+        assert_eq!(
+            decidir(true, false, true, true),
+            DecisionVentana::Contingencia
+        );
+        assert_eq!(
+            decidir(false, true, true, false),
+            DecisionVentana::Contingencia
+        );
     }
 
     #[test]
     fn r1_el_cotejo_detecta_faltantes_sobrantes_y_duplicados() {
         let esperados: BTreeSet<String> = ["a", "b", "c"].iter().map(|s| s.to_string()).collect();
-        let comparados = vec!["a".to_string(), "b".to_string(), "b".to_string(), "x".to_string()];
+        let comparados = vec![
+            "a".to_string(),
+            "b".to_string(),
+            "b".to_string(),
+            "x".to_string(),
+        ];
         let cotejo = cotejar_inventario(&esperados, &comparados);
         assert!(!cotejo.cuadra());
         assert!(cotejo.faltantes.contains("c"));
@@ -396,11 +419,26 @@ mod pruebas {
         };
         assert!(bien.completa());
         for mala in [
-            ResolucionId { fecha: "2026-13-40".into(), ..bien.clone() },
-            ResolucionId { evidencia: "feature migracion-corte".into(), ..bien.clone() },
-            ResolucionId { evidencia: "  ".into(), ..bien.clone() },
-            ResolucionId { aprobado_por: "  ".into(), ..bien.clone() },
-            ResolucionId { clase: "pendiente", ..bien.clone() },
+            ResolucionId {
+                fecha: "2026-13-40".into(),
+                ..bien.clone()
+            },
+            ResolucionId {
+                evidencia: "feature migracion-corte".into(),
+                ..bien.clone()
+            },
+            ResolucionId {
+                evidencia: "  ".into(),
+                ..bien.clone()
+            },
+            ResolucionId {
+                aprobado_por: "  ".into(),
+                ..bien.clone()
+            },
+            ResolucionId {
+                clase: "pendiente",
+                ..bien.clone()
+            },
         ] {
             assert!(!mala.completa(), "{mala:?}");
         }
@@ -418,9 +456,18 @@ mod pruebas {
 
     #[test]
     fn r32_instante_rfc3339_a_hora_legada_menos_seis() {
-        assert_eq!(instante_a_legado("2026-12-17T20:00:00Z"), "2026-12-17 14:00:00");
-        assert_eq!(instante_a_legado("2026-12-17T08:30:00-06:00"), "2026-12-17 08:30:00");
-        assert_eq!(instante_a_legado("2026-12-17T01:00:00.500+02:00"), "2026-12-16 17:00:00");
+        assert_eq!(
+            instante_a_legado("2026-12-17T20:00:00Z"),
+            "2026-12-17 14:00:00"
+        );
+        assert_eq!(
+            instante_a_legado("2026-12-17T08:30:00-06:00"),
+            "2026-12-17 08:30:00"
+        );
+        assert_eq!(
+            instante_a_legado("2026-12-17T01:00:00.500+02:00"),
+            "2026-12-16 17:00:00"
+        );
         assert_eq!(instante_a_legado("no-es-fecha"), "no-es-fecha");
         assert_eq!(instante_a_legado("2026-12-17"), "2026-12-17");
     }
@@ -428,9 +475,24 @@ mod pruebas {
     #[test]
     fn r31_la_imagen_final_gana_la_ultima_captura_y_el_borrado_no_vuelve() {
         let capturas = vec![
-            ("viajes".into(), "1".into(), "INSERT".into(), Some(serde_json::json!({"id": 1}))),
-            ("viajes".into(), "1".into(), "UPDATE".into(), Some(serde_json::json!({"id": 1, "estado": "completado"}))),
-            ("viajes".into(), "2".into(), "INSERT".into(), Some(serde_json::json!({"id": 2}))),
+            (
+                "viajes".into(),
+                "1".into(),
+                "INSERT".into(),
+                Some(serde_json::json!({"id": 1})),
+            ),
+            (
+                "viajes".into(),
+                "1".into(),
+                "UPDATE".into(),
+                Some(serde_json::json!({"id": 1, "estado": "completado"})),
+            ),
+            (
+                "viajes".into(),
+                "2".into(),
+                "INSERT".into(),
+                Some(serde_json::json!({"id": 2})),
+            ),
             ("viajes".into(), "2".into(), "DELETE".into(), None),
         ];
         let imagen = imagen_final(&capturas);
