@@ -1,5 +1,164 @@
 # review: migracion-portal-cliente
 
+## Re-revisión (Paso 3)
+
+Fecha: 2026-12-17
+Versión revisada: `d58d6d1` (`cf36453` + `d58d6d1`), rama `feat/migracion-portal-cliente` (worktree `portal-15`)
+**Veredicto: APROBADO**
+
+### Contraste contra `hallazgo4-plan.md` y el Paso 2
+
+- **`cf36453` (Hallazgo 4 / R48 — guardas SQL en `db/migrations/0015_portal_cliente.sql` y `api/tests/portal_cliente_permisos.rs`)**:
+  - Implementa las cuatro guardas propuestas en `progress/migracion-portal-cliente/hallazgo4-plan.md` §3: `cambio_del_portal` exige `activo` en `unidades` (impide bajas por SQL directo manteniendo reactivación), `evento_portal` exige `d.eliminado_at IS NULL AND d.folio = v.folio` en `'despacho'` y `viaje_id IS NULL AND folio IS NULL AND tramo_numero IS NULL` en `'unidad'`, `'operador'`, `'contacto'` y `'ruta'`, y `tracker_prog_insertar_viaje` / `tracker_prog_actualizar_folio` validan folio no vacío (`23514`) ni duplicado por cliente (`23505`).
+  - Cubierto por las 3 pruebas nuevas en `portal_cliente_permisos.rs`: `r48_editor_no_puede_dar_de_baja_una_unidad_por_sql`, `r48_evento_portal_rechaza_despacho_de_otro_folio_y_viaje_en_catalogos` y `r48_funciones_prog_rechazan_folio_vacio_o_duplicado`.
+- **`d58d6d1` (Hallazgo L / R53, R62 — `FormularioViaje.tsx`, `ResumenViaje.tsx`, `FormularioViaje.test.tsx`)**:
+  - Resuelve el hallazgo L señalado en el Paso 2 y la Tercera revisión: `FormularioViaje.tsx` calcula `numerosVisibles` con el `tramo_numero` real en modos `corregir` y `agregar-tramo` y lo pasa a `TarjetaTramo` (`numero`) y a `ResumenViaje` (`numeros`).
+  - Cubierto por la prueba nueva en `FormularioViaje.test.tsx` con tramos `1, 3, 4` verificando encabezados y resumen sin mostrar `Tramo 2`.
+
+### Pruebas focalizadas y cierre completo sobre `d58d6d1`
+
+- Rust focalizado (`cargo test --manifest-path api/Cargo.toml --test 'portal_cliente_*'`): **140 passed, 0 failed** en 10m50s (`portal_cliente_aislamiento`: 4, `portal_cliente_catalogos`: 21, `portal_cliente_cobertura`: 12, `portal_cliente_concurrencia`: 15, `portal_cliente_contrato`: 1, `portal_cliente_lecturas`: 7, `portal_cliente_paridad`: 27, `portal_cliente_permisos`: 14, `portal_cliente_programar`: 17, `portal_cliente_tramos`: 22).
+- Web Vitest (`pnpm --dir web test`): **97 archivos, 1064 passed, 0 failed** en 63.13s (incluye `FormularioViaje.test.tsx` con la prueba de `TarjetaTramo` y `ResumenViaje` para tramos `1, 3, 4`).
+- Base `tracker_rev15` (`127.0.0.1:5435`) recreada desde cero y migrada con `sqlx migrate run` (`0001`–`0016`) tras la actualización de `0015_portal_cliente.sql` en `cf36453` (`entorno_dev`: 7/7 ok).
+- `./init.sh` completo de cierre (`DATABASE_URL="postgres://tracker:tracker@127.0.0.1:5435/tracker_rev15" CARGO_BUILD_JOBS=4 ./init.sh`): código de salida `0` en 8m34s (`cargo build`, `vite build`, todas las suites de `cargo test` y Vitest 97/97 · 1064 tests en 490 s, `clippy`, `oxlint --deny-warnings` 0 warnings/0 errors en 305 archivos, `oxfmt`/`rustfmt`/`shfmt`, `tsc --noEmit` y `cargo audit` con 0 vulnerabilidades en 309 crates).
+- Playwright completo (`E2E_PUERTO=4183 pnpm --dir web test:e2e`): código de salida `0` en 8m54s (**443 passed, 53 skipped** por ancho de pantalla en los 4 proyectos, `0 failed`). Capturas restauradas después con `git restore`.
+
+## Verificación independiente (Paso 2)
+
+Fecha: 2026-12-17
+Versión revisada: `1dfa716`, rama `feat/migracion-portal-cliente` (worktree `portal-15`)
+Base de prueba: `postgres://tracker:tracker@127.0.0.1:5435/tracker_rev15` · Playwright: `E2E_PUERTO=4183`
+**Veredicto: CAMBIOS**
+
+### Evidencia ejecutada sobre `1dfa716`
+
+- `./init.sh` completo: código de salida `0` (44m40s):
+  - `cargo build` + `vite build`: verde.
+  - `cargo test`: todas las suites pasaron (`0 failed`). En particular `portal_cliente_*` (137/137): `portal_cliente_aislamiento` (4), `portal_cliente_catalogos` (21), `portal_cliente_cobertura` (12), `portal_cliente_concurrencia` (15), `portal_cliente_contrato` (1), `portal_cliente_lecturas` (7), `portal_cliente_paridad` (27), `portal_cliente_permisos` (11), `portal_cliente_programar` (17), `portal_cliente_tramos` (22).
+  - Vitest (`pnpm --dir web test`): `97 passed (97)`, `1063 passed (1063)`.
+  - Lint / Formato / Typecheck / Auditoría: `clippy`, `oxlint --deny-warnings` (0 warnings, 0 errors en 305 archivos), `oxfmt` (595), `rustfmt` (263), `shfmt` (2), `tsc --noEmit` y `cargo audit` (309 crates, 0 vulnerabilidades) en verde.
+- Playwright completo (`E2E_PUERTO=4183 pnpm --dir web test:e2e`): código de salida `0` (8m57s), `443 passed`, `53 skipped` (saltos condicionales por ancho de pantalla en los 4 proyectos), `0 failed`. Capturas actualizadas restauradas después con `git restore`.
+- `specs/migracion-portal-cliente/traceability.md`: completo de `R1` a `R67`, sin filas pendientes.
+
+### Reproducción de hallazgos 1 a 8 (Paso 1) y hallazgo L (Tercera revisión)
+
+- **1–3, 6–7 (Web — `Planificar viaje`)**: verificados como corregidos en `1dfa716` con las pruebas verdes de `web/src/routes/_cliente/-planificar/captura.test.tsx`, `refrescarCaptura.test.ts` y `FormularioViaje.tsx` (fecha de inicio mueve horarios y avisa discrepancias; recarga conserva captura y muestra conflictos/errores con «Reintentar» sin borrar ni afirmar catálogos vacíos; aviso de envío recibe foco y queda a la vista; cambiar de modo «Corregir» a «Planificar viaje» limpia el formulario).
+- **4 (`pg_temp` / `search_path`)**: corregido en `db/migrations/0015_portal_cliente.sql` (`SET search_path = pg_catalog, public, pg_temp`) y verificado por `portal_cliente_permisos.rs::r48_la_api_no_puede_crear_tablas_temporales` y `r48_toda_funcion_con_permisos_ajenos_busca_al_final_en_pg_temp`.
+- **5 (`Corregir folio pisa despacho`)**: corregido y verificado por `portal_cliente_tramos.rs::r7_r25_el_despacho_conserva_lo_que_la_peticion_no_cambia`.
+- **8 (`Protecciones R25 y R47`)**: corregido y verificado por `portal_cliente_aislamiento.rs::r47_sin_filtro_no_programa_viajes_de_otro_cliente` y `portal_cliente_tramos.rs`.
+- **Hallazgo L (Tercera revisión — Medio · R53, R62) — SIGUE ABIERTO**: en `web/src/routes/_cliente/-planificar/FormularioViaje.tsx:1213` se sigue pasando `numero={indice + 1}` a `TarjetaTramo` (y en `web/src/routes/_cliente/-planificar/ResumenViaje.tsx:65` se muestra `Tramo {indice + 1}:`), de modo que si un viaje trae tramos `1, 3, 4` tras borrar un tramo en monitoreo, la pantalla de corregir los etiqueta como `1, 2, 3` en lugar de su `tramo_numero` real.
+
+## Tercera revisión
+
+Fecha: 2026-12-17
+Versión revisada: `1dfa716`, rama `feat/migracion-portal-cliente` (solo `git diff e1d0865..1dfa716`)
+**Veredicto: CAMBIOS** (1 hallazgo medio que hay que corregir antes de cerrar, 3 bajos)
+
+A–K están corregidos y `./init.sh` y Playwright completos pasan. Queda una parte del
+error de R62: el cambio ya llega al tramo correcto, pero la pantalla lo llama con otro
+número que el resto del producto.
+
+### Lo que hay que corregir
+
+**L. Medio · R53, R62 · `FormularioViaje.tsx` L1213, `ResumenViaje.tsx` L65, `captura.ts`
+L132, `web/src/lib/dominio/programacion.ts` L307.** Con tramos 1, 3 y 4, «Planificar
+viaje» los llama 1, 2 y 3.
+
+- **Qué pasa:** la tarjeta, el resumen y los avisos usan el lugar en la lista
+  (`indice + 1`), no `tramo_numero`. El tramo Celaya → Silao es «Tramo 3» en «Mis
+  viajes» y «Tramo 2» al corregirlo. Quien quiere corregir el «Tramo 3» que vio en «Mis
+  viajes», o que le dijo monitoreo, abre la tarjeta «Tramo 3», que es el tramo 4.
+- **También:** el error de la API «Revisa «tramos[4].salida_carga»…» sale dentro de la
+  tarjeta «Tramo 3», y el tramo que se agrega se titula «Tramo 4» y se guarda como 5.
+- **Se alcanza de verdad:** en la API real, monitoreo mandó el tramo 2 a la papelera
+  (200), el `cliente_editor` recibió 1, 3 y 4, corrigió el 4 (200) y agregó uno (201, con
+  número 5).
+- **No es una regresión ni manda el dato a otro tramo:** la numeración ya era así en
+  `e1d0865` y no la vi en la segunda revisión. Cada tarjeta enseña su propio origen y
+  destino, así que la persona puede notarlo. Lo pido antes de cerrar porque lleva a
+  corregir el horario del tramo equivocado sin ningún aviso.
+- **Corrección sugerida:** titular con el `tramo_numero` guardado, también en el resumen,
+  los choques, lo perdido y los mensajes de orden; para el tramo nuevo, el último más 1.
+  Con una prueba de tramos 1, 3 y 4 que mire los títulos.
+
+### Bajos, no bloquean
+
+**M. R9, R58 · `FormularioViaje.tsx` L931.** El choque se da por visto si el foco está en
+los avisos, aunque sea otro choque. Si la persona acaba de «Volver a cargar» (el foco
+queda ahí) y otra versión llega por detrás con un choque nuevo, un solo «Guardar
+correcciones» pisa el valor ajeno. Reproducido en Vitest, no en el navegador. Es raro: el
+viaje no se vuelve a pedir al regresar a la ventana, solo con un cambio de fase o un 409
+de solo lectura. Corrección sugerida: recordar qué choques se vieron, no solo dónde
+estaba el foco.
+
+**N. Prueba · R58 · `captura.ts`.** Marcar como choque lo que solo cambió la persona en un
+tramo no rompe ninguna prueba, aunque un título dice cubrir que cambie un solo lado.
+
+**O. Prueba · R62 · `envio.ts`, `cuerpoCorregir`.** Quitar el `sort` de los tramos guardados
+tampoco rompe ninguna. Hoy no afecta: la API siempre los manda por `tramo_numero`.
+
+### Estado de A–K y de R62
+
+| # | Estado | Cómo se comprobó |
+|---|---|---|
+| A Campos de monitoreo en las altas | Corregido | 650 peticiones (13 campos, 5 cuerpos, 10 rutas del portal): 650 responden 403 y la base no cambia |
+| B Trazabilidad | Corregido | 67 filas sin huecos; las pruebas citadas existen y los 31 commits están en la rama |
+| C Cambio en los dos lados | Corregido, queda M | Dice el valor nuevo; el primer «Guardar correcciones» lleva al aviso y el segundo guarda; si el dato cambia otra vez, vuelve a detener |
+| D 404 al perder un cliente | Corregido | Solo cuenta el cliente de la petición |
+| E Guardar sin cambios | Corregido | No hay petición y lo dice |
+| F, G, H, I | Corregidos | Pruebas propias, que fallan al deshacer cada arreglo |
+| J Catálogos en el celular | Corregido | Capturas a 390, 768, 1024 y 1440: todos los datos y las acciones se leen completos |
+| K Palabras y teléfonos partidos | Corregido | Teléfonos y económicos enteros; solo se parten los correos largos |
+| R62 Tramo equivocado (`357a3d1`) | Corregido el dato, queda L | Ver abajo |
+
+**R62, lo que llega a la API.** En la ruta real con una API falsa: con 1, 3 y 4, también
+desordenados, cada tarjeta manda su id. Si otra persona quita el 3, restaura el 2 en medio
+o cambia los tramos de lugar, el cambio sigue a su id; si el tramo ya no está, se nombra
+como perdido y no se envía. El error de la API cae en la tarjeta correcta. Contra la API
+real, el `PATCH` al tramo 4 cambió ese tramo y su despacho, y ningún otro.
+
+### Roturas a propósito
+
+En una copia con su propio `node_modules` y su propia compilación. Sin roturas, todo verde.
+
+| Parte | Detectadas | Detalle |
+|---|---|---|
+| A: altas sin buscar campos reservados, o buscándolos después de leer el JSON | 2 de 2 | `portal_cliente_permisos`, `portal_cliente_programar` |
+| D: cuenta cualquier cliente, nunca 404, sin anotar el cliente, siempre 404 | 4 de 4 | `portal_cliente_concurrencia` |
+| `e8430be`: sin cada bloqueo, soltándolo antes de ir a Clerk, sin volver a leer la ficha | 6 de 6 | `clerk_operador`: `r17_el_tramite_conserva…` y `r8_si_la_ficha_cambia…` |
+| Web (C, E, F, G, H, I, K y R62), Vitest | 20 de 22 | Las otras dos son N y O |
+| J y K, Playwright | 6 de 6 | `portal-catalogos.spec.ts` |
+
+Las pruebas de `e8430be` siguen fallando si se quita lo que cuidan.
+
+### Comprobaciones
+
+Con `DATABASE_URL` a `tracker_rev15` en 5435 (apliqué la migración 0016 que faltaba),
+`CARGO_BUILD_JOBS=4` y `E2E_PUERTO=4183`.
+
+| Comando | Resultado |
+|---|---|
+| `./init.sh`, primera corrida | **Salida 101.** 519 pasan y 2 fallan en `lectura_paridad`: `Lock wait timeout exceeded` al cargar el SQL en MariaDB, con otras corridas en la máquina. Se detuvo ahí |
+| `cargo test --test lectura_paridad`, sola | 3 pasan en 13.6 s: falló por tiempo, no es un defecto |
+| `pnpm test:e2e` completo | Salida 0: 443 pasan, 53 omitidas, 0 fallan (12.2 min) |
+| `./init.sh`, segunda corrida completa | **Salida 0.** Cargo: 838 pasan, 0 fallan, 6 ignoradas. Vitest: 1063 pasan. Lint, formato, tipos y auditoría sin errores |
+| `bash scripts/stack-check` | Sin avisos |
+| Colores o tamaños sueltos en las líneas nuevas de `web/src` | Ninguno |
+
+Playwright corrió entre las dos corridas de `./init.sh`, nunca a la vez que ellas; sí a la
+vez que mis roturas de la API en la copia. Reescribió 21 capturas versionadas, que devolví
+a su versión.
+
+### Checkpoints que cambian
+
+- **C4:** pasa. Las dos pruebas de R4 que fallaban están en verde. Quedan N y O.
+- **C5:** pasa. Sin filas pendientes ni commits en blanco.
+- **C8:** pasa. La regla de oro responde 403 en las rutas de escritura del portal y el
+  aislamiento se conserva; auditoría limpia.
+- **C9:** sin cambios. El diff no toca manifiestos ni lockfiles.
+- **C10:** pasa.
+- **C11:** pendiente por L: el mismo tramo tiene dos números según la pantalla.
+
 ## Segunda revisión
 
 Fecha: 2026-12-17
