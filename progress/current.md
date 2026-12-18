@@ -279,3 +279,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-17 (automatización v2 #24)
 - 18: tercera corrida de agy asentada con evidencia real (551da14): todo resuelto (Parte 2, convivencia, esquema, DialogoAviso 11/11, Vitest 1231/1231, formato) EXCEPTO el contrato OpenAPI/TS sin regenerar tras 9033bb9 (importaciones_paridad r41 + lectura_openapi r27). Despachada la regeneración + verificación focal + traceability status a oc4; tras su commit, agy repetirá el init completo.
+
+## Corrida 2026-12-17 (automatización v2 #25)
+- 18: oc4 regeneró el contrato (f30f2a4) y cerró la trazabilidad en approved (3a592ba). Despachada a agy la cuarta corrida de revisión final con init completo; al aprobar, el leader fusiona feat/motor-reglas a main y cierra la 18 (22/24).
