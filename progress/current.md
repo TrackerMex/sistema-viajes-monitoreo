@@ -229,3 +229,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #11)
 - Unión 20: init sigue (~92 min, contención con el init del motor). Motor 18: init repetido de agy sigue (~20 min).
 - Nada despachado (2 inits vivos).
+
+## Corrida 2026-12-17 (automatización v2 #12) — CIERRE DE LA 20
+- La unión integracion-20 cerró su init en verde (informe de oc2) y la auditoría de agy2 fue sin hallazgos bloqueantes. Fusionada a main (c44632c, sin conflictos): feature_list done, STATUS 21/24 (1a37eb7), grafo regenerado, borrados mapa-20/api/target, integracion-20/api/target y la caché mapa-20-integracion. Disco 45% usado.
+- 18: agy asentó CAMBIOS en su segunda revisión (bc09cf1): falta la Parte 2 de API (rutas/casos definitivos, en_riesgo, SSE real, R19), 3 fallos en DialogoAvisoOperador.test, trazabilidad y formato del README. Despachada la implementación completa a oc4 con esos hallazgos.
