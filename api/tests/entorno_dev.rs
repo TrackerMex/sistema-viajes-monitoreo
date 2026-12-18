@@ -58,3 +58,47 @@ async fn r8_postgres_es_18_con_postgis_3_7_y_las_migraciones_de_db_migrations() 
          (si se editó una ya aplicada: docker compose -f compose.dev.yml down -v)"
     );
 }
+
+#[test]
+fn r8_compose_reporta_sana_db() {
+    let compose = concat!(env!("CARGO_MANIFEST_DIR"), "/../compose.dev.yml");
+    let salida = Command::new("docker")
+        .args([
+            "compose",
+            "-f",
+            compose,
+            "ps",
+            "--format",
+            "{{.Service}} {{.Health}}",
+        ])
+        .output()
+        .expect("no se pudo ejecutar docker compose");
+    assert!(
+        salida.status.success(),
+        "docker compose ps falló: {}",
+        String::from_utf8_lossy(&salida.stderr)
+    );
+    let estados = String::from_utf8_lossy(&salida.stdout);
+    assert!(
+        estados.lines().any(|l| l.trim() == "db healthy"),
+        "db no está sano según su healthcheck. docker compose ps:\n{estados}"
+    );
+}
+
+#[test]
+fn r8_la_base_solo_se_publica_en_127_0_0_1() {
+    // Las credenciales son de desarrollo, pero tracker es superusuario: no
+    // se exponen a la red local.
+    let compose = concat!(env!("CARGO_MANIFEST_DIR"), "/../compose.dev.yml");
+    let salida = Command::new("docker")
+        .args(["compose", "-f", compose, "port", "db", "5432"])
+        .output()
+        .expect("no se pudo ejecutar docker compose");
+    let puertos = String::from_utf8_lossy(&salida.stdout);
+    assert!(salida.status.success(), "docker compose port db falló");
+    assert_eq!(
+        puertos.lines().collect::<Vec<_>>(),
+        ["127.0.0.1:5433"],
+        "db debe publicarse solo en 127.0.0.1:5433"
+    );
+}

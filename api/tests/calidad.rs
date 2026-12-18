@@ -145,35 +145,6 @@ impl AuditoresFalsos {
     fn ejecutar(&self, guion: &str, variables: &[(&str, &str)]) -> Output {
         self.bash(&["-c"], guion, variables)
     }
-
-    /// Ejecuta el `run:` de un paso del workflow como GitHub Actions con
-    /// `shell: bash` (los `defaults` del workflow): `bash --noprofile --norc
-    /// -eo pipefail`, con las variables del `env:` del workflow y un
-    /// RUNNER_TEMP propio. `variables` manda sobre ellas.
-    fn ejecutar_paso(&self, guion: &str, variables: &[(&str, &str)]) -> Output {
-        assert!(
-            workflow().contains("\ndefaults:\n  run:\n    shell: bash\n"),
-            "el workflow debe fijar `shell: bash` para que cada paso pare en el primer error"
-        );
-        let runner_temp = self.dir.join("runner_temp").display().to_string();
-        let mut entorno = env_del_workflow();
-        entorno.push(("RUNNER_TEMP".to_string(), runner_temp));
-        entorno.extend(
-            variables
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string())),
-        );
-        let entorno: Vec<(&str, &str)> = entorno
-            .iter()
-            .map(|(k, v)| (k.as_str(), v.as_str()))
-            .collect();
-        self.bash(
-            &["--noprofile", "--norc", "-eo", "pipefail", "-c"],
-            guion,
-            &entorno,
-        )
-    }
-
     fn bash(&self, opciones: &[&str], guion: &str, variables: &[(&str, &str)]) -> Output {
         let path = format!(
             "{}:{}",
@@ -190,38 +161,6 @@ impl AuditoresFalsos {
             .envs(variables.iter().copied());
         comando.output().expect("no se pudo ejecutar bash")
     }
-
-    /// Un tar.gz como el de la release de gitleaks, con un `gitleaks` falso
-    /// que anota cómo lo llamaron y sale con FALLA_GITLEAKS. Devuelve la ruta
-    /// del archivo y su sha256.
-    fn release_de_gitleaks(&self) -> (String, String) {
-        let paquete = self.dir.join("paquete");
-        std::fs::create_dir_all(&paquete).unwrap();
-        escribir_ejecutable(
-            &paquete.join("gitleaks"),
-            "#!/usr/bin/env bash\n\
-             echo \"gitleaks $*\" >> \"$REGISTRO\"\n\
-             exit \"${FALLA_GITLEAKS:-0}\"\n",
-        );
-        let archivo = self.dir.join("gitleaks.tar.gz");
-        let tar = Command::new("tar")
-            .arg("-czf")
-            .arg(&archivo)
-            .arg("-C")
-            .arg(&paquete)
-            .arg("gitleaks")
-            .status()
-            .expect("no se pudo ejecutar tar");
-        assert!(tar.success());
-        let suma = Command::new("sha256sum")
-            .arg(&archivo)
-            .output()
-            .expect("no se pudo ejecutar sha256sum");
-        let suma = String::from_utf8(suma.stdout).unwrap();
-        let suma = suma.split_whitespace().next().unwrap().to_string();
-        (archivo.display().to_string(), suma)
-    }
-
     fn registro(&self) -> String {
         self.dir.join("registro").display().to_string()
     }
@@ -311,28 +250,6 @@ fn job(nombre: &str) -> String {
         .chain(cuerpo)
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-/// Variables del `env:` de nivel superior del workflow, que GitHub pasa a
-/// todos los pasos.
-fn env_del_workflow() -> Vec<(String, String)> {
-    workflow()
-        .lines()
-        .skip_while(|l| *l != "env:")
-        .skip(1)
-        .take_while(|l| l.is_empty() || l.starts_with("  "))
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .filter_map(|l| l.split_once(": "))
-        .map(|(k, v)| (k.to_string(), v.trim_matches('"').to_string()))
-        .collect()
-}
-
-fn variable_del_workflow(nombre: &str) -> String {
-    env_del_workflow()
-        .into_iter()
-        .find_map(|(k, v)| (k == nombre).then_some(v))
-        .unwrap_or_else(|| panic!("el env: del workflow no define {nombre}"))
 }
 
 #[test]

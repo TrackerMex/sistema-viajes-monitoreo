@@ -11,7 +11,6 @@
 
 pub mod cambiar_correo;
 pub mod invitar_ficha;
-mod reconciliar;
 pub mod reconciliar_baneo;
 pub mod tramite;
 pub mod vincular_ficha;

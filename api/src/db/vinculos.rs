@@ -80,16 +80,6 @@ impl From<Fila> for UsuarioParaClerk {
     }
 }
 
-const SELECCION: &str = "SELECT coalesce(u.id, v.usuario_id) AS usuario_id, \
-            u.email::text AS correo, u.password_hash::text AS hash, u.activo, \
-            v.clerk_user_id, v.correo_enviado::text AS correo_enviado, \
-            v.huella_clave::text AS huella_clave, v.baneado \
-       FROM usuarios u \
-       FULL JOIN vinculos_clerk v ON v.usuario_id = u.id";
-
-/// También las filas sin usuario: son vínculos de uno que el PHP borró.
-const HEREDADA: &str = "u.origen IS DISTINCT FROM 'nativo'";
-
 /// Toma el bloqueo de las corridas de `tracker-api clerk` en esta conexión,
 /// hasta que se cierre. `false` si otra corrida lo tiene.
 pub async fn tomar_bloqueo(conn: &mut PgConnection) -> Result<bool, sqlx::Error> {

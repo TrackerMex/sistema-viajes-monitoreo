@@ -37,10 +37,6 @@ use tracker_api::routes::{AppState, router};
 // misma constante que `comun::FECHA_ANCLA` en las pruebas.
 pub const FECHA_ANCLA: i64 = 1_797_012_000;
 
-fn variable(nombre: &str) -> String {
-    std::env::var(nombre).unwrap_or_else(|_| panic!("falta {nombre}"))
-}
-
 #[allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 #[path = "../tests/comun/clerk.rs"]
 mod clerk_comun;

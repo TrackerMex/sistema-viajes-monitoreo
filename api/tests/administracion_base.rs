@@ -11,7 +11,6 @@ use comun::lectura::{
 use sqlx::PgPool;
 use tracker_api::db::operador::{self, EventoDeOperador};
 use tracker_api::db::sesion::{TransaccionDeUsuario, transaccion_de_usuario};
-use tracker_api::db::vinculos;
 use tracker_api::domain::roles::{Rol, Usuario};
 
 async fn sql(pool: &PgPool, texto: &'static str) {
