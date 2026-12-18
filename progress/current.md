@@ -253,3 +253,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #17)
 - 18: tercer init de revisión de agy sigue (~20 min). Al aprobar: fusión a main y cierre 22/24; si sale CAMBIOS, correcciones a oc4.
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-17 (automatización v2 #18)
+- 18: tercer init de revisión de agy sigue (~30 min). Veredicto al terminar.
+- Nada despachado esta corrida.
