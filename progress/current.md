@@ -407,3 +407,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #59)
 - 21: oc4 commiteó el retiro de mysql/compose legacy/scripts de convivencia (b905fc1), docs sin referencias vivas (7677e01) y el retiro de submódulos legacy + .gitmodules tras etiqueta pre-limpieza-legacy (e088b29). Sigue adaptando pruebas (choque de id de siembra en auth_rls/convivencia_fase).
 - Nada despachado esta corrida.
+
+## Corrida 2026-12-18 (automatización v2 #60)
+- 21: oc4 cerró su entrega local (trazabilidad e informe 40cdfe7, grafo 8c037d5, clippy cbce721, fix volumes 486538e); pendiente solo producción según su informe. Despachada la revisión independiente a oc3 (init completo en tracker_dev_21, criterios §6.6 locales; skills a verificar contra prep-inventario).
