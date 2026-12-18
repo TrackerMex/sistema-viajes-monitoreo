@@ -9,6 +9,39 @@ lanzar la corrida pesada). Base: `tracker_dev_17` en el PostgreSQL de 5433.
 lo demás de esta corrida quedó en verde; el Playwright completo y la auditoría
 no se alcanzaron porque el init se detuvo en el gate de formato.
 
+---
+
+## Segunda corrida — cierre (sobre `9c4ad65`)
+
+Fecha: 2026-12-18
+Versión revisada: `9c4ad65` (`19ecca3` + arreglo de formato `9c4ad65`, rama
+`feat/migracion-corte`, worktree `corte-17`), tras el cierre de tracker-oc4
+(árbol limpio y agente idle confirmados antes de lanzar cada corrida).
+Base: `tracker_dev_17` en el PostgreSQL de 5433 (plantilla migrada con el
+migrador del árbol antes de la primera corrida) · Playwright: `E2E_PUERTO=4177`.
+
+**VEREDICTO FINAL: APROBADO**
+
+### Evidencia de la segunda corrida
+
+- **`./init.sh` completo sobre `9c4ad65`** (`DATABASE_URL=…5433/tracker_dev_17
+  CARGO_BUILD_JOBS=4 E2E_PUERTO=4177`, desacoplado con log en disco):
+  **VERDE** (exit `0`): build, `cargo test` completo (849 s, 0 failed, con
+  `convivencia_escritura` 2/2, `importaciones_paridad` 3/3 y
+  `lectura_openapi` 8/8 entre ellas), Vitest completo (**1301 passed**,
+  127 archivos), lint, **formato** (el arreglo de `9c4ad65` dejó
+  `domain/corte.rs` en verde), typecheck y auditoría de dependencias
+  (0 vulnerabilidades sobre el umbral).
+- **Playwright completo** (`E2E_PUERTO=4177 pnpm --dir web test:e2e`, 13.4 min):
+  **591 passed, 0 failed, 77 skipped** (exit `0`). Las capturas regeneradas se
+  restauraron con `git restore 'progress/**/*.png'`.
+- El único hallazgo bloqueante de la primera corrida (rustfmt en
+  `domain/corte.rs`) quedó corregido en `9c4ad65` y verificado por el gate de
+  formato de esta corrida. No quedan hallazgos abiertos de esta revisión; lo
+  que sigue siendo solo de producción (ventana, staging real, cese en
+  proveedores y firmas) está en la checklist de `docs/corte-decisiones.md`, como
+  asienta la sección anterior.
+
 ## Evidencia de esta corrida
 
 `./init.sh` completo (`DATABASE_URL=…5433/tracker_dev_17 CARGO_BUILD_JOBS=4
