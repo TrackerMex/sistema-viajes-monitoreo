@@ -241,3 +241,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #14)
 - 18: oc4 sigue en la Parte 2 (casos/reglas, db, R19 en curso; sin commits nuevos desde 19:09).
 - 17 prep: sq2 terminó inventario-equivalencia.md y oc2 ensayo-plan.md en todo-union. Despachado a agy2 el inventario prep de la 21 (skills temporales, referencias legacy/importador, checklist §6.6).
+
+## Corrida 2026-12-17 (automatización v2 #15)
+- 18: oc4 commiteó la Parte 2 completa (casos eac388d, rutas/en_riesgo/SSE/R19 9033bb9, trazabilidad+arquitectura 3ff911d). Despachada a agy la tercera revisión final con init completo en motor-18; al aprobar, fusión y cierre 22/24.
+- agy2 terminó prep-inventario.md de la 21 en todo-union.
