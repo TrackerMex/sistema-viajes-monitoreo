@@ -383,3 +383,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-18 (automatización v2 #53) — CIERRE DE LA 17
 - 17 fusionada a main (7958824, sin conflictos), cerrada 23/24 (f6d2908 + a79a535 STATUS corregido y harness en verde): alcance local aprobado (ensayo sintético, reversa, decisiones Sheets/Make, retiros); producción en checklist (precedente de la 11). Disco 37% usado.
 - Despachada a oc4 la implementación local de la 21 en feat/migracion-limpieza (retirar sync/importador, legacy/ fuera, skills con skills-lock, stack-check/paridad/métricas/mapas; PHP/MariaDB producción intactos).
+
+## Corrida 2026-12-18 (automatización v2 #54)
+- 21: oc4 creó feat/migracion-limpieza desde main (a79a535) y commiteó el escenario de paridad directo en PostgreSQL (acd8f1e, R5); sigue con retiros de sync/importador/legacy y skills.
+- Nada despachado esta corrida.
