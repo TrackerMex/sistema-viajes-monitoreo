@@ -139,7 +139,8 @@ async function abrirDialogo() {
 }
 
 async function campoListo(): Promise<HTMLTextAreaElement> {
-  const campo = screen.getByLabelText("Mensaje para el operador") as HTMLTextAreaElement;
+  // El diálogo carga diferido (chunk): se espera a que el campo exista.
+  const campo = (await screen.findByLabelText("Mensaje para el operador")) as HTMLTextAreaElement;
   await waitFor(() => expect(campo.disabled).toBe(false));
   return campo;
 }
@@ -363,7 +364,9 @@ describe("Cruce web: identidad, clave y cancelación incierta", () => {
     await usuario.click(screen.getByRole("button", { name: "Avisar al operador por WhatsApp" }));
     expect(await screen.findByText(/pudo haberse registrado/)).toBeTruthy();
     // Con el envío incierto pendiente el campo queda bloqueado hasta elegir.
-    const campoBloqueado = screen.getByLabelText("Mensaje para el operador") as HTMLTextAreaElement;
+    const campoBloqueado = (await screen.findByLabelText(
+      "Mensaje para el operador",
+    )) as HTMLTextAreaElement;
     expect(campoBloqueado.value).toBe("Aviso uno");
     expect(campoBloqueado.disabled).toBe(true);
 

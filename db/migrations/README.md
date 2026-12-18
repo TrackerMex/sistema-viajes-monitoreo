@@ -544,6 +544,7 @@ Importación desde Excel y copias guardadas de informes (`migracion-importar-inf
 - **Despachos importados:** `source_system = 'importacion'` y sin `planificador_creado_at`.
 - **Eventos:** `ck_bitacora_eventos_importar_informes` cierra las acciones y los campos de
   `plantilla`, `lote` e `informe`. No caben el nombre del archivo, el título ni los encabezados.
+
 ## 0018_mensajes_viaje.sql
 
 La conversación de un viaje, el aviso al operador y lo que cada quien leyó (`mensajes-viaje`).
@@ -568,6 +569,7 @@ Las tres tablas son nativas: el importador no las conoce y no tienen FK, como la
   `api/src/db/enlaces.rs`: si cambia ahí, cambia aquí.
 
 ## 0019_motor_reglas.sql
+
 Reglas con umbral editable, alertas con dedupe por alcance y acciones propuestas (`motor-reglas`).
 Las tres tablas son nativas, con RLS de monitoreo (y `admin` para escribir reglas).
 

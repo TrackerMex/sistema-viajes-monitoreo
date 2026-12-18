@@ -85,6 +85,15 @@ pub const TABLAS_SOLO_DE_POSTGRES: &[(&str, &str)] = &[
         "avisos de monitoreo al operador por WhatsApp (0018)",
     ),
     (
+        "reglas",
+        "reglas del motor con umbral editable, de la app nueva (0019). No se importan del PHP",
+    ),
+    ("alertas", "disparos del motor por alcance estable (0019)"),
+    (
+        "acciones_propuestas",
+        "acciones que una persona aprueba, edita o descarta (0019)",
+    ),
+    (
         "vinculos_clerk",
         "usuario de Clerk de cada usuario (migracion-auth-roles, 0004_auth_roles.sql)",
     ),
