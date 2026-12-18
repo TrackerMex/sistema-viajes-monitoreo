@@ -6,4 +6,5 @@ pub mod accesos;
 pub mod clerk;
 pub mod gps;
 pub mod refrescar;
+pub mod reversa;
 pub mod salud;
