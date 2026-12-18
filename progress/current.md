@@ -431,3 +431,6 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 
 ## Corrida 2026-12-18 (automatización v2 #66)
 - 21: segunda corrida de oc3 en CAMBIOS por un nuevo bloqueante acotado: convivencia_estado::r20 sigue manipulando importador_corridas, tabla retirada por la 0024 (42P01); el comportamiento actual ya lo cubre convivencia_fase. Despachada la adaptación a oc4 (conservar aserciones de método/sesión/rol/no-store, quitar manipulación y expectativas de atrasada/desconocida); tras su commit, oc3 repetirá el init completo.
+
+## Corrida 2026-12-18 (automatización v2 #67)
+- 21: oc4 commiteó la adaptación de convivencia_estado (e8636bc). Despachada a oc3 la tercera corrida completa de revisión (init desacoplado + Playwright + auditoría) y veredicto final en review_migracion-limpieza.md. Al aprobar: fusión a main y cierre honesto de la 21 (24/24 local; producción en checklist).
