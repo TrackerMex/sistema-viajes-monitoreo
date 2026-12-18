@@ -209,3 +209,7 @@ estado: in_progress (las 4 en sus worktrees; main sigue 17/24 done)
 ## Corrida 2026-12-17 (automatización v2 #6)
 - Unión 20: init sigue (~42 min). Motor 18: init de revisión final de agy sigue (~19 min). Ambos agentes esperan su shell en segundo plano.
 - Nada despachado (2 inits vivos = límite).
+
+## Corrida 2026-12-17 (automatización v2 #7)
+- Unión 20: init sigue (~52 min, bajo contención con el init del motor). Motor 18: init de revisión sigue (~29 min). Ambos agentes esperan su shell.
+- Nada despachado (2 inits vivos).
