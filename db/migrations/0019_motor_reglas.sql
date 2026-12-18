@@ -303,8 +303,9 @@ ALTER TABLE bitacora_eventos
     ADD CONSTRAINT ck_bitacora_eventos_regla CHECK (
         entidad <> 'regla'
         OR (
+            -- R2: el evento de editar una regla va con el actor, sin regla.
             accion = 'regla_actualizada'
-            AND regla_proponente IS NOT NULL AND btrim(regla_proponente) <> ''
+            AND regla_proponente IS NULL
             AND viaje_id IS NULL AND cliente_id IS NULL AND tramo_numero IS NULL
             AND motivo IS NULL
         )
@@ -336,10 +337,10 @@ CREATE POLICY evento_regla ON bitacora_eventos FOR INSERT TO tracker_app
         AND actor_id = (SELECT tracker_usuario_actual())
         AND actor_nombre = (SELECT u.nombre FROM usuarios u
                              WHERE u.id = (SELECT tracker_usuario_actual()))
+        AND regla_proponente IS NULL
         AND EXISTS (
             SELECT FROM reglas r
              WHERE r.id = bitacora_eventos.entidad_id
-               AND r.clave = bitacora_eventos.regla_proponente
         )
     );
 
