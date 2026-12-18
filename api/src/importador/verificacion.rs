@@ -259,9 +259,9 @@ pub async fn verificar(
             .await
             .map_err(Falla::Origen)?;
         let (filas_pg, suma_pg) = huella_pg(pg, tabla).await.map_err(Falla::Destino)?;
-        let json_cuadra = match json_de(maria, pg, tabla, omitidas).await {
-            Ok(None) => true,
-            Ok(Some((de_maria, de_pg))) => de_maria == de_pg,
+        let (json_cuadra, hubo_json) = match json_de(maria, pg, tabla, omitidas).await {
+            Ok(None) => (true, false),
+            Ok(Some((de_maria, de_pg))) => (de_maria == de_pg, true),
             Err(error) => return Err(Falla::Ambas(error)),
         };
         let cuadra = filas_origen == filas_pg && suma_origen == suma_pg && json_cuadra;
@@ -269,6 +269,10 @@ pub async fn verificar(
             resumen.filas_origen = Some(filas_origen);
             resumen.filas_postgres = Some(filas_pg);
             resumen.huella_cuadra = Some(cuadra);
+            // R18: ambas sumas y el JSON en la evidencia, sin valores de fila.
+            resumen.suma_origen = Some(suma_origen.clone());
+            resumen.suma_destino = Some(suma_pg.clone());
+            resumen.json_cuadra = hubo_json.then_some(json_cuadra);
         }
         if !cuadra {
             no_cuadran.push(tabla.nombre.clone());
