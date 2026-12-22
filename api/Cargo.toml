@@ -44,7 +44,7 @@ serde = { version = "=1.0.230", features = ["derive"] }
 # `simple-text` (trae rustybuzz/ttf-parser sin mantenimiento) y glifos
 # dibujados con skrifa sobre la Inter estática versionada en api/assets/.
 krilla = { version = "=0.8.2", default-features = false }
-skrifa = "=0.42.1"
+skrifa = "=0.50.0"
 # migracion-importar-informes (R8, R9): leer un .xlsx local. calamine lee los
 # valores; antes, zip y quick-xml revisan el paquete completo con las mismas
 # versiones y rasgos que ya trae calamine (no agregan crates).
