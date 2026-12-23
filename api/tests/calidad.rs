@@ -317,3 +317,28 @@ fn r14_la_auditoria_semanal_bloquea_por_api_y_web_con_la_auditoria_de_init_sh() 
     let api_y_web = run_del_paso(&auditoria, "Audit api/ y web/ (bloquea)");
     assert_eq!(api_y_web.trim(), AUDITORIA_DE_INIT_SH);
 }
+
+#[test]
+fn r14_todo_script_que_invoca_el_workflow_existe() {
+    let texto = workflow();
+    let invocados: std::collections::BTreeSet<&str> = texto
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .flat_map(|l| l.split("scripts/").skip(1))
+        .map(|resto| {
+            let fin = resto
+                .find(|c: char| !(c.is_ascii_alphanumeric() || "-_./".contains(c)))
+                .unwrap_or(resto.len());
+            &resto[..fin]
+        })
+        .collect();
+    assert!(!invocados.is_empty(), "el workflow ya no invoca scripts/");
+    let faltan: Vec<_> = invocados
+        .into_iter()
+        .filter(|nombre| !raiz().join("scripts").join(nombre).is_file())
+        .collect();
+    assert!(
+        faltan.is_empty(),
+        "harness.yml invoca scripts que no existen: {faltan:?}"
+    );
+}

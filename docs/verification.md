@@ -62,7 +62,7 @@ las que le apliquen:
 | **Bitácora de eventos** | toda escritura | el evento existe con usuario, acción, antes y después |
 | **Paridad (regresión)** | desde `migracion-limpieza` en adelante | las fotografías JSON congeladas contra PostgreSQL, sembrado directo con `escenario_postgres.sql`; conteos por tabla y por rol |
 | **Pantallas** | toda feature con interfaz | capturas con Playwright a 1440 y 390 px comparadas con `docs/referencia/`; estados de `docs/visual-direction.md` §6; contraste AA y teclado |
-| **Despliegue** | cada despliegue | la imagen de producción se verifica con `scripts/prueba-imagen` y la salud de `GET /api/v2/salud` tras desplegar |
+| **Despliegue** | cada despliegue | la imagen de producción se verifica con `scripts/ensayo-imagen` (incluye `scripts/prueba-imagen`) y la salud de `GET /api/v2/salud` tras desplegar |
 
 ### Features en paralelo
 
@@ -169,8 +169,9 @@ corrige el inventario.
 El ensayo de convivencia y su verificación externa se retiraron en
 `migracion-limpieza`: ya no hay sincronización que ensayar. La paridad se
 comprueba sembrando `api/tests/fixtures/paridad/escenario_postgres.sql`
-directo en PostgreSQL (ver «Paridad con PHP», arriba) y `scripts/prueba-imagen`
-sigue verificando el endurecimiento del servicio `servidor`.
+directo en PostgreSQL (ver «Paridad con PHP», arriba). La imagen de producción
+se ensaya con `scripts/ensayo-imagen` (ver [despliegue](despliegue.md),
+«Construir y ensayar la imagen»).
 
 ### Lectura con usuarios locales
 

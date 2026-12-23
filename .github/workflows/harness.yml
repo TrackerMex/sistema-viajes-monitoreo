@@ -170,9 +170,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
           persist-credentials: false
 
+      # Sin la variable, scripts/construir-imagen usa una clave de ensayo.
       - name: Construir la imagen
         id: construir
         env:
@@ -183,15 +183,21 @@ jobs:
           repo="${IMAGEN_REPOSITORIO,,}"
           imagen="ghcr.io/$repo:sha-$TRACKER_VERSION"
           echo "imagen=$imagen" >> "$GITHUB_OUTPUT"
-          test -n "$VITE_CLERK_PUBLISHABLE_KEY"
-          bash scripts/construir-convivencia "$imagen"
+          bash scripts/construir-imagen "$imagen"
 
-      - name: Ensayo de convivencia con la imagen
+      - name: Ensayar la imagen
         env:
           IMAGEN: ${{ steps.construir.outputs.imagen }}
-        run: bash scripts/ensayo-convivencia --imagen "$IMAGEN"
+        run: bash scripts/ensayo-imagen "$IMAGEN"
+
+      # Una imagen con la clave de ensayo no sirve en producción: no se publica.
+      - name: Avisar que la imagen no se publicó
+        if: vars.VITE_CLERK_PUBLISHABLE_KEY == ''
+        run: |
+          echo "::warning title=Imagen NO publicada::La imagen se construyó y pasó el ensayo, pero NO se publicó en GHCR: falta la variable de Actions VITE_CLERK_PUBLISHABLE_KEY (docs/despliegue.md)."
 
       - name: Publicar en GitHub Container Registry
+        if: vars.VITE_CLERK_PUBLISHABLE_KEY != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USUARIO: ${{ github.actor }}

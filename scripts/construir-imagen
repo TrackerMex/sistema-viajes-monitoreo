@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# construir-imagen — Construye la imagen de producción (Dockerfile). La usan el
+# job `imagen` del CI y el ensayo local. Antes comprueba con un archivo marcador
+# que .dockerignore deja fuera del contexto los archivos de entorno (R2).
+# Sin VITE_CLERK_PUBLISHABLE_KEY usa una clave de ensayo que no abre sesión: esa
+# imagen sirve para ensayar y no se publica.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+if [[ $# != 1 || ! $1 =~ ^[a-z0-9][a-z0-9:./_-]+$ ]]; then
+  printf '%s\n' 'Uso: bash scripts/construir-imagen <imagen:etiqueta>' >&2
+  exit 2
+fi
+
+# Dentro de web/, que sí entra al contexto. No pisa un archivo que ya exista.
+marcador=web/.env.ensayo
+if ! (
+  set -o noclobber
+  printf '%s\n' 'PRUEBA=tracker-marcador-r2' >"$marcador"
+) 2>/dev/null; then
+  printf 'FALLA: no se pudo crear %s (¿ya existe?)\n' "$marcador" >&2
+  exit 1
+fi
+trap 'unlink "$marcador"' EXIT
+trap 'exit 1' INT TERM
+
+contexto="$(printf 'FROM scratch\nCOPY . /\n' |
+  docker build --quiet --file - --output type=tar,dest=- . | tar -tf -)"
+if ! grep -q '^web/package.json$' <<<"$contexto"; then
+  printf '%s\n' 'FALLA R2: no se pudo leer el contexto de construcción' >&2
+  exit 1
+fi
+if grep -E '(^|/)\.env' <<<"$contexto" >&2; then
+  printf '%s\n' 'FALLA R2: .dockerignore deja entrar archivos de entorno' >&2
+  exit 1
+fi
+printf '%s\n' 'ok: ningún archivo de entorno entra al contexto (R2)'
+
+docker build \
+  --build-arg "VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY:-pk_test_ZW5zYXlvLmludmFsaWQk}" \
+  --build-arg "TRACKER_VERSION=${TRACKER_VERSION:-ensayo}" \
+  --tag "$1" .

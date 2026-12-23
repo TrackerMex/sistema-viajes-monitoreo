@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# ensayo-imagen — Ensaya una imagen ya construida (scripts/construir-imagen)
+# antes de publicarla: revisa su contenido, levanta un PostgreSQL desechable,
+# aplica db/produccion/ y las migraciones como dice docs/despliegue.md y arranca
+# compose.produccion.yml tal cual. Solo escucha en 127.0.0.1, usa nombres y
+# contraseñas al azar y borra todo al salir, menos la imagen que recibe.
+set -euo pipefail
+
+if [[ $# != 1 || ! $1 =~ ^[a-z0-9][a-z0-9:./_-]+$ ]]; then
+  printf '%s\n' 'Uso: bash scripts/ensayo-imagen <imagen:etiqueta>' >&2
+  exit 2
+fi
+imagen="$1"
+raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+proyecto="tracker-ensayo-$(openssl rand -hex 8)"
+temporal="$(mktemp -d)"
+inspeccion=""
+
+ok() { printf 'ok: %s\n' "$1"; }
+falla() {
+  printf 'FALLA: %s\n' "$1" >&2
+  exit 1
+}
+
+# El entorno manda sobre cualquier archivo de Compose: se fijan aquí todas las
+# variables de compose.produccion.yml para no heredar ninguna real.
+clave_api="$(openssl rand -hex 24)"
+clave_postgres="$(openssl rand -hex 24)"
+export TRACKER_IMAGEN="$imagen" DOMINIO_APP=ensayo.invalid \
+  SERVIDOR_DATABASE_URL="postgres://tracker_api:$clave_api@postgres:5432/tracker" \
+  CLERK_ISSUER=http://127.0.0.1:9081 API_PROXIES_DE_CONFIANZA="" \
+  GPS_PROVEEDOR=apagado GPS_INGESTA_SECRETO="" SENTRY_DSN="" RUST_LOG=info \
+  ENSAYO_IMAGEN_BASE="$proyecto-base" ENSAYO_POSTGRES_PASSWORD="$clave_postgres"
+
+# Lo único que cambia respecto a producción: la base, un puerto local al azar y
+# una red propia en lugar de la de Dokploy.
+cat >"$temporal/ensayo.yml" <<'YAML'
+services:
+  postgres:
+    build: ./db/dev
+    image: ${ENSAYO_IMAGEN_BASE}
+    init: true
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${ENSAYO_POSTGRES_PASSWORD}
+      POSTGRES_DB: tracker
+    volumes:
+      - datos:/var/lib/postgresql
+      - ./db/migrations:/migraciones:ro
+    networks:
+      - dokploy-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "tracker"]
+      interval: 2s
+      retries: 60
+  servidor:
+    ports:
+      - "127.0.0.1::8080"
+networks:
+  dokploy-network:
+    external: false
+volumes:
+  datos:
+YAML
+
+compose() {
+  docker compose --project-name "$proyecto" --project-directory "$raiz" --env-file /dev/null \
+    --file "$raiz/compose.produccion.yml" --file "$temporal/ensayo.yml" "$@"
+}
+
+limpiar() {
+  local codigo=$?
+  trap - EXIT
+  trap '' INT TERM
+  if [[ -n "$inspeccion" ]]; then
+    docker rm --force "$inspeccion" >/dev/null || codigo=1
+  fi
+  if ! compose down --volumes --remove-orphans >"$temporal/limpieza" 2>&1; then
+    cat "$temporal/limpieza" >&2
+    codigo=1
+  fi
+  if docker image inspect "$ENSAYO_IMAGEN_BASE" >/dev/null 2>&1; then
+    docker image rm "$ENSAYO_IMAGEN_BASE" >/dev/null || codigo=1
+  fi
+  rm -rf "$temporal"
+  exit "$codigo"
+}
+trap limpiar EXIT
+trap 'exit 1' INT TERM
+
+# ── 1. Contenido de la imagen ────────────────────────────────────────────
+usuario="$(docker image inspect --format '{{.Config.User}}' "$imagen")"
+[[ "$usuario" =~ ^[1-9][0-9]*:[1-9][0-9]*$ ]] || falla "la imagen corre como root: «$usuario»"
+ok "usuario sin privilegios ($usuario)"
+
+puertos="$(docker image inspect --format '{{json .Config.ExposedPorts}}' "$imagen")"
+[[ "$puertos" == '{"8080/tcp":{}}' ]] || falla "puertos expuestos: $puertos"
+ok "solo expone el 8080"
+
+# El tamaño se mide en el sistema de archivos exportado: `docker image inspect`
+# da cifras distintas según el almacén de imágenes de cada Docker.
+inspeccion="$(docker create "$imagen")"
+docker export --output "$temporal/imagen.tar" "$inspeccion"
+docker rm "$inspeccion" >/dev/null
+inspeccion=""
+tamano="$(stat --format %s "$temporal/imagen.tar")"
+((tamano < 100000000)) || falla "la imagen pasa de 100 MB: $tamano bytes"
+ok "menos de 100 MB ($tamano bytes)"
+
+tar -tf "$temporal/imagen.tar" >"$temporal/archivos"
+grep -qx 'app/tracker-api' "$temporal/archivos" || falla "falta /app/tracker-api"
+if grep -E '(^|/)(sh|bash|dash|busybox|apt|apt-get|gcc|rustc|cargo|node|npm|pnpm)$|(^|/)node_modules/|(^|/)src/.|\.(rs|tsx?|sql)$|(^|/)\.env' \
+  "$temporal/archivos" >&2; then
+  falla "la imagen trae shell, herramientas, código fuente o archivos de entorno"
+fi
+docker history --no-trunc "$imagen" >"$temporal/historial"
+if grep -aq 'tracker-marcador-r2' "$temporal/imagen.tar" "$temporal/historial"; then
+  falla "el marcador de R2 llegó a la imagen"
+fi
+ok "sin shell, herramientas, código fuente, archivos de entorno ni marcadores"
+
+# ── 2. PostgreSQL preparado como en producción ───────────────────────────
+compose up --detach --build --wait postgres || falla "no arrancó el PostgreSQL del ensayo"
+base="$(compose ps --quiet postgres)"
+psql_como() {
+  docker exec --interactive "$base" \
+    psql --quiet --no-psqlrc --username "$1" --dbname tracker --set ON_ERROR_STOP=1
+}
+psql_como tracker <"$raiz/db/produccion/arranque.sql" || falla "arranque.sql"
+docker exec "$base" sqlx migrate run --source /migraciones \
+  --database-url postgres://tracker_owner@127.0.0.1:5432/tracker >"$temporal/migraciones" 2>&1 || {
+  tail -n 20 "$temporal/migraciones" >&2
+  falla "las migraciones con el rol dueño"
+}
+psql_como tracker_owner <"$raiz/db/produccion/rol-api.sql" || falla "rol-api.sql"
+psql_como tracker <<<"ALTER ROLE tracker_api PASSWORD '$clave_api';" || falla "contraseña de tracker_api"
+ok "arranque.sql, $(grep -c '^Applied' "$temporal/migraciones") migraciones y rol-api.sql"
+
+# ── 3. El servidor con compose.produccion.yml ────────────────────────────
+if ! compose up --detach --wait --wait-timeout 120 servidor; then
+  compose logs --no-color --tail 50 servidor | sed -E 's#postgres(ql)?://[^ ]+#URL-omitida#g' >&2
+  falla "el servidor no quedó sano"
+fi
+servidor="$(compose ps --quiet servidor)"
+endurecimiento="$(docker inspect --format \
+  '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{.HostConfig.Memory}}' "$servidor")"
+[[ "$endurecimiento" == 'true [ALL] [no-new-privileges:true] 1073741824' ]] ||
+  falla "endurecimiento del contenedor: $endurecimiento"
+ok "servidor sano, de solo lectura, sin capacidades y con 1 GiB"
+
+# ── 4. Salud y web por HTTP ──────────────────────────────────────────────
+url="http://$(compose port servidor 8080)"
+pedir() { curl -q --silent --show-error --fail --max-time 10 "$url$1"; }
+
+salud="$(pedir /api/v2/salud)" || falla "GET /api/v2/salud"
+[[ "$salud" == '{"estado":"ok","base":"ok"}' ]] || falla "GET /api/v2/salud respondió $salud"
+ok "GET /api/v2/salud: $salud"
+
+indice="$(pedir /)" || falla "GET /"
+recurso="$(grep -oE '/assets/[^"]+\.js' <<<"$indice" | head -n 1)" || falla "GET / no enlaza la web"
+pedir "$recurso" >"$temporal/recurso" || falla "GET $recurso"
+[[ -s "$temporal/recurso" ]] || falla "GET $recurso llegó vacío"
+ok "GET / sirve la web y su JavaScript ($recurso)"
+
+# ── 5. Artefactos de despliegue y lector de libros dentro de la imagen ───
+bash "$raiz/scripts/prueba-imagen"
+ok "ensayo de la imagen completo"
