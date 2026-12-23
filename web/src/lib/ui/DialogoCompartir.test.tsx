@@ -27,7 +27,7 @@ const ENLACE = {
   mostrar_mapa: true,
   mostrar_horarios: true,
   mostrar_operador: false,
-  vence_el: "2026-12-23T12:00:00-06:00",
+  vence_el: "2099-12-23T12:00:00-06:00",
 };
 
 interface Escenario {
@@ -468,7 +468,7 @@ describe("R3/R11 vigencia: solo se manda lo que la persona cambió", () => {
   it("R3: cambiar solo la vigencia manda solo la vigencia", async () => {
     const { mutaciones } = montar({
       enlace: { ...ENLACE, vence_el: venceEn25Dias() },
-      alMutar: async () => ({ enlace: { ...ENLACE, vence_el: "2026-12-23T12:00:00-06:00" } }),
+      alMutar: async () => ({ enlace: { ...ENLACE, vence_el: "2099-12-23T12:00:00-06:00" } }),
     });
     const dialogo = await abrirDialogo();
     fireEvent.change(await dialogo.findByLabelText(/Vigencia del enlace/), {
