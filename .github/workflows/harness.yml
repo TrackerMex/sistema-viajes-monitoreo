@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # C4 y C5 revisan el historial de commits
           # Ningún paso usa el token después del checkout: no se guarda en
@@ -140,6 +140,12 @@ jobs:
           fi
           cargo deny --manifest-path api/Cargo.toml --locked check
 
+      # api/tests/informes_archivos.rs lee el texto de los PDF con pdftotext.
+      - name: poppler-utils (pdftotext para las pruebas de PDF)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
       # ── Bases de datos ─────────────────────────────────────────────
       - name: Postgres 18 + PostGIS 3.7 (compose.dev.yml)
         run: docker compose -f compose.dev.yml up -d --wait db
@@ -162,7 +168,7 @@ jobs:
       packages: write
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
           persist-credentials: false
@@ -201,7 +207,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
