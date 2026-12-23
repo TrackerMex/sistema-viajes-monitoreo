@@ -4,7 +4,7 @@
   "description": "Tracker: bitácora y planificador de flotas unificados (monorepo api/ + web/)",
   "devDependencies": {
     "openapi-typescript": "7.13.0",
-    "oxfmt": "0.82.0",
+    "oxfmt": "0.83.0",
     "typescript": "5.9.3"
   },
   "engines": {
