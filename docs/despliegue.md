@@ -15,7 +15,7 @@
 | PostgreSQL 18 + PostGIS | Base administrada por Dokploy, **fuera** de este compose | Sin puerto externo; detener el compose nunca borra datos |
 
 El contenedor es la imagen `TRACKER_IMAGEN` (publicada por el CI como
-`sha-<commit>` cuando el ensayo pasa; ver `docs/verification.md`), con sistema
+`sha-<commit>` cuando el ensayo pasa; ver «Construir y ensayar la imagen»), con sistema
 de archivos de solo lectura, sin capacidades, `no-new-privileges`,
 `mem_limit: 1g` (el servidor lee libros XLSX en un proceso hijo: la suma de
 topes —API, dos envíos, dos lectores a 384 MiB y un PDF— llega a ~882 MiB; con
@@ -46,8 +46,8 @@ La [configuración de Compose de Dokploy](https://docs.dokploy.com/docs/core/doc
 ilustra estas etiquetas. Comprueba la [configuración del servidor](https://docs.dokploy.com/docs/core/web-server)
 en la instancia de destino. El ensayo local no prueba ese servidor ni su DNS.
 Configura en GitHub Actions la variable pública `VITE_CLERK_PUBLISHABLE_KEY`
-de la aplicación de destino antes de generar la imagen para ese entorno.
-
+de la aplicación de destino antes de generar la imagen para ese entorno. Sin
+ella el CI ensaya la imagen pero no la publica.
 
 1. Crea el subdominio `<dominio-app>` y apunta sus registros al servidor de
    Dokploy, según lo que pida su panel (registro A/AAAA o CNAME).
@@ -89,7 +89,7 @@ marcadas **secreta** no se pegan en chats, issues ni capturas.
 
 | Variable | Va a | Secreta | Para qué |
 |---|---|---|---|
-| `TRACKER_IMAGEN` | los dos | no | Imagen a desplegar (p. ej. `ghcr.io/<repo>:sha-<commit>`) |
+| `TRACKER_IMAGEN` | `servidor` | no | Imagen a desplegar (p. ej. `ghcr.io/<repo>:sha-<commit>`) |
 | `DOMINIO_APP` | `servidor` (interpolación del compose) | no | Subdominio: `Host` de Traefik y `CLERK_AUTHORIZED_PARTIES=https://<dominio-app>` |
 | `SERVIDOR_DATABASE_URL` | `servidor` como `DATABASE_URL` | **sí** | Conexión PostgreSQL del rol de la API (`tracker_api`) |
 | `CLERK_ISSUER` | `servidor` | no | URL de la Frontend API de Clerk (`iss` y JWKS) |
@@ -113,9 +113,17 @@ el rol de despliegue la enciende, en `migracion-corte`):
 1. **Base y arranque:** crea la base en Dokploy y aplica
    `db/produccion/arranque.sql` con el superusuario; pon la contraseña de
    `tracker_owner` con `\password` y regístrala como secreta de Dokploy.
-2. **Migraciones:** aplica las migraciones de `db/migrations` al rol dueño
-   (la imagen las trae y el arranque las aplica; confirma `migraciones al día`
-   en el registro del contenedor `db` de desarrollo o el conteo en `_sqlx_migrations`).
+2. **Migraciones:** aplica `db/migrations` con el rol dueño y `sqlx-cli` 0.9.1
+   (la versión de `db/dev/Dockerfile`), desde el commit de la imagen y desde un
+   lugar con acceso a la red interna de la base:
+
+   ```bash
+   sqlx migrate run --source db/migrations   # DATABASE_URL del rol tracker_owner
+   ```
+
+   **El servidor no migra al arrancar** y la imagen no trae un comando para
+   hacerlo. Repite este paso antes de desplegar una versión con migraciones
+   nuevas.
 3. **Rol de la API:** con el rol dueño aplica `db/produccion/rol-api.sql`
    (crea `tracker_api`, miembro de `tracker_servicio`, con
    `statement_timeout` de 15 s e `idle_in_transaction_session_timeout` de 30 s) y ponle su contraseña con `\password`:
@@ -313,19 +321,40 @@ correo quedan en `bitacora_eventos` como «Operador: <nombre>».
 Contra el dominio real, con el certificado ya emitido:
 
 ```bash
-bash scripts/convivencia-verificar https://<dominio-app> --limite
+curl -fsS https://<dominio-app>/api/v2/salud          # {"estado":"ok","base":"ok"}
+curl -sSI http://<dominio-app>/ | grep -i '^location'  # redirige a https://<dominio-app>/
+seq 300 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+  https://<dominio-app>/api/v2/salud | sort | uniq -c  # aparece algún 429 (límite de Traefik)
 ```
 
-Debe terminar en 0. Si una comprobación falla, el script la nombra
-(`FALLA: …`) y devuelve el número de fallas; no usa credenciales.
-Qué cubre cada comprobación y cómo se corre el ensayo completo en local
-están en [`docs/verification.md`](verification.md), «Ensayo y verificación de
-la convivencia». Antes del primer despliegue real, corre también el ensayo
-local (`bash scripts/ensayo-convivencia`) en una máquina con Docker. La
-construcción de la imagen (con su comprobación de marcadores R2) es
-`bash scripts/construir-convivencia <imagen:etiqueta>`, la misma que usa el
-CI, y `bash scripts/prueba-imagen` comprueba los artefactos de despliegue
-sin Docker.
+Abre además `https://<dominio-app>/entrar` y comprueba que carga el inicio de
+sesión de Clerk.
+
+## Construir y ensayar la imagen
+
+En una máquina con Docker, lo mismo que hace el CI:
+
+```bash
+bash scripts/construir-imagen tracker:ensayo
+bash scripts/ensayo-imagen tracker:ensayo
+docker image rm tracker:ensayo
+```
+
+`construir-imagen` comprueba primero que ningún archivo de entorno entra al
+contexto de construcción (R2). Sin `VITE_CLERK_PUBLISHABLE_KEY` usa una clave de
+ensayo: esa imagen no puede iniciar sesión y no se publica.
+
+`ensayo-imagen` revisa el contenido de la imagen, prepara un PostgreSQL
+desechable con los pasos 1 a 3 de «Desplegar», arranca
+`compose.produccion.yml` y comprueba la salud y la web por HTTP. Escucha solo en
+`127.0.0.1` y borra todo al salir. No prueba Traefik, el DNS ni Clerk. Al final
+corre `scripts/prueba-imagen`, que también funciona sin Docker para revisar solo
+los artefactos de despliegue.
+
+En cada push a `main` el CI construye y ensaya la imagen. La publica como
+`ghcr.io/<repo>:sha-<commit>` solo si existe la variable de Actions
+`VITE_CLERK_PUBLISHABLE_KEY`. Si falta, el job termina en verde con el aviso
+«Imagen NO publicada».
 
 ## Operación
 
