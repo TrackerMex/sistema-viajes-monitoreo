@@ -2,8 +2,8 @@
 # prueba-imagen — Comprueba los artefactos de despliegue de
 # `migracion-convivencia-lectura` (R1, R2, R4 y R29) sin Docker: lee el
 # Dockerfile, .dockerignore, compose.produccion.yml y el job `imagen` del
-# workflow, y falla nombrando cada requisito que no se cumple. La construcción
-# real de la imagen y el ensayo los hace el coordinador con Docker.
+# workflow, y falla nombrando cada requisito que no se cumple. La imagen real se
+# construye con scripts/construir-imagen y se prueba con scripts/ensayo-imagen.
 set -euo pipefail
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -159,7 +159,7 @@ if existe "$compose"; then
   comprueba "R4: http redirige a https" \
     contiene "$compose" 'redirectscheme.scheme=https'
   red_externa() {
-    contiene "$compose" 'dokploy-network:' && contiene "$compose" 'external: true'
+    test "$(awk '/^networks:$/{s=1; next} /^[^ ]/{s=0} s' "$compose")" = $'  dokploy-network:\n    external: true'
   }
   comprueba "R4: la red dokploy-network es externa (definición)" red_externa
 fi
@@ -196,13 +196,25 @@ if existe "$workflow"; then
   comprueba "R29: variables por env:, nunca pegadas en el run" \
     r29_variables
   r29_build() {
-    contiene_texto "$imagen" 'scripts/construir-convivencia' &&
-      contiene scripts/construir-convivencia 'docker build' &&
-      contiene_texto "$imagen" 'scripts/ensayo-convivencia.*--imagen' &&
+    contiene_texto "$imagen" 'scripts/construir-imagen "\$imagen"' &&
+      contiene scripts/construir-imagen 'docker build' &&
+      contiene_texto "$imagen" 'scripts/ensayo-imagen "\$IMAGEN"' &&
       contiene_texto "$imagen" 'docker push'
   }
   comprueba "R29: construye la imagen, corre el ensayo y publica en GHCR" \
     r29_build
+  # Sin la variable, la imagen lleva la clave de ensayo: solo se avisa.
+  r29_publicar() {
+    local paso
+    paso="$(printf '%s' "$imagen" | awk '/^      - name:/{s=0} /^      - name: Publicar en/{s=1} s')"
+    contiene_texto "$paso" "^        if: vars\\.VITE_CLERK_PUBLISHABLE_KEY != ''$" &&
+      contiene_texto "$paso" 'docker push' &&
+      test "$(printf '%s' "$imagen" | grep -c 'docker push')" -eq 1 &&
+      contiene_texto "$imagen" "^        if: vars\\.VITE_CLERK_PUBLISHABLE_KEY == ''$" &&
+      contiene_texto "$imagen" '::warning .*VITE_CLERK_PUBLISHABLE_KEY'
+  }
+  comprueba "R29: solo publica con VITE_CLERK_PUBLISHABLE_KEY y, si falta, avisa" \
+    r29_publicar
   r29_etiqueta() {
     contiene_texto "$imagen" 'ghcr\.io/' &&
       contiene_texto "$imagen" 'sha-\$TRACKER_VERSION'
@@ -256,7 +268,7 @@ if [ -n "${TRACKER_IMAGEN:-}" ] && command -v docker >/dev/null 2>&1; then
   comprueba "R16 real: leer-libro devuelve las hojas en el contenedor (solo lectura, sin capacidades, 1g)" \
     r16_contenedor
 else
-  printf 'omitido R16 real: sin TRACKER_IMAGEN o sin docker (lo corre el coordinador con la imagen)\n'
+  printf 'omitido R16 real: sin TRACKER_IMAGEN o sin docker (lo corre scripts/ensayo-imagen)\n'
 fi
 
 if [ "$fallas" -gt 0 ]; then

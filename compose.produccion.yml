@@ -53,5 +53,6 @@ services:
       - traefik.http.middlewares.tracker-http-redirect.redirectscheme.permanent=true
       - traefik.http.services.tracker.loadbalancer.server.port=8080
 
+networks:
   dokploy-network:
     external: true
