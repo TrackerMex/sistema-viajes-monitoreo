@@ -6,7 +6,7 @@
 
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
@@ -348,7 +348,21 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Trazas {
 
 /// Captura las trazas de este hilo (las pruebas `#[tokio::test]` corren en
 /// uno solo) hasta que se suelta la guarda.
+///
+/// `tracing` guarda el interés de cada evento por proceso, no por hilo: con un
+/// único suscriptor vivo, si otra prueba emite primero el evento desde un hilo
+/// sin suscriptor, queda apagado también aquí. El suscriptor global, que
+/// descarta su salida, lo mantiene encendido en todos los hilos.
 pub fn capturar_trazas() -> (Trazas, tracing::subscriber::DefaultGuard) {
+    static GLOBAL: Once = Once::new();
+    GLOBAL.call_once(|| {
+        let descarta = tracing_subscriber::fmt()
+            .with_writer(std::io::sink)
+            .with_max_level(tracing::Level::DEBUG)
+            .finish();
+        tracing::subscriber::set_global_default(descarta)
+            .expect("ninguna prueba instala otro suscriptor global");
+    });
     let trazas = Trazas::default();
     let suscriptor = tracing_subscriber::fmt()
         .with_writer(trazas.clone())
