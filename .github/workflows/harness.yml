@@ -140,6 +140,12 @@ jobs:
           fi
           cargo deny --manifest-path api/Cargo.toml --locked check
 
+      # api/tests/informes_archivos.rs lee el texto de los PDF con pdftotext.
+      - name: poppler-utils (pdftotext para las pruebas de PDF)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
       # ── Bases de datos ─────────────────────────────────────────────
       - name: Postgres 18 + PostGIS 3.7 (compose.dev.yml)
         run: docker compose -f compose.dev.yml up -d --wait db
