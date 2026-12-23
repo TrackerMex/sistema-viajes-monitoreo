@@ -6,8 +6,9 @@
 # contraseña dentro de una URL de MariaDB o PostgreSQL y el DSN de Sentry.
 #
 # Lo único permitido son las credenciales de desarrollo de compose.dev.yml
-# (tracker/tracker) contra la máquina local, que aparecen en .env.example,
-# .cargo/config.toml y las pruebas: no son secretos. Además, tres falsos positivos comprobados, cada
+# (tracker/tracker) y las de las bases locales retiradas en migracion-limpieza
+# (bitacora/bitacora y root/root, que siguen en el historial) contra la máquina
+# local: no son secretos. Además, los falsos positivos comprobados, cada
 # uno con su regla, su ruta y su patrón exactos (los [[allowlists]] del final)
 # y su fila en «Riesgos aceptados» de docs/security.md. Nada más se permite
 # sin esa fila.
@@ -29,7 +30,12 @@ keywords = ["mysql://", "mariadb://", "postgres://", "postgresql://"]
 [[rules.allowlists]]
 description = "Credenciales de desarrollo de compose.dev.yml contra la máquina local"
 regexTarget = "match"
-regexes = ['''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''']
+regexes = [
+  '''^postgres://tracker:tracker@(?:localhost|127\.0\.0\.1)$''',
+  # MariaDB local retirada en b905fc1: gitleaks revisa todo el historial.
+  '''^mysql://bitacora:bitacora@localhost$''',
+  '''^mysql://root:root@localhost$''',
+]
 
 [[rules]]
 id = "dsn-de-sentry"
@@ -50,11 +56,13 @@ regexTarget = "match"
 regexes = ['''^informe_auth\.php": "[0-9a-f]{64}"$''']
 
 [[allowlists]]
-description = "Huella verificada del archivo informe_auth.php en las tres fotografías de escritura de Bitácora"
+description = "Huella verificada del archivo informe_auth.php en ocho fotografías de escritura de Bitácora"
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
   '''^api/tests/fixtures/escrituras/bitacora/src/(origen_destino/actualizar_origen_destino|seguimiento/(guardar_seguimiento|actualizar_fecha_programada))/POST/admin\.json$''',
+  '''^api/tests/fixtures/escrituras/bitacora/src/informe/eliminar_informe/POST/(admin-elimina|lector-elimina-propio)\.json$''',
+  '''^api/tests/fixtures/escrituras/bitacora/src/informe/guardar_informe/POST/(admin-actualiza|admin-inserta|editor-inserta)\.json$''',
 ]
 regexTarget = "match"
 regexes = [
@@ -94,4 +102,4 @@ targetRules = ["credencial-en-url-de-base"]
 condition = "AND"
 paths = ['''^scripts/tracker-local$''']
 regexTarget = "match"
-regexes = ['''^postgres://tracker:tracker@\$pg$''']
+regexes = ['''^postgres://tracker:tracker@\$pg$''', '''^mysql://bitacora:bitacora@\$maria$''']
